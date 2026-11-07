@@ -279,7 +279,7 @@ fn menu(paths: &Paths, size: [u32; 2], frames: u32) -> Result<Value> {
         replays: user.join("replays"),
     };
     let look = canopy_scene::Look::load(&paths.data, canopy_content::map::BIOMES[0])?;
-    let environment = canopy_render::Environment::new(&look.lighting, &look.biome, 12.0, None);
+    let environment = canopy_render::Environment::new(&look.lighting, &look.biome, 12.0);
     let mut renderer = Renderer::new(
         &gpu,
         canopy_render::capture::CAPTURE_FORMAT,
@@ -365,7 +365,7 @@ fn match_frames(paths: &Paths, size: [u32; 2], frames: u32) -> Result<Value> {
         replays: user.join("replays"),
     };
     let look = canopy_scene::Look::load(&paths.data, canopy_content::map::BIOMES[0])?;
-    let environment = canopy_render::Environment::new(&look.lighting, &look.biome, 12.0, None);
+    let environment = canopy_render::Environment::new(&look.lighting, &look.biome, 12.0);
     let mut renderer = Renderer::new(
         &gpu,
         canopy_render::capture::CAPTURE_FORMAT,

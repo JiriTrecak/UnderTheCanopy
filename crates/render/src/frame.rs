@@ -19,7 +19,6 @@ pub struct FrameUniform {
     pub sun: [f32; 4],
     pub ambient: [f32; 4],
     pub sky: [f32; 4],
-    pub ground: [f32; 4],
     pub probe_up: [f32; 4],
     pub probe_side: [f32; 4],
     pub probe_down: [f32; 4],
@@ -58,7 +57,7 @@ pub struct FrameUniform {
     pub abyss_grid: [f32; 4],
 }
 
-const _: () = assert!(std::mem::size_of::<FrameUniform>() == 720);
+const _: () = assert!(std::mem::size_of::<FrameUniform>() == 704);
 
 /// Most point lights the frame buffer holds: the scenery's in view
 /// ([`crate::scenery_lights`]), then the marks' and the effects'.
@@ -206,7 +205,6 @@ impl FrameUniform {
             sun: v4(l.sun * transmission, 0.0),
             ambient: v4(l.ambient, 0.0),
             sky: v4(l.sky, 0.0),
-            ground: v4(l.ground, 0.0),
             probe_up: v4(l.ground_probe[0], 0.0),
             probe_side: v4(l.ground_probe[1], 0.0),
             probe_down: v4(l.ground_probe[2], 0.0),

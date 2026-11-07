@@ -2,7 +2,7 @@
 // calls `surface_light`; the material model picks how ambient light is gathered:
 //
 // - LIGHT_STANDARD (units, buildings, props, foliage): Lambert + GGX sun, flat ambient
-//   and sky/ground hemisphere over π, environment irradiance and reflections.
+//   and sky hemisphere over π, environment irradiance and reflections.
 // - LIGHT_GROUND (terrain): the old game's ground lighting: energy-conserving GGX sun,
 //   ambient tinted by the ground probe, environment reflections.
 //
@@ -48,8 +48,10 @@ fn ground_probe(n: vec3f) -> vec3f {
     return mix(frame.probe_side.rgb, frame.probe_down.rgb, -n.y);
 }
 
+// The sky's fill: full on faces looking up, none on faces looking down (the ground's
+// bounce added almost nothing and was removed, D121).
 fn hemisphere(n: vec3f) -> vec3f {
-    return mix(frame.ground.rgb, frame.sky.rgb, 0.5 * n.y + 0.5);
+    return frame.sky.rgb * (0.5 * n.y + 0.5);
 }
 
 // Split-sum environment BRDF, analytic fit (Karis).

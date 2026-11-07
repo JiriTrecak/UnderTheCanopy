@@ -6,7 +6,7 @@ use crate::{
     camera::{CameraView, frustum_planes},
     device::Gpu,
     effects::{EffectFrame, EffectsGpu, MAX_EFFECT_LIGHTS},
-    environment::{BiomeConfig, DaytimeLut, Lighting, LightingConfig},
+    environment::{BiomeConfig, Lighting, LightingConfig},
     fog::FogGpu,
     frame::{self, FrameParams, FrameUniform, PointLight},
     graph::{self, FrameGraph, PassKind, passes},
@@ -56,18 +56,12 @@ pub struct Environment {
 }
 
 impl Environment {
-    /// A biome's environment at `hour`; `daytime` is the pack's daytime lookup (`#day`)
-    /// when the biome mixes one in.
-    pub fn new(
-        lighting: &LightingConfig,
-        biome: &BiomeConfig,
-        hour: f32,
-        daytime: Option<&DaytimeLut<'_>>,
-    ) -> Self {
+    /// A biome's environment at `hour`.
+    pub fn new(lighting: &LightingConfig, biome: &BiomeConfig, hour: f32) -> Self {
         let resolved = Lighting::resolve(lighting, biome, hour);
         let s = &biome.surroundings;
         Self {
-            grade: crate::environment::bake_grade(&biome.grade, daytime),
+            grade: crate::environment::bake_grade(&biome.grade),
             canopy: crate::environment::canopy_pattern(&biome.canopy, CANOPY_SIZE),
             haze: (s.haze_color.linear(), [s.haze_start, s.haze_end]),
             post: PostLook {
@@ -87,12 +81,9 @@ impl Environment {
     pub fn with_weather(mut self, weather: crate::environment::Weather) -> Self {
         use crate::environment::Weather;
         weather.light(&mut self.lighting);
-        // A weather with its own finish re-bakes the grade (biomes mixing in a daytime
-        // lookup keep theirs).
-        if self.lighting.grade.daytime_lut_strength <= 0.0
-            && weather.grade(&mut self.lighting.grade)
-        {
-            self.grade = crate::environment::bake_grade(&self.lighting.grade, None);
+        // A weather with its own finish re-bakes the grade.
+        if weather.grade(&mut self.lighting.grade) {
+            self.grade = crate::environment::bake_grade(&self.lighting.grade);
         }
         let mut motes = self.motes.take().unwrap_or(crate::environment::Motes {
             dust: 0,
@@ -131,7 +122,6 @@ impl Environment {
             }
             Weather::EnchantedForest => {
                 motes.fireflies = 280;
-                self.post.bloom.strength = (self.post.bloom.strength * 1.5).max(0.2);
             }
         }
         let any = motes.dust > 0

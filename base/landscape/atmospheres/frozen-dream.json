@@ -10,7 +10,6 @@
     "ambientTint": "#b8c2d6",
     "ambientStrength": 0.4,
     "skyTint": "#c4cee0",
-    "bounceTint": "#ffffff",
     "fillStrength": 0.7,
     "shadowSoftness": 4.0,
     "frost": 0.3
@@ -23,7 +22,6 @@
     "strength": 0.12,
     "sway": 1.2,
     "speed": 0.35,
-    "cloudShadow": 0,
     "seed": 731
   },
   "grade": {
@@ -34,16 +32,7 @@
     "shadowTint": "#5f7499",
     "highlightTint": "#fff1de",
     "splitStrength": 0.28,
-    "shadowLift": 0,
-    "vignette": 0.22,
-    "daytimeLut": "asset.texture.woodland-daytime-grades/data.json#winter_day",
-    "daytimeLutStrength": 0
-  },
-  "bloom": {
-    "strength": 0.06,
-    "threshold": 1.4,
-    "knee": 0.15,
-    "radius": 1.5
+    "vignette": 0.22
   },
   "contact": {
     "strength": 0.7,

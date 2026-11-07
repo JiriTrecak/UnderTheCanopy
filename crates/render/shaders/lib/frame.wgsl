@@ -12,8 +12,8 @@ struct Frame {
     // rgb: linear sun irradiance (after canopy clouds)
     sun: vec4f,
     ambient: vec4f,
+    // rgb: the sky's fill from above (the hemisphere, none from below)
     sky: vec4f,
-    ground: vec4f,
     probe_up: vec4f,
     probe_side: vec4f,
     probe_down: vec4f,

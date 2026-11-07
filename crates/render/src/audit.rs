@@ -23,10 +23,8 @@ pub enum Term {
     Sun,
     /// The flat ambient.
     Ambient,
-    /// The sky and ground hemisphere fill (sky and bounce).
+    /// The sky's hemisphere fill.
     Hemisphere,
-    /// The ground's half of the hemisphere fill.
-    Bounce,
     /// The environment's irradiance on surfaces.
     Environment,
     /// The environment's reflections.
@@ -60,8 +58,6 @@ pub enum Term {
     Saturation,
     /// Split toning.
     Split,
-    /// The shadow lift.
-    Lift,
     Vignette,
     /// Screen-space contact shading.
     Contact,
@@ -74,7 +70,6 @@ pub const TERMS: &[(&str, Term)] = &[
     ("sun", Term::Sun),
     ("ambient", Term::Ambient),
     ("hemisphere", Term::Hemisphere),
-    ("bounce", Term::Bounce),
     ("environment", Term::Environment),
     ("reflections", Term::Reflections),
     ("probe", Term::GroundProbe),
@@ -93,7 +88,6 @@ pub const TERMS: &[(&str, Term)] = &[
     ("contrast", Term::Contrast),
     ("saturation", Term::Saturation),
     ("split", Term::Split),
-    ("lift", Term::Lift),
     ("vignette", Term::Vignette),
     ("contact", Term::Contact),
     ("frost", Term::Frost),
@@ -125,11 +119,7 @@ impl Term {
         match self {
             Term::Sun => l.sun = Vec3::ZERO,
             Term::Ambient => l.ambient = Vec3::ZERO,
-            Term::Hemisphere => {
-                l.sky = Vec3::ZERO;
-                l.ground = Vec3::ZERO;
-            }
-            Term::Bounce => l.ground = Vec3::ZERO,
+            Term::Hemisphere => l.sky = Vec3::ZERO,
             Term::Environment => return NO_ENVIRONMENT,
             Term::Reflections => return NO_REFLECTIONS,
             Term::GroundProbe => l.ground_probe = [Vec3::ONE; 3],
@@ -157,16 +147,12 @@ impl Term {
                 l.grade.split_strength = 0.0;
                 regrade = true;
             }
-            Term::Lift => {
-                l.grade.shadow_lift = 0.0;
-                regrade = true;
-            }
             Term::Vignette => l.grade.vignette = 0.0,
             Term::Contact => environment.post.contact.strength = 0.0,
             Term::Frost => l.frost = 0.0,
         }
         if regrade {
-            environment.grade = bake_grade(&environment.lighting.grade, None);
+            environment.grade = bake_grade(&environment.lighting.grade);
         }
         0
     }

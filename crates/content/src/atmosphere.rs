@@ -26,7 +26,8 @@ pub struct AtmosphereFile {
     pub canopy: Canopy,
     /// The finish, in display space.
     pub grade: Grade,
-    pub bloom: Bloom,
+    /// Bloom of highlights; none when absent. Disabled (D121): contributes almost nothing in our looks; kept so it need not be rebuilt; do not use without a reason.
+    pub bloom: Option<Bloom>,
     /// Screen-space contact shading.
     pub contact: Contact,
     /// Volumetric haze and light shafts in canopy openings.
@@ -53,7 +54,6 @@ pub struct Light {
     pub ambient_tint: String,
     pub ambient_strength: f64,
     pub sky_tint: String,
-    pub bounce_tint: String,
     pub fill_strength: f64,
     /// Shadow filter radius in shadow-map texels.
     pub shadow_softness: f64,
@@ -107,7 +107,8 @@ pub struct Canopy {
     pub sky_shade: Option<f64>,
     pub sway: f64,
     pub speed: f64,
-    pub cloud_shadow: f64,
+    /// The sun dimmed by moving clouds, 0–1 (0 when absent). Disabled (D121): contributes almost nothing in our looks; kept so it need not be rebuilt; do not use without a reason.
+    pub cloud_shadow: Option<f64>,
     pub seed: u32,
 }
 
@@ -123,11 +124,7 @@ pub struct Grade {
     pub shadow_tint: String,
     pub highlight_tint: String,
     pub split_strength: f64,
-    pub shadow_lift: f64,
     pub vignette: f64,
-    /// The pack's daytime grade volume (`…/data.json#day`).
-    pub daytime_lut: Option<String>,
-    pub daytime_lut_strength: f64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -313,7 +310,6 @@ impl AtmosphereFile {
             ("light.sunTint", &l.sun_tint),
             ("light.ambientTint", &l.ambient_tint),
             ("light.skyTint", &l.sky_tint),
-            ("light.bounceTint", &l.bounce_tint),
             ("grade.shadowTint", &self.grade.shadow_tint),
             ("grade.highlightTint", &self.grade.highlight_tint),
             ("shafts.color", &self.shafts.color),

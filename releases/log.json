@@ -10,7 +10,8 @@
       "Editor: nearly idle while its window is in the background",
       "Editor: maps up to 2048 cells across",
       "Lanterns, tanks and glowing pools cast tighter, richer pools of light.",
-      "Sky light falls from above, and shade and night scenes keep deeper darks."
+      "Sky light falls from above, and shade and night scenes keep deeper darks.",
+      "Cleaner, crisper lighting: highlights no longer bloom and shadows stay true."
     ],
     "fixed": [],
     "knownIssues": []

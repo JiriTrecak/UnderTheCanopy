@@ -27,7 +27,6 @@ const LIGHTING: &str = r#"{
                "sky": { "rgb": [20, 20, 40], "multiplier": 1 },
                "sun": { "rgb": [60, 60, 90], "multiplier": 1 } } } },
   "phases": { "dawnStart": 5.8, "dawnEnd": 6.2, "duskStart": 17.8, "duskEnd": 18.2 },
-  "bounceStrength": 0.15,
   "groundProbe": { "up": [0.7, 0.7, 0.7], "side": [0.5, 0.5, 0.5], "down": [0.3, 0.3, 0.3] },
   "environment": { "intensity": 0.75, "irradiance": [[0.5, 0.5, 0.5], [0, 0, 0], [0, 0, 0], [0, 0, 0],
     [0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]] },
@@ -37,13 +36,13 @@ const LIGHTING: &str = r#"{
 const BIOME: &str = r##"{
   "name": "Test", "daylight": "test",
   "light": { "sunTint": "#ffffff", "sunStrength": 1, "sunDirection": 0, "sunHeight": 60,
-    "ambientTint": "#ffffff", "ambientStrength": 0.5, "skyTint": "#ffffff", "bounceTint": "#ffffff",
+    "ambientTint": "#ffffff", "ambientStrength": 0.5, "skyTint": "#ffffff",
     "fillStrength": 1, "shadowSoftness": 2 },
   "canopy": { "height": 140, "scale": 240, "coverage": 0.5, "softness": 0.2, "strength": 0.2,
     "sway": 1, "speed": 0.3, "cloudShadow": 0, "seed": 1 },
   "grade": { "exposure": 1, "contrast": 1, "saturation": 1, "highlightShoulder": 0,
-    "shadowTint": "#ffffff", "highlightTint": "#ffffff", "splitStrength": 0, "shadowLift": 0,
-    "vignette": 0, "daytimeLutStrength": 0 },
+    "shadowTint": "#ffffff", "highlightTint": "#ffffff", "splitStrength": 0,
+    "vignette": 0 },
   "bloom": { "strength": 0, "threshold": 1, "knee": 0.1, "radius": 1 },
   "contact": { "strength": 0, "radius": 1, "bias": 0.1 },
   "atmosphere": { "enabled": false, "color": "#ffffff", "density": 0, "shaftDensity": 0,
@@ -288,7 +287,7 @@ fn a_skinned_model_follows_its_pose() {
     }
     let lighting: LightingConfig = serde_json::from_str(LIGHTING).unwrap();
     let biome: BiomeConfig = serde_json::from_str(BIOME).unwrap();
-    let environment = Environment::new(&lighting, &biome, 12.0, None);
+    let environment = Environment::new(&lighting, &biome, 12.0);
     let (width, height) = (256, 256);
     let mut renderer = Renderer::new(&gpu, CAPTURE_FORMAT, [width, height], environment);
     let path = std::env::temp_dir().join(format!("canopy-skin-test-{}.pack", std::process::id()));

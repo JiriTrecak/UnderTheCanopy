@@ -82,7 +82,6 @@ pub struct MapGrade {
     pub shadow_tint: Option<String>,
     pub highlight_tint: Option<String>,
     pub split_strength: Option<f64>,
-    pub shadow_lift: Option<f64>,
     pub vignette: Option<f64>,
 }
 
@@ -129,7 +128,6 @@ pub fn problems(
         c.range("grade.contrast", g.contrast, 0.5, 2.0);
         c.range("grade.saturation", g.saturation, 0.0, 2.0);
         c.range("grade.splitStrength", g.split_strength, 0.0, 1.0);
-        c.range("grade.shadowLift", g.shadow_lift, 0.0, 1.0);
         c.range("grade.vignette", g.vignette, 0.0, 1.0);
     }
     c.problems
