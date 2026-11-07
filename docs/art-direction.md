@@ -236,10 +236,7 @@ The bright cartoon image `art/styles/forest-settlement.png` is no longer the tar
 - **Units and buildings stay at about half of Reforged's.** About 400 units draw at once on a base M1 (Reforged's 12k a soldier would be 5M triangles), and chunky inputs need fewer. Today the ants' great nest, soldier burrow and brood mound are about 20k, the beetles' carapace hall, bastion and shell forge 8.5–9.4k, the ants' soldiers about 4.3k.
 - **Texel density**, measured against unit height: Reforged's environment matches our Underleaf props and is 2–3× our giants'. Its buildings have about 600 texels per unit height (mostly one 2048² set on a 4–17 m building); ours 65–210 with one 2048² set on a building up to 20 m, which is larger against our units (the shell forge, with several sets, about 400).
 
-**Open for Jiri:**
-- The budgets themselves, class by class.
-- **Building texture density**: ours is 3–10× below Reforged's. Options: a second texture set on halls and large buildings (the body plus a shared trim or kit set), or accepting softer building surfaces.
-- **Regenerating** existing models to the new budgets: the ant buildings at 20k first, then the giants.
+**Settled (Jiri, 2026-11-07, D119):** the budgets as above, units and buildings at about half of Reforged's; halls and large buildings take a second, shared detail texture set; existing models are not regenerated until their race is reworked; Tripo's material maps are fixed in our import step (Tripo has no material controls); kits are made as one sheet, and additions take the kit's own references.
 
 ### The Reforged benchmark
 

@@ -58,7 +58,7 @@ Run Tripo with skill **canopy-tripo** (Claude in Chrome, no uploads by Jiri): **
 | Hero | 10k | 4,500 | Demon Hunter 11.3k, Blademaster 13.7k, Paladin 16.3k |
 | Equipment (each piece) | 1k | 500 | in the unit's mesh |
 
-Agreed direction 2026-11-07, numbers proposed from the Reforged study (docs/art-direction.md, Models). Reforged spends about twice our counts on units; we stay at half, because about 400 of them draw at once on a base M1 and chunky inputs need fewer. The look comes from the concept's big forms and the maps: Reforged's units carry the full set (colour, normal, ORM) at 1024² for soldiers and 2048² for heroes.
+Agreed 2026-11-07 from the Reforged study (D119; docs/art-direction.md, Models). Reforged spends about twice our counts on units; we stay at half, because about 400 of them draw at once on a base M1 and chunky inputs need fewer. The look comes from the concept's big forms and the maps: Reforged's units carry the full set (colour, normal, ORM) at 1024² for soldiers and 2048² for heroes.
 
 Never decimate in Blender, which wrecks the quads.
 

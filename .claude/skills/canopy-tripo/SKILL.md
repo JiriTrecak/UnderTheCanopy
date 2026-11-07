@@ -47,7 +47,7 @@ Learned on the ants' Soldier and Door-head (2026-10-29), whose first takes Jiri 
 
 ## Retopo to the budget
 
-Triangle budgets: agreed direction 2026-11-07, numbers proposed from the Reforged study (docs/art-direction.md, Models; Jiri may adjust them). They replace 2026-10-27's unit 5k, hero 10k, building 10k, props 5k. A quad is two triangles; Retopo lands about 10 % over the count asked (2,000 gave 2,239 quads, 4.5k triangles).
+Triangle budgets: agreed 2026-11-07 from the Reforged study (D119; docs/art-direction.md, Models). They replace 2026-10-27's unit 5k, hero 10k, building 10k, props 5k. A quad is two triangles; Retopo lands about 10 % over the count asked (2,000 gave 2,239 quads, 4.5k triangles).
 
 | Class | Triangles | Retopo quads |
 |---|---|---|

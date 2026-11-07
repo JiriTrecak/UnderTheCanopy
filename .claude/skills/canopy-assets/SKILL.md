@@ -132,7 +132,7 @@ walk and run clips carry root motion; a lunge that returns is fine). Fix a Blend
 
 ## Model budgets
 
-Triangle budgets per class are in skill **canopy-tripo** (Retopo to the budget): agreed direction 2026-11-07, numbers proposed from the Reforged study (docs/art-direction.md, Models). Environment pieces are cheap:
+Triangle budgets per class are in skill **canopy-tripo** (Retopo to the budget): agreed 2026-11-07 from the Reforged study (D119; docs/art-direction.md, Models). Environment pieces are cheap:
 - a rock, small prop, plant or spire about 1k triangles;
 - a large rock, wall or kit piece 2–3k;
 - a landmark frame piece (a giant trunk, a parasol, a fern crown) 4–6k.
@@ -163,9 +163,9 @@ Engine support: D118. TODO (lead): the `asset.json` fields for a kit's shared te
 - **Hand-made LODs**: Reforged's environment ships four levels at about 100, 99, 85 and 59 % of the triangles (243 models); its units and buildings ship one. Make LOD 1 at about 85 % and LOD 2 at about 60 % from LOD 0 in Blender: keep the UVs (the texture is shared) and leave the join edges untouched, so neighbours meet at every distance; drop small bevels and inner loops first, never the silhouette. Models without authored levels keep the cooked ones (D42).
 - **Budget**: a kit piece is a large prop, 2–3k triangles (canopy-tripo).
 
-Two ways to get the shared set out of Tripo; try both on the first kit:
-1. **One sheet**: a concept with every piece of the kit side by side (front-left, about 35° down, light grey, the same light, the low-poly clause), one Tripo generation, Retopo to the sum of the pieces' budgets, Segment, then split and snap the pieces in Blender. Every piece keeps the generation's texture.
-2. **Piece by piece, baked together**: generate each piece alone, then bake their textures into one atlas over all the pieces' UVs in Blender (TODO: no tool yet).
+**Making a kit** (Jiri, 2026-11-07, D119): the whole kit at once, never piece by piece, or it comes out random.
+1. **One sheet**: a concept with every piece of the kit side by side (front-left, about 35° down, light grey, the same light, the low-poly clause), one Tripo generation, Retopo to the sum of the pieces' budgets, Segment, then split and snap the pieces in Blender. Every piece keeps the generation's texture, so the kit is one texture set.
+2. **Adding to a kit later**: the new sheet's concept request takes the kit's own references: its original sheet and captures of its existing pieces (front-left and from the game camera), with the prompt naming the pieces it must match (stone, planks, trim, palette, edge bevels). The new pieces become a second texture set of the same kit (`<kit>` texture asset `_2`), checked against the old pieces side by side in the game before they ship. Never generate a kit piece alone without the kit's references.
 
 ## Taking proportions from Reforged
 

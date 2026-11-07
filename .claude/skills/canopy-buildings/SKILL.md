@@ -102,7 +102,9 @@ Run Tripo with skill **canopy-tripo**: Claude in Chrome on Jiri's signed-in acco
    | Farm, supply, small | 4k | 1,800 | moon well 3.1k, farm 4.8k, troll burrow 6.1k |
    | Moving part | 1k | 500 | |
 
-   The ants' great nest, soldier burrow and brood mound are about 20k today, twice the old budget; the beetles' carapace hall, bastion and shell forge 8.5–9.4k.
+   The ants' great nest, soldier burrow and brood mound are about 20k today, twice the old budget; the beetles' carapace hall, bastion and shell forge 8.5–9.4k. Existing models stay as they are until their race is reworked (D119).
+
+   **Texture density** (D119): halls and large buildings get a second texture set: the body's own set plus a shared detail set for the race (trim, tiles, planks, rivets) applied to large flat surfaces, so their surfaces hold Reforged-level detail (about 600 texels per unit height; one 2048² set over a 20 m building gives 65–210). Small buildings keep one set.
 3. Units and heroes (turnarounds, equipment as separate models, rigging): skill **canopy-units**.
 4. **Segment.** On the finished model, choose the Segment tool in the left toolbar. It opens `/workspace/segmentation/<id>`. Use Balanced (8–15 parts, 40 credits), then Save.
 5. **Export** each model as GLB (canopy-tripo, Export) into the scratchpad as `<race>-<building>-segmented.glb`.
@@ -221,6 +223,7 @@ Sandbox maps spawn no start setup, so stock comes from the placed hall's `initia
 - Write a release note with `just release-note --kind improved --text "…"` (player-facing).
 - Run `just check` before committing.
 - Commit only your own building's files.
+
 
 ## Working in parallel
 
