@@ -142,6 +142,101 @@ fn missing_files_and_unknown_fields_are_reported() {
     assert!(!errors.iter().any(|e| e.message.starts_with("missing")));
 }
 
+/// A kit: geometry-only pieces bind a texture asset's images and carry hand-made levels
+/// of detail; what they name is checked.
+#[test]
+fn kit_pieces_bind_texture_assets_and_list_their_levels() {
+    let root = root("kit");
+    let geometry = |index: u32| json!({"role": "geometry", "index": index, "format": "glb"});
+    let piece = |id: &str, textures: Value, lods: Value| {
+        json!({"id": id, "name": id, "kind": "prop",
+            "resources": [geometry(1), geometry(2), geometry(3)],
+            "textures": textures, "lods": lods})
+    };
+    let kit = json!({"id": "asset.kit", "name": "Kit", "kind": "texture",
+        "resources": [{"role": "albedo", "index": 1, "format": "png"},
+                      {"role": "albedo", "index": 2, "format": "png"}]});
+    let files = |folder: &str, asset: Value| {
+        vec![
+            (format!("assets/{folder}/asset.json"), asset),
+            (format!("assets/{folder}/geometry.glb"), json!("glb")),
+            (format!("assets/{folder}/geometry_2.glb"), json!("glb")),
+            (format!("assets/{folder}/geometry_3.glb"), json!("glb")),
+        ]
+    };
+    let mut all = vec![
+        ("assets/kit/asset.json".to_string(), kit),
+        ("assets/kit/albedo.png".to_string(), json!("png")),
+        ("assets/kit/albedo_2.png".to_string(), json!("png")),
+    ];
+    all.extend(files(
+        "good",
+        piece(
+            "asset.good",
+            json!([{"asset": "asset.kit", "baseColor": "albedo"},
+                   {"asset": "asset.kit", "material": "Trim", "baseColor": "albedo_2"}]),
+            json!([{"geometry": 2, "screenSize": 0.3}, {"geometry": 3, "screenSize": 0.1}]),
+        ),
+    ));
+    all.extend(files(
+        "bad",
+        piece(
+            "asset.bad",
+            json!([{"asset": "asset.good", "baseColor": "albedo"},
+                   {"asset": "asset.kit", "baseColor": "albedo_9"}]),
+            json!([{"geometry": 1}, {"geometry": 3, "screenSize": 0.1}]),
+        ),
+    ));
+    let listed: Vec<(&str, Value)> = all.iter().map(|(p, v)| (p.as_str(), v.clone())).collect();
+    let base = package(&root, "base", "base", &listed);
+    let mut errors = Vec::new();
+    let built = index(&[base], Files::Check, &mut errors);
+    let text: Vec<String> = errors.iter().map(ToString::to_string).collect();
+    let has = |part: &str| text.iter().any(|t| t.contains(part));
+    assert!(has("asset.good is not a texture asset"), "{text:#?}");
+    assert!(has("every material is bound twice"), "{text:#?}");
+    assert!(has("asset.kit has no image albedo_9"), "{text:#?}");
+    assert!(
+        has("geometry 1 is not a further glb geometry file"),
+        "{text:#?}"
+    );
+    assert!(has("every level sets screenSize or none does"), "{text:#?}");
+    assert!(
+        !text.iter().any(|t| t.contains("assets/good/")),
+        "{text:#?}"
+    );
+
+    let good = built
+        .models
+        .iter()
+        .find(|m| m.id.as_str() == "asset.good")
+        .unwrap();
+    // Levels are not geometries of their own.
+    assert_eq!(good.geometry, ["asset.good/geometry.glb"]);
+    let lods: Vec<(&str, Option<f64>)> = good
+        .lods
+        .iter()
+        .map(|l| (l.geometry.as_str(), l.screen_size))
+        .collect();
+    assert_eq!(
+        lods,
+        [
+            ("asset.good/geometry_2.glb", Some(0.3)),
+            ("asset.good/geometry_3.glb", Some(0.1))
+        ]
+    );
+    assert_eq!(good.textures[0].material, None);
+    assert_eq!(
+        good.textures[0].slots.base_color.as_deref(),
+        Some("asset.kit/albedo.png")
+    );
+    assert_eq!(good.textures[1].material.as_deref(), Some("Trim"));
+    assert_eq!(
+        good.textures[1].slots.base_color.as_deref(),
+        Some("asset.kit/albedo_2.png")
+    );
+}
+
 #[test]
 fn a_later_package_replaces_the_files_it_has() {
     let root = root("layers");

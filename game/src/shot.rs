@@ -559,6 +559,13 @@ pub fn run(options: &Options, paths: &Paths, out: &Path, size: [u32; 2]) -> Resu
         gpu.name(),
         renderer.gpu_bytes() as f64 / (1024.0 * 1024.0)
     );
+    let (textures, texture_bytes) = renderer.model_texture_stats();
+    println!(
+        "  model textures {textures} resident, {:.1} MiB | model buffers: statics {:.1} MiB, actors {:.1} MiB",
+        texture_bytes as f64 / 1048576.0,
+        renderer.statics().map_or(0, |s| s.bytes) as f64 / 1048576.0,
+        renderer.actors().map_or(0, |a| a.bytes) as f64 / 1048576.0
+    );
     println!(
         "  draws {} | terrain chunks {} triangles {} | foundations {} | statics {:?} | actors {:?}",
         last.draws,

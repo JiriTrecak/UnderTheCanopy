@@ -7,7 +7,11 @@ use serde::{Deserialize, Serialize};
 /// First bytes of every pack.
 pub const MAGIC: [u8; 8] = *b"CANOPYPK";
 /// Version of the pack layout and of every metadata type.
-pub const FORMAT_VERSION: u32 = 6;
+pub const FORMAT_VERSION: u32 = 7;
+/// Version of the texture blob alone ([`TextureMeta`], [`TextureFormat`] and the mip
+/// layout): the cooker keys encoded textures by it, so a change to models alone does not
+/// encode every texture again. Bump it with any change to those.
+pub const TEXTURE_FORMAT_VERSION: u32 = 6;
 /// Alignment of blobs and of every array inside one.
 pub const ALIGN: usize = 16;
 /// Rate at which clips are baked, in frames per second.
@@ -170,8 +174,8 @@ pub struct ModelMeta {
     /// One draw per section, in material order.
     pub sections: Vec<Section>,
     pub depth: DepthStream,
-    /// Coarser index lists over the same vertices, finest first (level 0, the full mesh,
-    /// is `sections` and `depth`).
+    /// Coarser index lists, finest first (level 0, the full mesh, is `sections` and
+    /// `depth`).
     pub lods: Vec<Lod>,
     pub materials: Vec<Material>,
     pub skeleton: Option<Skeleton>,
@@ -200,12 +204,16 @@ pub struct Section {
     pub vertex_count: u32,
 }
 
-/// A level of detail: index ranges over the full mesh's vertices that deviate from its
-/// rest pose by at most `error`.
+/// A level of detail: index ranges over the model's vertices that deviate from its full
+/// mesh's rest pose by at most `error`. Cooked levels index the full mesh's vertices;
+/// hand-made ones index their own, stored in each section after the full mesh's.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Lod {
     /// Largest deviation from the full mesh, model units.
     pub error: f32,
+    /// Drawn while the model's bounding sphere covers less than this share of the view's
+    /// height, instead of by `error` (hand-made levels that declare it).
+    pub screen_size: Option<f32>,
     /// `[first_index, index_count]` in the main indices per section (same base vertex).
     pub sections: Vec<[u32; 2]>,
     /// `[first_index, index_count]` in the depth stream's indices.

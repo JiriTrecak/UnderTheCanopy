@@ -45,14 +45,20 @@ pub struct LodView {
     pub pixels_per_unit: f32,
     /// Largest projected deviation allowed, pixels; 0 draws every model in full.
     pub max_pixels: f32,
+    /// The view's height, pixels (hand-made levels switch by the share of it a model
+    /// covers).
+    pub view_height: f32,
     /// World units per shadow-map texel.
     pub shadow_texel: f32,
 }
 
-/// One level of detail of a loaded model: index ranges over the full mesh's vertices.
+/// One level of detail of a loaded model: index ranges over the model's vertices.
 struct ModelLod {
     /// Largest deviation from the full mesh, model units (0 for the full mesh).
     error: f32,
+    /// A hand-made level's own switch: drawn while the model covers less than this share
+    /// of the view's height (the shadow map still picks by `error`).
+    screen: Option<f32>,
     /// First index and count per section.
     sections: Vec<(u32, u32)>,
     /// First index and count in the depth stream.
@@ -387,7 +393,8 @@ pub struct ActorsGpu {
     ranges: Vec<Range>,
     job_count: u32,
     max_joints: u32,
-    /// Bytes of GPU memory in models and textures.
+    /// Bytes of GPU memory in models (textures are the world's
+    /// [`crate::material::TextureTable`]'s).
     pub bytes: u64,
     pub stats: ActorStats,
     staging_actors: Vec<ActorGpu>,
@@ -415,8 +422,9 @@ impl ActorsGpu {
         frame_layout: &wgpu::BindGroupLayout,
         glows: BTreeMap<String, Glow>,
         kept: &crate::kept::Kept,
+        table: std::sync::Arc<crate::material::TextureTable>,
     ) -> Self {
-        let textures = Textures::new(device, queue, features);
+        let textures = Textures::new(device, queue, features, table);
         let (
             pipelines,
             solid_pipelines,
@@ -863,15 +871,14 @@ impl ActorsGpu {
         self.models.reserve(device, uniforms.len() as u64);
         queue.write_buffer(&self.models.buffer, 0, &uniforms);
         self.actor_group = None;
-        self.bytes = self.textures.bytes
-            + self
-                .slots
-                .iter()
-                .map(|s| match s {
-                    Slot::Ready(m) => m.vertices.size() * 2 + m.indices.size(),
-                    Slot::Missing => 0,
-                })
-                .sum::<u64>()
+        self.bytes = self
+            .slots
+            .iter()
+            .map(|s| match s {
+                Slot::Ready(m) => m.vertices.size() * 2 + m.indices.size(),
+                Slot::Missing => 0,
+            })
+            .sum::<u64>()
             + u64::from(self.clip_len) * 48;
     }
 
@@ -974,6 +981,7 @@ impl ActorsGpu {
         self.max_joints = self.max_joints.max(joints);
         let mut lods = vec![ModelLod {
             error: 0.0,
+            screen: None,
             sections: meta
                 .sections
                 .iter()
@@ -983,6 +991,7 @@ impl ActorsGpu {
         }];
         lods.extend(meta.lods.iter().take(MAX_LODS - 1).map(|lod| ModelLod {
             error: lod.error,
+            screen: lod.screen_size,
             sections: lod.sections.iter().map(|r| (r[0], r[1])).collect(),
             depth: (lod.depth[0], lod.depth[1]),
         }));
@@ -1097,7 +1106,13 @@ impl ActorsGpu {
                     // model units.
                     let allowed = view.max_pixels * depth.max(1e-3)
                         / (view.pixels_per_unit * scale.max(1e-6));
-                    choose_lod(&model.lods, allowed)
+                    // The share of the view's height the instance covers, scaled as the
+                    // quality's allowed error is (a coarser preset switches sooner).
+                    let share = 2.0 * sphere.w * view.pixels_per_unit
+                        / (depth.max(1e-3) * view.view_height.max(1.0))
+                        * crate::quality::DEFAULT_LOD_PIXELS
+                        / view.max_pixels;
+                    choose_lod(&model.lods, allowed, Some(share))
                 });
                 // Below full opacity the screen-door discards (actors.wgsl `fs_main`).
                 let faded = instance.opacity < 1.0;
@@ -1146,7 +1161,7 @@ impl ActorsGpu {
                 && view.max_pixels > 0.0
             {
                 let allowed = SHADOW_LOD_TEXELS * view.shadow_texel / range.shadow_scale.max(1e-6);
-                range.shadow_lod = choose_lod(&model.lods, allowed);
+                range.shadow_lod = choose_lod(&model.lods, allowed, None);
             }
         }
         // The portrait's model, after everything the views draw.
@@ -1484,10 +1499,15 @@ fn max_scale(transform: &Mat4) -> f32 {
         .max(transform.z_axis.truncate().length())
 }
 
-/// The coarsest level whose deviation is within `allowed` model units.
-fn choose_lod(lods: &[ModelLod], allowed: f32) -> u8 {
+/// The coarsest level whose deviation is within `allowed` model units, or, for a
+/// hand-made level with a screen size, that the instance's `share` of the view's height
+/// is below (without a share, the shadow map's, by deviation too).
+fn choose_lod(lods: &[ModelLod], allowed: f32, share: Option<f32>) -> u8 {
     lods.iter()
-        .rposition(|lod| lod.error <= allowed)
+        .rposition(|lod| match (lod.screen, share) {
+            (Some(screen), Some(share)) => share < screen,
+            _ => lod.error <= allowed,
+        })
         .unwrap_or(0) as u8
 }
 

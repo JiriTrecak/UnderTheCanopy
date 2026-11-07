@@ -151,6 +151,118 @@ fn bakes_skinning_clips_states_and_sockets() {
     std::fs::remove_dir_all(&data).ok();
 }
 
+/// A kit: one texture asset and geometry-only pieces that bind its images; one piece
+/// carries hand-made levels of detail switched by deviation, another by screen size.
+#[test]
+fn kits_share_one_texture_set_and_cook_hand_made_levels() {
+    let data = fixture::data_folder("kit", |_| {});
+    let write = |path: &str, bytes: &[u8]| {
+        let file = data.join("base/assets").join(path);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, bytes).unwrap();
+    };
+    let json = |value: serde_json::Value| serde_json::to_vec_pretty(&value).unwrap();
+    write(
+        "kit/albedo.png",
+        &fixture::png(8, 8, |x, y| [(x * 30) as u8, (y * 30) as u8, 70, 255]),
+    );
+    write(
+        "kit/normal.png",
+        &fixture::png(4, 4, |_, _| [128, 128, 255, 255]),
+    );
+    write(
+        "kit/asset.json",
+        &json(
+            serde_json::json!({"id": "asset.kit", "name": "Kit", "kind": "texture",
+            "resources": [{"role": "albedo", "index": 1, "format": "png"},
+                          {"role": "normal", "index": 1, "format": "png"}]}),
+        ),
+    );
+    let bind =
+        serde_json::json!([{"asset": "asset.kit", "baseColor": "albedo", "normal": "normal"}]);
+    let piece = |id: &str, lods: serde_json::Value| {
+        serde_json::json!({"id": id, "name": id, "kind": "prop",
+            "resources": [{"role": "geometry", "index": 1, "format": "glb"},
+                          {"role": "geometry", "index": 2, "format": "glb"},
+                          {"role": "geometry", "index": 3, "format": "glb"}],
+            "textures": bind, "lods": lods})
+    };
+    for (folder, id, lods) in [
+        (
+            "rail-a",
+            "asset.rail-a",
+            serde_json::json!([{"geometry": 2}, {"geometry": 3}]),
+        ),
+        (
+            "rail-b",
+            "asset.rail-b",
+            serde_json::json!([{"geometry": 2, "screenSize": 0.4}, {"geometry": 3, "screenSize": 0.1}]),
+        ),
+    ] {
+        write(&format!("{folder}/asset.json"), &json(piece(id, lods)));
+        write(
+            &format!("{folder}/geometry.glb"),
+            &fixture::sheet(16, 0.04, "Rail"),
+        );
+        write(
+            &format!("{folder}/geometry_2.glb"),
+            &fixture::sheet(16, 0.01, "Rail"),
+        );
+        write(
+            &format!("{folder}/geometry_3.glb"),
+            &fixture::sheet(1, 0.0, "Rail"),
+        );
+    }
+    let report = cook(&options(&data, &data.join("out"))).unwrap();
+    assert_eq!(report.errors(), 0, "{:?}", report.diagnostics);
+    let pack = Pack::load(&data.join("out").join(PACK_FILE)).unwrap();
+
+    // Levels cook into their model, not as models of their own.
+    assert!(pack.entry("asset.rail-a/geometry_2.glb").is_none());
+    let a = pack.model("asset.rail-a/geometry.glb").unwrap();
+    let m = &a.meta;
+    let full = 16 * 16 * 2;
+    assert_eq!(m.sections.len(), 1);
+    assert_eq!(m.sections[0].index_count / 3, full);
+    assert_eq!(m.vertex_count, 17 * 17 * 2 + 2 * 2);
+    let triangles: Vec<u32> = m.lods.iter().map(|l| l.sections[0][1] / 3).collect();
+    assert_eq!(triangles, [full, 2]);
+    // Measured deviations: the gentler ripple strays by the difference of the ripples, the
+    // flat quad by the full ripple.
+    assert!(m.lods.iter().all(|l| l.screen_size.is_none()));
+    assert!((m.lods[0].error - 0.03).abs() < 0.005, "{:?}", m.lods);
+    assert!((m.lods[1].error - 0.04).abs() < 0.005, "{:?}", m.lods);
+    // Every level's indices stay inside the section's vertices (the full mesh's, then
+    // each level's).
+    let indices = a.indices();
+    let section = m.sections[0];
+    for lod in &m.lods {
+        let [first, count] = lod.sections[0];
+        for i in first..first + count {
+            assert!(indices.get(i as usize) < section.vertex_count);
+        }
+    }
+    let b = pack.model("asset.rail-b/geometry.glb").unwrap();
+    let sizes: Vec<Option<f32>> = b.meta.lods.iter().map(|l| l.screen_size).collect();
+    assert_eq!(sizes, [Some(0.4), Some(0.1)]);
+
+    // Both pieces bind the kit's images: one stored blob each, shared with the kit's own
+    // entry.
+    let bound = |model: &canopy_assets::Model, normal: bool| {
+        let t = &model.meta.materials[0].textures;
+        let name = if normal { &t.normal } else { &t.base_color };
+        pack.blob_id(name.as_deref().expect("bound")).unwrap()
+    };
+    assert_eq!(bound(&a, false), bound(&b, false));
+    assert_eq!(bound(&a, true), bound(&b, true));
+    assert_eq!(
+        bound(&a, false),
+        pack.blob_id("asset.kit/albedo.png").unwrap()
+    );
+    assert_ne!(bound(&a, false), bound(&a, true));
+    std::fs::remove_dir_all(&data).ok();
+}
+
 #[test]
 fn recooks_only_what_changed_and_is_deterministic() {
     let data = fixture::data_folder("incremental", |_| {});

@@ -336,7 +336,23 @@ pub fn stats(pack_path: &Path) -> Result<String> {
             .collect::<std::collections::BTreeMap<_, _>>()
             .values()
             .sum();
-        writeln!(out, "  {kind:?}: {} entries, {}", entries.len(), kib(bytes))?;
+        let named: u64 = entries.iter().map(|e| e.len).sum();
+        writeln!(
+            out,
+            "  {kind:?}: {} entries, {} distinct, {}{}",
+            entries.len(),
+            offsets.len(),
+            kib(bytes),
+            if named > bytes {
+                format!(
+                    " ({} as named: shared blobs save {})",
+                    kib(named),
+                    kib(named - bytes)
+                )
+            } else {
+                String::new()
+            }
+        )?;
     }
     writeln!(
         out,

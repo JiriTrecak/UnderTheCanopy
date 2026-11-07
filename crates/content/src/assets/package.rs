@@ -13,7 +13,9 @@ use super::{
     landscape::{
         AssetKind, GroundTexture, Harvesting, LandscapeAsset, TerrainImages, WaterProfile,
     },
-    models::{Capabilities, ModelTransform, PublishedModel},
+    models::{
+        Capabilities, ModelTransform, PublishedLod, PublishedModel, PublishedTextures, TextureSlots,
+    },
 };
 use crate::{
     error::Error,
@@ -54,6 +56,14 @@ pub struct AssetDefinition {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub materials: Vec<serde_json::Value>,
     pub capabilities: Option<Capabilities>,
+    /// Textures a model's materials take from another asset (a kit's texture set) instead
+    /// of the images its geometry embeds.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub textures: Vec<TextureBinding>,
+    /// Hand-made levels of detail of a model, finest first: drawn instead of the levels
+    /// the cooker would make.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lods: Vec<AuthoredLod>,
     /// How a model is shown wherever it is used.
     pub display: Option<Display>,
     /// Building shading for structures; props otherwise.
@@ -66,6 +76,53 @@ pub struct AssetDefinition {
     pub seconds: Option<f64>,
     pub license: Option<String>,
 }
+
+/// Textures of a model's material from another asset: each slot names an image of
+/// `asset` by its file stem (`albedo`, `normal_2`).
+#[skip_serializing_none]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct TextureBinding {
+    /// The asset holding the images: a `texture` asset (a kit's texture set).
+    pub asset: AuthoringId,
+    /// The glTF material it textures; absent, every material without a binding of its
+    /// own.
+    pub material: Option<String>,
+    pub base_color: Option<String>,
+    pub normal: Option<String>,
+    /// glTF layout: g = roughness, b = metalness.
+    pub metallic_roughness: Option<String>,
+    pub occlusion: Option<String>,
+    pub emissive: Option<String>,
+}
+
+impl TextureBinding {
+    fn slots(&self) -> TextureSlots {
+        TextureSlots {
+            base_color: self.base_color.clone(),
+            normal: self.normal.clone(),
+            metallic_roughness: self.metallic_roughness.clone(),
+            occlusion: self.occlusion.clone(),
+            emissive: self.emissive.clone(),
+        }
+    }
+}
+
+/// A hand-made level of detail: a further `geometry` file of the asset.
+#[skip_serializing_none]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AuthoredLod {
+    /// Index of the `geometry` file (2 or more).
+    pub geometry: u32,
+    /// Drawn while the model covers less than this share of the view's height (0–1);
+    /// without it, by its deviation from the full model, measured when cooked, like a
+    /// cooked level. Every level sets it or none does.
+    pub screen_size: Option<f64>,
+}
+
+/// The most hand-made levels a model may have (the renderer draws five in all).
+pub const MAX_AUTHORED_LODS: usize = 4;
 
 /// A file of an asset.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -276,12 +333,14 @@ pub fn index(packages: &[Package], files: Files, errors: &mut Vec<Error>) -> Ass
                 None => {}
             }
         }
+        check_kit(asset, &assets, &label, errors);
     }
 
+    // A hand-made level of detail cooks into its model, not as a geometry of its own.
     let geometry = |a: &AssetDefinition| {
         a.resources
             .iter()
-            .filter(|f| f.format == "glb" && !f.is_source())
+            .filter(|f| f.format == "glb" && !f.is_source() && lod_of(a, f).is_none())
             .map(|f| entry(a.id.as_str(), f))
             .collect::<Vec<_>>()
     };
@@ -402,6 +461,34 @@ pub fn index(packages: &[Package], files: Files, errors: &mut Vec<Error>) -> Ass
                 capabilities,
                 geometry: geometry.clone(),
                 scenery: bound.iter().map(|s| s.id.clone()).collect(),
+                lods: asset
+                    .lods
+                    .iter()
+                    .filter_map(|lod| {
+                        let file = asset.resources.iter().find(|f| {
+                            f.role == FileRole::Geometry
+                                && f.index == lod.geometry
+                                && f.format == "glb"
+                        })?;
+                        Some(PublishedLod {
+                            geometry: entry(id, file),
+                            screen_size: lod.screen_size,
+                        })
+                    })
+                    .collect(),
+                textures: asset
+                    .textures
+                    .iter()
+                    .filter_map(|binding| {
+                        let kit = assets.get(binding.asset.as_str())?;
+                        Some(PublishedTextures {
+                            material: binding.material.clone(),
+                            slots: binding.slots().map(|stem| {
+                                image_file(kit, stem).map(|f| entry(kit.id.as_str(), f))
+                            }),
+                        })
+                    })
+                    .collect(),
             });
         }
         // The landscape catalogue: models (by asset and by scenery id), ground textures.
@@ -472,4 +559,131 @@ pub fn index(packages: &[Package], files: Files, errors: &mut Vec<Error>) -> Ass
     }
     out.catalogue.sort_by(|a, b| a.id.cmp(&b.id));
     out
+}
+
+/// The hand-made level of detail a file of `asset` is, if it is one.
+fn lod_of<'a>(asset: &'a AssetDefinition, file: &AssetFile) -> Option<&'a AuthoredLod> {
+    (file.role == FileRole::Geometry && file.index >= 2)
+        .then(|| asset.lods.iter().find(|l| l.geometry == file.index))
+        .flatten()
+}
+
+const IMAGE_FORMATS: [&str; 4] = ["png", "jpg", "jpeg", "webp"];
+
+/// The runtime image of `asset` whose file stem is `stem` (`albedo_2`).
+fn image_file<'a>(asset: &'a AssetDefinition, stem: &str) -> Option<&'a AssetFile> {
+    asset.resources.iter().find(|f| {
+        !f.is_source()
+            && IMAGE_FORMATS.contains(&f.format.as_str())
+            && f.name().rsplit_once('.').is_some_and(|(s, _)| s == stem)
+    })
+}
+
+/// A model's texture bindings name images of texture assets, at most one binding per
+/// material; its levels of detail are further geometry files, each once, with screen
+/// sizes on every level or none, shrinking level by level.
+fn check_kit(
+    asset: &AssetDefinition,
+    assets: &BTreeMap<&str, &AssetDefinition>,
+    label: &str,
+    errors: &mut Vec<Error>,
+) {
+    let has_geometry = asset
+        .resources
+        .iter()
+        .any(|f| f.role == FileRole::Geometry && f.format == "glb");
+    if !asset.textures.is_empty() && !has_geometry {
+        errors.push(Error::new(label, "textures", "only a model binds textures"));
+    }
+    let mut materials = std::collections::BTreeSet::new();
+    for (i, binding) in asset.textures.iter().enumerate() {
+        let at = format!("textures[{i}]");
+        if !materials.insert(binding.material.clone()) {
+            let which = binding.material.as_deref().unwrap_or("every material");
+            errors.push(Error::new(label, &at, format!("{which} is bound twice")));
+        }
+        let Some(kit) = assets.get(binding.asset.as_str()) else {
+            errors.push(Error::new(
+                label,
+                &at,
+                format!("unknown asset {}", binding.asset),
+            ));
+            continue;
+        };
+        if kit.kind != AssetKind::Texture {
+            errors.push(Error::new(
+                label,
+                &at,
+                format!("{} is not a texture asset", binding.asset),
+            ));
+        }
+        let slots = binding.slots();
+        if slots.iter().next().is_none() {
+            errors.push(Error::new(label, &at, "binds no texture"));
+        }
+        for (slot, stem) in slots.iter() {
+            if image_file(kit, stem).is_none() {
+                errors.push(Error::new(
+                    label,
+                    format!("{at}.{slot}"),
+                    format!("{} has no image {stem}", binding.asset),
+                ));
+            }
+        }
+    }
+    if asset.lods.is_empty() {
+        return;
+    }
+    if asset.lods.len() > MAX_AUTHORED_LODS {
+        errors.push(Error::new(
+            label,
+            "lods",
+            format!("at most {MAX_AUTHORED_LODS} levels of detail"),
+        ));
+    }
+    let mut seen = std::collections::BTreeSet::new();
+    for (i, lod) in asset.lods.iter().enumerate() {
+        let at = format!("lods[{i}]");
+        let file = asset
+            .resources
+            .iter()
+            .find(|f| f.role == FileRole::Geometry && f.index == lod.geometry);
+        if lod.geometry < 2 || file.is_none_or(|f| f.format != "glb") {
+            errors.push(Error::new(
+                label,
+                &at,
+                format!(
+                    "geometry {} is not a further glb geometry file (index 2 or more)",
+                    lod.geometry
+                ),
+            ));
+        }
+        if !seen.insert(lod.geometry) {
+            errors.push(Error::new(label, &at, "geometry listed twice"));
+        }
+        if lod
+            .screen_size
+            .is_some_and(|s| !s.is_finite() || s <= 0.0 || s > 1.0)
+        {
+            errors.push(Error::new(
+                label,
+                format!("{at}.screenSize"),
+                "a share of the view's height, above 0 and at most 1",
+            ));
+        }
+    }
+    let sizes: Vec<f64> = asset.lods.iter().filter_map(|l| l.screen_size).collect();
+    if !sizes.is_empty() && sizes.len() != asset.lods.len() {
+        errors.push(Error::new(
+            label,
+            "lods",
+            "every level sets screenSize or none does",
+        ));
+    } else if sizes.windows(2).any(|w| w[1] >= w[0]) {
+        errors.push(Error::new(
+            label,
+            "lods",
+            "screenSize shrinks from each level to the next",
+        ));
+    }
 }

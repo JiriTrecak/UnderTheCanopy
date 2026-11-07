@@ -20,10 +20,76 @@ pub struct PublishedModel {
     pub canopy: Option<True>,
     /// Absent when the asset declares none.
     pub capabilities: Option<Capabilities>,
-    /// Published geometry paths, in resource order.
+    /// Published geometry paths, in resource order (levels of detail aside).
     pub geometry: Vec<String>,
     /// Scenery ids bound to this model.
     pub scenery: Vec<AuthoringId>,
+    /// Hand-made levels of detail of the first geometry, finest first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lods: Vec<PublishedLod>,
+    /// Textures its materials take from other assets, as pack entries.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub textures: Vec<PublishedTextures>,
+}
+
+/// A hand-made level of detail: its geometry's pack entry and when it is drawn.
+#[skip_serializing_none]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PublishedLod {
+    pub geometry: String,
+    /// Drawn while the model covers less than this share of the view's height; without
+    /// it, by its measured deviation like a cooked level.
+    pub screen_size: Option<f64>,
+}
+
+/// A material's textures taken from another asset (`asset.json` `textures`).
+#[skip_serializing_none]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PublishedTextures {
+    /// The glTF material; absent, every material without a binding of its own.
+    pub material: Option<String>,
+    pub slots: TextureSlots,
+}
+
+/// An image per material texture slot. In `asset.json` each names a file of the binding's
+/// asset by its stem (`albedo_2`); published, by its pack entry.
+#[skip_serializing_none]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct TextureSlots {
+    pub base_color: Option<String>,
+    pub normal: Option<String>,
+    pub metallic_roughness: Option<String>,
+    pub occlusion: Option<String>,
+    pub emissive: Option<String>,
+}
+
+impl TextureSlots {
+    /// Every set slot as (its `asset.json` name, value).
+    pub fn iter(&self) -> impl Iterator<Item = (&'static str, &String)> {
+        [
+            ("baseColor", &self.base_color),
+            ("normal", &self.normal),
+            ("metallicRoughness", &self.metallic_roughness),
+            ("occlusion", &self.occlusion),
+            ("emissive", &self.emissive),
+        ]
+        .into_iter()
+        .filter_map(|(slot, value)| value.as_ref().map(|v| (slot, v)))
+    }
+
+    /// The same slots with each value replaced (`None` drops it).
+    pub fn map(&self, f: impl Fn(&String) -> Option<String>) -> Self {
+        Self {
+            base_color: self.base_color.as_ref().and_then(&f),
+            normal: self.normal.as_ref().and_then(&f),
+            metallic_roughness: self.metallic_roughness.as_ref().and_then(&f),
+            occlusion: self.occlusion.as_ref().and_then(&f),
+            emissive: self.emissive.as_ref().and_then(&f),
+        }
+    }
 }
 
 /// The authored transform; placement scale and rotation apply outside it.
@@ -213,9 +279,18 @@ pub fn validate(models: &[PublishedModel], manifest: &Manifest, errors: &mut Vec
         if model.geometry.is_empty() {
             fail("needs geometry".into());
         }
-        for path in &model.geometry {
+        for path in model
+            .geometry
+            .iter()
+            .chain(model.lods.iter().map(|l| &l.geometry))
+        {
             if !outputs.contains(path.as_str()) {
                 fail(format!("geometry {path} is not a published output"));
+            }
+        }
+        for (_, path) in model.textures.iter().flat_map(|t| t.slots.iter()) {
+            if !outputs.contains(path.as_str()) {
+                fail(format!("texture {path} is not a published output"));
             }
         }
         for id in &model.scenery {

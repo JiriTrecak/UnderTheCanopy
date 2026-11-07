@@ -12,6 +12,7 @@ mod cache;
 pub mod diag;
 pub mod effects;
 mod inspect;
+mod lod;
 pub mod math;
 pub mod model;
 pub mod plan;
@@ -299,13 +300,25 @@ fn link(
     let tmp = pack.with_extension("pack.tmp");
     let file = fs::File::create(&tmp).with_context(|| format!("cannot write {}", tmp.display()))?;
     let mut writer = PackWriter::new(BufWriter::with_capacity(1 << 20, file))?;
+    // Each distinct blob once: by cache key, and by content, since one texture cooked
+    // under different keys (an image a model binds and the same image on its own, alike
+    // once cooked) is still one texture.
     let mut written = HashMap::new();
+    let mut by_content = HashMap::new();
     for entry in &entries {
         let location = match written.get(&entry.blob) {
             Some(&location) => location,
             None => {
                 let bytes = fs::read(cache.blob_path(&entry.blob))?;
-                let location = writer.write_blob(&bytes)?;
+                let content = *blake3::hash(&bytes).as_bytes();
+                let location = match by_content.get(&content) {
+                    Some(&location) => location,
+                    None => {
+                        let location = writer.write_blob(&bytes)?;
+                        by_content.insert(content, location);
+                        location
+                    }
+                };
                 written.insert(entry.blob.clone(), location);
                 location
             }
@@ -493,12 +506,30 @@ fn run(job: &Job, data: &plan::Locator, cache: &Cache, force: bool) -> Result<Jo
             published,
         } => {
             let bytes = read_source(data, path)?;
+            let mut lods = Vec::new();
+            let mut images = BTreeMap::new();
+            if let Some(model) = published {
+                for lod in &model.lods {
+                    lods.push(model::LodSource {
+                        name: lod.geometry.clone(),
+                        glb: read_source(data, &lod.geometry)?,
+                        screen_size: lod.screen_size.map(|s| s as f32),
+                    });
+                }
+                for (_, image) in model.textures.iter().flat_map(|t| t.slots.iter()) {
+                    if !images.contains_key(image) {
+                        images.insert(image.clone(), read_source(data, image)?);
+                    }
+                }
+            }
             let source = model::ModelSource {
                 name: path,
                 asset,
                 profile,
                 faction: *faction,
                 published: published.as_deref(),
+                lods: &lods,
+                images: &images,
             };
             if let Some(cooked) = model::cook(&source, &bytes, &mut diags) {
                 entries.push(store(path.clone(), EntryKind::Model, cooked.blob)?);
@@ -540,14 +571,22 @@ fn run(job: &Job, data: &plan::Locator, cache: &Cache, force: bool) -> Result<Jo
             }
         }
         Job::Image { path, params } => {
+            // Through the texture cache, as a model's images: one image cooked alike for a
+            // model and on its own is encoded once and stored once.
             let bytes = read_source(data, path)?;
-            match Image::decode(&bytes) {
-                Ok(image) => entries.push(store(
-                    path.clone(),
-                    EntryKind::Texture,
-                    texture::cook(&image, *params),
-                )?),
-                Err(e) => diags.error(format!("undecodable image: {e}")),
+            let key = texture_key(&bytes, model::Select::Image, *params);
+            if force || !cache.has_blob(&key) {
+                match Image::decode(&bytes) {
+                    Ok(image) => cache.store_blob(&key, &texture::cook(&image, *params))?,
+                    Err(e) => diags.error(format!("undecodable image: {e}")),
+                }
+            }
+            if cache.has_blob(&key) {
+                entries.push(JobEntry {
+                    name: path.clone(),
+                    kind: EntryKind::Texture,
+                    blob: key,
+                });
             }
         }
         Job::Tile { path, params } => {
@@ -673,12 +712,14 @@ fn run(job: &Job, data: &plan::Locator, cache: &Cache, force: bool) -> Result<Jo
 }
 
 /// Textures are keyed by their image bytes and how they are cooked, so identical images
-/// in different models are encoded once.
+/// in different models and assets are encoded once (and, identical once cooked, stored
+/// once in the pack). The key follows the texture blob's own version, so a change to the
+/// rest of the format encodes nothing again.
 fn texture_key(bytes: &[u8], select: model::Select, params: TextureParams) -> String {
     let mut hasher = blake3::Hasher::new();
     hasher.update(b"canopy-cook texture");
     hasher.update(&COOK_VERSION.to_le_bytes());
-    hasher.update(&FORMAT_VERSION.to_le_bytes());
+    hasher.update(&canopy_assets::TEXTURE_FORMAT_VERSION.to_le_bytes());
     hasher.update(&serde_json::to_vec(&(select, params)).expect("params serialise"));
     hasher.update(bytes);
     hex(hasher.finalize().as_bytes())

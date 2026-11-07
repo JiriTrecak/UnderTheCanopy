@@ -178,6 +178,13 @@ impl Pack {
         self.by_name.get(name).map(|&i| &self.entries[i])
     }
 
+    /// Which stored blob the entry named `name` reads: entries of equal ids share one blob
+    /// (the cooker stores identical cooked bytes once, whatever asset they came from), so
+    /// what is made from one, such as an uploaded texture, serves them all.
+    pub fn blob_id(&self, name: &str) -> Option<u64> {
+        self.entry(name).map(|e| e.offset)
+    }
+
     /// The blob of the entry named `name`.
     pub fn get(&self, name: &str) -> Result<Blob<'_>, Error> {
         let entry = self

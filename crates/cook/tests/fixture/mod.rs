@@ -274,6 +274,44 @@ pub fn building() -> Vec<u8> {
     g.glb()
 }
 
+/// A geometry-only kit piece: a square metre of `n`×`n` cells, rippled by `bump` metres,
+/// with one untextured material named `material` (its textures come from a kit asset).
+pub fn sheet(n: u16, bump: f32, material: &str) -> Vec<u8> {
+    let mut g = Gltf::new();
+    let rail =
+        g.material(json!({"name": material, "pbrMetallicRoughness": {"metallicFactor": 0.0}}));
+    let side = usize::from(n) + 1;
+    let mut positions = Vec::new();
+    let mut uvs = Vec::new();
+    for j in 0..side {
+        for i in 0..side {
+            let (x, z) = (i as f32 / f32::from(n), j as f32 / f32::from(n));
+            let y = bump * (x * 25.13).sin() * (z * 25.13).sin();
+            positions.push([x - 0.5, y, z - 0.5]);
+            uvs.push([x, z]);
+        }
+    }
+    let mut indices = Vec::new();
+    for j in 0..n {
+        for i in 0..n {
+            let at = |i: u16, j: u16| j * (n + 1) + i;
+            indices.extend([at(i, j), at(i, j + 1), at(i + 1, j + 1)]);
+            indices.extend([at(i, j), at(i + 1, j + 1), at(i + 1, j)]);
+        }
+    }
+    let normals = vec![[0.0, 1.0, 0.0]; positions.len()];
+    let p = g.floats(&positions);
+    let nm = g.floats(&normals);
+    let uv = g.vec2(&uvs);
+    let ix = g.indices(&indices);
+    let mesh = g.mesh(vec![json!({
+        "attributes": {"POSITION": p, "NORMAL": nm, "TEXCOORD_0": uv},
+        "indices": ix, "material": rail})]);
+    let node = g.node(json!({"name": "piece", "mesh": mesh}));
+    g.root(node);
+    g.glb()
+}
+
 /// A skinned strip: joint `root` at the origin, joint `arm` at (0, 1, 0) with a socket
 /// node one metre further. Clip `bend` turns `arm` 90° about +Z over one second.
 pub fn creature() -> Vec<u8> {
