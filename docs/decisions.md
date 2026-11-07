@@ -1318,6 +1318,17 @@ Jiri: kits are "super important" for our content from now on. Reforged builds it
 - **Per biome** (`blocks.abyss`: `color`, `fade`, `depth`, `slope`); by default `#04050a` (night-black with a breath of blue), 16 m, 28 m and 0.25, the deepest-reading of four options captured on the Depth Bench (pure black over 4 m and over 10 m, a dusk blue `#0b0d17` over 18 m; Claude's recommendation, for Jiri's review). The Depth Bench (`base/maps/showcase/depth-bench.utcm`, `tools/maps/depth_bench.py`) shows terraces to level 15, a chasm with a land bridge and a pit in a level-10 plateau.
 - **Shadows**: the view-fitted slice (6 m under the focus to 12 m over it) now also reaches the lowest and highest lit ground in view, at most 48 m each way (a void's floor counts at its rim), so tall cliffs keep their shadows; a view whose ground lies within the old band is fitted as before.
 
+### Decisions on the mood features (Jiri, 2026-11-07)
+
+- **The void's abyss**: look D, near-black `#04050a` fading over 16 m with the floor 28 m down (the default; a biome may override it).
+- **Model normal maps** read red along +u (the fix is merged): every Tripo and glTF model's surface detail now catches the light from the right side.
+- **Cutout textures** never lose alpha in their mips (merged): foliage keeps its density at a distance instead of thinning and stippling.
+- **Distance fog counts from the camera's focus by default**, so zoom never changes how readable the battle is; `from: eye` keeps Warcraft's way.
+- **Fog follows the daylight by default**: its colours are authored by day and take the hour's ambient light; `followsDaylight: false` for fog that glows.
+- **Atmospheres ship with the first real map**; the Reforged mine benchmark gets its own in the lab.
+- **Scenery lights fall off linearly by default**, and their budgets are sized so real maps never reach them (236 lights, 112 flames on every preset).
+- **A light torch flame** (one or two effect graphs instead of six) is made with Roots.
+
 ## D119. Model budgets, materials and kits from the Reforged study (2026-11-07, Jiri)
 
 - **Budgets** per class (skill canopy-tripo, docs/art-direction.md Models): rocks, small props, plants and spires 1k triangles; large rocks, walls and kit pieces 2–3k; landmark frame pieces 4–6k; equipment 1k; worker 4k, unit 5k, large unit 8k, hero 10k; small building 4k, tower 6k, production 8k, main hall 10k. Units and buildings stay at about half of Reforged's (Jiri agreed); environment drops to Reforged's level. Inputs carry less shape detail: every concept and Tripo prompt ends with the low-poly clause (Jiri: "smaller tri count means that our models will come out chunkier … bit less detail re: shapes, which will make them crispier").

@@ -165,6 +165,9 @@ pub struct Haze {
 pub struct Fog {
     pub distance: Option<DistanceFog>,
     pub height: Option<HeightFog>,
+    /// Whether its colours darken and tint with the hour's light (true when absent; the
+    /// colours are as authored by day). False for fog that glows by itself.
+    pub follows_daylight: Option<bool>,
 }
 
 /// How distance fog thickens (Warcraft III's styles).
@@ -189,10 +192,10 @@ pub enum FogStyle {
 #[serde(rename_all = "camelCase")]
 pub enum FogOrigin {
     /// The eye, as Warcraft III does: zooming out fogs more of the view.
-    #[default]
     Eye,
-    /// The camera's focus: distances count past the eye's distance to what it looks
-    /// at, so the view fogs the same at every zoom.
+    /// The camera's focus (the default): distances count past the eye's distance to
+    /// what it looks at, so the view fogs the same at every zoom.
+    #[default]
     Focus,
 }
 
@@ -203,7 +206,7 @@ pub enum FogOrigin {
 pub struct DistanceFog {
     /// Linear when absent.
     pub style: Option<FogStyle>,
-    /// `eye` when absent.
+    /// `focus` when absent.
     pub from: Option<FogOrigin>,
     /// `#rrggbb`.
     pub color: String,

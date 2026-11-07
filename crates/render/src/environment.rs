@@ -1368,7 +1368,23 @@ impl Lighting {
             unit_fill: l.night_units.map_or(0.0, |u| u.fill * tone_weights(hour).2),
             canopy: biome.canopy,
             grade: biome.grade.clone(),
-            fog: crate::world_fog::WorldFog::of(biome.fog.as_ref()),
+            fog: {
+                let mut fog = crate::world_fog::WorldFog::of(biome.fog.as_ref());
+                // Fog colours are authored by day: they follow the hour's ambient light
+                // (its dimming and its dawn, dusk and night tones) unless told not to.
+                if biome
+                    .fog
+                    .as_ref()
+                    .is_some_and(|f| f.follows_daylight != Some(false))
+                {
+                    let day = set.day.ambient.linear() * set.day.ambient.multiplier;
+                    let now = ambient_rgb * ambient_m;
+                    let follow = (now / day.max(Vec3::splat(1e-4))).min(Vec3::splat(4.0));
+                    fog.distance_color *= follow;
+                    fog.height_color *= follow;
+                }
+                fog
+            },
         }
     }
 }

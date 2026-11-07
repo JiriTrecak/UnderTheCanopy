@@ -36,6 +36,10 @@ pub struct Fog {
     pub distance: Option<DistanceFog>,
     #[serde(default)]
     pub height: Option<HeightFog>,
+    /// Whether the fog's colours darken and tint with the hour's light (true when
+    /// absent): the colours are as authored by day.
+    #[serde(default)]
+    pub follows_daylight: Option<bool>,
 }
 
 /// How distance fog thickens with distance (Warcraft III's fog styles).
@@ -56,10 +60,10 @@ pub enum FogStyle {
 #[serde(rename_all = "camelCase")]
 pub enum FogOrigin {
     /// The eye, as Warcraft III does: zooming out fogs more of the view.
-    #[default]
     Eye,
-    /// The camera's focus: `start` and `end` count from the eye's distance to what it
-    /// looks at, so the view at its focus fogs the same at every zoom.
+    /// The camera's focus (the default): `start` and `end` count from the eye's distance
+    /// to what it looks at, so the view at its focus fogs the same at every zoom.
+    #[default]
     Focus,
 }
 
@@ -369,8 +373,13 @@ mod tests {
         )));
         assert_eq!(focus.distance_for(40.0), [1.0, 50.0, 100.0, 1.0]);
         let eye = WorldFog::of(Some(&fog(
+            r##"{"distance": {"from": "eye", "color": "#000000", "start": 10, "end": 60}}"##,
+        )));
+        // Focus is the default.
+        let unset = WorldFog::of(Some(&fog(
             r##"{"distance": {"color": "#000000", "start": 10, "end": 60}}"##,
         )));
+        assert_eq!(unset.distance_for(40.0), focus.distance_for(40.0));
         assert_eq!(eye.distance_for(40.0), eye.distance);
     }
 
