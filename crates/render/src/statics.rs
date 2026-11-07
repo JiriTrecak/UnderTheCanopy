@@ -19,7 +19,7 @@ use crate::{
 };
 use anyhow::{Context, Result};
 use bytemuck::{Pod, Zeroable};
-use canopy_assets::{IndexFormat, ModelMeta, Pack};
+use canopy_assets::{IndexFormat, ModelMeta, Pack, SkinVertex};
 use glam::{Mat4, Vec3, Vec4};
 use std::collections::{BTreeMap, HashMap};
 use wgpu::util::DeviceExt;
@@ -147,6 +147,21 @@ struct ModelUniform {
     position_extent: [f32; 4],
     uv: [f32; 4],
     wind: [f32; 4],
+    /// The idle clip's skin offsets (main, depth stream), first matrix, joints.
+    anim: [u32; 4],
+    /// Clip seconds, baked frames, 1 when the idle clip plays.
+    clip: [f32; 4],
+}
+
+/// The animation states scenery loops where it stands, by preference (D118).
+pub const IDLE_STATES: [&str; 2] = ["idle", "stand"];
+
+/// The clip a static model loops: its first [`IDLE_STATES`] state, if it has a skin.
+pub fn idle_clip(model: &canopy_assets::Model) -> Option<usize> {
+    model.skin()?;
+    let state = IDLE_STATES.iter().find_map(|s| model.state(s))?;
+    let clip = model.meta.clips.get(state.clip as usize)?;
+    (clip.frame_count > 0).then_some(state.clip as usize)
 }
 
 #[repr(C)]
@@ -215,6 +230,8 @@ struct GpuModel {
 pub struct StaticsStats {
     pub models: u32,
     pub instances: u32,
+    /// Instances that loop an idle clip (D118).
+    pub animated: u32,
     pub forward_draws: u32,
     pub shadow_draws: u32,
 }
@@ -223,6 +240,12 @@ pub struct StaticsGpu {
     models: Vec<GpuModel>,
     forward_draws: Vec<DrawRecord>,
     blend_draws: Vec<DrawRecord>,
+    /// This frame's order of `blend_draws`: alpha-blended models farthest first (by their
+    /// nearest instance in view), then the order-free ones (additive, modulated).
+    /// Instances of one model keep the GPU's order.
+    blend_order: Vec<usize>,
+    /// World spheres of the instances of models with alpha-blended sections, by model.
+    blend_spheres: Vec<(usize, Vec4)>,
     shadow_draws: Vec<DrawRecord>,
     pipelines: HashMap<Variant, wgpu::RenderPipeline>,
     /// Opaque sections of models the cutaway or the RTS ceiling may cut, by
@@ -345,10 +368,16 @@ impl StaticsGpu {
                     },
                     count: None,
                 },
+                storage(3, false, wgpu::ShaderStages::VERTEX, true),
+                storage(4, false, wgpu::ShaderStages::VERTEX, true),
             ],
         });
 
         let mut models = Vec::new();
+        // Idle clips of animated scenery: skin words, then matrix rows (D118).
+        let mut idle_skin: Vec<SkinVertex> = Vec::new();
+        let mut idle_frames: Vec<[f32; 4]> = Vec::new();
+        let mut animated = 0u32;
         let mut gpu_instances = Vec::with_capacity(instances.len());
         let mut items = Vec::with_capacity(instances.len());
         let mut model_uniforms: Vec<u8> = Vec::new();
@@ -411,6 +440,34 @@ impl StaticsGpu {
                 materials.push(textures.material(device, queue, pack, material, glow)?);
             }
 
+            // A model with an idle clip loops it in place, every instance at its own phase.
+            let mut anim = [0u32; 4];
+            let mut clip = [0.0f32; 4];
+            if let (Some(index), Some(skin), Some(skeleton)) =
+                (idle_clip(&model), model.skin(), meta.skeleton.as_ref())
+            {
+                let c = &meta.clips[index];
+                anim = [
+                    idle_skin.len() as u32,
+                    0,
+                    (idle_frames.len() / 3) as u32,
+                    skeleton.joints.len() as u32,
+                ];
+                idle_skin.extend_from_slice(skin);
+                anim[1] = idle_skin.len() as u32;
+                if let Some(depth) = model.depth_skin() {
+                    idle_skin.extend_from_slice(depth);
+                }
+                for m in model.clip_matrices(index) {
+                    idle_frames.extend([
+                        [m[0], m[1], m[2], m[3]],
+                        [m[4], m[5], m[6], m[7]],
+                        [m[8], m[9], m[10], m[11]],
+                    ]);
+                }
+                clip = [c.duration, c.frame_count as f32, 1.0, 0.0];
+                animated += placed.len() as u32;
+            }
             let wind = meta.wind.as_ref();
             let rest_height = meta.rest_bounds.max[1];
             let uniform = ModelUniform {
@@ -443,6 +500,8 @@ impl StaticsGpu {
                     },
                     meta.plant_height.unwrap_or(12.0),
                 ],
+                anim,
+                clip,
             };
             model_uniforms.extend_from_slice(bytemuck::bytes_of(&uniform));
             model_uniforms.resize(
@@ -555,9 +614,13 @@ impl StaticsGpu {
                         first_instance: 0,
                     });
                     draw_info.push([m as u32, list as u32, 0, 0]);
-                    match model.materials[section.material as usize].variant {
-                        Variant::Blend { .. } => blend_draws.push(record),
-                        _ => forward_draws.push(record),
+                    if model.materials[section.material as usize]
+                        .variant
+                        .is_blend()
+                    {
+                        blend_draws.push(record);
+                    } else {
+                        forward_draws.push(record);
                     }
                 }
             }
@@ -662,6 +725,17 @@ impl StaticsGpu {
             usage: wgpu::BufferUsages::STORAGE,
             mapped_at_creation: false,
         });
+        let idle_skin_buffer = storage_init(
+            "static idle skin",
+            bytemuck::cast_slice(&idle_skin),
+            wgpu::BufferUsages::empty(),
+        );
+        let idle_frame_buffer = storage_init(
+            "static idle frames",
+            bytemuck::cast_slice(&idle_frames),
+            wgpu::BufferUsages::empty(),
+        );
+        bytes += (idle_skin.len() * 8 + idle_frames.len() * 16) as u64;
         if model_uniforms.is_empty() {
             model_uniforms.resize(MODEL_STRIDE as usize, 0);
         }
@@ -709,6 +783,14 @@ impl StaticsGpu {
                         offset: 0,
                         size: wgpu::BufferSize::new(std::mem::size_of::<ModelUniform>() as u64),
                     }),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: idle_skin_buffer.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: idle_frame_buffer.as_entire_binding(),
                 },
             ],
         });
@@ -843,27 +925,8 @@ impl StaticsGpu {
                 }),
             ];
             let mut pipelines = HashMap::new();
-            for variant in [
-                Variant::Opaque {
-                    double_sided: false,
-                },
-                Variant::Opaque { double_sided: true },
-                Variant::Mask {
-                    double_sided: false,
-                },
-                Variant::Mask { double_sided: true },
-                Variant::Blend {
-                    double_sided: false,
-                },
-                Variant::Blend { double_sided: true },
-            ] {
-                let (double_sided, a2c, blend) = match variant {
-                    Variant::Opaque { double_sided } => (double_sided, false, None),
-                    Variant::Mask { double_sided } => (double_sided, true, None),
-                    Variant::Blend { double_sided } => {
-                        (double_sided, false, Some(wgpu::BlendState::ALPHA_BLENDING))
-                    }
-                };
+            for variant in Variant::ALL {
+                let (cull_mode, a2c, blend) = variant.states();
                 let opaque = matches!(variant, Variant::Opaque { .. });
                 let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                     label: Some("statics"),
@@ -875,7 +938,7 @@ impl StaticsGpu {
                         buffers: &main_buffers,
                     },
                     primitive: wgpu::PrimitiveState {
-                        cull_mode: (!double_sided).then_some(wgpu::Face::Back),
+                        cull_mode,
                         ..Default::default()
                     },
                     depth_stencil: Some(targets::scene_depth(blend.is_none())),
@@ -1025,6 +1088,7 @@ impl StaticsGpu {
         let stats = StaticsStats {
             models: models.len() as u32,
             instances: items.len() as u32,
+            animated,
             forward_draws: (forward_draws.len() + blend_draws.len()) as u32,
             shadow_draws: shadow_draws.len() as u32,
         };
@@ -1035,6 +1099,24 @@ impl StaticsGpu {
                 .iter()
                 .map(|i| (i.info[0] as usize, Vec4::from_array(i.sphere))),
         );
+        let blend_spheres: Vec<(usize, Vec4)> = {
+            let sorted: std::collections::BTreeSet<usize> = blend_draws
+                .iter()
+                .filter(|d| {
+                    let model = &models[d.model];
+                    let section = model.sections[d.section.unwrap_or(0)];
+                    !model.materials[section.material as usize]
+                        .variant
+                        .is_order_free()
+                })
+                .map(|d| d.model)
+                .collect();
+            items
+                .iter()
+                .map(|i| (i.info[0] as usize, Vec4::from_array(i.sphere)))
+                .filter(|(m, _)| sorted.contains(m))
+                .collect()
+        };
         Ok(Self {
             in_camera: vec![!0; cells.words],
             in_sun: vec![!0; cells.words],
@@ -1046,6 +1128,8 @@ impl StaticsGpu {
             slot_of,
             models,
             forward_draws,
+            blend_order: (0..blend_draws.len()).collect(),
+            blend_spheres,
             blend_draws,
             shadow_draws,
             pipelines,
@@ -1081,6 +1165,31 @@ impl StaticsGpu {
     ) {
         self.in_camera = self.cells.touching(&frustum_planes(camera));
         self.in_sun = self.cells.touching(&frustum_planes(sun));
+        if self.blend_draws.len() > 1 {
+            // Each alpha-blended model's nearest instance in view (`w` of the view).
+            let planes = frustum_planes(camera);
+            let w = camera.row(3);
+            let mut depths = vec![f32::MAX; self.models.len()];
+            for &(m, sphere) in &self.blend_spheres {
+                if sphere_visible(&planes, sphere) {
+                    depths[m] = depths[m].min(w.dot(sphere.truncate().extend(1.0)));
+                }
+            }
+            let variant = |d: &DrawRecord| {
+                let model = &self.models[d.model];
+                let section = model.sections[d.section.unwrap_or(0)];
+                model.materials[section.material as usize].variant
+            };
+            let draws = &self.blend_draws;
+            self.blend_order.sort_by(|&a, &b| {
+                let (da, db) = (&draws[a], &draws[b]);
+                let (va, vb) = (variant(da), variant(db));
+                va.is_order_free()
+                    .cmp(&vb.is_order_free())
+                    .then(depths[db.model].total_cmp(&depths[da.model]))
+                    .then((da.model, da.section, da.list).cmp(&(db.model, db.section, db.list)))
+            });
+        }
         let mut planes = [[0.0; 4]; 12];
         for (i, p) in frustum_planes(camera)
             .iter()
@@ -1265,7 +1374,11 @@ impl StaticsGpu {
         frame: &wgpu::BindGroup,
     ) -> u32 {
         pass.set_bind_group(0, frame, &[]);
-        self.draw_sections(pass, self.blend_draws.iter(), false)
+        self.draw_sections(
+            pass,
+            self.blend_order.iter().map(|&i| &self.blend_draws[i]),
+            false,
+        )
     }
 
     /// The casters' depth; `ceiling`: the biome's shadow ceiling over a giant's base.

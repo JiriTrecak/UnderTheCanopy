@@ -96,7 +96,7 @@ fn vs_main(in: VertexIn, @builtin(instance_index) id: u32) -> VsOut {
     out.world = world;
     out.clip = frame.view_proj * vec4f(world, 1.0);
     out.normal = normalize(n);
-    out.uv = model.uv.xy + in.uv * model.uv.zw;
+    out.uv = model.uv.xy + in.uv * model.uv.zw + material_uv_offset();
     out.color = in.color;
     out.instance = id;
     return out;
@@ -118,6 +118,9 @@ fn actor_color(in: VsOut, front: bool) -> vec4f {
     // The night's rim and fill keep units and buildings readable; effect models (tinted)
     // keep their own look.
     f.unit = select(0.0, 1.0, all(actor.tint == vec4f(1.0)));
+    // Live models move: their emissive pulses keep in step (phase 0) rather than follow
+    // where they stand.
+    f.phase = 0.0;
     return shade_material(f) * actor.tint;
 }
 
@@ -127,7 +130,7 @@ fn fs_main(in: VsOut, @builtin(front_facing) front: bool) -> SceneOut {
     if ((has(ALPHA_MASK) && shaded.a <= 0.0) || dither_discard(1.0 - actors[in.instance].look.x, in.clip.xy)) {
         discard;
     }
-    return scene_out(shaded, in.world);
+    return material_out(shaded, in.world);
 }
 
 // Opaque sections of fully opaque instances: nothing to discard, so the GPU shades only
@@ -170,7 +173,7 @@ fn vs_masked(in: VertexIn, @builtin(instance_index) id: u32) -> MaskedOut {
     let world = affine_point(m, affine_point(skin, local));
     var out: MaskedOut;
     out.clip = frame.view_proj * vec4f(world, 1.0);
-    out.uv = model.uv.xy + in.uv * model.uv.zw;
+    out.uv = model.uv.xy + in.uv * model.uv.zw + material_uv_offset();
     return out;
 }
 

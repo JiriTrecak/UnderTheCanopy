@@ -65,8 +65,26 @@ Authority: `crates/content/src/assets/package.rs` (formats and the registries bu
   - `animations`: the semantic → clip map, with events such as the `hit`/`release` contact time as a share of the clip; a gait (`walk`, `run`, `charge`, `carry_walk`, `carry_run`) may declare `nominalSpeed`, the ground speed in the model's own metres per second at which its clip plays at rate 1 without sliding feet. The clip's rate is then the unit's measured ground speed ÷ (`nominalSpeed` × the scale it is drawn at), clamped to 0.4–3×. Without it, gaits play at the engine's 1.5×, as the ants do;
   - `sockets`: model nodes for missiles, cargo and effects;
   - `groundContact`: `pivot` or `terrain`;
-  - `wind`, `canopy`, `blocker`, `vegetationClearance`, `dimensions`.
+  - `wind`, `canopy`, `blocker`, `vegetationClearance`, `dimensions`;
+  - `materials`: per-material overrides, by glTF material name (below).
 - `shading: "building"` gives a structure the building material; the default is prop.
+- **Scenery that moves** (D118): a placed model (scenery, a standing tree) whose `animations` declare `idle` (or else `stand`) loops that clip where it stands, each placement from its own point in the clip (from where it stands; the same on every machine). Swinging lanterns, turning wheels, lifts: rigid nodes or a skin, baked like any clip. Nothing else of the model changes; trees with only `hit`/`fall`/`decay` stand still as before.
+- **Material overrides** (D118), `capabilities.materials`, a list of `{"material": <glTF name>, …}`; unset fields keep the glTF's:
+  - `blend`: `opaque`, `cutout` (alpha-tested at `alphaCutoff`), `alpha` (blended), `additive` (adds colour × alpha, unlit: glow cards, light shafts) or `modulate` (multiplies the scene by its colour faded to white by alpha, unlit: stains, shade). Blended materials cast no shadow and write no depth; additive and modulated ones need no sorting, alpha-blended ones sort by model (back to front), not by instance or triangle. In a glTF, `alphaMode` and `doubleSided` are read as usual, and the material extra `blend: "additive" | "modulate"` says what glTF can't; the override wins.
+  - `doubleSided`, `castsShadow`, `alphaCutoff`.
+  - `emissivePulse`: `{"period": s, "min": a, "max": b, "curve": [0–1 ×2–8], "sync": false}`: the emission (an additive material's whole colour) runs from `min` to `max` over `period` seconds along `curve` (evenly spaced, looped) or a sine; each placement at its own phase unless `sync`. Live models (units, buildings) pulse in step.
+  - `uvScroll`: `[u, v]` texture lengths per second for every texture of the material: water, lava, conveyors.
+
+```json
+"capabilities": {
+  "animations": [{"semantic": "idle", "clip": "sway", "loop": true, "events": []}],
+  "materials": [
+    {"material": "lamp", "emissivePulse": {"period": 1.3, "min": 0.6, "max": 2.2, "curve": [0.7, 1, 0.4, 0.9, 0.6, 1, 0.2, 0.8]}},
+    {"material": "glow", "blend": "additive", "doubleSided": true},
+    {"material": "lava", "uvScroll": [0, -0.35]}
+  ]
+}
+```
 - **Buildings at work** (D65): a building model may declare the states `idle` (its rest pose: a still clip, nothing moves), `work` (loops while it works), `spawn` (once per trained unit) and, for a tower, `attack` (once per shot its crew fires; a node named `turret` turns to face the target, its sockets with it). A network node (D66) works while it powers the network. Moving parts are rigid nodes, not skins; event `time` is seconds into the clip. A material's glTF extra `activeGlow: {pulse, flow}` makes its emission dark at rest and alive while the building works. Built by `tools/buildings/<building>.py` from a segmented Tripo model; review on the `beetle-bench` map.
 
 **Ground textures** (`terrain-material`) carry `terrain`: tile size, atlas, channel roles and packed runtime tiles.

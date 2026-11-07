@@ -187,6 +187,8 @@ fn model_blob() -> Vec<u8> {
         normal_scale: 1.0,
         occlusion_strength: 1.0,
         active: None,
+        pulse: None,
+        uv_scroll: [0.0; 2],
         textures: MaterialTextures::default(),
     };
     let meta = ModelMeta {

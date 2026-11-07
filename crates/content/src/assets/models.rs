@@ -142,7 +142,64 @@ pub struct Capabilities {
     pub ground_contact: Option<GroundContact>,
     pub walkable: Option<Walkable>,
     pub harvesting: Option<HarvestingCapability>,
+    /// Per-material overrides of the model's own (glTF) materials: blending, faces, emissive
+    /// pulse, texture scroll (D118).
+    pub materials: Option<Vec<MaterialOverride>>,
 }
+
+/// How a material covers what is behind it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum MaterialBlend {
+    /// Solid.
+    Opaque,
+    /// Alpha-tested at `alphaCutoff` (glTF `MASK`).
+    Cutout,
+    /// Alpha-blended over the scene (glTF `BLEND`).
+    Alpha,
+    /// Adds its colour × alpha to the scene, unlit: glow cards, light shafts.
+    Additive,
+    /// Multiplies the scene by its colour (faded to white by alpha), unlit: stains, shade.
+    Modulate,
+}
+
+/// One material's overrides, by its glTF material name. Unset fields keep the glTF's.
+#[skip_serializing_none]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MaterialOverride {
+    /// The glTF material's name.
+    pub material: String,
+    pub blend: Option<MaterialBlend>,
+    /// Alpha below which a cutout material is cut, 0–1.
+    pub alpha_cutoff: Option<f64>,
+    pub double_sided: Option<bool>,
+    /// Whether the material casts a shadow (blended materials never do).
+    pub casts_shadow: Option<bool>,
+    pub emissive_pulse: Option<EmissivePulse>,
+    /// Texture lengths per second every texture of the material scrolls, along U and V.
+    pub uv_scroll: Option<[f64; 2]>,
+}
+
+/// A looping change of a material's emission (an additive material's whole colour): its
+/// strength runs from `min` to `max` and back over `period` seconds, along `curve` when
+/// given (evenly spaced 0–1 values over one period, looped) or a sine.
+#[skip_serializing_none]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct EmissivePulse {
+    /// Seconds per cycle.
+    pub period: f64,
+    pub min: f64,
+    pub max: f64,
+    /// 2–8 values 0–1 (0 is `min`, 1 `max`), evenly spaced over the period.
+    pub curve: Option<Vec<f64>>,
+    /// Every placement pulses in step; by default each starts at its own point.
+    pub sync: Option<bool>,
+}
+
+/// Most values an [`EmissivePulse::curve`] holds.
+pub const PULSE_CURVE_MAX: usize = 8;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -264,6 +321,43 @@ pub struct HarvestingCapability {
     pub definition: Option<AuthoringId>,
 }
 
+impl MaterialOverride {
+    /// The rules of the numbers (the cooker checks the names against the glTF).
+    pub fn check(&self) -> Result<(), String> {
+        if let Some(c) = self.alpha_cutoff
+            && !(c > 0.0 && c < 1.0)
+        {
+            return Err(format!("alphaCutoff {c} must be between 0 and 1"));
+        }
+        if let Some(scroll) = self.uv_scroll
+            && scroll.iter().any(|v| !v.is_finite() || v.abs() > 100.0)
+        {
+            return Err("uvScroll must be finite, at most 100 per second".into());
+        }
+        if let Some(p) = &self.emissive_pulse {
+            if !(p.period.is_finite() && p.period >= 0.05) {
+                return Err(format!(
+                    "emissivePulse.period {} must be at least 0.05 s",
+                    p.period
+                ));
+            }
+            if !(p.min.is_finite() && p.max.is_finite() && p.min >= 0.0 && p.max >= 0.0) {
+                return Err("emissivePulse min and max must be 0 or more".into());
+            }
+            if let Some(curve) = &p.curve
+                && (curve.len() < 2
+                    || curve.len() > PULSE_CURVE_MAX
+                    || curve.iter().any(|v| !(0.0..=1.0).contains(v)))
+            {
+                return Err(format!(
+                    "emissivePulse.curve needs 2–{PULSE_CURVE_MAX} values from 0 to 1"
+                ));
+            }
+        }
+        Ok(())
+    }
+}
+
 /// Model rules against the published records: every model is a record with at least one
 /// geometry output, and its scenery ids are published scenery entries.
 pub fn validate(models: &[PublishedModel], manifest: &Manifest, errors: &mut Vec<Error>) {
@@ -309,6 +403,53 @@ pub fn validate(models: &[PublishedModel], manifest: &Manifest, errors: &mut Vec
         let canopy = model.capabilities.as_ref().and_then(|c| c.canopy);
         if model.canopy != canopy {
             fail("canopy must copy capabilities.canopy".into());
+        }
+        let overrides = model
+            .capabilities
+            .as_ref()
+            .and_then(|c| c.materials.as_ref());
+        let mut named = BTreeSet::new();
+        for o in overrides.into_iter().flatten() {
+            if let Err(message) = o.check() {
+                fail(format!("material {:?}: {message}", o.material));
+            }
+            if !named.insert(o.material.as_str()) {
+                fail(format!("material {:?} is overridden twice", o.material));
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn material_overrides_check_their_numbers() {
+        let parse = |value: serde_json::Value| -> MaterialOverride {
+            serde_json::from_value(value).unwrap()
+        };
+        let good = parse(json!({"material": "glow", "blend": "additive",
+            "emissivePulse": {"period": 1.5, "min": 0.2, "max": 2.0, "curve": [0.0, 1.0, 0.3]},
+            "uvScroll": [0.0, -0.5]}));
+        assert_eq!(good.check(), Ok(()));
+        let pulse = |extra: serde_json::Value| {
+            let mut p = json!({"period": 1.0, "min": 0.0, "max": 1.0});
+            for (k, v) in extra.as_object().unwrap() {
+                p[k] = v.clone();
+            }
+            json!({"material": "a", "emissivePulse": p})
+        };
+        for bad in [
+            json!({"material": "a", "alphaCutoff": 1.0}),
+            json!({"material": "a", "uvScroll": [0.0, 1000.0]}),
+            pulse(json!({"period": 0.0})),
+            pulse(json!({"min": -1.0})),
+            pulse(json!({"curve": [0.5]})),
+            pulse(json!({"curve": [0.5, 1.5]})),
+        ] {
+            assert!(parse(bad.clone()).check().is_err(), "{bad}");
         }
     }
 }

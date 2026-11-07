@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 /// First bytes of every pack.
 pub const MAGIC: [u8; 8] = *b"CANOPYPK";
 /// Version of the pack layout and of every metadata type.
-pub const FORMAT_VERSION: u32 = 7;
+pub const FORMAT_VERSION: u32 = 8;
 /// Version of the texture blob alone ([`TextureMeta`], [`TextureFormat`] and the mip
 /// layout): the cooker keys encoded textures by it, so a change to models alone does not
 /// encode every texture again. Bump it with any change to those.
@@ -254,6 +254,17 @@ pub enum AlphaMode {
     /// Alpha-tested at [`Material::alpha_cutoff`].
     Mask,
     Blend,
+    /// Unlit, adds colour × alpha to the scene (order-independent).
+    Additive,
+    /// Unlit, multiplies the scene by its colour faded to white by alpha (order-independent).
+    Modulate,
+}
+
+impl AlphaMode {
+    /// Drawn after the opaque scene, over it, writing no depth.
+    pub fn is_blended(self) -> bool {
+        matches!(self, Self::Blend | Self::Additive | Self::Modulate)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -298,7 +309,24 @@ pub struct Material {
     pub occlusion_strength: f32,
     /// Emission that lives only while its model works (D65).
     pub active: Option<ActiveGlow>,
+    /// A looping change of the emission (D118).
+    pub pulse: Option<Pulse>,
+    /// Texture lengths per second every texture scrolls along U and V (D118).
+    pub uv_scroll: [f32; 2],
     pub textures: MaterialTextures,
+}
+
+/// Emission strength over time: `min + (max − min) · shape(t / period + phase)`, `shape`
+/// the curve (evenly spaced over one period, looped, linear between values) or a sine
+/// 0–1 without one; `phase` is each placement's own unless `sync`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Pulse {
+    pub period: f32,
+    pub min: f32,
+    pub max: f32,
+    /// Up to 8 values 0–1; empty: a sine.
+    pub curve: Vec<f32>,
+    pub sync: bool,
 }
 
 /// A material whose emission is off while its model rests and comes alive while it

@@ -10,6 +10,11 @@ struct ModelInfo {
     uv: vec4f,
     // leaf flutter amplitude, speed, canopy height (0: no cutaway), crown plant height
     wind: vec4f,
+    // The idle clip's skin offset in `idle_skin` (main stream, depth stream), its first
+    // matrix in `idle_frames`, joints per frame
+    anim: vec4u,
+    // clip seconds, baked frames, 1 when the model loops its idle clip (D118)
+    clip: vec4f,
 }
 
 struct Instance {
@@ -23,6 +28,10 @@ struct Instance {
 @group(2) @binding(0) var<storage, read> instances: array<Instance>;
 @group(2) @binding(1) var<storage, read> visible: array<u32>;
 @group(2) @binding(2) var<uniform> model: ModelInfo;
+// Idle clips of animated scenery (D118): each vertex's joints (a byte each) and weights
+// (unorm8 ×4), then the clips' model-space matrices, three rows each, at 30 Hz.
+@group(2) @binding(3) var<storage, read> idle_skin: array<vec2u>;
+@group(2) @binding(4) var<storage, read> idle_frames: array<vec4f>;
 
 struct VertexIn {
     @location(0) position: vec4f,
@@ -55,13 +64,58 @@ struct VsOutInvariant {
 struct Placed {
     world: vec3f,
     local: vec3f,
+    // Turns model-space normals with the idle clip (identity without one).
+    pose_normals: mat3x3f,
 }
 
-// Model space → world, with leaf flutter and trunk sway.
-fn place(m: Affine, q: vec3f, leaf: vec4f, foliage: bool) -> Placed {
+// Salt of the idle clip's phase (`placement_phase`).
+const IDLE_SALT: u32 = 0x1d1eu;
+// Salt of the emissive pulse's phase.
+const PULSE_SALT: u32 = 0x9157u;
+
+// The idle clip's blended joint matrix of a vertex now: every placement plays it from its
+// own point (`placement_phase`), between two baked frames.
+fn idle_pose(vertex: u32, skin_offset: u32, anchor: vec3f) -> Affine {
+    let skin = idle_skin[skin_offset + vertex];
+    let joints = vec4u(skin.x & 255u, (skin.x >> 8u) & 255u, (skin.x >> 16u) & 255u, skin.x >> 24u);
+    let weights = unpack4x8unorm(skin.y);
+    let duration = max(model.clip.x, 1e-3);
+    let t = time_seconds() + placement_phase(anchor, IDLE_SALT) * duration;
+    let at = (t - floor(t / duration) * duration) * 30.0;
+    let last = max(u32(model.clip.y), 1u) - 1u;
+    let a = min(u32(at), last);
+    let b = min(a + 1u, last);
+    let blend = clamp(at - f32(a), 0.0, 1.0);
+    let fa = model.anim.z + a * model.anim.w;
+    let fb = model.anim.z + b * model.anim.w;
+    var r0 = vec4f(0.0);
+    var r1 = vec4f(0.0);
+    var r2 = vec4f(0.0);
+    for (var i = 0u; i < 4u; i++) {
+        let w = weights[i];
+        if (w > 0.0) {
+            let ia = (fa + joints[i]) * 3u;
+            let ib = (fb + joints[i]) * 3u;
+            r0 += mix(idle_frames[ia], idle_frames[ib], blend) * w;
+            r1 += mix(idle_frames[ia + 1u], idle_frames[ib + 1u], blend) * w;
+            r2 += mix(idle_frames[ia + 2u], idle_frames[ib + 2u], blend) * w;
+        }
+    }
+    return Affine(r0, r1, r2);
+}
+
+// Model space → world, with the idle clip, leaf flutter and trunk sway. `vertex`: the
+// vertex's index in its stream, `skin_offset` that stream's skin in `idle_skin`.
+fn place(m: Affine, q: vec3f, leaf: vec4f, foliage: bool, vertex: u32, skin_offset: u32) -> Placed {
     let t = time_seconds();
     let anchor = affine_translation(m);
     var local = dequantize(q, model.position_min.xyz, model.position_extent.xyz);
+    var pose_normals = mat3x3f(vec3f(1.0, 0.0, 0.0), vec3f(0.0, 1.0, 0.0), vec3f(0.0, 0.0, 1.0));
+    if (model.clip.z > 0.5) {
+        let pose = idle_pose(vertex, skin_offset, anchor);
+        local = affine_point(pose, local);
+        pose_normals = normal_matrix(pose);
+    }
     if (foliage) {
         local = leaf_flutter(local, leaf, anchor, model.wind.x, t);
     }
@@ -73,6 +127,7 @@ fn place(m: Affine, q: vec3f, leaf: vec4f, foliage: bool) -> Placed {
     var out: Placed;
     out.world = world;
     out.local = local;
+    out.pose_normals = pose_normals;
     return out;
 }
 
@@ -85,23 +140,23 @@ fn normal_matrix(m: Affine) -> mat3x3f {
 }
 
 @vertex
-fn vs_main(in: VertexIn, @builtin(instance_index) slot: u32) -> VsOut {
-    return vertex(in, slot);
+fn vs_main(in: VertexIn, @builtin(instance_index) slot: u32, @builtin(vertex_index) vertex_id: u32) -> VsOut {
+    return vertex(in, slot, vertex_id);
 }
 
 @vertex
-fn vs_lit(in: VertexIn, @builtin(instance_index) slot: u32) -> VsOutInvariant {
-    let v = vertex(in, slot);
+fn vs_lit(in: VertexIn, @builtin(instance_index) slot: u32, @builtin(vertex_index) vertex_id: u32) -> VsOutInvariant {
+    let v = vertex(in, slot, vertex_id);
     return VsOutInvariant(v.clip, v.world, v.normal, v.uv, v.color, v.instance);
 }
 
-fn vertex(in: VertexIn, slot: u32) -> VsOut {
+fn vertex(in: VertexIn, slot: u32, vertex_id: u32) -> VsOut {
     let id = visible[slot];
     let inst = instances[id];
     let m = Affine(inst.r0, inst.r1, inst.r2);
     let foliage = has(FOLIAGE);
-    let placed = place(m, in.position.xyz, in.leaf, foliage);
-    var normal = normalize(normal_matrix(m) * oct_decode(in.normal));
+    let placed = place(m, in.position.xyz, in.leaf, foliage, vertex_id, model.anim.x);
+    var normal = normalize(normal_matrix(m) * (placed.pose_normals * oct_decode(in.normal)));
     if (foliage && material.light.y > 0.0 && in.leaf.a > 0.0) {
         let rotation = mat3x3f(
             normalize(vec3f(m.r0.x, m.r1.x, m.r2.x)),
@@ -118,7 +173,7 @@ fn vertex(in: VertexIn, slot: u32) -> VsOut {
     out.world = placed.world;
     out.clip = frame.view_proj * vec4f(placed.world, 1.0);
     out.normal = normal;
-    out.uv = model.uv.xy + in.uv * model.uv.zw;
+    out.uv = model.uv.xy + in.uv * model.uv.zw + material_uv_offset();
     out.color = in.color;
     out.instance = id;
     return out;
@@ -137,6 +192,7 @@ fn lit(in: VsOut, front: bool) -> vec4f {
     f.tint = vec3f(1.0);
     f.frost = frost_amount();
     f.unit = 0.0;
+    f.phase = placement_phase(affine_translation(Affine(instances[in.instance].r0, instances[in.instance].r1, instances[in.instance].r2)), PULSE_SALT);
     // Scenery never works: active emission stays dark (D65).
     f.activity = 0.0;
     if (has(FOLIAGE)) {
@@ -159,7 +215,7 @@ fn fs_main(in: VsOut, @builtin(front_facing) front: bool) -> SceneOut {
     if (has(ALPHA_MASK) && shaded.a <= 0.0) {
         discard;
     }
-    return scene_out(shaded, in.world);
+    return material_out(shaded, in.world);
 }
 
 // Opaque sections nothing can cut: no discard, so the GPU shades only the visible
@@ -188,11 +244,11 @@ struct PrepassOut {
 }
 
 @vertex
-fn vs_prepass(in: VertexIn, @builtin(instance_index) slot: u32) -> PrepassOut {
+fn vs_prepass(in: VertexIn, @builtin(instance_index) slot: u32, @builtin(vertex_index) vertex_id: u32) -> PrepassOut {
     let id = visible[slot];
     let inst = instances[id];
     let m = Affine(inst.r0, inst.r1, inst.r2);
-    let placed = place(m, in.position.xyz, in.leaf, has(FOLIAGE));
+    let placed = place(m, in.position.xyz, in.leaf, has(FOLIAGE), vertex_id, model.anim.x);
     var out: PrepassOut;
     out.world = placed.world;
     out.clip = frame.view_proj * vec4f(placed.world, 1.0);
@@ -275,10 +331,10 @@ struct DepthOut {
 }
 
 @vertex
-fn vs_depth(@location(0) position: vec4f, @builtin(instance_index) slot: u32) -> DepthOut {
+fn vs_depth(@location(0) position: vec4f, @builtin(instance_index) slot: u32, @builtin(vertex_index) vertex_id: u32) -> DepthOut {
     let inst = instances[visible[slot]];
     let m = Affine(inst.r0, inst.r1, inst.r2);
-    let placed = place(m, position.xyz, vec4f(0.0), false);
+    let placed = place(m, position.xyz, vec4f(0.0), false, vertex_id, model.anim.y);
     var out: DepthOut;
     out.clip = frame.view_proj * vec4f(placed.world, 1.0);
     out.height = placed.world.y - inst.r1.w;
@@ -306,13 +362,13 @@ struct MaskedOut {
 }
 
 @vertex
-fn vs_masked(in: VertexIn, @builtin(instance_index) slot: u32) -> MaskedOut {
+fn vs_masked(in: VertexIn, @builtin(instance_index) slot: u32, @builtin(vertex_index) vertex_id: u32) -> MaskedOut {
     let inst = instances[visible[slot]];
     let m = Affine(inst.r0, inst.r1, inst.r2);
-    let placed = place(m, in.position.xyz, in.leaf, has(FOLIAGE));
+    let placed = place(m, in.position.xyz, in.leaf, has(FOLIAGE), vertex_id, model.anim.x);
     var out: MaskedOut;
     out.clip = frame.view_proj * vec4f(placed.world, 1.0);
-    out.uv = model.uv.xy + in.uv * model.uv.zw;
+    out.uv = model.uv.xy + in.uv * model.uv.zw + material_uv_offset();
     out.height = placed.world.y - inst.r1.w;
     return out;
 }
