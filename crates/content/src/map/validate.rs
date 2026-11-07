@@ -77,6 +77,27 @@ pub fn validate(map: &UtcMap, content: &Content) -> Vec<Error> {
     camps(&mut v, &declared);
     main_forts(&mut v, &declared);
     playable(&mut v);
+    if let Some(biome) = map.biome.as_deref()
+        && !content.biomes.contains_key(biome)
+    {
+        v.fail(
+            "biome",
+            format!(
+                "unknown biome {biome:?} (no landscape/biomes/{biome}.json in the map's packages)"
+            ),
+        );
+    }
+    if let Some(atmosphere) = map
+        .landscape
+        .as_ref()
+        .and_then(|l| l.environment.atmosphere.as_deref())
+        && !content.atmospheres.contains_key(atmosphere)
+    {
+        v.fail(
+            "landscape.environment.atmosphere",
+            format!("unknown atmosphere {atmosphere}"),
+        );
+    }
     for (i, id) in map.music.iter().flatten().enumerate() {
         match content.sounds.get(id.as_str()) {
             Some(e) if e.category == crate::sounds::SoundCategory::Music => {}

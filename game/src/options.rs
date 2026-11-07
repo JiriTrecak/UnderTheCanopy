@@ -26,6 +26,7 @@
 //!           [--lod-pixels <px>] (live models' level-of-detail deviation; 0: full detail)
 //!           [--shadow-map <256–4096>]
 //!           [--biome <id>] (preview the map in another biome's look)
+//!           [--atmosphere <id>] (preview the map in another atmosphere, D118)
 //! ```
 //!
 //! `--map` plays a skirmish (you on the first start, computer players on the others, or
@@ -227,6 +228,8 @@ pub struct Options {
     pub sequence: Option<(u32, u32)>,
     /// Another biome's look for the map (previews).
     pub biome: Option<String>,
+    /// Another atmosphere for the map (previews, D118).
+    pub atmosphere: Option<String>,
     /// Standalone effects a shot plays at the camera's focus, in a row.
     pub effects: Vec<EffectSpec>,
     /// Watch as this player (0-based slot): their fog of war. Observers see everything.
@@ -315,6 +318,7 @@ impl Options {
             movers: 0,
             sequence: None,
             biome: None,
+            atmosphere: None,
             effects: Vec::new(),
             damage: Vec::new(),
             kill: None,
@@ -445,6 +449,7 @@ impl Options {
                     ));
                 }
                 "--biome" => options.biome = Some(value("--biome")?),
+                "--atmosphere" => options.atmosphere = Some(value("--atmosphere")?),
                 "--weather" => options.weather = Some(value("--weather")?),
                 "--effect" => options
                     .effects
@@ -506,7 +511,7 @@ impl Options {
                     size = [w.parse().context("--size")?, h.parse().context("--size")?];
                 }
                 other => bail!(
-                    "unknown option {other} (expected --data, --no-vsync, --map, --autoplay, --spectate, --players, --races, --tick, --crowd, --gallery, --only, --colors, --camera, --hour, --render-scale, --no-contact, --no-bloom, --haze, --preset, --lod-pixels, --shadow-map, --biome, --weather; shot: --out, --size, --time, --frames, --no-shadows, --pitch, --movers, --sequence, --effect, --flight, --viewer, --select, --health, --damage, --kill, --play, --observe, --input, --scene, --sheet, --compare, --set)"
+                    "unknown option {other} (expected --data, --no-vsync, --map, --autoplay, --spectate, --players, --races, --tick, --crowd, --gallery, --only, --colors, --camera, --hour, --render-scale, --no-contact, --no-bloom, --haze, --preset, --lod-pixels, --shadow-map, --biome, --atmosphere, --weather; shot: --out, --size, --time, --frames, --no-shadows, --pitch, --movers, --sequence, --effect, --flight, --viewer, --select, --health, --damage, --kill, --play, --observe, --input, --scene, --sheet, --compare, --set)"
                 ),
             }
             first = false;

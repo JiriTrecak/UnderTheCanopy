@@ -121,6 +121,15 @@ fn check(kind: &str, value: Value) -> Result<(), String> {
         "water" => serde_json::from_value::<WaterFile>(value)
             .map(drop)
             .map_err(e),
+        "atmosphere" => {
+            let atmosphere =
+                serde_json::from_value::<canopy_content::atmosphere::AtmosphereFile>(value)
+                    .map_err(e)?;
+            match atmosphere.problems().first() {
+                Some((at, message)) => Err(format!("{at}: {message}")),
+                None => Ok(()),
+            }
+        }
         "ability" => serde_json::from_value::<Ability>(value)
             .map(drop)
             .map_err(e),

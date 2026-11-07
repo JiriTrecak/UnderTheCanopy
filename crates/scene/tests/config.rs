@@ -1,5 +1,5 @@
-//! The repository's `config/` loads and validates, and every biome a map may name has
-//! a configuration.
+//! The repository's `config/` loads and validates, every biome the editor offers has a
+//! configuration, and every atmosphere makes a valid look with every biome.
 
 use canopy_render::environment::{BIOMES_FOLDER, BiomeConfig, LightingConfig};
 use std::path::Path;
@@ -25,7 +25,16 @@ fn every_config_file_validates() {
     for biome in canopy_content::map::BIOMES {
         assert!(
             folder.join(format!("{biome}.json")).is_file(),
-            "maps may name biome {biome}, which has no configuration"
+            "the editor offers biome {biome}, which has no configuration"
         );
+    }
+    // Every atmosphere makes a valid look with every biome (D118).
+    let sources = canopy_render::look::Sources::base(data());
+    assert!(!sources.atmospheres.is_empty());
+    for biome in sources.biomes.keys() {
+        for atmosphere in sources.atmospheres.keys() {
+            canopy_render::look::load(&sources, biome, Some(atmosphere), None, &lighting)
+                .unwrap_or_else(|e| panic!("{biome} under {atmosphere}: {e}"));
+        }
     }
 }

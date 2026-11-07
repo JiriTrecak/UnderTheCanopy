@@ -123,7 +123,7 @@ fn fs_dust(in: DustOut) -> SceneOut {
     }
     let falloff = max(0.0, 1.0 - dot(in.quad, in.quad));
     let light = motes.color.rgb * motes.params.z * glow * falloff * falloff;
-    return scene_out(vec4f(light, 0.0), in.world);
+    return scene_out_premultiplied(vec4f(light, 0.0), in.world);
 }
 
 struct LeafOut {
@@ -364,6 +364,6 @@ fn fs_firefly(in: FireflyOut) -> SceneOut {
     let halo = exp(-r * 3.2) * 0.4;
     let gold = vec3f(1.0, 0.72, 0.28);
     let light = (gold * halo + mix(gold, vec3f(1.0, 0.95, 0.8), 0.6) * core) * in.glow * motes.fireflies.w;
-    return scene_out(vec4f(light, 0.0), in.world);
+    return scene_out_premultiplied(vec4f(light, 0.0), in.world);
 }
 

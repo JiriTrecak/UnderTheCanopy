@@ -147,5 +147,5 @@ fn fs_decal(in: DecalOut) -> SceneOut {
     surface.model = LIGHT_STANDARD;
     let color = surface_light(surface, normalize(frame.eye.xyz - in.world), in.clip.xy);
     let alpha = texel.a * (1.0 - d.under * 0.45);
-    return scene_out(vec4f(color * alpha, alpha), in.world);
+    return scene_out_premultiplied(vec4f(color * alpha, alpha), in.world);
 }

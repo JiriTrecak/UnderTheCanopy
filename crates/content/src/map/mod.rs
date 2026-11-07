@@ -15,6 +15,7 @@ mod camera;
 mod check;
 pub mod grid;
 mod library;
+pub mod look;
 mod mission;
 pub mod package;
 pub mod players;
@@ -62,9 +63,12 @@ pub fn valid_size(size: u32) -> bool {
 }
 /// Visible, non-playable border around the playable cells, in cells per side.
 pub const MAP_HALO: u32 = 16;
-/// Biome ids: the biomes whose recipe generates a map's look from its blocks (D80, D82).
-/// A map naming any other biome is rejected.
-pub const BIOMES: [&str; 2] = ["frozen-dream", "underleaf"];
+/// The biome of a map that names none.
+pub const DEFAULT_BIOME: &str = "frozen-dream";
+/// The base game's biomes (D80, D82), which the editor's biome picker offers. A map may
+/// name any biome of its packages' `landscape/biomes/` ([`crate::Content::biomes`],
+/// checked by the map validation).
+pub const BIOMES: [&str; 2] = [DEFAULT_BIOME, "underleaf"];
 
 /// A number that must equal `N` (format and section versions).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -165,6 +169,15 @@ pub struct EnvironmentConditions {
     /// Minutes of match time a whole day takes while time passes ([`DAY_MINUTES`] when
     /// absent): a mission that turns slowly from dusk to night sets a long day.
     pub day_minutes: Option<f64>,
+    /// The atmosphere the map is seen in (`atmosphere.<name>`, D118); its biome's
+    /// default when absent.
+    pub atmosphere: Option<String>,
+    /// Fog fields over the atmosphere's (`max: 0` turns a fog off).
+    pub fog: Option<look::MapFog>,
+    /// Light fields over the atmosphere's.
+    pub light: Option<look::MapLight>,
+    /// Grade fields over the atmosphere's.
+    pub grade: Option<look::MapGrade>,
 }
 
 /// Minutes of match time per day when a map does not say (the old game's ten).
@@ -293,7 +306,7 @@ pub struct UtcMap {
     /// Trimmed; [`DEFAULT_MAP_NAME`] when absent or blank.
     #[serde(default = "default_name")]
     pub name: String,
-    /// One of [`BIOMES`]; see [`UtcMap::biome`].
+    /// A biome of the map's packages (`landscape/biomes/<id>.json`); see [`UtcMap::biome`].
     pub biome: Option<String>,
     /// Trimmed; `None` when blank.
     pub description: Option<String>,
@@ -401,9 +414,9 @@ impl UtcMap {
             })
     }
 
-    /// The biome id; the first biome when the map names none.
+    /// The biome id; [`DEFAULT_BIOME`] when the map names none.
     pub fn biome(&self) -> &str {
-        self.biome.as_deref().unwrap_or(BIOMES[0])
+        self.biome.as_deref().unwrap_or(DEFAULT_BIOME)
     }
 
     /// The playable rectangle: [`UtcMap::playable`], or the whole map.

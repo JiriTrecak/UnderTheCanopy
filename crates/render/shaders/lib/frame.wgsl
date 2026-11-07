@@ -39,6 +39,13 @@ struct Frame {
     cutaway: vec4f,
     // rgb: the night's rim on live models; w: their fill (share of the albedo)
     units: vec4f,
+    // The world fog (world_fog.rs). x: style (0 none, 1 linear, 2 exponential,
+    // 3 exponential squared), y: start, z: end (linear) or density, w: most
+    distance_fog: vec4f,
+    distance_fog_color: vec4f,
+    // x: density, y: top (world height), z: falloff, w: most (0: none)
+    height_fog: vec4f,
+    height_fog_color: vec4f,
 }
 
 struct PointLight {
@@ -150,9 +157,92 @@ fn frame_shade(world: vec3f) -> f32 {
     return 1.0 - textureSampleLevel(shade_map, fog_sampler, uv, 0.0).r;
 }
 
+// Optical depth of the height fog between the eye and `world`: its density integrated
+// along the ray, full at and below its top, falling by e every `falloff` metres above
+// (world_fog.rs, `height_depth`).
+fn height_fog_depth(world: vec3f) -> f32 {
+    let h = frame.height_fog;
+    let eye = frame.eye.xyz;
+    let a = eye.y - h.y;
+    let b = world.y - h.y;
+    let rise = b - a;
+    let span = distance(world, eye);
+    if (abs(rise) < 0.05) {
+        let mid = (a + b) * 0.5;
+        return h.x * span * select(exp(-mid / h.z), 1.0, mid <= 0.0);
+    }
+    let ca = select(h.z * (1.0 - exp(-a / h.z)), a, a <= 0.0);
+    let cb = select(h.z * (1.0 - exp(-b / h.z)), b, b <= 0.0);
+    return h.x * span * (cb - ca) / rise;
+}
+
+// The world fog between the eye and `world` (D118): rgb the fog's own light, a what is
+// left of the surface's. (0, 1) without fog.
+fn world_fog(world: vec3f) -> vec4f {
+    var add = vec3f(0.0);
+    var keep = 1.0;
+    let d = frame.distance_fog;
+    if (d.x > 0.5) {
+        let x = max(distance(world, frame.eye.xyz) - d.y, 0.0);
+        var f = 0.0;
+        if (d.x < 1.5) {
+            f = clamp(x / max(d.z - d.y, 0.001), 0.0, 1.0);
+        } else if (d.x < 2.5) {
+            f = 1.0 - exp(-d.z * x);
+        } else {
+            let t = d.z * x;
+            f = 1.0 - exp(-t * t);
+        }
+        f *= d.w;
+        add = frame.distance_fog_color.rgb * f;
+        keep = 1.0 - f;
+    }
+    if (frame.height_fog.w > 0.0) {
+        let f = (1.0 - exp(-max(height_fog_depth(world), 0.0))) * frame.height_fog.w;
+        add = add * (1.0 - f) + frame.height_fog_color.rgb * f;
+        keep *= 1.0 - f;
+    }
+    return vec4f(add, keep);
+}
+
+// What fills the world below its ground (a void's abyss): the height fog's colour, else
+// the distance fog's, else the background (world_fog.rs, `abyss`).
+fn abyss_color() -> vec3f {
+    if (frame.height_fog.w > 0.0) {
+        return frame.height_fog_color.rgb;
+    }
+    if (frame.distance_fog.x > 0.5) {
+        return frame.distance_fog_color.rgb;
+    }
+    return frame.background.rgb;
+}
+
+// An opaque or alpha-blended (straight alpha) colour seen through the world fog.
+fn fogged(world: vec3f, color: vec3f) -> vec3f {
+    let fog = world_fog(world);
+    return color * fog.a + fog.rgb;
+}
+
+// A premultiplied colour covering `coverage` of what is behind it seen through the world
+// fog: additive light (coverage 0) only dims, it never takes the fog's colour.
+fn fogged_premultiplied(world: vec3f, color: vec3f, coverage: f32) -> vec3f {
+    let fog = world_fog(world);
+    return color * fog.a + fog.rgb * coverage;
+}
+
 fn scene_out(color: vec4f, world: vec3f) -> SceneOut {
     var out: SceneOut;
-    out.color = vec4f(apply_fog(world, color.rgb * frame_shade(world)), color.a);
+    out.color = vec4f(apply_fog(world, fogged(world, color.rgb * frame_shade(world))), color.a);
+    out.depth = encode_depth(view_depth(world));
+    return out;
+}
+
+// `scene_out` for premultiplied colour whose alpha is its coverage (water, decals,
+// additive motes).
+fn scene_out_premultiplied(color: vec4f, world: vec3f) -> SceneOut {
+    var out: SceneOut;
+    let lit = fogged_premultiplied(world, color.rgb * frame_shade(world), color.a);
+    out.color = vec4f(apply_fog(world, lit), color.a);
     out.depth = encode_depth(view_depth(world));
     return out;
 }

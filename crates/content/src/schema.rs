@@ -149,6 +149,9 @@ pub fn of_document(path: &str) -> Option<Value> {
         "scenery" => root::<SceneryDefinition>(),
         "assets" if rest.ends_with("/asset.json") => root::<AssetDefinition>(),
         "landscape" if rest.starts_with("water/") => root::<WaterFile>(),
+        "landscape" if rest.starts_with("atmospheres/") => {
+            root::<crate::atmosphere::AtmosphereFile>()
+        }
         "rules" => match rest {
             "experience.json" => root::<Experience>(),
             "sounds.json" => root::<crate::sounds::SoundRules>(),

@@ -172,7 +172,8 @@ pub struct ShadowConfig {
 
 // --- base/landscape/biomes/<id>.json ---------------------------------------------------------
 
-/// Everything a biome looks like.
+/// Everything a map's world looks like: a biome (what the world is made of) under an
+/// atmosphere (how it feels), composed by [`crate::look`]; in this one shape for tests.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct BiomeConfig {
@@ -211,6 +212,16 @@ pub struct BiomeConfig {
     /// only carries them.
     #[serde(default)]
     pub ambience: Option<Ambience>,
+    /// Distance and height fog over the whole world (D118, [`crate::world_fog`]); none by
+    /// default, the surroundings' haze alone.
+    #[serde(default)]
+    pub fog: Option<crate::world_fog::Fog>,
+    /// The atmosphere the look was made with (`atmosphere.<name>`, [`crate::look`]).
+    #[serde(default)]
+    pub atmosphere_id: String,
+    /// Its default weather (a map's `weather.kind`), when the map sets none.
+    #[serde(default)]
+    pub weather: Option<String>,
 }
 
 /// A biome's ambience loops by the hour: `day` from dawn to dusk, `night` after; one
@@ -944,7 +955,7 @@ pub struct GroundCover {
     pub strength: f32,
 }
 
-fn read<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, ConfigError> {
+pub(crate) fn read<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, ConfigError> {
     let file = path.display().to_string();
     let error = |message: String| ConfigError {
         file: file.clone(),
@@ -1004,15 +1015,12 @@ impl LightingConfig {
 }
 
 impl BiomeConfig {
-    /// Reads and checks `base/landscape/biomes/<biome>.json` under the data folder.
+    /// Reads and checks `base/landscape/biomes/<biome>.json` under the data folder under
+    /// its default atmosphere (`base/landscape/atmospheres/`); [`crate::look`] for maps
+    /// of other packages, chosen atmospheres and a map's overrides.
     pub fn load(data: &Path, biome: &str, lighting: &LightingConfig) -> Result<Self, ConfigError> {
-        let path = data.join(BIOMES_FOLDER).join(format!("{biome}.json"));
-        let config: Self = read(&path)?;
-        config.validate(lighting).map_err(|message| ConfigError {
-            file: path.display().to_string(),
-            message,
-        })?;
-        Ok(config)
+        let sources = crate::look::Sources::base(data);
+        crate::look::load(&sources, biome, None, None, lighting)
     }
 
     /// The old editor's ranges, and references to the lighting configuration.
@@ -1151,6 +1159,9 @@ impl BiomeConfig {
         )?;
         range("groundCover.radius", self.ground_cover.radius, 0.0, 32.0)?;
         range("groundCover.strength", self.ground_cover.strength, 0.0, 1.0)?;
+        if let Some(fog) = &self.fog {
+            fog.validate()?;
+        }
         Ok(())
     }
 }
@@ -1196,6 +1207,8 @@ pub struct Lighting {
     pub unit_fill: f32,
     pub canopy: Canopy,
     pub grade: Grade,
+    /// The world fog (none unless the biome or the map sets one).
+    pub fog: crate::world_fog::WorldFog,
 }
 
 fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {
@@ -1316,6 +1329,7 @@ impl Lighting {
             unit_fill: l.night_units.map_or(0.0, |u| u.fill * tone_weights(hour).2),
             canopy: biome.canopy,
             grade: biome.grade.clone(),
+            fog: crate::world_fog::WorldFog::of(biome.fog.as_ref()),
         }
     }
 }
@@ -1683,6 +1697,9 @@ mod tests {
             motes: None,
             blocks: None,
             ambience: None,
+            fog: None,
+            atmosphere_id: String::new(),
+            weather: None,
         }
     }
 

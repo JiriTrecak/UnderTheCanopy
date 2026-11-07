@@ -18,6 +18,7 @@ pub mod graph;
 pub mod graph_fx;
 pub mod graph_thumbs;
 pub mod kept;
+pub mod look;
 pub mod material;
 pub mod minimap;
 pub mod motes;
@@ -38,6 +39,7 @@ pub mod timing;
 pub mod ui;
 pub mod upload;
 pub mod water;
+pub mod world_fog;
 pub mod world_ui;
 
 pub use camera::{CameraView, RtsCamera};

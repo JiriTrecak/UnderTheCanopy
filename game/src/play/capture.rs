@@ -164,6 +164,7 @@ impl Rig {
                 colors: options.colors.clone(),
                 races: options.races.clone(),
                 biome: options.biome.as_deref(),
+                atmosphere: options.atmosphere.as_deref(),
                 weather: None,
                 human: me,
                 content: None,

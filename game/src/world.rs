@@ -19,6 +19,8 @@ pub struct MatchSpec<'a> {
     pub players: Option<usize>,
     /// Another biome's look, to preview it on this map.
     pub biome: Option<&'a str>,
+    /// Another atmosphere, to preview it on this map (D118).
+    pub atmosphere: Option<&'a str>,
     /// Other weather than the map's (`rain`, `snow`, `godRays`, `clear`).
     pub weather: Option<&'a str>,
     /// A measured battle instead of a match: this many soldiers for each of eight players,
@@ -208,6 +210,10 @@ pub fn load(paths: &Paths, spec: &MatchSpec<'_>) -> Result<(Loaded, Match)> {
                 playing: true,
                 weather: None,
                 day_minutes: None,
+                atmosphere: None,
+                fog: None,
+                light: None,
+                grade: None,
             },
             decals: None,
             scatter: None,
@@ -221,7 +227,7 @@ pub fn load(paths: &Paths, spec: &MatchSpec<'_>) -> Result<(Loaded, Match)> {
         let _span = tracing::info_span!("match_pack").entered();
         Arc::new(Pack::open(&pack_path).with_context(|| pack_path.display().to_string())?)
     };
-    let look = Look::load(&paths.data, spec.biome.unwrap_or(map.biome()))?;
+    let look = Look::for_map(&paths.data, &content, &map, spec.biome, spec.atmosphere)?;
     let setup = match spec.crowd {
         Some(n) => canopy_sim::crowd::crowd_of(
             &mut map,
@@ -332,7 +338,7 @@ fn assemble(
         day_seconds: (day_minutes * 60.0) as f32,
         lighting: look.lighting.clone(),
         biome: look.biome.clone(),
-        weather: canopy_scene::weather_of(map),
+        weather: look.weather(map),
     });
     let hour = hour.unwrap_or(scene.hour);
     let grade = &look.biome.grade;
@@ -350,7 +356,7 @@ fn assemble(
         _ => None,
     };
     let environment = Environment::new(&look.lighting, &look.biome, hour, lut.as_ref())
-        .with_weather(canopy_scene::weather_of(map));
+        .with_weather(look.weather(map));
     let _span = tracing::info_span!("match_obstacles").entered();
     let obstacles = canopy_scene::obstruction::Obstacles::new(
         &pack,
@@ -483,12 +489,12 @@ pub fn prepare(
             (map, entry.identity()?, entry.name.clone())
         }
     };
-    let look = Look::load(&paths.data, map.biome())?;
     // A campaign mission plays on its campaign's layer when it has one.
     let content = match &request.map_path {
         Some(_) => data.content.clone(),
         None => data.content_for(paths, &request.map)?,
     };
+    let look = Look::for_map(&paths.data, &content, &map, None, None)?;
     progress(Stage::World, 0.25);
     let colors = request.colors.clone();
     let mut playback = None;

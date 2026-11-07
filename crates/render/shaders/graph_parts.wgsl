@@ -183,5 +183,8 @@ fn fs_graph(in: VsOut) -> @location(0) vec4f {
     }
     let lit = apply_fog(in.world, color * frame_shade(in.world));
     let a = max(alpha, 0.0);
-    return vec4f(lit * a, min(a, 1.0) * (1.0 - clamp(additive, 0.0, 1.0)));
+    let coverage = min(a, 1.0) * (1.0 - clamp(additive, 0.0, 1.0));
+    // The world fog as `effect_out` (effects.wgsl) takes it.
+    let fog = world_fog(in.world);
+    return vec4f(lit * a * fog.a + apply_fog(in.world, fog.rgb) * coverage, coverage);
 }

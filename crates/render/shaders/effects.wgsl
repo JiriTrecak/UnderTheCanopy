@@ -877,7 +877,11 @@ fn depth_fade(clip: vec4f, world: vec3f, soft: f32) -> f32 {
 fn effect_out(color: vec3f, alpha: f32, additive: f32, world: vec3f) -> vec4f {
     let lit = apply_fog(world, color * frame_shade(world));
     let a = max(alpha, 0.0);
-    return vec4f(lit * a, min(a, 1.0) * (1.0 - clamp(additive, 0.0, 1.0)));
+    let coverage = min(a, 1.0) * (1.0 - clamp(additive, 0.0, 1.0));
+    // The world fog dims the effect's light and lays its own colour over what it covers
+    // (the fog of war darkening that too).
+    let fog = world_fog(world);
+    return vec4f(lit * a * fog.a + apply_fog(world, fog.rgb) * coverage, coverage);
 }
 
 @fragment
