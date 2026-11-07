@@ -70,8 +70,24 @@ impl Job {
     /// The data-relative files the job reads.
     pub fn sources(&self) -> Vec<&str> {
         match self {
-            Self::Model { path, .. }
-            | Self::Image { path, .. }
+            Self::Model {
+                path, published, ..
+            } => {
+                let mut sources = vec![path.as_str()];
+                if let Some(model) = published {
+                    sources.extend(model.lods.iter().map(|l| l.geometry.as_str()));
+                    let mut images: Vec<&str> = model
+                        .textures
+                        .iter()
+                        .flat_map(|t| t.slots.iter().map(|(_, entry)| entry.as_str()))
+                        .collect();
+                    images.sort_unstable();
+                    images.dedup();
+                    sources.extend(images);
+                }
+                sources
+            }
+            Self::Image { path, .. }
             | Self::Tile { path, .. }
             | Self::Data { path }
             | Self::Sound { path }
@@ -197,6 +213,13 @@ pub fn plan(inputs: &Inputs) -> Plan {
         .iter()
         .map(|a| (a.id.as_str(), a))
         .collect();
+    // Hand-made levels of detail cook into their model's job.
+    let lods: BTreeSet<&str> = inputs
+        .models
+        .iter()
+        .flat_map(|m| &m.lods)
+        .map(|l| l.geometry.as_str())
+        .collect();
     let mut cooked = BTreeSet::new();
     for record in &inputs.manifest.records {
         let is_model = record.outputs.iter().any(|o| extension(&o.path) == "glb");
@@ -215,6 +238,9 @@ pub fn plan(inputs: &Inputs) -> Plan {
                 continue;
             }
             match extension(&path).as_str() {
+                "glb" if lods.contains(path.as_str()) => {
+                    skipped.push((path, "level of detail, cooked into its model"));
+                }
                 "glb" => jobs.push(Job::Model {
                     asset: record.id.to_string(),
                     profile: record.profile.clone(),
@@ -284,8 +310,9 @@ pub fn plan(inputs: &Inputs) -> Plan {
     }
 }
 
-/// The model index entry of a geometry. Capabilities describe the first geometry; later
-/// ones (carried cargo, alternates) share only the authored transform.
+/// The model index entry of a geometry. Capabilities and levels of detail describe the
+/// first geometry; later ones (carried cargo, alternates) share only the authored
+/// transform and the texture bindings.
 fn published_model(models: &[PublishedModel], path: &str) -> Option<PublishedModel> {
     let model = models
         .iter()
@@ -298,6 +325,7 @@ fn published_model(models: &[PublishedModel], path: &str) -> Option<PublishedMod
         ground_contact: None,
         canopy: None,
         scenery: Vec::new(),
+        lods: Vec::new(),
         ..model.clone()
     })
 }

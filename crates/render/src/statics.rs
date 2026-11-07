@@ -13,7 +13,7 @@
 use crate::{
     camera::frustum_planes,
     device::GpuFeatures,
-    material::{GpuMaterial, Textures, Variant},
+    material::{GpuMaterial, TextureTable, Textures, Variant},
     shadow::CasterCull,
     targets,
 };
@@ -256,7 +256,7 @@ pub struct StaticsGpu {
     cells: ModelCells,
     in_camera: Vec<u64>,
     in_sun: Vec<u64>,
-    /// Bytes of GPU memory (buffers and textures).
+    /// Bytes of GPU memory in buffers (textures are the world's [`TextureTable`]'s).
     pub bytes: u64,
     pub stats: StaticsStats,
 }
@@ -304,6 +304,7 @@ impl StaticsGpu {
         glows: &BTreeMap<String, Glow>,
         frame_layout: &wgpu::BindGroupLayout,
         kept: &crate::kept::Kept,
+        table: std::sync::Arc<TextureTable>,
     ) -> Result<Self> {
         let _span = tracing::info_span!("statics_upload").entered();
         // Instances by model, each with its input index (for `set_hidden`).
@@ -315,7 +316,7 @@ impl StaticsGpu {
                 .push((input, instance));
         }
         let mut slot_of = vec![u32::MAX; instances.len()];
-        let mut textures = Textures::new(device, queue, features);
+        let mut textures = Textures::new(device, queue, features, table);
         let vf = wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT;
         let storage = |binding, dynamic, visibility, read_only| wgpu::BindGroupLayoutEntry {
             binding,
@@ -684,7 +685,6 @@ impl StaticsGpu {
         bytes +=
             (gpu_instances.len() * 64 + items.len() * 32 + slots as usize * 4 + args.len() * 20)
                 as u64;
-        bytes += textures.bytes;
 
         let instance_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("static instances"),

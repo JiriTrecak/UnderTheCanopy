@@ -209,6 +209,9 @@ pub struct WorldUpload {
     blockout: Option<crate::blockout::BlockoutGpu>,
     statics: StaticsGpu,
     actors: ActorsGpu,
+    /// The model textures statics and actors share.
+    textures: std::sync::Arc<crate::material::TextureTable>,
+    /// Buffers and textures other than the model textures.
     bytes: u64,
     map_lights: Vec<PointLight>,
 }
@@ -273,6 +276,8 @@ impl WorldUploader {
         let _span = tracing::info_span!("world_upload").entered();
         let (device, queue, features, layout) =
             (&self.device, &self.queue, self.features, &self.frame_layout);
+        // The world's model textures, one resident copy each for statics and live models.
+        let textures = std::sync::Arc::new(crate::material::TextureTable::default());
         let shade = match world
             .terrain
             .as_ref()
@@ -350,6 +355,7 @@ impl WorldUploader {
                     &world.glows,
                     layout,
                     &self.kept,
+                    textures.clone(),
                 )
             });
             let mut actors = ActorsGpu::new(
@@ -359,6 +365,7 @@ impl WorldUploader {
                 layout,
                 world.glows.clone(),
                 &self.kept,
+                textures.clone(),
             );
             actors.sync_models(device, queue, pack, &world.actor_models);
             let join = |name| move |_| anyhow::anyhow!("uploading the {name} panicked");
@@ -382,7 +389,13 @@ impl WorldUploader {
             + motes.as_ref().map_or(0, |m| m.bytes)
             + dressing.as_ref().map_or(0, |d| d.bytes)
             + blockout.as_ref().map_or(0, |b| b.bytes)
-            + statics.bytes;
+            + statics.bytes
+            + actors.bytes;
+        tracing::info!(
+            textures = textures.len(),
+            texture_mib = textures.bytes() as f64 / f64::from(1 << 20),
+            "world model textures resident"
+        );
         // Room for the marks' and the effect lights after the map's own.
         let lights = &world.point_lights[..world
             .point_lights
@@ -398,6 +411,7 @@ impl WorldUploader {
             blockout,
             statics,
             actors,
+            textures,
             bytes,
             map_lights: lights.to_vec(),
         })
@@ -622,6 +636,8 @@ pub struct Renderer {
     terrain: Option<TerrainGpu>,
     statics: Option<StaticsGpu>,
     actors: Option<ActorsGpu>,
+    /// The world's model textures (statics' and actors').
+    model_textures: Option<std::sync::Arc<crate::material::TextureTable>>,
     water: Option<WaterGpu>,
     forest: Option<ForestGpu>,
     motes: Option<crate::motes::MotesGpu>,
@@ -811,6 +827,7 @@ impl Renderer {
             terrain: None,
             statics: None,
             actors: None,
+            model_textures: None,
             water: None,
             forest: None,
             motes: None,
@@ -980,6 +997,7 @@ impl Renderer {
         self.blockout = None;
         self.dressing = None;
         self.actors = None;
+        self.model_textures = None;
     }
 
     /// Shows a world built by [`WorldUploader::build`], replacing the previous one; the
@@ -998,6 +1016,7 @@ impl Renderer {
         self.blockout = upload.blockout;
         self.statics = Some(upload.statics);
         self.actors = Some(upload.actors);
+        self.model_textures = Some(upload.textures);
         self.world_bytes = upload.bytes;
         self.map_lights = upload.map_lights;
         self.lights_dirty = true;
@@ -1342,7 +1361,19 @@ impl Renderer {
     /// Bytes of GPU memory in use: world, targets, post effects and the shadow map.
     pub fn gpu_bytes(&self) -> u64 {
         let shadow = u64::from(self.shadow_resolution).pow(2) * 4;
-        self.world_bytes + self.targets.bytes() + self.post.bytes + shadow
+        self.world_bytes
+            + self.model_texture_stats().1
+            + self.targets.bytes()
+            + self.post.bytes
+            + shadow
+    }
+
+    /// The world's model textures: how many are resident and their bytes (each once,
+    /// however many models and materials share it).
+    pub fn model_texture_stats(&self) -> (usize, u64) {
+        self.model_textures
+            .as_ref()
+            .map_or((0, 0), |t| (t.len(), t.bytes()))
     }
 
     pub fn resize(&mut self, gpu: &Gpu, size: [u32; 2]) {
@@ -1617,6 +1648,7 @@ impl Renderer {
                 } else {
                     self.quality.lod_pixels
                 },
+                view_height: self.targets.size[1] as f32,
                 shadow_texel,
             };
             actors.prepare(

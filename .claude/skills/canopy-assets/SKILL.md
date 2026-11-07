@@ -155,7 +155,44 @@ Check Tripo's maps against these: its PBR gave a 9 m acorn metalness 0.42 and fi
 
 A kit is a family of pieces that share one texture set, like Reforged's rails (straight, curve, broken), modular rock walls, portcullis walls at 0° and 45° with end caps, and sewer pipes. Reforged ships over 200 such families: most have one piece, the largest twenty or more, and about 60 textures are shared between families.
 
-Engine support: D118. TODO (lead): the `asset.json` fields for a kit's shared texture set and a piece's authored LOD geometry.
+Engine support: D118 (Kits). A kit is **one `texture` asset** holding the set and **one geometry-only model asset per piece** whose `textures` bind it:
+
+```json asset
+{
+  "id": "asset.textures.mine-rail-kit",
+  "name": "Mine rail kit",
+  "kind": "texture",
+  "resources": [
+    {"role": "albedo", "index": 1, "format": "png"},
+    {"role": "normal", "index": 1, "format": "png"},
+    {"role": "occlusion", "index": 1, "format": "png"},
+    {"role": "albedo", "index": 2, "format": "png"}
+  ]
+}
+```
+
+```json asset
+{
+  "id": "asset.models.environment.mine-rail-straight",
+  "name": "Mine rail, straight",
+  "kind": "prop",
+  "resources": [
+    {"role": "geometry", "index": 1, "format": "glb"},
+    {"role": "geometry", "index": 2, "format": "glb"},
+    {"role": "geometry", "index": 3, "format": "glb"}
+  ],
+  "transform": {"scale": 1, "pivot": [0, 0, 0], "up": "Y", "forward": "+Z"},
+  "textures": [
+    {"asset": "asset.textures.mine-rail-kit", "baseColor": "albedo", "normal": "normal", "metallicRoughness": "occlusion", "occlusion": "occlusion"},
+    {"asset": "asset.textures.mine-rail-kit", "material": "Sleepers", "baseColor": "albedo_2", "normal": "normal"}
+  ],
+  "lods": [{"geometry": 2}, {"geometry": 3}]
+}
+```
+
+- **`textures`**: each binding names images of a `texture` asset by file stem (`albedo`, `normal_2`) for the slots `baseColor`, `normal`, `metallicRoughness` (glTF layout: G roughness, B metalness, so an ORM image serves both it and `occlusion`), `occlusion` and `emissive`. With `material` it textures that glTF material; without, every material without a binding of its own. A bound slot replaces what the glb embeds, so export pieces **without images** (Blender: glTF, Images: None) and keep the material names. Factors, alpha mode and extras still come from the glb. The content check refuses an unknown asset, a non-`texture` asset, a missing image or two bindings for one material; the cook refuses a binding whose `material` the glb lacks.
+- **One copy, wherever it is used**: the cooker stores each distinct texture once in the pack, whatever model or asset it came from, and a world uploads it once for every model and material that binds it (`canopy-cook --stats` shows entries against distinct blobs; `canopy shot` prints the resident model textures). A kit's 2048² set costs the same for one piece or forty.
+- **`lods`**: hand-made levels, finest first, each a further `geometry` file (index 2 or more, at most four levels). They cook into the piece (no model of their own) and replace the levels the cooker would make. Each level's materials must have names of the full model's; an animated model's levels use its nodes and joints by name. Without `screenSize` a level switches like a cooked one, by its deviation from the full mesh, measured when cooked; with `screenSize` (every level or none, shrinking) a level is drawn while the model covers less than that share of the view's height (scaled with the graphics preset's level of detail). Live models switch levels; **placed scenery still draws its full mesh** (renderer §9: levels of detail for scenery are Jiri's call), so a piece's levels pay off only once that lands.
 
 - **One texture set per kit**: 2048² base colour, normal and ORM (emissive if any). Every piece's UVs lie in it, so a run of pieces reads as one material with no colour seam at the joins, and the kit draws as one material.
 - **Pieces snap to the 4-cell block grid**: lengths and widths in multiples of 4 cells, the pivot on a lattice point, both ends cut to the same profile so any piece joins any other. A wall kit has a straight piece (4 and 8 cells), a 90° corner, a 45° diagonal, an end cap and a broken or gap piece; a gate or ramp piece where the kit needs one.

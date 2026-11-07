@@ -14,7 +14,7 @@ use canopy_assets::{
     Lod, Material, MaterialModel, MaterialTextures, ModelMeta, Prototype, Section, Skeleton,
     SkinVertex, Socket, TeamColor, Vertex, VertexColor, Wind, WindMode,
 };
-use canopy_content::assets::models::{self, PublishedModel};
+use canopy_content::assets::models::{self, PublishedModel, TextureSlots};
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap};
 
@@ -31,6 +31,33 @@ pub struct ModelSource<'a> {
     pub faction: bool,
     /// The model's entry in `assets/authoring/models.json`.
     pub published: Option<&'a PublishedModel>,
+    /// Hand-made levels of detail, finest first.
+    pub lods: &'a [LodSource],
+    /// The images the asset's texture bindings name, by pack entry.
+    pub images: &'a BTreeMap<String, Vec<u8>>,
+}
+
+/// A hand-made level of detail: a glb of the same model, coarser.
+#[derive(Debug, Clone)]
+pub struct LodSource {
+    /// Pack entry name of its glb.
+    pub name: String,
+    pub glb: Vec<u8>,
+    /// Drawn below this share of the view's height (else by measured deviation).
+    pub screen_size: Option<f32>,
+}
+
+impl ModelSource<'_> {
+    /// The images bound to material `material`: its own binding, else the asset's binding
+    /// for every material.
+    fn textures_of(&self, material: &str) -> Option<&TextureSlots> {
+        let bindings = &self.published?.textures;
+        bindings
+            .iter()
+            .find(|b| b.material.as_deref() == Some(material))
+            .or_else(|| bindings.iter().find(|b| b.material.is_none()))
+            .map(|b| &b.slots)
+    }
 }
 
 /// Which pixels of an embedded image a texture takes.
@@ -150,6 +177,12 @@ pub fn cook(source: &ModelSource, glb: &[u8], diags: &mut Diagnostics) -> Option
         diags.error("has no triangles");
         return None;
     }
+    // Hand-made levels of detail, each posed by its own nodes, materials matched to the
+    // full model's by name.
+    let mut levels = Vec::with_capacity(source.lods.len());
+    for lod in source.lods {
+        levels.push(read_level(lod, document, &nodes, diags)?);
+    }
     let source_bounds = bounds(prims.iter().flat_map(|p| p.rest_positions.iter().copied()));
 
     // The authored transform (models.json) and the soil line, as one matrix.
@@ -206,6 +239,35 @@ pub fn cook(source: &ModelSource, glb: &[u8], diags: &mut Diagnostics) -> Option
                 }
             }
         }
+        // A level's joints and rigid nodes are the full model's of the same name.
+        for level in &mut levels {
+            let (map, nodes_of) = (&level.node_map, &level.names);
+            for prim in &mut level.prims {
+                let full = |node: usize, diags: &mut Diagnostics| {
+                    let found = map[node];
+                    if found.is_none() {
+                        diags.error(format!(
+                            "level of detail {}: node {:?} is not in the model",
+                            level.name, nodes_of[node]
+                        ));
+                    }
+                    found
+                };
+                prim.palette_map = match &prim.skin {
+                    Some(skin) => {
+                        let mut out = Vec::with_capacity(skin.joints.len());
+                        for &(node, ibm) in &skin.joints {
+                            out.push(palette_index(full(node, diags)?, ibm, &mut palette));
+                        }
+                        out
+                    }
+                    None => {
+                        let node = full(prim.node, diags)?;
+                        vec![palette_index(node, rest[node].inverse(), &mut palette)]
+                    }
+                };
+            }
+        }
         if palette.len() > 256 {
             diags.error(format!(
                 "{} joints; at most 256 fit the skin stream",
@@ -256,15 +318,34 @@ pub fn cook(source: &ModelSource, glb: &[u8], diags: &mut Diagnostics) -> Option
     // Materials, in glTF order, only those used.
     let skinned = animated && prims.iter().any(|p| p.skin.is_some());
     let team = team_slots(source, document, skinned, diags);
-    let mut used: Vec<Option<usize>> = prims.iter().map(|p| p.material).collect();
+    let level_prims = || levels.iter().flat_map(|l| &l.prims);
+    let mut used: Vec<Option<usize>> = prims
+        .iter()
+        .chain(level_prims())
+        .map(|p| p.material)
+        .collect();
     used.sort();
     used.dedup();
+    if let Some(published) = source.published
+        && published.geometry.first().is_some_and(|g| g == source.name)
+    {
+        for binding in &published.textures {
+            if let Some(name) = &binding.material
+                && !document.materials().any(|m| m.name() == Some(name))
+            {
+                diags.error(format!(
+                    "textures bind material {name:?}, which the geometry does not have"
+                ));
+            }
+        }
+    }
     let mut textures = Vec::new();
     let mut materials = Vec::new();
     let mut material_slot = BTreeMap::new();
     for &index in &used {
         let has_colors = prims
             .iter()
+            .chain(level_prims())
             .any(|p| p.material == index && p.colors.is_some());
         let material = match index {
             Some(i) => {
@@ -288,10 +369,19 @@ pub fn cook(source: &ModelSource, glb: &[u8], diags: &mut Diagnostics) -> Option
     }
 
     // Final streams, grouped by material.
-    let has_colors = prims.iter().any(|p| p.colors.is_some());
-    let has_leaves = prims.iter().any(|p| p.leaves.is_some());
+    let has_colors = prims
+        .iter()
+        .chain(level_prims())
+        .any(|p| p.colors.is_some());
+    let has_leaves = prims
+        .iter()
+        .chain(level_prims())
+        .any(|p| p.leaves.is_some());
     let mut stream = Stream::default();
     let mut sections = Vec::new();
+    // Each hand-made level's section-local index lists, per section: a section holds the
+    // full mesh's vertices, then each level's.
+    let mut level_lists: Vec<Vec<Vec<u32>>> = vec![Vec::new(); levels.len()];
     for &index in &used {
         let base_vertex = stream.positions.len() as u32;
         let first_index = stream.indices.len() as u32;
@@ -307,10 +397,27 @@ pub fn cook(source: &ModelSource, glb: &[u8], diags: &mut Diagnostics) -> Option
                 diags,
             );
         }
+        let index_count = stream.indices.len() as u32 - first_index;
+        for (level, lists) in levels.iter().zip(&mut level_lists) {
+            let start = stream.indices.len();
+            for prim in level.prims.iter().filter(|p| p.material == index) {
+                stream.append(
+                    prim,
+                    animated,
+                    &fold,
+                    &level.rest,
+                    sway_height,
+                    wind.is_some(),
+                    base_vertex,
+                    diags,
+                );
+            }
+            lists.push(stream.indices.drain(start..).collect());
+        }
         sections.push(Section {
             material: material_slot[&index],
             first_index,
-            index_count: stream.indices.len() as u32 - first_index,
+            index_count,
             base_vertex,
             vertex_count: stream.positions.len() as u32 - base_vertex,
         });
@@ -479,9 +586,18 @@ pub fn cook(source: &ModelSource, glb: &[u8], diags: &mut Diagnostics) -> Option
     } else {
         IndexFormat::U32
     };
-    // Levels of detail: coarser index lists over the same vertices, after the full ones.
+    // Levels of detail: the hand-made ones, or coarser index lists over the full mesh's
+    // vertices; either way their indices follow the full ones.
+    let generated = if levels.is_empty() {
+        simplify_levels(&stream, &sections, rest_bounds)
+            .into_iter()
+            .map(|(error, lists)| (error, None, lists))
+            .collect()
+    } else {
+        authored_levels(&stream, &sections, &levels, level_lists)
+    };
     let mut lods = Vec::new();
-    for (error, lists) in simplify_levels(&stream, &sections, rest_bounds) {
+    for (error, screen_size, lists) in generated {
         let ranges = lists
             .iter()
             .map(|list| {
@@ -492,6 +608,7 @@ pub fn cook(source: &ModelSource, glb: &[u8], diags: &mut Diagnostics) -> Option
             .collect();
         lods.push(Lod {
             error,
+            screen_size,
             sections: ranges,
             depth: [0, 0],
         });
@@ -1164,6 +1281,125 @@ fn simplify_levels(
     levels
 }
 
+/// A hand-made level of detail as read: its primitives (materials already the full
+/// model's), its own rest pose, and which of the full model's nodes each of its nodes is.
+struct Level {
+    name: String,
+    rest: Vec<Mat4>,
+    prims: Vec<Prim>,
+    names: Vec<String>,
+    node_map: Vec<Option<usize>>,
+    screen_size: Option<f32>,
+}
+
+fn read_level(
+    lod: &LodSource,
+    full: &gltf::Document,
+    full_nodes: &[Node],
+    diags: &mut Diagnostics,
+) -> Option<Level> {
+    let what = format!("level of detail {}", lod.name);
+    let gltf = match gltf::Gltf::from_slice(&lod.glb) {
+        Ok(gltf) => gltf,
+        Err(e) => {
+            diags.error(format!("{what}: not a readable glTF binary: {e}"));
+            return None;
+        }
+    };
+    let blob: &[u8] = gltf.blob.as_deref().unwrap_or_default();
+    let document = &gltf.document;
+    let Some(scene) = document
+        .default_scene()
+        .or_else(|| document.scenes().next())
+    else {
+        diags.error(format!("{what}: has no scene"));
+        return None;
+    };
+    let nodes = anim::nodes(document);
+    let locals: Vec<Mat4> = nodes.iter().map(|n| n.rest_matrix).collect();
+    let rest = anim::globals(&nodes, &locals);
+    let mut order = Vec::new();
+    for root in scene.nodes() {
+        walk(root, &mut order);
+    }
+    let mut prims = Vec::new();
+    for &node_index in &order {
+        let node = document.nodes().nth(node_index).expect("walked node");
+        let Some(mesh) = node.mesh() else { continue };
+        for primitive in mesh.primitives() {
+            let Some(mut prim) = read_primitive(&node, &primitive, blob, &rest, diags) else {
+                continue;
+            };
+            if let Some(i) = prim.material {
+                let name = document.materials().nth(i).and_then(|m| m.name());
+                match full.materials().position(|m| m.name() == name) {
+                    Some(own) => prim.material = Some(own),
+                    None => {
+                        diags.error(format!(
+                            "{what}: material {:?} is not one of the model's",
+                            name.unwrap_or_default()
+                        ));
+                        return None;
+                    }
+                }
+            }
+            prims.push(prim);
+        }
+    }
+    if prims.is_empty() {
+        diags.error(format!("{what}: has no triangles"));
+        return None;
+    }
+    Some(Level {
+        name: lod.name.clone(),
+        rest,
+        prims,
+        node_map: nodes
+            .iter()
+            .map(|n| full_nodes.iter().position(|f| f.name == n.name))
+            .collect(),
+        names: nodes.into_iter().map(|n| n.name).collect(),
+        screen_size: lod.screen_size,
+    })
+}
+
+/// The hand-made levels as (deviation from the full mesh, screen size, section-local
+/// index lists per section). The deviation is measured both ways between the surfaces
+/// (rest pose, model units), so a level without a screen size switches by it as a cooked
+/// level does, and the shadow map picks every level by it.
+fn authored_levels(
+    stream: &Stream,
+    sections: &[Section],
+    levels: &[Level],
+    lists: Vec<Vec<Vec<u32>>>,
+) -> Vec<(f32, Option<f32>, Vec<Vec<u32>>)> {
+    let _span = tracing::debug_span!("authored_levels", levels = levels.len()).entered();
+    let gather = |s: usize, list: &[u32], out: &mut Vec<[Vec3; 3]>| {
+        let base = sections[s].base_vertex;
+        for t in list.chunks_exact(3) {
+            out.push([0, 1, 2].map(|k| stream.positions[(base + t[k]) as usize]));
+        }
+    };
+    let mut full = Vec::new();
+    for (s, section) in sections.iter().enumerate() {
+        let first = section.first_index as usize;
+        let list = &stream.indices[first..first + section.index_count as usize];
+        gather(s, list, &mut full);
+    }
+    levels
+        .iter()
+        .zip(lists)
+        .map(|(level, lists)| {
+            let mut coarse = Vec::new();
+            for (s, list) in lists.iter().enumerate() {
+                gather(s, list, &mut coarse);
+            }
+            let error = crate::lod::deviation(&full, &coarse) as f32;
+            (error, level.screen_size, lists)
+        })
+        .collect()
+}
+
 fn bounds(points: impl Iterator<Item = Vec3>) -> (Vec3, Vec3) {
     let mut b = ([f64::MAX; 3], [f64::MIN; 3]);
     for p in points {
@@ -1373,33 +1609,46 @@ fn cook_material(
 
     let mut out = MaterialTextures::default();
     let entry = |slot: &str| format!("{}#material{index}.{slot}", source.name);
-    let request = |info_texture: gltf::Texture,
-                   tex_coord: u32,
-                   transform: bool,
+    // A slot's image: the binding's (a kit's texture asset) when the asset binds one,
+    // else the one the glb embeds.
+    let kit = source.textures_of(&name);
+    let request = |embedded: Option<(gltf::Texture, u32, bool)>,
+                   bound: Option<&String>,
                    slot: &str,
                    select: Select,
                    params: TextureParams,
                    textures: &mut Vec<TextureRequest>,
                    diags: &mut Diagnostics|
      -> Option<String> {
-        if tex_coord != 0 {
-            diags.warn(format!(
-                "{what}: {slot} uses TEXCOORD_{tex_coord}; only TEXCOORD_0 is cooked"
-            ));
-        }
-        if transform {
-            diags.warn(format!("{what}: {slot} texture transform ignored"));
-        }
-        let bytes = match info_texture.source().source() {
-            gltf::image::Source::View { view, .. } => {
-                let start = view.offset();
-                blob.get(start..start + view.length())?.to_vec()
+        let bytes = if let Some(image) = bound {
+            match source.images.get(image) {
+                Some(bytes) => bytes.clone(),
+                None => {
+                    diags.error(format!("{what}: {slot} image {image} was not read"));
+                    return None;
+                }
             }
-            gltf::image::Source::Uri { uri, .. } => {
-                diags.error(format!(
-                    "{what}: external image {uri:?}; publication embeds images"
+        } else {
+            let (info_texture, tex_coord, transform) = embedded?;
+            if tex_coord != 0 {
+                diags.warn(format!(
+                    "{what}: {slot} uses TEXCOORD_{tex_coord}; only TEXCOORD_0 is cooked"
                 ));
-                return None;
+            }
+            if transform {
+                diags.warn(format!("{what}: {slot} texture transform ignored"));
+            }
+            match info_texture.source().source() {
+                gltf::image::Source::View { view, .. } => {
+                    let start = view.offset();
+                    blob.get(start..start + view.length())?.to_vec()
+                }
+                gltf::image::Source::Uri { uri, .. } => {
+                    diags.error(format!(
+                        "{what}: external image {uri:?}; publication embeds images (or binds a texture asset's)"
+                    ));
+                    return None;
+                }
             }
         };
         let name = entry(slot);
@@ -1411,8 +1660,14 @@ fn cook_material(
         });
         Some(name)
     };
-    if let Some(info) = pbr.base_color_texture() {
-        let transform = info.texture_transform().is_some();
+    let base_info = pbr.base_color_texture();
+    let base_bound = kit.and_then(|k| k.base_color.as_ref());
+    let base = || {
+        base_info
+            .as_ref()
+            .map(|i| (i.texture(), i.tex_coord(), i.texture_transform().is_some()))
+    };
+    if base_info.is_some() || base_bound.is_some() {
         let alpha_policy = match alpha {
             _ if is_team && mask_in_alpha => AlphaPolicy::Opaque,
             AlphaMode::Opaque => AlphaPolicy::Opaque,
@@ -1426,9 +1681,8 @@ fn cook_material(
             encoding: Encoding::Bc7,
         };
         out.base_color = request(
-            info.texture(),
-            info.tex_coord(),
-            transform,
+            base(),
+            base_bound,
             "base",
             Select::Image,
             params,
@@ -1448,9 +1702,8 @@ fn cook_material(
                 encoding: Encoding::R8,
             };
             out.team_mask = request(
-                info.texture(),
-                info.tex_coord(),
-                transform,
+                base(),
+                base_bound,
                 "team",
                 Select::Alpha,
                 params,
@@ -1469,17 +1722,19 @@ fn cook_material(
         normal_map: false,
         encoding: Encoding::Bc7,
     };
-    let mut normal_scale = 1.0;
-    if let Some(info) = m.normal_texture() {
-        normal_scale = info.scale();
+    let normal_info = m.normal_texture();
+    let normal_scale = normal_info.as_ref().map_or(1.0, |i| i.scale());
+    let normal_bound = kit.and_then(|k| k.normal.as_ref());
+    if normal_info.is_some() || normal_bound.is_some() {
         let params = TextureParams {
             normal_map: true,
             ..linear
         };
         out.normal = request(
-            info.texture(),
-            info.tex_coord(),
-            false,
+            normal_info
+                .as_ref()
+                .map(|i| (i.texture(), i.tex_coord(), false)),
+            normal_bound,
             "normal",
             Select::Image,
             params,
@@ -1487,12 +1742,14 @@ fn cook_material(
             diags,
         );
     }
-    if let Some(info) = pbr.metallic_roughness_texture() {
-        let transform = info.texture_transform().is_some();
+    let mr_info = pbr.metallic_roughness_texture();
+    let mr_bound = kit.and_then(|k| k.metallic_roughness.as_ref());
+    if mr_info.is_some() || mr_bound.is_some() {
         out.metallic_roughness = request(
-            info.texture(),
-            info.tex_coord(),
-            transform,
+            mr_info
+                .as_ref()
+                .map(|i| (i.texture(), i.tex_coord(), i.texture_transform().is_some())),
+            mr_bound,
             "metallic_roughness",
             Select::Image,
             linear,
@@ -1500,13 +1757,15 @@ fn cook_material(
             diags,
         );
     }
-    let mut occlusion_strength = 1.0;
-    if let Some(info) = m.occlusion_texture() {
-        occlusion_strength = info.strength();
+    let occlusion_info = m.occlusion_texture();
+    let occlusion_strength = occlusion_info.as_ref().map_or(1.0, |i| i.strength());
+    let occlusion_bound = kit.and_then(|k| k.occlusion.as_ref());
+    if occlusion_info.is_some() || occlusion_bound.is_some() {
         out.occlusion = request(
-            info.texture(),
-            info.tex_coord(),
-            false,
+            occlusion_info
+                .as_ref()
+                .map(|i| (i.texture(), i.tex_coord(), false)),
+            occlusion_bound,
             "occlusion",
             Select::Image,
             linear,
@@ -1514,16 +1773,18 @@ fn cook_material(
             diags,
         );
     }
-    if let Some(info) = m.emissive_texture() {
-        let transform = info.texture_transform().is_some();
+    let emissive_info = m.emissive_texture();
+    let emissive_bound = kit.and_then(|k| k.emissive.as_ref());
+    if emissive_info.is_some() || emissive_bound.is_some() {
         let params = TextureParams {
             color: ColorSpace::Srgb,
             ..linear
         };
         out.emissive = request(
-            info.texture(),
-            info.tex_coord(),
-            transform,
+            emissive_info
+                .as_ref()
+                .map(|i| (i.texture(), i.tex_coord(), i.texture_transform().is_some())),
+            emissive_bound,
             "emissive",
             Select::Image,
             params,

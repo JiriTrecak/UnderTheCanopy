@@ -6,7 +6,13 @@ use crate::{device::GpuFeatures, statics::Glow, texture};
 use anyhow::{Context, Result};
 use bytemuck::{Pod, Zeroable};
 use canopy_assets::{AlphaMode, Material, Pack, VertexColor};
-use std::collections::HashMap;
+use std::{
+    collections::HashMap,
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicU64, Ordering},
+    },
+};
 use wgpu::util::DeviceExt;
 
 const FLAG_TEAM: u32 = 1;
@@ -107,18 +113,66 @@ pub struct GpuMaterial {
     pub casts_shadow: bool,
 }
 
-/// Textures by pack entry, uploaded once, with the fallbacks unset slots use.
+/// A world's model textures, each resident once: keyed by the pack blob it is read from,
+/// so every entry, material and model that shares a blob (the cooker stores identical
+/// textures once, whatever asset they came from) binds one GPU texture. A world's statics
+/// and live models share one table; they upload on two threads at once.
+#[derive(Default)]
+pub struct TextureTable {
+    views: Mutex<HashMap<(u64, u64), wgpu::TextureView>>,
+    bytes: AtomicU64,
+}
+
+impl TextureTable {
+    /// Bytes of texture memory uploaded.
+    pub fn bytes(&self) -> u64 {
+        self.bytes.load(Ordering::Relaxed)
+    }
+
+    /// Textures resident.
+    pub fn len(&self) -> usize {
+        self.views.lock().map_or(0, |v| v.len())
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    fn get(&self, key: (u64, u64)) -> Option<wgpu::TextureView> {
+        self.views.lock().ok()?.get(&key).cloned()
+    }
+
+    /// Keeps `view` for `key` unless another thread kept one first; the one kept.
+    fn insert(&self, key: (u64, u64), view: wgpu::TextureView, bytes: u64) -> wgpu::TextureView {
+        let Ok(mut views) = self.views.lock() else {
+            return view;
+        };
+        views
+            .entry(key)
+            .or_insert_with(|| {
+                self.bytes.fetch_add(bytes, Ordering::Relaxed);
+                view
+            })
+            .clone()
+    }
+}
+
+/// Where a texture entry's blob is in `pack`, the table's key.
+fn texture_key(pack: &Pack, name: &str) -> Option<(u64, u64)> {
+    pack.blob_id(name).map(|blob| (pack.id(), blob))
+}
+
+/// Textures by pack entry, from the world's [`TextureTable`], with the fallbacks unset
+/// slots use.
 pub struct Textures {
     features: GpuFeatures,
-    cache: HashMap<String, wgpu::TextureView>,
+    table: Arc<TextureTable>,
     white_srgb: wgpu::TextureView,
     white: wgpu::TextureView,
     white_r8: wgpu::TextureView,
     flat_normal: wgpu::TextureView,
     sampler: wgpu::Sampler,
     layout: wgpu::BindGroupLayout,
-    /// Bytes of texture memory uploaded.
-    pub bytes: u64,
 }
 
 /// The group-1 layout every model pipeline shares: the material uniform, six textures
@@ -166,7 +220,12 @@ pub fn layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
 }
 
 impl Textures {
-    pub fn new(device: &wgpu::Device, queue: &wgpu::Queue, features: GpuFeatures) -> Self {
+    pub fn new(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        features: GpuFeatures,
+        table: Arc<TextureTable>,
+    ) -> Self {
         let solid = |label, format, rgba| {
             texture::solid(device, queue, label, format, rgba).create_view(&Default::default())
         };
@@ -182,7 +241,7 @@ impl Textures {
         });
         Self {
             features,
-            cache: HashMap::new(),
+            table,
             white_srgb: solid("white", wgpu::TextureFormat::Rgba8UnormSrgb, [255; 4]),
             white: solid("white linear", wgpu::TextureFormat::Rgba8Unorm, [255; 4]),
             white_r8: solid("white mask", wgpu::TextureFormat::R8Unorm, [255; 4]),
@@ -193,7 +252,6 @@ impl Textures {
             ),
             sampler,
             layout: layout(device),
-            bytes: 0,
         }
     }
 
@@ -213,15 +271,18 @@ impl Textures {
         let Some(name) = name else {
             return Ok(fallback.clone());
         };
-        if let Some(view) = self.cache.get(name) {
-            return Ok(view.clone());
+        let key = texture_key(pack, name);
+        if let Some(view) = key.and_then(|k| self.table.get(k)) {
+            return Ok(view);
         }
         let tex = pack.texture(name).with_context(|| name.to_owned())?;
-        self.bytes += tex.meta.mips.iter().map(|m| u64::from(m.len)).sum::<u64>();
+        let bytes = tex.meta.mips.iter().map(|m| u64::from(m.len)).sum::<u64>();
         let gpu = texture::upload(device, queue, self.features, &tex);
         let view = gpu.create_view(&Default::default());
-        self.cache.insert(name.to_owned(), view.clone());
-        Ok(view)
+        Ok(match key {
+            Some(key) => self.table.insert(key, view, bytes),
+            None => view,
+        })
     }
 
     /// Reads and uploads every texture of `materials` not loaded yet, across the CPU's
@@ -248,20 +309,25 @@ impl Textures {
                 ]
             })
             .filter_map(|name| name.as_deref())
-            .filter(|name| !self.cache.contains_key(*name))
             .collect();
-        todo.sort_unstable();
-        todo.dedup();
-        if todo.is_empty() {
+        // One name per blob not resident yet.
+        let mut keyed: Vec<((u64, u64), &str)> = todo
+            .drain(..)
+            .filter_map(|name| Some((texture_key(pack, name)?, name)))
+            .filter(|(key, _)| self.table.get(*key).is_none())
+            .collect();
+        keyed.sort_unstable();
+        keyed.dedup_by_key(|(key, _)| *key);
+        if keyed.is_empty() {
             return;
         }
-        let _span = tracing::info_span!("textures_preload", count = todo.len()).entered();
-        let loaded = texture::upload_all(device, queue, self.features, pack, &todo);
-        for (name, loaded) in todo.iter().zip(loaded) {
+        let names: Vec<&str> = keyed.iter().map(|(_, name)| *name).collect();
+        let _span = tracing::info_span!("textures_preload", count = names.len()).entered();
+        let loaded = texture::upload_all(device, queue, self.features, pack, &names);
+        for ((key, _), loaded) in keyed.iter().zip(loaded) {
             if let Ok((texture, bytes)) = loaded {
-                self.bytes += bytes;
-                self.cache
-                    .insert((*name).to_owned(), texture.create_view(&Default::default()));
+                self.table
+                    .insert(*key, texture.create_view(&Default::default()), bytes);
             }
         }
     }
