@@ -31,7 +31,7 @@ struct Frame {
     // shadow ceiling (metres over their base)
     haze: vec4f,
     haze_range: vec4f,
-    // x: point light count
+    // x: point light count; y: terms a capture measures without (audit.rs, 0 in play)
     counts: vec4u,
     // x: 1 / fog size, y: fog on (0/1), z: fog size
     fog: vec4f,
@@ -163,7 +163,7 @@ fn apply_fog(world: vec3f, color: vec3f) -> vec3f {
 // How much of a surface's light the map's frame shade leaves at a world position: the
 // painted darkening that keeps a map's non-playable frame below its playable ground.
 fn frame_shade(world: vec3f) -> f32 {
-    if (frame.cutaway.y < 0.5) {
+    if (frame.cutaway.y < 0.5 || (frame.counts.y & 4u) != 0u) {
         return 1.0;
     }
     let uv = (world.xz - frame.cutaway.z + 0.5) * frame.cutaway.w;

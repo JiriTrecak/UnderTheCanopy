@@ -282,6 +282,7 @@ impl PortraitGpu {
             shadow_matrix: Mat4::IDENTITY,
             shadow_texel: 1.0,
             shadows: false,
+            without: 0,
             seconds: 0.0,
             viewport: [self.size, self.size],
             haze: Vec3::ZERO,

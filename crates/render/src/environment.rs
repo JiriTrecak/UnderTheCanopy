@@ -149,8 +149,10 @@ pub struct GroundProbe {
     pub down: [f32; 3],
 }
 
-/// Environment irradiance as order-2 spherical harmonics of radiance (y up), and the
-/// strength it is applied with.
+/// Environment irradiance as order-2 spherical harmonics of radiance (y up: the sky
+/// above is brightest, D121), and the strength it is applied with. It is the sky light's
+/// shape: an atmosphere's ambient (tint, strength) and the hour scale it, and its
+/// `environmentStrength` on top.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct EnvironmentProbe {
@@ -763,9 +765,8 @@ pub struct BiomeLight {
     #[serde(default)]
     pub units: Option<UnitLight>,
     /// How much of the environment's light reaches surfaces: its sky irradiance and
-    /// reflections (`config/lighting.json`, the same everywhere), which the ambient
-    /// strength does not scale. 1 when absent (as configured); a dark place lit by its own
-    /// fires takes little of it.
+    /// reflections (`config/lighting.json`), which follow the ambient's tint and strength
+    /// and the hour (D121). 1 when absent.
     #[serde(default = "full_environment")]
     pub environment_strength: f32,
 }
@@ -1410,9 +1411,16 @@ impl Lighting {
                 probe(lighting.ground_probe.side),
                 probe(lighting.ground_probe.down),
             ],
-            environment: env
-                .irradiance
-                .map(|c| Vec3::from_array(c) * env.intensity * l.environment_strength),
+            // The environment's light is the sky light's shape (D121): it follows the
+            // atmosphere's ambient (its tint and strength) and the hour as the flat
+            // ambient does, times the atmosphere's `environmentStrength`.
+            environment: {
+                let day = set.day.ambient.linear() * set.day.ambient.multiplier;
+                let follow = ambient_rgb * ambient_m * l.ambient_tint.linear() * l.ambient_strength
+                    / day.max(Vec3::splat(1e-4));
+                env.irradiance
+                    .map(|c| Vec3::from_array(c) * env.intensity * l.environment_strength * follow)
+            },
             shadow_softness: l.shadow_softness,
             shadow_ceiling: l.shadow_ceiling,
             frost: l.frost,
@@ -1849,7 +1857,8 @@ mod tests {
         assert!(close(lit.ambient, Vec3::new(0.8218, 0.8448, 0.8218), 1e-3));
         assert!(close(lit.sky, Vec3::new(0.6534, 0.8360, 1.1368), 1e-3));
         assert!(close(lit.ground, Vec3::splat(0.18), 1e-5));
-        assert!(close(lit.environment[0], Vec3::new(0.5, 0.0, 0.0), 1e-6));
+        // The environment at its intensity, following the white ambient's strength.
+        assert!(close(lit.environment[0], Vec3::new(0.15, 0.0, 0.0), 1e-6));
     }
 
     #[test]

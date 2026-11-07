@@ -169,6 +169,8 @@ pub struct FrameParams<'a> {
     pub shadow_matrix: Mat4,
     pub shadow_texel: f32,
     pub shadows: bool,
+    /// Shader switches of terms a capture measures without ([`crate::audit`]).
+    pub without: u32,
     pub seconds: f32,
     pub viewport: [u32; 2],
     pub haze: glam::Vec3,
@@ -226,7 +228,7 @@ impl FrameUniform {
             background: v4(l.background, crate::surroundings::view_fade(p.camera)),
             haze: v4(p.haze, 0.0),
             haze_range: [p.haze_range[0], p.haze_range[1], l.frost, l.shadow_ceiling],
-            counts: [p.point_lights, 0, 0, 0],
+            counts: [p.point_lights, p.without, 0, 0],
             fog: p.fog.map_or([0.0; 4], |size| {
                 [1.0 / size.max(1) as f32, 1.0, size as f32, 0.0]
             }),

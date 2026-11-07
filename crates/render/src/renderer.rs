@@ -675,6 +675,8 @@ pub struct Renderer {
     pub sample_gpu_time: bool,
     /// Shadows on (a setting).
     pub shadows: bool,
+    /// Shader switches of terms a capture measures without ([`crate::audit`]); 0 in play.
+    pub without: u32,
     /// Bytes of GPU memory the world uses.
     pub world_bytes: u64,
 }
@@ -856,6 +858,7 @@ impl Renderer {
             isolate_passes: false,
             sample_gpu_time: false,
             shadows: true,
+            without: 0,
             world_bytes: 0,
         };
         renderer.upload_environment(queue);
@@ -1600,6 +1603,7 @@ impl Renderer {
             shadow_matrix,
             shadow_texel: 1.0 / self.shadow_resolution as f32,
             shadows: self.shadows,
+            without: self.without,
             seconds,
             viewport: self.targets.size,
             haze: self.environment.haze.0,

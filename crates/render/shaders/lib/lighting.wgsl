@@ -163,7 +163,8 @@ fn warcraft_light(s: Surface, i: u32) -> vec3f {
 // a strong orange light runs to yellow-white at its heart instead of deeper red.
 fn point_light_sum(s: Surface, diffuse: vec3f) -> vec3f {
     var sum = vec3f(0.0);
-    if (frame.counts.x == 0u) {
+    // (A capture measuring without point lights: audit.rs.)
+    if (frame.counts.x == 0u || (frame.counts.y & 8u) != 0u) {
         return sum;
     }
     var warcraft = vec3f(0.0);
@@ -231,7 +232,10 @@ fn surface_light(s: Surface, view: vec3f, frag: vec2f) -> vec3f {
         shadowed = sun_visibility(s.position, n, frag);
     }
     let sun = frame.sun.rgb * shadowed;
-    let reflection = environment_irradiance(reflect(-view, n)) * environment_brdf(f0, r, nv) * s.specular;
+    // (Captures may measure without the reflections or the irradiance: audit.rs.)
+    let reflection = environment_irradiance(reflect(-view, n)) * environment_brdf(f0, r, nv) * s.specular
+        * select(1.0, 0.0, (frame.counts.y & 1u) != 0u);
+    let irradiance = select(1.0, 0.0, (frame.counts.y & 2u) != 0u);
 
     var direct: vec3f;
     var indirect: vec3f;
@@ -246,7 +250,7 @@ fn surface_light(s: Surface, view: vec3f, frag: vec2f) -> vec3f {
         direct = sun * (diffuse * nl / PI + specular);
         let fe = environment_brdf(f0, r, nv);
         indirect = ((frame.ambient.rgb + hemisphere(n)) * diffuse / PI
-            + diffuse * environment_irradiance(n) * (1.0 - fe)) * s.occlusion
+            + diffuse * environment_irradiance(n) * irradiance * (1.0 - fe)) * s.occlusion
             + reflection * s.occlusion;
     }
     // The crowns take the sun; the cool sky still reaches the shade beneath them, and

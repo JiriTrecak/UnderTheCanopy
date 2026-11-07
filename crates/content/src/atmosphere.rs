@@ -66,7 +66,7 @@ pub struct Light {
     /// everything else.
     pub units: Option<UnitLight>,
     /// Share of the environment's sky light and reflections surfaces take, 0–4 (1 when
-    /// absent); the ambient strength does not dim them.
+    /// absent); they follow the ambient's tint and strength and the hour (D121).
     pub environment_strength: Option<f64>,
 }
 

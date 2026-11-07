@@ -9,7 +9,8 @@
       "Matches load only the effects they can use, so start-up stays light as content grows",
       "Editor: nearly idle while its window is in the background",
       "Editor: maps up to 2048 cells across",
-      "Lanterns, tanks and glowing pools cast tighter, richer pools of light."
+      "Lanterns, tanks and glowing pools cast tighter, richer pools of light.",
+      "Sky light falls from above, and shade and night scenes keep deeper darks."
     ],
     "fixed": [],
     "knownIssues": []
