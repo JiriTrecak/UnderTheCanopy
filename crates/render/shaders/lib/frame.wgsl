@@ -42,6 +42,7 @@ struct Frame {
     // The world fog (world_fog.rs). x: style (0 none, 1 linear, 2 exponential,
     // 3 exponential squared), y: start, z: end (linear) or density, w: most
     distance_fog: vec4f,
+    // rgb: colour; w: 1 when surfaces mix with the fog in display values
     distance_fog_color: vec4f,
     // x: density, y: top (world height), z: falloff, w: most (0: none)
     height_fog: vec4f,
@@ -55,7 +56,8 @@ struct Frame {
 struct PointLight {
     // xyz position, w range
     position: vec4f,
-    // rgb linear colour × intensity; w 1: linear falloff (scenery), 0: inverse square
+    // rgb linear colour × intensity; w 1: linear falloff (scenery), 2: Warcraft's
+    // (linear in display values, no 1/π), 0: inverse square
     color: vec4f,
 }
 
@@ -224,9 +226,20 @@ fn abyss_color() -> vec3f {
     return frame.background.rgb;
 }
 
-// An opaque or alpha-blended (straight alpha) colour seen through the world fog.
+// An opaque or alpha-blended (straight alpha) colour seen through the world fog: mixed in
+// linear light, or in display values as Warcraft III does (world_fog.rs, `FogBlend`), so a
+// fogged dark place stays dark.
 fn fogged(world: vec3f, color: vec3f) -> vec3f {
     let fog = world_fog(world);
+    if (frame.distance_fog_color.w > 0.5) {
+        let share = 1.0 - fog.a;
+        if (share <= 0.0) {
+            return color;
+        }
+        let g = 1.0 / 2.2;
+        let mixed = mix(pow(max(color, vec3f(0.0)), vec3f(g)), pow(fog.rgb / share, vec3f(g)), share);
+        return pow(mixed, vec3f(2.2));
+    }
     return color * fog.a + fog.rgb;
 }
 

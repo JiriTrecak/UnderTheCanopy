@@ -69,13 +69,25 @@ pub struct PointLight {
     pub position: [f32; 3],
     pub range: f32,
     pub color: [f32; 3],
-    /// How it fades: [`LINEAR_FALLOFF`] (scenery lights, D118) or 0, the windowed inverse
-    /// square (spells, effects, marks).
+    /// How it fades: [`LINEAR_FALLOFF`] or [`WARCRAFT_FALLOFF`] (scenery lights, D118)
+    /// or 0, the windowed inverse square (spells, effects, marks).
     pub pad: f32,
 }
 
 /// [`PointLight::pad`] of a light fading linearly to its range.
 pub const LINEAR_FALLOFF: f32 = 1.0;
+/// [`PointLight::pad`] of a light lighting as Warcraft III's (`warcraft_light` in
+/// `lighting.wgsl`): in display values, `intensity · colour · (1 − d / range) · N·L`,
+/// together with the other such lights at most to the surface's own colour. Its
+/// `color` is the linear colour × intensity^2.2 ([`warcraft_color`]).
+pub const WARCRAFT_FALLOFF: f32 = 2.0;
+
+/// The packed colour of a Warcraft light: linear colour × `intensity`^2.2, so the shader
+/// raises only the falloff to the display gamma.
+pub fn warcraft_color(linear: [f32; 3], intensity: f32) -> [f32; 3] {
+    let k = intensity.max(0.0).powf(2.2);
+    linear.map(|c| c * k)
+}
 
 /// Most cells of the light grid on a side.
 const LIGHT_GRID: f32 = 64.0;
@@ -227,7 +239,10 @@ impl FrameUniform {
             distance_fog: p
                 .world_fog
                 .distance_for(p.camera.eye.distance(p.camera.target)),
-            distance_fog_color: v4(p.world_fog.distance_color, 0.0),
+            distance_fog_color: v4(
+                p.world_fog.distance_color,
+                if p.world_fog.display { 1.0 } else { 0.0 },
+            ),
             height_fog: p.world_fog.height,
             height_fog_color: v4(p.world_fog.height_color, 0.0),
             abyss: p

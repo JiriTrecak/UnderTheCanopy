@@ -761,10 +761,20 @@ pub struct BiomeLight {
     /// half at dusk and dawn, none by day. None when absent.
     #[serde(default)]
     pub night_units: Option<NightUnits>,
+    /// How much of the environment's light reaches surfaces: its sky irradiance and
+    /// reflections (`config/lighting.json`, the same everywhere), which the ambient
+    /// strength does not scale. 1 when absent (as configured); a dark place lit by its own
+    /// fires takes little of it.
+    #[serde(default = "full_environment")]
+    pub environment_strength: f32,
 }
 
 fn shadow_ceiling() -> f32 {
     75.0
+}
+
+fn full_environment() -> f32 {
+    1.0
 }
 
 /// Light on units and buildings alone as the night falls ([`BiomeLight::night_units`]).
@@ -1076,6 +1086,12 @@ impl BiomeConfig {
         range("light.fillStrength", l.fill_strength, 0.0, 3.0)?;
         range("light.shadowSoftness", l.shadow_softness, 0.0, 8.0)?;
         range("light.shadowCeiling", l.shadow_ceiling, 5.0, 500.0)?;
+        range(
+            "light.environmentStrength",
+            l.environment_strength,
+            0.0,
+            4.0,
+        )?;
         let c = &self.canopy;
         range("canopy.height", c.height, 12.0, 256.0)?;
         range("canopy.scale", c.scale, 16.0, 1024.0)?;
@@ -1358,7 +1374,9 @@ impl Lighting {
                 probe(lighting.ground_probe.side),
                 probe(lighting.ground_probe.down),
             ],
-            environment: env.irradiance.map(|c| Vec3::from_array(c) * env.intensity),
+            environment: env
+                .irradiance
+                .map(|c| Vec3::from_array(c) * env.intensity * l.environment_strength),
             shadow_softness: l.shadow_softness,
             shadow_ceiling: l.shadow_ceiling,
             frost: l.frost,
@@ -1674,6 +1692,7 @@ mod tests {
                 frost: 0.0,
                 shadow_ceiling: 75.0,
                 night_units: None,
+                environment_strength: 1.0,
             },
             canopy: Canopy {
                 height: 140.0,

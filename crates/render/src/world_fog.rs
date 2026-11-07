@@ -40,6 +40,23 @@ pub struct Fog {
     /// absent): the colours are as authored by day.
     #[serde(default)]
     pub follows_daylight: Option<bool>,
+    /// How surfaces mix with the fog (linear when absent).
+    #[serde(default)]
+    pub blend: FogBlend,
+}
+
+/// How a surface's colour mixes with the fog's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum FogBlend {
+    /// In linear light, as light scatters: a little dark fog over black lifts it a lot
+    /// (a quarter of `#3c463c` over black shows as `#1a1c1a`).
+    #[default]
+    Linear,
+    /// In display values, as Warcraft III mixes it: black takes the fog's share of the
+    /// fog's displayed colour (a quarter of `#3c463c` shows as `#0f120f`), so a fogged
+    /// dark place stays dark while distant ground still sinks into the fog's colour.
+    Display,
 }
 
 /// How distance fog thickens with distance (Warcraft III's fog styles).
@@ -164,14 +181,23 @@ pub struct WorldFog {
     pub height_color: Vec3,
     /// Distances count from the camera's focus ([`FogOrigin::Focus`]).
     pub from_focus: bool,
+    /// Mixed in display values ([`FogBlend::Display`]).
+    pub display: bool,
 }
+
+/// The display gamma the [`FogBlend::Display`] mix approximates sRGB with (`fogged` in
+/// `frame.wgsl`).
+pub const DISPLAY_GAMMA: f32 = 2.2;
 
 impl WorldFog {
     pub fn of(fog: Option<&Fog>) -> Self {
         let Some(fog) = fog else {
             return Self::default();
         };
-        let mut out = Self::default();
+        let mut out = Self {
+            display: fog.blend == FogBlend::Display,
+            ..Self::default()
+        };
         if let Some(d) = &fog.distance {
             let (style, shape) = match d.style {
                 FogStyle::Linear => (1.0, d.end),
@@ -243,8 +269,15 @@ impl WorldFog {
     /// `color` seen at `point` from `eye` through the fog.
     pub fn apply(&self, color: Vec3, eye: Vec3, point: Vec3) -> Vec3 {
         let f = self.distance_amount(eye.distance(point));
+        let h = self.height_amount(eye, point);
+        if self.display {
+            // The fog's own light, its share, then the mix of display values.
+            let fog = self.distance_color * f * (1.0 - h) + self.height_color * h;
+            let share = 1.0 - (1.0 - f) * (1.0 - h);
+            return display_mix(color, fog / share.max(1e-4), share);
+        }
         let c = color.lerp(self.distance_color, f);
-        c.lerp(self.height_color, self.height_amount(eye, point))
+        c.lerp(self.height_color, h)
     }
 
     /// The sky behind the world: the distance fog at its farthest, then the height fog's
@@ -272,6 +305,15 @@ impl WorldFog {
             None
         }
     }
+}
+
+/// `color` mixed towards `fog` by `share` in display values (linear in and out).
+pub fn display_mix(color: Vec3, fog: Vec3, share: f32) -> Vec3 {
+    if share <= 0.0 {
+        return color;
+    }
+    let encode = |c: Vec3| c.max(Vec3::ZERO).powf(1.0 / DISPLAY_GAMMA);
+    encode(color).lerp(encode(fog), share).powf(DISPLAY_GAMMA)
 }
 
 /// The optical depth of height fog along the ray from `eye` to `point`: the integral of
@@ -381,6 +423,31 @@ mod tests {
         )));
         assert_eq!(unset.distance_for(40.0), focus.distance_for(40.0));
         assert_eq!(eye.distance_for(40.0), eye.distance);
+    }
+
+    #[test]
+    fn display_blend_keeps_a_fogged_dark_place_dark() {
+        let json = |blend: &str| {
+            format!(
+                r##"{{"distance": {{"color": "#3c463c", "start": 0, "end": 100}}, "blend": "{blend}"}}"##
+            )
+        };
+        let linear = WorldFog::of(Some(&fog(&json("linear"))));
+        let display = WorldFog::of(Some(&fog(&json("display"))));
+        assert!(!linear.display && display.display);
+        let (eye, point) = (Vec3::ZERO, Vec3::new(0.0, 0.0, 25.0));
+        let encode = |c: Vec3| c.x.powf(1.0 / DISPLAY_GAMMA);
+        // A quarter of the fog over black: the fog's displayed value times a quarter,
+        // where mixing light shows it more than half again as bright.
+        let fog_display = encode(display.distance_color);
+        let shown = encode(display.apply(Vec3::ZERO, eye, point));
+        assert!((shown - 0.25 * fog_display).abs() < 1e-4, "{shown}");
+        assert!(encode(linear.apply(Vec3::ZERO, eye, point)) > 1.5 * shown);
+        // Both end in the fog's colour and leave unfogged colour as it is.
+        let far = Vec3::new(0.0, 0.0, 500.0);
+        let c = Vec3::new(0.3, 0.2, 0.1);
+        assert!(display.apply(c, eye, far).distance(display.distance_color) < 1e-5);
+        assert!(display.apply(c, eye, eye).distance(c) < 1e-5);
     }
 
     #[test]

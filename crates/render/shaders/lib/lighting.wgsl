@@ -129,8 +129,8 @@ fn point_light(s: Surface, diffuse: vec3f, i: u32) -> vec3f {
     if (d >= range) {
         return vec3f(0.0);
     }
-    // Scenery lights (color.w 1) fade linearly to their range, Warcraft's broad pools
-    // (D118); spells' and effects' (0) take the windowed inverse square.
+    // Scenery lights (color.w 1) fade linearly to their range, broad pools (D118);
+    // spells' and effects' (0) take the windowed inverse square.
     var falloff: f32;
     if (light.color.w > 0.5) {
         falloff = 1.0 - d / range;
@@ -141,13 +141,31 @@ fn point_light(s: Surface, diffuse: vec3f, i: u32) -> vec3f {
     return light.color.rgb * falloff * nl * diffuse / PI;
 }
 
+// A Warcraft light's share (color.w 2, D118 amended): Warcraft III lights in display
+// values, `intensity · colour · (1 − d / range) · N·L`, which is this in linear light
+// (its colour is packed as linear colour × intensity^2.2, `WARCRAFT_FALLOFF`).
+fn warcraft_light(s: Surface, i: u32) -> vec3f {
+    let light = lights.list[i];
+    let to_light = light.position.xyz - s.position;
+    let d = length(to_light);
+    let range = light.position.w;
+    if (d >= range) {
+        return vec3f(0.0);
+    }
+    let nl = max(dot(s.normal, to_light / max(d, 1e-4)), 0.0);
+    return light.color.rgb * pow((1.0 - d / range) * nl, 2.2);
+}
+
 // The lights reaching the surface, summed in their order: the light grid's cell lists
-// every light that may reach it, so the lights it leaves out would add nothing.
+// every light that may reach it, so the lights it leaves out would add nothing. Warcraft
+// lights sum apart and, as in Warcraft III, light a surface at most to its own colour:
+// a strong orange light runs to yellow-white at its heart instead of deeper red.
 fn point_light_sum(s: Surface, diffuse: vec3f) -> vec3f {
     var sum = vec3f(0.0);
     if (frame.counts.x == 0u) {
         return sum;
     }
+    var warcraft = vec3f(0.0);
     let cell = vec2i(floor((s.position.xz - lights.grid.xy) * lights.grid.z));
     if (any(cell < vec2i(0)) || any(cell >= vec2i(lights.size.xy))) {
         return sum;
@@ -158,10 +176,14 @@ fn point_light_sum(s: Surface, diffuse: vec3f) -> vec3f {
         while (bits != 0u) {
             let i = word * 32u + firstTrailingBit(bits);
             bits &= bits - 1u;
-            sum += point_light(s, diffuse, i);
+            if (lights.list[i].color.w > 1.5) {
+                warcraft += warcraft_light(s, i);
+            } else {
+                sum += point_light(s, diffuse, i);
+            }
         }
     }
-    return sum;
+    return sum + min(warcraft, vec3f(1.0)) * diffuse;
 }
 
 // Outgoing linear radiance of a surface lit by the frame's environment.
