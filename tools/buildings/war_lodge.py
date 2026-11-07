@@ -45,7 +45,7 @@ DOMES = {'l': 'tripo_part_7', 'r': 'tripo_part_10'}  # the horned tower caps
 # the dark gate passage behind the portcullis, 16 the banner rack's backing bars.
 
 kit.reset()
-bpy.ops.import_scene.gltf(filepath=LODGE)
+kit.import_tripo(LODGE, metal='auto')
 for o in list(bpy.context.scene.objects):
     if o.type != 'MESH':
         for c in o.children:

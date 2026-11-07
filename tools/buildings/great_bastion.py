@@ -60,7 +60,7 @@ HIDDEN = ['tripo_part_16']  # a stray sheet under the shell, inside the platform
 # Static: 7, 8, 10 the banners; 9, 15 legs.
 
 kit.reset()
-bpy.ops.import_scene.gltf(filepath=SOURCE)
+kit.import_tripo(SOURCE, metal='auto')
 for o in list(bpy.context.scene.objects):
     if o.type != 'MESH':
         for c in o.children:

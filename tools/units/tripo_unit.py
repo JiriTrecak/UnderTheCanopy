@@ -11,6 +11,8 @@ one GLB with the skeleton and every clip. Here:
 - Tripo's clips are renamed to the game's animation semantics (idle, walk, run, attack, hit,
   death, cast, ...) and the attack clip gets its contact event; every clip but death plays in
   place (tools/units/tripo_in_place.py: their root motion would carry the model off its unit);
+- Tripo's materials are made ours (tools/assets/materials.py, D119): metalness only where
+  `materials` declares metal, roughness in our range, occlusion baked in the rest pose;
 - the asset is written with tools/buildings/kit.py's exporter.
 
 spec.json: {"glb": path, "name": "beetles-bolter", "title": "Bolter", "height": 2.0,
@@ -23,8 +25,11 @@ spec.json: {"glb": path, "name": "beetles-bolter", "title": "Bolter", "height": 
   "amplify": {"attack": {"factor": 1.6, "bones": ["Arm", "ForeArm", "Hand"]},
               "run": {"factor": 0.25, "toward": "idle", "bones": ["RightArm", ...]}}  (wider or held motions),
   "equipment": [{"glb": path, "name": "sword", "bone": "RightHand", "socket": "socket_hand_r",
-                 "length": 0.8, "grip": 0.13, "tilt": [30, 0], "offset": [0, -0.05, 0]}]
-    (rigid Tripo models held in a hand; see attach())}"""
+                 "length": 0.8, "grip": 0.13, "tilt": [30, 0], "offset": [0, -0.05, 0],
+                 "materials": {"metal": "all"}}]
+    (rigid Tripo models held in a hand; see attach()),
+  "materials": the declaration of tools/assets/materials.py, for the body (ants: no metal, the
+    chitin glossy; beetles: "metal": "auto" or the metal's hues)}"""
 import json, math, os, sys
 
 import bpy
@@ -44,7 +49,7 @@ OUT = os.path.join(ROOT, 'base', 'assets', 'units', NAME)
 LOOPS = set(SPEC.get('loops', ['idle', 'walk', 'run', 'carry', 'carry_walk', 'carry_run', 'build', 'chop']))
 
 kit.reset()
-bpy.ops.import_scene.gltf(filepath=SPEC['glb'])
+kit.import_tripo(SPEC['glb'], **SPEC.get('materials', {}))
 scene = bpy.context.scene
 rigs = [o for o in scene.objects if o.type == 'ARMATURE']
 assert rigs, 'the GLB has no skeleton'
@@ -81,7 +86,7 @@ def attach(item):
     the bottom) in the palm of `bone`, oriented by the hand (see below), then parents it to the
     bone with a socket there."""
     before = set(scene.objects)
-    bpy.ops.import_scene.gltf(filepath=item['glb'])
+    kit.import_tripo(item['glb'], **item.get('materials', {}))
     new = [o for o in scene.objects if o not in before]
     parts = [o for o in new if o.type == 'MESH']
     for o in parts:

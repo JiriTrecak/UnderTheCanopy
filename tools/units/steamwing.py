@@ -50,7 +50,7 @@ STACKS = {'a': 'tripo_part_31', 'b': 'tripo_part_25', 'c': 'tripo_part_32'}
 EMITTER = 'tripo_part_2'
 
 kit.reset()
-bpy.ops.import_scene.gltf(filepath=SOURCE)
+kit.import_tripo(SOURCE, metal='auto')
 for o in list(bpy.context.scene.objects):
     if o.type != 'MESH':
         for c in o.children:

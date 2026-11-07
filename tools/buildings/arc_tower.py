@@ -32,7 +32,7 @@ WIDTH = 8.0  # fills its 8-cell footprint, like the Hornwatch it replaces
 V = mathutils.Vector
 
 kit.reset()
-bpy.ops.import_scene.gltf(filepath=GLB)
+kit.import_tripo(GLB, metal='auto')
 meshes = [o for o in bpy.context.scene.objects if o.type == 'MESH']
 for o in meshes:
     m = o.matrix_world.copy()

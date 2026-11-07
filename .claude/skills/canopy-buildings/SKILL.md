@@ -128,6 +128,7 @@ Assign roles by position: furnace mouth, tank, chimney tops, anvil, door. Write 
 
 Copy `shell_forge.py`'s structure and use `tools/buildings/kit.py`:
 - `reset`;
+- `import_tripo(path, **materials)` for every Tripo GLB, never `bpy.ops.import_scene.gltf`: it makes Tripo's materials ours (D119; skill canopy-assets, Materials), and `export` bakes their occlusion;
 - `socket(name, at)`;
 - `clip(obj, name, keys, path, index)`;
 - `cylinder`, `box`, `cube_uv`;
@@ -142,6 +143,7 @@ Run it like this:
 Keep Tripo exports out of the repository (scratchpad). The script writes `geometry.glb`, `source.blend` and `asset.json` into `base/assets/buildings/<race>-<building>/`. Delete any `source.blend1`.
 
 The script does these things in order:
+0. **Import with the material declaration**: `kit.import_tripo(SOURCE, metal=…, glossy=…)`, decided from the concept. The beetles' steel and brass: `metal="auto"`, or the metal segments by name (`metal=['tripo_part_4', 'tripo_part_5']`) when black chitin or grey stone sit beside it; their glossy black chitin: `glossy=` its segments or a rule. The ants' buildings have no metal. The occlusion is baked by `kit.export` on the finished building, at rest, so the moving parts are in their rest place.
 1. **Normalise.** Unparent, apply the transforms, centre the footprint, put the ground at z 0, and scale to `WIDTH` across. Blender is Z-up and the building faces −Y; the exporter turns it Y-up / +Z.
 2. **Team mask.** Per part, the race-colour texels (blue: `b − max(r, g) > 0.04`, soft over 0.1) go into the base-colour texture's **alpha**:
    - skip parts with mask mean < 0.002;

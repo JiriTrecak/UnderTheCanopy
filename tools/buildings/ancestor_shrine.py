@@ -44,7 +44,7 @@ DAIS_RING = 'tripo_part_15'  # the brass half-ring at the foot of the shell
 # Banner pillars 1 (left) and 3/9 (right); dais and steps 4, 5, 6, 7, 8; small trim the rest.
 
 kit.reset()
-bpy.ops.import_scene.gltf(filepath=SHRINE)
+kit.import_tripo(SHRINE, metal='auto')
 parts = [o for o in bpy.context.scene.objects if o.type == 'MESH']
 # Normalise: footprint centred, ground at 0, WIDTH across; transforms applied.
 for o in list(bpy.context.scene.objects):

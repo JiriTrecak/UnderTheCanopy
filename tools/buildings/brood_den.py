@@ -47,7 +47,7 @@ RIGID = {GAUGE, WHEEL}  # round things: moved by the stretch, never deformed
 # block behind the gauge, 16/18-20 small trims.
 
 kit.reset()
-bpy.ops.import_scene.gltf(filepath=DEN)
+kit.import_tripo(DEN, metal='auto')
 for o in list(bpy.context.scene.objects):
     if o.type != 'MESH':
         for c in o.children:

@@ -65,7 +65,7 @@ TOWERS = {'fl': 'tripo_part_12', 'bl': 'tripo_part_8', 'br': 'tripo_part_3', 'fr
 # Static: 2, 13, 14 the banners; 5, 6, 17 legs; 16, 18, 20 trim behind the shell.
 
 kit.reset()
-bpy.ops.import_scene.gltf(filepath=SOURCE)
+kit.import_tripo(SOURCE, metal='auto')
 for o in list(bpy.context.scene.objects):
     if o.type != 'MESH':
         for c in o.children:

@@ -43,7 +43,7 @@ COG, TANK = 'tripo_part_4', 'tripo_part_5'  # cog mount tripo_part_7, base block
 BURIED = ['tripo_part_11', 'tripo_part_12', 'tripo_part_14']  # floor chips at z 0 under the base
 
 kit.reset()
-bpy.ops.import_scene.gltf(filepath=YARD)
+kit.import_tripo(YARD, metal='auto')
 for o in list(bpy.context.scene.objects):
     if o.type != 'MESH':
         for c in o.children:

@@ -93,6 +93,10 @@ Rig the retopologised model, not the full-detail one.
    ```
    Leave nothing of yours in Downloads, and never commit a raw export.
 
+## After export: the import step fixes the materials
+
+Tripo offers only PBR on or off, and its maps don't follow our material ranges: metalness on things that aren't metal, roughness anywhere from glossy to chalky, no occlusion map. Keep PBR on (its roughness variation is worth keeping) and leave the rest to the import step (D119): every import path (`tools/props/import_tripo.py`, the building scripts through `kit.import_tripo`, `tools/units/tripo_unit.py`) runs `tools/assets/materials.py`, which zeroes metalness outside declared metal, remaps roughness into our range keeping its variation, and bakes an occlusion map when the script exports. What the piece is made of goes in its spec as the material declaration (`metal`, `glossy`; skill canopy-assets, Materials): decide it from the concept when you export, since only the declaration knows that a dark plate is steel and not chitin.
+
 ## Check before showing Jiri
 
 - Look at the model in Tripo from the front, the side and from above at the game angle (drag the viewport), next to the agreed concept. The concept is the bar: if the silhouette, proportions or signature drifted, find which input caused it before generating again, and don't show it as a result.

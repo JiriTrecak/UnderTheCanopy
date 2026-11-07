@@ -51,7 +51,7 @@ FURNACE = 'tripo_part_53'  # the furnace window: violet glass behind a grille
 HULL_ONLY = {'tripo_part_45', 'tripo_part_49', 'tripo_part_5'}  # cannon mounts, the prow
 
 kit.reset()
-bpy.ops.import_scene.gltf(filepath=GLB)
+kit.import_tripo(GLB, metal='auto')
 for o in list(bpy.context.scene.objects):
     if o.type != 'MESH':
         for c in o.children:
