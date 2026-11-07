@@ -11,7 +11,7 @@
       "name": "hollow-collapsed-mound",
       "glb": "hollow-collapsed-mound.glb",
       "width": 22,
-      "triangles": 16000,
+      "triangles": 5000,
       "texture": 2048,
       "tone": 0.86,
       "saturation": 0.85,

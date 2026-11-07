@@ -1,6 +1,6 @@
 ---
 name: canopy-assets
-description: How Under the Canopy stores art (models, textures, icons, portraits, sounds, ground textures) as asset folders, how definitions and maps reference them, placeable scenery, landscape files, and how assets reach the cooked pack. Use when adding, replacing, reviewing or referencing any art.
+description: How Under the Canopy stores art (models, textures, icons, portraits, sounds, ground textures) as asset folders, how definitions and maps reference them, placeable scenery, landscape files, how assets reach the cooked pack, model budgets, the material set and its ranges, environment kits (shared texture sets, modular pieces, variants, hand-made LODs), and taking proportions from Reforged. Use when adding, replacing, reviewing or referencing any art.
 ---
 
 # Assets
@@ -129,6 +129,47 @@ more than 15 % of the model's height on average or drifts that far from start to
 walk and run clips carry root motion; a lunge that returns is fine). Fix a Blender source with
 `tools/units/tripo_in_place.py` (re-exports it), or a GLB that must not be re-exported with
 `tools/units/glb_in_place.py` (edits only the root's keys).
+
+## Model budgets
+
+Triangle budgets per class are in skill **canopy-tripo** (Retopo to the budget): agreed direction 2026-11-07, numbers proposed from the Reforged study (docs/art-direction.md, Models). Environment pieces are cheap:
+- a rock, small prop, plant or spire about 1k triangles;
+- a large rock, wall or kit piece 2–3k;
+- a landmark frame piece (a giant trunk, a parasol, a fern crown) 4–6k.
+
+The chunky look comes from big flat facets and baked normal and ORM maps, not from triangles; the concept carries little shape detail (canopy-tripo, Inputs with less shape detail). `tools/props/*.json` hold these budgets per piece for `import_tripo.py`.
+
+## Materials
+
+**Every material carries the full set**: base colour, normal, and ORM (occlusion in R, roughness in G, metalness in B, as glTF packs its occlusion and metallic-roughness textures), plus an emissive map only where something glows. Ranges, as Reforged's materials have them (about 850 measured):
+- **Occlusion**: baked and mild, a mean about 0.85 (216/255): crevices dark, open faces white.
+- **Roughness**: matte, a mean about 0.7 (180/255). Glossy only on purpose (chitin, glass, wet resin), down to about 0.3.
+- **Metalness**: 0 on everything that isn't metal (stone, wood, chitin, leaf); 0.2–0.55 (50–140/255) on real metal (brass, steel, rivets).
+- **Emissive**: on about one material in seven (lanterns, runes, magic, windows), black elsewhere. A building's working glow is `activeGlow` (above).
+
+Check Tripo's maps against these: its PBR gave a 9 m acorn metalness 0.42 and fieldstones 0.16, and our exports carry no occlusion map. Set metalness to 0 outside metal and bake occlusion into the ORM before a piece ships (TODO: no tool does either yet; `tools/buildings/nest_cast.py` edits a metallic-roughness image by hand).
+
+**Texture sizes**: 1024² for props and units, 2048² for heroes, buildings and kit sets (Reforged: environment 1024–2048², soldiers 1024², heroes and every building 2048²).
+
+## Environment kits
+
+A kit is a family of pieces that share one texture set, like Reforged's rails (straight, curve, broken), modular rock walls, portcullis walls at 0° and 45° with end caps, and sewer pipes. Reforged ships over 200 such families: most have one piece, the largest twenty or more, and about 60 textures are shared between families.
+
+Engine support: D118. TODO (lead): the `asset.json` fields for a kit's shared texture set and a piece's authored LOD geometry.
+
+- **One texture set per kit**: 2048² base colour, normal and ORM (emissive if any). Every piece's UVs lie in it, so a run of pieces reads as one material with no colour seam at the joins, and the kit draws as one material.
+- **Pieces snap to the 4-cell block grid**: lengths and widths in multiples of 4 cells, the pivot on a lattice point, both ends cut to the same profile so any piece joins any other. A wall kit has a straight piece (4 and 8 cells), a 90° corner, a 45° diagonal, an end cap and a broken or gap piece; a gate or ramp piece where the kit needs one.
+- **Variants only where repetition shows**: two or three of the straight piece and of a rock; everything else one.
+- **Hand-made LODs**: Reforged's environment ships four levels at about 100, 99, 85 and 59 % of the triangles (243 models); its units and buildings ship one. Make LOD 1 at about 85 % and LOD 2 at about 60 % from LOD 0 in Blender: keep the UVs (the texture is shared) and leave the join edges untouched, so neighbours meet at every distance; drop small bevels and inner loops first, never the silhouette. Models without authored levels keep the cooked ones (D42).
+- **Budget**: a kit piece is a large prop, 2–3k triangles (canopy-tripo).
+
+Two ways to get the shared set out of Tripo; try both on the first kit:
+1. **One sheet**: a concept with every piece of the kit side by side (front-left, about 35° down, light grey, the same light, the low-poly clause), one Tripo generation, Retopo to the sum of the pieces' budgets, Segment, then split and snap the pieces in Blender. Every piece keeps the generation's texture.
+2. **Piece by piece, baked together**: generate each piece alone, then bake their textures into one atlas over all the pieces' UVs in Blender (TODO: no tool yet).
+
+## Taking proportions from Reforged
+
+Reforged's footman is 4.7 m tall (120 Warcraft units of 5/128 m) and 11.3k triangles. Measured against the ground, Reforged's props are sized for a unit about 2.3× taller than ours, so a size taken from Reforged (a wall's height, a rock, a doorway, a tree) is divided by 2.3. Building footprints keep their own rule (Warcraft's tile ratios, canopy-buildings), and the forest-floor giants keep theirs (docs/art-direction.md, What big means).
 
 ## Reviewing art
 

@@ -1,6 +1,6 @@
 ---
 name: canopy-tripo
-description: How to drive Tripo Studio for Under the Canopy without asking Jiri for anything — Claude in Chrome on his signed-in account, uploading reference images, the generation settings that keep a model true to its concept (one front image, full detail, quads), Retopo down to the triangle budget, segmenting, exporting GLBs through Chrome's downloads, credits and timings. Use for every Tripo model: units, heroes, equipment, buildings, props and map pieces.
+description: How to drive Tripo Studio for Under the Canopy without asking Jiri for anything — Claude in Chrome on his signed-in account, uploading reference images, inputs with less shape detail (the low-poly clause), the generation settings that keep a model true to its concept (one front image, full detail, quads), Retopo down to each class's triangle budget, segmenting, exporting GLBs through Chrome's downloads, credits and timings. Use for every Tripo model: units, heroes, equipment, buildings, props and map pieces.
 ---
 
 # Tripo
@@ -23,6 +23,18 @@ Convert the reference to PNG first (`dwebp -quiet in.webp -o out.png`), into the
 2. `find` "image file upload input" gives the hidden `<input type=file>`'s ref; `file_upload` with the PNG's absolute path fills it (under 10 MB per call). Never click the input: it opens a native picker you can't drive.
 3. To replace an image, click the bin icon on its thumbnail first, then `find` the input again (refs change).
 
+## Inputs with less shape detail
+
+Agreed direction (Jiri, 2026-11-07, from the Reforged study in docs/art-direction.md): fewer triangles make our models chunkier and crisper, so the images Tripo starts from carry less shape detail. Reforged's chunky look is big flat facets with the small detail in the normal and ORM maps, not dense geometry.
+- **Silhouette first.** Two or three big masses, then a few medium forms. Nothing that only reads up close.
+- **Big planes and facets.** Stone as a handful of large flat faces with broad bevelled edges; chitin and armour as wide smooth plates; wood as a few bold planks.
+- **Detail painted, not sculpted.** Grain, cracks, scales, rivets, stitching and veins live in the colour and normal map. At Retopo, Tripo bakes the full-detail relief into the normal map, so a low count keeps it while the forms are big.
+- **No small separate parts**: no thin strands, spikes, fringes, chains, ropes, holes or lattices. They melt at the budget (and stall a Quad generation). Fold them into the body, make them equipment, or leave them out.
+
+End every concept and Tripo reference prompt with the low-poly clause (buildings and units add their own after it):
+
+> MADE FOR A LOW-POLY GAME MODEL: a few big, simple, chunky forms and a bold silhouette; large flat planes and broad bevelled facets; no small separate parts, no thin strands, spikes, fringes, chains, holes or lattice; fine detail such as grain, cracks, scales and rivets only painted on the surface, never sculpted.
+
 ## Settings that keep the concept
 
 Learned on the ants' Soldier and Door-head (2026-10-29), whose first takes Jiri called horrible:
@@ -35,16 +47,33 @@ Learned on the ants' Soldier and Door-head (2026-10-29), whose first takes Jiri 
 
 ## Retopo to the budget
 
-Triangle budgets (Jiri, 2026-10-27): **unit 5k, hero 10k, building 10k, equipment and props 5k** (most far less). A quad is two triangles.
+Triangle budgets: agreed direction 2026-11-07, numbers proposed from the Reforged study (docs/art-direction.md, Models; Jiri may adjust them). They replace 2026-10-27's unit 5k, hero 10k, building 10k, props 5k. A quad is two triangles; Retopo lands about 10 % over the count asked (2,000 gave 2,239 quads, 4.5k triangles).
+
+| Class | Triangles | Retopo quads |
+|---|---|---|
+| Rock, small prop, plant, spire | 1k | 500 (Retopo's minimum) |
+| Large rock, wall or kit piece | 2–3k | 1,000–1,400 |
+| Landmark frame piece (a giant trunk, a parasol, a fern crown) | 4–6k | 1,800–2,700 |
+| Equipment (a sword, a shield, a carried load) | 1k | 500 |
+| Worker | 4k | 1,800 |
+| Unit | 5k | 2,000 |
+| Large unit, siege, mount | 8k | 3,600 |
+| Hero | 10k | 4,500 |
+| Farm, supply, small building | 4k | 1,800 |
+| Tower | 6k | 2,700 |
+| Production or tech building | 8k | 3,600 |
+| Main hall (each tier) | 10k | 4,500 |
+
 1. Open the full-detail model, then **Retopo** in the left toolbar (`/workspace/retopology/<id>`).
-2. Quad, Smart Mesh on, Polygon Count (500–10,000; it resets to 10,000, so set it every time) about **2,000 for a unit** (it came out at 2,239 quads, 4.5k triangles), **4,000 for a hero or building**, less for small pieces. Retopology costs 40.
-3. The result replaces the model in its asset tile (and is selected); the viewport's top right shows Topology, Faces (quads) and Vertices. Equipment: about 600 for a sword, 500 for a shield. Check the faces against the budget and the shape against the full-detail model.
+2. Quad, Smart Mesh on, Polygon Count (500–10,000; it resets to 10,000, so set it from the table every time). Retopology costs 40.
+3. The result replaces the model in its asset tile (and is selected); the viewport's top right shows Topology, Faces (quads) and Vertices. Check the faces against the budget, then the shape against the full-detail model.
+4. **Crisp, not melted.** At the budget the big forms hold their edges and the small ones have gone flat into the normal map. If a form melted or the model reads lumpy, simplify the concept (above) instead of raising the count. A smooth curved surface at a low count can bake rectangular facets into the normal map (the nest cast's leaf crown): look at it lit from the side, and fix the normals as `tools/buildings/nest_cast.py` does or add about 20 % to the count.
 
-Never decimate in Blender: it wrecks the quads.
+Never decimate a unit, hero or building in Blender: it wrecks the quads. Static pieces through `tools/props/import_tripo.py` are Retopo'd here first; its `triangles` only trims an overshoot. A kit's hand-made LODs (skill canopy-assets, Environment kits) are the one place Blender reduces a mesh.
 
-## Segment (buildings)
+## Segment (buildings, kits)
 
-On the finished model, **Segment** in the left toolbar (`/workspace/segmentation/<id>`): Balanced (8–15 parts, 40 credits), then Save. Units don't need it.
+On the finished model (a building, or a kit generated from one sheet: skill canopy-assets, Environment kits), **Segment** in the left toolbar (`/workspace/segmentation/<id>`): Balanced (8–15 parts, 40 credits), then Save. Units don't need it.
 
 ## Rig and animate (units)
 

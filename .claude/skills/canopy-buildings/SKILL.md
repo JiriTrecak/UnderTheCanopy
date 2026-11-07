@@ -19,7 +19,7 @@ When in doubt, do what it does.
 - **The base model comes from Tripo.** Never model a building from primitives or "invent" one. Tripo makes the model from an approved concept, and Blender fixes it and animates it.
 - **Motion means work.** A building at rest is completely still: no animation, no glow, no smoke. The `idle` clip is a still pose. The building comes alive only while it is busy: `work` while it trains, researches, upgrades or revives, and `spawn` once when a unit comes out. Magic globules, fire and steam move only then.
 - **Forest magic glows blue to violet, never green.** Use about `#8a5cff`–`#b89cff`; the forge tank uses `(0.55, 0.32, 1.0)`. Fire stays orange (`#ff8a35`).
-- **Stylised and model-ready, like Warcraft III: Reforged.** Use a few big readable forms with crisp silhouettes and simple materials. Avoid greebles, grime and small details. Strip anything a modeller would not need.
+- **Stylised and model-ready, like Warcraft III: Reforged.** Use a few big readable forms with crisp silhouettes and simple materials. Avoid greebles, grime and small details. Strip anything a modeller would not need. Reforged's buildings are big flat facets on one 2048² set of colour, normal and ORM maps: shingles, planks, stone courses and rivets are painted, not modelled, and the concept draws them that way (canopy-tripo, Inputs with less shape detail).
 - **No dirt, no ground, no plinth of earth.** The building stands straight on the map's ground; the terrain and its textures make the ground, never the model. This starts at the images: every concept and every Tripo reference shows the building with nothing under or around its foot (no dirt patch, mound, rubble, grass, puddle or shadowed ground skirt), so Tripo never models one. Reject an image that has it and regenerate; don't plan to cut it out later. `kit.strip_dirt` exists only to rescue an old model.
 - **Team colour must work.** The race's blue plates become the player colour. Check it in every player colour, including white and dark.
 - **Ask before anything visible.** Send Jiri polished state concepts, starting with idle, and wait for approval before building. Show side-by-side captures of results.
@@ -72,7 +72,7 @@ States to draw:
 
 Use the race's sheet and the hall as references so the family stays consistent. End every prompt with the model-ready clause:
 
-> CLEAN, SIMPLE AND MODEL-READY, LIKE A WARCRAFT III: REFORGED BUILDING: a few big, bold, readable forms with crisp silhouettes; clean smooth surfaces and simple materials; no small greebles, no noise, no grime. Everything in focus and sharp. The building stands directly on a plain flat neutral grey floor: NO dirt, earth, mound, rubble, grass, roots, puddles or ground patch under or around its foot; its own built base (stone, steel, chitin) ends cleanly at the floor.
+> CLEAN, SIMPLE AND MODEL-READY, LIKE A WARCRAFT III: REFORGED BUILDING: a few big, bold, readable forms with crisp silhouettes; large flat planes and broad bevelled facets; clean smooth surfaces and simple materials; roof tiles, planks, stone courses and rivets painted on the surfaces, not modelled; no small separate parts, no greebles, no noise, no grime. Everything in focus and sharp. The building stands directly on a plain flat neutral grey floor: NO dirt, earth, mound, rubble, grass, roots, puddles or ground patch under or around its foot; its own built base (stone, steel, chitin) ends cleanly at the floor.
 
 Check every result for ground under the building before showing it: a dirt ring, mound or skirt fails the image.
 
@@ -82,7 +82,8 @@ After Jiri approves, copy the chosen frames to `art/styles/<building>-<state>.pn
 - the same building, idle;
 - **without its moving parts** (arms, hammers, wheels, doors that swing), with clean floor where they stood;
 - seen from the front-left at about 35° down, whole and centred;
-- on a plain light grey background, soft studio light, no ground plane, and **no dirt or ground of any kind at its foot** (the model must come out of Tripo clean).
+- on a plain light grey background, soft studio light, no ground plane, and **no dirt or ground of any kind at its foot** (the model must come out of Tripo clean);
+- the prompt ends with canopy-tripo's low-poly clause, then the model-ready clause.
 
 Moving parts are made separately (step 2) so they can be separate nodes.
 
@@ -91,11 +92,21 @@ Moving parts are made separately (step 2) so they can be separate nodes.
 Run Tripo with skill **canopy-tripo**: Claude in Chrome on Jiri's signed-in account, uploads, settings, Retopo, segmenting, export, credits. Never ask Jiri to upload or export. Every model comes from Tripo, props and map pieces included: never build one from primitives, and don't fall back to procedural models.
 
 1. **Image to 3D** of the Tripo reference: one image, full detail, quad topology (canopy-tripo).
-2. **Retopo** to the budget: building 10k triangles, props 5k (canopy-tripo).
+2. **Retopo** to the class's budget (canopy-tripo; agreed direction 2026-11-07, numbers proposed from the Reforged study):
+
+   | Building | Triangles | Retopo quads | Reforged |
+   |---|---|---|---|
+   | Main hall (each tier) | 10k | 4,500 | town hall 3.9k, tree of life 8.7k, necropolis 11.6k, great hall 16.3k |
+   | Production or tech | 8k | 3,600 | altar 6.7k, ancient of war 6.9k, blacksmith 8.6k, graveyard 8.8k, crypt 15.9k, barracks 16.5k |
+   | Tower | 6k | 2,700 | watch tower 9.3k, guard tower 12.9k, ancient protector 13.3k |
+   | Farm, supply, small | 4k | 1,800 | moon well 3.1k, farm 4.8k, troll burrow 6.1k |
+   | Moving part | 1k | 500 | |
+
+   The ants' great nest, soldier burrow and brood mound are about 20k today, twice the old budget; the beetles' carapace hall, bastion and shell forge 8.5–9.4k.
 3. Units and heroes (turnarounds, equipment as separate models, rigging): skill **canopy-units**.
 4. **Segment.** On the finished model, choose the Segment tool in the left toolbar. It opens `/workspace/segmentation/<id>`. Use Balanced (8–15 parts, 40 credits), then Save.
 5. **Export** each model as GLB (canopy-tripo, Export) into the scratchpad as `<race>-<building>-segmented.glb`.
-6. **Moving parts** are Tripo **text to 3D** models of the one part (for example "a brass forge hammer arm on a beam, stylised, clean, game asset"), exported the same way.
+6. **Moving parts** are Tripo **text to 3D** models of the one part (for example "a brass forge hammer arm on a beam, stylised, chunky, clean, low-poly game asset"), exported the same way.
 
 Tripo's prompt box is a React textarea. Set it through the page's value setter and an `input` event, or type into it. Generate is at the bottom of the left panel.
 
@@ -145,7 +156,7 @@ The script does these things in order:
 5. **Moving parts** become their own mesh node:
    - transform the mesh so the node origin is the hinge;
    - set `rotation_mode = 'XYZ'`, because glTF imports use quaternions and Euler keys on them are silently ignored;
-   - decimate to about 1,600 faces;
+   - keep it within 1k triangles (Retopo 500 quads in Tripo; decimate only an overshoot);
    - support it visibly (a post or bracket); nothing floats.
 
    Make the motion **read from the RTS camera**: swing across the view, never towards the camera, and make it big enough (the forge hammer is 4.2 m on a 16 m building).

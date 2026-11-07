@@ -4,7 +4,9 @@
 
 spec.json: {"out": "<base/assets/environment>", "tags": [...] (optional, replaces the default
 ["lookdev", "tripo"]), "license": "..." (optional), "items": [{"name", "glb", "height" | "width"
-(metres after scaling), "title" (optional display name), "triangles" (budget), "texture" (pixels, square), "tone", "saturation", "tint" ([r, g, b] multiplier),
+(metres after scaling), "title" (optional display name), "triangles" (the class budget from
+skill canopy-tripo: a cap, since the piece comes Retopo'd from Tripo and decimation here only
+trims an overshoot), "texture" (pixels, square), "tone", "saturation", "tint" ([r, g, b] multiplier),
 "kind": "prop"|"foliage"|"tree"|"building", "tags": [...], "asset": {top-level asset.json fields such as
 `shading` and `display`} (optional)}]}.
 

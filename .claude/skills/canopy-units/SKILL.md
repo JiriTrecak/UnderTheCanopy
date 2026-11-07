@@ -36,23 +36,29 @@ A lineup is not a modelling reference. For each agreed unit, paint **one single-
 
 - **the sheet's colour balance**: the image model drifts towards big, bright gold areas and saturated skin. Spell the balance out (for the ants: "the armour is MOSTLY large royal-blue plates; the gold is only THIN, toned-down antique-gold trim along their edges, never large gold areas, never bright yellow or orange; the body chitin is a NATURAL DARK BROWN like a real ant, not red, not copper"), and measure the shot against the sheet before Tripo (share, hue, saturation and value of gold, skin and blue; `tools/units/grade_unit.py` has the HSV helpers). Jiri, 2026-10-29: "Ours are tiny golden patches with lot of blue, the gold is toned down substantially, and their skin is nowhere near as red".
 
+- **chunky forms for a low-poly model**: armour and chitin as a few broad smooth plates, thick limbs and big hands, the signature as one bold shape; fine detail (scales, stitching, rivets, veins) painted on, never sculpted, and nothing thin or spiky hanging off the body. End the prompt with canopy-tripo's low-poly clause.
+
 Start the prompt with "ONE SINGLE FIGURE ONLY": without it the model often returns a whole character sheet. Keep the shots in `explore/units/images/turnarounds/` (`<unit>-front.webp`).
 
 **No side shots for Tripo.** Painted side views invent their own body (the ants' Soldier got a long neck and a thin torso from its side shot), and Tripo's multiview trusts them over the front. One front image at full detail keeps the design (2026-10-29).
 
 ### 3. Equipment is its own model
 
-Anything a unit holds or carries (a sword, a shield, a staff, a carried load such as the Worker's amber chunk) is a **separate Tripo model** from its own concept (the object alone, centred, light grey, one view). It is attached in Blender to the hand or back (below), so the body rigs cleanly in its T-pose and a weapon can change without a new body.
+Anything a unit holds or carries (a sword, a shield, a staff, a carried load such as the Worker's amber chunk) is a **separate Tripo model** from its own concept (the object alone, centred, light grey, one view, oversized and chunky: a thick blade, a broad shield face, ending with the low-poly clause). It is attached in Blender to the hand or back (below), so the body rigs cleanly in its T-pose and a weapon can change without a new body.
 
 ### 4. Tripo
 
 Run Tripo with skill **canopy-tripo** (Claude in Chrome, no uploads by Jiri): **Image to 3D** of the front shot, single image, **Quad**, full detail; then **Retopo** to the budget:
 
-| Model | Triangles | Retopo polygon count |
-|---|---|---|
-| Unit | 5k | about 2,000 quads |
-| Hero | 10k | about 4,000 quads |
-| Equipment and props | 5k (most far less) | what the piece needs |
+| Model | Triangles | Retopo quads | Reforged, for scale |
+|---|---|---|---|
+| Worker | 4k | 1,800 | peasant 6.8k, peon 8.7k |
+| Unit | 5k | 2,000 | footman 11.3k, grunt 13.0k, ghoul 9.2k, archer 14.3k |
+| Large unit, siege, mount | 8k | 3,600 | tauren 14.0k, knight 26.8k with its horse |
+| Hero | 10k | 4,500 | Demon Hunter 11.3k, Blademaster 13.7k, Paladin 16.3k |
+| Equipment (each piece) | 1k | 500 | in the unit's mesh |
+
+Agreed direction 2026-11-07, numbers proposed from the Reforged study (docs/art-direction.md, Models). Reforged spends about twice our counts on units; we stay at half, because about 400 of them draw at once on a base M1 and chunky inputs need fewer. The look comes from the concept's big forms and the maps: Reforged's units carry the full set (colour, normal, ORM) at 1024² for soldiers and 2048² for heroes.
 
 Never decimate in Blender, which wrecks the quads.
 

@@ -206,6 +206,51 @@ Jiri's boards set the look: `art/styles/units-ants.webp`, `units-beetles.webp` a
 
 The bright cartoon image `art/styles/forest-settlement.png` is no longer the target.
 
+## Models: budgets, materials and kits (2026-11-07)
+
+**Agreed direction** (Jiri, 2026-11-07, after the [Reforged benchmark](#the-reforged-benchmark)): "having the smaller tri count means that our models will come out chunkier … our models when we generate them need to have bit less detail re: shapes, which will make them crispier"; kits are "super important". The numbers below are proposed from the benchmark; Jiri may adjust them.
+
+- **Fewer triangles, bigger forms.** Reforged's chunky look is big flat facets with the small detail baked into normal and ORM maps, not geometry. Concepts and Tripo inputs carry less shape detail: a bold silhouette, large planes and bevelled facets, no small separate parts; grain, cracks, scales and rivets are painted (skill canopy-tripo, the low-poly clause).
+- **The full material set everywhere**: colour, normal, ORM; matte roughness, metalness only on metal, emissive only where something glows (skill canopy-assets, Materials).
+- **Environment in kits**: families of pieces sharing one texture set, snapping to the 4-cell block grid, with variants where repetition shows and hand-made LODs (skill canopy-assets, Environment kits; engine support D118).
+- **Proportions from Reforged are divided by 2.3**: its props are sized for a unit about 2.3× taller than ours.
+
+**Triangle budgets** (LOD 0), with the Reforged models they were set against:
+
+| Class | Ours | Reforged |
+|---|---|---|
+| Rock, small prop, plant, spire | 1k | rocks median 750 (261–3,281, 64 models), props 965 (288), plants 733 (26), stalagmites about 1k (8) |
+| Large rock, wall or kit piece | 2–3k | modular mine rock walls 2.7k (17 m tall), fissures 3.3k; structures median 1.3k |
+| Landmark frame piece | 4–6k | no equal: the giants fill far more of the screen than any doodad |
+| Equipment | 1k | part of the unit's mesh |
+| Worker | 4k | peasant 6.8k, peon 8.7k |
+| Unit | 5k | footman 11.3k, grunt 13.0k, ghoul 9.2k, archer 14.3k |
+| Large unit, siege, mount | 8k | tauren 14.0k, knight 26.8k with its horse |
+| Hero | 10k | Demon Hunter 11.3k, Blademaster 13.7k, Paladin 16.3k |
+| Farm, supply, small building | 4k | moon well 3.1k, farm 4.8k, troll burrow 6.1k |
+| Tower | 6k | watch tower 9.3k, guard tower 12.9k, ancient protector 13.3k |
+| Production or tech building | 8k | altar of kings 6.7k, ancient of war 6.9k, blacksmith 8.6k, graveyard 8.8k, crypt 15.9k, barracks 16.5k and 16.6k |
+| Main hall (each tier) | 10k | town hall 3.9k, tree of life 8.7k, necropolis 11.6k, great hall 16.3k |
+
+- **The environment comes down to Reforged's level.** Our giants are 5–16k and the Underleaf props 0.2–12k today; the budgets in `tools/props/*.json` now follow the table and take effect when a piece is next made.
+- **Units and buildings stay at about half of Reforged's.** About 400 units draw at once on a base M1 (Reforged's 12k a soldier would be 5M triangles), and chunky inputs need fewer. Today the ants' great nest, soldier burrow and brood mound are about 20k, the beetles' carapace hall, bastion and shell forge 8.5–9.4k, the ants' soldiers about 4.3k.
+- **Texel density**, measured against unit height: Reforged's environment matches our Underleaf props and is 2–3× our giants'. Its buildings have about 600 texels per unit height (mostly one 2048² set on a 4–17 m building); ours 65–210 with one 2048² set on a building up to 20 m, which is larger against our units (the shell forge, with several sets, about 400).
+
+**Open for Jiri:**
+- The budgets themselves, class by class.
+- **Building texture density**: ours is 3–10× below Reforged's. Options: a second texture set on halls and large buildings (the body plus a shared trim or kit set), or accepting softer building surfaces.
+- **Regenerating** existing models to the new budgets: the ant buildings at 20k first, then the giants.
+
+### The Reforged benchmark
+
+A local lab measures Warcraft III: Reforged's models: `target/wc3-lab/` in the main checkout, git-ignored. Blizzard's art never leaves it: never commit, ship, cook into `target/cooked`, upload or publish any of it; only numbers and lessons come into the repository. The same lab holds the effect study (skill canopy-effect-design, `reference/lab.md`).
+- **What is there**: a reader of the game's model format and its storage listing (`tools/mdx.py`, `mdx2asset.py`, `casc-list.txt`; files come out through the old repository's `casc-extract`); `wc3-models.json` and `.tsv` with each of about 600 environment models' triangles, LODs, size, texel density, materials and texture statistics; `tools/wc3_summary.py` prints the tables; `tools/glbstats.py` measures our GLBs the same way. Units and buildings were measured on 2026-11-07 with the same reader into a scratchpad.
+- **Environment pieces are cheap**: rocks median 750 triangles, stalagmites about 1k, props about 1k, plants about 730. Cliffs are 12–20-triangle textured tileset meshes; the chunky cliffs are rock doodads.
+- **Every material has the full HD set**: colour (BC1), normal (BC5), ORM (BC3) at 1024–2048²; occlusion mean 216/255, roughness 180/255 (matte), metalness real only on metal (about 50–140/255) and near 0 on rock; about one material in seven has an emissive map.
+- **Kits**: over 200 families sharing a texture set (rails straight, curve and broken; modular rock walls; portcullis walls at 0° and 45° with end caps; sewer pipes); median one variant, the largest twenty or more; about 60 textures shared across families. 243 environment models ship four hand-made LODs (about 100, 99, 85 and 59 %); units and buildings ship one.
+- **Units and buildings**: soldiers 9–14k triangles on 1024² sets, heroes 11–16k on 2048², buildings 3–17k, most on one 2048² material (table above).
+- **Scale**: the footman is 4.7 m at Warcraft's scale (5/128 m a unit) and 11.3k triangles; against the ground, its props are sized for a unit about 2.3× taller than ours.
+
 ## Icons
 
 Every icon in the game (portraits, abilities, research, items, resources, commands, stats) reads at a glance at HUD size and shows exactly what it does (2026-10-20, Jiri: "clean icons that exactly represent what is happening, with the right amount of detail", D79; replaces D67's effect-heavy family). The models are Warcraft III's icons (one painted object in close-up) and StarCraft II's (plain backgrounds, one shared look for commands).
@@ -253,7 +298,7 @@ Every icon in the game (portraits, abilities, research, items, resources, comman
 | Environment | ZeroSpace | a quiet, realistic play ground with detail in the frame |
 | Units | Jiri's boards in `art/styles/units-*.webp` | the look itself |
 | Buildings | `art/styles/buildings-*.jpg` | the beetle set and hall |
-| Units and buildings | Warcraft III: Reforged | chunky, clean, readable models seen in game |
+| Units and buildings | Warcraft III: Reforged | chunky, clean, readable models seen in game; budgets, materials and kits from [the benchmark](#the-reforged-benchmark) |
 
 ## Budget
 
