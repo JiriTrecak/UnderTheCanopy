@@ -1,0 +1,10 @@
+{
+  "format": 1,
+  "id": "torchlight-bench",
+  "kind": "map",
+  "name": "Torchlight",
+  "version": "1.0.0",
+  "dependencies": {
+    "base": ">=0.4.1"
+  }
+}

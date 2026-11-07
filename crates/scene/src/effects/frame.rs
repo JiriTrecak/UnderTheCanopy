@@ -12,6 +12,11 @@
 //! the nearest first) and the [`DRAWN_HIT_DUST`] dust bursts nearest the eye, within
 //! [`DAMAGE_PARTS`] parts, and one flickering light for the worst fire near the
 //! eye when a light is left.
+//!
+//! The scenery's looping effects (D118) come after the cues too: those whose spot the
+//! camera sees, the nearest to the eye first, at most the quality's budget
+//! ([`EffectEvaluator::set_scenery_view`]); each starts at a phase of its own seed, as if
+//! it had always burned, and stops showing off screen.
 
 use super::{
     BLADE_TICKS, CueView, EffectSnapshot, Fire, Flight, HIT_DUST_TICKS, HitDust, ROOT_LIFT,
@@ -31,13 +36,16 @@ use canopy_render::{
     },
     frame::PointLight,
 };
-use glam::{EulerRot, Mat4, Quat, Vec2, Vec3};
+use glam::{EulerRot, Mat4, Quat, Vec2, Vec3, Vec4};
 use std::{
     collections::{BTreeMap, BTreeSet},
     f32::consts::TAU,
     sync::Arc,
 };
 
+/// Pieces of scenery playing their looping effects at once until a view sets its own
+/// budget (the default quality's).
+pub const DEFAULT_SCENERY_EFFECTS: usize = 48;
 /// Fire points drawn at once (the nearest to the eye), each a flame and a smoke emitter.
 pub const DRAWN_FIRES: usize = 28;
 pub const FLAME_PARTS: u32 = 26;
@@ -53,6 +61,12 @@ pub const FIRE_LIGHT_SEVERITY: f32 = 0.6;
 const SMOKE_WIND: [f32; 2] = [0.45, -0.5];
 /// The repeat of the fires' clock, seconds (keeps `f32` precise; one cycle every hour).
 const FIRE_CLOCK: f64 = 3600.0;
+/// How far a scenery effect may show from its spot, metres: its spot is culled with this
+/// radius (flames and smoke above a torch or brazier).
+pub const SCENERY_EFFECT_RADIUS: f32 = 8.0;
+/// Cue ids of scenery effects: `SCENERY_CUES + spot · 64 + layer`, far above the
+/// director's.
+const SCENERY_CUES: u32 = 0x8000_0000;
 
 /// Spin, scale and opacity of a cue at `age` seconds (old `sampleCueMotion`).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -455,7 +469,19 @@ pub struct EffectEvaluator {
     reach: bool,
     /// Effects loaded since [`EffectEvaluator::take_grown`].
     grown: bool,
+    /// The camera's view planes and how many scenery effects may play
+    /// ([`EffectEvaluator::set_scenery_view`]), and the scratch of their selection.
+    scenery_view: Option<[Vec4; 6]>,
+    scenery_budget: usize,
+    scenery_nearest: Vec<(f32, u32)>,
+    /// Scenery spots playing, by index, with the tick their graph layers started: a graph
+    /// starts [`SCENERY_WARM_SECONDS`] before the spot came into view, so it shows at once
+    /// without catching up its whole age.
+    scenery_started: BTreeMap<u32, f64>,
 }
+
+/// Seconds a scenery effect's graph layers have run when it comes into view.
+pub const SCENERY_WARM_SECONDS: f32 = 0.6;
 
 /// Effects that showed outside the reach they were loaded for (each counted once per
 /// evaluator): a miss of the match's reach, which loads it then (and may hitch).
@@ -551,6 +577,10 @@ impl EffectEvaluator {
             loaded: vec![false; count],
             reach: reach.is_some(),
             grown: false,
+            scenery_view: None,
+            scenery_budget: DEFAULT_SCENERY_EFFECTS,
+            scenery_nearest: Vec::new(),
+            scenery_started: BTreeMap::new(),
             table,
         };
         for e in 0..count {
@@ -629,6 +659,108 @@ impl EffectEvaluator {
         &self.table
     }
 
+    /// What the next frames' scenery effects (D118) are chosen by: the camera's view
+    /// planes (normalised, inside positive; `None` culls nothing) and how many pieces of
+    /// scenery may play theirs at once
+    /// ([`canopy_render::quality::Quality::scenery_effects`]).
+    pub fn set_scenery_view(&mut self, planes: Option<[Vec4; 6]>, budget: u32) {
+        self.scenery_view = planes;
+        self.scenery_budget = budget as usize;
+    }
+
+    /// The scenery effects of `b` on screen at `tick`, nearest to `eye` first, as cues.
+    fn scenery(
+        &mut self,
+        table: &EffectTable,
+        spots: &[super::SceneryEffect],
+        tick: f64,
+        eye: Option<Vec3>,
+        out: &mut EffectFrame,
+        models: &mut Vec<ActorInstance>,
+    ) {
+        let _span = tracing::trace_span!("scenery_effects").entered();
+        let mut nearest = std::mem::take(&mut self.scenery_nearest);
+        nearest.clear();
+        for (i, spot) in spots.iter().enumerate() {
+            let seen = self.scenery_view.is_none_or(|planes| {
+                planes
+                    .iter()
+                    .all(|p| p.truncate().dot(spot.position) + p.w >= -SCENERY_EFFECT_RADIUS)
+            });
+            if seen {
+                let d = eye.map_or(0.0, |e| e.distance_squared(spot.position));
+                nearest.push((d, i as u32));
+            }
+        }
+        let budget = self.scenery_budget;
+        let order = |a: &(f32, u32), b: &(f32, u32)| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1));
+        if nearest.len() > budget {
+            nearest.select_nth_unstable_by(budget, order);
+            nearest.truncate(budget);
+        }
+        nearest.sort_unstable_by(order);
+        // Spots that left the view start warm again when they return.
+        let warm = seconds_ticks(SCENERY_WARM_SECONDS);
+        let mut started = std::mem::take(&mut self.scenery_started);
+        started.retain(|i, at| *at <= tick && nearest.iter().any(|n| n.1 == *i));
+        for &(_, i) in &nearest {
+            let spot = spots[i as usize];
+            let Some(effect) = table.effects.get(usize::from(spot.effect)) else {
+                continue;
+            };
+            // As if it had always played: a phase of its period from its seed. Graph
+            // layers (stochastic, simulated) start a moment before the spot came into view.
+            let period = seconds_ticks(effect.duration);
+            let begun = if effect.looping {
+                -f64::from(noise(spot.seed)) * period
+            } else {
+                0.0
+            };
+            let graph_begun = *started.entry(i).or_insert(tick - warm);
+            for (layer, l) in effect.layers.iter().enumerate().take(64) {
+                // Scenery has no live model to carry effect models, plays no sound here,
+                // and gives its light through its own (budgeted, flickering) `light`:
+                // the effect lights stay the spells'.
+                if matches!(l.primitive, Primitive::Sound | Primitive::Light) || l.model.is_some() {
+                    continue;
+                }
+                let lift = Vec3::Y * l.height;
+                let cue = CueView {
+                    id: SCENERY_CUES + i * 64 + layer as u32,
+                    effect: spot.effect,
+                    layer: layer as u16,
+                    seed: spot.seed,
+                    start: if l.graph.is_some() {
+                        graph_begun
+                    } else {
+                        begun
+                    } + seconds_ticks(l.start),
+                    finite_end: None,
+                    status_lifetime: false,
+                    duration: seconds_ticks(l.duration),
+                    size: l.size,
+                    spread: l.spread,
+                    duration_from: false,
+                    root: spot.position + Vec3::from_array(l.offset) + Vec3::Y * ROOT_LIFT,
+                    rotation: Quat::IDENTITY,
+                    hidden: false,
+                    origin: spot.position + lift,
+                    destination: spot.position + lift,
+                    flight: None,
+                    team: None,
+                    trail: None,
+                    model: None,
+                    ride: None,
+                    ride_end: None,
+                    history: None,
+                };
+                self.cue(table, &cue, tick, eye, out, models);
+            }
+        }
+        self.scenery_nearest = nearest;
+        self.scenery_started = started;
+    }
+
     /// Evaluates the cues of `b` (blended from `a` by `t`) at render tick `tick` into
     /// `out`, adding effect models to `models`. `eye` orders normally blended parts back
     /// to front.
@@ -683,6 +815,11 @@ impl EffectEvaluator {
                 None => cue,
             };
             self.cue(&table, cue, tick, eye, out, models);
+        }
+        if let Some(spots) = &b.scenery
+            && self.scenery_budget > 0
+        {
+            self.scenery(&table, spots, tick, eye, out, models);
         }
         for spark in &b.sparks {
             let age = tick - spark.tick;

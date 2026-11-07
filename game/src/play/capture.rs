@@ -933,6 +933,7 @@ impl Rig {
         hud.draw_motes(&mut list, self.play.now(), screen.scale);
         self.live.world_ui_input = super::run::world_ui_input(&world_ui, screen.scale, self.me);
         self.live.eye = Some(screen.camera.eye);
+        self.live.view = Some(screen.camera.view_projection);
         self.renderer.set_cutaway(
             (!close_camera)
                 .then(|| self.live.cutaway_subjects())

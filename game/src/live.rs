@@ -32,6 +32,8 @@ pub struct LiveScene {
     effect_frame: EffectFrame,
     /// The camera's eye, to order translucent effects back to front.
     pub eye: Option<glam::Vec3>,
+    /// The camera's view-projection, to play only the scenery effects on screen (D118).
+    pub view: Option<glam::Mat4>,
     fog: canopy_scene::fog::FogFeed,
     world_ui: Option<WorldUi>,
     world_ui_frame: canopy_render::world_ui::WorldUiFrame,
@@ -438,6 +440,10 @@ impl LiveScene {
                 Some(a) => f64::from(a.tick) + f64::from(t) * f64::from(b.tick - a.tick),
                 None => f64::from(b.tick),
             };
+            evaluator.set_scenery_view(
+                self.view.map(canopy_render::camera::frustum_planes),
+                renderer.quality().scenery_effects,
+            );
             evaluator.frame(
                 a.map(|a| &a.effects),
                 &b.effects,

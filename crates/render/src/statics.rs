@@ -34,6 +34,9 @@ pub struct StaticInstance {
     /// The owner's linear colour, for team-coloured materials; `None` uses the
     /// material's own.
     pub owner_color: Option<[f32; 3]>,
+    /// Linear colour multiplying the model's albedo (a placement's tint, D118); `None`
+    /// keeps it.
+    pub tint: Option<[f32; 3]>,
 }
 
 /// A colour-keyed glow added to a model's emission (old deposit glow): `color ·
@@ -154,6 +157,8 @@ struct ModelUniform {
 struct InstanceGpu {
     rows: [[f32; 4]; 3],
     color: [f32; 4],
+    /// rgb: albedo tint; a: 1 when tinted.
+    tint: [f32; 4],
 }
 
 #[repr(C)]
@@ -466,6 +471,9 @@ impl StaticsGpu {
                     color: instance
                         .owner_color
                         .map_or([0.0; 4], |c| [c[0], c[1], c[2], 1.0]),
+                    tint: instance
+                        .tint
+                        .map_or([1.0, 1.0, 1.0, 0.0], |c| [c[0], c[1], c[2], 1.0]),
                 });
                 let scale_y = t.y_axis.truncate().length();
                 let sphere = world_sphere(&t, center, radius);
@@ -681,9 +689,10 @@ impl StaticsGpu {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        bytes +=
-            (gpu_instances.len() * 64 + items.len() * 32 + slots as usize * 4 + args.len() * 20)
-                as u64;
+        bytes += (gpu_instances.len() * std::mem::size_of::<InstanceGpu>()
+            + items.len() * 32
+            + slots as usize * 4
+            + args.len() * 20) as u64;
         bytes += textures.bytes;
 
         let instance_group = device.create_bind_group(&wgpu::BindGroupDescriptor {

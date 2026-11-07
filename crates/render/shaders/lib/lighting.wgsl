@@ -146,7 +146,7 @@ fn point_light_sum(s: Surface, diffuse: vec3f) -> vec3f {
         return sum;
     }
     let mask = lights.cells[u32(cell.y) * lights.size.x + u32(cell.x)];
-    for (var word = 0u; word < 2u; word++) {
+    for (var word = 0u; word < 4u; word++) {
         var bits = mask[word];
         while (bits != 0u) {
             let i = word * 32u + firstTrailingBit(bits);

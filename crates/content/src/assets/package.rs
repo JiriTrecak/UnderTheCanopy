@@ -9,7 +9,7 @@
 
 use super::{
     AuthoringId, Blocker, Deck, FileRole, Files, Light, Manifest, Output, OutputRole, Record,
-    RecordKind, SceneryCategory, SceneryEntry, SceneryType, VersionOne,
+    RecordKind, SceneryCategory, SceneryEffect, SceneryEntry, SceneryType, VersionOne,
     landscape::{
         AssetKind, GroundTexture, Harvesting, LandscapeAsset, TerrainImages, WaterProfile,
     },
@@ -142,7 +142,10 @@ pub struct SceneryDefinition {
     /// Retired pieces keep gameplay geometry but cannot be placed as new art.
     pub editor_hidden: Option<bool>,
     pub deck: Option<Deck>,
+    /// The light it always gives.
     pub light: Option<Light>,
+    /// Looping effects it plays while on screen.
+    pub effects: Option<Vec<SceneryEffect>>,
     pub blocker: Option<Blocker>,
     pub blockers: Option<Vec<Blocker>>,
     /// Placed on playable ground, it becomes this resource.
@@ -381,6 +384,7 @@ pub fn index(packages: &[Package], files: Files, errors: &mut Vec<Error>) -> Ass
                     editor_hidden: s.editor_hidden,
                     deck: s.deck.clone(),
                     light: s.light.clone(),
+                    effects: s.effects.clone(),
                     blocker: s.blocker.clone(),
                     blockers: s.blockers.clone(),
                 })

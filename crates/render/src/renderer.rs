@@ -8,12 +8,14 @@ use crate::{
     effects::{EffectFrame, EffectsGpu, MAX_EFFECT_LIGHTS},
     environment::{BiomeConfig, DaytimeLut, Lighting, LightingConfig},
     fog::FogGpu,
-    frame::{self, FrameParams, FrameUniform, MAX_POINT_LIGHTS, PointLight},
+    frame::{self, FrameParams, FrameUniform, PointLight},
     graph::{self, FrameGraph, PassKind, passes},
     minimap::{MinimapFrame, MinimapGpu},
     portrait::PortraitGpu,
     post::{OPENINGS_SIZE, PostLook, PostStack},
+    quality::MAX_SCENERY_LIGHTS,
     quality::Quality,
+    scenery_lights::MapLight,
     shadow::{self, ShadowView},
     statics::{StaticInstance, StaticsGpu},
     surroundings::{ForestDesc, ForestGpu},
@@ -183,7 +185,9 @@ pub struct World {
     pub statics: Vec<StaticInstance>,
     /// Glows by model entry.
     pub glows: std::collections::BTreeMap<String, crate::statics::Glow>,
-    pub point_lights: Vec<PointLight>,
+    /// The scenery's lights, however many: each frame shows those in view, within the
+    /// quality's budget ([`crate::scenery_lights`]).
+    pub point_lights: Vec<MapLight>,
     /// Live models to load up front (pack entries; their order gives their indices).
     pub actor_models: Vec<String>,
     /// Water over the terrain's wet cells (needs `terrain`).
@@ -210,7 +214,7 @@ pub struct WorldUpload {
     statics: StaticsGpu,
     actors: ActorsGpu,
     bytes: u64,
-    map_lights: Vec<PointLight>,
+    map_lights: Vec<MapLight>,
 }
 
 /// Builds worlds' GPU resources on any thread (see [`Renderer::uploader`]).
@@ -383,11 +387,6 @@ impl WorldUploader {
             + dressing.as_ref().map_or(0, |d| d.bytes)
             + blockout.as_ref().map_or(0, |b| b.bytes)
             + statics.bytes;
-        // Room for the marks' and the effect lights after the map's own.
-        let lights = &world.point_lights[..world
-            .point_lights
-            .len()
-            .min(MAX_POINT_LIGHTS - MAX_EFFECT_LIGHTS - MAX_MARK_LIGHTS)];
         Ok(WorldUpload {
             shade,
             terrain,
@@ -399,7 +398,7 @@ impl WorldUploader {
             statics,
             actors,
             bytes,
-            map_lights: lights.to_vec(),
+            map_lights: world.point_lights.clone(),
         })
     }
 }
@@ -584,8 +583,10 @@ pub struct Renderer {
     shadow_frame_group: wgpu::BindGroup,
     light_buffer: wgpu::Buffer,
     point_lights: u32,
-    /// The world's lights; effect lights follow them each frame.
-    map_lights: Vec<PointLight>,
+    /// The world's lights: those in view lead each frame's, the marks' and effects' follow.
+    map_lights: Vec<MapLight>,
+    /// Scratch of the scenery lights' selection.
+    light_scratch: Vec<(f32, u32)>,
     /// The lights in the light buffer (once written), and the list the next frame's are
     /// gathered in.
     uploaded_lights: Option<Vec<PointLight>>,
@@ -781,6 +782,7 @@ impl Renderer {
             light_buffer,
             point_lights: 0,
             map_lights: Vec::new(),
+            light_scratch: Vec::new(),
             uploaded_lights: None,
             gathered_lights: Vec::new(),
             lights_dirty: false,
@@ -1425,10 +1427,23 @@ impl Renderer {
                 ..self.environment.shadow
             },
         );
-        if self.lights_dirty {
+        // Scenery lights follow the camera (and may flicker): gathered every frame, and
+        // uploaded when they changed.
+        if self.lights_dirty || !self.map_lights.is_empty() {
             let mut lights = std::mem::take(&mut self.gathered_lights);
             lights.clear();
-            lights.extend_from_slice(&self.map_lights);
+            if !self.map_lights.is_empty() {
+                let budget = self.quality.scenery_lights.min(MAX_SCENERY_LIGHTS) as usize;
+                crate::scenery_lights::select(
+                    &self.map_lights,
+                    &frustum_planes(camera.view_projection),
+                    camera.target,
+                    budget,
+                    seconds,
+                    &mut self.light_scratch,
+                    &mut lights,
+                );
+            }
             lights.extend(
                 self.world_ui_frame
                     .lights
@@ -1443,13 +1458,25 @@ impl Renderer {
                     .take(MAX_EFFECT_LIGHTS)
                     .copied(),
             );
-            // The same lights as the buffer holds (heroes standing still) need no upload.
-            if self.uploaded_lights.as_ref() != Some(&lights) {
-                queue.write_buffer(
+            // The same lights as the buffer holds (heroes standing still) need no upload;
+            // lights that only changed colour (flickering) need only the list.
+            let placed_alike = |old: &Vec<PointLight>| {
+                old.len() == lights.len()
+                    && old
+                        .iter()
+                        .zip(&lights)
+                        .all(|(a, b)| a.position == b.position && a.range == b.range)
+            };
+            match &self.uploaded_lights {
+                Some(old) if *old == lights => {}
+                Some(old) if placed_alike(old) => {
+                    queue.write_buffer(&self.light_buffer, 0, bytemuck::cast_slice(&lights));
+                }
+                _ => queue.write_buffer(
                     &self.light_buffer,
                     0,
                     &frame::light_buffer_contents(&lights),
-                );
+                ),
             }
             self.point_lights = lights.len() as u32;
             self.lights_dirty = false;

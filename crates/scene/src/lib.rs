@@ -241,6 +241,8 @@ pub struct MapScene {
     pub tree_slots: BTreeMap<canopy_sim::entity::EntityId, usize>,
     /// The simulation's terrain (bridge decks for the water's wakes).
     pub sim_terrain: Arc<canopy_sim::terrain::Terrain>,
+    /// The scenery's looping effects (D118), which the presenter hands the render thread.
+    pub scenery_effects: Vec<statics::SceneryEffectSpot>,
 }
 
 impl MapScene {
@@ -269,7 +271,7 @@ impl MapScene {
         map: &UtcMap,
         pack: Arc<canopy_assets::Pack>,
     ) -> live::Presenter {
-        let presenter = live::Presenter::new(
+        let mut presenter = live::Presenter::new(
             world,
             map,
             Some(pack),
@@ -279,6 +281,7 @@ impl MapScene {
                 statics: self.world.statics.len(),
             },
         );
+        presenter.effects.set_scenery(&self.scenery_effects);
         self.world.actor_models = presenter.catalog.names().to_vec();
         presenter
     }
@@ -319,7 +322,28 @@ pub fn build(
         .map(|p| (p.id.clone(), p))
         .collect();
     let colors = player_colors(&look.players, map);
-    let mut scene = statics::build(world, content, map, &scenery);
+    // Socket positions of the scenery models lights and effects start from, by model.
+    let mut socket_lists: BTreeMap<String, Vec<canopy_assets::Socket>> = BTreeMap::new();
+    let mut sockets = |model: &str, name: &str| -> Option<glam::Vec3> {
+        let list = socket_lists.entry(model.to_string()).or_insert_with(|| {
+            pack.model(model)
+                .map(|m| m.meta.sockets)
+                .unwrap_or_default()
+        });
+        let found = list
+            .iter()
+            .find(|s| s.name == name)
+            .or_else(|| list.iter().find(|s| s.node == name));
+        if found.is_none() {
+            tracing::warn!(
+                model,
+                socket = name,
+                "scenery socket not found: at the origin"
+            );
+        }
+        found.map(|s| glam::Vec3::new(s.rest[3], s.rest[7], s.rest[11]))
+    };
+    let mut scene = statics::build(world, content, map, &scenery, &mut sockets);
     let mut dressing = None;
     if let Some(generated) = generated {
         scene.instances.extend(generated.instances(&scenery));
@@ -374,6 +398,7 @@ pub fn build(
         colors,
         tree_slots: scene.tree_slots,
         sim_terrain: world.terrain().clone(),
+        scenery_effects: scene.effects,
     })
 }
 

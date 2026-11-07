@@ -77,6 +77,7 @@ pub fn validate(map: &UtcMap, content: &Content) -> Vec<Error> {
     camps(&mut v, &declared);
     main_forts(&mut v, &declared);
     playable(&mut v);
+    scenery_looks(&mut v);
     for (i, id) in map.music.iter().flatten().enumerate() {
         match content.sounds.get(id.as_str()) {
             Some(e) if e.category == crate::sounds::SoundCategory::Music => {}
@@ -85,6 +86,61 @@ pub fn validate(map: &UtcMap, content: &Content) -> Vec<Error> {
         }
     }
     v.errors
+}
+
+/// Scenery objects' lights and effects (D118): a placement's light, with its scenery's,
+/// is whole and in range; its effects exist, and with its scenery's are at most
+/// [`crate::assets::scenery_look::MAX_SCENERY_EFFECTS`].
+fn scenery_looks(v: &mut Validator<'_>) {
+    use crate::assets::{LightChange, scenery_look};
+    let content = v.content;
+    let effects: BTreeSet<&str> = content.effects.iter().map(|e| e.id.as_str()).collect();
+    let known = |id: &str| effects.contains(id);
+    for (i, o) in v.map.authoring.objects.iter().enumerate() {
+        if o.light.is_none() && o.effects.is_none() {
+            continue;
+        }
+        let at = format!("authoring.objects[{i}]");
+        let scenery_id = content
+            .landscape
+            .iter()
+            .find(|a| a.id.as_str() == o.asset)
+            .and_then(|a| a.scenery.as_ref())
+            .map_or(o.asset.as_str(), |s| s.as_str());
+        let entry = crate::assets::scenery(&content.manifest).find(|s| s.id.as_str() == scenery_id);
+        let base = entry.and_then(|e| e.light.as_ref());
+        let mut found = Vec::new();
+        if o.light.is_some() {
+            match LightChange::apply(o.light.as_ref(), base) {
+                Some(light) => found.extend(scenery_look::light_problems(&light, "light")),
+                None => found.push(
+                    "light: without a scenery light it needs color, intensity and range".into(),
+                ),
+            }
+        }
+        if let Some(own) = &o.effects {
+            let all: Vec<_> = entry
+                .and_then(|e| e.effects.clone())
+                .unwrap_or_default()
+                .into_iter()
+                .chain(own.iter().cloned())
+                .collect();
+            if all.len() > scenery_look::MAX_SCENERY_EFFECTS {
+                found.push(format!(
+                    "effects: at most {} with its scenery's",
+                    scenery_look::MAX_SCENERY_EFFECTS
+                ));
+            }
+            found.extend(
+                scenery_look::effect_problems(own, "effects", Some(&known))
+                    .into_iter()
+                    .filter(|p| p.contains("unknown effect")),
+            );
+        }
+        for problem in found {
+            v.fail(&at, problem);
+        }
+    }
 }
 
 /// The map's entities plus each player start's fort and starting units (skirmish and
