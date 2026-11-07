@@ -877,11 +877,19 @@ impl Shell {
             session.error = resources.as_ref().err().cloned();
             return;
         };
-        if !resources.looks.contains_key(&biome) {
+        // The map's own look: its biome under its atmosphere and overrides (D118), cached
+        // by what decides it.
+        let environment = map
+            .landscape
+            .as_ref()
+            .and_then(|l| serde_json::to_string(&l.environment).ok())
+            .unwrap_or_default();
+        let key = format!("map {biome} {environment}");
+        if !resources.looks.contains_key(&key) {
             let Some(data) = &self.data else { return };
-            match canopy_scene::Look::load(data, &biome) {
+            match canopy_scene::Look::for_map(data, &content, map, None, None) {
                 Ok(look) => {
-                    resources.looks.insert(biome.clone(), look);
+                    resources.looks.insert(key.clone(), look);
                 }
                 Err(error) => {
                     session.error = Some(error.to_string());
@@ -890,7 +898,7 @@ impl Shell {
             }
         }
         let started = Instant::now();
-        session.blocks.faces = resources.looks[&biome]
+        session.blocks.faces = resources.looks[&key]
             .biome
             .blocks
             .as_ref()
@@ -900,7 +908,7 @@ impl Shell {
             session.blocks.palette = crate::world::palette::Palette::new(
                 &biome,
                 &resources.pack,
-                &resources.looks[&biome],
+                &resources.looks[&key],
             );
         }
         // The biomes the map panel's picker offers.
@@ -945,7 +953,7 @@ impl Shell {
                 map,
                 &content,
                 &resources.pack,
-                &resources.looks[&biome],
+                &resources.looks[&key],
                 session.blocks.view,
                 ghost.clone(),
                 &mut session.blocks.mesh,
@@ -967,7 +975,7 @@ impl Shell {
                 map,
                 &content,
                 &resources.pack,
-                &resources.looks[&biome],
+                &resources.looks[&key],
                 crate::world::View::Generated,
                 ghost.clone(),
                 &mut session.blocks.mesh,

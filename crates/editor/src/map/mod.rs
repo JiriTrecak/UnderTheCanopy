@@ -263,7 +263,7 @@ pub fn build(
         colors,
         palette,
         biome: map.biome().to_string(),
-        weather: canopy_scene::weather_of(map),
+        weather: look.weather(map),
         hour,
     })
 }
