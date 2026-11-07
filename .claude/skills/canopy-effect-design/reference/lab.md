@@ -4,7 +4,7 @@ Warcraft III: Reforged's 912 HD effects are PopcornFX 2.5 baked files (`.pkb`). 
 
 ## Layout
 
-- `target/wc3-lab/` is a copy-on-write clone of the repository's `base/` (`cp -c -R base target/wc3-lab/base`), with symlinks `Cargo.toml` → `../../Cargo.toml` and `config` → `../../config` (the editor wants a checkout), and `target/cooked` → `../../cooked-wc3lab`.
+- `target/wc3-lab/` is a copy-on-write clone of the repository's `base/` (`cp -c -R base target/wc3-lab/base`), with symlinks `Cargo.toml` → `../../Cargo.toml` and `config` → `../../config` (the editor wants a checkout), and `target/cooked` → `../cooked-pack` (the lab's pack lives in `target/wc3-lab/cooked-pack`, out of `just tidy`'s reach).
 - The FX textures are image assets `asset.effects.wc3.<group>.<name>` under `target/wc3-lab/base/assets/effects/wc3/` (452 of them, licence field "Local reference only").
 - Imported effects are `target/wc3-lab/base/effects/wc3/<path-of-the-pkb>.json`, ids `effect.wc3.<same>`; hand-built references are in `effects/wc3lab/` (Holy Light, decoded by hand).
 
@@ -38,10 +38,10 @@ The transcription each layer's scripts statement by statement: fields a script u
 ## Cooking and looking
 
 ```sh
-cargo run -q --release -p canopy-cook -- --data "$PWD/target/wc3-lab" --out target/cooked-wc3lab --effect-budget 400
+cargo run -q --release -p canopy-cook -- --data "$PWD/target/wc3-lab" --out target/wc3-lab/cooked-pack --effect-budget 400
 ```
 
-`just tidy` (and so `just check`) deletes every `target/cooked-*`, the lab's pack included: cook it again (about two minutes) when the lab says "no cooked asset pack".
+The lab's pack lives in `target/wc3-lab/cooked-pack`, which `just tidy` (and so `just check`) leaves alone; a full recook of the lab takes about twelve minutes.
 
 `--effect-budget <MiB>` lifts the resident effect-image budget for the lab only (the 452 textures need about 230 MB; the shipped budget is 64 MB).
 
