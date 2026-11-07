@@ -6,9 +6,10 @@
 //!
 //! The rig looks at a focus point on the ground from `distance` away, pitched
 //! [`GAME_PITCH`] below the horizon. Yaw 0 puts the eye due south of the focus, looking
-//! north. The vertical field of view is 34.318° at 16:9 and widens on narrower windows so
-//! the horizontal coverage stays the same. `zoom` is `distance / GAME_DISTANCE`: 1 is the
-//! game's default, [`GAME_ZOOM`] the range a player may use.
+//! north. The vertical field of view is 34.318° at 16:9 (another [`Lens`] may set it) and
+//! widens on narrower windows so the horizontal coverage stays the same. `zoom` is the
+//! distance over the lens's zoom-1 distance: 1 is the game's default, [`game_zoom`] the
+//! range a player may use.
 //!
 //! The controller only changes state through explicit calls (pan, zoom, look-at); every
 //! frame [`RtsCamera::view`] derives the matrices, following the terrain like the old
@@ -42,10 +43,60 @@ pub fn game_fov_degrees() -> f32 {
     70.0 / (1.0f32 + GAME_ASPECT * GAME_ASPECT).sqrt()
 }
 
-/// Eye-to-focus distance at zoom 1 (116.59 units).
+/// Eye-to-focus distance at zoom 1 with the game's lens (116.59 units).
 pub fn game_distance() -> f32 {
     let half = (game_fov_degrees().to_radians() / 2.0).tan();
     GAME_VIEW_WIDTH / (2.0 * half * GAME_ASPECT)
+}
+
+/// Warcraft III: Reforged's lens, vertical degrees at 16:9: its default camera stands
+/// 1650 units (51.6 cells) from the focus, and the Reforged captures of the Forsaken mine
+/// frame like ours at zoom 0.70 through it (see [`Lens::warcraft`]).
+pub const WARCRAFT_FOV_DEGREES: f32 = 52.0;
+
+/// A camera lens: the vertical field of view at 16:9 and the eye's distance at zoom 1.
+///
+/// Every lens is framed like the game's: zoom 1 shows the same ground width at the focus
+/// (128 units at 16:9), so a wider lens puts the eye nearer and zoom keeps its meaning
+/// (range, limits, what a player sees across). This is the one place lenses are defined.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Lens {
+    /// Vertical field of view at 16:9, degrees (widened for narrower windows).
+    pub fov_degrees: f32,
+    /// Eye-to-focus distance at zoom 1.
+    pub distance: f32,
+}
+
+impl Lens {
+    /// FOV1: the game's camera (34.3° at 116.6 units).
+    pub fn game() -> Self {
+        Self {
+            fov_degrees: game_fov_degrees(),
+            distance: game_distance(),
+        }
+    }
+
+    /// FOV2 (W3): Warcraft III: Reforged's lens (52°, 73.8 units at zoom 1; Reforged's
+    /// own 1650-unit camera distance is zoom 0.70).
+    pub fn warcraft() -> Self {
+        Self::framed(WARCRAFT_FOV_DEGREES)
+    }
+
+    /// A lens of `fov_degrees` (vertical, 16:9; 10–75) framed like the game's.
+    pub fn framed(fov_degrees: f32) -> Self {
+        let fov_degrees = fov_degrees.clamp(10.0, 75.0);
+        let tan = |degrees: f32| (degrees.to_radians() / 2.0).tan();
+        Self {
+            fov_degrees,
+            distance: game_distance() * tan(game_fov_degrees()) / tan(fov_degrees),
+        }
+    }
+}
+
+impl Default for Lens {
+    fn default() -> Self {
+        Self::game()
+    }
 }
 
 /// The zoom range a player may use: 60 units close (0.5146) to 40 building cells across
@@ -136,6 +187,8 @@ pub struct RtsCamera {
     pub pitch: f32,
     /// Distance limits as zoom factors.
     pub zoom_range: (f32, f32),
+    /// The lens: field of view and the distance zoom 1 stands for.
+    pub lens: Lens,
     /// Where the view's ground footprint stays: min x, max x, min z, max z (cells).
     pub bounds: Option<[f32; 4]>,
     /// Wheel zoom still to apply, log-distance.
@@ -151,20 +204,28 @@ impl RtsCamera {
             yaw: 0.0,
             pitch: GAME_PITCH_DEGREES.to_radians(),
             zoom_range: game_zoom(),
+            lens: Lens::game(),
             bounds,
             pending_zoom: 0.0,
         }
     }
 
     pub fn zoom(&self) -> f32 {
-        self.distance / game_distance()
+        self.distance / self.lens.distance
     }
 
     /// Sets the zoom (clamped to the range).
     pub fn set_zoom(&mut self, zoom: f32) {
         let (min, max) = self.zoom_range;
-        self.distance = zoom.clamp(min, max) * game_distance();
+        self.distance = zoom.clamp(min, max) * self.lens.distance;
         self.pending_zoom = 0.0;
+    }
+
+    /// Changes the lens, keeping the zoom (so the framing stays).
+    pub fn set_lens(&mut self, lens: Lens) {
+        let zoom = self.zoom();
+        self.lens = lens;
+        self.distance = zoom * lens.distance;
     }
 
     pub fn look_at(&mut self, x: f32, z: f32) {
@@ -208,7 +269,7 @@ impl RtsCamera {
         self.pending_zoom -= change;
         let (min, max) = self.zoom_range;
         let wanted = self.distance * change.exp();
-        self.distance = wanted.clamp(min * game_distance(), max * game_distance());
+        self.distance = wanted.clamp(min * self.lens.distance, max * self.lens.distance);
         if self.distance != wanted || self.pending_zoom.abs() < 1e-5 {
             self.pending_zoom = 0.0;
         }
@@ -216,7 +277,7 @@ impl RtsCamera {
 
     /// Vertical field of view for a window of `aspect`, radians.
     pub fn fov_y(&self, aspect: f32) -> f32 {
-        let half = (game_fov_degrees().to_radians() / 2.0).tan();
+        let half = (self.lens.fov_degrees.to_radians() / 2.0).tan();
         let widened = 2.0 * (half * (GAME_ASPECT / aspect).max(1.0)).atan();
         let limit = (75.0f32)
             .min(self.pitch.to_degrees() * 2.0 - 10.0)
@@ -340,6 +401,41 @@ mod tests {
         ));
         assert!(camera.fov_y(4.0 / 3.0) > camera.fov_y(16.0 / 9.0));
         assert_eq!(camera.fov_y(3.0), camera.fov_y(16.0 / 9.0));
+    }
+
+    #[test]
+    fn a_wider_lens_keeps_the_framing_with_the_eye_nearer() {
+        let mut camera = RtsCamera::new([300.0, 300.0], None);
+        camera.set_zoom(0.8);
+        let width = |c: &RtsCamera| {
+            // Ground width through the focus: the view's centre row on the ground plane.
+            let view = c.view(16.0 / 9.0, &FlatGround);
+            let inverse = view.view_projection.inverse();
+            let ground = |x: f32| {
+                let far = inverse.project_point3(Vec3::new(x, 0.0, 0.0));
+                let dir = far - view.eye;
+                view.eye + dir * (-view.eye.y / dir.y)
+            };
+            ground(1.0).x - ground(-1.0).x
+        };
+        let before = width(&camera);
+        camera.set_lens(Lens::warcraft());
+        assert!(close(camera.zoom(), 0.8, 1e-5));
+        assert!(
+            close(width(&camera), before, 1e-2),
+            "{} vs {before}",
+            width(&camera)
+        );
+        assert!(camera.distance < 0.8 * game_distance());
+        assert!(close(
+            camera.fov_y(16.0 / 9.0).to_degrees(),
+            WARCRAFT_FOV_DEGREES,
+            1e-3
+        ));
+        // Reforged's own camera distance, 1650 units at 1/32 cell each, near zoom 0.70.
+        assert!(close(0.70 * Lens::warcraft().distance, 51.6, 0.6));
+        camera.set_lens(Lens::game());
+        assert!(close(camera.distance, 0.8 * game_distance(), 1e-3));
     }
 
     #[test]

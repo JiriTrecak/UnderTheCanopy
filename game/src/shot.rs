@@ -246,6 +246,9 @@ pub fn run(options: &Options, paths: &Paths, out: &Path, size: [u32; 2]) -> Resu
         other => other.and_then(CameraChoice::pose),
     };
     let mut camera = view::initial(spec, &loaded.scene);
+    if let Some(fov) = options.fov {
+        camera.set_lens(canopy_render::camera::Lens::framed(fov));
+    }
     let aspect = size[0] as f32 / size[1] as f32;
     let camera_view = match options.pitch {
         // A free pitch for looking past the border: no map fit (the fit assumes the

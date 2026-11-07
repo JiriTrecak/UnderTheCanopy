@@ -6,7 +6,7 @@
 
 use super::{ui_host::UiHost, widgets};
 use crate::settings::{
-    Chord, GraphicsPreset, Haze, RESOLUTIONS, Settings, WindowMode,
+    CameraLens, Chord, GraphicsPreset, Haze, RESOLUTIONS, Settings, WindowMode,
     keys::{BindError, Entry},
 };
 use canopy_audio::Bus;
@@ -188,6 +188,14 @@ impl SettingsUi {
             "settings/gameplay/delivery-text",
             settings.gameplay.delivery_text,
         );
+        let lenses: Vec<String> = CameraLens::ALL
+            .iter()
+            .map(|l| crate::text::tr(l.label()))
+            .collect();
+        let lens = CameraLens::ALL
+            .iter()
+            .position(|l| *l == settings.gameplay.camera);
+        widgets::options(ui, "settings/gameplay/camera", &lenses, lens.unwrap_or(0));
         if self.fresh {
             widgets::text(ui, "settings/interface/name", &settings.player_name);
             widgets::text(ui, "settings/keys/search", &self.filter);
@@ -424,6 +432,11 @@ impl SettingsUi {
                 if let Some(on) = toggled(&action.kind) {
                     settings.hud.always_show_health_bars = on;
                     c.hud = true;
+                }
+            }
+            "settings.camera" => {
+                if let Some(lens) = selected(&action.kind).and_then(|i| CameraLens::ALL.get(i)) {
+                    settings.gameplay.camera = *lens;
                 }
             }
             "settings.delivery-text" => {

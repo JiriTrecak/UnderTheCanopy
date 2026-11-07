@@ -77,6 +77,8 @@ pub struct Options {
     pub always_health_bars: bool,
     /// Deliveries into the player's stock rise as "+N" text.
     pub delivery_text: bool,
+    /// The camera's lens.
+    pub lens: canopy_render::camera::Lens,
 }
 
 impl Default for Options {
@@ -85,6 +87,7 @@ impl Default for Options {
             keymap: Keymap::default(),
             always_health_bars: false,
             delivery_text: true,
+            lens: canopy_render::camera::Lens::game(),
         }
     }
 }
@@ -479,6 +482,7 @@ impl InMatch {
         self.play.keymap = options.keymap.clone();
         self.play.always_health_bars = options.always_health_bars;
         self.play.delivery_text = options.delivery_text;
+        self.camera.set_lens(options.lens);
     }
 
     /// Plugs a render target another system draws into the HUD: `"@minimap"` or

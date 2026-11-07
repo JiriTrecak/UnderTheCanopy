@@ -2,6 +2,8 @@
   "settings.bad-server": "Not a server address: {error}",
   "settings.defaults-restored": "Default shortcuts restored.",
   "settings.borderless": "Borderless fullscreen",
+  "settings.camera-fov1": "FOV1",
+  "settings.camera-fov2": "FOV2 (W3)",
   "settings.exclusive": "Exclusive fullscreen",
   "settings.hud-compact": "Compact · centered",
   "settings.hud-spread": "Spread · screen edges",
