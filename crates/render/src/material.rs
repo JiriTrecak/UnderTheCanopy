@@ -20,6 +20,10 @@ const FLAG_ALPHA_MASK: u32 = 128;
 const FLAG_ALPHA_BLEND: u32 = 256;
 /// Emission alive only while the instance works (`ActiveGlow`, D65).
 const FLAG_ACTIVE: u32 = 512;
+/// Unlit, added to the scene (D118).
+const FLAG_ADDITIVE: u32 = 1024;
+/// Unlit, multiplies the scene (D118).
+const FLAG_MODULATE: u32 = 2048;
 
 /// Mirrors `Material` in `shaders/lib/material.wgsl`.
 #[repr(C)]
@@ -34,18 +38,35 @@ struct MaterialUniform {
     glow: [f32; 4],
     glow_terms: [[f32; 4]; 3],
     glow_to: [f32; 4],
+    motion: [f32; 4],
+    pulse: [f32; 4],
+    curve: [[f32; 4]; 2],
 }
 
 /// The pipeline a material draws with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Variant {
-    Opaque { double_sided: bool },
-    Mask { double_sided: bool },
-    Blend { double_sided: bool },
+    Opaque {
+        double_sided: bool,
+    },
+    Mask {
+        double_sided: bool,
+    },
+    Blend {
+        double_sided: bool,
+    },
+    /// Added to the scene: order-independent (D118).
+    Additive {
+        double_sided: bool,
+    },
+    /// Multiplies the scene: order-independent (D118).
+    Modulate {
+        double_sided: bool,
+    },
 }
 
 impl Variant {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 10] = [
         Self::Opaque {
             double_sided: false,
         },
@@ -58,6 +79,14 @@ impl Variant {
             double_sided: false,
         },
         Self::Blend { double_sided: true },
+        Self::Additive {
+            double_sided: false,
+        },
+        Self::Additive { double_sided: true },
+        Self::Modulate {
+            double_sided: false,
+        },
+        Self::Modulate { double_sided: true },
     ];
 
     pub fn of(material: &Material) -> Self {
@@ -66,35 +95,80 @@ impl Variant {
             AlphaMode::Opaque => Self::Opaque { double_sided },
             AlphaMode::Mask => Self::Mask { double_sided },
             AlphaMode::Blend => Self::Blend { double_sided },
+            AlphaMode::Additive => Self::Additive { double_sided },
+            AlphaMode::Modulate => Self::Modulate { double_sided },
         }
     }
 
+    /// Drawn over the opaque scene without writing depth.
     pub fn is_blend(self) -> bool {
-        matches!(self, Self::Blend { .. })
+        !matches!(self, Self::Opaque { .. } | Self::Mask { .. })
     }
 
-    /// The blended variant with the same faces.
-    pub fn blended(self) -> Self {
+    /// Blended, and the same whichever order its surfaces draw in: needs no sorting.
+    pub fn is_order_free(self) -> bool {
+        matches!(self, Self::Additive { .. } | Self::Modulate { .. })
+    }
+
+    fn double_sided(self) -> bool {
         match self {
             Self::Opaque { double_sided }
             | Self::Mask { double_sided }
-            | Self::Blend { double_sided } => Self::Blend { double_sided },
+            | Self::Blend { double_sided }
+            | Self::Additive { double_sided }
+            | Self::Modulate { double_sided } => double_sided,
+        }
+    }
+
+    /// The blended variant with the same faces (fading instances); additive and modulated
+    /// materials already blend.
+    pub fn blended(self) -> Self {
+        match self {
+            Self::Additive { .. } | Self::Modulate { .. } => self,
+            other => Self::Blend {
+                double_sided: other.double_sided(),
+            },
         }
     }
 
     /// Back-face culling, alpha-to-coverage and blending of the variant.
     pub fn states(self) -> (Option<wgpu::Face>, bool, Option<wgpu::BlendState>) {
+        // The scene's alpha channel is left as it is by surfaces that add or multiply.
+        let keep_alpha = wgpu::BlendComponent {
+            src_factor: wgpu::BlendFactor::Zero,
+            dst_factor: wgpu::BlendFactor::One,
+            operation: wgpu::BlendOperation::Add,
+        };
+        let cull = (!self.double_sided()).then_some(wgpu::Face::Back);
         match self {
-            Self::Opaque { double_sided } => {
-                ((!double_sided).then_some(wgpu::Face::Back), false, None)
-            }
-            Self::Mask { double_sided } => {
-                ((!double_sided).then_some(wgpu::Face::Back), true, None)
-            }
-            Self::Blend { double_sided } => (
-                (!double_sided).then_some(wgpu::Face::Back),
+            Self::Opaque { .. } => (cull, false, None),
+            Self::Mask { .. } => (cull, true, None),
+            Self::Blend { .. } => (cull, false, Some(wgpu::BlendState::ALPHA_BLENDING)),
+            // The shader outputs colour × alpha (material.wgsl `blend_output`).
+            Self::Additive { .. } => (
+                cull,
                 false,
-                Some(wgpu::BlendState::ALPHA_BLENDING),
+                Some(wgpu::BlendState {
+                    color: wgpu::BlendComponent {
+                        src_factor: wgpu::BlendFactor::One,
+                        dst_factor: wgpu::BlendFactor::One,
+                        operation: wgpu::BlendOperation::Add,
+                    },
+                    alpha: keep_alpha,
+                }),
+            ),
+            // The shader outputs its colour faded to white by alpha.
+            Self::Modulate { .. } => (
+                cull,
+                false,
+                Some(wgpu::BlendState {
+                    color: wgpu::BlendComponent {
+                        src_factor: wgpu::BlendFactor::Dst,
+                        dst_factor: wgpu::BlendFactor::Zero,
+                        operation: wgpu::BlendOperation::Add,
+                    },
+                    alpha: keep_alpha,
+                }),
             ),
         }
     }
@@ -304,6 +378,8 @@ impl Textures {
         match material.alpha {
             AlphaMode::Mask => flags |= FLAG_ALPHA_MASK,
             AlphaMode::Blend => flags |= FLAG_ALPHA_BLEND,
+            AlphaMode::Additive => flags |= FLAG_ALPHA_BLEND | FLAG_ADDITIVE,
+            AlphaMode::Modulate => flags |= FLAG_ALPHA_BLEND | FLAG_MODULATE,
             AlphaMode::Opaque => {}
         }
         let team = material.team_color.as_ref();
@@ -357,6 +433,31 @@ impl Textures {
                 });
                 to[3] = material.active.map_or(0.0, |a| a.flow);
                 to
+            },
+            motion: [
+                material.uv_scroll[0],
+                material.uv_scroll[1],
+                material.pulse.as_ref().map_or(0.0, |p| p.period.max(0.05)),
+                material
+                    .pulse
+                    .as_ref()
+                    .map_or(0.0, |p| f32::from(u8::from(p.sync))),
+            ],
+            pulse: material.pulse.as_ref().map_or([0.0; 4], |p| {
+                [p.min, p.max, p.curve.len().min(8) as f32, 0.0]
+            }),
+            curve: {
+                let mut curve = [[0.0; 4]; 2];
+                for (i, v) in material
+                    .pulse
+                    .iter()
+                    .flat_map(|p| p.curve.iter())
+                    .take(8)
+                    .enumerate()
+                {
+                    curve[i / 4][i % 4] = *v;
+                }
+                curve
             },
         };
         let uniform_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {

@@ -11,7 +11,7 @@ use crate::{
 use canopy_assets::{
     Aabb, ActiveGlow, AlphaMode, AnimationEvent, AnimationState, BlobBuilder, Blocker,
     BlockerShape, CLIP_FRAME_RATE, Clip, DepthStream, EntryKind, GroundContact, IndexFormat, Joint,
-    Lod, Material, MaterialModel, MaterialTextures, ModelMeta, Prototype, Section, Skeleton,
+    Lod, Material, MaterialModel, MaterialTextures, ModelMeta, Prototype, Pulse, Section, Skeleton,
     SkinVertex, Socket, TeamColor, Vertex, VertexColor, Wind, WindMode,
 };
 use canopy_content::assets::models::{self, PublishedModel};
@@ -68,6 +68,7 @@ const READ_EXTRAS: &[&str] = &[
     "crownNormal",
     "snowSurface",
     "activeGlow",
+    "blend",
 ];
 /// Extras of shading paths the native renderer drops (renderer §7, Q5 and Q6).
 const RETIRED_EXTRAS: &[&str] = &[
@@ -285,6 +286,18 @@ pub fn cook(source: &ModelSource, glb: &[u8], diags: &mut Diagnostics) -> Option
         };
         material_slot.insert(index, materials.len() as u32);
         materials.push(material);
+    }
+    for o in caps
+        .and_then(|c| c.materials.as_ref())
+        .into_iter()
+        .flatten()
+    {
+        if !materials.iter().any(|m| m.name == o.material) {
+            diags.error(format!(
+                "capabilities.materials names {:?}, which no drawn material is",
+                o.material
+            ));
+        }
     }
 
     // Final streams, grouped by material.
@@ -1298,6 +1311,8 @@ fn default_material(skinned: bool, has_colors: bool) -> Material {
         normal_scale: 1.0,
         occlusion_strength: 1.0,
         active: None,
+        pulse: None,
+        uv_scroll: [0.0; 2],
         textures: MaterialTextures::default(),
     }
 }
@@ -1327,12 +1342,38 @@ fn cook_material(
     let flag = |key: &str| x.get(key).and_then(Value::as_bool).unwrap_or(false);
     let number = |key: &str| x.get(key).and_then(Value::as_f64);
     let pbr = m.pbr_metallic_roughness();
-    let alpha = match m.alpha_mode() {
+    // The asset's override (capabilities.materials), then the glTF's own: `alphaMode`, and
+    // the extras `blend` for what glTF cannot say (additive, modulate).
+    let overridden = source
+        .published
+        .and_then(|p| p.capabilities.as_ref())
+        .and_then(|c| c.materials.as_ref())
+        .and_then(|list| list.iter().find(|o| o.material == name));
+    let mut alpha = match m.alpha_mode() {
         gltf::material::AlphaMode::Opaque => AlphaMode::Opaque,
         gltf::material::AlphaMode::Mask => AlphaMode::Mask,
         gltf::material::AlphaMode::Blend => AlphaMode::Blend,
     };
-    let alpha_cutoff = m.alpha_cutoff().unwrap_or(0.5);
+    match x.get("blend").and_then(Value::as_str) {
+        None => {}
+        Some("additive") => alpha = AlphaMode::Additive,
+        Some("modulate") => alpha = AlphaMode::Modulate,
+        Some(other) => diags.warn(format!(
+            "{what}: extras blend {other:?} is not additive or modulate; ignored"
+        )),
+    }
+    if let Some(blend) = overridden.and_then(|o| o.blend) {
+        alpha = match blend {
+            models::MaterialBlend::Opaque => AlphaMode::Opaque,
+            models::MaterialBlend::Cutout => AlphaMode::Mask,
+            models::MaterialBlend::Alpha => AlphaMode::Blend,
+            models::MaterialBlend::Additive => AlphaMode::Additive,
+            models::MaterialBlend::Modulate => AlphaMode::Modulate,
+        };
+    }
+    let alpha_cutoff = overridden
+        .and_then(|o| o.alpha_cutoff)
+        .map_or(m.alpha_cutoff().unwrap_or(0.5), |c| c as f32);
     let is_team = team.contains(&name);
     let mask_in_alpha = x.get("teamColorMask").and_then(Value::as_str) == Some("baseColorAlpha");
     if mask_in_alpha && !is_team {
@@ -1417,7 +1458,7 @@ fn cook_material(
             _ if is_team && mask_in_alpha => AlphaPolicy::Opaque,
             AlphaMode::Opaque => AlphaPolicy::Opaque,
             AlphaMode::Mask => AlphaPolicy::Cutout(alpha_cutoff),
-            AlphaMode::Blend => AlphaPolicy::Auto,
+            AlphaMode::Blend | AlphaMode::Additive | AlphaMode::Modulate => AlphaPolicy::Auto,
         };
         let params = TextureParams {
             color: ColorSpace::Srgb,
@@ -1560,8 +1601,13 @@ fn cook_material(
             alpha
         },
         alpha_cutoff,
-        double_sided: m.double_sided() || foliage,
-        casts_shadow: !flag("noShadow"),
+        double_sided: overridden
+            .and_then(|o| o.double_sided)
+            .unwrap_or(m.double_sided())
+            || foliage,
+        casts_shadow: overridden
+            .and_then(|o| o.casts_shadow)
+            .unwrap_or(!flag("noShadow")),
         vertex_color,
         painted: flag("painted"),
         foliage,
@@ -1575,6 +1621,24 @@ fn cook_material(
             pulse: g.get("pulse").and_then(Value::as_f64).unwrap_or(0.0) as f32,
             flow: g.get("flow").and_then(Value::as_f64).unwrap_or(0.0) as f32,
         }),
+        pulse: overridden
+            .and_then(|o| o.emissive_pulse.as_ref())
+            .map(|p| Pulse {
+                period: p.period as f32,
+                min: p.min as f32,
+                max: p.max as f32,
+                curve: p
+                    .curve
+                    .iter()
+                    .flatten()
+                    .take(models::PULSE_CURVE_MAX)
+                    .map(|&v| v as f32)
+                    .collect(),
+                sync: p.sync.unwrap_or(false),
+            }),
+        uv_scroll: overridden
+            .and_then(|o| o.uv_scroll)
+            .map_or([0.0; 2], |s| s.map(|v| v as f32)),
         textures: out,
     }
 }

@@ -206,6 +206,53 @@ fn lfs_pointers_fail_unless_allowed() {
 }
 
 #[test]
+fn asset_material_overrides_set_blending_pulse_and_scroll() {
+    let data = fixture::data_folder("overrides", |models| {
+        models[0]["capabilities"]["materials"] = serde_json::json!([{
+            "material": "Leaf",
+            "blend": "additive",
+            "doubleSided": false,
+            "emissivePulse": {"period": 2.0, "min": 0.2, "max": 1.5, "curve": [0.0, 1.0, 0.5]},
+            "uvScroll": [0.0, -0.25],
+        }]);
+    });
+    let report = cook(&options(&data, &data.join("out"))).unwrap();
+    assert_eq!(report.errors(), 0, "{:?}", report.diagnostics);
+    let pack = Pack::load(&data.join("out").join(PACK_FILE)).unwrap();
+    let model = pack.model(BUILDING).unwrap();
+    let m = &model.meta;
+    let leaf = m.materials.iter().find(|m| m.name == "Leaf").unwrap();
+    assert_eq!(leaf.alpha, AlphaMode::Additive);
+    // Foliage stays double-sided whatever the override says.
+    assert!(leaf.double_sided);
+    let pulse = leaf.pulse.as_ref().unwrap();
+    assert_eq!((pulse.period, pulse.min, pulse.max), (2.0, 0.2, 1.5));
+    assert_eq!(pulse.curve, vec![0.0, 1.0, 0.5]);
+    assert!(!pulse.sync);
+    assert_eq!(leaf.uv_scroll, [0.0, -0.25]);
+    // A blended material casts no shadow, alpha-tested or not.
+    assert!(m.depth.masked.is_empty());
+    let team = m.materials.iter().find(|m| m.name == "Team").unwrap();
+    assert_eq!((team.alpha, team.pulse.as_ref()), (AlphaMode::Opaque, None));
+    std::fs::remove_dir_all(&data).ok();
+
+    let data = fixture::data_folder("override-missing", |models| {
+        models[0]["capabilities"]["materials"] =
+            serde_json::json!([{"material": "Nothing", "blend": "modulate"}]);
+    });
+    let report = cook(&options(&data, &data.join("out"))).unwrap();
+    assert!(
+        report
+            .diagnostics
+            .iter()
+            .any(|d| d.severity == Severity::Error && d.message.contains("no drawn material")),
+        "{:?}",
+        report.diagnostics
+    );
+    std::fs::remove_dir_all(&data).ok();
+}
+
+#[test]
 fn reports_problems_in_the_art() {
     let data = fixture::data_folder("problems", |models| {
         let caps = &mut models[1]["capabilities"];

@@ -15,6 +15,9 @@ const ALPHA_MASK: u32 = 128u;
 const ALPHA_BLEND: u32 = 256u;
 // Emission alive only while the instance works: light.w pulse rate, glow_to.w flow.
 const ACTIVE: u32 = 512u;
+// Unlit blends (D118): added to the scene, or multiplying it (`material_out`).
+const ADDITIVE: u32 = 1024u;
+const MODULATE: u32 = 2048u;
 
 struct Material {
     base_color: vec4f,
@@ -34,6 +37,13 @@ struct Material {
     glow_terms: array<vec4f, 3>,
     // smoothstep ends per term; w: active flow (texture lengths per second along V)
     glow_to: vec4f,
+    // uv scroll per second xy; emissive pulse period (s, 0: none); 1 when every placement
+    // pulses in step
+    motion: vec4f,
+    // pulse min, max, curve values (0: a sine)
+    pulse: vec4f,
+    // the pulse curve, evenly spaced over a period
+    curve: array<vec4f, 2>,
 }
 
 @group(1) @binding(0) var<uniform> material: Material;
@@ -47,6 +57,66 @@ struct Material {
 
 fn has(flag: u32) -> bool {
     return (material.flags.y & flag) != 0u;
+}
+
+// The texture scroll's offset now (whole texture lengths dropped: textures repeat).
+fn material_uv_offset() -> vec2f {
+    return fract(material.motion.xy * time_seconds());
+}
+
+fn hash_u32(v: u32) -> u32 {
+    let state = v * 747796405u + 2891336453u;
+    let word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+    return (word >> 22u) ^ word;
+}
+
+// A placement's own point in a cycle, 0–1, from where it stands: exact on every GPU, so a
+// placement keeps its phase; `salt` separates what cycles (idle clip, emissive pulse).
+fn placement_phase(at: vec3f, salt: u32) -> f32 {
+    let h = hash_u32(bitcast<u32>(at.x) ^ hash_u32(bitcast<u32>(at.z) ^ salt));
+    return f32(h >> 8u) / 16777216.0;
+}
+
+// The emission's strength now (`Pulse` in the pack): 1 without a pulse.
+fn emission_pulse(phase: f32) -> f32 {
+    let period = material.motion.z;
+    if (period <= 0.0) {
+        return 1.0;
+    }
+    var x = time_seconds() / period;
+    if (material.motion.w < 0.5) {
+        x += phase;
+    }
+    x = fract(x);
+    let n = u32(material.pulse.z);
+    var shape = 0.5 - 0.5 * cos(x * 6.2831853);
+    if (n >= 2u) {
+        let at = x * f32(n);
+        let i = min(u32(at), n - 1u);
+        let j = (i + 1u) % n;
+        shape = mix(material.curve[i / 4u][i % 4u], material.curve[j / 4u][j % 4u], fract(at));
+    }
+    return mix(material.pulse.x, material.pulse.y, shape);
+}
+
+// What a material writes in the forward pass (the blend states are `Variant::states`):
+// additive surfaces add colour × alpha, fogged as light is (what the fog makes of black
+// is taken off again); modulating ones multiply the scene by their colour faded to white
+// by alpha, which the fog under them already shows.
+fn material_out(shaded: vec4f, world: vec3f) -> SceneOut {
+    if (has(ADDITIVE)) {
+        var out = scene_out(vec4f(shaded.rgb * shaded.a, 1.0), world);
+        let black = scene_out(vec4f(0.0, 0.0, 0.0, 1.0), world).color.rgb;
+        out.color = vec4f(max(out.color.rgb - black, vec3f(0.0)), 0.0);
+        return out;
+    }
+    if (has(MODULATE)) {
+        var out: SceneOut;
+        out.color = vec4f(mix(vec3f(1.0), shaded.rgb, shaded.a), 0.0);
+        out.depth = encode_depth(view_depth(world));
+        return out;
+    }
+    return scene_out(shaded, world);
 }
 
 // `owner`: rgb owner colour, a > 0.5 when owned.
@@ -95,6 +165,8 @@ struct MaterialFragment {
     frost: f32,
     // 1 for live models (units, buildings): they take the night's rim and fill.
     unit: f32,
+    // The instance's point in the emissive pulse, 0–1 (`placement_phase`).
+    phase: f32,
 }
 
 // The night's light on live models alone (`BiomeLight::night_units`): a moonlit rim
@@ -135,6 +207,15 @@ fn shade_material(f: MaterialFragment) -> vec4f {
         } else {
             emissive = textureSample(emissive_texture, material_sampler, f.uv).rgb * material.emissive.rgb;
         }
+    }
+    let pulse = emission_pulse(f.phase);
+    emissive *= pulse;
+    // Unlit blends: their colour is light, the pulse's whole (D118).
+    if (has(ADDITIVE)) {
+        return vec4f(base.rgb * pulse + emissive, base.a);
+    }
+    if (has(MODULATE)) {
+        return vec4f(base.rgb + emissive, base.a);
     }
     var alpha = base.a;
     if (has(ALPHA_MASK)) {

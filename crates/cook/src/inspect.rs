@@ -129,6 +129,24 @@ fn describe(pack: &Pack, entry: &IndexEntry, out: &mut String) -> Result<()> {
                         ", no shadow"
                     },
                 )?;
+                if let Some(p) = &material.pulse {
+                    writeln!(
+                        out,
+                        "    emissive pulse {:.2}–{:.2} every {:.2} s{}{}",
+                        p.min,
+                        p.max,
+                        p.period,
+                        if p.curve.is_empty() {
+                            ", sine".to_owned()
+                        } else {
+                            format!(", curve {:?}", p.curve)
+                        },
+                        if p.sync { ", in step" } else { "" }
+                    )?;
+                }
+                if material.uv_scroll != [0.0; 2] {
+                    writeln!(out, "    uv scroll {:?} per second", material.uv_scroll)?;
+                }
                 let t = &material.textures;
                 for (slot, name) in [
                     ("base", &t.base_color),
