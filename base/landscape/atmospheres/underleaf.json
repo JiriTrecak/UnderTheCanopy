@@ -14,12 +14,7 @@
     "fillStrength": 0.75,
     "shadowSoftness": 4.5,
     "frost": 0,
-    "shadowCeiling": 30,
-    "nightUnits": {
-      "rimTint": "#a9bcff",
-      "rim": 0,
-      "fill": 0
-    }
+    "shadowCeiling": 30
   },
   "canopy": {
     "height": 150,

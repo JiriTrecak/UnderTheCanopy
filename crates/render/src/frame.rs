@@ -38,8 +38,12 @@ pub struct FrameUniform {
     /// x: scenery cutaway on (0/1) ([`crate::cutaway`]); y: frame shade on (0/1), z: world x
     /// and z of the shade's vertex 0, w: 1 / shade vertices per side ([`crate::shade`]).
     pub cutaway: [f32; 4],
-    /// rgb: the night's rim on live models; w: their fill ([`Lighting::unit_rim`]).
-    pub units: [f32; 4],
+    /// The light on live models alone ([`Lighting::units`], D121): rgb the key's
+    /// irradiance, w 1 when there is one; the unit vector towards the key, w 1 when it
+    /// is the sun (shadowed, under the canopy); rgb the fill's irradiance.
+    pub unit_key: [f32; 4],
+    pub unit_key_direction: [f32; 4],
+    pub unit_fill: [f32; 4],
     /// The world fog ([`crate::world_fog::WorldFog`]): distance fog (style, start, end or
     /// density, most) and its colour, height fog (density, top, falloff, most) and its
     /// colour.
@@ -54,7 +58,7 @@ pub struct FrameUniform {
     pub abyss_grid: [f32; 4],
 }
 
-const _: () = assert!(std::mem::size_of::<FrameUniform>() == 688);
+const _: () = assert!(std::mem::size_of::<FrameUniform>() == 720);
 
 /// Most point lights the frame buffer holds: the scenery's in view
 /// ([`crate::scenery_lights`]), then the marks' and the effects'.
@@ -235,7 +239,11 @@ impl FrameUniform {
                 ],
                 None => [if p.cutaway { 1.0 } else { 0.0 }, 0.0, 0.0, 0.0],
             },
-            units: v4(l.unit_rim, l.unit_fill),
+            unit_key: l.units.map_or([0.0; 4], |u| v4(u.key, 1.0)),
+            unit_key_direction: l.units.map_or([0.0; 4], |u| {
+                v4(u.direction, if u.follows_sun { 1.0 } else { 0.0 })
+            }),
+            unit_fill: l.units.map_or([0.0; 4], |u| v4(u.fill, 0.0)),
             distance_fog: p
                 .world_fog
                 .distance_for(p.camera.eye.distance(p.camera.target)),

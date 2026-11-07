@@ -187,10 +187,16 @@ fn point_light_sum(s: Surface, diffuse: vec3f) -> vec3f {
     return sum + min(warcraft, vec3f(1.0)) * diffuse;
 }
 
-// Outgoing linear radiance of a surface lit by the frame's environment.
-fn surface_light(s: Surface, view: vec3f, frag: vec2f) -> vec3f {
+// A key light's terms on a surface (Lambert's cosine, wrapped for foliage; GGX
+// specular per unit of irradiance; the Fresnel term).
+struct Key {
+    nl: f32,
+    specular: vec3f,
+    fresnel: vec3f,
+}
+
+fn key_terms(s: Surface, view: vec3f, l: vec3f) -> Key {
     let n = s.normal;
-    let l = frame.sun_direction.xyz;
     let h = normalize(l + view);
     let nl = mix(clamp(dot(n, l), 0.0, 1.0), 1.0, s.backside);
     let nv = abs(dot(n, view)) + 1e-5;
@@ -205,6 +211,19 @@ fn surface_light(s: Surface, view: vec3f, frag: vec2f) -> vec3f {
     let f0 = mix(vec3f(0.04), s.albedo, s.metalness);
     let fresnel = f0 + (1.0 - f0) * pow(1.0 - hv, 5.0);
     let specular = distribution * visibility * fresnel * nl / (4.0 * nv * nl + 1e-5) * s.specular;
+    return Key(nl, specular, fresnel);
+}
+
+// Outgoing linear radiance of a surface lit by the frame's environment.
+fn surface_light(s: Surface, view: vec3f, frag: vec2f) -> vec3f {
+    let n = s.normal;
+    let key = key_terms(s, view, frame.sun_direction.xyz);
+    let nl = key.nl;
+    let specular = key.specular;
+    let fresnel = key.fresnel;
+    let nv = abs(dot(n, view)) + 1e-5;
+    let r = max(s.roughness, 0.001);
+    let f0 = mix(vec3f(0.04), s.albedo, s.metalness);
     let diffuse = s.albedo * (1.0 - s.metalness);
     // Surfaces facing away from the sun receive no direct light: skip the shadow taps.
     var shadowed = 0.0;
@@ -235,6 +254,26 @@ fn surface_light(s: Surface, view: vec3f, frag: vec2f) -> vec3f {
     let shade = canopy_shade(s.position);
     return direct * (1.0 - shade) + indirect * (1.0 - shade * frame.canopy_offset.z)
         + point_light_sum(s, diffuse);
+}
+
+// A live model under the atmosphere's unit light (D121, `light.units`): its own key and
+// flat fill instead of the sun, ambient, sky and environment, as Warcraft III lights
+// units with a rig of their own; the scenery's, spells' and effects' lights reach it as
+// they reach everything. A key that is the sun keeps the sun's shadows and the canopy's
+// shade.
+fn unit_light(s: Surface, view: vec3f, frag: vec2f) -> vec3f {
+    let key = key_terms(s, view, frame.unit_key_direction.xyz);
+    let diffuse = s.albedo * (1.0 - s.metalness);
+    var lit = 1.0;
+    if (frame.unit_key_direction.w > 0.5) {
+        if (key.nl > 0.0) {
+            lit = sun_visibility(s.position, s.normal, frag);
+        }
+        lit *= canopy_light(s.position);
+    }
+    let direct = frame.unit_key.rgb * lit * (diffuse * key.nl / PI + key.specular);
+    let fill = frame.unit_fill.rgb * diffuse / PI * s.occlusion;
+    return direct + fill + point_light_sum(s, diffuse);
 }
 
 // Distance haze towards the surroundings colour (beyond the map only).

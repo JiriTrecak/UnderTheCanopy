@@ -37,8 +37,12 @@ struct Frame {
     fog: vec4f,
     // x: scenery cutaway on (0/1)
     cutaway: vec4f,
-    // rgb: the night's rim on live models; w: their fill (share of the albedo)
-    units: vec4f,
+    // The light on live models alone (D121, `light.units`): rgb the key, w 1 when set;
+    // xyz towards the key, w 1 when it is the sun (shadowed, under the canopy); rgb the
+    // fill.
+    unit_key: vec4f,
+    unit_key_direction: vec4f,
+    unit_fill: vec4f,
     // The world fog (world_fog.rs). x: style (0 none, 1 linear, 2 exponential,
     // 3 exponential squared), y: start, z: end (linear) or density, w: most
     distance_fog: vec4f,

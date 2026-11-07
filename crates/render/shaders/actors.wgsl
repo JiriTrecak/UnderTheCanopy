@@ -115,7 +115,7 @@ fn actor_color(in: VsOut, front: bool) -> vec4f {
     f.color = in.color;
     f.owner = actor.color;
     f.front = front;
-    // The night's rim and fill keep units and buildings readable; effect models (tinted)
+    // The atmosphere's unit light lights units and buildings; effect models (tinted)
     // keep their own look.
     f.unit = select(0.0, 1.0, all(actor.tint == vec4f(1.0)));
     // Live models move: their emissive pulses keep in step (phase 0) rather than follow

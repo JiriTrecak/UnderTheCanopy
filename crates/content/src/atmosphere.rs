@@ -61,19 +61,36 @@ pub struct Light {
     pub frost: Option<f64>,
     /// Metres over a giant's base above which it casts no shadow (75 when absent).
     pub shadow_ceiling: Option<f64>,
-    /// A moonlit rim and fill on live models by night.
-    pub night_units: Option<NightUnits>,
+    /// A key and fill of their own on live models (units, buildings), instead of the
+    /// main light, as Warcraft III's unit light rig (D121); absent, they are lit as
+    /// everything else.
+    pub units: Option<UnitLight>,
     /// Share of the environment's sky light and reflections surfaces take, 0–4 (1 when
     /// absent); the ambient strength does not dim them.
     pub environment_strength: Option<f64>,
 }
 
+/// The light on units and buildings alone: a key and a fill described like the sun and
+/// the ambient, following the hour as they do.
+#[skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct NightUnits {
-    pub rim_tint: String,
-    pub rim: f64,
-    pub fill: f64,
+pub struct UnitLight {
+    /// `#rrggbb` over the daylight palette's sun.
+    pub key_tint: String,
+    /// As `sunStrength`, 0–6.
+    pub key_strength: f64,
+    /// Degrees the key's orbit turns about the vertical; the sun's when absent.
+    pub key_direction: Option<f64>,
+    /// The key's elevation scale (60: the orbit as it is); the sun's when absent. With
+    /// neither, the key is the sun and takes its shadows and the canopy's shade.
+    pub key_height: Option<f64>,
+    /// `#rrggbb` over the daylight palette's ambient.
+    pub fill_tint: String,
+    /// As `ambientStrength`, 0–6: flat, from every side.
+    pub fill_strength: f64,
+    /// Whether key and fill follow the hour (true when absent); false holds noon's.
+    pub follows_daylight: Option<bool>,
 }
 
 #[skip_serializing_none]
@@ -305,8 +322,13 @@ impl AtmosphereFile {
             c.color(at, Some(color));
         }
         c.color("shafts.sunTint", self.shafts.sun_tint.as_deref());
-        if let Some(n) = &l.night_units {
-            c.color("light.nightUnits.rimTint", Some(&n.rim_tint));
+        if let Some(u) = &l.units {
+            c.color("light.units.keyTint", Some(&u.key_tint));
+            c.color("light.units.fillTint", Some(&u.fill_tint));
+            c.range("light.units.keyStrength", Some(u.key_strength), 0.0, 6.0);
+            c.range("light.units.fillStrength", Some(u.fill_strength), 0.0, 6.0);
+            c.range("light.units.keyDirection", u.key_direction, -180.0, 180.0);
+            c.range("light.units.keyHeight", u.key_height, 15.0, 85.0);
         }
         if let Some(f) = &self.fog {
             if let Some(d) = &f.distance {

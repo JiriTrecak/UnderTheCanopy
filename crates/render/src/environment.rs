@@ -756,11 +756,12 @@ pub struct BiomeLight {
     /// ground in the map's own light; its stalk or bole below keeps its long shadow.
     #[serde(default = "shadow_ceiling")]
     pub shadow_ceiling: f32,
-    /// How the army stays readable as the light falls (Warcraft III keeps its units
-    /// readable by night): a moonlit rim and a fill on live models only, full by night,
-    /// half at dusk and dawn, none by day. None when absent.
+    /// A light of their own on live models (units and buildings), as Warcraft III's
+    /// unit light rig: they take its key and fill instead of the sun, ambient, sky and
+    /// environment, so an army stays readable in a dark place (D121). Absent: they are
+    /// lit as everything else.
     #[serde(default)]
-    pub night_units: Option<NightUnits>,
+    pub units: Option<UnitLight>,
     /// How much of the environment's light reaches surfaces: its sky irradiance and
     /// reflections (`config/lighting.json`, the same everywhere), which the ambient
     /// strength does not scale. 1 when absent (as configured); a dark place lit by its own
@@ -777,18 +778,44 @@ fn full_environment() -> f32 {
     1.0
 }
 
-/// Light on units and buildings alone as the night falls ([`BiomeLight::night_units`]).
+/// The light on live models alone ([`BiomeLight::units`], D121): a key and a fill
+/// described like the atmosphere's sun and ambient (tints over the daylight palette's
+/// sun and ambient, and strengths), so they change over the hours as the main light
+/// does. It replaces the main light on units and buildings only: the terrain, scenery
+/// and water keep the atmosphere's; scenery, spell and effect lights reach units as
+/// before. (It folds in D83's night rim and fill, which no atmosphere used any more.)
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct NightUnits {
-    /// The moonlight's colour along a model's silhouette, where its surface turns away
-    /// from the camera, and how strong it is (linear radiance at full night).
-    pub rim_tint: Hex,
-    pub rim: f32,
-    /// A lift of the model's own colour that no shadow takes away, in the rim's hue
-    /// (its share of the albedo at full night): the darkest parts never sink into the
-    /// ground, and team colour keeps its hue.
-    pub fill: f32,
+pub struct UnitLight {
+    /// The key's colour over the palette's sun, and its strength (as `sunStrength`).
+    pub key_tint: Hex,
+    pub key_strength: f32,
+    /// Where the key comes from, as `sunDirection` and `sunHeight`; the sun's own when
+    /// both are absent, and then the key takes the sun's shadows and canopy shade too.
+    #[serde(default)]
+    pub key_direction: Option<f32>,
+    #[serde(default)]
+    pub key_height: Option<f32>,
+    /// The fill's colour over the palette's ambient, and its strength (as
+    /// `ambientStrength`): flat, from every side, no shadow takes it away.
+    pub fill_tint: Hex,
+    pub fill_strength: f32,
+    /// Whether the key and fill follow the hour (true when absent); false holds them at
+    /// noon's colour, strength and direction whatever the hour.
+    #[serde(default)]
+    pub follows_daylight: Option<bool>,
+}
+
+/// The unit light resolved for an hour ([`UnitLight`]).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct UnitLighting {
+    /// Linear irradiance of the key, and the unit vector towards it.
+    pub key: Vec3,
+    pub direction: Vec3,
+    /// The key is the sun: it takes the sun's shadow map and the canopy's shade.
+    pub follows_sun: bool,
+    /// Linear irradiance of the fill.
+    pub fill: Vec3,
 }
 
 fn full_shade() -> f32 {
@@ -1092,6 +1119,16 @@ impl BiomeConfig {
             0.0,
             4.0,
         )?;
+        if let Some(u) = &l.units {
+            range("light.units.keyStrength", u.key_strength, 0.0, 6.0)?;
+            range("light.units.fillStrength", u.fill_strength, 0.0, 6.0)?;
+            if let Some(d) = u.key_direction {
+                range("light.units.keyDirection", d, -180.0, 180.0)?;
+            }
+            if let Some(h) = u.key_height {
+                range("light.units.keyHeight", h, 15.0, 85.0)?;
+            }
+        }
         let c = &self.canopy;
         range("canopy.height", c.height, 12.0, 256.0)?;
         range("canopy.scale", c.scale, 16.0, 1024.0)?;
@@ -1256,10 +1293,9 @@ pub struct Lighting {
     /// Metres over a giant's base above which it casts no shadow
     /// ([`BiomeLight::shadow_ceiling`]).
     pub shadow_ceiling: f32,
-    /// The night's rim on live models (linear radiance) and its fill (share of their
-    /// albedo, in the rim's hue), already weighted by the hour ([`NightUnits`]).
-    pub unit_rim: Vec3,
-    pub unit_fill: f32,
+    /// The light on live models alone, when the atmosphere gives them one
+    /// ([`UnitLight`]).
+    pub units: Option<UnitLighting>,
     pub canopy: Canopy,
     pub grade: Grade,
     /// The world fog (none unless the biome or the map sets one).
@@ -1380,10 +1416,33 @@ impl Lighting {
             shadow_softness: l.shadow_softness,
             shadow_ceiling: l.shadow_ceiling,
             frost: l.frost,
-            unit_rim: l.night_units.map_or(Vec3::ZERO, |u| {
-                u.rim_tint.linear() * u.rim * tone_weights(hour).2
+            units: l.units.map(|u| {
+                // Held at noon's light when it does not follow the hour.
+                let held = u.follows_daylight == Some(false);
+                let (sun, sun_m, ambient, ambient_m, at) = if held {
+                    let day = &set.day;
+                    (
+                        day.sun.linear(),
+                        day.sun.multiplier,
+                        day.ambient.linear(),
+                        day.ambient.multiplier,
+                        12.0,
+                    )
+                } else {
+                    (sun_rgb, sun_m, ambient_rgb, ambient_m, hour)
+                };
+                let own = u.key_direction.is_some() || u.key_height.is_some();
+                UnitLighting {
+                    key: sun * u.key_tint.linear() * sun_m * u.key_strength,
+                    direction: sun_direction(
+                        at,
+                        u.key_direction.unwrap_or(l.sun_direction),
+                        u.key_height.unwrap_or(l.sun_height),
+                    ),
+                    follows_sun: !own && !held,
+                    fill: ambient * u.fill_tint.linear() * ambient_m * u.fill_strength,
+                }
             }),
-            unit_fill: l.night_units.map_or(0.0, |u| u.fill * tone_weights(hour).2),
             canopy: biome.canopy,
             grade: biome.grade.clone(),
             fog: {
@@ -1691,7 +1750,7 @@ mod tests {
                 shadow_softness: 3.0,
                 frost: 0.0,
                 shadow_ceiling: 75.0,
-                night_units: None,
+                units: None,
                 environment_strength: 1.0,
             },
             canopy: Canopy {
@@ -1807,6 +1866,46 @@ mod tests {
         let noon = sun_direction(12.0, 0.0, 60.0);
         assert!((noon.y - 60f32.to_radians().sin()).abs() < 1e-5);
         assert!((sun_direction(6.0, 0.0, 60.0).y - 40f32.to_radians().sin()).abs() < 1e-5);
+    }
+
+    /// The unit light follows the hour as the sun does, keeps the sun's path unless
+    /// given its own, and holds noon's light when it does not follow the daylight.
+    #[test]
+    fn the_unit_light_follows_the_hour_like_the_main_light() {
+        let mut b = biome();
+        assert_eq!(Lighting::resolve(&lighting(), &b, 12.0).units, None);
+        let unit = UnitLight {
+            key_tint: Hex([255, 255, 255]),
+            key_strength: 1.0,
+            key_direction: None,
+            key_height: None,
+            fill_tint: Hex([255, 255, 255]),
+            fill_strength: 0.5,
+            follows_daylight: None,
+        };
+        b.light.units = Some(unit);
+        let at = |b: &BiomeConfig, hour: f32| Lighting::resolve(&lighting(), b, hour);
+        let (noon, night) = (at(&b, 12.0), at(&b, 23.0));
+        let (n, m) = (noon.units.unwrap(), night.units.unwrap());
+        assert!(n.follows_sun && n.direction == noon.sun_direction);
+        // Its key is the sun's at the strengths' ratio, at noon and by night alike.
+        let ratio = b.light.sun_strength;
+        assert!((n.key * ratio).distance(noon.sun) < 1e-4);
+        assert!((m.key * ratio).distance(night.sun) < 1e-4);
+        assert!(m.key.distance(n.key) > 1e-3);
+        b.light.units = Some(UnitLight {
+            follows_daylight: Some(false),
+            key_direction: Some(40.0),
+            ..unit
+        });
+        let held = at(&b, 23.0).units.unwrap();
+        let noon_own = at(&b, 12.0).units.unwrap();
+        assert!(!held.follows_sun);
+        assert_eq!(
+            (held.key, held.direction),
+            (noon_own.key, noon_own.direction)
+        );
+        assert!(held.key.distance(n.key) < 1e-4);
     }
 
     #[test]
