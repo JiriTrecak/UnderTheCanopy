@@ -254,6 +254,26 @@ pub fn water_profile(
     })
 }
 
+/// The voids of `data`'s blocks over the ground `heights` (the generator's), in the
+/// biome's abyss; `None` without a void.
+pub fn abyss(
+    data: &canopy_content::map::TerrainData,
+    heights: &[f32],
+    biome: &BiomeConfig,
+) -> Option<canopy_render::terrain::TerrainAbyss> {
+    let blocks = canopy_content::map::blocks::Blocks::of(data)?.ok()?;
+    let found = blocks.abyss(heights)?;
+    let look = biome.blocks.as_ref().map(|b| b.abyss).unwrap_or_default();
+    Some(canopy_render::terrain::TerrainAbyss {
+        void: (0..found.state.len())
+            .map(|i| f32::from(u8::from(found.void(i))))
+            .collect(),
+        rim: found.rim,
+        color: look.color.linear().to_array(),
+        fade: look.fade,
+    })
+}
+
 /// Builds the render terrain and its water: slot 0 is the biome's water profile, slots
 /// 1… the map's own (`waterProfiles`), cells keep their committed flow (old
 /// `waterSurface`).
@@ -500,7 +520,9 @@ pub fn build(
             .collect(),
     };
     let s = &biome.surroundings;
+    let abyss = abyss(data, &decoded.heights, biome);
     let terrain = TerrainDesc {
+        abyss,
         span,
         origin,
         heights: decoded.heights,

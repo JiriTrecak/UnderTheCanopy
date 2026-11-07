@@ -23,10 +23,15 @@ use super::{DRY_WATER_HEIGHT, MAP_HALO, TerrainData, grid::Grid};
 pub const BLOCK: u32 = 4;
 /// Height of one level in metres (one cliff level).
 pub const LEVEL_HEIGHT: f32 = 3.0;
-/// The highest level (heights stay within the map's range).
-pub const MAX_LEVEL: u8 = 7;
+/// The highest level: sixteen in all, as Warcraft III's cliffs (heights stay within the
+/// map's range).
+pub const MAX_LEVEL: u8 = 15;
 /// Ground at level 0 stands at this height, so water can lie below it.
 pub const BASE_HEIGHT: f32 = 0.0;
+/// Where the simulation finds the ground of a void, whatever its column's level: a level
+/// under the lowest ground, so sight passes over it as over low ground and a void never
+/// lifts the ledges round it.
+pub const VOID_HEIGHT: f32 = BASE_HEIGHT - LEVEL_HEIGHT;
 
 /// What a column is for play.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -47,10 +52,13 @@ pub enum BlockKind {
     Deep = 5,
     /// Frozen water: walkable ice just under the column's level.
     Ice = 6,
+    /// A bottomless chasm: impassable and unbuildable, with no ground drawn; the ledges
+    /// round it fall into the biome's abyss. Its level does not matter.
+    Void = 7,
 }
 
 impl BlockKind {
-    pub const ALL: [BlockKind; 7] = [
+    pub const ALL: [BlockKind; 8] = [
         BlockKind::Ground,
         BlockKind::Ramp,
         BlockKind::Wall,
@@ -58,6 +66,7 @@ impl BlockKind {
         BlockKind::Shallow,
         BlockKind::Deep,
         BlockKind::Ice,
+        BlockKind::Void,
     ];
 
     pub fn from_u8(v: u8) -> Self {
@@ -73,11 +82,18 @@ impl BlockKind {
             BlockKind::Shallow => "Shallow water",
             BlockKind::Deep => "Deep water",
             BlockKind::Ice => "Ice",
+            BlockKind::Void => "Void",
         }
     }
 
     /// Nothing walks or builds here.
     pub fn closed(self) -> bool {
+        matches!(self, BlockKind::Wall | BlockKind::Rock | BlockKind::Void)
+    }
+
+    /// Closed ground that is still ground, the frame the generator dresses (forest floor,
+    /// rock): every closed kind but the void.
+    pub fn frame(self) -> bool {
         matches!(self, BlockKind::Wall | BlockKind::Rock)
     }
 
@@ -176,6 +192,15 @@ impl Block {
         Self {
             level,
             ..Self::default()
+        }
+    }
+
+    /// How high the column stands, for comparing columns: its level, and a void under
+    /// every level.
+    pub fn depth(self) -> i32 {
+        match self.kind {
+            BlockKind::Void => -1,
+            _ => i32::from(self.level),
         }
     }
 }
@@ -320,7 +345,7 @@ impl Blocks {
         let (cx, cz) = cut.corner().unwrap_or((0, 0));
         let a = self.at(x + cx, z);
         let b = self.at(x, z + cz);
-        let fill = if a.level <= b.level { a } else { b };
+        let fill = if a.depth() <= b.depth() { a } else { b };
         Block {
             cut: Cut::None,
             ..fill
@@ -481,6 +506,7 @@ impl Blocks {
             BlockKind::Shallow => top - 0.7,
             BlockKind::Deep => top - 4.0,
             BlockKind::Ice => top - 0.15,
+            BlockKind::Void => VOID_HEIGHT,
             _ => top,
         }
     }
@@ -705,6 +731,193 @@ impl Blocks {
         let v = ((cz % b) as f32 + 0.5) / b as f32;
         self.sample(x, z, u, v).kind.closed()
     }
+
+    /// Whether any column or painted cell is a void.
+    pub fn has_void(&self) -> bool {
+        self.columns.iter().any(|b| b.kind == BlockKind::Void)
+            || self
+                .paint
+                .as_ref()
+                .is_some_and(|p| p.contains(&(BlockKind::Void as u8 + 1)))
+    }
+
+    /// Where the voids lie among the terrain's vertices and the ledges they fall from,
+    /// for the ground `heights` (one per vertex, `vertices²`, row index z: the map's own
+    /// or the generator's); `None` without a void.
+    pub fn abyss(&self, heights: &[f32]) -> Option<Abyss> {
+        if !self.has_void() {
+            return None;
+        }
+        let _span = tracing::info_span!("blocks_abyss").entered();
+        let side = (self.side * BLOCK + 1) as usize;
+        if heights.len() != side * side {
+            return None;
+        }
+        let b = BLOCK as i32;
+        let mut state = vec![0u8; side * side];
+        for vz in 0..side as i32 {
+            for vx in 0..side as i32 {
+                let xs: &[i32] = if vx % b == 0 {
+                    &[vx / b - 1, vx / b]
+                } else {
+                    &[vx / b]
+                };
+                let zs: &[i32] = if vz % b == 0 {
+                    &[vz / b - 1, vz / b]
+                } else {
+                    &[vz / b]
+                };
+                let (mut void, mut all) = (0, 0);
+                for &cz in zs {
+                    for &cx in xs {
+                        let u = ((vx - cx * b) as f32 / b as f32).clamp(0.02, 0.98);
+                        let v = ((vz - cz * b) as f32 / b as f32).clamp(0.02, 0.98);
+                        all += 1;
+                        if self.sample(cx, cz, u, v).kind == BlockKind::Void {
+                            void += 1;
+                        }
+                    }
+                }
+                state[vz as usize * side + vx as usize] = match void {
+                    0 => Abyss::OUTSIDE,
+                    n if n == all => Abyss::INSIDE,
+                    _ => Abyss::EDGE,
+                };
+            }
+        }
+        // A diagonal cut leaves ground vertices next to inside ones with no column boundary
+        // between them: they are the ledge's edge too.
+        let inside = state.clone();
+        for z in 0..side {
+            for x in 0..side {
+                let i = z * side + x;
+                if state[i] != Abyss::OUTSIDE {
+                    continue;
+                }
+                let near = (z.saturating_sub(1)..=(z + 1).min(side - 1)).any(|nz| {
+                    (x.saturating_sub(1)..=(x + 1).min(side - 1))
+                        .any(|nx| inside[nz * side + nx] == Abyss::INSIDE)
+                });
+                if near {
+                    state[i] = Abyss::EDGE;
+                }
+            }
+        }
+        // Inside, the rim of the nearest edge: a breadth-first walk out from every edge
+        // vertex at once, in index order (deterministic).
+        let mut rim = heights.to_vec();
+        let mut reached: Vec<bool> = state.iter().map(|&s| s != Abyss::INSIDE).collect();
+        let mut queue: std::collections::VecDeque<usize> = (0..side * side)
+            .filter(|&i| state[i] == Abyss::EDGE)
+            .collect();
+        while let Some(i) = queue.pop_front() {
+            let (x, z) = (i % side, i / side);
+            for (dx, dz) in [(1i32, 0i32), (-1, 0), (0, 1), (0, -1)] {
+                let (nx, nz) = (x as i32 + dx, z as i32 + dz);
+                if nx < 0 || nz < 0 || nx >= side as i32 || nz >= side as i32 {
+                    continue;
+                }
+                let j = nz as usize * side + nx as usize;
+                if !reached[j] {
+                    reached[j] = true;
+                    rim[j] = rim[i];
+                    queue.push_back(j);
+                }
+            }
+        }
+        for (r, &seen) in rim.iter_mut().zip(&reached) {
+            if !seen {
+                *r = VOID_HEIGHT;
+            }
+        }
+        // Near a higher ledge, its rim: every face falling into the void, whichever ledge
+        // it hangs from, sinks into the abyss from its own top (a separable maximum over
+        // [`ABYSS_REACH`] vertices each way, inside the void only).
+        let reach = ABYSS_REACH as i32;
+        for axis in 0..2 {
+            let before = rim.clone();
+            for z in 0..side as i32 {
+                for x in 0..side as i32 {
+                    let i = z as usize * side + x as usize;
+                    if state[i] != Abyss::INSIDE {
+                        continue;
+                    }
+                    for k in -reach..=reach {
+                        let (nx, nz) = if axis == 0 { (x + k, z) } else { (x, z + k) };
+                        if nx < 0 || nz < 0 || nx >= side as i32 || nz >= side as i32 {
+                            continue;
+                        }
+                        let j = nz as usize * side + nx as usize;
+                        if state[j] != Abyss::OUTSIDE {
+                            rim[i] = rim[i].max(before[j]);
+                        }
+                    }
+                }
+            }
+        }
+        Some(Abyss {
+            vertices: side,
+            rim,
+            state,
+        })
+    }
+}
+
+/// How far (vertices, metres) a ledge's rim reaches over a void past the nearest one: about
+/// as far as a face falling into it reaches out.
+pub const ABYSS_REACH: usize = 4;
+
+/// The voids of a map's blocks among its terrain's vertices ([`Blocks::abyss`]): which
+/// vertices lie inside one, on its edge (the ledge's last vertices) or outside, and the
+/// height of the ledge each falls from.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Abyss {
+    /// Vertices per side (row index z, from the halo's corner).
+    pub vertices: usize,
+    /// The ledge's height: a vertex's own ground off the voids' inside, the nearest
+    /// edge's within.
+    pub rim: Vec<f32>,
+    /// [`Abyss::OUTSIDE`], [`Abyss::EDGE`] or [`Abyss::INSIDE`] per vertex.
+    pub state: Vec<u8>,
+}
+
+impl Abyss {
+    pub const OUTSIDE: u8 = 0;
+    /// Between a void and the ground beside it: the ledge's last vertex.
+    pub const EDGE: u8 = 1;
+    /// Every column round it is void.
+    pub const INSIDE: u8 = 2;
+
+    /// Whether vertex `i` touches a void.
+    pub fn void(&self, i: usize) -> bool {
+        self.state[i] != Self::OUTSIDE
+    }
+
+    /// The bilinear rim and share of void at a point `x`, `z` in vertex units from vertex
+    /// 0: what a surface over the void falls from.
+    pub fn at(&self, x: f32, z: f32) -> (f32, f32) {
+        let last = (self.vertices - 1) as f32;
+        let (x, z) = (x.clamp(0.0, last), z.clamp(0.0, last));
+        let (x0, z0) = (x.floor() as usize, z.floor() as usize);
+        let (x1, z1) = (
+            (x0 + 1).min(self.vertices - 1),
+            (z0 + 1).min(self.vertices - 1),
+        );
+        let (fx, fz) = (x - x0 as f32, z - z0 as f32);
+        let mut rim = 0.0;
+        let mut share = 0.0;
+        for (vx, vz, w) in [
+            (x0, z0, (1.0 - fx) * (1.0 - fz)),
+            (x1, z0, fx * (1.0 - fz)),
+            (x0, z1, (1.0 - fx) * fz),
+            (x1, z1, fx * fz),
+        ] {
+            let i = vz * self.vertices + vx;
+            rim += self.rim[i] * w;
+            share += f32::from(u8::from(self.void(i))) * w;
+        }
+        (rim, share)
+    }
 }
 
 #[cfg(test)]
@@ -894,6 +1107,97 @@ mod tests {
             },
         );
         assert_eq!(Blocks::decode(&blocks.encode(), 256).unwrap(), blocks);
+        // The top level and the void survive too.
+        blocks.set(5, 6, Block::ground(MAX_LEVEL));
+        blocks.set(
+            7,
+            6,
+            Block {
+                kind: BlockKind::Void,
+                ..Block::default()
+            },
+        );
+        assert_eq!(Blocks::decode(&blocks.encode(), 256).unwrap(), blocks);
+    }
+
+    /// A void between two ledges: closed, low for the simulation, the ledges keeping their
+    /// whole tops; the abyss finds its inside and the rim each part falls from.
+    #[test]
+    fn a_void_is_closed_low_ground_whose_ledges_keep_their_tops() {
+        let mut t = terrain(256);
+        let mut blocks = Blocks::flat(256);
+        let (x, z) = blocks.column_at(100.0, 100.0);
+        // Level 15 to the west, level 2 to the east, three void columns between.
+        for dz in -4..=4 {
+            for dx in -6..=6 {
+                let block = match dx {
+                    ..-1 => Block::ground(MAX_LEVEL),
+                    -1..=1 => Block {
+                        level: 9,
+                        kind: BlockKind::Void,
+                        ..Block::default()
+                    },
+                    _ => Block::ground(2),
+                };
+                blocks.set(x + dx, z + dz, block);
+            }
+        }
+        // A ledge corner cut at 45° into the void.
+        blocks.set(
+            x + 2,
+            z + 5,
+            Block {
+                level: 2,
+                cut: Cut::NorthWest,
+                ..Block::default()
+            },
+        );
+        blocks.set(
+            x + 1,
+            z + 5,
+            Block {
+                kind: BlockKind::Void,
+                ..Block::default()
+            },
+        );
+        blocks.apply(&mut t);
+        let top = BASE_HEIGHT + f32::from(MAX_LEVEL) * LEVEL_HEIGHT;
+        // The void spans cells 96–108 (column x−1 starts at cell 96).
+        assert_eq!(height(&t, 96, 100), top, "the high ledge keeps its edge");
+        assert_eq!(height(&t, 102, 100), VOID_HEIGHT);
+        assert_eq!(height(&t, 108, 100), BASE_HEIGHT + 2.0 * LEVEL_HEIGHT);
+        let span = t.span();
+        let closed = |cx: u32, cz: u32| {
+            t.blocked.as_ref().unwrap().0[((cz + MAP_HALO) * span + cx + MAP_HALO) as usize] != 0
+        };
+        assert!(closed(97, 100) && closed(107, 100));
+        assert!(!closed(95, 100) && !closed(108, 100));
+        let heights: Vec<f32> = t
+            .heights
+            .0
+            .chunks_exact(4)
+            .map(|b| f32::from_le_bytes(b.try_into().unwrap()))
+            .collect();
+        let abyss = blocks.abyss(&heights).expect("a void");
+        let v = |cx: u32| ((100 + MAP_HALO) * t.vertices() + cx + MAP_HALO) as usize;
+        assert_eq!(abyss.state[v(95)], Abyss::OUTSIDE);
+        assert_eq!(abyss.state[v(96)], Abyss::EDGE);
+        assert_eq!(abyss.state[v(97)], Abyss::INSIDE);
+        assert_eq!(abyss.rim[v(97)], top, "beside the high ledge, its rim");
+        assert_eq!(abyss.rim[v(107)], BASE_HEIGHT + 2.0 * LEVEL_HEIGHT);
+        // The edge always lies between ground and the void's inside, along a cut too.
+        let side = abyss.vertices;
+        for i in 0..side * side {
+            if abyss.state[i] == Abyss::OUTSIDE {
+                let (x, z) = (i % side, i / side);
+                for nz in z.saturating_sub(1)..=(z + 1).min(side - 1) {
+                    for nx in x.saturating_sub(1)..=(x + 1).min(side - 1) {
+                        assert_ne!(abyss.state[nz * side + nx], Abyss::INSIDE, "at {x}, {z}");
+                    }
+                }
+            }
+        }
+        assert!(Blocks::flat(256).abyss(&heights).is_none());
     }
 
     /// Strokes of every kind, cut, ramp and painted cell, one after another: applying only
@@ -907,15 +1211,7 @@ mod tests {
             seed ^= seed << 5;
             seed % n
         };
-        let kinds = [
-            BlockKind::Ground,
-            BlockKind::Ramp,
-            BlockKind::Wall,
-            BlockKind::Rock,
-            BlockKind::Shallow,
-            BlockKind::Deep,
-            BlockKind::Ice,
-        ];
+        let kinds = BlockKind::ALL;
         let mut blocks = Blocks::flat(128);
         let mut whole = terrain(128);
         blocks.apply(&mut whole);
@@ -931,7 +1227,7 @@ mod tests {
                 let (cx, cz) = (next(n) as i32, next(n) as i32);
                 for dz in 0..h * 3 {
                     for dx in 0..w * 3 {
-                        let kind = (next(3) > 0).then(|| kinds[next(7) as usize]);
+                        let kind = (next(3) > 0).then(|| kinds[next(8) as usize]);
                         blocks.paint_cell(cx + dx, cz + dz, kind);
                     }
                 }
@@ -939,8 +1235,8 @@ mod tests {
                 for dz in 0..h {
                     for dx in 0..w {
                         let block = Block {
-                            level: next(8) as u8,
-                            kind: kinds[next(7) as usize],
+                            level: next(16) as u8,
+                            kind: kinds[next(8) as usize],
                             cut: Cut::from_u8(next(5) as u8),
                             ramp: next(9) as u8,
                             style: next(3) as u8,

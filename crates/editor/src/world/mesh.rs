@@ -5,7 +5,7 @@
 
 use canopy_content::map::MAP_HALO;
 use canopy_content::map::blocks::{
-    BASE_HEIGHT, BLOCK, Block, BlockKind, Blocks, Cut, LEVEL_HEIGHT, RampPlane,
+    BASE_HEIGHT, BLOCK, Block, BlockKind, Blocks, Cut, LEVEL_HEIGHT, RampPlane, VOID_HEIGHT,
 };
 use canopy_render::blockout::{BlockVertex, BlockoutMesh};
 use glam::Vec3;
@@ -18,24 +18,30 @@ fn linear(hex: u32) -> [f32; 3] {
     [c(hex >> 16), c(hex >> 8), c(hex)]
 }
 
-/// A block's colour: ground by level (low greens to high sand), the other kinds their own.
+/// A block's colour: ground by level (low greens through sand and rose to pale lilac at
+/// the top), the other kinds their own.
 pub fn color(block: Block) -> [f32; 3] {
-    const LEVELS: [u32; 8] = [
-        0x56683f, 0x6e874c, 0x91a75b, 0xb5bd6c, 0xcdc27f, 0xdbc697, 0xe6d3b1, 0xefe2cb,
+    const LEVELS: [u32; 16] = [
+        0x56683f, 0x6e874c, 0x91a75b, 0xb5bd6c, 0xcdc27f, 0xdbc697, 0xe6d3b1, 0xefe2cb, 0xe9cfc0,
+        0xe0bcb4, 0xd5aab0, 0xc89cb0, 0xb99bbd, 0xc0b2d0, 0xd2c9e2, 0xe6e2f2,
     ];
     linear(match block.kind {
-        BlockKind::Ground => LEVELS[(block.level as usize).min(7)],
+        BlockKind::Ground => LEVELS[(block.level as usize).min(LEVELS.len() - 1)],
         BlockKind::Ramp => 0xc8955a,
         BlockKind::Wall => 0x3f3a2b,
         BlockKind::Rock => 0x8c8b8e,
         BlockKind::Shallow => 0x71c1d6,
         BlockKind::Deep => 0x2e6fa4,
         BlockKind::Ice => 0xbfe3ee,
+        BlockKind::Void => 0x16131d,
     })
 }
 
 /// The height a block's top is drawn at (water at its surface).
 pub fn top(block: Block) -> f32 {
+    if block.kind == BlockKind::Void {
+        return VOID_HEIGHT;
+    }
     BASE_HEIGHT
         + block.level as f32 * LEVEL_HEIGHT
         + match block.kind {
@@ -517,15 +523,7 @@ mod tests {
             seed ^= seed << 5;
             seed % n
         };
-        let kinds = [
-            BlockKind::Ground,
-            BlockKind::Ramp,
-            BlockKind::Wall,
-            BlockKind::Rock,
-            BlockKind::Shallow,
-            BlockKind::Deep,
-            BlockKind::Ice,
-        ];
+        let kinds = BlockKind::ALL;
         let mut blocks = Blocks::flat(128);
         let mut cache = MeshCache::default();
         assert!(mesh_cached(&blocks, &mut cache) == mesh(&blocks));
@@ -535,15 +533,15 @@ mod tests {
                 let n = blocks.cells();
                 let (cx, cz) = (next(n) as i32, next(n) as i32);
                 for d in 0..6 {
-                    let kind = (next(3) > 0).then(|| kinds[next(7) as usize]);
+                    let kind = (next(3) > 0).then(|| kinds[next(8) as usize]);
                     blocks.paint_cell(cx + d, cz + d / 2, kind);
                 }
             } else {
                 for dz in 0..1 + next(3) as i32 {
                     for dx in 0..1 + next(3) as i32 {
                         let block = Block {
-                            level: next(8) as u8,
-                            kind: kinds[next(7) as usize],
+                            level: next(16) as u8,
+                            kind: kinds[next(8) as usize],
                             cut: Cut::from_u8(next(5) as u8),
                             ramp: next(9) as u8,
                             style: next(3) as u8,

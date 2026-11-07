@@ -273,14 +273,15 @@ impl WorldUploader {
         let _span = tracing::info_span!("world_upload").entered();
         let (device, queue, features, layout) =
             (&self.device, &self.queue, self.features, &self.frame_layout);
-        let shade = match world
-            .terrain
-            .as_ref()
-            .and_then(|t| Some((t, t.shade.as_ref()?)))
-        {
-            Some((desc, values)) => {
-                crate::shade::ShadeGpu::new(device, queue, desc.origin, desc.vertices(), values)
-            }
+        let shade = match &world.terrain {
+            Some(desc) => crate::shade::ShadeGpu::new(
+                device,
+                queue,
+                desc.origin,
+                desc.vertices(),
+                desc.shade.as_deref(),
+                desc.abyss.as_ref(),
+            ),
             None => crate::shade::ShadeGpu::none(device, queue),
         };
         type Ground = (
@@ -569,6 +570,10 @@ impl FrameBindings {
                 wgpu::BindGroupEntry {
                     binding: 9,
                     resource: wgpu::BindingResource::TextureView(&self.shade.view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 10,
+                    resource: wgpu::BindingResource::TextureView(&self.shade.abyss_view),
                 },
             ],
         })
@@ -1412,6 +1417,25 @@ impl Renderer {
             timer.begin_frame(self.pass_timing || sample);
         }
         let lighting = &self.environment.lighting;
+        let mut shadow_config = crate::environment::ShadowConfig {
+            resolution: self.shadow_resolution,
+            ..self.environment.shadow
+        };
+        // The slice reaches the lowest and highest lit ground in view (tall cliffs, deep
+        // ledges), never less than the configured band.
+        if let Some([lo, hi]) = self
+            .terrain
+            .as_ref()
+            .and_then(|t| t.chunk_grid().lit_range(&camera.frustum()))
+        {
+            let focus = camera.target.y;
+            shadow_config.below = shadow_config
+                .below
+                .max((focus - lo).min(shadow::MAX_SLICE_REACH));
+            shadow_config.above = shadow_config
+                .above
+                .max((hi - focus).min(shadow::MAX_SLICE_REACH));
+        }
         let ShadowView {
             view_projection: shadow_matrix,
             texel: shadow_texel,
@@ -1420,10 +1444,7 @@ impl Renderer {
             camera,
             camera.target.y,
             lighting.sun_direction,
-            &crate::environment::ShadowConfig {
-                resolution: self.shadow_resolution,
-                ..self.environment.shadow
-            },
+            &shadow_config,
         );
         if self.lights_dirty {
             let mut lights = std::mem::take(&mut self.gathered_lights);
@@ -1526,6 +1547,7 @@ impl Renderer {
                 .map(|r| r.size()),
             cutaway: self.cutaway.active,
             shade: self.bindings.shade.placement,
+            abyss: self.bindings.shade.abyss,
         });
         queue.write_buffer(&self.frame_buffer, 0, bytemuck::bytes_of(&uniform));
         queue.write_buffer(

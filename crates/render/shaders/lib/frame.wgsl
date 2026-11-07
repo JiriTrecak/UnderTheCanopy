@@ -39,6 +39,10 @@ struct Frame {
     cutaway: vec4f,
     // rgb: the night's rim on live models; w: their fill (share of the albedo)
     units: vec4f,
+    // rgb: the abyss colour of the world's voids; w: metres it fades over (0: no voids)
+    abyss: vec4f,
+    // x: world x and z of the abyss's vertex 0; y: 1 / its vertices per side
+    abyss_grid: vec4f,
 }
 
 struct PointLight {
@@ -72,6 +76,9 @@ struct Lights {
 @group(0) @binding(8) var cutaway_mask: texture_2d<f32>;
 // The world's frame shade (shade.rs): 0 lit as authored, 1 black; per terrain vertex.
 @group(0) @binding(9) var shade_map: texture_2d<f32>;
+// The world's voids (shade.rs): r the rim of the ledge over a void, g 1 on and in a void;
+// per terrain vertex.
+@group(0) @binding(10) var abyss_map: texture_2d<f32>;
 
 // How close to the horizon the camera looks: 0 at RTS pitches, 1 for close cameras.
 fn view_fade() -> f32 {
@@ -150,9 +157,40 @@ fn frame_shade(world: vec3f) -> f32 {
     return 1.0 - textureSampleLevel(shade_map, fog_sampler, uv, 0.0).r;
 }
 
+// The rim of the ledge over a void at a world position, and the share of void there (1
+// on and inside a void, 0 off the voids).
+fn abyss_at(world: vec3f) -> vec2f {
+    let uv = (world.xz - frame.abyss_grid.x + 0.5) * frame.abyss_grid.y;
+    return textureSampleLevel(abyss_map, fog_sampler, uv, 0.0).rg;
+}
+
+// How far a world position has sunk into a void's abyss: 0 above its ledge's rim (and off
+// the voids), 1 once `fade` metres under it.
+fn abyss_depth(world: vec3f) -> f32 {
+    if (frame.abyss.w <= 0.0) {
+        return 0.0;
+    }
+    let at = abyss_at(world);
+    return at.g * smoothstep(0.0, frame.abyss.w, at.r - world.y);
+}
+
+// Whether the ground at a world position lies wholly in a void, where none is drawn: 1
+// there (the abyss's colour takes it), 0 elsewhere.
+fn void_ground(world: vec3f) -> f32 {
+    if (frame.abyss.w <= 0.0) {
+        return 0.0;
+    }
+    return step(0.999, abyss_at(world).g);
+}
+
+// A surface's colour sunk into the abyss.
+fn into_abyss(world: vec3f, color: vec3f) -> vec3f {
+    return mix(color, frame.abyss.rgb, abyss_depth(world));
+}
+
 fn scene_out(color: vec4f, world: vec3f) -> SceneOut {
     var out: SceneOut;
-    out.color = vec4f(apply_fog(world, color.rgb * frame_shade(world)), color.a);
+    out.color = vec4f(apply_fog(world, into_abyss(world, color.rgb * frame_shade(world))), color.a);
     out.depth = encode_depth(view_depth(world));
     return out;
 }

@@ -294,9 +294,10 @@ pub struct MapBlocksArgs {
     pub fill: Option<bool>,
     /// Brush radius: blocks for block ops, cells for cells.
     pub radius: Option<f32>,
-    /// level: the level (0–7; flat ground is 1, one level is 3 m); ramp: its top level.
+    /// level: the level (0–15; flat ground is 1, one level is 3 m); ramp: its top level.
     pub level: Option<u8>,
-    /// paint, cells, fill: ground, wall (forest floor), rock, shallow, deep, ice (or none).
+    /// paint, cells, fill: ground, wall (forest floor), rock, shallow, deep, ice, void (a
+    /// bottomless chasm: nothing walks, builds or is drawn there) or none.
     pub kind: Option<String>,
     /// face: the biome's face style (1 onwards; 0 is the biome's cliff).
     pub style: Option<u8>,

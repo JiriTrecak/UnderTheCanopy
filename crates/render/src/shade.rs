@@ -3,39 +3,132 @@
 //! terrain, scenery, units, water and effects alike, so a map can keep its non-playable
 //! frame below its playable ground (docs/art-direction.md). Without a shade the texture is
 //! one black texel and the frame uniform turns the lookup off.
+//!
+//! Beside it, the abyss of a map's voids ([`crate::terrain::TerrainAbyss`]): per terrain
+//! vertex the rim of the ledge over a void and whether it is one (RG16F), from which
+//! `scene_out` fades every surface under a rim into the abyss colour. Without voids it is
+//! one texel and the uniform turns it off.
 
-/// The shade texture on the GPU.
+use crate::terrain::TerrainAbyss;
+
+/// Where a world's abyss lies and what it fades into, for the frame uniform.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AbyssPlacement {
+    /// World x and z of vertex 0, and vertices per side.
+    pub origin: f32,
+    pub vertices: u32,
+    /// Linear colour, and the metres it fades over.
+    pub color: [f32; 3],
+    pub fade: f32,
+}
+
+/// The shade and abyss textures on the GPU.
 pub struct ShadeGpu {
     pub view: wgpu::TextureView,
     /// World x and z of vertex 0 and vertices per side; `None` without a shade.
     pub placement: Option<(f32, u32)>,
+    pub abyss_view: wgpu::TextureView,
+    /// `None` without voids.
+    pub abyss: Option<AbyssPlacement>,
 }
 
 impl ShadeGpu {
-    /// No shade: one black (unshaded) texel.
+    /// No shade and no abyss: one black (unshaded) texel each.
     pub fn none(device: &wgpu::Device, queue: &wgpu::Queue) -> Self {
-        Self {
-            view: upload(device, queue, 1, &[0]),
-            placement: None,
-        }
+        Self::new(device, queue, 0.0, 1, None, None)
     }
 
-    /// `values` are `vertices²` shade values, row index z, vertex 0 at `origin`.
+    /// `values` are `vertices²` shade values, row index z, vertex 0 at `origin`; `abyss`
+    /// the voids over the same vertices.
     pub fn new(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         origin: f32,
         vertices: u32,
-        values: &[f32],
+        values: Option<&[f32]>,
+        abyss: Option<&TerrainAbyss>,
     ) -> Self {
         let _span = tracing::info_span!("shade_upload").entered();
-        let bytes: Vec<u8> = values
-            .iter()
-            .map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8)
-            .collect();
+        let (view, placement) = match values {
+            Some(values) => {
+                let bytes: Vec<u8> = values
+                    .iter()
+                    .map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8)
+                    .collect();
+                (
+                    upload(
+                        device,
+                        queue,
+                        "frame shade",
+                        wgpu::TextureFormat::R8Unorm,
+                        1,
+                        vertices,
+                        &bytes,
+                    ),
+                    Some((origin, vertices)),
+                )
+            }
+            None => (
+                upload(
+                    device,
+                    queue,
+                    "frame shade",
+                    wgpu::TextureFormat::R8Unorm,
+                    1,
+                    1,
+                    &[0],
+                ),
+                None,
+            ),
+        };
+        let abyss = abyss.filter(|a| a.rim.len() == (vertices as usize).pow(2));
+        let (abyss_view, abyss) = match abyss {
+            Some(a) => {
+                let bytes: Vec<u8> = a
+                    .rim
+                    .iter()
+                    .zip(&a.void)
+                    .flat_map(|(&rim, &void)| {
+                        [crate::water::f16_bits(rim), crate::water::f16_bits(void)]
+                    })
+                    .flat_map(u16::to_le_bytes)
+                    .collect();
+                (
+                    upload(
+                        device,
+                        queue,
+                        "abyss",
+                        wgpu::TextureFormat::Rg16Float,
+                        4,
+                        vertices,
+                        &bytes,
+                    ),
+                    Some(AbyssPlacement {
+                        origin,
+                        vertices,
+                        color: a.color,
+                        fade: a.fade,
+                    }),
+                )
+            }
+            None => (
+                upload(
+                    device,
+                    queue,
+                    "abyss",
+                    wgpu::TextureFormat::Rg16Float,
+                    4,
+                    1,
+                    &[0; 4],
+                ),
+                None,
+            ),
+        };
         Self {
-            view: upload(device, queue, vertices, &bytes),
-            placement: Some((origin, vertices)),
+            view,
+            placement,
+            abyss_view,
+            abyss,
         }
     }
 }
@@ -43,6 +136,9 @@ impl ShadeGpu {
 fn upload(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
+    label: &str,
+    format: wgpu::TextureFormat,
+    texel: u32,
     side: u32,
     bytes: &[u8],
 ) -> wgpu::TextureView {
@@ -52,12 +148,12 @@ fn upload(
         depth_or_array_layers: 1,
     };
     let texture = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("frame shade"),
+        label: Some(label),
         size,
         mip_level_count: 1,
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::R8Unorm,
+        format,
         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
     });
@@ -71,7 +167,7 @@ fn upload(
         bytes,
         wgpu::TexelCopyBufferLayout {
             offset: 0,
-            bytes_per_row: Some(side),
+            bytes_per_row: Some(side * texel),
             rows_per_image: Some(side),
         },
         size,

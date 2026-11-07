@@ -19,8 +19,9 @@ use std::fmt;
 
 /// Lowest editable ground height, in world units.
 pub const HEIGHT_MIN: f64 = -16.0;
-/// Highest editable ground or water height, in world units.
-pub const HEIGHT_MAX: f64 = 24.0;
+/// Highest editable ground or water height, in world units: the top block level (15, at
+/// 45 m) with room for its water and ramps.
+pub const HEIGHT_MAX: f64 = 48.0;
 /// Water height of a dry vertex; below every editable ground sample.
 pub const DRY_WATER_HEIGHT: f64 = HEIGHT_MIN - 1.0;
 

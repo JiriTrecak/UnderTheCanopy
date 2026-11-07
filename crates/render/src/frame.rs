@@ -40,9 +40,14 @@ pub struct FrameUniform {
     pub cutaway: [f32; 4],
     /// rgb: the night's rim on live models; w: their fill ([`Lighting::unit_rim`]).
     pub units: [f32; 4],
+    /// rgb: the abyss colour of the world's voids (linear); w: metres it fades over, 0
+    /// without voids ([`crate::shade`]).
+    pub abyss: [f32; 4],
+    /// x: world x and z of the abyss's vertex 0; y: 1 / its vertices per side.
+    pub abyss_grid: [f32; 4],
 }
 
-const _: () = assert!(std::mem::size_of::<FrameUniform>() == 592);
+const _: () = assert!(std::mem::size_of::<FrameUniform>() == 624);
 
 /// Most point lights the frame buffer holds.
 pub const MAX_POINT_LIGHTS: usize = 64;
@@ -143,6 +148,8 @@ pub struct FrameParams<'a> {
     pub cutaway: bool,
     /// The world's frame shade: origin of vertex 0 and vertices per side; `None` without.
     pub shade: Option<(f32, u32)>,
+    /// The world's voids; `None` without.
+    pub abyss: Option<crate::shade::AbyssPlacement>,
 }
 
 impl FrameUniform {
@@ -199,6 +206,12 @@ impl FrameUniform {
                 None => [if p.cutaway { 1.0 } else { 0.0 }, 0.0, 0.0, 0.0],
             },
             units: v4(l.unit_rim, l.unit_fill),
+            abyss: p
+                .abyss
+                .map_or([0.0; 4], |a| [a.color[0], a.color[1], a.color[2], a.fade]),
+            abyss_grid: p.abyss.map_or([0.0; 4], |a| {
+                [a.origin, 1.0 / a.vertices.max(1) as f32, 0.0, 0.0]
+            }),
         }
     }
 
@@ -273,6 +286,7 @@ pub fn layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
             },
             texture(8, wgpu::TextureSampleType::Float { filterable: false }),
             texture(9, wgpu::TextureSampleType::Float { filterable: true }),
+            texture(10, wgpu::TextureSampleType::Float { filterable: true }),
         ],
     })
 }
