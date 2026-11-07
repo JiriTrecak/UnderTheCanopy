@@ -230,14 +230,16 @@ fn shade_material(f: MaterialFragment) -> vec4f {
     }
     if (has(HAS_NORMAL_MAP)) {
         let normal_map = textureSample(normal_texture, material_sampler, f.uv).xyz * 2.0 - 1.0;
-        // Cotangent frame from screen derivatives (the pack has no tangents).
+        // Cotangent frame from screen derivatives (the pack has no tangents). Window y
+        // runs down, so this frame is (−∂p/∂u, −∂p/∂v); glTF's red runs along +u and its
+        // green up the image, along −v (OpenGL-style): red takes −t, green b.
         let dp2perp = cross(world_dy, n);
         let dp1perp = cross(n, world_dx);
         let t = dp2perp * uv_dx.x + dp1perp * uv_dy.x;
         let b = dp2perp * uv_dx.y + dp1perp * uv_dy.y;
         let inv = inverseSqrt(max(max(dot(t, t), dot(b, b)), 1e-12));
         let scaled = vec3f(normal_map.xy * material.emissive.a, normal_map.z);
-        n = normalize(mat3x3f(t * inv, b * inv, n) * scaled);
+        n = normalize(mat3x3f(-t * inv, b * inv, n) * scaled);
     }
     var occlusion = 1.0;
     if (material.flags.x == VERTEX_OCCLUSION) {

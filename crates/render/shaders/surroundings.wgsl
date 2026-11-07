@@ -140,7 +140,8 @@ fn fs_main(in: VsOut, @builtin(front_facing) front: bool) -> SceneOut {
         let b = dp2perp * uv_dx.y + dp1perp * uv_dy.y;
         let inv = inverseSqrt(max(max(dot(t, t), dot(b, b)), 1e-12));
         let scaled = vec3f(normal_map.xy * part.material.z, normal_map.z);
-        n = normalize(mat3x3f(t * inv, b * inv, n) * scaled);
+        // Red along +u is −t (window y runs down; lib/material.wgsl `shade_material`).
+        n = normalize(mat3x3f(-t * inv, b * inv, n) * scaled);
     }
     var albedo = (texel * part.base_color).rgb;
     if (kind == KIND_LEAF) {
