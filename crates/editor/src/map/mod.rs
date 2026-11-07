@@ -420,7 +420,8 @@ pub fn new_map_at(
 ) -> Result<Vec<crate::document::Command>, String> {
     if !canopy_content::map::valid_size(size) {
         return Err(format!(
-            "a map is a multiple of 32 cells from 128 to 1024, not {size}"
+            "a map is a multiple of 32 cells from 128 to {}, not {size}",
+            canopy_content::map::MAX_MAP_SIZE
         ));
     }
     new_map_of(

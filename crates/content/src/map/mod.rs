@@ -51,10 +51,12 @@ pub const UTCMAP_VERSION: u32 = 3;
 /// Name of a map whose document has no (or a blank) name.
 pub const DEFAULT_MAP_NAME: &str = "Untitled";
 /// The smallest and largest cells per side a map may have.
-pub const MAP_SIZE_RANGE: std::ops::RangeInclusive<u32> = 128..=1024;
+pub const MAP_SIZE_RANGE: std::ops::RangeInclusive<u32> = 128..=MAX_MAP_SIZE;
+/// The largest map: 2048 cells per side (D117).
+pub const MAX_MAP_SIZE: u32 = 2048;
 
 /// Whether a map may have `size` cells per side: a multiple of the renderer's 32-cell
-/// terrain chunks (so of the 4-cell blocks too), 128 to 1024.
+/// terrain chunks (so of the 4-cell blocks too), 128 to [`MAX_MAP_SIZE`].
 pub fn valid_size(size: u32) -> bool {
     size.is_multiple_of(32) && MAP_SIZE_RANGE.contains(&size)
 }

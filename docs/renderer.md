@@ -192,7 +192,7 @@ Decided 2026-10-14 (D24): every recommendation in **bold** is accepted.
 | Q6 | Dew, resin, vivid foliage, speech rigs | **Cut** |
 | Q7 | Terrain layer cap | **4 blended layers per cell plus atlas tiles and cliffs** |
 | Q8 | Rock displacement | **Normal-mapped only in v1**, real displacement later if missed |
-| Q9 | Largest map size and weakest target GPU | Decided: maps up to 1024×1024 (larger ones refused); weakest GPU base M1 (7-core), Apple Silicon only (D24) |
+| Q9 | Largest map size and weakest target GPU | Decided: maps up to 1024×1024 (D24), raised to 2048×2048 (D117); weakest GPU base M1 (7-core), Apple Silicon only (D24) |
 | Q10 | Seasons and tree colour variants | Decided: no seasons, ever. A biome is the whole configuration; a "winter forest" is just another biome (D24) |
 | Q11 | Effect format | **v2 primitives with an automatic converter from v1** |
 | Q12 | Workbench and spell preview renderer | Decided: editors stay in the old repository with TS previews until phase 2; the renderer stays WebGPU-compatible so they can embed it then |

@@ -1811,7 +1811,7 @@ impl Shell {
                         egui::ComboBox::from_label("Size")
                             .selected_text(format!("{size} cells"))
                             .show_ui(ui, |ui| {
-                                for s in [192, 256, 320, 384, 512, 640, 768, 1024] {
+                                for s in [192, 256, 320, 384, 512, 640, 768, 1024, 1536, 2048] {
                                     ui.selectable_value(size, s, format!("{s} cells"));
                                 }
                             });

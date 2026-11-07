@@ -73,7 +73,7 @@ Every document also has **Form** (from its schema) and **JSON** (its text) in th
 
 ## Maps (blocks, D80)
 
-- **`create_map`** takes `{id, name, size, biome, folder}`. A map is a multiple of 32 cells from 128 to 1024.
+- **`create_map`** takes `{id, name, size, biome, folder}`. A map is a multiple of 32 cells from 128 to 2048.
 - **`map_blocks`** edits the blocks over a box (`from` and `to`), along a line (`points` with `radius`), or inside an outline (`points` with `fill`). Coordinates are **world cells `[x, z]`**, and a block is 4 × 4 cells.
   - **Shaping:** `raise`, `lower`, `level` (with `level`), `paint` (`kind`), `face` and `unface` (`style`).
   - **Ramps:** `ramp` and `unramp` go from the top (`from`) to the foot (`to`).

@@ -83,7 +83,7 @@ Updated 2026-10-17. Players' content and user scripts are left out until the gam
 - **Reviews**: decisions marked "review" in [decisions](decisions.md) wait for Jiri, those he will see or feel first: D51 movement steering, D57 wedged bodies stepping free, D44–D46 foundations, tree picking and damage effects, D56's framing of a map's border, the editor's M2 and M4 calls, and D60's replays (the viewer's look, Last match, the keyframes' memory budget).
 - **Partial parity rows** ([parity](parity.md)): menu background shafts and smoke, debug navigation overlays, Uproot's models looking lighter than in the old game.
 - **Art issues** the cooker reports ([art issues](art-issues.md)): foliage without wind nodes, trees without declared animation states, the team colour mask convention.
-- **Maps**: more authored maps; maps larger than 1024 cells are accepted by the format but not by the renderer (D24).
+- **Maps**: more authored maps; maps reach 2048 cells per side (D117).
 - **Load time**: each computer player builds its own navigation meshes when a match loads (about 0.25 s each; 2 s for eight on Twilight Ruins). Players with the same knowledge could share them.
 
 **Later**

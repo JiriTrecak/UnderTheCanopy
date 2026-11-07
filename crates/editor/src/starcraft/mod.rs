@@ -361,8 +361,9 @@ pub fn convert(
     let size = ((w.max(h) * SCALE) as u32).div_ceil(32) * 32;
     if !canopy_content::map::valid_size(size) {
         return Err(format!(
-            "{} is too large: {size} cells across (at most 1024)",
-            source.name
+            "{} is too large: {size} cells across (at most {})",
+            source.name,
+            canopy_content::map::MAX_MAP_SIZE
         ));
     }
     let block = f64::from(BLOCK);

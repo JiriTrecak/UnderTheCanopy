@@ -227,7 +227,8 @@ pub(super) fn document(map: &UtcMap, file: &str, errors: &mut Vec<Error>) {
         super::valid_size(map.size),
         "size",
         format!(
-            "must be a multiple of 32 from 128 to 1024, got {}",
+            "must be a multiple of 32 from 128 to {}, got {}",
+            super::MAX_MAP_SIZE,
             map.size
         ),
     );

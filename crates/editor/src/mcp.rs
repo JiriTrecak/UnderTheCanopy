@@ -246,7 +246,7 @@ pub struct MapCreateArgs {
     pub id: String,
     /// Its name in the game's map list.
     pub name: Option<String>,
-    /// Cells per side: a multiple of 32 from 128 to 1024. 512 by default.
+    /// Cells per side: a multiple of 32 from 128 to 2048. 512 by default.
     pub size: Option<u32>,
     /// One of the biomes: frozen-dream (the default) or underleaf.
     pub biome: Option<String>,

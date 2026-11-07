@@ -241,8 +241,18 @@ fn map_settings(
             });
             *value -= *value % BLOCK;
         };
-    number(ui, "Playable width", &mut size[0], 64..=960);
-    number(ui, "Playable height", &mut size[1], 64..=960);
+    number(
+        ui,
+        "Playable width",
+        &mut size[0],
+        64..=canopy_content::map::MAX_MAP_SIZE - 64,
+    );
+    number(
+        ui,
+        "Playable height",
+        &mut size[1],
+        64..=canopy_content::map::MAX_MAP_SIZE - 64,
+    );
     number(ui, "Border", &mut size[2], 0..=128);
     let total = total_size(size);
     // An untouched map says what it is (its border may be wider on some sides).
@@ -250,7 +260,10 @@ fn map_settings(
         RichText::new(match total {
             _ if size == now => format!("{0} × {0} cells in all", map.size),
             Some(total) => format!("{total} × {total} cells in all (now {})", map.size),
-            None => "Too large: a map is at most 1024 cells across".into(),
+            None => format!(
+                "Too large: a map is at most {} cells across",
+                canopy_content::map::MAX_MAP_SIZE
+            ),
         })
         .size(11.0)
         .color(MUTED),
@@ -260,7 +273,10 @@ fn map_settings(
         ui.horizontal(|ui| {
             if ui
                 .add_enabled(total.is_some(), egui::Button::new("Apply"))
-                .on_disabled_hover_text("Too large: a map is at most 1024 cells across")
+                .on_disabled_hover_text(format!(
+                    "Too large: a map is at most {} cells across",
+                    canopy_content::map::MAX_MAP_SIZE
+                ))
                 .clicked()
                 && let Some(edit) = resize(session, docs, size)
             {

@@ -40,7 +40,7 @@ pub struct State {
 }
 
 /// The sizes a sketch can take: the map sizes.
-const SIZES: [u32; 6] = [128, 256, 384, 512, 768, 1024];
+const SIZES: [u32; 8] = [128, 256, 384, 512, 768, 1024, 1536, 2048];
 
 pub fn brush_label(brush: Brush) -> &'static str {
     match brush {

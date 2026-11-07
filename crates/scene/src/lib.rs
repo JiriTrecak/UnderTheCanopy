@@ -293,8 +293,11 @@ pub fn build(
     look: &Look,
 ) -> Result<MapScene> {
     let _span = tracing::info_span!("scene_build").entered();
-    if map.size > 1024 {
-        bail!("maps larger than 1024 cells are not supported (D24)");
+    if map.size > canopy_content::map::MAX_MAP_SIZE {
+        bail!(
+            "maps larger than {} cells are not supported (D117)",
+            canopy_content::map::MAX_MAP_SIZE
+        );
     }
     let content: &Content = &world.catalog().content;
     // A map shaped in blocks is dressed from them (D80).
