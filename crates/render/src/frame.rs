@@ -47,9 +47,14 @@ pub struct FrameUniform {
     pub distance_fog_color: [f32; 4],
     pub height_fog: [f32; 4],
     pub height_fog_color: [f32; 4],
+    /// rgb: the abyss colour of the world's voids (linear); w: metres it fades over, 0
+    /// without voids ([`crate::shade`]).
+    pub abyss: [f32; 4],
+    /// x: world x and z of the abyss's vertex 0; y: 1 / its vertices per side.
+    pub abyss_grid: [f32; 4],
 }
 
-const _: () = assert!(std::mem::size_of::<FrameUniform>() == 656);
+const _: () = assert!(std::mem::size_of::<FrameUniform>() == 688);
 
 /// Most point lights the frame buffer holds: the scenery's in view
 /// ([`crate::scenery_lights`]), then the marks' and the effects'.
@@ -161,6 +166,8 @@ pub struct FrameParams<'a> {
     pub shade: Option<(f32, u32)>,
     /// The world fog (none in the minimap and the portrait).
     pub world_fog: crate::world_fog::WorldFog,
+    /// The world's voids; `None` without.
+    pub abyss: Option<crate::shade::AbyssPlacement>,
 }
 
 impl FrameUniform {
@@ -223,6 +230,12 @@ impl FrameUniform {
             distance_fog_color: v4(p.world_fog.distance_color, 0.0),
             height_fog: p.world_fog.height,
             height_fog_color: v4(p.world_fog.height_color, 0.0),
+            abyss: p
+                .abyss
+                .map_or([0.0; 4], |a| [a.color[0], a.color[1], a.color[2], a.fade]),
+            abyss_grid: p.abyss.map_or([0.0; 4], |a| {
+                [a.origin, 1.0 / a.vertices.max(1) as f32, 0.0, 0.0]
+            }),
         }
     }
 
@@ -297,6 +310,7 @@ pub fn layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
             },
             texture(8, wgpu::TextureSampleType::Float { filterable: false }),
             texture(9, wgpu::TextureSampleType::Float { filterable: true }),
+            texture(10, wgpu::TextureSampleType::Float { filterable: true }),
         ],
     })
 }

@@ -228,9 +228,10 @@ impl Shell {
                 "shallow" => BlockKind::Shallow,
                 "deep" => BlockKind::Deep,
                 "ice" => BlockKind::Ice,
+                "void" => BlockKind::Void,
                 other => {
                     return Err(format!(
-                        "No kind {other}: ground, wall, rock, shallow, deep, ice or none"
+                        "No kind {other}: ground, wall, rock, shallow, deep, ice, void or none"
                     ));
                 }
             };

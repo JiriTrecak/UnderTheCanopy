@@ -1175,6 +1175,7 @@ mod tests {
             surroundings: None,
             shade: None,
             overlay: None,
+            abyss: None,
         };
         let desc = ForestDesc {
             map_size: 32,

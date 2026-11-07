@@ -98,7 +98,8 @@ fn paint(
         for i in i0..=i1 {
             let here = sample(i, j);
             let mut color = mesh::color(here);
-            // An edge where the ground falls to a neighbour (not along a ramp's slope).
+            // An edge where the ground falls to a neighbour (not along a ramp's slope); a
+            // void lies under every level.
             let falls = here.kind != BlockKind::Ramp
                 && [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|(di, dj)| {
                     let (ni, nj) = (i as i32 + di, j as i32 + dj);
@@ -106,7 +107,7 @@ fn paint(
                         return false;
                     }
                     let there = sample(ni as usize, nj as usize);
-                    there.kind != BlockKind::Ramp && there.level < here.level
+                    there.kind != BlockKind::Ramp && there.depth() < here.depth()
                 });
             let shade = match (falls, inside(i, j)) {
                 (true, true) => 0.35,
@@ -442,15 +443,7 @@ mod tests {
             seed ^= seed << 5;
             seed % n
         };
-        let kinds = [
-            BlockKind::Ground,
-            BlockKind::Ramp,
-            BlockKind::Wall,
-            BlockKind::Rock,
-            BlockKind::Shallow,
-            BlockKind::Deep,
-            BlockKind::Ice,
-        ];
+        let kinds = BlockKind::ALL;
         // A map drawn one pixel a cell, and one drawn at half that.
         for size in [256, 1024] {
             let area = Playable {
@@ -469,8 +462,8 @@ mod tests {
                 for dz in 0..1 + next(3) as i32 {
                     for dx in 0..1 + next(3) as i32 {
                         let block = Block {
-                            level: next(8) as u8,
-                            kind: kinds[next(7) as usize],
+                            level: next(16) as u8,
+                            kind: kinds[next(8) as usize],
                             cut: Cut::from_u8(next(5) as u8),
                             ramp: next(9) as u8,
                             style: 0,
@@ -480,7 +473,7 @@ mod tests {
                 }
                 let cells = blocks.cells();
                 let (cx, cz) = (next(cells) as i32, next(cells) as i32);
-                blocks.paint_cell(cx, cz, Some(kinds[next(7) as usize]));
+                blocks.paint_cell(cx, cz, Some(kinds[next(8) as usize]));
                 if let Some(rect) = changed_pixels(size, n, &blocks, &before) {
                     paint(size, area, &blocks, &mut image, rect);
                 }

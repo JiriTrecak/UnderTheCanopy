@@ -411,7 +411,8 @@ fn fs_main(in: VsOut) -> SceneOut {
     surface.specular = 1.0 - g.painted;
     surface.model = LIGHT_GROUND;
     let view = normalize(frame.eye.xyz - world);
-    let color = surface_light(surface, view, frag.xy);
+    // A void draws no ground: only its abyss.
+    let color = mix(surface_light(surface, view, frag.xy), frame.abyss.rgb, void_ground(world));
     return scene_out(vec4f(color, 1.0), world);
 }
 

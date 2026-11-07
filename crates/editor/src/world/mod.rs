@@ -858,7 +858,7 @@ fn round(blocks: &mut Blocks, columns: &[(i32, i32)], reverse: bool) {
             continue;
         }
         let lower = |n: Block| {
-            n.level < b.level || (n.level == b.level && n.kind.closed() && !b.kind.closed())
+            n.depth() < b.depth() || (n.level == b.level && n.kind.closed() && !b.kind.closed())
         };
         let corners: Vec<Cut> = [
             ((-1, -1), Cut::NorthWest),
@@ -2190,6 +2190,7 @@ pub fn show(
             egui::Key::Num5,
             egui::Key::Num6,
             egui::Key::Num7,
+            egui::Key::Num8,
         ]
         .iter()
         .enumerate()

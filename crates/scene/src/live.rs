@@ -74,6 +74,9 @@ pub const FALLEN_TICKS: u32 = 240;
 pub const SINK_TICKS: u32 = 48;
 /// A flyer's corpse falls `15 t²` metres after `t` seconds (old corpse fall).
 pub const CORPSE_FALL: f32 = 15.0;
+/// How far under a void's rim what falls in comes to rest: under any abyss's floor
+/// (`AbyssLook::depth`, 64 m at most), out of sight.
+pub const VOID_FALL: f32 = 72.0;
 /// Moving further than this in one tick is a jump, not a walk: no interpolation.
 pub const TELEPORT_DISTANCE: f32 = 3.0;
 /// The socket carried goods hang from (old `socket_back` convention).
@@ -703,6 +706,9 @@ pub struct Presenter {
     corpses: BTreeMap<EntityId, Corpse>,
     /// Bodies falling (D114).
     ragdolls: crate::ragdoll::Ragdolls,
+    /// The map's voids over the simulation's ground, when it has any: flyers keep to their
+    /// rims and what falls in sinks out of sight.
+    abyss: Option<canopy_content::map::blocks::Abyss>,
     origins: BTreeMap<(Part, u32), (u32, Vec3)>,
     /// Weapon flights whose launch effect played (with their launch tick).
     fired: BTreeMap<(Part, u32), u32>,
@@ -911,7 +917,11 @@ impl Presenter {
                 }
             }
         }
+        let abyss = canopy_content::map::blocks::Blocks::of(&map.authoring.terrain)
+            .and_then(Result::ok)
+            .and_then(|b| b.abyss(world.terrain().field().ground()));
         let mut presenter = Self {
+            abyss,
             content,
             terrain: world.terrain().clone(),
             pack,
@@ -1147,6 +1157,19 @@ impl Presenter {
         self.terrain
             .floor(x, y, surface)
             .unwrap_or_else(|| self.terrain.field().sample(x, y)) as f32
+    }
+
+    /// At `at`, over ground at `floor`: the height a flyer keeps to (over a void, its
+    /// ledges' rim) and where something falling there comes to rest (deep in a void).
+    fn over_void(&self, at: Vec3, floor: f32) -> (f32, f32) {
+        let Some(abyss) = &self.abyss else {
+            return (floor, floor);
+        };
+        let origin = self.terrain.field().origin() as f32;
+        let (rim, share) = abyss.at(at.x - origin, at.z - origin);
+        let keep = floor + (rim.max(floor) - floor) * share;
+        let rest = if share > 0.5 { rim - VOID_FALL } else { floor };
+        (keep, rest)
     }
 
     /// The render asset an entity shows now: its form, its placement's appearance, its
@@ -1449,9 +1472,12 @@ impl Presenter {
                         fighting.push([position.x, position.z]);
                     }
                     let flight = magic.and_then(|m| m.flight).map(|cm| cm as f32 / 100.0);
-                    let floor = position.y;
+                    let mut floor = position.y;
                     if let Some(f) = flight {
-                        position.y += f;
+                        // Over a void a flyer keeps to its ledges' rim, and falls in.
+                        let (keep, rest) = self.over_void(position, floor);
+                        position.y = keep + f;
+                        floor = rest;
                     }
                     let garrison = combat.and_then(|c| c.garrison);
                     if let Some(host) = garrison.and_then(by_id) {
@@ -2086,9 +2112,18 @@ impl Presenter {
                 if let (Some(ragdoll), Some(a)) = (&model_info.ragdoll, &c.animation) {
                     if !self.ragdolls.has_ground() {
                         let field = self.terrain.field();
+                        // Inside a void the ground lies far under its rim: bodies fall in.
+                        let mut ground = field.ground().to_vec();
+                        if let Some(abyss) = &self.abyss {
+                            for (i, h) in ground.iter_mut().enumerate() {
+                                if abyss.state[i] == canopy_content::map::blocks::Abyss::INSIDE {
+                                    *h = abyss.rim[i] - VOID_FALL;
+                                }
+                            }
+                        }
                         self.ragdolls.set_ground(
                             field.vertices() as usize,
-                            field.ground(),
+                            &ground,
                             field.origin() as f32,
                         );
                     }

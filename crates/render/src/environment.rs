@@ -287,6 +287,39 @@ pub struct BlockLook {
     /// Scenery scattered by zone.
     #[serde(default)]
     pub scatter: Vec<Scatter>,
+    /// What a void block falls into (the [`AbyssLook`] default when absent).
+    #[serde(default)]
+    pub abyss: AbyssLook,
+}
+
+/// What a map's voids fall into (a void block draws no ground): the faces of its ledges
+/// drop `depth` metres to a floor, and every surface under a ledge's rim (faces, the
+/// floor, bodies falling in) fades into `color` over the first `fade` metres down.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AbyssLook {
+    /// What the bottom of the void is: the colour everything fades into.
+    pub color: Hex,
+    /// Metres under the rim over which surfaces fade into the colour (0.5–32).
+    pub fade: f32,
+    /// Metres from the rim down to the void's floor; at least `fade` (up to 64).
+    pub depth: f32,
+    /// Horizontal run of a ledge's face per metre of drop into the void (0: sheer); the
+    /// biome's cliffs take their own `slope` elsewhere.
+    pub slope: f32,
+}
+
+impl Default for AbyssLook {
+    fn default() -> Self {
+        // Night-black with a breath of blue, faces fading over 16 m to a floor 28 m down
+        // (D118: the deepest of the options reviewed, chosen over pure black).
+        Self {
+            color: Hex([4, 5, 10]),
+            fade: 16.0,
+            depth: 28.0,
+            slope: 0.25,
+        }
+    }
 }
 
 /// The ground painted on one level.
@@ -1116,6 +1149,12 @@ impl BiomeConfig {
                 256.0,
             )?;
             range("surroundings.forest.leafLength", f.leaf_length, 0.5, 128.0)?;
+        }
+        if let Some(blocks) = &self.blocks {
+            let a = &blocks.abyss;
+            range("blocks.abyss.fade", a.fade, 0.5, 32.0)?;
+            range("blocks.abyss.depth", a.depth, a.fade, 64.0)?;
+            range("blocks.abyss.slope", a.slope, 0.0, 2.0)?;
         }
         let b = &self.bloom;
         range("bloom.strength", b.strength, 0.0, 2.0)?;

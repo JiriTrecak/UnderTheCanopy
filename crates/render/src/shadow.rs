@@ -14,6 +14,9 @@ use glam::{Mat4, Vec3, Vec4, Vec4Swizzles};
 pub const CASTER_REACH: f32 = 120.0;
 /// Depth kept past the slice away from the sun.
 pub const RECEIVER_REACH: f32 = 24.0;
+/// The most the slice reaches below or above the focus to take in the lit ground in view
+/// (a sixteen-level cliff is 45 m).
+pub const MAX_SLICE_REACH: f32 = 48.0;
 /// Half extent of the fallback square when the view sees the horizon.
 pub const FALLBACK_EXTENT: f32 = 110.0;
 

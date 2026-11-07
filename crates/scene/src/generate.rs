@@ -266,9 +266,9 @@ impl Cells {
         let open = !kind.closed() && !kind.water();
         let plain = matches!(kind, BlockKind::Ground);
         match zone {
-            Zone::Frame => kind.closed() && self.to_open[i] > 4.0,
-            Zone::FrameEdge => kind.closed() && self.to_open[i] <= 4.0,
-            Zone::Rim => kind.closed() && self.to_open[i] <= 1.5,
+            Zone::Frame => kind.frame() && self.to_open[i] > 4.0,
+            Zone::FrameEdge => kind.frame() && self.to_open[i] <= 4.0,
+            Zone::Rim => kind.frame() && self.to_open[i] <= 1.5,
             Zone::GroundEdge => plain && self.to_closed[i] <= 3.0,
             Zone::Ground => {
                 plain && self.to_closed[i] > 3.0 && self.to_top[i] > 3.0 && self.to_foot[i] > 3.0
@@ -344,6 +344,7 @@ pub fn generate(map: &UtcMap, biome: &BiomeConfig) -> Option<Generated> {
     let mut out = map.clone();
     ground(&mut out, &cells, recipe, biome, seed);
     currents(&mut out, &cells);
+    abyss(&mut out.authoring.terrain, &blocks, recipe);
     let heights = Heights {
         bytes: &out.authoring.terrain.heights.0,
         side: vertices,
@@ -360,6 +361,41 @@ pub fn generate(map: &UtcMap, biome: &BiomeConfig) -> Option<Generated> {
         objects,
         dressing: DressingDesc { cliffs, decals },
     })
+}
+
+/// The voids fall away (the look only: the simulation keeps the void's low ground): every
+/// vertex inside one sinks to the abyss's floor under the rim of its nearest ledge, so the
+/// ledges' faces drop into it ([`cliffs`]) and `scene_out` fades all of it into the
+/// abyss's colour.
+fn abyss(terrain: &mut canopy_content::map::TerrainData, blocks: &Blocks, recipe: &BlockLook) {
+    let heights: Vec<f32> = terrain
+        .heights
+        .0
+        .chunks_exact(4)
+        .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+        .collect();
+    let Some(abyss) = blocks.abyss(&heights) else {
+        return;
+    };
+    let mut bytes = std::mem::take(&mut terrain.heights.0);
+    let mut water = std::mem::take(&mut terrain.water_heights.0);
+    for (i, &state) in abyss.state.iter().enumerate() {
+        if state == canopy_content::map::blocks::Abyss::INSIDE {
+            let h = abyss.rim[i] - recipe.abyss.depth;
+            bytes[i * 4..i * 4 + 4].copy_from_slice(&h.to_le_bytes());
+            // Dry: the water's surface stays under the sunken floor.
+            let w = f32::from_le_bytes([
+                water[i * 4],
+                water[i * 4 + 1],
+                water[i * 4 + 2],
+                water[i * 4 + 3],
+            ])
+            .min(h - 1.0);
+            water[i * 4..i * 4 + 4].copy_from_slice(&w.to_le_bytes());
+        }
+    }
+    terrain.heights = Grid(bytes);
+    terrain.water_heights = Grid(water);
 }
 
 /// Rivers flow (the look only): each body of open water long and narrow enough to be a
@@ -549,7 +585,8 @@ fn classify(blocks: &Blocks, heights: &Heights, span: usize) -> Cells {
             }
         }
     }
-    let closed = |i: usize| kind[i].closed();
+    // The frame, closed ground that is still ground: a void is no frame to dress.
+    let closed = |i: usize| kind[i].frame();
     let (_, face) = distance_labeled(span, |i| face[i]);
     Cells {
         face,
@@ -617,7 +654,7 @@ fn ground(map: &mut UtcMap, cells: &Cells, recipe: &BlockLook, biome: &BiomeConf
     // Signed distance into closed ground (positive inside), per cell.
     let into: Vec<f32> = (0..span * span)
         .map(|i| {
-            if cells.kind[i].closed() {
+            if cells.kind[i].frame() {
                 cells.to_open[i]
             } else {
                 -cells.to_closed[i]
@@ -1544,6 +1581,7 @@ const RAMP_STEP: f32 = LEVEL_HEIGHT * 0.14;
 
 /// One steep crossing of a level's middle height: a segment of contour, its two ends'
 /// tops and bottoms and the way down.
+#[derive(Clone)]
 struct Segment {
     a: Vec2,
     b: Vec2,
@@ -1745,11 +1783,23 @@ fn contours(heights: &Heights, water: &Heights, cells: &Cells, side: usize) -> V
     out
 }
 
+/// The drop over which a face spreads at its look's `slope`: three levels. A taller
+/// face falls almost sheer below that ([`TALL_SLOPE`]), so a sixteen-level cliff stays a
+/// wall and never heaps its talus over the ground below.
+const TALUS_DROP: f32 = LEVEL_HEIGHT * 3.0;
+/// Horizontal run per metre of a tall face's drop past [`TALUS_DROP`].
+const TALL_SLOPE: f32 = 0.12;
+
+/// How far a face of `drop` metres runs out from its contour at its foot.
+fn talus(look: &CliffLook, drop: f32) -> f32 {
+    look.slope * drop.min(TALUS_DROP) + TALL_SLOPE * (drop - TALUS_DROP).max(0.0)
+}
+
 /// Where a face's surface lies `f` of the way down it (0: under its lip, 1: its foot):
 /// its height and how far out from its contour, before stones and wander.
 fn profile(look: &CliffLook, top: f32, bottom: f32, f: f32, reach: f32) -> (f32, f32) {
     let drop = (top - bottom).max(0.5);
-    let run = look.slope * drop * reach;
+    let run = talus(look, drop) * reach;
     let curve = f.clamp(0.0, 1.0).powf(1.3);
     let hang = look.overhang * (1.0 - f.clamp(0.0, 1.0)).powi(2);
     (
@@ -1793,7 +1843,7 @@ fn roots(
     let along = (s.b - s.a) / length.max(1e-4);
     let (top, bottom) = (s.top[0], s.bottom[0]);
     let drop = (top - bottom).max(0.5);
-    let run = look.slope * drop;
+    let run = talus(look, drop);
     let face = drop.hypot(run).max(0.5);
     for _ in 0..n {
         let mut u = rng.next() * length;
@@ -1835,7 +1885,7 @@ fn face_strip(mesh: &mut MeshBuilder, heights: &Heights, s: &Segment, look: &Cli
     let length = (s.b - s.a).length();
     let cols = ((length / 0.33).ceil() as usize).max(1) + 1;
     let drop = (s.top[0] - s.bottom[0]).max(0.5);
-    let run = look.slope * drop;
+    let run = talus(look, drop);
     // Rows as close down the face as columns along it, however long its run.
     let rows = ((drop.hypot(run) / 0.33).ceil() as usize).max(2) + 3;
     let grain = Vec3::from_array(look.grain);
@@ -2155,17 +2205,51 @@ fn cliffs(
         })
         .collect();
     runs(&mut segments, &faces);
+    // Faces falling into a void keep the abyss's own steepness.
+    let into_void = |s: &Segment| {
+        [s.a, (s.a + s.b) * 0.5, s.b].iter().any(|&p| {
+            [0.6, 1.5].iter().any(|&d| {
+                let below = p + s.down * d;
+                cells
+                    .at(below.x, below.y)
+                    .is_some_and(|i| cells.kind[i] == BlockKind::Void)
+            })
+        })
+    };
+    let steep: Vec<CliffLook> = looks
+        .iter()
+        .map(|l| CliffLook {
+            slope: recipe.abyss.slope,
+            ..(*l).clone()
+        })
+        .collect();
     for (s, &k) in segments.iter().zip(&faces) {
         let length = (s.b - s.a).length();
         if length < 0.05 {
             continue;
         }
-        let look = looks[k];
+        let void = into_void(s);
+        let look = if void { &steep[k] } else { looks[k] };
+        // Into a void the face ends a little past where the abyss has swallowed it.
+        let shallow;
+        let s = if void {
+            let reach = recipe.abyss.fade + 1.0;
+            shallow = Segment {
+                bottom: [
+                    s.bottom[0].max(s.top[0] - reach),
+                    s.bottom[1].max(s.top[1] - reach),
+                ],
+                ..s.clone()
+            };
+            &shallow
+        } else {
+            s
+        };
         face_strip(&mut meshes[k], heights, s, look, seed ^ k as u64);
         // A crust of pale frost along the top, behind the lip.
         if let Some(crown) = &look.crown {
             let drop = (s.top[0] - s.bottom[0]).max(0.5);
-            let back = 0.5 + (look.slope * drop * 0.35).min(1.2);
+            let back = 0.5 + (talus(look, drop) * 0.35).min(1.2);
             let top = s.top[0];
             rim_strip(
                 &mut meshes[0],
@@ -2187,14 +2271,15 @@ fn cliffs(
         if let Some(rule) = &look.roots {
             roots(&mut barks[k], s, look, rule, &mut rng, seed ^ k as u64);
         }
-        // Rubble at the foot.
+        // Rubble at the foot (none down in a void, where nothing is seen).
         let drop = (s.top[0] - s.bottom[0]).max(0.5);
-        let n = (length * look.rubble).floor() as usize
-            + usize::from(rng.next() < (length * look.rubble).fract());
+        let rubble = if void { 0.0 } else { look.rubble };
+        let n = (length * rubble).floor() as usize
+            + usize::from(rng.next() < (length * rubble).fract());
         for _ in 0..n {
             let at = s.a
                 + (s.b - s.a) * rng.next()
-                + s.down * (0.5 + look.slope * drop * 0.7 + rng.range(0.0, 1.6));
+                + s.down * (0.5 + talus(look, drop) * 0.7 + rng.range(0.0, 1.6));
             let size = rng.range(0.45, 1.6) * (0.5 + 0.35 * look.stone);
             let y = heights.at(at.x, at.y);
             meshes[k].rock(
@@ -2377,6 +2462,76 @@ mod tests {
         assert_eq!(
             inside("withered", f32::MAX),
             inside("withered", radius + fade)
+        );
+    }
+
+    /// A void in a plateau: its floor sinks to the abyss's depth under the rim, and the
+    /// ledge's faces end a little past where the abyss swallows them, without rubble.
+    #[test]
+    fn a_void_sinks_under_its_ledges_and_their_faces_end_in_the_abyss() {
+        use canopy_content::map::blocks::{Block, LEVEL_HEIGHT};
+        let recipe: BlockLook = serde_json::from_value(serde_json::json!({
+            "cliff": {"albedo": "a", "tile": 4, "roughness": 0.8, "stone": 1.2,
+                      "relief": 0.3, "rubble": 0.6, "topRubble": 0}
+        }))
+        .unwrap();
+        let mut blocks = Blocks::flat(128);
+        // Low ground (level 1), so the sunken floor lies under the dry water's height too.
+        for b in &mut blocks.columns {
+            *b = Block::ground(1);
+        }
+        for z in 14..24 {
+            for x in 14..24 {
+                blocks.set(
+                    x,
+                    z,
+                    Block {
+                        kind: BlockKind::Void,
+                        ..Block::default()
+                    },
+                );
+            }
+        }
+        let mut terrain = blocks.terrain(128);
+        let side = terrain.vertices() as usize;
+        let cells = classify(
+            &blocks,
+            &Heights {
+                bytes: &terrain.heights.0,
+                side,
+            },
+            terrain.span() as usize,
+        );
+        abyss(&mut terrain, &blocks, &recipe);
+        let heights = Heights {
+            bytes: &terrain.heights.0,
+            side,
+        };
+        let rim = LEVEL_HEIGHT;
+        let a = recipe.abyss;
+        assert_eq!(heights.vertex(18 * 4 + 2, 18 * 4 + 2), rim - a.depth);
+        assert_eq!(
+            heights.vertex(13 * 4 + 2, 18 * 4 + 2),
+            rim,
+            "the ledge keeps its top"
+        );
+        let water = Heights {
+            bytes: &terrain.water_heights.0,
+            side,
+        };
+        assert!(
+            water.vertex(18 * 4 + 2, 18 * 4 + 2) < rim - a.depth,
+            "no water in a void"
+        );
+        let meshes = cliffs(&heights, &water, &cells, &recipe, 1);
+        let lowest = meshes[0]
+            .vertices
+            .iter()
+            .map(|v| v.position[1])
+            .fold(f32::MAX, f32::min);
+        assert!(
+            lowest > rim - a.fade - 1.6 && lowest < rim - a.fade,
+            "the faces end at {lowest}"
         );
     }
 

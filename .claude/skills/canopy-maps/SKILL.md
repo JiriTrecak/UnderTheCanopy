@@ -48,6 +48,8 @@ map.json has no `terrain` section (D82): a map is made of blocks, and its ground
 
 A map is made of **blocks** (D80, `crates/content/src/map/blocks.rs`): `blocks.grid` is what it is authored as, and the block editor (or MCP `map_blocks`) writes it together with the grids it makes (`Blocks::apply`), which the simulation reads and which are stored so a map plays the same forever. Never write heights without their blocks.
 
+**Levels and voids.** A column stands at one of **16 levels** (0–15), 3 m each (`LEVEL_HEIGHT`, `MAX_LEVEL` in `blocks.rs`), so a cliff can drop up to 45 m as Warcraft III's do; flat ground is level 1, level 0 lies under it for water and hollows. Ground heights range from -16 to 48 m. A **void** column (kind 7) is a bottomless chasm: closed (never walked or built on), its ground for the simulation a level under the lowest ground (`VOID_HEIGHT`, -3 m, whatever its column's level), so sight passes over it as over low ground and a void never lifts the ledges round it. Nothing is drawn there: the generator sinks it under its ledges' rims and their faces fall into the biome's abyss (`blocks.abyss` in the biome: `color`, `fade` metres, `depth` to the floor, face `slope`; `#04050a`, 16, 28 and 0.25 by default; the Depth Bench shows them), into which everything under a rim fades, bodies falling in included. Flyers keep to the rim's height over it, and the camera never sinks into it.
+
 The terrain covers the playable square plus a 16-cell halo on every side:
 - `span = size + 32` cells;
 - `vertices = span + 1` per side;
@@ -55,12 +57,12 @@ The terrain covers the playable square plus a 16-cell halo on every side:
 
 | File | Samples | Values |
 |---|---|---|
-| `blocks.grid` | 4 bytes per 4 × 4-cell column | level, kind, cut and ramp direction, face style (`blocks.rs`) |
+| `blocks.grid` | 4 bytes per 4 × 4-cell column | level (0–15), kind (0 ground, 1 ramp, 2 forest floor, 3 rock, 4 shallow, 5 deep, 6 ice, 7 void), cut and ramp direction, face style (`blocks.rs`) |
 | `block-paint.grid` (optional) | u8 per cell | 0 keeps the column's kind, else kind + 1 |
 | `heights.grid` | f32 per vertex | made from the blocks |
 | `water-heights.grid` | f32 per vertex | made from the blocks; -17 means dry |
 | `water-flow.grid` | 4 bytes per cell | x, z (128 still), foam, profile (0 = the biome's water) |
-| `blocked.grid` (optional) | u8 per cell | made from the blocks: nonzero is closed (forest floor, rock), never walked or built on |
+| `blocked.grid` (optional) | u8 per cell | made from the blocks: nonzero is closed (forest floor, rock, void), never walked or built on |
 
 A `.grid` file is:
 - a 16-byte header: `UTCG`, format 1, sample type, codec, filter, width, height;

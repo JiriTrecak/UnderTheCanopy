@@ -135,6 +135,48 @@ pub struct TerrainDesc {
     pub shade: Option<Vec<f32>>,
     /// The map's painted ground: a pack image over a world rectangle.
     pub overlay: Option<TerrainOverlay>,
+    /// The map's voids, when it has any.
+    pub abyss: Option<TerrainAbyss>,
+}
+
+/// A map's voids (bottomless chasms of blocks): every forward surface under a ledge's rim
+/// over a void fades into the abyss colour with depth (`scene_out`, `frame.wgsl`), and the
+/// camera keeps to the rim over it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TerrainAbyss {
+    /// Per vertex, `(span + 1)²`: the height of the ledge it falls from (its own ground
+    /// off the voids).
+    pub rim: Vec<f32>,
+    /// Per vertex: 1 on and inside a void, 0 elsewhere.
+    pub void: Vec<f32>,
+    /// Linear colour everything fades into.
+    pub color: [f32; 3],
+    /// Metres under the rim over which it fades.
+    pub fade: f32,
+}
+
+impl TerrainAbyss {
+    /// The rim and the share of void at vertex coordinates (`fx`, `fz`) of a grid
+    /// `vertices` per side.
+    fn at(&self, vertices: usize, fx: f32, fz: f32) -> (f32, f32) {
+        let last = (vertices - 1) as f32;
+        let (fx, fz) = (fx.clamp(0.0, last), fz.clamp(0.0, last));
+        let (x0, z0) = (fx.floor() as usize, fz.floor() as usize);
+        let (x1, z1) = ((x0 + 1).min(vertices - 1), (z0 + 1).min(vertices - 1));
+        let (tx, tz) = (fx - x0 as f32, fz - z0 as f32);
+        let mut out = (0.0, 0.0);
+        for (x, z, w) in [
+            (x0, z0, (1.0 - tx) * (1.0 - tz)),
+            (x1, z0, tx * (1.0 - tz)),
+            (x0, z1, (1.0 - tx) * tz),
+            (x1, z1, tx * tz),
+        ] {
+            let i = z * vertices + x;
+            out.0 += self.rim[i] * w;
+            out.1 += self.void[i] * w;
+        }
+        out
+    }
 }
 
 /// A map's painted ground (`terrain.overlay` in map.json): an image laid over the ground
@@ -185,6 +227,14 @@ impl TerrainDesc {
         if self.heights.len() != n || self.water.len() != n {
             return Err("height grids have the wrong size".into());
         }
+        if let Some(abyss) = &self.abyss
+            && (abyss.rim.len() != n
+                || abyss.void.len() != n
+                || abyss.fade.is_nan()
+                || abyss.fade <= 0.0)
+        {
+            return Err("the abyss has the wrong size or no fade".into());
+        }
         if self.layers.is_empty() || !matches!(self.layers[0].kind, LayerKind::Base { .. }) {
             return Err("the first layer must be the base".into());
         }
@@ -205,8 +255,17 @@ impl TerrainDesc {
 }
 
 impl crate::camera::Ground for TerrainDesc {
+    /// The ground, or over a void the rim of its ledge: the camera never sinks into one.
     fn height(&self, x: f32, z: f32) -> f32 {
-        self.sample(x, z)
+        let ground = self.sample(x, z);
+        match &self.abyss {
+            Some(abyss) => {
+                let (rim, void) =
+                    abyss.at(self.vertices() as usize, x - self.origin, z - self.origin);
+                ground + (rim.max(ground) - ground) * void
+            }
+            None => ground,
+        }
     }
 
     fn water(&self, x: f32, z: f32) -> Option<f32> {
@@ -370,6 +429,9 @@ pub struct ChunkGrid {
     pub origin: f32,
     /// Per chunk: min and max height.
     pub heights: Vec<[f32; 2]>,
+    /// Per chunk: min and max height of the ground the sun can light, a void's sunken
+    /// floor counted at its rim (all of it fades into the abyss).
+    pub lit: Vec<[f32; 2]>,
     pub errors: Vec<[f32; LODS]>,
 }
 
@@ -387,26 +449,59 @@ impl ChunkGrid {
     pub fn new(desc: &TerrainDesc) -> Self {
         let chunks = desc.span / CHUNK;
         let mut heights = Vec::with_capacity((chunks * chunks) as usize);
+        let mut lit = Vec::with_capacity((chunks * chunks) as usize);
+        let w = desc.vertices() as usize;
         for cz in 0..chunks {
             for cx in 0..chunks {
                 let (mut lo, mut hi) = (f32::MAX, f32::MIN);
+                let (mut lit_lo, mut lit_hi) = (f32::MAX, f32::MIN);
                 for z in 0..=CHUNK {
                     for x in 0..=CHUNK {
-                        let h =
-                            desc.height_at(i64::from(cx * CHUNK + x), i64::from(cz * CHUNK + z));
+                        let (vx, vz) = (cx * CHUNK + x, cz * CHUNK + z);
+                        let h = desc.height_at(i64::from(vx), i64::from(vz));
                         lo = lo.min(h);
                         hi = hi.max(h);
+                        let i = vz as usize * w + vx as usize;
+                        let l = match &desc.abyss {
+                            Some(a) if a.void[i] > 0.0 => h.max(a.rim[i]),
+                            _ => h,
+                        };
+                        lit_lo = lit_lo.min(l);
+                        lit_hi = lit_hi.max(l);
                     }
                 }
                 heights.push([lo, hi]);
+                lit.push([lit_lo, lit_hi]);
             }
         }
         Self {
             chunks,
             origin: desc.origin,
             heights,
+            lit,
             errors: chunk_errors(desc),
         }
+    }
+
+    /// The lowest and highest ground the sun lights among the chunks `planes` (a view)
+    /// can see; `None` when it sees none.
+    pub fn lit_range(&self, planes: &[Vec4; 6]) -> Option<[f32; 2]> {
+        let mut range: Option<[f32; 2]> = None;
+        for cz in 0..self.chunks {
+            for cx in 0..self.chunks {
+                let [lo, hi] = self.lit[(cz * self.chunks + cx) as usize];
+                let x0 = self.origin + (cx * CHUNK) as f32;
+                let z0 = self.origin + (cz * CHUNK) as f32;
+                let (min, max) = (
+                    Vec3::new(x0, lo, z0),
+                    Vec3::new(x0 + CHUNK as f32, hi, z0 + CHUNK as f32),
+                );
+                if box_visible(planes, min, max) {
+                    range = Some(range.map_or([lo, hi], |[a, b]| [a.min(lo), b.max(hi)]));
+                }
+            }
+        }
+        range
     }
 
     fn bounds(&self, cx: u32, cz: u32) -> (Vec3, Vec3) {
@@ -558,6 +653,7 @@ mod tests {
             surroundings: None,
             shade: None,
             overlay: None,
+            abyss: None,
         }
     }
 
@@ -572,6 +668,42 @@ mod tests {
             mask: (0..n).map(weight).collect(),
             ..flat(32).layers[0].clone()
         }
+    }
+
+    /// Over a void the camera keeps to the rim and the shadow slice to the lit ground,
+    /// however deep the abyss's floor lies.
+    #[test]
+    fn a_void_keeps_the_camera_and_the_shadow_slice_at_its_rim() {
+        use crate::camera::Ground;
+        let mut desc = flat(64);
+        let w = 65;
+        let n = w * w;
+        // Ground at 6 m, a void over x 20–40 whose floor lies 24 m under its rim.
+        let mut abyss = TerrainAbyss {
+            rim: vec![6.0; n],
+            void: vec![0.0; n],
+            color: [0.0; 3],
+            fade: 10.0,
+        };
+        for z in 0..w {
+            for x in 0..w {
+                let i = z * w + x;
+                desc.heights[i] = 6.0;
+                if (20..=40).contains(&x) {
+                    abyss.void[i] = 1.0;
+                    if (21..40).contains(&x) {
+                        desc.heights[i] = -18.0;
+                    }
+                }
+            }
+        }
+        let over = |d: &TerrainDesc| d.height(30.0 + d.origin, 10.0 + d.origin);
+        assert_eq!(over(&desc), -18.0, "without the abyss, the floor");
+        desc.abyss = Some(abyss);
+        assert_eq!(over(&desc), 6.0);
+        let grid = ChunkGrid::new(&desc);
+        assert!(grid.lit.iter().all(|&[lo, hi]| lo == 6.0 && hi == 6.0));
+        assert!(grid.heights.iter().any(|&[lo, _]| lo == -18.0));
     }
 
     #[test]

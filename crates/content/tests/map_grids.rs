@@ -111,7 +111,7 @@ fn grid_values_are_checked() {
     let n = vertex_count(SIZE);
     let span = (SIZE + 2 * MAP_HALO) as usize;
     let mut too_high = vec![0.0_f32; n];
-    too_high[5] = 24.5;
+    too_high[5] = 48.5;
     let mut unknown_profile = vec![128u8; span * span * 4];
     unknown_profile[3] = 1;
     for (pointer, value) in [

@@ -181,7 +181,12 @@ fn fs_graph(in: VsOut) -> @location(0) vec4f {
     if (alpha <= 0.0) {
         discard;
     }
-    let lit = apply_fog(in.world, color * frame_shade(in.world));
+    // Sunk into a void's abyss, covering light takes its colour and added light goes out.
+    let abyss = frame.abyss.rgb * (1.0 - clamp(additive, 0.0, 1.0));
+    let lit = apply_fog(
+        in.world,
+        mix(color * frame_shade(in.world), abyss, abyss_depth(in.world)),
+    );
     let a = max(alpha, 0.0);
     let coverage = min(a, 1.0) * (1.0 - clamp(additive, 0.0, 1.0));
     // The world fog as `effect_out` (effects.wgsl) takes it.
