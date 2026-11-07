@@ -129,7 +129,14 @@ fn point_light(s: Surface, diffuse: vec3f, i: u32) -> vec3f {
     if (d >= range) {
         return vec3f(0.0);
     }
-    let falloff = pow(clamp(1.0 - pow(d / range, 4.0), 0.0, 1.0), 2.0) / max(d * d, 0.01);
+    // Scenery lights (color.w 1) fade linearly to their range, Warcraft's broad pools
+    // (D118); spells' and effects' (0) take the windowed inverse square.
+    var falloff: f32;
+    if (light.color.w > 0.5) {
+        falloff = 1.0 - d / range;
+    } else {
+        falloff = pow(clamp(1.0 - pow(d / range, 4.0), 0.0, 1.0), 2.0) / max(d * d, 0.01);
+    }
     let nl = max(dot(s.normal, to_light / max(d, 1e-4)), 0.0);
     return light.color.rgb * falloff * nl * diffuse / PI;
 }
@@ -145,9 +152,9 @@ fn point_light_sum(s: Surface, diffuse: vec3f) -> vec3f {
     if (any(cell < vec2i(0)) || any(cell >= vec2i(lights.size.xy))) {
         return sum;
     }
-    let mask = lights.cells[u32(cell.y) * lights.size.x + u32(cell.x)];
-    for (var word = 0u; word < 4u; word++) {
-        var bits = mask[word];
+    let at = (u32(cell.y) * lights.size.x + u32(cell.x)) * 2u;
+    for (var word = 0u; word < 8u; word++) {
+        var bits = lights.cells[at + word / 4u][word % 4u];
         while (bits != 0u) {
             let i = word * 32u + firstTrailingBit(bits);
             bits &= bits - 1u;

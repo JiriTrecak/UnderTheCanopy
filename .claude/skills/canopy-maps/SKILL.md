@@ -74,7 +74,7 @@ Samples come back bit-exact (`crates/content/src/map/grid.rs`).
 Optional, all shown only (D118; the simulation never reads them, and an object without them looks as before):
 - `pitch`, `roll`: lean in radians around world X and Z, at most a quarter turn each; the model turns by `Rz(roll)·Rx(pitch)·Ry(yaw)`, like stamps. Blockers and pathing keep to `yaw` alone.
 - `tint`: `#rrggbb` multiplying the model's colour (Warcraft's per-doodad vertex colour); white keeps it.
-- `light`: changes to its scenery's light, each field replacing the definition's (`{"intensity": 0}` puts a torch out, `{"color": "#4080ff"}` turns it blue), or a light of its own on scenery without one (then `color`, `intensity` and `range` are needed). Same fields as a scenery `light`: `x, y, z, socket, color, intensity, range, flicker`.
+- `light`: changes to its scenery's light, each field replacing the definition's (`{"intensity": 0}` puts a torch out, `{"color": "#4080ff"}` turns it blue), or a light of its own on scenery without one (then `color`, `intensity` and `range` are needed). Same fields as a scenery `light`: `x, y, z, socket, color, intensity, range, falloff, flicker`.
 - `effects`: looping effects it plays besides its scenery's (`[{effect, socket?, x?, y?, z?}]`, at most 4 together).
 
 ```json

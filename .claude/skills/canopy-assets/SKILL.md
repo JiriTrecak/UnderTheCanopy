@@ -95,7 +95,7 @@ The cooker also stages the base package's documents into `target/cooked/base` fo
 Optional fields:
 - `blocker`/`blockers`: ground collision in the model's metres;
 - `deck`: a walkable bridge deck;
-- `light`: the point light it always gives (D118): `x, y, z` offset in model metres from the origin or from `socket` (a `socket_*` name or node of the model), `color` `#rrggbb`, `intensity` 0–64, `range` metres (above 0, at most 48; times the placement's scale), optional `flicker: {amount 0–1, rate 0.1–30 per second}` (shown only, each placement on its own phase). It lights the terrain, scenery, units and buildings, casts no shadow;
+- `light`: the point light it always gives (D118): `x, y, z` offset in model metres from the origin or from `socket` (a `socket_*` name or node of the model), `color` `#rrggbb`, `intensity` 0–64, `range` metres (above 0, at most 48; times the placement's scale), `falloff` (`linear`, the default: `intensity · (1 − d / range)`, full at the centre and fading evenly to nothing at the range, Warcraft's broad, soft pools; `physical`: the spells' windowed inverse square, `intensity / d²`), optional `flicker: {amount 0–1, rate 0.1–30 per second}` (shown only, each placement on its own phase). It lights the terrain, scenery, units and buildings, casts no shadow;
 - `effects`: up to 4 looping effects it plays while on screen (D118), `{effect, socket?, x?, y?, z?}`: a torch's flame, a brazier's fire, spores. Each placement starts at its own phase. Particle, decal, ribbon and graph layers play; light, mesh and sound layers do not (the piece's light is its `light`: scenery lights scale to hundreds per map, while the 8 effect lights stay the spells'), so `effect.fire.torch` on a torch shows its flame and the torch's `light` lights the ground;
 - `editorHidden`.
 
@@ -109,13 +109,13 @@ A lit torch:
   "type": "prop",
   "model": "asset.models.environment.glass-road-lantern",
   "light": {"x": 0, "y": 0.3, "z": 0, "socket": "socket_flame", "color": "#ff8a35",
-            "intensity": 3, "range": 7, "flicker": {"amount": 0.3, "rate": 7}},
+            "intensity": 1.5, "range": 9, "flicker": {"amount": 0.3, "rate": 7}},
   "effects": [{"effect": "effect.fire.torch", "socket": "socket_flame", "y": -1.2}],
   "blocker": {"width": 0.8, "depth": 0.8, "shape": "ellipse"}
 }
 ```
 
-How many scenery lights and effects show at once is the graphics preset's (`Quality::scenery_lights`, `scenery_effects`): of those the camera sees, the nearest. A map's objects can change all of it per placement (skill **canopy-maps**).
+A linear light's intensity is what it gives at its centre: about 1–2 for a torch or lantern pool, 0.1–0.5 for a faint glow. Every preset shows up to 236 scenery lights and 112 scenery effects at once (`Quality::scenery_lights`, `scenery_effects`), twice the densest view of Warcraft III's Forsaken mine, so real maps never reach the budget; past it the nearest win. A map's objects can change all of it per placement (skill **canopy-maps**).
 
 ## Landscape
 

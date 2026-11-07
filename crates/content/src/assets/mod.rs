@@ -9,7 +9,7 @@ pub mod package;
 pub mod scenery_look;
 pub mod textures;
 
-pub use scenery_look::{LightChange, LightFlicker, SceneryEffect};
+pub use scenery_look::{LightChange, LightFalloff, LightFlicker, SceneryEffect};
 
 use crate::{
     Content,
@@ -164,10 +164,15 @@ pub struct Light {
     pub z: f64,
     /// `#rrggbb`.
     pub color: String,
-    /// 0 to 64.
+    /// 0 to 64: the light at its centre (`linear`), or its strength over the distance
+    /// squared (`physical`).
     pub intensity: f64,
-    /// Metres, above 0 and at most 48 (times the placement's scale).
+    /// Metres, above 0 and at most 48 (times the placement's scale): where it reaches
+    /// nothing.
     pub range: f64,
+    /// How it fades with distance: `linear` (the default, Warcraft's broad, soft pools)
+    /// or `physical` (the spells' windowed inverse square).
+    pub falloff: Option<LightFalloff>,
     /// A model socket (or node) the offset starts from.
     pub socket: Option<String>,
     pub flicker: Option<LightFlicker>,

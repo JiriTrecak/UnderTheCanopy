@@ -182,8 +182,15 @@ fn scenery_light(
         return None;
     }
     let flicker = light.as_ref().and_then(|l| l.flicker);
+    let falloff = light.as_ref().and_then(|l| l.falloff).unwrap_or_default();
     Some(MapLight {
-        light: point,
+        light: PointLight {
+            pad: match falloff {
+                assets::LightFalloff::Linear => canopy_render::frame::LINEAR_FALLOFF,
+                assets::LightFalloff::Physical => 0.0,
+            },
+            ..point
+        },
         flicker: flicker.map_or(0.0, |f| f.amount as f32),
         rate: flicker.map_or(0.0, |f| f.rate as f32),
         seed,

@@ -25,6 +25,20 @@ pub struct LightFlicker {
     pub rate: f64,
 }
 
+/// How a scenery light fades with distance `d` up to its `range`.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, schemars::JsonSchema,
+)]
+#[serde(rename_all = "camelCase")]
+pub enum LightFalloff {
+    /// `intensity · (1 − d / range)`: full at the centre, fading evenly to nothing at the
+    /// range (Warcraft's broad, soft pools). Scenery's default.
+    #[default]
+    Linear,
+    /// `intensity · window(d) / d²`: the windowed inverse square of spells and effects.
+    Physical,
+}
+
 /// A placement's change to its scenery's light: each field it gives replaces the
 /// definition's (`intensity: 0` puts the light out). Without a definition light it adds
 /// one, and then needs `color`, `intensity` and `range`.
@@ -39,6 +53,7 @@ pub struct LightChange {
     pub color: Option<String>,
     pub intensity: Option<f64>,
     pub range: Option<f64>,
+    pub falloff: Option<LightFalloff>,
     pub socket: Option<String>,
     pub flicker: Option<LightFlicker>,
 }
@@ -59,6 +74,7 @@ impl LightChange {
                 color: c.color.clone()?,
                 intensity: c.intensity?,
                 range: c.range?,
+                falloff: None,
                 socket: None,
                 flicker: None,
             },
@@ -70,6 +86,7 @@ impl LightChange {
             color: c.color.clone().unwrap_or(base.color),
             intensity: c.intensity.unwrap_or(base.intensity),
             range: c.range.unwrap_or(base.range),
+            falloff: c.falloff.or(base.falloff),
             socket: c.socket.clone().or(base.socket),
             flicker: c.flicker.or(base.flicker),
         })
@@ -196,6 +213,7 @@ mod tests {
             color: "#ff8a35".into(),
             intensity: 4.0,
             range: 6.0,
+            falloff: None,
             socket: Some("socket_flame".into()),
             flicker: Some(LightFlicker {
                 amount: 0.3,

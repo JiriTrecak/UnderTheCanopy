@@ -19,9 +19,9 @@ pub const POOL_VEC4S: u32 = 1 << 20;
 /// Part records (four vec4s each) of the game's part buffer (4 MiB).
 pub const PART_RECORDS: u32 = 1 << 16;
 /// Steps simulated per frame (each a birth and an update dispatch).
-pub const MAX_STEPS: usize = 1024;
+pub const MAX_STEPS: usize = 2048;
 /// Renderer draws per frame.
-pub const MAX_DRAWS: usize = 1024;
+pub const MAX_DRAWS: usize = 2048;
 /// Dynamic uniform offsets are multiples of this.
 pub(crate) const UNIFORM_STRIDE: u64 = 256;
 const WORKGROUP: u32 = 64;

@@ -45,7 +45,7 @@ use std::{
 
 /// Pieces of scenery playing their looping effects at once until a view sets its own
 /// budget (the default quality's).
-pub const DEFAULT_SCENERY_EFFECTS: usize = 48;
+pub const DEFAULT_SCENERY_EFFECTS: usize = canopy_render::quality::MAX_SCENERY_EFFECTS as usize;
 /// Fire points drawn at once (the nearest to the eye), each a flame and a smoke emitter.
 pub const DRAWN_FIRES: usize = 28;
 pub const FLAME_PARTS: u32 = 26;

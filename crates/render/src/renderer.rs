@@ -431,6 +431,9 @@ pub struct FrameReport {
     pub actors: crate::actors::ActorStats,
     /// Effects of the frame.
     pub effects: crate::effects::EffectStats,
+    /// Point lights of the frame, and the scenery's among them (D118).
+    pub point_lights: u32,
+    pub scenery_lights: u32,
     pub water: WaterStats,
     /// Triangles submitted, by kind (statics only when read back by a benchmark).
     pub triangles: Triangles,
@@ -585,8 +588,9 @@ pub struct Renderer {
     point_lights: u32,
     /// The world's lights: those in view lead each frame's, the marks' and effects' follow.
     map_lights: Vec<MapLight>,
-    /// Scratch of the scenery lights' selection.
+    /// Scratch of the scenery lights' selection, and how many it kept.
     light_scratch: Vec<(f32, u32)>,
+    scenery_lights_shown: u32,
     /// The lights in the light buffer (once written), and the list the next frame's are
     /// gathered in.
     uploaded_lights: Option<Vec<PointLight>>,
@@ -783,6 +787,7 @@ impl Renderer {
             point_lights: 0,
             map_lights: Vec::new(),
             light_scratch: Vec::new(),
+            scenery_lights_shown: 0,
             uploaded_lights: None,
             gathered_lights: Vec::new(),
             lights_dirty: false,
@@ -1444,6 +1449,7 @@ impl Renderer {
                     &mut lights,
                 );
             }
+            self.scenery_lights_shown = lights.len() as u32;
             lights.extend(
                 self.world_ui_frame
                     .lights
@@ -1483,6 +1489,8 @@ impl Renderer {
             self.gathered_lights = self.uploaded_lights.replace(lights).unwrap_or_default();
         }
         report.reset();
+        report.point_lights = self.point_lights;
+        report.scenery_lights = self.scenery_lights_shown;
         report
             .passes
             .extend(self.graph.passes().iter().map(|p| p.name));

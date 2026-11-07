@@ -46,7 +46,7 @@ const _: () = assert!(std::mem::size_of::<FrameUniform>() == 592);
 
 /// Most point lights the frame buffer holds: the scenery's in view
 /// ([`crate::scenery_lights`]), then the marks' and the effects'.
-pub const MAX_POINT_LIGHTS: usize = 128;
+pub const MAX_POINT_LIGHTS: usize = 256;
 /// 32-bit words of a light grid cell's mask (one bit per light).
 const MASK_WORDS: usize = MAX_POINT_LIGHTS / 32;
 
@@ -57,8 +57,13 @@ pub struct PointLight {
     pub position: [f32; 3],
     pub range: f32,
     pub color: [f32; 3],
+    /// How it fades: [`LINEAR_FALLOFF`] (scenery lights, D118) or 0, the windowed inverse
+    /// square (spells, effects, marks).
     pub pad: f32,
 }
+
+/// [`PointLight::pad`] of a light fading linearly to its range.
+pub const LINEAR_FALLOFF: f32 = 1.0;
 
 /// Most cells of the light grid on a side.
 const LIGHT_GRID: f32 = 64.0;
@@ -68,7 +73,7 @@ pub const LIGHTS_BYTES: usize = MAX_POINT_LIGHTS * std::mem::size_of::<PointLigh
     + (LIGHT_GRID as usize) * (LIGHT_GRID as usize) * MASK_WORDS * 4;
 
 /// The light grid (`Lights` in frame.wgsl): a grid over the ground covering every
-/// light's reach, each cell listing, as a 128-bit mask, the lights whose range reaches
+/// light's reach, each cell listing, as a 256-bit mask, the lights whose range reaches
 /// it. A surface sums only its cell's lights, in their order, so its light is the same
 /// as summing them all (those left out are out of range and add nothing).
 pub fn light_buffer_contents(lights: &[PointLight]) -> Vec<u8> {
