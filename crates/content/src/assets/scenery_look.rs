@@ -31,17 +31,17 @@ pub struct LightFlicker {
 )]
 #[serde(rename_all = "camelCase")]
 pub enum LightFalloff {
-    /// `intensity · (1 − d / range)`: full at the centre, fading evenly to nothing at the
-    /// range (Warcraft's broad, soft pools). Scenery's default.
-    #[default]
+    /// `intensity · (1 − d / range)` in light: full at the centre, fading evenly to
+    /// nothing at the range; broad, soft pools (D118's default until D121).
     Linear,
     /// `intensity · window(d) / d²`: the windowed inverse square of spells and effects.
     Physical,
-    /// Warcraft III's lighting: `intensity · colour · (1 − d / range) · N·L` in display
-    /// values, so intensity 1 lights a surface facing it as brightly as its own colour,
-    /// and the Warcraft lights on a surface together light it at most that brightly. A
-    /// tighter pool with a bright, yellower heart; the intensities of Warcraft's light
-    /// records as they are.
+    /// Warcraft III's lighting, scenery's default (D121): `intensity · colour · (1 − d /
+    /// range) · N·L` in display values, so intensity 1 lights a surface facing it as
+    /// brightly as its own colour, and the Warcraft lights on a surface together light
+    /// it at most that brightly. A tight pool with a bright, yellower heart; the
+    /// intensities of Warcraft's light records as they are.
+    #[default]
     Warcraft,
 }
 

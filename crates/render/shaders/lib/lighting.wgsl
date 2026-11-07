@@ -129,8 +129,9 @@ fn point_light(s: Surface, diffuse: vec3f, i: u32) -> vec3f {
     if (d >= range) {
         return vec3f(0.0);
     }
-    // Scenery lights (color.w 1) fade linearly to their range, broad pools (D118);
-    // spells' and effects' (0) take the windowed inverse square.
+    // Scenery lights with `falloff: linear` (color.w 1) fade linearly to their range in
+    // light, broad pools (D118); spells' and effects' (0) take the windowed inverse
+    // square. Scenery's default is Warcraft's (`warcraft_light`, D121).
     var falloff: f32;
     if (light.color.w > 0.5) {
         falloff = 1.0 - d / range;
