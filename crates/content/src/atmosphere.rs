@@ -171,8 +171,9 @@ pub struct Fog {
     /// Whether its colours darken and tint with the hour's light (true when absent; the
     /// colours are as authored by day). False for fog that glows by itself.
     pub follows_daylight: Option<bool>,
-    /// How surfaces mix with it: `linear` (light, the default) or `display` (display
-    /// values, as Warcraft III: a fogged dark place stays dark).
+    /// How surfaces mix with it: `display` (display values, as Warcraft III, the
+    /// default: a fogged dark place stays dark) or `linear` (in light, which lifts dark
+    /// places).
     pub blend: Option<FogBlend>,
 }
 
@@ -182,8 +183,8 @@ pub struct Fog {
 )]
 #[serde(rename_all = "camelCase")]
 pub enum FogBlend {
-    #[default]
     Linear,
+    #[default]
     Display,
 }
 

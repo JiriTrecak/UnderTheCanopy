@@ -40,7 +40,7 @@ pub struct Fog {
     /// absent): the colours are as authored by day.
     #[serde(default)]
     pub follows_daylight: Option<bool>,
-    /// How surfaces mix with the fog (linear when absent).
+    /// How surfaces mix with the fog (display values when absent, D121).
     #[serde(default)]
     pub blend: FogBlend,
 }
@@ -50,12 +50,14 @@ pub struct Fog {
 #[serde(rename_all = "camelCase")]
 pub enum FogBlend {
     /// In linear light, as light scatters: a little dark fog over black lifts it a lot
-    /// (a quarter of `#3c463c` over black shows as `#1a1c1a`).
-    #[default]
+    /// (a quarter of `#3c463c` over black shows as `#1a1c1a`), which washes dark places
+    /// out (D120). Kept as an option.
     Linear,
-    /// In display values, as Warcraft III mixes it: black takes the fog's share of the
-    /// fog's displayed colour (a quarter of `#3c463c` shows as `#0f120f`), so a fogged
-    /// dark place stays dark while distant ground still sinks into the fog's colour.
+    /// In display values, as Warcraft III mixes it (the default, D121): black takes the
+    /// fog's share of the fog's displayed colour (a quarter of `#3c463c` shows as
+    /// `#0f120f`), so a fogged dark place stays dark while distant ground still sinks
+    /// into the fog's colour.
+    #[default]
     Display,
 }
 
@@ -435,6 +437,9 @@ mod tests {
         let linear = WorldFog::of(Some(&fog(&json("linear"))));
         let display = WorldFog::of(Some(&fog(&json("display"))));
         assert!(!linear.display && display.display);
+        // Display values unless told otherwise (D121).
+        let unset = r##"{"distance": {"color": "#3c463c", "start": 0, "end": 100}}"##;
+        assert!(WorldFog::of(Some(&fog(unset))).display);
         let (eye, point) = (Vec3::ZERO, Vec3::new(0.0, 0.0, 25.0));
         let encode = |c: Vec3| c.x.powf(1.0 / DISPLAY_GAMMA);
         // A quarter of the fog over black: the fog's displayed value times a quarter,
