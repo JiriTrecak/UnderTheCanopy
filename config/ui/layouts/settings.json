@@ -171,6 +171,14 @@
           {
             "id": "gameplay", "class": "st-page", "visible": false,
             "children": [
+              {
+                "class": "settings-row",
+                "children": [
+                  { "kind": "label", "class": "settings-label", "text": "@ui.settings.camera" },
+                  { "id": "camera", "kind": "dropdown", "class": "select", "action": "settings.camera", "options": ["@ui.settings.camera-fov1", "@ui.settings.camera-fov2"], "selected": 0 },
+                  { "kind": "label", "class": "settings-note", "text": "@ui.settings.camera-note" }
+                ]
+              },
               { "id": "delivery-text", "kind": "checkbox", "class": "check", "text": "@ui.settings.show-resource-deliveries", "action": "settings.delivery-text" },
               { "kind": "label", "class": "settings-note", "text": "@ui.settings.amber-your-workers-bring-in" }
             ]

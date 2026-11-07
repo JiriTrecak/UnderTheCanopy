@@ -302,6 +302,36 @@ impl Hud {
     }
 }
 
+/// The camera's lens (`canopy_render::camera::Lens` defines each).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum CameraLens {
+    /// FOV1: the game's camera.
+    #[default]
+    Fov1,
+    /// FOV2 (W3): Warcraft III: Reforged's wider lens, the eye nearer.
+    Fov2,
+}
+
+impl CameraLens {
+    pub const ALL: [Self; 2] = [Self::Fov1, Self::Fov2];
+
+    pub fn lens(self) -> canopy_render::camera::Lens {
+        match self {
+            Self::Fov1 => canopy_render::camera::Lens::game(),
+            Self::Fov2 => canopy_render::camera::Lens::warcraft(),
+        }
+    }
+
+    /// The settings screen's text key.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Fov1 => "settings.camera-fov1",
+            Self::Fov2 => "settings.camera-fov2",
+        }
+    }
+}
+
 /// How the match shows what happens in it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -309,13 +339,28 @@ pub struct Gameplay {
     /// Goods arriving in the player's stock rise as "+N" where they arrive: a worker's
     /// load at the hall, a well's Substance.
     pub delivery_text: bool,
+    /// The camera's lens.
+    pub camera: CameraLens,
+    /// A field of view from the command line (`--fov`), over `camera`; never saved.
+    #[serde(skip)]
+    pub fov: Option<f32>,
 }
 
 impl Default for Gameplay {
     fn default() -> Self {
         Self {
             delivery_text: true,
+            camera: CameraLens::Fov1,
+            fov: None,
         }
+    }
+}
+
+impl Gameplay {
+    /// The lens the match's camera uses.
+    pub fn lens(&self) -> canopy_render::camera::Lens {
+        self.fov
+            .map_or_else(|| self.camera.lens(), canopy_render::camera::Lens::framed)
     }
 }
 

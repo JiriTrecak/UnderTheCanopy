@@ -222,6 +222,9 @@ impl Rig {
         );
         renderer.set_portrait(&gpu, None, super::run::PORTRAIT_PIXELS);
         let mut camera = view::initial(options.camera.and_then(|c| c.pose()), &loaded.scene);
+        if let Some(fov) = options.fov {
+            camera.set_lens(canopy_render::camera::Lens::framed(fov));
+        }
         if me.is_some() {
             camera.zoom_range = canopy_render::camera::game_zoom();
             if options.camera.is_none()

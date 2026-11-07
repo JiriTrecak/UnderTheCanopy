@@ -518,15 +518,27 @@ mod tests {
 
     #[test]
     fn the_ground_under_a_projected_point_is_that_point() {
-        let s = screen();
-        for p in [Vec3::new(50.0, 0.0, 50.0), Vec3::new(40.0, 0.0, 58.0)] {
-            let (px, _) = s.project(p).unwrap();
-            let hit = s.ground(px, &FlatGround).unwrap();
-            assert!(hit.distance(p) < 0.01, "{hit} vs {p}");
+        // Through the game's lens and Warcraft's wider one, out towards the corners.
+        let mut wide = RtsCamera::new([50.0, 50.0], None);
+        wide.set_lens(canopy_render::camera::Lens::warcraft());
+        let wide = Screen {
+            camera: wide.view(16.0 / 9.0, &FlatGround),
+            ..screen()
+        };
+        for s in [screen(), wide] {
+            for p in [
+                Vec3::new(50.0, 0.0, 50.0),
+                Vec3::new(40.0, 0.0, 58.0),
+                Vec3::new(5.0, 0.0, 20.0),
+            ] {
+                let (px, _) = s.project(p).unwrap();
+                let hit = s.ground(px, &FlatGround).unwrap();
+                assert!(hit.distance(p) < 0.01, "{hit} vs {p}");
+            }
+            // The focus is the screen centre.
+            let (centre, _) = s.project(Vec3::new(50.0, 0.0, 50.0)).unwrap();
+            assert!(centre.distance(Vec2::new(800.0, 450.0)) < 1.0);
         }
-        // The focus is the screen centre.
-        let (centre, _) = s.project(Vec3::new(50.0, 0.0, 50.0)).unwrap();
-        assert!(centre.distance(Vec2::new(800.0, 450.0)) < 1.0);
     }
 
     #[test]

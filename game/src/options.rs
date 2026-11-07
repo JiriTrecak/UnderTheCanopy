@@ -27,6 +27,8 @@
 //!           [--shadow-map <256–4096>]
 //!           [--biome <id>] (preview the map in another biome's look)
 //!           [--atmosphere <id>] (preview the map in another atmosphere, D118)
+//!           [--fov <degrees>] (the camera's vertical field of view at 16:9, framed like
+//!           the game's: the eye nearer for a wider lens; the game's is 34.3)
 //! ```
 //!
 //! `--map` plays a skirmish (you on the first start, computer players on the others, or
@@ -221,6 +223,9 @@ pub struct Options {
     pub quality: canopy_render::Quality,
     /// Camera pitch of a shot, degrees below the horizon (the game's 56 by default).
     pub pitch: Option<f32>,
+    /// The camera's vertical field of view at 16:9, degrees, framed like the game's
+    /// (`canopy_render::camera::Lens::framed`); over the settings' lens in the game.
+    pub fov: Option<f32>,
     /// Synthetic bodies a shot walks through the view before capturing (ripples).
     pub movers: u32,
     /// `--sequence <frames>,<step>`: after the shot, `frames − 1` more pictures, each `step`
@@ -315,6 +320,7 @@ impl Options {
             shadows: true,
             quality: canopy_render::Quality::default(),
             pitch: None,
+            fov: None,
             movers: 0,
             sequence: None,
             biome: None,
@@ -437,6 +443,13 @@ impl Options {
                     }
                     options.pitch = Some(pitch);
                 }
+                "--fov" => {
+                    let fov: f32 = value("--fov")?.parse().context("--fov")?;
+                    if !(10.0..=75.0).contains(&fov) {
+                        bail!("--fov must be within 10–75 degrees");
+                    }
+                    options.fov = Some(fov);
+                }
                 "--movers" => options.movers = value("--movers")?.parse().context("--movers")?,
                 "--sequence" => {
                     let text = value("--sequence")?;
@@ -511,7 +524,7 @@ impl Options {
                     size = [w.parse().context("--size")?, h.parse().context("--size")?];
                 }
                 other => bail!(
-                    "unknown option {other} (expected --data, --no-vsync, --map, --autoplay, --spectate, --players, --races, --tick, --crowd, --gallery, --only, --colors, --camera, --hour, --render-scale, --no-contact, --no-bloom, --haze, --preset, --lod-pixels, --shadow-map, --biome, --atmosphere, --weather; shot: --out, --size, --time, --frames, --no-shadows, --pitch, --movers, --sequence, --effect, --flight, --viewer, --select, --health, --damage, --kill, --play, --observe, --input, --scene, --sheet, --compare, --set)"
+                    "unknown option {other} (expected --data, --no-vsync, --map, --autoplay, --spectate, --players, --races, --tick, --crowd, --gallery, --only, --colors, --camera, --hour, --render-scale, --no-contact, --no-bloom, --haze, --preset, --lod-pixels, --shadow-map, --biome, --atmosphere, --weather, --fov; shot: --out, --size, --time, --frames, --no-shadows, --pitch, --movers, --sequence, --effect, --flight, --viewer, --select, --health, --damage, --kill, --play, --observe, --input, --scene, --sheet, --compare, --set)"
                 ),
             }
             first = false;
