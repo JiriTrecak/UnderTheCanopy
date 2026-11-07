@@ -443,9 +443,14 @@ fn coverage(work: &Work, cutoff: f32, scale: f32) -> f32 {
 }
 
 /// Scales a mip's alpha so as many texels pass the cutoff as in the top level: foliage
-/// keeps its density in the distance.
+/// keeps its density in the distance. Alpha is only ever raised: a lower scale would
+/// leave the smallest passing alpha right at the cutoff (an opaque texture's 1.0 down to
+/// 0.75), where compression noise and alpha-to-coverage stipple the whole surface.
 fn preserve_coverage(work: &mut Work, cutoff: f32, target: f32) {
-    let (mut low, mut high) = (0.0f32, 4.0f32);
+    let (mut low, mut high) = (1.0f32, 4.0f32);
+    if coverage(work, cutoff, 1.0) >= target {
+        return;
+    }
     for _ in 0..16 {
         let mid = (low + high) * 0.5;
         if coverage(work, cutoff, mid) < target {
@@ -593,6 +598,39 @@ mod tests {
         assert!(coverage(&level, 0.5, 1.0) < target / 2.0);
         preserve_coverage(&mut level, 0.5, target);
         assert!((coverage(&level, 0.5, 1.0) - target).abs() < 0.1);
+    }
+
+    #[test]
+    fn opaque_cutout_textures_stay_opaque_in_every_mip() {
+        // Alpha-tested materials whose texture cuts nothing (Reforged marks most HD
+        // materials so): no mip may sink to the cutoff, or alpha-to-coverage stipples it.
+        let image = gradient(64, 64, |_, _| 255);
+        let params = TextureParams {
+            color: ColorSpace::Srgb,
+            alpha: AlphaPolicy::Cutout(0.75),
+            normal_map: false,
+            encoding: Encoding::Bc7,
+        };
+        let blob = cook(&image, params);
+        let meta = meta(&blob);
+        let header: BlobHeader = bytemuck::pod_read_unaligned(&blob[..16]);
+        let data = &blob[header.data_offset as usize..];
+        let mut size = (meta.width, meta.height);
+        for (level, span) in meta.mips.iter().enumerate() {
+            let bytes = &data[span.offset as usize..][..span.len as usize];
+            let (w, h) = (size.0.div_ceil(4) * 4, size.1.div_ceil(4) * 4);
+            let mut decoded = vec![0u8; (w * h * 4) as usize];
+            block_compression::decode::decompress_blocks_as_rgba8(
+                CompressionVariant::BC7(BC7Settings::alpha_basic()),
+                w,
+                h,
+                bytes,
+                &mut decoded,
+            );
+            let lowest = decoded.chunks_exact(4).map(|p| p[3]).min().unwrap();
+            assert!(lowest == 255, "mip {level}: alpha down to {lowest}");
+            size = ((size.0 / 2).max(1), (size.1 / 2).max(1));
+        }
     }
 
     #[test]
