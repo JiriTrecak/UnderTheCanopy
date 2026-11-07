@@ -1370,3 +1370,18 @@ Measured on the four calibrated Forsaken-mine views (`target/wc3-lab`, lab only)
 
 **Units**: Warcraft lights units with a rig of their own (the tilesets' unit rigs carry a slightly stronger key than the terrain's); this mission gives units the same near-black rig, so its units read by the lights, their team colour and the selection circles. Ours have `nightUnits`, which only works by night; an atmosphere-level unit light (a key and fill on live models, whatever the hour) would keep armies readable in dark places: a proposal. Cost: no new pass; three powers per fogged fragment and one per Warcraft light, under the run-to-run noise of the forward pass (2.7–5.7 ms best and worst of three on a busy M4 Max at 1080p).
 
+
+## D122. Smooth ground height within block levels (2026-11-08, Jiri approved the design: "agreed to all")
+
+Warcraft III's split of cliff levels and ground height (M8): blocks keep the structure and every gameplay rule; a sculpted height shapes the surface within a level, so hills, slopes and hollows are walkable ground, not stairs of cliffs.
+- **Data**: one height offset per block corner (every 4 cells, Warcraft's per-tile-corner resolution, so its ground height imports one to one), in centimetres, in a new grid of the map package; absent means zero, so existing maps stay byte-identical.
+- **Range**: ±6 m (two levels) from the column's level.
+- **Surface**: the renderer interpolates with Catmull-Rom (smooth normals, no creases); the simulation reads bilinear in fixed point (deterministic) and only where height matters to it (missile arcs, flyers).
+- **Movement**: slopes are walkable everywhere with no speed change.
+- **Vision and high ground** stay level-based; a hill never gives vision.
+- **Cliff edges**: corners on a cliff edge are locked, so every cliff keeps a crisp lip (its top clearly above its foot); ramp corners follow the ramp; water and void corners stay flat.
+- **Buildings** may stand where the ground under the footprint varies by at most 1 m, the foundation (D44) filling the gap; otherwise placement shows red.
+- **Editor**: the block editor stays the one map editor; a Shape mode sculpts the tops of the blocks with raise, lower, smooth, flatten (to the level or to a clicked height) and roughen, with size in blocks, strength, falloff, symmetry and undo; MCP gets the same operation.
+- **Generator and look**: cliff faces, lips, rubble and scatter follow the sculpted surface; units, buildings and props stand on it; the camera follows it smoothly.
+- **Importer**: Warcraft ground height becomes level plus offset; the Reforged mine is re-imported as the test (its slopes walkable as slopes).
+- **Later, not in this step** (Jiri: "very likely we'll move off of procedural generator to actual placement, but at the same time keep the procedural options"): authored control of props and dressing (per-region generation off, baking generated dressing into placed scenery, cliff style per edge) and painted ground layers, each with its own design.
