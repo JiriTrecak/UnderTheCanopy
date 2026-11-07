@@ -37,6 +37,12 @@ pub enum LightFalloff {
     Linear,
     /// `intensity · window(d) / d²`: the windowed inverse square of spells and effects.
     Physical,
+    /// Warcraft III's lighting: `intensity · colour · (1 − d / range) · N·L` in display
+    /// values, so intensity 1 lights a surface facing it as brightly as its own colour,
+    /// and the Warcraft lights on a surface together light it at most that brightly. A
+    /// tighter pool with a bright, yellower heart; the intensities of Warcraft's light
+    /// records as they are.
+    Warcraft,
 }
 
 /// A placement's change to its scenery's light: each field it gives replaces the

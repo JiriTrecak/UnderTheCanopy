@@ -63,6 +63,9 @@ pub struct Light {
     pub shadow_ceiling: Option<f64>,
     /// A moonlit rim and fill on live models by night.
     pub night_units: Option<NightUnits>,
+    /// Share of the environment's sky light and reflections surfaces take, 0–4 (1 when
+    /// absent); the ambient strength does not dim them.
+    pub environment_strength: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -168,6 +171,20 @@ pub struct Fog {
     /// Whether its colours darken and tint with the hour's light (true when absent; the
     /// colours are as authored by day). False for fog that glows by itself.
     pub follows_daylight: Option<bool>,
+    /// How surfaces mix with it: `linear` (light, the default) or `display` (display
+    /// values, as Warcraft III: a fogged dark place stays dark).
+    pub blend: Option<FogBlend>,
+}
+
+/// How surfaces mix with the fog.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, schemars::JsonSchema,
+)]
+#[serde(rename_all = "camelCase")]
+pub enum FogBlend {
+    #[default]
+    Linear,
+    Display,
 }
 
 /// How distance fog thickens (Warcraft III's styles).

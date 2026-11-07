@@ -183,11 +183,21 @@ fn scenery_light(
     }
     let flicker = light.as_ref().and_then(|l| l.flicker);
     let falloff = light.as_ref().and_then(|l| l.falloff).unwrap_or_default();
+    let mut point = point;
+    if falloff == assets::LightFalloff::Warcraft
+        && let Some(intensity) = light.as_ref().map(|l| l.intensity as f32)
+        && intensity > 0.0
+    {
+        // Linear colour × intensity^2.2: the colour alone, then the intensity in display.
+        let colour = point.color.map(|c| c / intensity);
+        point.color = canopy_render::frame::warcraft_color(colour, intensity);
+    }
     Some(MapLight {
         light: PointLight {
             pad: match falloff {
                 assets::LightFalloff::Linear => canopy_render::frame::LINEAR_FALLOFF,
                 assets::LightFalloff::Physical => 0.0,
+                assets::LightFalloff::Warcraft => canopy_render::frame::WARCRAFT_FALLOFF,
             },
             ..point
         },
