@@ -100,7 +100,47 @@ Optional fields:
 
 ## Landscape
 
-- `landscape/biomes/<id>.json` sets each biome's look: lighting, fixed ground layers, water, forest pieces. The renderer reads the base package's biomes. Its optional `motes` adds dust in the canopy's light and falling leaves; `atmosphere.overheadStrength` and `shaftElevation` shape the light shafts per camera (D64). `canopy.strength` is how much sun the crowns take, `canopy.skyShade` the share of that shade that also falls on the sky's light (default 1; lower keeps the shade cool and lit, D94).
+A map's look is a **biome** (what the world is made of) under an **atmosphere** (how it feels), D118; `canopy_render::look` composes them.
+
+- `landscape/biomes/<id>.json` (the id is the file's name) is what the world is made of: ground layers (`terrain`), the water, the floor and forest beyond the map (`surroundings`: `floorTexture`, `floorColor`, `forest`), `groundCover`, `motes` (dust in the canopy's light, falling leaves), the block recipe (`blocks`), `ambience`, and `atmosphere`: its default atmosphere's id. A biome may start as a copy of another, `"base": "<biome id>"`, and hold only what it changes (objects merge field by field, lists replace, `null` removes): that is how a data-only biome borrows a generator recipe (`blocks`) it does not write itself. Without any `blocks` a map's blocks keep their raw heights in the soil layer, with no cliffs, paint or scatter generated. Biomes of every loaded package count (the map's and its campaign's too); a map may name any of them, and the content check refuses one that does not exist.
+- `landscape/atmospheres/<name>.json` (id `atmosphere.<name>`, layered across packages like definitions) is how a place feels, reusable across biomes: `daylight` (a profile of `config/lighting.json`: the day and night palettes, with the dawn, dusk and night toning), `light` (sun, ambient, sky and bounce tints and strengths, sun direction and height, shadow softness, `frost`, `shadowCeiling`, `nightUnits`), `canopy` (the crowns' dappled shade: `strength` is how much sun they take, `skyShade` the share of it that also falls on the sky's light, D94), `grade`, `bloom`, `contact`, `shafts` (volumetric haze and light shafts; `overheadStrength` and `shaftElevation` shape them per camera, D64), `haze` (`{color, start, end}`: distance haze over the floor and forest beyond the map), optional `fog` and `weather` (the default of maps that set none). Frozen Dream and Underleaf each have one named after them.
+- **Fog** (`fog`, optional; none keeps the look as it was): `distance` fog in Warcraft III's styles, `{style: linear|exponential|exponentialSquared, from: eye|focus (eye by default, as Warcraft: zooming out fogs more; focus counts distances past the camera's distance to what it looks at, so every zoom fogs alike), color, start, end (linear), density (exponential styles, per metre past start: about 3 / the 95% distance for exponential, 1.7 / it for squared), max (0–1, what the farthest ground and the sky take)}`, and `height` fog, `{color?, top, falloff, density, max?}`: densest at and below world height `top` (cliff level n stands at 3n m), falling to a third every `falloff` metres above, integrated along the view, so chasms and low ground fill while ledges stay clear. It covers terrain, scenery, units, water, the floor and forest beyond the map, effects (additive light only dims) and the sky; the fog of war goes over it; the minimap and portrait never take it. `canopy shot --atmosphere <id>` previews a map under another atmosphere.
+
+A dark mine (Reforged's green-grey mine fog over chasms; Frozen Dream's lowland lanes, level 2 at 6 m, drowned while its plateaus and mains stay clear):
+
+```json atmosphere
+{
+  "id": "atmosphere.mine-fog",
+  "name": "Mine fog",
+  "description": "A dark mine: dim cold light, dense green-grey fog, chasms drowned in it.",
+  "daylight": "temperate",
+  "light": {
+    "sunTint": "#fad6d6", "sunStrength": 1.3, "sunDirection": 118, "sunHeight": 55,
+    "ambientTint": "#5a6a80", "ambientStrength": 0.22, "skyTint": "#3a4558", "bounceTint": "#4a4a40",
+    "fillStrength": 0.3, "shadowSoftness": 4.5
+  },
+  "canopy": {
+    "height": 150, "scale": 100, "coverage": 0.1, "softness": 0.12, "strength": 0,
+    "sway": 1.2, "speed": 0.3, "cloudShadow": 0, "seed": 517
+  },
+  "grade": {
+    "exposure": 1.0, "contrast": 1.12, "saturation": 1.0, "highlightShoulder": 0.5,
+    "shadowTint": "#202838", "highlightTint": "#fff4ea", "splitStrength": 0.5, "shadowLift": 0.015,
+    "vignette": 0.35, "daytimeLutStrength": 0
+  },
+  "bloom": { "strength": 0.2, "threshold": 1.0, "knee": 0.3, "radius": 3 },
+  "contact": { "strength": 0.85, "radius": 2.0, "bias": 0.06 },
+  "shafts": {
+    "enabled": false, "color": "#3c463c", "density": 0, "shaftDensity": 0, "baseHeight": 0.5,
+    "heightFalloff": 24, "sunStrength": 0, "noiseScale": 0.05, "noiseStrength": 0.8, "driftSpeed": 0.3
+  },
+  "haze": { "color": "#3c463c", "start": 0, "end": 109 },
+  "fog": {
+    "distance": { "style": "exponentialSquared", "from": "focus", "color": "#3c463c", "start": 0, "density": 0.02, "max": 0.95 },
+    "height": { "color": "#2f3a31", "top": 6.5, "falloff": 1.5, "density": 0.4, "max": 0.95 }
+  }
+}
+```
 - `landscape/water/<name>.json` is a water profile (a biome's water, or one a map's water flow names). An optional `glint` (0 none) adds sun glitter on the ripples.
 
 ```json water

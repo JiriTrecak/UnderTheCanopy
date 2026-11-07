@@ -1,0 +1,80 @@
+{
+  "id": "atmosphere.underleaf",
+  "name": "Underleaf",
+  "daylight": "temperate",
+  "light": {
+    "sunTint": "#ffd896",
+    "sunStrength": 2.7,
+    "sunDirection": 118,
+    "sunHeight": 38,
+    "ambientTint": "#7f9bc4",
+    "ambientStrength": 0.55,
+    "skyTint": "#9fbbe0",
+    "bounceTint": "#a08c66",
+    "fillStrength": 0.75,
+    "shadowSoftness": 4.5,
+    "frost": 0,
+    "shadowCeiling": 30,
+    "nightUnits": {
+      "rimTint": "#a9bcff",
+      "rim": 0,
+      "fill": 0
+    }
+  },
+  "canopy": {
+    "height": 150,
+    "scale": 100,
+    "coverage": 0.45,
+    "softness": 0.12,
+    "strength": 0.7,
+    "skyShade": 0.35,
+    "sway": 1.2,
+    "speed": 0.3,
+    "cloudShadow": 0.04,
+    "seed": 517
+  },
+  "grade": {
+    "exposure": 1.15,
+    "contrast": 1.12,
+    "saturation": 1.18,
+    "highlightShoulder": 0.5,
+    "shadowTint": "#2e4a78",
+    "highlightTint": "#fff0cc",
+    "splitStrength": 0.5,
+    "shadowLift": 0.015,
+    "vignette": 0.3,
+    "daytimeLut": "asset.texture.woodland-daytime-grades/data.json#day",
+    "daytimeLutStrength": 0
+  },
+  "bloom": {
+    "strength": 0.2,
+    "threshold": 1.0,
+    "knee": 0.3,
+    "radius": 3
+  },
+  "contact": {
+    "strength": 0.85,
+    "radius": 2.0,
+    "bias": 0.06
+  },
+  "shafts": {
+    "enabled": true,
+    "color": "#8b9478",
+    "sunTint": "#ffd9a0",
+    "density": 0.0004,
+    "shaftDensity": 0.0012,
+    "baseHeight": 0.5,
+    "heightFalloff": 24,
+    "sunStrength": 1.6,
+    "noiseScale": 0.05,
+    "noiseStrength": 0.8,
+    "driftSpeed": 0.3,
+    "overheadStrength": 0.08,
+    "shaftElevation": 70
+  },
+  "haze": {
+    "color": "#7e8870",
+    "start": 150,
+    "end": 850
+  }
+}

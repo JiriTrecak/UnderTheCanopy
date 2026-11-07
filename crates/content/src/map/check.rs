@@ -2,7 +2,7 @@
 //! applies, beyond what the types already enforce.
 
 use super::{
-    BIOMES, Mission, PlayerStart, Stamp, UtcMap,
+    Mission, PlayerStart, Stamp, UtcMap,
     authoring::{AuthoredObject, SavedScene},
     stamp::STAMP_KEYS,
 };
@@ -110,7 +110,16 @@ fn unique<T: Ord>(items: impl IntoIterator<Item = T>) -> bool {
 }
 
 const LANDSCAPE_KEYS: [&str; 4] = ["environment", "water", "decals", "scatter"];
-const ENVIRONMENT_KEYS: [&str; 4] = ["hour", "playing", "weather", "dayMinutes"];
+// `light` is left out: the old game's maps carried a `light: null`, dropped as unknown.
+const ENVIRONMENT_KEYS: [&str; 7] = [
+    "hour",
+    "playing",
+    "weather",
+    "dayMinutes",
+    "atmosphere",
+    "fog",
+    "grade",
+];
 const DECAL_KEYS: [&str; 8] = [
     "locked", "id", "kind", "x", "z", "size", "rotation", "opacity",
 ];
@@ -242,11 +251,15 @@ pub(super) fn document(map: &UtcMap, file: &str, errors: &mut Vec<Error>) {
             "must be at least 64 cells across and lie on the map",
         );
     }
+    // Whether the biome exists is the content's to say (`validate`).
     if let Some(biome) = &map.biome {
         r.expect(
-            BIOMES.contains(&biome.as_str()),
+            !biome.is_empty()
+                && biome
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_'),
             "biome",
-            format!("unknown {biome:?}"),
+            format!("{biome:?} is not a biome id"),
         );
     }
     if let Some(mission) = &map.mission {
@@ -312,6 +325,12 @@ pub(super) fn document(map: &UtcMap, file: &str, errors: &mut Vec<Error>) {
             0.0,
             24.0,
         );
+        let e = &landscape.environment;
+        for (at, message) in
+            super::look::problems(e.fog.as_ref(), e.light.as_ref(), e.grade.as_ref())
+        {
+            r.fail(format!("landscape.environment.{at}"), message);
+        }
         if let Some(minutes) = landscape.environment.day_minutes {
             r.range(
                 "landscape.environment.dayMinutes",

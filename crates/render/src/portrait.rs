@@ -291,6 +291,7 @@ impl PortraitGpu {
             fog: None,
             cutaway: false,
             shade: None,
+            world_fog: Default::default(),
         });
         queue.write_buffer(&self.frame_buffer, 0, bytemuck::bytes_of(&uniform));
     }

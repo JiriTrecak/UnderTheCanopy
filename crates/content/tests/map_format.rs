@@ -210,7 +210,8 @@ fn rejects_what_the_old_parser_rejects() {
         ("/unknown", json!(1)),
         ("/height", json!([])),
         ("/waterLevel", json!(0)),
-        ("/biome", json!("lava")),
+        // Whether a biome exists is the content's to say (map_rules); its id is the map's.
+        ("/biome", json!("lava pit!")),
         ("/biome", Value::Null),
         ("/name", json!(5)),
         ("/name", Value::Null),

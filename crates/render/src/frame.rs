@@ -40,9 +40,16 @@ pub struct FrameUniform {
     pub cutaway: [f32; 4],
     /// rgb: the night's rim on live models; w: their fill ([`Lighting::unit_rim`]).
     pub units: [f32; 4],
+    /// The world fog ([`crate::world_fog::WorldFog`]): distance fog (style, start, end or
+    /// density, most) and its colour, height fog (density, top, falloff, most) and its
+    /// colour.
+    pub distance_fog: [f32; 4],
+    pub distance_fog_color: [f32; 4],
+    pub height_fog: [f32; 4],
+    pub height_fog_color: [f32; 4],
 }
 
-const _: () = assert!(std::mem::size_of::<FrameUniform>() == 592);
+const _: () = assert!(std::mem::size_of::<FrameUniform>() == 656);
 
 /// Most point lights the frame buffer holds.
 pub const MAX_POINT_LIGHTS: usize = 64;
@@ -143,6 +150,8 @@ pub struct FrameParams<'a> {
     pub cutaway: bool,
     /// The world's frame shade: origin of vertex 0 and vertices per side; `None` without.
     pub shade: Option<(f32, u32)>,
+    /// The world fog (none in the minimap and the portrait).
+    pub world_fog: crate::world_fog::WorldFog,
 }
 
 impl FrameUniform {
@@ -199,6 +208,12 @@ impl FrameUniform {
                 None => [if p.cutaway { 1.0 } else { 0.0 }, 0.0, 0.0, 0.0],
             },
             units: v4(l.unit_rim, l.unit_fill),
+            distance_fog: p
+                .world_fog
+                .distance_for(p.camera.eye.distance(p.camera.target)),
+            distance_fog_color: v4(p.world_fog.distance_color, 0.0),
+            height_fog: p.world_fog.height,
+            height_fog_color: v4(p.world_fog.height_color, 0.0),
         }
     }
 

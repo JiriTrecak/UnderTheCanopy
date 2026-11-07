@@ -259,6 +259,12 @@ fn fs_absorb(in: VsOut) -> SceneOut {
     let bed = absorption(column, profile_at(p));
     var out: SceneOut;
     out.color = vec4f(bed / max(luminance(bed), 0.0001), 1.0);
+    // The bed is seen through the world fog at the surface too: the fog's share of it
+    // is not the water's to tint.
+    let keep = world_fog(in.world).a;
+    if (keep < 1.0) {
+        out.color = vec4f(mix(vec3f(1.0), out.color.rgb, keep), 1.0);
+    }
     out.depth = vec2f(0.0);
     return out;
 }
@@ -460,5 +466,5 @@ fn fs_main(in: VsOut) -> SceneOut {
         }
     }
 
-    return scene_out(vec4f(a, 1.0 - m), in.world);
+    return scene_out_premultiplied(vec4f(a, 1.0 - m), in.world);
 }

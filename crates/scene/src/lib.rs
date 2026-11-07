@@ -180,6 +180,75 @@ pub struct Look {
 }
 
 impl Look {
+    /// The look of a match on `map` (D118, `canopy_render::look`): its biome (or
+    /// `biome`, a preview) from `content`'s packages under the map's atmosphere (or
+    /// `atmosphere`, a preview; else the biome's default), with the map's overrides.
+    pub fn for_map(
+        data: &Path,
+        content: &Content,
+        map: &UtcMap,
+        biome: Option<&str>,
+        atmosphere: Option<&str>,
+    ) -> Result<Self> {
+        let lighting = LightingConfig::load(data)?;
+        let mut sources = canopy_render::look::Sources::base(data);
+        sources.biomes.extend(content.biomes.clone());
+        for (id, document) in &content.atmospheres {
+            let file = content.files.get(id).cloned().unwrap_or_else(|| id.clone());
+            sources
+                .atmospheres
+                .insert(id.clone(), (file, document.clone()));
+        }
+        let environment = map.landscape.as_ref().map(|l| &l.environment);
+        let overrides = environment
+            .map(|e| {
+                serde_json::json!({
+                    "light": e.light,
+                    "grade": e.grade,
+                    "fog": e.fog,
+                })
+            })
+            .map(|mut v| {
+                // Absent overrides are no overrides (`null` would remove the field).
+                if let Some(o) = v.as_object_mut() {
+                    o.retain(|_, v| !v.is_null());
+                }
+                v
+            });
+        let atmosphere = atmosphere.or(environment.and_then(|e| e.atmosphere.as_deref()));
+        let biome = canopy_render::look::load(
+            &sources,
+            biome.unwrap_or(map.biome()),
+            atmosphere,
+            overrides.as_ref(),
+            &lighting,
+        )?;
+        Ok(Self {
+            lighting,
+            biome,
+            players: Players::load(data)?,
+            glows: Glows::load(data)?,
+            water: WaterConfig::load(data)?,
+        })
+    }
+
+    /// The weather a match on `map` draws: the map's, else its atmosphere's default.
+    pub fn weather(&self, map: &UtcMap) -> canopy_render::environment::Weather {
+        let set = map
+            .landscape
+            .as_ref()
+            .is_some_and(|l| l.environment.weather.is_some());
+        let default = self
+            .biome
+            .weather
+            .as_ref()
+            .and_then(|w| serde_json::from_value(serde_json::json!(w)).ok());
+        match default {
+            Some(kind) if !set => weather_kind(Some(kind)),
+            _ => weather_of(map),
+        }
+    }
+
     /// Reads `config/` for the map's biome.
     pub fn load(data: &Path, biome: &str) -> Result<Self> {
         let lighting = LightingConfig::load(data)?;
@@ -425,14 +494,20 @@ pub fn forest(
 
 /// The weather `map` asks for (`landscape.environment.weather`), as the renderer draws it.
 pub fn weather_of(map: &canopy_content::map::UtcMap) -> canopy_render::environment::Weather {
+    weather_kind(
+        map.landscape
+            .as_ref()
+            .and_then(|l| l.environment.weather.as_ref())
+            .map(|w| w.kind),
+    )
+}
+
+fn weather_kind(
+    kind: Option<canopy_content::map::WeatherKind>,
+) -> canopy_render::environment::Weather {
     use canopy_content::map::WeatherKind;
     use canopy_render::environment::Weather;
-    match map
-        .landscape
-        .as_ref()
-        .and_then(|l| l.environment.weather.as_ref())
-        .map(|w| w.kind)
-    {
+    match kind {
         Some(WeatherKind::Rain) => Weather::Rain,
         Some(WeatherKind::Snow) => Weather::Snow,
         Some(WeatherKind::GodRays) => Weather::GodRays,

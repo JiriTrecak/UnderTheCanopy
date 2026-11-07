@@ -1557,6 +1557,11 @@ impl Renderer {
                 .map(|r| r.size()),
             cutaway: self.cutaway.active,
             shade: self.bindings.shade.placement,
+            world_fog: if self.baking {
+                Default::default()
+            } else {
+                lighting.fog
+            },
         });
         queue.write_buffer(&self.frame_buffer, 0, bytemuck::bytes_of(&uniform));
         queue.write_buffer(
@@ -1741,6 +1746,12 @@ impl Renderer {
         let background = self.forest.as_ref().map_or(lighting.background, |f| {
             f.background(lighting.background, sun.1)
         });
+        // The sky takes the world fog at its farthest.
+        let background = if self.baking {
+            background
+        } else {
+            lighting.fog.sky(background)
+        };
         // Skinning recorded in the culling's compute pass (one pass begun, not two).
         let mut skinned = false;
         // The world UI overlay drawn in the final pass (the output stored once, not loaded

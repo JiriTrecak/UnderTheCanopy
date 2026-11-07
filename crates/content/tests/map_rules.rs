@@ -170,6 +170,18 @@ fn valid_map_passes() {
 }
 
 #[test]
+fn biomes_and_atmospheres_come_from_the_packages() {
+    fails(with("/biome", json!("lava")), "unknown biome \"lava\"");
+    fails(
+        with(
+            "/landscape",
+            json!({"environment": {"hour": 12, "playing": true, "atmosphere": "atmosphere.lava"}}),
+        ),
+        "unknown atmosphere atmosphere.lava",
+    );
+}
+
+#[test]
 fn placements_reference_fitting_definitions() {
     let entity = |extra: Value| {
         let mut p = json!({"id": "p", "definition": "unit.worker", "position": {"x": 90, "y": 90}, "owner": "none"});

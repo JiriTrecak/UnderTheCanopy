@@ -98,8 +98,117 @@ pub struct Content {
     /// The file that last authored each element, by element id (definitions, abilities,
     /// effects, races, research, loot pools, behaviour sets) and `rules/<name>`.
     pub files: BTreeMap<String, String>,
+    /// Every biome of the packages (`landscape/biomes/<id>.json`, the id its file's
+    /// name), by id: the file of the latest package that has it. The renderer reads them.
+    pub biomes: BTreeMap<String, std::path::PathBuf>,
+    /// Every atmosphere (D118, [`crate::atmosphere`]) by id, its document layered over
+    /// the packages; its file is in `files`. The renderer reads them.
+    pub atmospheres: BTreeMap<String, Value>,
     definition_index: BTreeMap<String, usize>,
     asset_index: BTreeMap<String, usize>,
+}
+
+/// Where biomes live in a package.
+pub const BIOMES_DIR: &str = "landscape/biomes";
+
+/// Where atmospheres live in a package.
+pub const ATMOSPHERES: Collection = Collection::files("landscape/atmospheres");
+
+/// The atmospheres of `packages`, checked, by id.
+fn atmospheres(
+    packages: &[Package],
+    files: &mut BTreeMap<String, String>,
+    errors: &mut Vec<Error>,
+) -> BTreeMap<String, Value> {
+    let mut out = BTreeMap::new();
+    for element in elements(&ATMOSPHERES, packages, files, errors) {
+        let (id, file, value) = (
+            element.id.clone(),
+            element.file.clone(),
+            element.value.clone(),
+        );
+        if let Some(atmosphere) = element.parse::<crate::atmosphere::AtmosphereFile>(errors) {
+            if !atmosphere.id.starts_with("atmosphere.") {
+                errors.push(Error::new(&file, "id", "must be atmosphere.<name>"));
+            }
+            for (at, message) in atmosphere.problems() {
+                errors.push(Error::new(&file, at, message));
+            }
+        }
+        out.insert(id, value);
+    }
+    out
+}
+
+/// Each biome's atmosphere (or the biome it is based on) exists.
+fn check_biomes(
+    biomes: &BTreeMap<String, std::path::PathBuf>,
+    atmospheres: &BTreeMap<String, Value>,
+    errors: &mut Vec<Error>,
+) {
+    for (id, path) in biomes {
+        let file = path.display().to_string();
+        let document = match std::fs::read(path)
+            .map_err(|e| e.to_string())
+            .and_then(|b| serde_json::from_slice::<Value>(&b).map_err(|e| e.to_string()))
+        {
+            Ok(document) => document,
+            Err(e) => {
+                errors.push(Error::new(&file, "", e));
+                continue;
+            }
+        };
+        let text = |key: &str| document.get(key).and_then(Value::as_str);
+        match (text("atmosphere"), text("base")) {
+            (Some(a), _) if !atmospheres.contains_key(a) => {
+                errors.push(Error::new(
+                    &file,
+                    "atmosphere",
+                    format!("unknown atmosphere {a}"),
+                ));
+            }
+            (None, Some(base)) if !biomes.contains_key(base) => {
+                errors.push(Error::new(&file, "base", format!("unknown biome {base}")));
+            }
+            (None, None) => errors.push(Error::new(
+                &file,
+                "atmosphere",
+                format!("biome {id} names no atmosphere"),
+            )),
+            _ => {}
+        }
+    }
+}
+
+/// The biome files of `packages` by id (the file's name), later packages first.
+fn biome_files(
+    packages: &[Package],
+    errors: &mut Vec<Error>,
+) -> BTreeMap<String, std::path::PathBuf> {
+    let mut out = BTreeMap::new();
+    for package in packages {
+        if !package.is_dir(BIOMES_DIR) {
+            continue;
+        }
+        match package.entries(BIOMES_DIR) {
+            Ok(entries) => {
+                for (name, is_dir) in entries {
+                    match name.strip_suffix(".json") {
+                        Some(id) if !is_dir => {
+                            out.insert(id.to_string(), package.root.join(BIOMES_DIR).join(&name));
+                        }
+                        _ => errors.push(Error::new(
+                            &package.label(&format!("{BIOMES_DIR}/{name}")),
+                            "",
+                            "only biome files (<id>.json) belong here",
+                        )),
+                    }
+                }
+            }
+            Err(e) => errors.push(Error::new(&package.label(BIOMES_DIR), "", e.to_string())),
+        }
+    }
+    out
 }
 
 /// Layers `collection` and returns its elements in id order, recording their files.
@@ -565,6 +674,9 @@ impl Content {
             .iter()
             .map(|d| look(asset_of(d.model.as_str()), d, rules.as_ref()))
             .collect();
+        let atmospheres = atmospheres(packages, &mut files, errors);
+        let biomes = biome_files(packages, errors);
+        check_biomes(&biomes, &atmospheres, errors);
         Some(Self {
             definitions,
             rules: rules?,
@@ -580,6 +692,8 @@ impl Content {
             sounds: crate::sounds::Sounds::new(sounds),
             text,
             files,
+            biomes,
+            atmospheres,
             definition_index,
             asset_index,
         })
