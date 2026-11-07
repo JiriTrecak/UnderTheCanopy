@@ -6,7 +6,10 @@
 pub mod landscape;
 pub mod models;
 pub mod package;
+pub mod scenery_look;
 pub mod textures;
+
+pub use scenery_look::{LightChange, LightFalloff, LightFlicker, SceneryEffect};
 
 use crate::{
     Content,
@@ -98,6 +101,7 @@ pub struct SceneryEntry {
     pub editor_hidden: Option<bool>,
     pub deck: Option<Deck>,
     pub light: Option<Light>,
+    pub effects: Option<Vec<SceneryEffect>>,
     pub blocker: Option<Blocker>,
     pub blockers: Option<Vec<Blocker>>,
 }
@@ -148,6 +152,10 @@ pub struct DeckConnections {
     pub end: Option<u32>,
 }
 
+/// A point light a piece of scenery always gives (a torch, a lantern, a glowing pool).
+/// `x, y, z` is its offset in model metres from the model's origin, or from `socket`,
+/// turned and scaled with the placement ([`scenery_look`]).
+#[skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Light {
@@ -156,8 +164,18 @@ pub struct Light {
     pub z: f64,
     /// `#rrggbb`.
     pub color: String,
+    /// 0 to 64: the light at its centre (`linear`), or its strength over the distance
+    /// squared (`physical`).
     pub intensity: f64,
+    /// Metres, above 0 and at most 48 (times the placement's scale): where it reaches
+    /// nothing.
     pub range: f64,
+    /// How it fades with distance: `linear` (the default, Warcraft's broad, soft pools)
+    /// or `physical` (the spells' windowed inverse square).
+    pub falloff: Option<LightFalloff>,
+    /// A model socket (or node) the offset starts from.
+    pub socket: Option<String>,
+    pub flicker: Option<LightFlicker>,
 }
 
 /// Ground-plane collision in asset-local metres, independent of the visual mesh.
@@ -370,6 +388,20 @@ pub fn validate(content: &Content, errors: &mut Vec<Error>) {
                 format!("unknown sceneryAsset {id}"),
             ));
         }
+    }
+    // What scenery shows besides its model: lights in range, effects that exist.
+    let effects: BTreeSet<&str> = content.effects.iter().map(|e| e.id.as_str()).collect();
+    let known = |id: &str| effects.contains(id);
+    for entry in self::scenery(&content.manifest) {
+        let at = entry.id.as_str();
+        let mut found = Vec::new();
+        if let Some(light) = &entry.light {
+            found.extend(scenery_look::light_problems(light, "light"));
+        }
+        if let Some(list) = &entry.effects {
+            found.extend(scenery_look::effect_problems(list, "effects", Some(&known)));
+        }
+        errors.extend(found.into_iter().map(|m| Error::new("scenery", at, m)));
     }
 }
 

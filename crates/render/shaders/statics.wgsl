@@ -23,6 +23,8 @@ struct Instance {
     r2: vec4f,
     // rgb: owner colour; a: 1 when owned
     color: vec4f,
+    // rgb: the placement's albedo tint (white without one)
+    tint: vec4f,
 }
 
 @group(2) @binding(0) var<storage, read> instances: array<Instance>;
@@ -189,14 +191,14 @@ fn lit(in: VsOut, front: bool) -> vec4f {
     f.color = in.color;
     f.owner = instances[in.instance].color;
     f.front = front;
-    f.tint = vec3f(1.0);
+    f.tint = instances[in.instance].tint.rgb;
     f.frost = frost_amount();
     f.unit = 0.0;
     f.phase = placement_phase(affine_translation(Affine(instances[in.instance].r0, instances[in.instance].r1, instances[in.instance].r2)), PULSE_SALT);
     // Scenery never works: active emission stays dark (D65).
     f.activity = 0.0;
     if (has(FOLIAGE)) {
-        f.tint = foliage_variation(instances[in.instance]);
+        f.tint *= foliage_variation(instances[in.instance]);
     }
     return shade_material(f);
 }

@@ -11,15 +11,23 @@
 //!
 //! Buildings, deposits, units and items are live: they are built, deplete, change owner
 //! and move.
+//!
+//! What scenery shows besides its model (D118) is placed here too: the light its
+//! definition gives, changed or added by a scenery object's own `light` (offsets from the
+//! model's origin or a socket, turned and scaled with the placement, flickering on the
+//! render thread), the looping effects of its definition and the object
+//! ([`SceneryEffectSpot`], played on the render thread while on screen), and an object's
+//! `pitch`, `roll` and `tint`. Pitch and roll only lean the model: the simulation's
+//! blockers keep to the yaw.
 
 use canopy_content::{
     Content,
-    assets::{self, Deck},
+    assets::{self, Deck, LightChange, SceneryEntry, scenery_look},
     game::Kind,
-    map::{Stamp, UtcMap},
+    map::{AuthoredObject, Stamp, UtcMap},
     placement::Placement,
 };
-use canopy_render::{frame::PointLight, statics::StaticInstance};
+use canopy_render::{frame::PointLight, scenery_lights::MapLight, statics::StaticInstance};
 use canopy_sim::{
     entity::{EntityId, Milli},
     terrain::HeightField,
@@ -100,44 +108,201 @@ pub fn placed_light(light: &canopy_assets::PointLight, transform: &Mat4) -> Poin
     }
 }
 
+/// A looping effect a placed piece of scenery plays (D118): the render thread plays it
+/// while it is on screen ([`crate::effects::frame::EffectEvaluator`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct SceneryEffectSpot {
+    /// The effect id.
+    pub effect: String,
+    /// Where it plays (world).
+    pub position: Vec3,
+    /// Its phase and randomness.
+    pub seed: u32,
+}
+
+/// Where a socket (or node) of a model entry stands in model space, when it has one.
+pub type SocketFinder<'a> = dyn FnMut(&str, &str) -> Option<Vec3> + 'a;
+
+/// A stable seed of a placement's id and a part of it.
+fn seed_of(id: &str, part: u32) -> u32 {
+    let mut h: u32 = 0x811c_9dc5;
+    for b in id.bytes().chain(part.to_le_bytes()) {
+        h ^= u32::from(b);
+        h = h.wrapping_mul(0x0100_0193);
+    }
+    h
+}
+
+/// The light of a placement (D118) at `transform`: the cooked prototype's when nothing
+/// changes it (`prototype`, as before D118), otherwise from the definition's light with
+/// the object's change; `None` when it gives none or is out.
+fn scenery_light(
+    prototype: Option<&canopy_assets::PointLight>,
+    entry: Option<&SceneryEntry>,
+    object: Option<&AuthoredObject>,
+    model: &str,
+    transform: &Mat4,
+    seed: u32,
+    sockets: &mut SocketFinder<'_>,
+) -> Option<MapLight> {
+    let definition = entry.and_then(|e| e.light.as_ref());
+    let change = object.and_then(|o| o.light.as_ref());
+    let socket = |light: &assets::Light, sockets: &mut SocketFinder<'_>| {
+        light
+            .socket
+            .as_deref()
+            .and_then(|name| sockets(model, name))
+            .unwrap_or(Vec3::ZERO)
+    };
+    let (point, light) = match (change, prototype) {
+        // As the cook placed it: offset and colour exactly as before.
+        (None, Some(cooked)) => {
+            let base = definition.map_or(Vec3::ZERO, |d| socket(d, sockets));
+            let local = canopy_assets::PointLight {
+                position: (base + Vec3::from_array(cooked.position)).to_array(),
+                ..cooked.clone()
+            };
+            (placed_light(&local, transform), definition.cloned())
+        }
+        _ => {
+            let light = LightChange::apply(change, definition)?;
+            let color = scenery_look::linear_color(&light.color)?;
+            let local =
+                socket(&light, sockets) + Vec3::new(light.x as f32, light.y as f32, light.z as f32);
+            let cooked = canopy_assets::PointLight {
+                position: local.to_array(),
+                color,
+                intensity: light.intensity as f32,
+                range: light.range as f32,
+            };
+            (placed_light(&cooked, transform), Some(light))
+        }
+    };
+    if point.range <= 0.0 || point.color == [0.0; 3] {
+        return None;
+    }
+    let flicker = light.as_ref().and_then(|l| l.flicker);
+    let falloff = light.as_ref().and_then(|l| l.falloff).unwrap_or_default();
+    Some(MapLight {
+        light: PointLight {
+            pad: match falloff {
+                assets::LightFalloff::Linear => canopy_render::frame::LINEAR_FALLOFF,
+                assets::LightFalloff::Physical => 0.0,
+            },
+            ..point
+        },
+        flicker: flicker.map_or(0.0, |f| f.amount as f32),
+        rate: flicker.map_or(0.0, |f| f.rate as f32),
+        seed,
+    })
+}
+
+/// The rotation of a leaning object (`pitch`, `roll`) about its `yaw`, as stamps turn.
+fn lean(yaw: f64, pitch: f64, roll: f64) -> Quat {
+    Quat::from_euler(EulerRot::ZXY, roll as f32, pitch as f32, yaw as f32)
+}
+
+/// An object's tint as linear RGB (white or none: `None`, the model as authored).
+fn tint(object: &AuthoredObject) -> Option<[f32; 3]> {
+    let color = scenery_look::linear_color(object.tint.as_deref()?)?;
+    (color != [1.0; 3]).then_some(color)
+}
+
 /// The static scene of a match.
 #[derive(Debug, Clone, Default)]
 pub struct StaticScene {
     pub instances: Vec<StaticInstance>,
-    pub lights: Vec<PointLight>,
+    /// The scenery's lights (D118), every one of them: the renderer shows those in view.
+    pub lights: Vec<MapLight>,
+    /// The scenery's looping effects (D118).
+    pub effects: Vec<SceneryEffectSpot>,
     /// What could not be shown (missing models), for warnings.
     pub missing: Vec<String>,
     /// The instance index of each tree entity, for hiding felled ones.
     pub tree_slots: BTreeMap<EntityId, usize>,
 }
 
-/// Every static instance of a freshly started match.
+/// Every static instance of a freshly started match. `sockets` finds a model's sockets
+/// for scenery lights and effects that start from one.
 pub fn build(
     world: &World,
     content: &Content,
     map: &UtcMap,
     scenery: &SceneryModels,
+    sockets: &mut SocketFinder<'_>,
 ) -> StaticScene {
     let _span = tracing::info_span!("scene_statics").entered();
     let mut scene = StaticScene::default();
     let terrain = world.terrain();
     let field: &HeightField = terrain.field();
     let ground = |x: f64, z: f64| field.sample(x, z);
-    let decks: BTreeMap<&str, &Deck> = assets::scenery(&content.manifest)
-        .filter_map(|e| Some((e.id.as_str(), e.deck.as_ref()?)))
+    let entries: BTreeMap<&str, &SceneryEntry> = assets::scenery(&content.manifest)
+        .map(|e| (e.id.as_str(), e))
         .collect();
-    for stamp in &terrain.scene().stamps {
+    // Stamps after the map's own are its scenery objects, by id.
+    let objects: BTreeMap<&str, &AuthoredObject> = map
+        .authoring
+        .objects
+        .iter()
+        .map(|o| (o.id.as_str(), o))
+        .collect();
+    for (i, stamp) in terrain.scene().stamps.iter().enumerate() {
+        let object = (i >= map.stamps.len())
+            .then(|| objects.get(stamp.id.as_str()).copied())
+            .flatten();
         match scenery.get(&stamp.asset) {
             Some(prototype) => {
-                let transform =
-                    stamp_transform(stamp, ground, decks.get(stamp.asset.as_str()).copied());
-                if let Some(light) = &prototype.light {
-                    scene.lights.push(placed_light(light, &transform));
+                let entry = entries.get(stamp.asset.as_str()).copied();
+                let deck: Option<&Deck> = entry.and_then(|e| e.deck.as_ref());
+                let transform = match object.filter(|o| o.pitch != 0.0 || o.roll != 0.0) {
+                    Some(o) => {
+                        let mut leaning = stamp.clone();
+                        leaning.pitch = Some(o.pitch);
+                        leaning.roll = Some(o.roll);
+                        if let Some(source) = &mut leaning.source_transform {
+                            let q = lean(o.yaw, o.pitch, o.roll);
+                            source.quaternion = [q.x, q.y, q.z, q.w].map(f64::from);
+                        }
+                        stamp_transform(&leaning, ground, deck)
+                    }
+                    None => stamp_transform(stamp, ground, deck),
+                };
+                let seed = seed_of(&stamp.id, i as u32);
+                if let Some(light) = scenery_light(
+                    prototype.light.as_ref(),
+                    entry,
+                    object,
+                    &prototype.model,
+                    &transform,
+                    seed,
+                    sockets,
+                ) {
+                    scene.lights.push(light);
+                }
+                let effects = entry
+                    .and_then(|e| e.effects.as_deref())
+                    .unwrap_or(&[])
+                    .iter()
+                    .chain(object.and_then(|o| o.effects.as_deref()).unwrap_or(&[]))
+                    .take(scenery_look::MAX_SCENERY_EFFECTS);
+                for (k, effect) in effects.enumerate() {
+                    let base = effect
+                        .socket
+                        .as_deref()
+                        .and_then(|name| sockets(&prototype.model, name))
+                        .unwrap_or(Vec3::ZERO);
+                    let [x, y, z] = effect.offset().map(|v| v as f32);
+                    scene.effects.push(SceneryEffectSpot {
+                        effect: effect.effect.to_string(),
+                        position: transform.transform_point3(base + Vec3::new(x, y, z)),
+                        seed: seed_of(&stamp.id, 1000 + k as u32),
+                    });
                 }
                 scene.instances.push(StaticInstance {
                     model: prototype.model.clone(),
                     transform,
                     owner_color: None,
+                    tint: object.and_then(tint),
                 });
             }
             None => scene.missing.push(format!("scenery {}", stamp.asset)),
@@ -184,15 +349,23 @@ pub fn build(
                         .missing
                         .push(format!("tree {} starts felled", entity.id.0));
                 }
+                // A harvestable object leans and takes its tint like any other.
+                let object = entity
+                    .placement
+                    .as_deref()
+                    .and_then(|id| objects.get(id).copied());
+                let mut transform =
+                    standing_transform(entity.position, degrees, appearance_scale, ground);
+                if let Some(o) = object.filter(|o| o.pitch != 0.0 || o.roll != 0.0) {
+                    let (scale, _, translation) = transform.to_scale_rotation_translation();
+                    let rotation = lean(degrees.to_radians(), o.pitch, o.roll);
+                    transform = Mat4::from_scale_rotation_translation(scale, rotation, translation);
+                }
                 scene.instances.push(StaticInstance {
                     model: prototype.model.clone(),
-                    transform: standing_transform(
-                        entity.position,
-                        degrees,
-                        appearance_scale,
-                        ground,
-                    ),
+                    transform,
                     owner_color: None,
+                    tint: object.and_then(tint),
                 });
             }
             None => scene.missing.push(format!("scenery {scenery_id}")),
@@ -225,6 +398,92 @@ mod tests {
             elevation: None,
             variant: None,
         }
+    }
+
+    /// A definition's light stays the cooked one, starts from its socket, turns with the
+    /// placement; a placement's change recomputes it, and `intensity: 0` puts it out.
+    #[test]
+    fn scenery_lights_follow_their_definition_socket_and_placement() {
+        let entry: SceneryEntry = serde_json::from_value(serde_json::json!({
+            "id": "scenery.torch", "name": "Torch", "category": "landmark", "type": "prop",
+            "file": "library/torch.glb",
+            "light": {"x": 0, "y": 1, "z": 0, "color": "#ffffff", "intensity": 2, "range": 5,
+                      "socket": "socket_flame", "flicker": {"amount": 0.5, "rate": 4}},
+        }))
+        .unwrap();
+        let cooked = canopy_assets::PointLight {
+            position: [0.0, 1.0, 0.0],
+            color: [1.0; 3],
+            intensity: 2.0,
+            range: 5.0,
+        };
+        let transform = Mat4::from_scale_rotation_translation(
+            Vec3::splat(2.0),
+            Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
+            Vec3::new(10.0, 0.0, 20.0),
+        );
+        let mut sockets = |_: &str, name: &str| (name == "socket_flame").then_some(Vec3::Z);
+        let light = scenery_light(
+            Some(&cooked),
+            Some(&entry),
+            None,
+            "m",
+            &transform,
+            9,
+            &mut sockets,
+        )
+        .unwrap();
+        // Socket (0, 0, 1) plus offset (0, 1, 0), turned a quarter and doubled.
+        let p = Vec3::from_array(light.light.position);
+        assert!((p - Vec3::new(12.0, 2.0, 20.0)).length() < 1e-5, "{p}");
+        assert!((light.light.range - 10.0).abs() < 1e-4);
+        assert_eq!(light.light.color, [2.0; 3]);
+        assert_eq!((light.flicker, light.rate, light.seed), (0.5, 4.0, 9));
+        let mut object = AuthoredObject::new("o", "scenery.torch", 0.0, 0.0);
+        object.light = Some(LightChange {
+            color: Some("#000000".into()),
+            ..Default::default()
+        });
+        let dark = scenery_light(
+            Some(&cooked),
+            Some(&entry),
+            Some(&object),
+            "m",
+            &transform,
+            9,
+            &mut sockets,
+        );
+        assert_eq!(dark, None);
+        object.light = Some(LightChange {
+            range: Some(3.0),
+            ..Default::default()
+        });
+        let changed = scenery_light(
+            Some(&cooked),
+            Some(&entry),
+            Some(&object),
+            "m",
+            &transform,
+            9,
+            &mut sockets,
+        )
+        .unwrap();
+        assert!((changed.light.range - 6.0).abs() < 1e-4);
+        assert_eq!(changed.light.color, [2.0; 3]);
+        object.light = Some(LightChange {
+            intensity: Some(0.0),
+            ..Default::default()
+        });
+        let out = scenery_light(
+            Some(&cooked),
+            Some(&entry),
+            Some(&object),
+            "m",
+            &transform,
+            9,
+            &mut sockets,
+        );
+        assert_eq!(out, None);
     }
 
     #[test]

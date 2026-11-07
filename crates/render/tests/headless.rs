@@ -290,6 +290,7 @@ fn a_tiny_world_renders_without_holes() {
             model: "cube".into(),
             transform: Mat4::from_translation(Vec3::new(0.0, 2.0, 0.0)),
             owner_color: None,
+            tint: None,
         }],
         ..Default::default()
     };

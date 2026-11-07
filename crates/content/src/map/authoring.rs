@@ -66,6 +66,49 @@ pub struct AuthoredObject {
     pub visible: bool,
     #[serde(default)]
     pub locked: bool,
+    /// Lean in radians around world X, at most a quarter turn (shown only: blockers and
+    /// pathing keep to `yaw`). The model turns by `Rz(roll)·Rx(pitch)·Ry(yaw)`.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub pitch: f64,
+    /// Lean in radians around world Z, at most a quarter turn (shown only).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub roll: f64,
+    /// `#rrggbb` multiplying the model's colour (white keeps it).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tint: Option<String>,
+    /// Changes to its scenery's light, or a light of its own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub light: Option<crate::assets::LightChange>,
+    /// Looping effects it plays besides its scenery's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effects: Option<Vec<crate::assets::SceneryEffect>>,
+}
+
+fn is_zero(v: &f64) -> bool {
+    *v == 0.0
+}
+
+impl AuthoredObject {
+    /// An object of `asset` standing at (`x`, `z`) on the terrain, nothing else set.
+    pub fn new(id: impl Into<String>, asset: impl Into<String>, x: f64, z: f64) -> Self {
+        Self {
+            id: id.into(),
+            asset: asset.into(),
+            x,
+            z,
+            elevation: 0.0,
+            yaw: 0.0,
+            scale: 1.0,
+            height_mode: HeightMode::Terrain,
+            visible: true,
+            locked: false,
+            pitch: 0.0,
+            roll: 0.0,
+            tint: None,
+            light: None,
+            effects: None,
+        }
+    }
 }
 
 /// Texture tiles, independent of the navigation cells: `cellSize` world units, anchored at

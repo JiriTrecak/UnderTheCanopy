@@ -51,8 +51,11 @@ pub struct FrameUniform {
 
 const _: () = assert!(std::mem::size_of::<FrameUniform>() == 656);
 
-/// Most point lights the frame buffer holds.
-pub const MAX_POINT_LIGHTS: usize = 64;
+/// Most point lights the frame buffer holds: the scenery's in view
+/// ([`crate::scenery_lights`]), then the marks' and the effects'.
+pub const MAX_POINT_LIGHTS: usize = 256;
+/// 32-bit words of a light grid cell's mask (one bit per light).
+const MASK_WORDS: usize = MAX_POINT_LIGHTS / 32;
 
 /// A point light: position, range, linear colour × intensity.
 #[repr(C)]
@@ -61,18 +64,23 @@ pub struct PointLight {
     pub position: [f32; 3],
     pub range: f32,
     pub color: [f32; 3],
+    /// How it fades: [`LINEAR_FALLOFF`] (scenery lights, D118) or 0, the windowed inverse
+    /// square (spells, effects, marks).
     pub pad: f32,
 }
+
+/// [`PointLight::pad`] of a light fading linearly to its range.
+pub const LINEAR_FALLOFF: f32 = 1.0;
 
 /// Most cells of the light grid on a side.
 const LIGHT_GRID: f32 = 64.0;
 /// Bytes of the lights buffer: the lights, the grid's header and its largest cell list.
 pub const LIGHTS_BYTES: usize = MAX_POINT_LIGHTS * std::mem::size_of::<PointLight>()
     + 32
-    + (LIGHT_GRID as usize) * (LIGHT_GRID as usize) * 8;
+    + (LIGHT_GRID as usize) * (LIGHT_GRID as usize) * MASK_WORDS * 4;
 
 /// The light grid (`Lights` in frame.wgsl): a grid over the ground covering every
-/// light's reach, each cell listing, as a 64-bit mask, the lights whose range reaches
+/// light's reach, each cell listing, as a 256-bit mask, the lights whose range reaches
 /// it. A surface sums only its cell's lights, in their order, so its light is the same
 /// as summing them all (those left out are out of range and add nothing).
 pub fn light_buffer_contents(lights: &[PointLight]) -> Vec<u8> {
@@ -91,6 +99,7 @@ pub fn light_buffer_contents(lights: &[PointLight]) -> Vec<u8> {
     if lights.is_empty() || !(lo[0].is_finite() && hi[0].is_finite()) {
         bytes.extend_from_slice(bytemuck::cast_slice(&[0.0f32; 4]));
         bytes.extend_from_slice(bytemuck::cast_slice(&[0u32; 4]));
+        bytes.extend_from_slice(bytemuck::cast_slice(&[0u32; MASK_WORDS]));
         return bytes;
     }
     let cell = ((hi[0] - lo[0]).max(hi[1] - lo[1]) / LIGHT_GRID).max(0.5);
@@ -98,7 +107,7 @@ pub fn light_buffer_contents(lights: &[PointLight]) -> Vec<u8> {
         (((hi[0] - lo[0]) / cell).ceil() as usize).clamp(1, LIGHT_GRID as usize),
         (((hi[1] - lo[1]) / cell).ceil() as usize).clamp(1, LIGHT_GRID as usize),
     ];
-    let mut cells = vec![[0u32; 2]; size[0] * size[1]];
+    let mut cells = vec![[0u32; MASK_WORDS]; size[0] * size[1]];
     for (i, l) in lights.iter().enumerate() {
         let r = reach(l);
         let (x, z) = (l.position[0], l.position[2]);

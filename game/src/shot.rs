@@ -258,6 +258,7 @@ pub fn run(options: &Options, paths: &Paths, out: &Path, size: [u32; 2]) -> Resu
     };
     let mut live = LiveScene::default();
     live.eye = Some(camera_view.eye);
+    live.view = Some(camera_view.view_projection);
     live.attach_world_ui(
         &paths.data,
         &loaded.pack,
@@ -376,6 +377,7 @@ pub fn run(options: &Options, paths: &Paths, out: &Path, size: [u32; 2]) -> Resu
         }
         let frame_start = std::time::Instant::now();
         live.eye = Some(camera_view.eye);
+        live.view = Some(camera_view.view_projection);
         live.draw_world_ui(
             &mut renderer,
             &gpu,
@@ -568,8 +570,10 @@ pub fn run(options: &Options, paths: &Paths, out: &Path, size: [u32; 2]) -> Resu
         renderer.actors().map_or(0, |a| a.bytes) as f64 / 1048576.0
     );
     println!(
-        "  draws {} | terrain chunks {} triangles {} | foundations {} | statics {:?} | actors {:?}",
+        "  draws {} | point lights {} (scenery {}) | terrain chunks {} triangles {} | foundations {} | statics {:?} | actors {:?}",
         last.draws,
+        last.point_lights,
+        last.scenery_lights,
         last.terrain_chunks,
         last.terrain_triangles,
         last.foundations,

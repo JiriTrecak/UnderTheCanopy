@@ -69,7 +69,24 @@ pub struct Quality {
     /// Most pixels the scene may render (0: no limit): lowers the render scale on large
     /// outputs so a preset costs about the same on any display.
     pub max_scene_pixels: u32,
+    /// Most scenery lights shown at once (D118): of those whose reach the camera sees, the
+    /// nearest to its focus; at most [`MAX_SCENERY_LIGHTS`], which every preset takes.
+    pub scenery_lights: u32,
+    /// Most pieces of scenery playing their looping effects at once (D118): of those on
+    /// screen, the nearest to the eye.
+    pub scenery_effects: u32,
 }
+
+/// Room for scenery lights in the frame's light buffer: what the marks' and the effects'
+/// lights leave.
+pub const MAX_SCENERY_LIGHTS: u32 = (crate::frame::MAX_POINT_LIGHTS
+    - crate::effects::MAX_EFFECT_LIGHTS
+    - crate::world_ui::MAX_MARK_LIGHTS) as u32;
+
+/// Pieces of scenery playing their looping effects at once, on every preset: twice the
+/// flames in the densest view of Warcraft III's Forsaken mine at the farthest game zoom
+/// (50), with room (D118).
+pub const MAX_SCENERY_EFFECTS: u32 = 112;
 
 pub const MIN_RENDER_SCALE: f32 = 0.5;
 
@@ -84,6 +101,8 @@ impl Default for Quality {
             lod_pixels: DEFAULT_LOD_PIXELS,
             shadow_map: 0,
             max_scene_pixels: 0,
+            scenery_lights: MAX_SCENERY_LIGHTS,
+            scenery_effects: MAX_SCENERY_EFFECTS,
         }
     }
 }

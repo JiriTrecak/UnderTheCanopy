@@ -51,7 +51,7 @@ struct Frame {
 struct PointLight {
     // xyz position, w range
     position: vec4f,
-    // rgb linear colour × intensity
+    // rgb linear colour × intensity; w 1: linear falloff (scenery), 0: inverse square
     color: vec4f,
 }
 
@@ -63,13 +63,13 @@ struct PointLight {
 // The frame's point lights and a grid over the ground that lists, per cell, the lights
 // whose range reaches it (frame.rs, `LightGrid`).
 struct Lights {
-    list: array<PointLight, 64>,
+    list: array<PointLight, 256>,
     // xy: world x, z of the grid's corner; z: cells per world unit
     grid: vec4f,
     // columns, rows
     size: vec4u,
-    // per cell: bit i of the 64 set when light i may reach it
-    cells: array<vec2u>,
+    // per cell, two vec4u: bit i of the 256 set when light i may reach it
+    cells: array<vec4u>,
 }
 
 @group(0) @binding(5) var<storage, read> lights: Lights;

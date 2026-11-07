@@ -634,6 +634,25 @@ fn authored_object(r: &mut Report, at: &str, o: &AuthoredObject) {
         format!("{at}.scale"),
         "must be above 0 and at most 100",
     );
+    // What it shows besides its model (D118); effect ids and the light's whole values
+    // need the content (validate.rs).
+    let quarter = std::f64::consts::FRAC_PI_2;
+    r.range(&format!("{at}.pitch"), o.pitch, -quarter, quarter);
+    r.range(&format!("{at}.roll"), o.roll, -quarter, quarter);
+    if let Some(tint) = &o.tint {
+        r.expect(
+            crate::assets::scenery_look::parse_hex_color(tint).is_some(),
+            format!("{at}.tint"),
+            "must be #rrggbb",
+        );
+    }
+    for problem in crate::assets::scenery_look::effect_problems(
+        o.effects.as_deref().unwrap_or(&[]),
+        "effects",
+        None,
+    ) {
+        r.fail(at, problem);
+    }
 }
 
 fn valid_stamp(s: &Stamp) -> bool {

@@ -1064,6 +1064,7 @@ impl InMatch {
         self.live.world_ui_input = world_ui_input(&world_ui, scale, self.me);
         let seconds = since_start.as_secs_f32();
         self.live.eye = Some(camera_view.eye);
+        self.live.view = Some(camera_view.view_projection);
         self.live.draw_world_ui(
             host.renderer,
             gpu,

@@ -137,6 +137,66 @@ fn step(d: &mut EffectDirector, tick: u32, events: &[AbilityEvent]) -> EffectSna
     )
 }
 
+/// Scenery effects (D118) play on screen only, the nearest first within the budget, as if
+/// they had always looped; the same spot at the same time looks the same.
+#[test]
+fn scenery_effects_play_on_screen_within_their_budget() {
+    let flame = layer(Motion::Glow, Primitive::Decal);
+    let mut d = director(
+        vec![effect(
+            "effect.test.flame",
+            true,
+            vec![EffectLayer {
+                sustain: true,
+                ..flame
+            }],
+        )],
+        json!([]),
+    );
+    let spot = |x: f32, z: f32, seed: u32| crate::statics::SceneryEffectSpot {
+        effect: "effect.test.flame".into(),
+        position: Vec3::new(x, 0.0, z),
+        seed,
+    };
+    d.set_scenery(&[
+        spot(0.0, 0.0, 1),
+        spot(4.0, 0.0, 2),
+        // Far behind the camera.
+        spot(0.0, -500.0, 3),
+        crate::statics::SceneryEffectSpot {
+            effect: "effect.test.missing".into(),
+            ..spot(0.0, 0.0, 4)
+        },
+    ]);
+    let snapshot = step(&mut d, 5, &[]);
+    assert_eq!(snapshot.scenery.as_ref().map(|s| s.len()), Some(3));
+    let view = canopy_render::camera::CameraView::look_at(
+        Vec3::new(0.0, 30.0, 20.0),
+        Vec3::ZERO,
+        0.8,
+        16.0 / 9.0,
+        0.5,
+        200.0,
+    );
+    let planes = canopy_render::camera::frustum_planes(view.view_projection);
+    let mut evaluator = EffectEvaluator::new(d.effect_table().clone());
+    let (mut frame, mut models) = (EffectFrame::default(), Vec::new());
+    let eye = Some(view.eye);
+    evaluator.set_scenery_view(Some(planes), 8);
+    evaluator.frame(None, &snapshot, 1.0, 5.0, eye, &mut frame, &mut models);
+    assert_eq!(frame.emitters.len(), 2, "the two on screen");
+    let first = frame.emitters.clone();
+    evaluator.frame(None, &snapshot, 1.0, 5.0, eye, &mut frame, &mut models);
+    assert_eq!(frame.emitters, first);
+    evaluator.set_scenery_view(Some(planes), 1);
+    evaluator.frame(None, &snapshot, 1.0, 5.0, eye, &mut frame, &mut models);
+    assert_eq!(frame.emitters.len(), 1);
+    assert_eq!(frame.emitters[0].position[0], 0.0, "the nearest to the eye");
+    evaluator.set_scenery_view(Some(planes), 0);
+    evaluator.frame(None, &snapshot, 1.0, 5.0, eye, &mut frame, &mut models);
+    assert!(frame.emitters.is_empty());
+}
+
 #[test]
 fn a_cue_starts_after_its_delay_and_ends_after_its_life() {
     let mut d = director(

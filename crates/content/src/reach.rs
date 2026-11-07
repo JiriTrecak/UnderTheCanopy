@@ -207,6 +207,32 @@ pub fn of_match<W: Serialize + ?Sized>(
         .value(&map.stamps)
         .value(&map.mission)
         .value(&map.music);
+    // Scenery plays looping effects (D118): those of the scenery the map places, and the
+    // objects' own.
+    let objects = map.authoring.objects.iter().filter(|o| o.visible);
+    let placed: BTreeSet<&str> = map
+        .stamps
+        .iter()
+        .map(|s| s.asset.as_str())
+        .chain(objects.clone().map(|o| {
+            content
+                .landscape
+                .iter()
+                .find(|a| a.id.as_str() == o.asset)
+                .and_then(|a| a.scenery.as_ref())
+                .map_or(o.asset.as_str(), |s| s.as_str())
+        }))
+        .collect();
+    for entry in crate::assets::scenery(&content.manifest) {
+        if entry.effects.is_some() && placed.contains(entry.id.as_str()) {
+            walk.value(&entry.effects);
+        }
+    }
+    for o in objects {
+        if o.effects.is_some() {
+            walk.value(&o.effects);
+        }
+    }
     walk.value(world);
     walk.finish()
 }

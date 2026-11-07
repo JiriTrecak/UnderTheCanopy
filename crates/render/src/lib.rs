@@ -27,6 +27,7 @@ pub mod post;
 pub mod priority;
 pub mod quality;
 pub mod renderer;
+pub mod scenery_lights;
 pub mod shade;
 pub mod shader;
 pub mod shadow;

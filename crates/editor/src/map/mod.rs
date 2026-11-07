@@ -142,14 +142,25 @@ pub fn build(
             canopy_content::map::HeightMode::Absolute => object.elevation,
             _ => ground(object.x, object.z) + object.elevation,
         };
+        // Leaning and tinted as the game shows it (D118).
         statics.push(StaticInstance {
             model: prototype.model.clone(),
             transform: Mat4::from_scale_rotation_translation(
                 Vec3::splat(object.scale as f32),
-                Quat::from_rotation_y(object.yaw as f32),
+                Quat::from_euler(
+                    glam::EulerRot::ZXY,
+                    object.roll as f32,
+                    object.pitch as f32,
+                    object.yaw as f32,
+                ),
                 Vec3::new(object.x as f32, y as f32, object.z as f32),
             ),
             owner_color: None,
+            tint: object
+                .tint
+                .as_deref()
+                .and_then(canopy_content::assets::scenery_look::linear_color)
+                .filter(|c| *c != [1.0; 3]),
         });
     }
     let palette = colors(look);

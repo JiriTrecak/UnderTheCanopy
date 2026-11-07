@@ -72,6 +72,20 @@ Samples come back bit-exact (`crates/content/src/map/grid.rs`).
 
 `scenery.json` objects: `{id, asset, x, z, elevation, yaw (radians), scale, heightMode, visible, locked}`. `asset` is a scenery id (`scenery.woodland-pine-a`, skill **canopy-assets**).
 
+Optional, all shown only (D118; the simulation never reads them, and an object without them looks as before):
+- `pitch`, `roll`: lean in radians around world X and Z, at most a quarter turn each; the model turns by `Rz(roll)·Rx(pitch)·Ry(yaw)`, like stamps. Blockers and pathing keep to `yaw` alone.
+- `tint`: `#rrggbb` multiplying the model's colour (Warcraft's per-doodad vertex colour); white keeps it.
+- `light`: changes to its scenery's light, each field replacing the definition's (`{"intensity": 0}` puts a torch out, `{"color": "#4080ff"}` turns it blue), or a light of its own on scenery without one (then `color`, `intensity` and `range` are needed). Same fields as a scenery `light`: `x, y, z, socket, color, intensity, range, falloff, flicker`.
+- `effects`: looping effects it plays besides its scenery's (`[{effect, socket?, x?, y?, z?}]`, at most 4 together).
+
+```json
+{"id": "torch-7", "asset": "scenery.example-torch", "x": 41.5, "z": 18.2, "yaw": 1.2,
+ "pitch": 0.12, "roll": -0.05, "tint": "#d8c8b0",
+ "light": {"color": "#ffa040", "range": 9}, "effects": [{"effect": "effect.fire.torch", "y": 1.6}]}
+```
+
+The editor keeps these fields as it moves and copies objects. The map check holds them in range; the content check (with the map) knows the effects and that a light is whole.
+
 Order matters. The simulation turns each harvestable piece standing on playable ground into a resource, numbered in object order. Only the first one on a cell counts. The base game's trees are not harvestable (D62): they are scenery whose blockers close the ground.
 
 **Substance Deposits** (`building.neutral.corrupted-root`) are entities, like amber mines. A race's Substance Well is built exactly on one (`placementOn`), so place each on flat, open, dry ground every army can walk to, with its 8-cell footprint on the building lattice (edges at -0.5 + 4k) and its 3-cell clearance free of trees and other buildings.

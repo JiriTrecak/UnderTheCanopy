@@ -102,6 +102,35 @@ fn round_trips() {
     assert_eq!(again, parsed);
 }
 
+/// What scenery objects show besides their model (D118) is kept as written, and an object
+/// without it saves exactly as before.
+#[test]
+fn scenery_looks_round_trip() {
+    let plain = parse(map()).expect("parses");
+    let saved = serde_json::to_value(&plain).expect("serialisable");
+    let object = saved["authoring"]["objects"][0].as_object().unwrap();
+    for key in ["pitch", "roll", "tint", "light", "effects"] {
+        assert!(!object.contains_key(key), "{key} saved without being set");
+    }
+    let mut document = map();
+    let look = json!({
+        "pitch": 0.2, "roll": -0.1, "tint": "#c0a080",
+        "light": {"color": "#ff8a35", "intensity": 3, "range": 7, "socket": "socket_flame",
+                  "flicker": {"amount": 0.3, "rate": 6}},
+        "effects": [{"effect": "effect.flame", "socket": "socket_flame", "y": 0.2}],
+    });
+    for (k, v) in look.as_object().unwrap() {
+        document["authoring"]["objects"][0][k] = v.clone();
+    }
+    let parsed = parse(document).unwrap_or_else(|e| panic!("{e}"));
+    let object = &parsed.authoring.objects[0];
+    assert_eq!((object.pitch, object.roll), (0.2, -0.1));
+    assert_eq!(object.tint.as_deref(), Some("#c0a080"));
+    assert_eq!(object.light.as_ref().and_then(|l| l.range), Some(7.0));
+    let again = parse(serde_json::to_value(&parsed).expect("serialisable")).expect("reparses");
+    assert_eq!(again, parsed);
+}
+
 #[test]
 fn packages_round_trip() {
     let folder = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("map-format");
@@ -336,6 +365,12 @@ fn rejects_what_the_old_parser_rejects() {
         ("/authoring/objects/0/scale", json!(0)),
         ("/authoring/objects/0/id", json!("_rock")),
         ("/authoring/objects/0/x", json!(5000)),
+        ("/authoring/objects/0/pitch", json!(2.0)),
+        ("/authoring/objects/0/tint", json!("red")),
+        (
+            "/authoring/objects/0/effects",
+            json!([{"effect": "effect.flame", "y": 100}]),
+        ),
     ];
     for (pointer, value) in cases {
         let mut document = map();

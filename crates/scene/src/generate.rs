@@ -18,7 +18,7 @@
 //! - **Decals** and **scenery** scattered by zone.
 
 use canopy_content::map::blocks::{BLOCK, BlockKind, Blocks, LEVEL_HEIGHT};
-use canopy_content::map::{AuthoredObject, HeightMode, MAP_HALO, PaintLayer, UtcMap, grid::Grid};
+use canopy_content::map::{AuthoredObject, MAP_HALO, PaintLayer, UtcMap, grid::Grid};
 use canopy_render::dressing::{CliffMesh, CliffVertex, Decal, DecalBatch, DressingDesc};
 use canopy_render::environment::{BiomeConfig, BlockLook, CliffLook, Roots, Shore, Spikes, Zone};
 use glam::{Vec2, Vec3};
@@ -55,6 +55,7 @@ impl Generated {
                         Vec3::new(o.x as f32, y, o.z as f32),
                     ),
                     owner_color: None,
+                    tint: None,
                 })
             })
             .collect()
@@ -1247,16 +1248,15 @@ fn scatter_layer(
             continue;
         }
         out.push(AuthoredObject {
-            id: format!("generated.{k}.{placed}"),
-            asset: piece.clone(),
-            x: f64::from(at.x),
-            z: f64::from(at.y),
             elevation: f64::from(rule.elevation),
             yaw: f64::from(yaw),
             scale: f64::from(scale),
-            height_mode: HeightMode::Terrain,
-            visible: true,
-            locked: false,
+            ..AuthoredObject::new(
+                format!("generated.{k}.{placed}"),
+                piece.clone(),
+                f64::from(at.x),
+                f64::from(at.y),
+            )
         });
         placed += 1;
     }

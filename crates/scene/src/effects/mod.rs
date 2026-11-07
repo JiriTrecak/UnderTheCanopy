@@ -314,6 +314,19 @@ pub struct EffectSnapshot {
     pub fires: Vec<Fire>,
     /// Lights a mission holds at points (`mission.light_at`).
     pub lights: Vec<ScriptedLight>,
+    /// The scenery's looping effects (D118), the same every tick: the render thread plays
+    /// those on screen ([`frame::EffectEvaluator::set_scenery_view`]).
+    pub scenery: Option<Arc<[SceneryEffect]>>,
+}
+
+/// A looping effect a piece of scenery plays (D118), resolved in the effect table.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SceneryEffect {
+    /// Index in the effect table.
+    pub effect: u16,
+    pub position: Vec3,
+    /// Its phase and randomness.
+    pub seed: u32,
 }
 
 /// A light a mission holds at a point: its strength eases from `from` to `to` over
@@ -483,6 +496,8 @@ pub struct EffectDirector {
     models: BTreeMap<String, ModelRef>,
     /// Light cues of looping state effects ([`EffectDirector::play_ambient`]).
     ambient: BTreeSet<u32>,
+    /// The scenery's looping effects (D118), handed on in every snapshot.
+    scenery: Option<Arc<[SceneryEffect]>>,
 }
 
 /// FNV-1a: status names as keys without keeping strings.
@@ -613,7 +628,28 @@ impl EffectDirector {
             fires: Vec::new(),
             models,
             ambient: BTreeSet::new(),
+            scenery: None,
         }
+    }
+
+    /// The scenery's looping effects (D118, [`crate::statics::SceneryEffectSpot`]); those
+    /// naming an effect the table lacks are left out (warned).
+    pub fn set_scenery(&mut self, spots: &[crate::statics::SceneryEffectSpot]) {
+        let resolved: Vec<SceneryEffect> = spots
+            .iter()
+            .filter_map(|s| match self.table.find(&s.effect) {
+                Some(effect) => Some(SceneryEffect {
+                    effect: effect as u16,
+                    position: s.position,
+                    seed: s.seed,
+                }),
+                None => {
+                    tracing::warn!(effect = %s.effect, "scenery effect not cooked: not shown");
+                    None
+                }
+            })
+            .collect();
+        self.scenery = (!resolved.is_empty()).then(|| Arc::from(resolved));
     }
 
     /// Forgets every effect in play (the world jumped to another moment: a replay seek);
@@ -1267,6 +1303,7 @@ impl EffectDirector {
             hit_dust: self.hit_dust.iter().copied().collect(),
             fires: self.fires.clone(),
             lights: Vec::new(),
+            scenery: self.scenery.clone(),
         }
     }
 

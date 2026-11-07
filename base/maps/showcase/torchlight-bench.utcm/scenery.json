@@ -1,0 +1,6199 @@
+{
+  "objects": [
+    {
+      "id": "dress.0",
+      "asset": "scenery.hollow-collapsed-mound",
+      "x": 60,
+      "z": 152,
+      "yaw": 0.6,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.1",
+      "asset": "scenery.underleaf-patch-withered-a",
+      "x": 74,
+      "z": 140,
+      "yaw": 0.4,
+      "scale": 1.4
+    },
+    {
+      "id": "dress.2",
+      "asset": "scenery.underleaf-patch-withered-b",
+      "x": 84,
+      "z": 180,
+      "yaw": 2.1,
+      "scale": 1.3
+    },
+    {
+      "id": "dress.3",
+      "asset": "scenery.underleaf-patch-withered-a",
+      "x": 44,
+      "z": 182,
+      "yaw": 4.0,
+      "scale": 1.1
+    },
+    {
+      "id": "dress.4",
+      "asset": "scenery.underleaf-patch-withered-b",
+      "x": 52,
+      "z": 128,
+      "yaw": 5.1,
+      "scale": 1.2
+    },
+    {
+      "id": "dress.5",
+      "asset": "scenery.underleaf-patch-withered-a",
+      "x": 92,
+      "z": 158,
+      "yaw": 1.0,
+      "scale": 0.9
+    },
+    {
+      "id": "dress.6",
+      "asset": "scenery.substance-pool-large",
+      "x": 80,
+      "z": 166,
+      "yaw": 0.3,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.7",
+      "asset": "scenery.substance-pool",
+      "x": 40,
+      "z": 150,
+      "yaw": 1.7,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.8",
+      "asset": "scenery.substance-pool-small",
+      "x": 70,
+      "z": 134,
+      "yaw": 2.6,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.9",
+      "asset": "scenery.substance-pool-small",
+      "x": 56,
+      "z": 184,
+      "yaw": 4.4,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.10",
+      "asset": "scenery.substance-pool",
+      "x": 92,
+      "z": 142,
+      "yaw": 3.0,
+      "scale": 0.8
+    },
+    {
+      "id": "dress.11",
+      "asset": "scenery.hollow-bleached-mushrooms",
+      "x": 84,
+      "z": 152,
+      "yaw": 0.0,
+      "scale": 3.2,
+      "tint": "#ff9a8a"
+    },
+    {
+      "id": "dress.12",
+      "asset": "scenery.hollow-bleached-mushrooms",
+      "x": 48,
+      "z": 170,
+      "yaw": 1.7,
+      "scale": 3.6,
+      "tint": "#8ab4ff"
+    },
+    {
+      "id": "dress.13",
+      "asset": "scenery.hollow-bleached-mushrooms",
+      "x": 94,
+      "z": 186,
+      "yaw": 3.4,
+      "scale": 2.6,
+      "tint": "#b0ff9a"
+    },
+    {
+      "id": "dress.14",
+      "asset": "scenery.hollow-bleached-mushrooms",
+      "x": 40,
+      "z": 136,
+      "yaw": 5.1,
+      "scale": 2.8,
+      "tint": "#ffd27a"
+    },
+    {
+      "id": "dress.15",
+      "asset": "scenery.hollow-toppled-mushrooms",
+      "x": 66,
+      "z": 176,
+      "yaw": 0.5,
+      "scale": 3.0,
+      "pitch": 0.35,
+      "roll": -0.2
+    },
+    {
+      "id": "dress.16",
+      "asset": "scenery.hollow-toppled-mushrooms",
+      "x": 78,
+      "z": 128,
+      "yaw": 2.8,
+      "scale": 2.6,
+      "pitch": -0.25,
+      "roll": 0.4
+    },
+    {
+      "id": "dress.17",
+      "asset": "scenery.hollow-withered-fern-tall",
+      "x": 36,
+      "z": 176,
+      "yaw": 0.0,
+      "scale": 3.6
+    },
+    {
+      "id": "dress.18",
+      "asset": "scenery.hollow-withered-fern",
+      "x": 100,
+      "z": 136,
+      "yaw": 2.1,
+      "scale": 3.0
+    },
+    {
+      "id": "dress.19",
+      "asset": "scenery.hollow-withered-fern-tall",
+      "x": 70,
+      "z": 198,
+      "yaw": 4.2,
+      "scale": 3.8
+    },
+    {
+      "id": "dress.20",
+      "asset": "scenery.hollow-withered-fern",
+      "x": 34,
+      "z": 148,
+      "yaw": 6.300000000000001,
+      "scale": 3.2
+    },
+    {
+      "id": "dress.21",
+      "asset": "scenery.hollow-withered-fern-tall",
+      "x": 100,
+      "z": 176,
+      "yaw": 8.4,
+      "scale": 3.4
+    },
+    {
+      "id": "dress.22",
+      "asset": "scenery.underleaf-patch-moss-a",
+      "x": 196,
+      "z": 132,
+      "yaw": 0.2,
+      "scale": 1.1
+    },
+    {
+      "id": "dress.23",
+      "asset": "scenery.underleaf-patch-moss-b",
+      "x": 214,
+      "z": 150,
+      "yaw": 1.4,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.24",
+      "asset": "scenery.underleaf-patch-moss-a",
+      "x": 182,
+      "z": 112,
+      "yaw": 3.1,
+      "scale": 0.9
+    },
+    {
+      "id": "dress.25",
+      "asset": "scenery.underleaf-patch-blossoms",
+      "x": 132,
+      "z": 132,
+      "yaw": 0.8,
+      "scale": 1.2
+    },
+    {
+      "id": "dress.26",
+      "asset": "scenery.underleaf-patch-blossoms",
+      "x": 170,
+      "z": 232,
+      "yaw": 2.0,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.27",
+      "asset": "scenery.underleaf-patch-leaves-a",
+      "x": 206,
+      "z": 236,
+      "yaw": 1.1,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.28",
+      "asset": "scenery.underleaf-patch-leaves-b",
+      "x": 128,
+      "z": 210,
+      "yaw": 2.6,
+      "scale": 1.1
+    },
+    {
+      "id": "dress.29",
+      "asset": "scenery.glade-mushroom-ring",
+      "x": 200,
+      "z": 116,
+      "yaw": 0.0,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.30",
+      "asset": "scenery.lookdev-leaf-oak",
+      "x": 168,
+      "z": 158,
+      "yaw": 0.7,
+      "scale": 0.7
+    },
+    {
+      "id": "dress.31",
+      "asset": "scenery.lookdev-acorn",
+      "x": 124,
+      "z": 166,
+      "yaw": 1.2,
+      "scale": 0.8
+    },
+    {
+      "id": "dress.32",
+      "asset": "scenery.lookdev-litter-beech",
+      "x": 186,
+      "z": 168,
+      "yaw": 2.2,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.33",
+      "asset": "scenery.meadow-stick-a",
+      "x": 196,
+      "z": 182,
+      "yaw": 0.3,
+      "scale": 2.0
+    },
+    {
+      "id": "dress.34",
+      "asset": "scenery.woodland-river-stones",
+      "x": 150,
+      "z": 128,
+      "yaw": 0.5,
+      "scale": 2.0
+    },
+    {
+      "id": "dress.35",
+      "asset": "scenery.woodland-river-stones",
+      "x": 160,
+      "z": 222,
+      "yaw": 2.5,
+      "scale": 1.8
+    },
+    {
+      "id": "dress.36",
+      "asset": "scenery.beetle-road-end",
+      "x": 184,
+      "z": 160,
+      "yaw": -1.5707963267948966,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.37",
+      "asset": "scenery.beetle-road-straight",
+      "x": 192,
+      "z": 160,
+      "yaw": 1.5707963267948966,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.38",
+      "asset": "scenery.beetle-road-straight",
+      "x": 200,
+      "z": 160,
+      "yaw": 1.5707963267948966,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.39",
+      "asset": "scenery.beetle-road-straight",
+      "x": 208,
+      "z": 160,
+      "yaw": 1.5707963267948966,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.40",
+      "asset": "scenery.beetle-road-straight",
+      "x": 232,
+      "z": 160,
+      "yaw": 1.5707963267948966,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.41",
+      "asset": "scenery.beetle-road-straight",
+      "x": 260,
+      "z": 160,
+      "yaw": 1.5707963267948966,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.42",
+      "asset": "scenery.beetle-road-straight",
+      "x": 268,
+      "z": 160,
+      "yaw": 1.5707963267948966,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.43",
+      "asset": "scenery.beetle-road-ramp",
+      "x": 220,
+      "z": 160,
+      "yaw": -1.5707963267948966,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.44",
+      "asset": "scenery.beetle-road-ramp",
+      "x": 244,
+      "z": 160,
+      "yaw": -1.5707963267948966,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.45",
+      "asset": "scenery.beetle-lantern",
+      "x": 210,
+      "z": 151,
+      "yaw": 0.0,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.46",
+      "asset": "scenery.beetle-lantern",
+      "x": 210,
+      "z": 169,
+      "yaw": 0.0,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.47",
+      "asset": "scenery.beetle-lantern",
+      "x": 232,
+      "z": 151,
+      "yaw": 0.0,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.48",
+      "asset": "scenery.beetle-lantern",
+      "x": 232,
+      "z": 169,
+      "yaw": 0.0,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.49",
+      "asset": "scenery.beetle-lantern",
+      "x": 270,
+      "z": 151,
+      "yaw": 0.0,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.50",
+      "asset": "scenery.beetle-lantern",
+      "x": 270,
+      "z": 169,
+      "yaw": 0.0,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.51",
+      "asset": "scenery.beetle-substance-tank",
+      "x": 238,
+      "z": 134,
+      "yaw": 0.8,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.52",
+      "asset": "scenery.beetle-substance-tank",
+      "x": 238,
+      "z": 186,
+      "yaw": 2.2,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.53",
+      "asset": "scenery.beetle-substance-tank-small",
+      "x": 266,
+      "z": 136,
+      "yaw": 0.3,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.54",
+      "asset": "scenery.beetle-substance-tank-small",
+      "x": 266,
+      "z": 184,
+      "yaw": 1.4,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.55",
+      "asset": "scenery.beetle-pipe-run",
+      "x": 284,
+      "z": 124,
+      "yaw": 0.0,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.56",
+      "asset": "scenery.beetle-pipe-run",
+      "x": 284,
+      "z": 116,
+      "yaw": 0.0,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.57",
+      "asset": "scenery.beetle-condenser",
+      "x": 281,
+      "z": 160,
+      "yaw": -1.5707963267948966,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.58",
+      "asset": "scenery.beetle-wall",
+      "x": 257,
+      "z": 126,
+      "yaw": 1.5707963267948966,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.59",
+      "asset": "scenery.beetle-wall",
+      "x": 257,
+      "z": 134,
+      "yaw": 1.5707963267948966,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.60",
+      "asset": "scenery.beetle-wall",
+      "x": 257,
+      "z": 142,
+      "yaw": 1.5707963267948966,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.61",
+      "asset": "scenery.beetle-wall",
+      "x": 257,
+      "z": 178,
+      "yaw": 1.5707963267948966,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.62",
+      "asset": "scenery.beetle-wall",
+      "x": 257,
+      "z": 186,
+      "yaw": 1.5707963267948966,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.63",
+      "asset": "scenery.beetle-wall",
+      "x": 257,
+      "z": 194,
+      "yaw": 1.5707963267948966,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.64",
+      "asset": "scenery.beetle-wall",
+      "x": 265,
+      "z": 118,
+      "yaw": 0.0,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.65",
+      "asset": "scenery.beetle-wall",
+      "x": 265,
+      "z": 202,
+      "yaw": 0.0,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.66",
+      "asset": "scenery.beetle-wall",
+      "x": 273,
+      "z": 118,
+      "yaw": 0.0,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.67",
+      "asset": "scenery.beetle-wall",
+      "x": 273,
+      "z": 202,
+      "yaw": 0.0,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.68",
+      "asset": "scenery.beetle-wall",
+      "x": 281,
+      "z": 118,
+      "yaw": 0.0,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.69",
+      "asset": "scenery.beetle-wall",
+      "x": 281,
+      "z": 202,
+      "yaw": 0.0,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.70",
+      "asset": "scenery.beetle-wall-tower",
+      "x": 257,
+      "z": 151,
+      "yaw": 0.0,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.71",
+      "asset": "scenery.beetle-wall-tower",
+      "x": 257,
+      "z": 169,
+      "yaw": 0.0,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.72",
+      "asset": "scenery.beetle-wall-tower",
+      "x": 257,
+      "z": 118,
+      "yaw": 0.0,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.73",
+      "asset": "scenery.beetle-wall-tower",
+      "x": 257,
+      "z": 202,
+      "yaw": 0.0,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.74",
+      "asset": "scenery.beetle-wall-tower",
+      "x": 287,
+      "z": 118,
+      "yaw": 0.0,
+      "scale": 1.0
+    },
+    {
+      "id": "dress.75",
+      "asset": "scenery.beetle-wall-tower",
+      "x": 287,
+      "z": 202,
+      "yaw": 0.0,
+      "scale": 1.0
+    },
+    {
+      "id": "torch.0",
+      "asset": "scenery.beetle-lantern",
+      "x": 44.0,
+      "z": 148.0,
+      "yaw": 0.0,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.6,
+        "range": 11.0,
+        "flicker": {
+          "amount": 0.35,
+          "rate": 6.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ],
+      "pitch": 0.18,
+      "roll": -0.1
+    },
+    {
+      "id": "torch.1",
+      "asset": "scenery.beetle-lantern",
+      "x": 44.0,
+      "z": 160.0,
+      "yaw": 0.7,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.6,
+        "range": 11.0,
+        "flicker": {
+          "amount": 0.35,
+          "rate": 6.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.2",
+      "asset": "scenery.beetle-lantern",
+      "x": 49.0,
+      "z": 149.0,
+      "yaw": 1.4,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.6,
+        "range": 11.0,
+        "flicker": {
+          "amount": 0.35,
+          "rate": 6.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.3",
+      "asset": "scenery.beetle-lantern",
+      "x": 49.0,
+      "z": 159.0,
+      "yaw": 2.0999999999999996,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.6,
+        "range": 11.0,
+        "flicker": {
+          "amount": 0.35,
+          "rate": 6.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.4",
+      "asset": "scenery.beetle-lantern",
+      "x": 54.0,
+      "z": 150.0,
+      "yaw": 2.8,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.6,
+        "range": 11.0,
+        "flicker": {
+          "amount": 0.35,
+          "rate": 6.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.5",
+      "asset": "scenery.beetle-lantern",
+      "x": 54.0,
+      "z": 160.0,
+      "yaw": 3.5,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.6,
+        "range": 11.0,
+        "flicker": {
+          "amount": 0.35,
+          "rate": 6.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ],
+      "pitch": 0.18,
+      "roll": -0.1
+    },
+    {
+      "id": "torch.6",
+      "asset": "scenery.beetle-lantern",
+      "x": 59.0,
+      "z": 148.0,
+      "yaw": 4.199999999999999,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.6,
+        "range": 11.0,
+        "flicker": {
+          "amount": 0.35,
+          "rate": 6.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ],
+      "pitch": 0.18,
+      "roll": -0.1
+    },
+    {
+      "id": "torch.7",
+      "asset": "scenery.beetle-lantern",
+      "x": 59.0,
+      "z": 159.0,
+      "yaw": 4.8999999999999995,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.6,
+        "range": 11.0,
+        "flicker": {
+          "amount": 0.35,
+          "rate": 6.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.8",
+      "asset": "scenery.beetle-lantern",
+      "x": 64.0,
+      "z": 149.0,
+      "yaw": 5.6,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.6,
+        "range": 11.0,
+        "flicker": {
+          "amount": 0.35,
+          "rate": 6.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.9",
+      "asset": "scenery.beetle-lantern",
+      "x": 64.0,
+      "z": 160.0,
+      "yaw": 0.019999999999999574,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.6,
+        "range": 11.0,
+        "flicker": {
+          "amount": 0.35,
+          "rate": 6.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.10",
+      "asset": "scenery.beetle-lantern",
+      "x": 69.0,
+      "z": 150.0,
+      "yaw": 0.7199999999999998,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.6,
+        "range": 11.0,
+        "flicker": {
+          "amount": 0.35,
+          "rate": 6.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.11",
+      "asset": "scenery.beetle-lantern",
+      "x": 69.0,
+      "z": 159.0,
+      "yaw": 1.419999999999999,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.6,
+        "range": 11.0,
+        "flicker": {
+          "amount": 0.35,
+          "rate": 6.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ],
+      "pitch": 0.18,
+      "roll": -0.1
+    },
+    {
+      "id": "torch.12",
+      "asset": "scenery.beetle-lantern",
+      "x": 74.0,
+      "z": 148.0,
+      "yaw": 2.1199999999999983,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.6,
+        "range": 11.0,
+        "flicker": {
+          "amount": 0.35,
+          "rate": 6.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ],
+      "pitch": 0.18,
+      "roll": -0.1
+    },
+    {
+      "id": "torch.13",
+      "asset": "scenery.beetle-lantern",
+      "x": 74.0,
+      "z": 160.0,
+      "yaw": 2.8199999999999994,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.6,
+        "range": 11.0,
+        "flicker": {
+          "amount": 0.35,
+          "rate": 6.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.14",
+      "asset": "scenery.beetle-lantern",
+      "x": 79.0,
+      "z": 149.0,
+      "yaw": 3.5199999999999987,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.6,
+        "range": 11.0,
+        "flicker": {
+          "amount": 0.35,
+          "rate": 6.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.15",
+      "asset": "scenery.beetle-lantern",
+      "x": 79.0,
+      "z": 159.0,
+      "yaw": 4.22,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.6,
+        "range": 11.0,
+        "flicker": {
+          "amount": 0.35,
+          "rate": 6.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.16",
+      "asset": "scenery.beetle-lantern",
+      "x": 84.0,
+      "z": 150.0,
+      "yaw": 4.919999999999999,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.6,
+        "range": 11.0,
+        "flicker": {
+          "amount": 0.35,
+          "rate": 6.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.17",
+      "asset": "scenery.beetle-lantern",
+      "x": 84.0,
+      "z": 160.0,
+      "yaw": 5.619999999999998,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.6,
+        "range": 11.0,
+        "flicker": {
+          "amount": 0.35,
+          "rate": 6.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ],
+      "pitch": 0.18,
+      "roll": -0.1
+    },
+    {
+      "id": "torch.18",
+      "asset": "scenery.beetle-lantern",
+      "x": 89.0,
+      "z": 148.0,
+      "yaw": 0.03999999999999915,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.6,
+        "range": 11.0,
+        "flicker": {
+          "amount": 0.35,
+          "rate": 6.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ],
+      "pitch": 0.18,
+      "roll": -0.1
+    },
+    {
+      "id": "torch.19",
+      "asset": "scenery.beetle-lantern",
+      "x": 89.0,
+      "z": 159.0,
+      "yaw": 0.7399999999999984,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.6,
+        "range": 11.0,
+        "flicker": {
+          "amount": 0.35,
+          "rate": 6.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.20",
+      "asset": "scenery.beetle-lantern",
+      "x": 94.0,
+      "z": 149.0,
+      "yaw": 1.4399999999999995,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.6,
+        "range": 11.0,
+        "flicker": {
+          "amount": 0.35,
+          "rate": 6.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.21",
+      "asset": "scenery.beetle-lantern",
+      "x": 94.0,
+      "z": 160.0,
+      "yaw": 2.139999999999999,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.6,
+        "range": 11.0,
+        "flicker": {
+          "amount": 0.35,
+          "rate": 6.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.22",
+      "asset": "scenery.beetle-lantern",
+      "x": 99.0,
+      "z": 150.0,
+      "yaw": 2.839999999999998,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.6,
+        "range": 11.0,
+        "flicker": {
+          "amount": 0.35,
+          "rate": 6.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.23",
+      "asset": "scenery.beetle-lantern",
+      "x": 99.0,
+      "z": 159.0,
+      "yaw": 3.5399999999999974,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.6,
+        "range": 11.0,
+        "flicker": {
+          "amount": 0.35,
+          "rate": 6.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ],
+      "pitch": 0.18,
+      "roll": -0.1
+    },
+    {
+      "id": "torch.24",
+      "asset": "scenery.beetle-lantern",
+      "x": 100.0,
+      "z": 140.0,
+      "yaw": 4.239999999999997,
+      "scale": 1.0,
+      "light": {
+        "color": "#5a8cff",
+        "intensity": 2.0,
+        "range": 11.0
+      }
+    },
+    {
+      "id": "torch.25",
+      "asset": "scenery.beetle-lantern",
+      "x": 104.0,
+      "z": 168.0,
+      "yaw": 4.9399999999999995,
+      "scale": 1.0,
+      "light": {
+        "intensity": 0.0
+      }
+    },
+    {
+      "id": "torch.26",
+      "asset": "scenery.beetle-lantern",
+      "x": 24.5,
+      "z": 24.5,
+      "yaw": 5.639999999999999,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.27",
+      "asset": "scenery.beetle-lantern",
+      "x": 38.5,
+      "z": 24.5,
+      "yaw": 0.05999999999999783,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 6.0
+        }
+      }
+    },
+    {
+      "id": "torch.28",
+      "asset": "scenery.beetle-lantern",
+      "x": 52.5,
+      "z": 24.5,
+      "yaw": 0.7599999999999971,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 7.0
+        }
+      }
+    },
+    {
+      "id": "torch.29",
+      "asset": "scenery.beetle-lantern",
+      "x": 66.5,
+      "z": 24.5,
+      "yaw": 1.4599999999999964,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.30",
+      "asset": "scenery.beetle-lantern",
+      "x": 80.5,
+      "z": 24.5,
+      "yaw": 2.1599999999999993,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.31",
+      "asset": "scenery.beetle-lantern",
+      "x": 94.5,
+      "z": 24.5,
+      "yaw": 2.8599999999999985,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      }
+    },
+    {
+      "id": "torch.32",
+      "asset": "scenery.beetle-lantern",
+      "x": 108.5,
+      "z": 24.5,
+      "yaw": 3.559999999999998,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 6.0
+        }
+      }
+    },
+    {
+      "id": "torch.33",
+      "asset": "scenery.beetle-lantern",
+      "x": 122.5,
+      "z": 24.5,
+      "yaw": 4.259999999999997,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.34",
+      "asset": "scenery.beetle-lantern",
+      "x": 136.5,
+      "z": 24.5,
+      "yaw": 4.959999999999996,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 8.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.35",
+      "asset": "scenery.beetle-lantern",
+      "x": 150.5,
+      "z": 24.5,
+      "yaw": 5.659999999999999,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      }
+    },
+    {
+      "id": "torch.36",
+      "asset": "scenery.beetle-lantern",
+      "x": 164.5,
+      "z": 24.5,
+      "yaw": 0.0799999999999983,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      }
+    },
+    {
+      "id": "torch.37",
+      "asset": "scenery.beetle-lantern",
+      "x": 178.5,
+      "z": 24.5,
+      "yaw": 0.7799999999999976,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.38",
+      "asset": "scenery.beetle-lantern",
+      "x": 192.5,
+      "z": 24.5,
+      "yaw": 1.4799999999999969,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 7.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.39",
+      "asset": "scenery.beetle-lantern",
+      "x": 206.5,
+      "z": 24.5,
+      "yaw": 2.179999999999996,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 8.0
+        }
+      }
+    },
+    {
+      "id": "torch.40",
+      "asset": "scenery.beetle-lantern",
+      "x": 220.5,
+      "z": 24.5,
+      "yaw": 2.879999999999999,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      }
+    },
+    {
+      "id": "torch.41",
+      "asset": "scenery.beetle-lantern",
+      "x": 234.5,
+      "z": 24.5,
+      "yaw": 3.5799999999999983,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.42",
+      "asset": "scenery.beetle-lantern",
+      "x": 248.5,
+      "z": 24.5,
+      "yaw": 4.279999999999998,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 6.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.43",
+      "asset": "scenery.beetle-lantern",
+      "x": 262.5,
+      "z": 24.5,
+      "yaw": 4.979999999999997,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 7.0
+        }
+      }
+    },
+    {
+      "id": "torch.44",
+      "asset": "scenery.beetle-lantern",
+      "x": 276.5,
+      "z": 24.5,
+      "yaw": 5.679999999999996,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 8.0
+        }
+      }
+    },
+    {
+      "id": "torch.45",
+      "asset": "scenery.beetle-lantern",
+      "x": 290.5,
+      "z": 24.5,
+      "yaw": 0.0999999999999952,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.46",
+      "asset": "scenery.beetle-lantern",
+      "x": 24.5,
+      "z": 38.5,
+      "yaw": 0.7999999999999945,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.47",
+      "asset": "scenery.beetle-lantern",
+      "x": 38.5,
+      "z": 38.5,
+      "yaw": 1.4999999999999973,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 6.0
+        }
+      }
+    },
+    {
+      "id": "torch.48",
+      "asset": "scenery.beetle-lantern",
+      "x": 52.5,
+      "z": 38.5,
+      "yaw": 2.199999999999993,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 7.0
+        }
+      }
+    },
+    {
+      "id": "torch.49",
+      "asset": "scenery.beetle-lantern",
+      "x": 66.5,
+      "z": 38.5,
+      "yaw": 2.899999999999996,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.50",
+      "asset": "scenery.beetle-lantern",
+      "x": 80.5,
+      "z": 38.5,
+      "yaw": 3.5999999999999988,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.51",
+      "asset": "scenery.beetle-lantern",
+      "x": 94.5,
+      "z": 38.5,
+      "yaw": 4.2999999999999945,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      }
+    },
+    {
+      "id": "torch.52",
+      "asset": "scenery.beetle-lantern",
+      "x": 108.5,
+      "z": 38.5,
+      "yaw": 4.999999999999997,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 6.0
+        }
+      }
+    },
+    {
+      "id": "torch.53",
+      "asset": "scenery.beetle-lantern",
+      "x": 122.5,
+      "z": 38.5,
+      "yaw": 5.699999999999993,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.54",
+      "asset": "scenery.beetle-lantern",
+      "x": 136.5,
+      "z": 38.5,
+      "yaw": 0.11999999999999567,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 8.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.55",
+      "asset": "scenery.beetle-lantern",
+      "x": 150.5,
+      "z": 38.5,
+      "yaw": 0.8199999999999985,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      }
+    },
+    {
+      "id": "torch.56",
+      "asset": "scenery.beetle-lantern",
+      "x": 164.5,
+      "z": 38.5,
+      "yaw": 1.5199999999999942,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      }
+    },
+    {
+      "id": "torch.57",
+      "asset": "scenery.beetle-lantern",
+      "x": 178.5,
+      "z": 38.5,
+      "yaw": 2.219999999999997,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.58",
+      "asset": "scenery.beetle-lantern",
+      "x": 192.5,
+      "z": 38.5,
+      "yaw": 2.919999999999993,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 7.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.59",
+      "asset": "scenery.beetle-lantern",
+      "x": 206.5,
+      "z": 38.5,
+      "yaw": 3.6199999999999957,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 8.0
+        }
+      }
+    },
+    {
+      "id": "torch.60",
+      "asset": "scenery.beetle-lantern",
+      "x": 220.5,
+      "z": 38.5,
+      "yaw": 4.3199999999999985,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      }
+    },
+    {
+      "id": "torch.61",
+      "asset": "scenery.beetle-lantern",
+      "x": 234.5,
+      "z": 38.5,
+      "yaw": 5.019999999999994,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.62",
+      "asset": "scenery.beetle-lantern",
+      "x": 248.5,
+      "z": 38.5,
+      "yaw": 5.719999999999997,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 6.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.63",
+      "asset": "scenery.beetle-lantern",
+      "x": 262.5,
+      "z": 38.5,
+      "yaw": 0.13999999999999257,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 7.0
+        }
+      }
+    },
+    {
+      "id": "torch.64",
+      "asset": "scenery.beetle-lantern",
+      "x": 276.5,
+      "z": 38.5,
+      "yaw": 0.8399999999999954,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 8.0
+        }
+      }
+    },
+    {
+      "id": "torch.65",
+      "asset": "scenery.beetle-lantern",
+      "x": 290.5,
+      "z": 38.5,
+      "yaw": 1.5399999999999983,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.66",
+      "asset": "scenery.beetle-lantern",
+      "x": 24.5,
+      "z": 52.5,
+      "yaw": 2.239999999999994,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.67",
+      "asset": "scenery.beetle-lantern",
+      "x": 38.5,
+      "z": 52.5,
+      "yaw": 2.939999999999997,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 6.0
+        }
+      }
+    },
+    {
+      "id": "torch.68",
+      "asset": "scenery.beetle-lantern",
+      "x": 52.5,
+      "z": 52.5,
+      "yaw": 3.6399999999999926,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 7.0
+        }
+      }
+    },
+    {
+      "id": "torch.69",
+      "asset": "scenery.beetle-lantern",
+      "x": 66.5,
+      "z": 52.5,
+      "yaw": 4.339999999999995,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.70",
+      "asset": "scenery.beetle-lantern",
+      "x": 80.5,
+      "z": 52.5,
+      "yaw": 5.039999999999998,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.71",
+      "asset": "scenery.beetle-lantern",
+      "x": 94.5,
+      "z": 52.5,
+      "yaw": 5.739999999999994,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      }
+    },
+    {
+      "id": "torch.72",
+      "asset": "scenery.beetle-lantern",
+      "x": 108.5,
+      "z": 52.5,
+      "yaw": 0.1599999999999966,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 6.0
+        }
+      }
+    },
+    {
+      "id": "torch.73",
+      "asset": "scenery.beetle-lantern",
+      "x": 122.5,
+      "z": 52.5,
+      "yaw": 0.8599999999999923,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.74",
+      "asset": "scenery.beetle-lantern",
+      "x": 136.5,
+      "z": 52.5,
+      "yaw": 1.5599999999999952,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 8.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.75",
+      "asset": "scenery.beetle-lantern",
+      "x": 150.5,
+      "z": 52.5,
+      "yaw": 2.259999999999998,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      }
+    },
+    {
+      "id": "torch.76",
+      "asset": "scenery.beetle-lantern",
+      "x": 164.5,
+      "z": 52.5,
+      "yaw": 2.9599999999999937,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      }
+    },
+    {
+      "id": "torch.77",
+      "asset": "scenery.beetle-lantern",
+      "x": 178.5,
+      "z": 52.5,
+      "yaw": 3.6599999999999966,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.78",
+      "asset": "scenery.beetle-lantern",
+      "x": 192.5,
+      "z": 52.5,
+      "yaw": 4.359999999999992,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 7.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.79",
+      "asset": "scenery.beetle-lantern",
+      "x": 206.5,
+      "z": 52.5,
+      "yaw": 5.059999999999995,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 8.0
+        }
+      }
+    },
+    {
+      "id": "torch.80",
+      "asset": "scenery.beetle-lantern",
+      "x": 220.5,
+      "z": 52.5,
+      "yaw": 5.759999999999998,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      }
+    },
+    {
+      "id": "torch.81",
+      "asset": "scenery.beetle-lantern",
+      "x": 234.5,
+      "z": 52.5,
+      "yaw": 0.1799999999999935,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.82",
+      "asset": "scenery.beetle-lantern",
+      "x": 248.5,
+      "z": 52.5,
+      "yaw": 0.8799999999999963,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 6.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.83",
+      "asset": "scenery.beetle-lantern",
+      "x": 262.5,
+      "z": 52.5,
+      "yaw": 1.579999999999992,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 7.0
+        }
+      }
+    },
+    {
+      "id": "torch.84",
+      "asset": "scenery.beetle-lantern",
+      "x": 276.5,
+      "z": 52.5,
+      "yaw": 2.279999999999995,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 8.0
+        }
+      }
+    },
+    {
+      "id": "torch.85",
+      "asset": "scenery.beetle-lantern",
+      "x": 290.5,
+      "z": 52.5,
+      "yaw": 2.9799999999999907,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.86",
+      "asset": "scenery.beetle-lantern",
+      "x": 24.5,
+      "z": 66.5,
+      "yaw": 3.6799999999999935,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.87",
+      "asset": "scenery.beetle-lantern",
+      "x": 38.5,
+      "z": 66.5,
+      "yaw": 4.379999999999996,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 6.0
+        }
+      }
+    },
+    {
+      "id": "torch.88",
+      "asset": "scenery.beetle-lantern",
+      "x": 52.5,
+      "z": 66.5,
+      "yaw": 5.079999999999992,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 7.0
+        }
+      }
+    },
+    {
+      "id": "torch.89",
+      "asset": "scenery.beetle-lantern",
+      "x": 66.5,
+      "z": 66.5,
+      "yaw": 5.779999999999995,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.90",
+      "asset": "scenery.beetle-lantern",
+      "x": 80.5,
+      "z": 66.5,
+      "yaw": 0.1999999999999904,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.91",
+      "asset": "scenery.beetle-lantern",
+      "x": 94.5,
+      "z": 66.5,
+      "yaw": 0.8999999999999932,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      }
+    },
+    {
+      "id": "torch.92",
+      "asset": "scenery.beetle-lantern",
+      "x": 108.5,
+      "z": 66.5,
+      "yaw": 1.599999999999989,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 6.0
+        }
+      }
+    },
+    {
+      "id": "torch.93",
+      "asset": "scenery.beetle-lantern",
+      "x": 122.5,
+      "z": 66.5,
+      "yaw": 2.299999999999992,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.94",
+      "asset": "scenery.beetle-lantern",
+      "x": 136.5,
+      "z": 66.5,
+      "yaw": 2.9999999999999947,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 8.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.95",
+      "asset": "scenery.beetle-lantern",
+      "x": 150.5,
+      "z": 66.5,
+      "yaw": 3.6999999999999975,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      }
+    },
+    {
+      "id": "torch.96",
+      "asset": "scenery.beetle-lantern",
+      "x": 164.5,
+      "z": 66.5,
+      "yaw": 4.399999999999986,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      }
+    },
+    {
+      "id": "torch.97",
+      "asset": "scenery.beetle-lantern",
+      "x": 178.5,
+      "z": 66.5,
+      "yaw": 5.099999999999989,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.98",
+      "asset": "scenery.beetle-lantern",
+      "x": 192.5,
+      "z": 66.5,
+      "yaw": 5.799999999999992,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 7.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.99",
+      "asset": "scenery.beetle-lantern",
+      "x": 206.5,
+      "z": 66.5,
+      "yaw": 0.21999999999999442,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 8.0
+        }
+      }
+    },
+    {
+      "id": "torch.100",
+      "asset": "scenery.beetle-lantern",
+      "x": 220.5,
+      "z": 66.5,
+      "yaw": 0.9199999999999973,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      }
+    },
+    {
+      "id": "torch.101",
+      "asset": "scenery.beetle-lantern",
+      "x": 234.5,
+      "z": 66.5,
+      "yaw": 1.619999999999986,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.102",
+      "asset": "scenery.beetle-lantern",
+      "x": 248.5,
+      "z": 66.5,
+      "yaw": 2.3199999999999887,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 6.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.103",
+      "asset": "scenery.beetle-lantern",
+      "x": 262.5,
+      "z": 66.5,
+      "yaw": 3.0199999999999916,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 7.0
+        }
+      }
+    },
+    {
+      "id": "torch.104",
+      "asset": "scenery.beetle-lantern",
+      "x": 276.5,
+      "z": 66.5,
+      "yaw": 3.7199999999999944,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 8.0
+        }
+      }
+    },
+    {
+      "id": "torch.105",
+      "asset": "scenery.beetle-lantern",
+      "x": 290.5,
+      "z": 66.5,
+      "yaw": 4.419999999999997,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.106",
+      "asset": "scenery.beetle-lantern",
+      "x": 24.5,
+      "z": 80.5,
+      "yaw": 5.119999999999986,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.107",
+      "asset": "scenery.beetle-lantern",
+      "x": 38.5,
+      "z": 80.5,
+      "yaw": 5.819999999999989,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 6.0
+        }
+      }
+    },
+    {
+      "id": "torch.108",
+      "asset": "scenery.beetle-lantern",
+      "x": 52.5,
+      "z": 80.5,
+      "yaw": 0.23999999999999133,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 7.0
+        }
+      }
+    },
+    {
+      "id": "torch.109",
+      "asset": "scenery.beetle-lantern",
+      "x": 66.5,
+      "z": 80.5,
+      "yaw": 0.9399999999999942,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.110",
+      "asset": "scenery.beetle-lantern",
+      "x": 80.5,
+      "z": 80.5,
+      "yaw": 1.639999999999997,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.111",
+      "asset": "scenery.beetle-lantern",
+      "x": 94.5,
+      "z": 80.5,
+      "yaw": 2.3399999999999856,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      }
+    },
+    {
+      "id": "torch.112",
+      "asset": "scenery.beetle-lantern",
+      "x": 108.5,
+      "z": 80.5,
+      "yaw": 3.0399999999999885,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 6.0
+        }
+      }
+    },
+    {
+      "id": "torch.113",
+      "asset": "scenery.beetle-lantern",
+      "x": 122.5,
+      "z": 80.5,
+      "yaw": 3.7399999999999913,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.114",
+      "asset": "scenery.beetle-lantern",
+      "x": 136.5,
+      "z": 80.5,
+      "yaw": 4.439999999999994,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 8.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.115",
+      "asset": "scenery.beetle-lantern",
+      "x": 150.5,
+      "z": 80.5,
+      "yaw": 5.139999999999997,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      }
+    },
+    {
+      "id": "torch.116",
+      "asset": "scenery.beetle-lantern",
+      "x": 164.5,
+      "z": 80.5,
+      "yaw": 5.839999999999986,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      }
+    },
+    {
+      "id": "torch.117",
+      "asset": "scenery.beetle-lantern",
+      "x": 178.5,
+      "z": 80.5,
+      "yaw": 0.25999999999998824,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.118",
+      "asset": "scenery.beetle-lantern",
+      "x": 192.5,
+      "z": 80.5,
+      "yaw": 0.9599999999999911,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 7.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.119",
+      "asset": "scenery.beetle-lantern",
+      "x": 206.5,
+      "z": 80.5,
+      "yaw": 1.659999999999994,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 8.0
+        }
+      }
+    },
+    {
+      "id": "torch.120",
+      "asset": "scenery.beetle-lantern",
+      "x": 220.5,
+      "z": 80.5,
+      "yaw": 2.3599999999999968,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      }
+    },
+    {
+      "id": "torch.121",
+      "asset": "scenery.beetle-lantern",
+      "x": 234.5,
+      "z": 80.5,
+      "yaw": 3.0599999999999854,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.122",
+      "asset": "scenery.beetle-lantern",
+      "x": 248.5,
+      "z": 80.5,
+      "yaw": 3.7599999999999882,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 6.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.123",
+      "asset": "scenery.beetle-lantern",
+      "x": 262.5,
+      "z": 80.5,
+      "yaw": 4.459999999999991,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 7.0
+        }
+      }
+    },
+    {
+      "id": "torch.124",
+      "asset": "scenery.beetle-lantern",
+      "x": 276.5,
+      "z": 80.5,
+      "yaw": 5.159999999999994,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 8.0
+        }
+      }
+    },
+    {
+      "id": "torch.125",
+      "asset": "scenery.beetle-lantern",
+      "x": 290.5,
+      "z": 80.5,
+      "yaw": 5.859999999999997,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.126",
+      "asset": "scenery.beetle-lantern",
+      "x": 24.5,
+      "z": 94.5,
+      "yaw": 0.27999999999998515,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.127",
+      "asset": "scenery.beetle-lantern",
+      "x": 38.5,
+      "z": 94.5,
+      "yaw": 0.979999999999988,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 6.0
+        }
+      }
+    },
+    {
+      "id": "torch.128",
+      "asset": "scenery.beetle-lantern",
+      "x": 52.5,
+      "z": 94.5,
+      "yaw": 1.6799999999999908,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 7.0
+        }
+      }
+    },
+    {
+      "id": "torch.129",
+      "asset": "scenery.beetle-lantern",
+      "x": 66.5,
+      "z": 94.5,
+      "yaw": 2.3799999999999937,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.130",
+      "asset": "scenery.beetle-lantern",
+      "x": 80.5,
+      "z": 94.5,
+      "yaw": 3.0799999999999965,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.131",
+      "asset": "scenery.beetle-lantern",
+      "x": 94.5,
+      "z": 94.5,
+      "yaw": 3.779999999999985,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      }
+    },
+    {
+      "id": "torch.132",
+      "asset": "scenery.beetle-lantern",
+      "x": 108.5,
+      "z": 94.5,
+      "yaw": 4.479999999999988,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 6.0
+        }
+      }
+    },
+    {
+      "id": "torch.133",
+      "asset": "scenery.beetle-lantern",
+      "x": 122.5,
+      "z": 94.5,
+      "yaw": 5.179999999999991,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.134",
+      "asset": "scenery.beetle-lantern",
+      "x": 136.5,
+      "z": 94.5,
+      "yaw": 5.879999999999994,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 8.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.135",
+      "asset": "scenery.beetle-lantern",
+      "x": 150.5,
+      "z": 94.5,
+      "yaw": 0.29999999999999627,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      }
+    },
+    {
+      "id": "torch.136",
+      "asset": "scenery.beetle-lantern",
+      "x": 164.5,
+      "z": 94.5,
+      "yaw": 0.9999999999999849,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      }
+    },
+    {
+      "id": "torch.137",
+      "asset": "scenery.beetle-lantern",
+      "x": 178.5,
+      "z": 94.5,
+      "yaw": 1.6999999999999877,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.138",
+      "asset": "scenery.beetle-lantern",
+      "x": 192.5,
+      "z": 94.5,
+      "yaw": 2.3999999999999906,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 7.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.139",
+      "asset": "scenery.beetle-lantern",
+      "x": 206.5,
+      "z": 94.5,
+      "yaw": 3.0999999999999934,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 8.0
+        }
+      }
+    },
+    {
+      "id": "torch.140",
+      "asset": "scenery.beetle-lantern",
+      "x": 220.5,
+      "z": 94.5,
+      "yaw": 3.7999999999999963,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      }
+    },
+    {
+      "id": "torch.141",
+      "asset": "scenery.beetle-lantern",
+      "x": 234.5,
+      "z": 94.5,
+      "yaw": 4.499999999999985,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.142",
+      "asset": "scenery.beetle-lantern",
+      "x": 248.5,
+      "z": 94.5,
+      "yaw": 5.199999999999988,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 6.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.143",
+      "asset": "scenery.beetle-lantern",
+      "x": 262.5,
+      "z": 94.5,
+      "yaw": 5.899999999999991,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 7.0
+        }
+      }
+    },
+    {
+      "id": "torch.144",
+      "asset": "scenery.beetle-lantern",
+      "x": 276.5,
+      "z": 94.5,
+      "yaw": 0.3199999999999932,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 8.0
+        }
+      }
+    },
+    {
+      "id": "torch.145",
+      "asset": "scenery.beetle-lantern",
+      "x": 290.5,
+      "z": 94.5,
+      "yaw": 1.019999999999996,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.146",
+      "asset": "scenery.beetle-lantern",
+      "x": 24.5,
+      "z": 108.5,
+      "yaw": 1.7199999999999847,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.147",
+      "asset": "scenery.beetle-lantern",
+      "x": 38.5,
+      "z": 108.5,
+      "yaw": 2.4199999999999875,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 6.0
+        }
+      }
+    },
+    {
+      "id": "torch.148",
+      "asset": "scenery.beetle-lantern",
+      "x": 52.5,
+      "z": 108.5,
+      "yaw": 3.1199999999999903,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 7.0
+        }
+      }
+    },
+    {
+      "id": "torch.149",
+      "asset": "scenery.beetle-lantern",
+      "x": 66.5,
+      "z": 108.5,
+      "yaw": 3.819999999999993,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.150",
+      "asset": "scenery.beetle-lantern",
+      "x": 80.5,
+      "z": 108.5,
+      "yaw": 4.519999999999996,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.151",
+      "asset": "scenery.beetle-lantern",
+      "x": 94.5,
+      "z": 108.5,
+      "yaw": 5.219999999999985,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      }
+    },
+    {
+      "id": "torch.152",
+      "asset": "scenery.beetle-lantern",
+      "x": 108.5,
+      "z": 108.5,
+      "yaw": 5.9199999999999875,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 6.0
+        }
+      }
+    },
+    {
+      "id": "torch.153",
+      "asset": "scenery.beetle-lantern",
+      "x": 122.5,
+      "z": 108.5,
+      "yaw": 0.3399999999999901,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.154",
+      "asset": "scenery.beetle-lantern",
+      "x": 136.5,
+      "z": 108.5,
+      "yaw": 1.039999999999993,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 8.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.155",
+      "asset": "scenery.beetle-lantern",
+      "x": 150.5,
+      "z": 108.5,
+      "yaw": 1.7399999999999958,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      }
+    },
+    {
+      "id": "torch.156",
+      "asset": "scenery.beetle-lantern",
+      "x": 164.5,
+      "z": 108.5,
+      "yaw": 2.4399999999999844,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      }
+    },
+    {
+      "id": "torch.157",
+      "asset": "scenery.beetle-lantern",
+      "x": 178.5,
+      "z": 108.5,
+      "yaw": 3.1399999999999872,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.158",
+      "asset": "scenery.beetle-lantern",
+      "x": 192.5,
+      "z": 108.5,
+      "yaw": 3.83999999999999,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 7.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.159",
+      "asset": "scenery.beetle-lantern",
+      "x": 206.5,
+      "z": 108.5,
+      "yaw": 4.539999999999993,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 8.0
+        }
+      }
+    },
+    {
+      "id": "torch.160",
+      "asset": "scenery.beetle-lantern",
+      "x": 220.5,
+      "z": 108.5,
+      "yaw": 5.239999999999996,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      }
+    },
+    {
+      "id": "torch.161",
+      "asset": "scenery.beetle-lantern",
+      "x": 234.5,
+      "z": 108.5,
+      "yaw": 5.939999999999984,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.162",
+      "asset": "scenery.beetle-lantern",
+      "x": 24.5,
+      "z": 122.5,
+      "yaw": 0.359999999999987,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.163",
+      "asset": "scenery.beetle-lantern",
+      "x": 122.5,
+      "z": 122.5,
+      "yaw": 1.0599999999999898,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.164",
+      "asset": "scenery.beetle-lantern",
+      "x": 136.5,
+      "z": 122.5,
+      "yaw": 1.7599999999999927,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 8.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.165",
+      "asset": "scenery.beetle-lantern",
+      "x": 150.5,
+      "z": 122.5,
+      "yaw": 2.4599999999999813,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      }
+    },
+    {
+      "id": "torch.166",
+      "asset": "scenery.beetle-lantern",
+      "x": 164.5,
+      "z": 122.5,
+      "yaw": 3.159999999999984,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      }
+    },
+    {
+      "id": "torch.167",
+      "asset": "scenery.beetle-lantern",
+      "x": 178.5,
+      "z": 122.5,
+      "yaw": 3.859999999999987,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.168",
+      "asset": "scenery.beetle-lantern",
+      "x": 192.5,
+      "z": 122.5,
+      "yaw": 4.55999999999999,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 7.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.169",
+      "asset": "scenery.beetle-lantern",
+      "x": 206.5,
+      "z": 122.5,
+      "yaw": 5.259999999999993,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 8.0
+        }
+      }
+    },
+    {
+      "id": "torch.170",
+      "asset": "scenery.beetle-lantern",
+      "x": 220.5,
+      "z": 122.5,
+      "yaw": 5.959999999999981,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      }
+    },
+    {
+      "id": "torch.171",
+      "asset": "scenery.beetle-lantern",
+      "x": 24.5,
+      "z": 136.5,
+      "yaw": 0.3799999999999839,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.172",
+      "asset": "scenery.beetle-lantern",
+      "x": 122.5,
+      "z": 136.5,
+      "yaw": 1.0799999999999867,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.173",
+      "asset": "scenery.beetle-lantern",
+      "x": 136.5,
+      "z": 136.5,
+      "yaw": 1.7799999999999896,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 8.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.174",
+      "asset": "scenery.beetle-lantern",
+      "x": 150.5,
+      "z": 136.5,
+      "yaw": 2.4799999999999924,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      }
+    },
+    {
+      "id": "torch.175",
+      "asset": "scenery.beetle-lantern",
+      "x": 164.5,
+      "z": 136.5,
+      "yaw": 3.179999999999981,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      }
+    },
+    {
+      "id": "torch.176",
+      "asset": "scenery.beetle-lantern",
+      "x": 178.5,
+      "z": 136.5,
+      "yaw": 3.879999999999984,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.177",
+      "asset": "scenery.beetle-lantern",
+      "x": 192.5,
+      "z": 136.5,
+      "yaw": 4.579999999999987,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 7.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.178",
+      "asset": "scenery.beetle-lantern",
+      "x": 220.5,
+      "z": 136.5,
+      "yaw": 5.27999999999999,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      }
+    },
+    {
+      "id": "torch.179",
+      "asset": "scenery.beetle-lantern",
+      "x": 24.5,
+      "z": 150.5,
+      "yaw": 5.979999999999992,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.180",
+      "asset": "scenery.beetle-lantern",
+      "x": 122.5,
+      "z": 150.5,
+      "yaw": 0.3999999999999808,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.181",
+      "asset": "scenery.beetle-lantern",
+      "x": 136.5,
+      "z": 150.5,
+      "yaw": 1.0999999999999837,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 8.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.182",
+      "asset": "scenery.beetle-lantern",
+      "x": 150.5,
+      "z": 150.5,
+      "yaw": 1.7999999999999865,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      }
+    },
+    {
+      "id": "torch.183",
+      "asset": "scenery.beetle-lantern",
+      "x": 164.5,
+      "z": 150.5,
+      "yaw": 2.4999999999999893,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      }
+    },
+    {
+      "id": "torch.184",
+      "asset": "scenery.beetle-lantern",
+      "x": 24.5,
+      "z": 164.5,
+      "yaw": 3.199999999999978,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.185",
+      "asset": "scenery.beetle-lantern",
+      "x": 122.5,
+      "z": 164.5,
+      "yaw": 3.899999999999995,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.186",
+      "asset": "scenery.beetle-lantern",
+      "x": 136.5,
+      "z": 164.5,
+      "yaw": 4.599999999999984,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 8.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.187",
+      "asset": "scenery.beetle-lantern",
+      "x": 150.5,
+      "z": 164.5,
+      "yaw": 5.300000000000001,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      }
+    },
+    {
+      "id": "torch.188",
+      "asset": "scenery.beetle-lantern",
+      "x": 164.5,
+      "z": 164.5,
+      "yaw": 5.999999999999989,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      }
+    },
+    {
+      "id": "torch.189",
+      "asset": "scenery.beetle-lantern",
+      "x": 24.5,
+      "z": 178.5,
+      "yaw": 0.4199999999999777,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.190",
+      "asset": "scenery.beetle-lantern",
+      "x": 122.5,
+      "z": 178.5,
+      "yaw": 1.1199999999999948,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.191",
+      "asset": "scenery.beetle-lantern",
+      "x": 136.5,
+      "z": 178.5,
+      "yaw": 1.8199999999999834,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 8.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.192",
+      "asset": "scenery.beetle-lantern",
+      "x": 150.5,
+      "z": 178.5,
+      "yaw": 2.519999999999972,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      }
+    },
+    {
+      "id": "torch.193",
+      "asset": "scenery.beetle-lantern",
+      "x": 290.5,
+      "z": 178.5,
+      "yaw": 3.219999999999989,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.194",
+      "asset": "scenery.beetle-lantern",
+      "x": 24.5,
+      "z": 192.5,
+      "yaw": 3.9199999999999777,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.195",
+      "asset": "scenery.beetle-lantern",
+      "x": 122.5,
+      "z": 192.5,
+      "yaw": 4.619999999999995,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.196",
+      "asset": "scenery.beetle-lantern",
+      "x": 136.5,
+      "z": 192.5,
+      "yaw": 5.319999999999983,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 8.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.197",
+      "asset": "scenery.beetle-lantern",
+      "x": 150.5,
+      "z": 192.5,
+      "yaw": 6.019999999999972,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      }
+    },
+    {
+      "id": "torch.198",
+      "asset": "scenery.beetle-lantern",
+      "x": 24.5,
+      "z": 206.5,
+      "yaw": 0.43999999999998884,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.199",
+      "asset": "scenery.beetle-lantern",
+      "x": 38.5,
+      "z": 206.5,
+      "yaw": 1.1399999999999775,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 6.0
+        }
+      }
+    },
+    {
+      "id": "torch.200",
+      "asset": "scenery.beetle-lantern",
+      "x": 52.5,
+      "z": 206.5,
+      "yaw": 1.8399999999999945,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 7.0
+        }
+      }
+    },
+    {
+      "id": "torch.201",
+      "asset": "scenery.beetle-lantern",
+      "x": 66.5,
+      "z": 206.5,
+      "yaw": 2.539999999999983,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.202",
+      "asset": "scenery.beetle-lantern",
+      "x": 80.5,
+      "z": 206.5,
+      "yaw": 3.239999999999972,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.203",
+      "asset": "scenery.beetle-lantern",
+      "x": 94.5,
+      "z": 206.5,
+      "yaw": 3.939999999999989,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      }
+    },
+    {
+      "id": "torch.204",
+      "asset": "scenery.beetle-lantern",
+      "x": 108.5,
+      "z": 206.5,
+      "yaw": 4.6399999999999775,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 6.0
+        }
+      }
+    },
+    {
+      "id": "torch.205",
+      "asset": "scenery.beetle-lantern",
+      "x": 122.5,
+      "z": 206.5,
+      "yaw": 5.3399999999999945,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.206",
+      "asset": "scenery.beetle-lantern",
+      "x": 136.5,
+      "z": 206.5,
+      "yaw": 6.039999999999983,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 8.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.207",
+      "asset": "scenery.beetle-lantern",
+      "x": 150.5,
+      "z": 206.5,
+      "yaw": 0.45999999999997154,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      }
+    },
+    {
+      "id": "torch.208",
+      "asset": "scenery.beetle-lantern",
+      "x": 164.5,
+      "z": 206.5,
+      "yaw": 1.1599999999999886,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      }
+    },
+    {
+      "id": "torch.209",
+      "asset": "scenery.beetle-lantern",
+      "x": 234.5,
+      "z": 206.5,
+      "yaw": 1.8599999999999772,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.210",
+      "asset": "scenery.beetle-lantern",
+      "x": 24.5,
+      "z": 220.5,
+      "yaw": 2.5599999999999943,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.211",
+      "asset": "scenery.beetle-lantern",
+      "x": 38.5,
+      "z": 220.5,
+      "yaw": 3.259999999999983,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 6.0
+        }
+      }
+    },
+    {
+      "id": "torch.212",
+      "asset": "scenery.beetle-lantern",
+      "x": 52.5,
+      "z": 220.5,
+      "yaw": 3.9599999999999715,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 7.0
+        }
+      }
+    },
+    {
+      "id": "torch.213",
+      "asset": "scenery.beetle-lantern",
+      "x": 66.5,
+      "z": 220.5,
+      "yaw": 4.659999999999989,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.214",
+      "asset": "scenery.beetle-lantern",
+      "x": 80.5,
+      "z": 220.5,
+      "yaw": 5.359999999999977,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.215",
+      "asset": "scenery.beetle-lantern",
+      "x": 94.5,
+      "z": 220.5,
+      "yaw": 6.059999999999994,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      }
+    },
+    {
+      "id": "torch.216",
+      "asset": "scenery.beetle-lantern",
+      "x": 108.5,
+      "z": 220.5,
+      "yaw": 0.47999999999998266,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 6.0
+        }
+      }
+    },
+    {
+      "id": "torch.217",
+      "asset": "scenery.beetle-lantern",
+      "x": 122.5,
+      "z": 220.5,
+      "yaw": 1.1799999999999713,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.218",
+      "asset": "scenery.beetle-lantern",
+      "x": 136.5,
+      "z": 220.5,
+      "yaw": 1.8799999999999883,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 8.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.219",
+      "asset": "scenery.beetle-lantern",
+      "x": 150.5,
+      "z": 220.5,
+      "yaw": 2.579999999999977,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      }
+    },
+    {
+      "id": "torch.220",
+      "asset": "scenery.beetle-lantern",
+      "x": 164.5,
+      "z": 220.5,
+      "yaw": 3.279999999999994,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      }
+    },
+    {
+      "id": "torch.221",
+      "asset": "scenery.beetle-lantern",
+      "x": 234.5,
+      "z": 220.5,
+      "yaw": 3.9799999999999827,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.222",
+      "asset": "scenery.beetle-lantern",
+      "x": 248.5,
+      "z": 220.5,
+      "yaw": 4.679999999999971,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 6.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.223",
+      "asset": "scenery.beetle-lantern",
+      "x": 262.5,
+      "z": 220.5,
+      "yaw": 5.379999999999988,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 7.0
+        }
+      }
+    },
+    {
+      "id": "torch.224",
+      "asset": "scenery.beetle-lantern",
+      "x": 276.5,
+      "z": 220.5,
+      "yaw": 6.079999999999977,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 8.0
+        }
+      }
+    },
+    {
+      "id": "torch.225",
+      "asset": "scenery.beetle-lantern",
+      "x": 290.5,
+      "z": 220.5,
+      "yaw": 0.4999999999999938,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.226",
+      "asset": "scenery.beetle-lantern",
+      "x": 24.5,
+      "z": 234.5,
+      "yaw": 1.1999999999999824,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.227",
+      "asset": "scenery.beetle-lantern",
+      "x": 38.5,
+      "z": 234.5,
+      "yaw": 1.899999999999971,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 6.0
+        }
+      }
+    },
+    {
+      "id": "torch.228",
+      "asset": "scenery.beetle-lantern",
+      "x": 52.5,
+      "z": 234.5,
+      "yaw": 2.599999999999988,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 7.0
+        }
+      }
+    },
+    {
+      "id": "torch.229",
+      "asset": "scenery.beetle-lantern",
+      "x": 66.5,
+      "z": 234.5,
+      "yaw": 3.2999999999999767,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.230",
+      "asset": "scenery.beetle-lantern",
+      "x": 80.5,
+      "z": 234.5,
+      "yaw": 3.999999999999994,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.231",
+      "asset": "scenery.beetle-lantern",
+      "x": 94.5,
+      "z": 234.5,
+      "yaw": 4.699999999999982,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      }
+    },
+    {
+      "id": "torch.232",
+      "asset": "scenery.beetle-lantern",
+      "x": 108.5,
+      "z": 234.5,
+      "yaw": 5.399999999999971,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 6.0
+        }
+      }
+    },
+    {
+      "id": "torch.233",
+      "asset": "scenery.beetle-lantern",
+      "x": 122.5,
+      "z": 234.5,
+      "yaw": 6.099999999999988,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.234",
+      "asset": "scenery.beetle-lantern",
+      "x": 136.5,
+      "z": 234.5,
+      "yaw": 0.5199999999999765,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 8.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.235",
+      "asset": "scenery.beetle-lantern",
+      "x": 150.5,
+      "z": 234.5,
+      "yaw": 1.2199999999999935,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      }
+    },
+    {
+      "id": "torch.236",
+      "asset": "scenery.beetle-lantern",
+      "x": 164.5,
+      "z": 234.5,
+      "yaw": 1.9199999999999822,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      }
+    },
+    {
+      "id": "torch.237",
+      "asset": "scenery.beetle-lantern",
+      "x": 178.5,
+      "z": 234.5,
+      "yaw": 2.619999999999971,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.238",
+      "asset": "scenery.beetle-lantern",
+      "x": 192.5,
+      "z": 234.5,
+      "yaw": 3.319999999999988,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 7.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.239",
+      "asset": "scenery.beetle-lantern",
+      "x": 206.5,
+      "z": 234.5,
+      "yaw": 4.0199999999999765,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 8.0
+        }
+      }
+    },
+    {
+      "id": "torch.240",
+      "asset": "scenery.beetle-lantern",
+      "x": 220.5,
+      "z": 234.5,
+      "yaw": 4.7199999999999935,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      }
+    },
+    {
+      "id": "torch.241",
+      "asset": "scenery.beetle-lantern",
+      "x": 234.5,
+      "z": 234.5,
+      "yaw": 5.419999999999982,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.242",
+      "asset": "scenery.beetle-lantern",
+      "x": 24.5,
+      "z": 248.5,
+      "yaw": 6.119999999999971,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.243",
+      "asset": "scenery.beetle-lantern",
+      "x": 38.5,
+      "z": 248.5,
+      "yaw": 0.5399999999999876,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 6.0
+        }
+      }
+    },
+    {
+      "id": "torch.244",
+      "asset": "scenery.beetle-lantern",
+      "x": 52.5,
+      "z": 248.5,
+      "yaw": 1.2399999999999762,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 7.0
+        }
+      }
+    },
+    {
+      "id": "torch.245",
+      "asset": "scenery.beetle-lantern",
+      "x": 66.5,
+      "z": 248.5,
+      "yaw": 1.9399999999999933,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.246",
+      "asset": "scenery.beetle-lantern",
+      "x": 80.5,
+      "z": 248.5,
+      "yaw": 2.639999999999982,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.247",
+      "asset": "scenery.beetle-lantern",
+      "x": 94.5,
+      "z": 248.5,
+      "yaw": 3.3399999999999705,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      }
+    },
+    {
+      "id": "torch.248",
+      "asset": "scenery.beetle-lantern",
+      "x": 108.5,
+      "z": 248.5,
+      "yaw": 4.039999999999988,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 6.0
+        }
+      }
+    },
+    {
+      "id": "torch.249",
+      "asset": "scenery.beetle-lantern",
+      "x": 122.5,
+      "z": 248.5,
+      "yaw": 4.739999999999976,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.250",
+      "asset": "scenery.beetle-lantern",
+      "x": 136.5,
+      "z": 248.5,
+      "yaw": 5.439999999999993,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 8.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.251",
+      "asset": "scenery.beetle-lantern",
+      "x": 150.5,
+      "z": 248.5,
+      "yaw": 6.139999999999982,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      }
+    },
+    {
+      "id": "torch.252",
+      "asset": "scenery.beetle-lantern",
+      "x": 164.5,
+      "z": 248.5,
+      "yaw": 0.5599999999999703,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      }
+    },
+    {
+      "id": "torch.253",
+      "asset": "scenery.beetle-lantern",
+      "x": 178.5,
+      "z": 248.5,
+      "yaw": 1.2599999999999874,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.254",
+      "asset": "scenery.beetle-lantern",
+      "x": 192.5,
+      "z": 248.5,
+      "yaw": 1.959999999999976,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 7.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.255",
+      "asset": "scenery.beetle-lantern",
+      "x": 206.5,
+      "z": 248.5,
+      "yaw": 2.659999999999993,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 8.0
+        }
+      }
+    },
+    {
+      "id": "torch.256",
+      "asset": "scenery.beetle-lantern",
+      "x": 220.5,
+      "z": 248.5,
+      "yaw": 3.3599999999999817,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      }
+    },
+    {
+      "id": "torch.257",
+      "asset": "scenery.beetle-lantern",
+      "x": 24.5,
+      "z": 262.5,
+      "yaw": 4.05999999999997,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.258",
+      "asset": "scenery.beetle-lantern",
+      "x": 38.5,
+      "z": 262.5,
+      "yaw": 4.759999999999987,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 6.0
+        }
+      }
+    },
+    {
+      "id": "torch.259",
+      "asset": "scenery.beetle-lantern",
+      "x": 52.5,
+      "z": 262.5,
+      "yaw": 5.459999999999976,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 7.0
+        }
+      }
+    },
+    {
+      "id": "torch.260",
+      "asset": "scenery.beetle-lantern",
+      "x": 66.5,
+      "z": 262.5,
+      "yaw": 6.159999999999993,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.261",
+      "asset": "scenery.beetle-lantern",
+      "x": 80.5,
+      "z": 262.5,
+      "yaw": 0.5799999999999814,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.262",
+      "asset": "scenery.beetle-lantern",
+      "x": 94.5,
+      "z": 262.5,
+      "yaw": 1.27999999999997,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      }
+    },
+    {
+      "id": "torch.263",
+      "asset": "scenery.beetle-lantern",
+      "x": 108.5,
+      "z": 262.5,
+      "yaw": 1.979999999999987,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 6.0
+        }
+      }
+    },
+    {
+      "id": "torch.264",
+      "asset": "scenery.beetle-lantern",
+      "x": 122.5,
+      "z": 262.5,
+      "yaw": 2.6799999999999757,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.265",
+      "asset": "scenery.beetle-lantern",
+      "x": 136.5,
+      "z": 262.5,
+      "yaw": 3.379999999999993,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 8.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.266",
+      "asset": "scenery.beetle-lantern",
+      "x": 150.5,
+      "z": 262.5,
+      "yaw": 4.079999999999981,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      }
+    },
+    {
+      "id": "torch.267",
+      "asset": "scenery.beetle-lantern",
+      "x": 164.5,
+      "z": 262.5,
+      "yaw": 4.77999999999997,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      }
+    },
+    {
+      "id": "torch.268",
+      "asset": "scenery.beetle-lantern",
+      "x": 178.5,
+      "z": 262.5,
+      "yaw": 5.479999999999987,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.269",
+      "asset": "scenery.beetle-lantern",
+      "x": 192.5,
+      "z": 262.5,
+      "yaw": 6.179999999999976,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 7.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.270",
+      "asset": "scenery.beetle-lantern",
+      "x": 206.5,
+      "z": 262.5,
+      "yaw": 0.5999999999999925,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 8.0
+        }
+      }
+    },
+    {
+      "id": "torch.271",
+      "asset": "scenery.beetle-lantern",
+      "x": 220.5,
+      "z": 262.5,
+      "yaw": 1.2999999999999812,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      }
+    },
+    {
+      "id": "torch.272",
+      "asset": "scenery.beetle-lantern",
+      "x": 234.5,
+      "z": 262.5,
+      "yaw": 1.9999999999999698,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.273",
+      "asset": "scenery.beetle-lantern",
+      "x": 24.5,
+      "z": 276.5,
+      "yaw": 2.699999999999987,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.274",
+      "asset": "scenery.beetle-lantern",
+      "x": 38.5,
+      "z": 276.5,
+      "yaw": 3.3999999999999755,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 6.0
+        }
+      }
+    },
+    {
+      "id": "torch.275",
+      "asset": "scenery.beetle-lantern",
+      "x": 52.5,
+      "z": 276.5,
+      "yaw": 4.0999999999999925,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 7.0
+        }
+      }
+    },
+    {
+      "id": "torch.276",
+      "asset": "scenery.beetle-lantern",
+      "x": 66.5,
+      "z": 276.5,
+      "yaw": 4.799999999999981,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.277",
+      "asset": "scenery.beetle-lantern",
+      "x": 80.5,
+      "z": 276.5,
+      "yaw": 5.49999999999997,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.278",
+      "asset": "scenery.beetle-lantern",
+      "x": 94.5,
+      "z": 276.5,
+      "yaw": 6.199999999999987,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      }
+    },
+    {
+      "id": "torch.279",
+      "asset": "scenery.beetle-lantern",
+      "x": 108.5,
+      "z": 276.5,
+      "yaw": 0.6199999999999752,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 6.0
+        }
+      }
+    },
+    {
+      "id": "torch.280",
+      "asset": "scenery.beetle-lantern",
+      "x": 122.5,
+      "z": 276.5,
+      "yaw": 1.3199999999999923,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.281",
+      "asset": "scenery.beetle-lantern",
+      "x": 136.5,
+      "z": 276.5,
+      "yaw": 2.019999999999981,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 8.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.282",
+      "asset": "scenery.beetle-lantern",
+      "x": 150.5,
+      "z": 276.5,
+      "yaw": 2.7199999999999696,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      }
+    },
+    {
+      "id": "torch.283",
+      "asset": "scenery.beetle-lantern",
+      "x": 164.5,
+      "z": 276.5,
+      "yaw": 3.4199999999999866,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      }
+    },
+    {
+      "id": "torch.284",
+      "asset": "scenery.beetle-lantern",
+      "x": 178.5,
+      "z": 276.5,
+      "yaw": 4.119999999999975,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.285",
+      "asset": "scenery.beetle-lantern",
+      "x": 192.5,
+      "z": 276.5,
+      "yaw": 4.819999999999992,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 7.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.286",
+      "asset": "scenery.beetle-lantern",
+      "x": 206.5,
+      "z": 276.5,
+      "yaw": 5.519999999999981,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 8.0
+        }
+      }
+    },
+    {
+      "id": "torch.287",
+      "asset": "scenery.beetle-lantern",
+      "x": 220.5,
+      "z": 276.5,
+      "yaw": 6.2199999999999696,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      }
+    },
+    {
+      "id": "torch.288",
+      "asset": "scenery.beetle-lantern",
+      "x": 234.5,
+      "z": 276.5,
+      "yaw": 0.6399999999999864,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.289",
+      "asset": "scenery.beetle-lantern",
+      "x": 24.5,
+      "z": 290.5,
+      "yaw": 1.339999999999975,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.290",
+      "asset": "scenery.beetle-lantern",
+      "x": 38.5,
+      "z": 290.5,
+      "yaw": 2.039999999999992,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 6.0
+        }
+      }
+    },
+    {
+      "id": "torch.291",
+      "asset": "scenery.beetle-lantern",
+      "x": 52.5,
+      "z": 290.5,
+      "yaw": 2.7399999999999807,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 7.0
+        }
+      }
+    },
+    {
+      "id": "torch.292",
+      "asset": "scenery.beetle-lantern",
+      "x": 66.5,
+      "z": 290.5,
+      "yaw": 3.4399999999999693,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.293",
+      "asset": "scenery.beetle-lantern",
+      "x": 80.5,
+      "z": 290.5,
+      "yaw": 4.139999999999986,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.294",
+      "asset": "scenery.beetle-lantern",
+      "x": 94.5,
+      "z": 290.5,
+      "yaw": 4.839999999999975,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      }
+    },
+    {
+      "id": "torch.295",
+      "asset": "scenery.beetle-lantern",
+      "x": 108.5,
+      "z": 290.5,
+      "yaw": 5.539999999999992,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 6.0
+        }
+      }
+    },
+    {
+      "id": "torch.296",
+      "asset": "scenery.beetle-lantern",
+      "x": 122.5,
+      "z": 290.5,
+      "yaw": 6.239999999999981,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.297",
+      "asset": "scenery.beetle-lantern",
+      "x": 136.5,
+      "z": 290.5,
+      "yaw": 0.6599999999999691,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 8.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.298",
+      "asset": "scenery.beetle-lantern",
+      "x": 150.5,
+      "z": 290.5,
+      "yaw": 1.359999999999986,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      }
+    },
+    {
+      "id": "torch.299",
+      "asset": "scenery.beetle-lantern",
+      "x": 164.5,
+      "z": 290.5,
+      "yaw": 2.0599999999999747,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 5.0
+        }
+      }
+    },
+    {
+      "id": "torch.300",
+      "asset": "scenery.beetle-lantern",
+      "x": 178.5,
+      "z": 290.5,
+      "yaw": 2.759999999999992,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.301",
+      "asset": "scenery.beetle-lantern",
+      "x": 192.5,
+      "z": 290.5,
+      "yaw": 3.4599999999999804,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 7.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.302",
+      "asset": "scenery.beetle-lantern",
+      "x": 206.5,
+      "z": 290.5,
+      "yaw": 4.159999999999969,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 8.0
+        }
+      }
+    },
+    {
+      "id": "torch.303",
+      "asset": "scenery.beetle-lantern",
+      "x": 220.5,
+      "z": 290.5,
+      "yaw": 4.859999999999986,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 9.0
+        }
+      }
+    },
+    {
+      "id": "torch.304",
+      "asset": "scenery.beetle-lantern",
+      "x": 234.5,
+      "z": 290.5,
+      "yaw": 5.559999999999975,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    },
+    {
+      "id": "torch.305",
+      "asset": "scenery.beetle-lantern",
+      "x": 248.5,
+      "z": 290.5,
+      "yaw": 6.259999999999992,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff8a35",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 6.0
+        }
+      },
+      "effects": [
+        {
+          "effect": "effect.fire.torch",
+          "y": 2.2
+        }
+      ]
+    },
+    {
+      "id": "torch.306",
+      "asset": "scenery.beetle-lantern",
+      "x": 262.5,
+      "z": 290.5,
+      "yaw": 0.6799999999999802,
+      "scale": 1.0,
+      "light": {
+        "color": "#ffb24f",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 7.0
+        }
+      }
+    },
+    {
+      "id": "torch.307",
+      "asset": "scenery.beetle-lantern",
+      "x": 276.5,
+      "z": 290.5,
+      "yaw": 1.3799999999999688,
+      "scale": 1.0,
+      "light": {
+        "color": "#ff6a2a",
+        "intensity": 1.2,
+        "range": 10.0,
+        "flicker": {
+          "amount": 0.3,
+          "rate": 8.0
+        }
+      }
+    },
+    {
+      "id": "torch.308",
+      "asset": "scenery.beetle-lantern",
+      "x": 290.5,
+      "z": 290.5,
+      "yaw": 2.079999999999986,
+      "scale": 1.0,
+      "light": {
+        "color": "#9b70ff",
+        "intensity": 1.2,
+        "range": 10.0
+      }
+    }
+  ]
+}
