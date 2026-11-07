@@ -58,7 +58,7 @@ AXIS = {'x': 0, 'y': 1, 'z': 2}
 
 def import_meshes(path, prefix):
     before = set(bpy.data.objects)
-    bpy.ops.import_scene.gltf(filepath=path)
+    kit.import_tripo(path)
     new = [o for o in bpy.data.objects if o not in before]
     for o in new:
         if o.type != 'MESH':

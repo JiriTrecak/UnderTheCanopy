@@ -38,7 +38,7 @@ CANISTER = 'tripo_part_3'  # the power canister with its pipes, right side (+X)
 # Static: 0 plinth, 2 upper body, 4/6/9 lower body, 5/7 horns, 8/10-13 trims and pipes.
 
 kit.reset()
-bpy.ops.import_scene.gltf(filepath=TOWER)
+kit.import_tripo(TOWER, metal='auto')
 for o in list(bpy.context.scene.objects):
     if o.type != 'MESH':
         for c in o.children:

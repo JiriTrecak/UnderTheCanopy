@@ -43,7 +43,7 @@ LICENSE = ('Generated with Tripo (image to 3D) from an ImageGen (gpt-image-2) co
 
 def load():
     kit.reset()
-    bpy.ops.import_scene.gltf(filepath=GLB)
+    kit.import_tripo(GLB, metal='auto')
     meshes = [o for o in bpy.context.scene.objects if o.type == 'MESH']
     obj = meshes[0]
     for o in meshes:
@@ -203,6 +203,7 @@ outer = float(np.abs(co[:, 0]).max())
 depth = float(co[:, 1].max() - co[:, 1].min())
 print('towers', size.round(2), 'outer', round(outer, 2))
 os.makedirs(OUT_TOWERS, exist_ok=True)
+kit.materials.bake_occlusion()
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT_TOWERS, 'source.blend'))
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT_TOWERS, 'geometry.glb'), export_format='GLB',
                           export_yup=True, export_apply=True, export_image_format='AUTO')

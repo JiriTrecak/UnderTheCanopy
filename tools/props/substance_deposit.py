@@ -39,7 +39,7 @@ VIOLET = np.array((0.55, 0.32, 1.0), np.float32)
 GLOW = 3.5  # emission strength of the cracks and crystals
 
 kit.reset()
-bpy.ops.import_scene.gltf(filepath=SOURCE)
+kit.import_tripo(SOURCE)
 meshes = [o for o in bpy.context.scene.objects if o.type == 'MESH']
 for o in meshes:
     m = o.matrix_world.copy()
@@ -130,6 +130,7 @@ asset = {
                '(image to 3D), made game-ready by tools/props/substance_deposit.py.',
 }
 os.makedirs(OUT, exist_ok=True)
+kit.materials.bake_occlusion()
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, 'source.blend'))
 bpy.ops.export_scene.gltf(
     filepath=os.path.join(OUT, 'geometry.glb'), export_format='GLB', export_yup=True,

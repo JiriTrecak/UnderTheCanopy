@@ -55,7 +55,7 @@ BANNERS = ['tripo_part_9', 'tripo_part_12', 'tripo_part_20']  # right banner and
 FRONT, BACK, EDGE = 2.45 * S, 2.7 * S, 5.4 * S
 
 kit.reset()
-bpy.ops.import_scene.gltf(filepath=ALEMBIC)
+kit.import_tripo(ALEMBIC, metal='auto')
 parts = [o for o in bpy.context.scene.objects if o.type == 'MESH']
 # Normalise: footprint centred, ground at 0, WIDTH across; transforms applied.
 for o in list(bpy.context.scene.objects):

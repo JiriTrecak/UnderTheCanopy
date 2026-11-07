@@ -50,7 +50,7 @@ BARS = [89, 98, 36, 41, 32]  # the draw bars between the beetle and the wagon (b
 BAR_SPAN = (-0.6, 0.3)  # x over which the bars bend from the beetle's drop to the wagon
 
 kit.reset()
-bpy.ops.import_scene.gltf(filepath=GLB)
+kit.import_tripo(GLB, metal='auto')
 for o in list(bpy.context.scene.objects):
     if o.type != 'MESH':
         for c in o.children:

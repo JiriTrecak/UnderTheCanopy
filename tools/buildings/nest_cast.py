@@ -30,7 +30,7 @@ OUT = os.path.join(ROOT, 'base', 'assets', 'buildings', NAME)
 FOOTPRINT = float(ARGS[ARGS.index('--footprint') + 1]) if '--footprint' in ARGS else 20.0
 
 kit.reset()
-bpy.ops.import_scene.gltf(filepath=SRC)
+kit.import_tripo(SRC)
 meshes = [o for o in bpy.data.objects if o.type == 'MESH']
 for o in meshes:
     o.data.transform(o.matrix_world)

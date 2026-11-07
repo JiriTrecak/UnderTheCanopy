@@ -52,7 +52,7 @@ GLASS = [28, 67, 68, 71]  # the violet glass band under the muzzle ring
 CREW = [16, 21, 36, 39, 69, 70]  # the crewman in his seat (the seat, 0 and 45, is hull)
 
 kit.reset()
-bpy.ops.import_scene.gltf(filepath=GLB)
+kit.import_tripo(GLB, metal='auto')
 for o in list(bpy.context.scene.objects):
     if o.type != 'MESH':
         for c in o.children:

@@ -144,10 +144,29 @@ The chunky look comes from big flat facets and baked normal and ORM maps, not fr
 **Every material carries the full set**: base colour, normal, and ORM (occlusion in R, roughness in G, metalness in B, as glTF packs its occlusion and metallic-roughness textures), plus an emissive map only where something glows. Ranges, as Reforged's materials have them (about 850 measured):
 - **Occlusion**: baked and mild, a mean about 0.85 (216/255): crevices dark, open faces white.
 - **Roughness**: matte, a mean about 0.7 (180/255). Glossy only on purpose (chitin, glass, wet resin), down to about 0.3.
-- **Metalness**: 0 on everything that isn't metal (stone, wood, chitin, leaf); 0.2–0.55 (50–140/255) on real metal (brass, steel, rivets).
+- **Metalness**: 0 on everything that isn't metal (stone, wood, chitin, leaf). Reforged gives real metal (brass, steel, rivets) 0.2–0.55 (50–140/255); ours is 1 where declared (D119: brass at 1 and 0.5 look nearly alike in our light), never on a dark base colour.
 - **Emissive**: on about one material in seven (lanterns, runes, magic, windows), black elsewhere. A building's working glow is `activeGlow` (above).
 
-Check Tripo's maps against these: its PBR gave a 9 m acorn metalness 0.42 and fieldstones 0.16, and our exports carry no occlusion map. Set metalness to 0 outside metal and bake occlusion into the ORM before a piece ships (TODO: no tool does either yet; `tools/buildings/nest_cast.py` edits a metallic-roughness image by hand).
+**Tripo's maps are fixed on import** (D119). Tripo gives metalness to things that aren't metal (a 9 m acorn 0.41, fieldstones 0.16), roughness from glossy (a bastion 0.28) to chalky (fieldstones 0.97), and no occlusion. `tools/assets/materials.py` turns each imported Tripo material's maps into one ORM image (occlusion R, roughness G, metalness B; the exporter writes it as both glTF textures). Every Tripo import path runs it: `tools/props/import_tripo.py` (an item's `"materials"`), the building and siege scripts (`kit.import_tripo(path, metal=…)`), `tools/units/tripo_unit.py` (the spec's `"materials"`, and each equipment item's), `tools/props/neutral_features.py` and `substance_deposit.py`. It works in two halves:
+- **On import**, while Tripo's segment names are there: **metalness** becomes 0 except where the piece declares metal, which gets `metalness` (1 by default: metal is metal in PBR), fading to 0 where its base colour is darker than a value of 0.35 (dark metal renders black in our light, which has no sharp reflections). **Roughness** is remapped per class to a target mean and range, keeping Tripo's variation: `out = mean + (r − r̄)·k` with `k = min(1, range ÷ (p98 − p2))`, clipped, over the texels the model uses. Matte 0.72 in 0.55–0.95, glossy 0.42 in 0.3–0.6, metal 0.45 in 0.3–0.7.
+- **On export** (`kit.export`, `import_tripo.py`; scripts that export themselves call `kit.materials.bake_occlusion()` first): **occlusion** is baked in Cycles on the CPU on the finished model, armatures in their rest pose, at half the texture's size (64 samples), rays out to 6 % of the model's largest dimension, into the ORM's red channel. A few seconds for a prop, about ten for a 2048² building.
+
+The declaration, every field optional (a building script passes it as keyword arguments):
+
+```json
+{"metal": "none", "metalness": 1.0, "glossy": "none",
+ "roughness": {"mean": 0.72, "range": [0.55, 0.95]},
+ "glossyRoughness": {"mean": 0.42, "range": [0.3, 0.6]},
+ "metalRoughness": {"mean": 0.45, "range": [0.3, 0.7]},
+ "occlusion": {"distance": 0.06, "strength": 1.0, "samples": 64, "scale": 0.5}}
+```
+
+- `metal` and `glossy`: `"none"`, `"all"`, a list of Tripo segment (`tripo_part_3`) or material names, or a rule whose tests all hold: `parts` (names), `hue` ([from, to] degrees of the base colour, wrapping), `saturation`, `value` ([low, high]), `tripoMetal` (Tripo's metalness at least), `tripoRoughness` (Tripo's roughness at most: where Tripo saw a glossy surface). Glossy never overlaps metal.
+- `metal: "auto"` keeps Tripo's metalness ≥ 0.6 where the base colour looks like steel (saturation under 0.22, value 0.3–0.85) or brass, gold and copper (hue 18–58°). Black chitin and grey stone look like steel to it, so a piece with both names its metal instead. The beetles' scripts use `auto`; the ants have no metal (canopy-units, Materials by race).
+- `roughness: "keep"` leaves Tripo's matte roughness; `occlusion: false` bakes none.
+- Glossy on purpose (art direction: the ants' and beetles' chitin, glass, wet resin): `"glossy": {"tripoRoughness": 0.5}` keeps Tripo's own glossy areas glossy, a `hue` rule or segment names pick them.
+
+A material that already has an occlusion map (one of our models imported again) is left alone, and so is every material a script makes itself. Existing models keep their maps until their race is reworked; to see what the fix does to one, or to apply it later, `Blender -b -P tools/assets/materials.py -- fix <in.glb> <out.glb> '<declaration>'` writes a fixed copy and `-- measure <glb>…` prints each material's mean metalness, roughness and occlusion over the texels it uses.
 
 **Texture sizes**: 1024² for props and units, 2048² for heroes, buildings and kit sets (Reforged: environment 1024–2048², soldiers 1024², heroes and every building 2048²).
 

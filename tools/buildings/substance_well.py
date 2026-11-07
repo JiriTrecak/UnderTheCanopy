@@ -61,7 +61,7 @@ S_CLAMP_FROM = 'tripo_part_9'  # the south clamp and the SSE clamp's wedge share
 # with the ring's south arc
 
 kit.reset()
-bpy.ops.import_scene.gltf(filepath=WELL)
+kit.import_tripo(WELL, metal='auto')
 parts = [o for o in bpy.context.scene.objects if o.type == 'MESH']
 # Normalise: footprint centred, ground at 0, WIDTH across; transforms applied.
 for o in list(bpy.context.scene.objects):

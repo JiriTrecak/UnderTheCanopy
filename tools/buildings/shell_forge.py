@@ -34,7 +34,7 @@ FURNACE, TANK, ANVIL, BASE = 'tripo_part_6', 'tripo_part_3', 'tripo_part_5', 'tr
 CHIMNEYS = {'a': 'tripo_part_9', 'b': 'tripo_part_8', 'c': 'tripo_part_10'}
 
 kit.reset()
-bpy.ops.import_scene.gltf(filepath=FORGE)
+kit.import_tripo(FORGE, metal='auto')
 parts = [o for o in bpy.context.scene.objects if o.type == 'MESH']
 # Normalise: footprint centred, ground at 0, WIDTH across; transforms applied.
 for o in list(bpy.context.scene.objects):
@@ -149,7 +149,7 @@ kit.socket('socket_tank', top_of(by_name[TANK]) - mathutils.Vector((0, 0, 0.8 * 
 # --- The hammer arm: Tripo's beam lies along +X with its head at +X. Turned head to −X,
 # its pivot at the hub end on a post right of the anvil, so it swings across the
 # RTS camera's view (a swing towards the camera would not read).
-bpy.ops.import_scene.gltf(filepath=HAMMER)
+kit.import_tripo(HAMMER, metal='auto')
 hammer = [o for o in bpy.context.scene.objects if o.type == 'MESH' and o not in parts][0]
 LENGTH = 3.0 * S
 hm = hammer.matrix_world.copy()

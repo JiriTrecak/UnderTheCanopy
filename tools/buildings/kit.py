@@ -6,9 +6,12 @@ model's clips (D65: `idle` is the rest pose, `work` while it works, `spawn` once
 
 Blender is Z-up in metres; the exporter turns it Y-up. The building faces -Y (glTF +Z,
 the asset transform's forward), its pivot is the centre of its footprint on the ground."""
-import bpy, bmesh, json, math, os
+import bpy, bmesh, json, math, os, sys
 import mathutils
 import numpy as np
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'assets'))
+import materials  # noqa: E402
 
 FPS = 30
 
@@ -16,6 +19,14 @@ FPS = 30
 def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.scene.render.fps = FPS
+
+
+def import_tripo(path, **spec):
+    """Imports a Tripo GLB with its materials made ours (tools/assets/materials.py, D119):
+    metalness only where `metal` says, roughness in our range, occlusion baked at `export`.
+    `spec` is the material declaration (`metal="auto"`, `glossy=[...]`, ...). Returns the
+    new objects."""
+    return materials.import_glb(path, spec)
 
 
 # --- Materials -------------------------------------------------------------------------
@@ -362,7 +373,10 @@ def _fcurves(action):
 
 
 def export(folder, name, asset):
+    """Writes geometry.glb, source.blend and asset.json; bakes the occlusion of every Tripo
+    material `import_tripo` brought in first."""
     os.makedirs(folder, exist_ok=True)
+    materials.bake_occlusion()
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(folder, 'source.blend'))
     bpy.ops.export_scene.gltf(
         filepath=os.path.join(folder, 'geometry.glb'), export_format='GLB', export_yup=True,

@@ -31,7 +31,7 @@ HEIGHT = 0.9  # a little under a beetle soldier (1.0 m before display scale)
 V = mathutils.Vector
 
 kit.reset()
-bpy.ops.import_scene.gltf(filepath=GLB)
+kit.import_tripo(GLB, metal='auto')
 meshes = [o for o in bpy.context.scene.objects if o.type == 'MESH']
 for o in meshes:
     m = o.matrix_world.copy()

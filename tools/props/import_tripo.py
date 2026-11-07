@@ -21,14 +21,21 @@ Optional per item, applied in this order before sizing:
 - "sink": share of the height pushed below the ground;
 - "sway": metres the top of a piece with `capabilities.wind` sways (default 0.5);
 - "glow": {"color": [r, g, b], "strength", "hue": "violet" | "amber"}: makes the texels of
-  that hue self-lit (bioluminescent gills, a burning lantern), the rest stays unlit.
+  that hue self-lit (bioluminescent gills, a burning lantern), the rest stays unlit;
+- "materials": the material declaration of tools/assets/materials.py (D119), such as
+  {"metal": "auto"} for a lantern of brass and steel: without it nothing is metal, roughness
+  is matte and occlusion is baked.
 
-For each item: joins the meshes, puts the pivot at the centre of the base (lowest point at 0),
-scales to the requested size, decimates to the triangle budget, shrinks every texture,
-tones the base colour (darker / less saturated, as the art direction's frame asks), and writes
+For each item: makes Tripo's materials ours (metalness, roughness, a baked occlusion map:
+tools/assets/materials.py), joins the meshes, puts the pivot at the centre of the base (lowest
+point at 0), scales to the requested size, decimates to the triangle budget, shrinks every
+texture, tones the base colour (darker / less saturated, as the art direction's frame asks), and writes
 `<out>/<name>/` with geometry.glb (textures embedded), source.blend and asset.json."""
 import bpy, json, math, os, sys
 import numpy as np
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'assets'))
+import materials  # noqa: E402
 
 argv = sys.argv[sys.argv.index('--') + 1:]
 spec = json.load(open(argv[0]))
@@ -79,7 +86,7 @@ def glow_image(mat, node, img, glow):
 
 def process(item):
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    bpy.ops.import_scene.gltf(filepath=os.path.join(SOURCE, item['glb']))
+    materials.import_glb(os.path.join(SOURCE, item['glb']), item.get('materials'))
     meshes = [o for o in bpy.context.scene.objects if o.type == 'MESH']
     bpy.ops.object.select_all(action='DESELECT')
     for o in meshes:
@@ -194,6 +201,7 @@ def process(item):
         # its top, before placement scale) and `plantHeight`.
         obj['foliageWind'] = {'amplitude': item.get('sway', 0.5), 'speed': wind.get('speed', 1.0)}
         obj['plantHeight'] = max(v.co.z for v in obj.data.vertices)
+    materials.bake_occlusion()
     folder = os.path.join(OUT, item['name'])
     os.makedirs(folder, exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(folder, 'source.blend'))
