@@ -19,11 +19,13 @@ pub enum Kind {
     Buildings,
     Races,
     Assets,
+    /// Atmospheres (D124): how places feel, in the atmosphere workbench.
+    Atmospheres,
     /// The combat lab's scenarios (`crate::lab`), beside the package.
     Lab,
 }
 
-pub const KINDS: [Kind; 9] = [
+pub const KINDS: [Kind; 10] = [
     Kind::Maps,
     Kind::Campaigns,
     Kind::Units,
@@ -32,6 +34,7 @@ pub const KINDS: [Kind; 9] = [
     Kind::Buildings,
     Kind::Races,
     Kind::Assets,
+    Kind::Atmospheres,
     Kind::Lab,
 ];
 
@@ -40,6 +43,7 @@ const MAPS: Collection = Collection {
     form: Form::Packages(MAP_EXTENSION),
 };
 const BIOMES: Collection = Collection::files("landscape/biomes");
+const ATMOSPHERES: Collection = Collection::files("landscape/atmospheres");
 /// The lab's scenarios: mounted beside the package (`crate::lab`), never read from it.
 const LABS: Collection = Collection::files("@labs");
 /// Campaigns' mission maps (`campaigns/<id>.utcc/missions/<map>.utcm`): the Maps editor
@@ -61,6 +65,7 @@ impl Kind {
             Kind::Buildings => "Items and buildings",
             Kind::Races => "Races and rules",
             Kind::Assets => "Assets",
+            Kind::Atmospheres => "Atmospheres",
             Kind::Lab => "Combat lab",
         }
     }
@@ -76,6 +81,7 @@ impl Kind {
             Kind::Buildings => "Buildings",
             Kind::Races => "Races",
             Kind::Assets => "Assets",
+            Kind::Atmospheres => "Atmosphere",
             Kind::Lab => "Lab",
         }
     }
@@ -91,6 +97,7 @@ impl Kind {
             Kind::Buildings => "items and buildings",
             Kind::Races => "races and rules",
             Kind::Assets => "assets",
+            Kind::Atmospheres => "atmospheres",
             Kind::Lab => "scenarios",
         }
     }
@@ -147,6 +154,7 @@ impl Kind {
                 ("Biomes", BIOMES),
                 ("Water", WATER),
             ],
+            Kind::Atmospheres => &[("Atmospheres", ATMOSPHERES)],
             Kind::Lab => &[],
         }
     }

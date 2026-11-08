@@ -249,6 +249,8 @@ impl Shell {
                 | Tool::MapShape(_)
                 | Tool::MapPlace(_)
                 | Tool::MapRemove(_)
+                | Tool::MapAtmosphere(_)
+                | Tool::AtmosphereInfo { .. }
                 | Tool::MapPreview { .. }
         ) {
             return self.answer_map(tool);

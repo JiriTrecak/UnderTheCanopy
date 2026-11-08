@@ -401,7 +401,7 @@ pub struct AtmosphereInfo {
 
 /// One undo step setting (or, for `None`, removing) fields of the map's
 /// `landscape.environment`, creating it when the map has none.
-fn environment_edit(
+pub(crate) fn environment_edit(
     session: &Session,
     docs: &Docs,
     label: &str,

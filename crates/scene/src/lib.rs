@@ -537,7 +537,8 @@ pub fn weather_of(map: &canopy_content::map::UtcMap) -> canopy_render::environme
     )
 }
 
-fn weather_kind(
+/// The renderer's weather for a map's kind.
+pub fn weather_kind(
     kind: Option<canopy_content::map::WeatherKind>,
 ) -> canopy_render::environment::Weather {
     use canopy_content::map::WeatherKind;

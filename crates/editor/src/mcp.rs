@@ -78,6 +78,10 @@ pub enum Tool {
     MapShape(MapShapeArgs),
     MapPlace(MapPlaceArgs),
     MapRemove(MapRemoveArgs),
+    MapAtmosphere(MapAtmosphereArgs),
+    AtmosphereInfo {
+        atmosphere: String,
+    },
     UnusedAssets,
     Import(ImportArgs),
     Cook,
@@ -358,6 +362,20 @@ pub struct MapPlaceArgs {
     pub tier: Option<String>,
     /// amber and start: amber per crystal (default 2500).
     pub amount: Option<u32>,
+}
+
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct MapAtmosphereArgs {
+    /// The map: its id or its package path.
+    pub map: String,
+    /// `atmosphere.<name>`; none for the biome's own.
+    pub atmosphere: Option<String>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+struct AtmosphereArgs {
+    /// `atmosphere.<name>`.
+    atmosphere: String,
 }
 
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
@@ -869,6 +887,29 @@ impl Handler {
     }
 
     #[tool(
+        description = "Sets the atmosphere a map is seen in (D118, D124; `landscape.environment.atmosphere`), or with none back to its biome's own, as one undo step. Only that field changes: the map's hour, weather and own light, grade and fog stay."
+    )]
+    async fn map_atmosphere(
+        &self,
+        Parameters(args): Parameters<MapAtmosphereArgs>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.ask(Tool::MapAtmosphere(args)).await
+    }
+
+    #[tool(
+        description = "An atmosphere (D124) as the renderer reads it: its name, the atmosphere it derives from, its moods and keys (hours, holds, sun, ambient and sky), the light on flat ground at night, dawn, day and dusk (display colours), its fog and weather, and the maps that use it. Change it with edit on landscape/atmospheres/<name>.json (a derived one holds only its differences; `daylight` is replaced whole)."
+    )]
+    async fn atmosphere_info(
+        &self,
+        Parameters(args): Parameters<AtmosphereArgs>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.ask(Tool::AtmosphereInfo {
+            atmosphere: args.atmosphere,
+        })
+        .await
+    }
+
+    #[tool(
         description = "Shows a document to the user in its editor (a unit, an ability, a map, a campaign, a lab scenario …), as a click in its library does: its tab opens and comes to the front."
     )]
     async fn open(
@@ -980,6 +1021,10 @@ pub fn parse(name: &str, args: Value) -> Result<Tool, String> {
         "map_shape" => Tool::MapShape(arg(args)?),
         "map_place" => Tool::MapPlace(arg(args)?),
         "map_remove" => Tool::MapRemove(arg(args)?),
+        "map_atmosphere" => Tool::MapAtmosphere(arg(args)?),
+        "atmosphere_info" => Tool::AtmosphereInfo {
+            atmosphere: arg::<AtmosphereArgs>(args)?.atmosphere,
+        },
         "unused_assets" => Tool::UnusedAssets,
         "import_asset" => Tool::Import(arg(args)?),
         "cook" => Tool::Cook,
@@ -1033,7 +1078,7 @@ pub fn needs_approval(name: &str, args: &Value) -> bool {
 
 #[tool_handler(
     name = "Under the Canopy editor",
-    instructions = "Edits the game's base package (units, buildings, items, abilities, effects, races, rules, assets, maps) through the open editor. Find documents with list_elements, read them with read_document and their shape with document_schema, change them with edit (one undo step per call), check with problems, then save. Maps have their own tools: create_map, map_blocks (the block editor, D80), map_shape (its Shape brushes, D122), map_place, map_remove, map_info and map_picture. Campaigns too: create_campaign, campaign_steps, add_campaign_step, move_campaign_step, remove_campaign_step, set_campaign_step, set_mission_tech, mission_tech_tree, set_mission_players, campaign_outline, set_campaign_outline and campaign_read_through (docs/campaign.md); outline pictures: generate_image and view_image (skill canopy-outlines for ideation). Sounds: sound_events, generate_sound, pick_sound and keep_voice (D97, skill canopy-sounds). The Combat Lab: lab_run (scenarios are documents under @labs/). open shows a document to the user. read_skill lists and reads the repository's skills (canopy-editor covers the editor and these tools; the canopy-* skills the formats); read_doc reads docs/*.md."
+    instructions = "Edits the game's base package (units, buildings, items, abilities, effects, races, rules, assets, maps) through the open editor. Find documents with list_elements, read them with read_document and their shape with document_schema, change them with edit (one undo step per call), check with problems, then save. Maps have their own tools: create_map, map_blocks (the block editor, D80), map_shape (its Shape brushes, D122), map_place, map_remove, map_info, map_picture and map_atmosphere; atmosphere_info reads an atmosphere (D124). Campaigns too: create_campaign, campaign_steps, add_campaign_step, move_campaign_step, remove_campaign_step, set_campaign_step, set_mission_tech, mission_tech_tree, set_mission_players, campaign_outline, set_campaign_outline and campaign_read_through (docs/campaign.md); outline pictures: generate_image and view_image (skill canopy-outlines for ideation). Sounds: sound_events, generate_sound, pick_sound and keep_voice (D97, skill canopy-sounds). The Combat Lab: lab_run (scenarios are documents under @labs/). open shows a document to the user. read_skill lists and reads the repository's skills (canopy-editor covers the editor and these tools; the canopy-* skills the formats); read_doc reads docs/*.md."
 )]
 impl ServerHandler for Handler {}
 

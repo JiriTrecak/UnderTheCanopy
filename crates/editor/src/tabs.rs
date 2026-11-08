@@ -27,6 +27,8 @@ pub enum View {
     Lab,
     /// An effect's graph layers on the node canvas, played on the stage beside it (D113).
     Graph,
+    /// An atmosphere's workbench (D124): its stage, moods and fields.
+    Atmosphere,
     /// The form, for documents with no view of their own.
     Form,
 }
@@ -46,6 +48,8 @@ fn views(document: &str) -> &'static [(View, &'static str)] {
         &[(View::Campaign, "Campaign")]
     } else if crate::lab::is_lab(document) {
         &[(View::Lab, "Lab")]
+    } else if is_atmosphere(document) {
+        &[(View::Atmosphere, "Workbench")]
     } else if is_ability(document) {
         &[(View::Overview, "Overview"), (View::Stage, "Stage")]
     } else if is_effect(document) {
@@ -136,6 +140,11 @@ pub fn is_ability(document: &str) -> bool {
     document.starts_with("abilities/") && document.ends_with(".json")
 }
 
+/// Whether `document` is an atmosphere (it has a workbench).
+pub fn is_atmosphere(document: &str) -> bool {
+    document.starts_with("landscape/atmospheres/") && document.ends_with(".json")
+}
+
 pub fn is_effect(document: &str) -> bool {
     document.starts_with("effects/") && document.ends_with(".json")
 }
@@ -217,6 +226,14 @@ pub struct Viewer<'a> {
     /// The lab's open scenarios by document, and its viewport's size this frame.
     pub labs: &'a mut std::collections::HashMap<String, crate::lab::Session>,
     pub lab_size: &'a mut Option<(String, [u32; 2])>,
+    /// Atmosphere workbenches by document, what the shown one asks the stage for, every
+    /// map to see one on, the stage's extra panes and its last read-back picture.
+    pub atmospheres:
+        &'a mut std::collections::HashMap<String, crate::atmosphere::workbench::Session>,
+    pub atmosphere_request: &'a mut Option<crate::atmosphere::workbench::Request>,
+    pub map_list: &'a [(String, String)],
+    pub pane_textures: &'a [egui::TextureId],
+    pub readback: Option<&'a crate::stage::Readback>,
 }
 
 impl TabViewer for Viewer<'_> {
@@ -443,6 +460,33 @@ impl TabViewer for Viewer<'_> {
                         commands: change.commands,
                         merge,
                     });
+                }
+            }
+            View::Atmosphere => {
+                let session = self
+                    .atmospheres
+                    .entry(tab.document.clone())
+                    .or_insert_with(|| crate::atmosphere::workbench::Session::new(&tab.document));
+                let out = crate::atmosphere::workbench::show(
+                    ui,
+                    session,
+                    &value,
+                    crate::atmosphere::workbench::View {
+                        content: self.content.as_deref(),
+                        maps: self.maps,
+                        root: self.root.as_deref(),
+                        map_list: self.map_list,
+                        scene_texture: self.scene_texture,
+                        pane_textures: self.pane_textures,
+                        readback: self.readback,
+                    },
+                );
+                self.edits.extend(out.edits);
+                if let Some(request) = out.request {
+                    *self.atmosphere_request = Some(request);
+                }
+                if let Some(id) = out.open {
+                    self.opens.push(id);
                 }
             }
             View::Lab => {

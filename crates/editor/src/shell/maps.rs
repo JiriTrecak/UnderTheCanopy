@@ -47,8 +47,114 @@ impl Shell {
                     None => Ok(json!({ "removed": 0 })),
                 }
             }
+            Tool::MapAtmosphere(args) => {
+                let root = self.map_root(&args.map)?;
+                if let Some(id) = &args.atmosphere {
+                    let content = self.content()?;
+                    if !content.atmospheres.contains_key(id) {
+                        let known: Vec<&String> = content.atmospheres.keys().collect();
+                        return Err(format!("No atmosphere {id}; there are {known:?}"));
+                    }
+                }
+                self.loaded_map(&root)?;
+                let docs = self.map_docs(&root)?;
+                let session = self.maps.get(&root).expect("loaded");
+                let edit = crate::world::settings::environment_edit(
+                    session,
+                    &docs,
+                    "Atmosphere",
+                    &[("atmosphere", args.atmosphere.clone().map(Value::String))],
+                );
+                self.run_map_edit(&root, edit, false)
+            }
+            Tool::AtmosphereInfo { atmosphere } => self.atmosphere_info(&atmosphere),
             _ => Err("not a map tool".into()),
         }
+    }
+
+    /// What `atmosphere_info` answers.
+    fn atmosphere_info(&mut self, id: &str) -> Result<Value, String> {
+        let content = self.content()?;
+        let document = content
+            .atmospheres
+            .get(id)
+            .ok_or_else(|| format!("No atmosphere {id}"))?;
+        let data = self.data.clone().ok_or("No data folder")?;
+        let lighting =
+            canopy_render::environment::LightingConfig::load(&data).map_err(|e| e.to_string())?;
+        let strip = crate::atmosphere::strip(document, &lighting);
+        let at = |hour: f32| {
+            let i = ((hour / 24.0) * strip.len() as f32) as usize % strip.len().max(1);
+            strip
+                .get(i)
+                .map(|c| format!("#{:02x}{:02x}{:02x}", c[0], c[1], c[2]))
+        };
+        // The file as written (a derived one names its base).
+        let raw_base = content
+            .files
+            .get(id)
+            .and_then(|f| std::fs::read(f).ok())
+            .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
+            .and_then(|v| v.get("base").cloned());
+        let package = self.package.as_ref().map_err(Clone::clone)?.root.clone();
+        let mut used_by = Vec::new();
+        for group in std::fs::read_dir(package.join("maps"))
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
+            for entry in std::fs::read_dir(group.path())
+                .into_iter()
+                .flatten()
+                .flatten()
+            {
+                let map = entry.path().join("map.json");
+                let Some(value) = std::fs::read(&map)
+                    .ok()
+                    .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
+                else {
+                    continue;
+                };
+                let chosen = value
+                    .pointer("/landscape/environment/atmosphere")
+                    .and_then(Value::as_str);
+                if chosen == Some(id) {
+                    used_by.push(
+                        entry
+                            .file_name()
+                            .to_string_lossy()
+                            .trim_end_matches(".utcm")
+                            .to_string(),
+                    );
+                }
+            }
+        }
+        let biomes: Vec<&String> = content
+            .biomes
+            .iter()
+            .filter(|(_, path)| {
+                std::fs::read(path)
+                    .ok()
+                    .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
+                    .and_then(|v| v.get("atmosphere").and_then(Value::as_str).map(|a| a == id))
+                    .unwrap_or(false)
+            })
+            .map(|(b, _)| b)
+            .collect();
+        Ok(json!({
+            "id": id,
+            "name": document.get("name"),
+            "description": document.get("description"),
+            "base": raw_base,
+            "daylight": document.get("daylight"),
+            "groundLight": {
+                "night": at(0.0), "dawn": at(6.5), "day": at(12.0), "dusk": at(18.5)
+            },
+            "fog": document.get("fog"),
+            "weather": document.get("weather"),
+            "defaultOfBiomes": biomes,
+            "chosenByMaps": used_by,
+        }))
     }
 
     /// Writes the preview of the map at `root` (as the editor holds it) into its package

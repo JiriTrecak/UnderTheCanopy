@@ -3,7 +3,10 @@
   "unreleased": {
     "added": [
       "Camera setting: FOV1 or FOV2 (W3), a wider Warcraft III lens.",
-      "Map editor: Shape sculpts hills, slopes and hollows within a level."
+      "Map editor: Shape sculpts hills, slopes and hollows within a level.",
+      "Atmosphere workbench in the editor: see an atmosphere on any map at any hour, shape its night, dawn, day and dusk on a timeline, compare it, and match it to a screenshot.",
+      "43 new atmospheres to start from, from bright meadow days to torch-lit catacombs.",
+      "Maps can choose their atmosphere in the editor."
     ],
     "improved": [
       "Big battles run steadier: the simulation and falling bodies get priority, and settled bodies cost nothing",
@@ -15,7 +18,9 @@
       "Cleaner, crisper lighting: highlights no longer bloom and shadows stay true.",
       "Shadows stay neutral and crisp instead of tinting blue."
     ],
-    "fixed": [],
+    "fixed": [
+      "Changing a map's weather or time of day in the editor no longer resets its atmosphere."
+    ],
     "knownIssues": []
   },
   "releases": [

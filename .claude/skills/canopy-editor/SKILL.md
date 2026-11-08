@@ -38,6 +38,7 @@ The content formats are in the other skills. Read the matching one before changi
 | Buildings | `buildings/**`, `items/**`, `loot-pools/**` | Overview: trains, researches, cost, footprint; an item's stats |
 | Races | `races/`, `research/`, `resources/`, `behaviors/`, `rules/` | A race's roster and starting setup |
 | Assets | `assets/**/asset.json`, `sounds/`, `scenery/`, `landscape/biomes/`, `landscape/water/` | An asset's files, clips and users; Import…, Cook, unused assets |
+| Atmosphere | `landscape/atmospheres/` | The workbench (D124): the atmosphere on any map alone, at its four moods or A/B; the mood timeline; every field by section; scopes, Pick, Match reference; New, Clone, Derive |
 | Lab | `labs/*.lab.json` beside the package (documents under `@labs/`) | The Combat Lab: a grid, units, orders, the run, tuning, measures and debug layers |
 
 Every document also has **Form** (from its schema) and **JSON** (its text) in the tab bar.
@@ -95,6 +96,7 @@ Every document also has **Form** (from its schema) and **JSON** (its text) in th
   - `map_picture` shows it from straight above;
   - `map_preview` writes the map picker's picture, and asks first.
 - **Other placements** (units, buildings, scenery, items, cameras, a mission's regions) are edits of `map.json` and `scenery.json`. Read the map first, and follow skill canopy-maps.
+- **Atmospheres** (D124): `map_atmosphere {map, atmosphere?}` sets the atmosphere a map is seen in (none: its biome's own), changing only that field. `atmosphere_info {atmosphere}` gives an atmosphere as the renderer reads it: its base, moods and keys, the light on flat ground at night, dawn, day and dusk, its fog and weather, and who uses it. Change one with `edit` on `landscape/atmospheres/<name>.json`: a derived one (`base`) holds only its differences, and `daylight` is replaced whole (`{"keys": [...]}`, by ascending hour; a mood's `until` must end before the next key).
 
 ## Campaigns (D85)
 

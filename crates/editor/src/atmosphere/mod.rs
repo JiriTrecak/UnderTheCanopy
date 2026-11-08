@@ -1,6 +1,10 @@
 //! Atmospheres in the editor (D124): what the map panel's picker offers, and the
 //! atmosphere workbench.
 
+mod fields;
+pub mod scopes;
+pub mod workbench;
+
 use canopy_render::environment::{
     Daylight, DaylightChoice, LightingConfig, linear_to_srgb, srgb_to_linear,
 };

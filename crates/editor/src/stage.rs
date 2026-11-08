@@ -109,6 +109,14 @@ pub struct Overlay {
     pub ghost: Option<(glam::Mat4, Option<[f32; 3]>, bool)>,
 }
 
+/// One picture of a scene in a light of its own (the atmosphere workbench, D124).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Pane {
+    pub light: Arc<SceneLight>,
+    pub hour: f32,
+    pub weather: canopy_render::environment::Weather,
+}
+
 /// A map's scene to draw this frame.
 #[derive(Clone)]
 pub struct SceneShot {
@@ -118,8 +126,22 @@ pub struct SceneShot {
     pub camera: crate::map::Camera,
     /// Ground height under the camera's focus.
     pub ground: f32,
+    /// Physical pixels (of each pane when there are panes).
     pub size: [u32; 2],
     pub overlay: Overlay,
+    /// Pictures in lights of their own, each `size`: the first into the stage's texture,
+    /// the others into [`Stage::pane_textures`]. None: one picture in the map's light.
+    pub panes: Vec<Pane>,
+    /// Read the first pane back for the scopes and the eyedropper.
+    pub read: bool,
+}
+
+/// A pane's picture read back: RGBA8, display values.
+#[derive(Debug, Clone, Default)]
+pub struct Readback {
+    pub width: u32,
+    pub height: u32,
+    pub pixels: Vec<u8>,
 }
 
 /// A look to light a stage with: the lighting configuration and a composed biome.
@@ -149,6 +171,15 @@ pub struct Stage {
     environment: String,
     /// The look last lit by [`Light::Look`], with its hour and weather.
     lit: Option<(Arc<SceneLight>, f32, canopy_render::environment::Weather)>,
+    /// Targets of the panes after the first, with their egui textures.
+    panes: Vec<(
+        wgpu::Texture,
+        wgpu::TextureView,
+        wgpu::TextureView,
+        egui::TextureId,
+    )>,
+    /// What the first pane showed when it was last read back.
+    pub readback: Option<Readback>,
     target: wgpu::Texture,
     /// The renderer draws through the sRGB view; egui samples the same texels through
     /// `shown`, a plain `Rgba8Unorm` view, as egui-wgpu expects of native textures (it
@@ -193,7 +224,9 @@ fn target(gpu: &Gpu, size: [u32; 2]) -> (wgpu::Texture, wgpu::TextureView, wgpu:
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
         format: FORMAT,
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+            | wgpu::TextureUsages::TEXTURE_BINDING
+            | wgpu::TextureUsages::COPY_SRC,
         view_formats: &[SHOWN],
     });
     let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
@@ -224,6 +257,8 @@ impl Stage {
             stage_environment: environment,
             environment: "stage".into(),
             lit: None,
+            panes: Vec::new(),
+            readback: None,
             target,
             view,
             shown,
@@ -239,6 +274,57 @@ impl Stage {
     /// The picture of the last [`Stage::draw`], for egui.
     pub fn texture(&self) -> Option<egui::TextureId> {
         self.texture
+    }
+
+    /// The pictures of the panes after the first, for egui.
+    pub fn pane_textures(&self) -> Vec<egui::TextureId> {
+        self.panes.iter().map(|p| p.3).collect()
+    }
+
+    /// Keeps `count` pane targets of the stage's size.
+    fn fit_panes(&mut self, gpu: &Gpu, egui: &mut egui_wgpu::Renderer, count: usize) {
+        let size = self.size;
+        let stale = self.panes.first().is_some_and(|p| {
+            let s = p.0.size();
+            [s.width, s.height] != size
+        });
+        if stale {
+            for (_, _, _, id) in self.panes.drain(..) {
+                egui.free_texture(&id);
+            }
+        }
+        while self.panes.len() > count {
+            if let Some((_, _, _, id)) = self.panes.pop() {
+                egui.free_texture(&id);
+            }
+        }
+        while self.panes.len() < count {
+            let (texture, view, shown) = target(gpu, size);
+            let id = egui.register_native_texture(&gpu.device, &shown, wgpu::FilterMode::Linear);
+            self.panes.push((texture, view, shown, id));
+        }
+    }
+
+    /// Reads the stage's own target back (the first pane).
+    fn read_back(&mut self, gpu: &Gpu) {
+        let capture = canopy_render::capture::Capture::new(&gpu.device, self.size[0], self.size[1]);
+        let mut encoder = gpu
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("editor pane readback"),
+            });
+        capture.copy_from(&mut encoder, &self.target);
+        gpu.queue.submit([encoder.finish()]);
+        match capture.read(&gpu.device) {
+            Ok(pixels) => {
+                self.readback = Some(Readback {
+                    width: self.size[0],
+                    height: self.size[1],
+                    pixels,
+                })
+            }
+            Err(error) => tracing::warn!(%error, "editor: pane readback"),
+        }
     }
 
     /// Sizes the target and the egui texture to `size`.
@@ -272,7 +358,9 @@ impl Stage {
         let size = self.fit(gpu, egui, shot.size);
         self.leave_encounter();
         let scene = &shot.scene;
-        self.light(gpu, Light::Look(&scene.light), scene.hour, scene.weather);
+        if shot.panes.is_empty() {
+            self.light(gpu, Light::Look(&scene.light), scene.hour, scene.weather);
+        }
         let loaded = Loaded::Scene(shot.root.clone(), shot.version);
         if self.loaded.as_ref() != Some(&loaded) {
             let same_map =
@@ -324,8 +412,25 @@ impl Stage {
             distance * 6.0,
         );
         let seconds = self.started.elapsed().as_secs_f32();
-        self.renderer
-            .render(gpu, &camera, seconds, &self.view, None);
+        if shot.panes.is_empty() {
+            self.fit_panes(gpu, egui, 0);
+            self.renderer
+                .render(gpu, &camera, seconds, &self.view, None);
+            return;
+        }
+        self.fit_panes(gpu, egui, shot.panes.len() - 1);
+        for (i, pane) in shot.panes.iter().enumerate() {
+            self.light(gpu, Light::Look(&pane.light), pane.hour, pane.weather);
+            let view = if i == 0 {
+                &self.view
+            } else {
+                &self.panes[i - 1].1
+            };
+            self.renderer.render(gpu, &camera, seconds, view, None);
+        }
+        if shot.read {
+            self.read_back(gpu);
+        }
     }
 
     /// Clears what only an encounter draws (health bars) when another scene follows it.
@@ -355,11 +460,23 @@ impl Stage {
                 return;
             }
             Light::Look(look) => {
-                let same = self.environment == "look"
-                    && self.lit.as_ref().is_some_and(|(l, h, w)| {
-                        (Arc::ptr_eq(l, look) || **l == **look) && *h == hour && *w == weather
+                let lit = self.environment == "look"
+                    && self.lit.as_ref().is_some_and(|(l, _, w)| {
+                        (Arc::ptr_eq(l, look) || **l == **look) && *w == weather
                     });
-                if !same {
+                let same = lit && self.lit.as_ref().is_some_and(|(_, h, _)| *h == hour);
+                if lit && !same {
+                    // The same look at another hour: only the light changes.
+                    let mut light = canopy_render::environment::Lighting::resolve(
+                        &look.lighting,
+                        &look.biome,
+                        hour,
+                    );
+                    weather.light(&mut light);
+                    weather.grade(&mut light.grade);
+                    self.renderer.set_lighting(light);
+                    self.lit = Some((look.clone(), hour, weather));
+                } else if !same {
                     let environment =
                         canopy_render::Environment::new(&look.lighting, &look.biome, hour)
                             .with_weather(weather);

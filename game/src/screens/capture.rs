@@ -323,6 +323,7 @@ pub fn run(
             "neutrals" => neutrals(&mut rig, &paths)?,
             "cameras" => cameras(&mut rig, &paths)?,
             "editor-campaigns" => editor_campaigns(&mut rig, &paths)?,
+            "atmospheres" => atmospheres(&mut rig, &paths)?,
             "editor-ui" => ui::editor_ui(&mut rig, &paths)?,
             // Times every workbench in use; a benchmark, never in a sweep.
             "editor-bench" => bench::editor_bench(&mut rig, &paths)?,
@@ -1216,6 +1217,50 @@ fn blocks(rig: &mut Rig, paths: &Paths) -> Result<()> {
         shoot(&mut editor, rig, "editor-blocks-underleaf-generated")?;
         editor.set_block_view("blocks");
     }
+    Ok(())
+}
+
+/// The atmosphere workbench (D124): an atmosphere on a map alone, at its four moods and
+/// against its saved self. `CANOPY_CAPTURE_ATMOSPHERE` names the atmosphere document and
+/// `CANOPY_CAPTURE_STAGE` the map package folder (defaults: the first of each).
+fn atmospheres(rig: &mut Rig, paths: &Paths) -> Result<()> {
+    use canopy_editor::{Editor, Kind};
+    let format = CAPTURE_FORMAT.remove_srgb_suffix();
+    let mut editor = Editor::headless(&rig.gpu, format, crate::app::editor_setup(paths));
+    let settle = |editor: &mut Editor, rig: &mut Rig, n: usize| {
+        let start = Instant::now();
+        let mut i = 0;
+        while i < n || (editor.checking() && start.elapsed() < Duration::from_secs(20)) {
+            editor.run_headless(rig.size, rig.scale, &rig.gpu);
+            std::thread::sleep(Duration::from_millis(25));
+            i += 1;
+        }
+    };
+    let shoot = |editor: &mut Editor, rig: &mut Rig, name: &str| -> Result<()> {
+        let mut encoder = rig
+            .gpu
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        editor.paint(&mut encoder, &rig.target.ui_view);
+        rig.gpu.queue.submit([encoder.finish()]);
+        rig.save(name)
+    };
+    editor.select(Kind::Atmospheres);
+    let stage = std::env::var("CANOPY_CAPTURE_STAGE").ok();
+    match std::env::var("CANOPY_CAPTURE_ATMOSPHERE") {
+        Ok(document) => editor.open_document(&document),
+        Err(_) => editor.open_first(1),
+    }
+    settle(&mut editor, rig, 10);
+    editor.set_atmosphere_view("one", 12.0, stage.as_deref());
+    settle(&mut editor, rig, 90);
+    shoot(&mut editor, rig, "editor-atmosphere")?;
+    editor.set_atmosphere_view("hours", 12.0, stage.as_deref());
+    settle(&mut editor, rig, 40);
+    shoot(&mut editor, rig, "editor-atmosphere-moods")?;
+    editor.set_atmosphere_view("compare", 18.5, stage.as_deref());
+    settle(&mut editor, rig, 40);
+    shoot(&mut editor, rig, "editor-atmosphere-compare")?;
     Ok(())
 }
 

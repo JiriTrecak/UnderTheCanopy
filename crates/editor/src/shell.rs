@@ -263,6 +263,14 @@ pub struct Shell {
     pub viewport_texture_encounter: Option<egui::TextureId>,
     /// The second viewport's last picture: the split view's generated world.
     pub viewport_texture_generated: Option<egui::TextureId>,
+    /// The atmosphere workbench's extra panes' last pictures, and its first pane read
+    /// back (the scopes, the eyedropper).
+    pub viewport_pane_textures: Vec<egui::TextureId>,
+    pub stage_readback: Option<crate::stage::Readback>,
+    /// Atmosphere workbenches by document (D124), and every map to see them on as of a
+    /// store generation.
+    atmospheres: HashMap<String, crate::atmosphere::workbench::Session>,
+    map_list: (u64, Vec<(String, String)>),
     /// Set when a cook finished: the viewports open the pack again.
     pub reload_pack: bool,
     /// The cook running, and the MCP calls waiting for it.
@@ -359,6 +367,10 @@ impl Shell {
             viewport_texture_scene: None,
             viewport_texture_encounter: None,
             viewport_texture_generated: None,
+            viewport_pane_textures: Vec::new(),
+            stage_readback: None,
+            atmospheres: HashMap::new(),
+            map_list: (u64::MAX, Vec::new()),
             viewport_error: None,
             shot: None,
             orbit: crate::stage::Orbit::default(),
@@ -489,6 +501,27 @@ impl Shell {
         if let Some(root) = active.as_deref().and_then(crate::map::root_of) {
             self.prepare_map(root);
         }
+        // An atmosphere's workbench sees it on a map's generated world.
+        let atmosphere_map = active
+            .as_deref()
+            .filter(|d| crate::tabs::is_atmosphere(d))
+            .and_then(|d| {
+                self.refresh_map_list();
+                self.atmospheres
+                    .get(d)
+                    .and_then(|s| s.stage.clone())
+                    .or_else(|| self.map_list.1.first().map(|(r, _)| r.clone()))
+            });
+        if let Some(root) = &atmosphere_map {
+            let session = self
+                .maps
+                .entry(root.clone())
+                .or_insert_with(|| crate::map::Session::new(root));
+            if session.blocks.set_view(crate::world::View::Generated) {
+                session.stale = true;
+            }
+            self.prepare_map(root);
+        }
         let unused_assets =
             if kind == Kind::Assets && self.workspaces.get(&kind).is_some_and(|w| w.unused_only) {
                 self.unused_assets()
@@ -529,6 +562,7 @@ impl Shell {
         // for the properties.
         let request = if !panels.properties
             || kind == Kind::Maps
+            || kind == Kind::Atmospheres
             || kind == Kind::Campaigns
             || kind == Kind::Lab
         {
@@ -604,6 +638,8 @@ impl Shell {
         };
         let mut encounter_size = None;
         let mut lab_size = None;
+        let mut atmosphere_request = None;
+        let readback = self.stage_readback.take();
         let documents = tracing::info_span!("shell_documents").entered();
         tabs::documents(
             ui,
@@ -635,6 +671,11 @@ impl Shell {
                 thumbs_texture: self.thumbs_texture,
                 labs: &mut self.labs,
                 lab_size: &mut lab_size,
+                atmospheres: &mut self.atmospheres,
+                atmosphere_request: &mut atmosphere_request,
+                map_list: &self.map_list.1,
+                pane_textures: &self.viewport_pane_textures,
+                readback: readback.as_ref(),
                 pack,
                 looks,
                 wanted_looks: &mut self.wanted_looks,
@@ -683,6 +724,27 @@ impl Shell {
                 ground,
                 size,
                 overlay: session.overlay.clone(),
+                panes: Vec::new(),
+                read: false,
+            });
+        }
+        if let Some(request) = atmosphere_request
+            && !request.panes.is_empty()
+            && let Some(session) = self.maps.get(&request.stage)
+            && let (Some(scene), Some(map)) = (&session.scene, &session.map)
+        {
+            let ground =
+                crate::map::tools::ground_at(map, session.camera.focus[0], session.camera.focus[1]);
+            self.scene = Some(crate::stage::SceneShot {
+                root: request.stage.clone(),
+                version: session.version,
+                scene: scene.clone(),
+                camera: session.camera,
+                ground,
+                size: request.size,
+                overlay: Default::default(),
+                panes: request.panes,
+                read: request.read,
             });
         }
         if let Some((root, size)) = map_size
@@ -699,6 +761,8 @@ impl Shell {
                 ground,
                 size,
                 overlay: session.overlay.clone(),
+                panes: Vec::new(),
+                read: false,
             });
         }
         for edit in edits {
@@ -784,6 +848,51 @@ impl Shell {
         if let Some(after) = self.wake.take() {
             ui.ctx().request_repaint_after(after);
         }
+    }
+
+    /// Every map package of the base package (`maps/<group>/<id>.utcm`) with its name,
+    /// read again when the store changed.
+    fn refresh_map_list(&mut self) {
+        let (Some(store), Ok(package)) = (&self.store, &self.package) else {
+            return;
+        };
+        let generation = store.generation();
+        if self.map_list.0 == generation {
+            return;
+        }
+        let mut list = Vec::new();
+        let maps = package.root.join("maps");
+        for group in std::fs::read_dir(&maps).into_iter().flatten().flatten() {
+            for entry in std::fs::read_dir(group.path())
+                .into_iter()
+                .flatten()
+                .flatten()
+            {
+                let path = entry.path();
+                if path.extension().and_then(|e| e.to_str())
+                    != Some(canopy_content::package::MAP_EXTENSION)
+                {
+                    continue;
+                }
+                let (Some(group), Some(file)) = (
+                    group.file_name().to_str().map(str::to_string),
+                    path.file_name()
+                        .and_then(|f| f.to_str())
+                        .map(str::to_string),
+                ) else {
+                    continue;
+                };
+                let root = format!("maps/{group}/{file}");
+                let name = std::fs::read(path.join("package.json"))
+                    .ok()
+                    .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
+                    .and_then(|p| p.get("name").and_then(Value::as_str).map(str::to_string))
+                    .unwrap_or_else(|| file.trim_end_matches(".utcm").to_string());
+                list.push((root, name));
+            }
+        }
+        list.sort_by_key(|(_, n)| n.to_lowercase());
+        self.map_list = (generation, list);
     }
 
     /// Starts the MCP server when the setting asks for it.
@@ -2785,6 +2894,30 @@ impl Shell {
     }
 
     /// The block editor's view: "blocks", "generated" or "pathing" (captures).
+    /// Shows the atmosphere workbenches' stages in `layout` (one, hours, compare) at
+    /// `hour`, on map `stage` when given (captures).
+    pub fn set_atmosphere_view(&mut self, layout: &str, hour: f32, stage: Option<&str>) {
+        use crate::atmosphere::workbench::Layout;
+        let layout = match layout {
+            "hours" => Layout::Hours,
+            "compare" => Layout::Compare,
+            _ => Layout::One,
+        };
+        let active = self.active_document();
+        if let Some(document) = active.filter(|d| crate::tabs::is_atmosphere(d)) {
+            self.atmospheres
+                .entry(document.clone())
+                .or_insert_with(|| crate::atmosphere::workbench::Session::new(&document));
+        }
+        for session in self.atmospheres.values_mut() {
+            session.layout = layout;
+            session.hour = hour;
+            if let Some(stage) = stage {
+                session.stage = Some(stage.to_string());
+            }
+        }
+    }
+
     pub fn set_block_view(&mut self, view: &str) {
         if let Some(root) = self.active_map_root()
             && let Some(session) = self.maps.get_mut(&root)
@@ -2929,6 +3062,7 @@ impl Shell {
                             Kind::Buildings => Icon::Buildings,
                             Kind::Races => Icon::Races,
                             Kind::Assets => Icon::Assets,
+                            Kind::Atmospheres => Icon::Atmosphere,
                         };
                         if rail_item(ui, icon, kind.label(), self.current == kind)
                             .on_hover_text(kind.name())

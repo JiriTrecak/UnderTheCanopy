@@ -400,6 +400,12 @@ impl Editor {
         self.shell.set_block_view(view);
     }
 
+    /// The atmosphere workbench's layout (`one`, `hours`, `compare`), hour and map
+    /// (captures).
+    pub fn set_atmosphere_view(&mut self, layout: &str, hour: f32, stage: Option<&str>) {
+        self.shell.set_atmosphere_view(layout, hour, stage);
+    }
+
     /// Opens the block tool's picker on the next frame (captures).
     pub fn open_block_picker(&mut self) {
         self.shell.open_block_picker();
@@ -661,6 +667,12 @@ impl Editor {
         self.shell.viewport_texture_scene = texture(&self.stage_scene);
         self.shell.viewport_texture_encounter = texture(&self.stage_encounter);
         self.shell.viewport_texture_generated = texture(&self.stage_generated);
+        if let Some(Ok(stage)) = &mut self.stage_scene {
+            self.shell.viewport_pane_textures = stage.pane_textures();
+            if let Some(readback) = stage.readback.take() {
+                self.shell.stage_readback = Some(readback);
+            }
+        }
         self.shell.viewport_error = [&self.stage, &self.stage_scene, &self.stage_encounter]
             .into_iter()
             .find_map(|stage| match stage {

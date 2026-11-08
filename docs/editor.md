@@ -168,6 +168,18 @@ Jiri's request (2026-10-25): "the assistant should be able to control all of the
 - **Ideation** (D111, 2026-10-28, Jiri: "for ideation it would be where it would be the most powerful"): the prompt has an Ideation section and the skill **canopy-outlines** says how: read the story around a step (`campaign_read_through`: every step of every campaign in play order with its outline, or a stretch; `campaign_outline` now gives a step's title and its neighbours too), pitch two or three takes that play differently and recommend one, write only what Jiri chose, and make ideas visible with **generate_image** (concept pictures into the step's outline, `images.rs`, `shell/pictures.rs`) and **view_image** (an outline picture or any image asset). A tool answer with a picture shows it in the conversation, and the model sees it beside the answer's text.
 - **Not yet**: attaching images or files to a message, the assistant looking at the viewport itself (map_picture shows a map from above), and starting Test in game or a lab run in the view by itself.
 
+## The atmosphere workbench (D124, built 2026-11-08, review)
+
+The rail's **Atmosphere** lists `landscape/atmospheres/`; an atmosphere opens in its workbench (Form and JSON stay a click away).
+- **Stage**: the atmosphere on any map's generated world ("Seen on"), framed at game zoom on first look: drag pans, right-drag (or Alt-drag) turns, the wheel zooms. **One** shows it at the hour, **Four moods** at the middles of its night, dawn, day and dusk, **A/B** beside its saved file, another atmosphere or the reference picture. The hour slider and **Play** (two hours a second) move the day. The first picture is read back after each change for the scopes.
+- **Timeline**: the ground's light over the day as a strip; moods as blocks held between their hours, extra keys as diamonds; drag a block's edges to move its transitions or its body to move it, click to select, click empty ground to set the hour. **Add mood** and **Add key** sample the light at the hour; **Remove** drops the selected key. An atmosphere that names a shared profile shows **Make its own moods**.
+- **Key**: the selected key's mood, start, hold and sun, ambient and sky colours and strengths (0–10), each with **Pick**.
+- **Sections** on the right: Light, Unit light, Fog, Low fog, Haze, Grade, Canopy shade, Light shafts, Contact shade, Weather, each field in its range. A checkbox beside a section's title switches the unit light or a fog on and off. In a derived atmosphere inherited fields are faint, own fields bold, and ↺ resets one to the base's.
+- **Scopes**: a luminance histogram, black level (1st percentile), median, white (99th), the saturation of the brightest 2% and the light pools, with the reference's in orange.
+- **Reference…** loads a screenshot; **Pick** fills a colour from the stage or the reference; **Match reference** moves sun and ambient strength and tint towards the reference's shadows and highlights over six pictures (one undo step) and takes the distance fog's colour from its far ground.
+- **New** (neutral moods, no fog), **Clone** (a copy) and **Derive** (only the differences, over this one).
+- MCP: `atmosphere_info` and `map_atmosphere`; the map panel's Atmosphere picker chooses a map's.
+
 ## M4. The asset editor (built 2026-10-17)
 
 **Settled (Jiri):** the asset editor is a tool for us, mostly for agents: what makes new assets quick to create and to author well into the game. Its scope is mine to decide from the asset format (not overdone). **Players never bring their own models, icons or other assets**: player packages use the game's pool only. Built right after M3.

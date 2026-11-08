@@ -425,6 +425,7 @@ pub(super) fn editor_ui(rig: &mut Rig, paths: &Paths) -> Result<()> {
     shell_flows(&mut ui, &scratch);
     map_flows(&mut ui);
     workbench_flows(&mut ui);
+    atmosphere_flows(&mut ui);
     outline_flows(&mut ui, &scratch);
     leaving_flows(&mut ui, &scratch);
     println!("{}", ui.summary());
@@ -731,6 +732,75 @@ fn undo_all(ui: &mut Ui, n: usize) {
         ui.key(egui::Key::Z, egui::Modifiers::COMMAND);
         ui.settle();
     }
+}
+
+/// The atmosphere workbench (D124): its layouts, its own moods made from a shared
+/// daylight, a mood selected and moved on the timeline, a derived atmosphere; and the map
+/// panel's atmosphere picker.
+fn atmosphere_flows(ui: &mut Ui) {
+    use egui::PointerButton;
+    ui.flow("atmosphere picker");
+    ui.editor.select(canopy_editor::Kind::Maps);
+    ui.editor.open_first(1);
+    ui.settle();
+    ui.frames(20);
+    let picker = ui.field(|w| w.role == "ComboBox" && w.label == "Atmosphere");
+    if ui.check(picker.is_some(), "the map panel has an atmosphere picker") {
+        ui.click_at(
+            picker.expect("checked").rect.center(),
+            PointerButton::Primary,
+        );
+        ui.frames(3);
+        ui.check(
+            ui.shows("The biome's own"),
+            "the picker offers the biome's own",
+        );
+        ui.escape();
+    }
+    ui.flow("atmosphere workbench");
+    ui.editor.select(canopy_editor::Kind::Atmospheres);
+    ui.editor.open_first(1);
+    ui.settle();
+    ui.frames(30);
+    ui.check(ui.shows("Stage "), "the workbench shows its stage");
+    if ui.click("Four moods") {
+        ui.frames(10);
+        ui.check(ui.shows("Stage Night"), "four moods show night");
+    }
+    if ui.click("A/B") {
+        ui.frames(10);
+        ui.check(ui.shows("Stage Now"), "A/B shows the atmosphere now");
+    }
+    ui.click("One");
+    ui.frames(4);
+    let before = unsaved(ui);
+    if ui.find("Make its own moods").is_some() {
+        ui.click("Make its own moods");
+        ui.settle();
+        ui.check(unsaved(ui) > before, "its own moods are an edit");
+    }
+    let timeline = ui.widgets().iter().find(|w| w.label == "Timeline").cloned();
+    let mood = ui
+        .widgets()
+        .iter()
+        .find(|w| w.label.starts_with("Mood ") || w.label.starts_with("Key "))
+        .cloned();
+    if ui.check(timeline.is_some(), "a timeline") && ui.check(mood.is_some(), "moods on it") {
+        let at = mood.expect("checked").rect.center();
+        ui.click_at(at, PointerButton::Primary);
+        ui.frames(3);
+        ui.check(ui.shows("Holds until"), "a mood selected shows its hours");
+        let hour = timeline.expect("checked").rect.width() / 24.0;
+        ui.drag(at, at + egui::vec2(hour * 0.3, 0.0), PointerButton::Primary);
+        ui.settle();
+        ui.check(unsaved(ui) > 0, "moving a mood is an edit");
+    }
+    if ui.click("Derive") {
+        ui.settle();
+        ui.frames(10);
+        ui.check(ui.shows("variant"), "a derived atmosphere opens");
+    }
+    undo_all(ui, 12);
 }
 
 /// The block editor: its tools by click and key, the views, placing, selecting and

@@ -53,6 +53,8 @@ pub enum Icon {
     Tech,
     // The combat lab: a flask.
     Lab,
+    // Atmospheres (D124): a sun over the horizon.
+    Atmosphere,
     // Campaign outlines (D110): the early access line, the tabletop's eraser and springs.
     Lock,
     Eraser,
@@ -463,6 +465,21 @@ fn parts(icon: Icon) -> Vec<Part> {
             ]),
         ],
         // A flask: the combat lab.
+        Icon::Atmosphere => {
+            let mut parts = vec![
+                Open(arc([12.0, 16.0], [5.0, 5.0], PI, 2.0 * PI)),
+                Open(vec![[3.0, 16.0], [21.0, 16.0]]),
+                Open(vec![[7.0, 20.0], [17.0, 20.0]]),
+            ];
+            for a in [PI * 1.1, PI * 1.3, PI * 1.5, PI * 1.7, PI * 1.9] {
+                let (c, s) = (a.cos(), a.sin());
+                parts.push(Open(vec![
+                    [12.0 + c * 7.0, 16.0 + s * 7.0],
+                    [12.0 + c * 9.0, 16.0 + s * 9.0],
+                ]));
+            }
+            parts
+        }
         Icon::Lab => vec![
             Open(vec![[9.0, 3.0], [15.0, 3.0]]),
             Closed(vec![
