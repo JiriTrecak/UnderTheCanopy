@@ -74,7 +74,11 @@ pub fn build(
         View::Blocks | View::Split | View::Tech => {
             canopy_content::map::blocks::Blocks::of(&map.authoring.terrain)
                 .and_then(Result::ok)
-                .map(|b| crate::world::mesh::mesh_cached(&b, mesh))
+                .map(|b| {
+                    let mut out = crate::world::mesh::mesh_cached(&b, mesh);
+                    crate::world::mesh::sculpt(&mut out, &b);
+                    out
+                })
         }
         View::Generated => None,
         View::Pathing => {
@@ -106,7 +110,19 @@ pub fn build(
         (Some(terrain), Some(water), forest)
     };
     let field = HeightField::decode(&map.authoring.terrain).map_err(|e| format!("{e:?}"))?;
-    let ground = |x: f64, z: f64| field.sample(x, z);
+    // On the sculpted ground (D122): the generated surface, or the block view's.
+    let surface = canopy_scene::surface::GroundSurface::from_offsets(
+        map.authoring.terrain.vertices() as usize,
+        generated.as_ref().and_then(|g| g.surface.clone()),
+    );
+    let ground = |x: f64, z: f64| {
+        field.sample(x, z)
+            + if surface.shaped() {
+                surface.lift(x, z)
+            } else {
+                f64::from(tools::shape_at(map, x as f32, z as f32))
+            }
+    };
     let scenery_span = tracing::info_span!("map_build_scenery").entered();
     let scenery: BTreeMap<String, canopy_assets::SceneryPrototype> = pack
         .scenery()

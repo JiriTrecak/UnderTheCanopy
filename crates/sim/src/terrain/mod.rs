@@ -37,7 +37,7 @@ use canopy_content::{
     assets::{self, Blocker, SceneryEntry},
     conditions::Locomotion,
     game::Kind,
-    map::{GridError, MAP_HALO, UtcMap},
+    map::{GridError, MAP_HALO, UtcMap, shape::MAX_SHAPE_RELIEF_CM},
 };
 use std::{collections::BTreeMap, sync::Arc};
 
@@ -79,6 +79,9 @@ pub struct Terrain {
     surfaces: Option<WalkSurfaces>,
     steep: SteepEdges,
     scene: Scene,
+    /// The sculpted ground's corners (D122), centimetres, when the map has a shape: read
+    /// only for building placement.
+    shape: Option<Vec<i16>>,
 }
 
 impl Terrain {
@@ -142,6 +145,18 @@ impl Terrain {
             )
         };
         let steep = SteepEdges::new(map.size, ground.heights());
+        let shape = data
+            .shape
+            .as_ref()
+            .map(|g| canopy_content::map::shape::decode(g, map.size))
+            .transpose()
+            .map_err(|message| {
+                CompileError::Grid(GridError {
+                    grid: "shape".into(),
+                    message,
+                })
+            })?
+            .filter(|cm| cm.iter().any(|&v| v != 0));
         Ok(Self {
             size: map.size,
             field,
@@ -151,6 +166,7 @@ impl Terrain {
             surfaces,
             steep,
             scene,
+            shape,
         })
     }
 
@@ -292,12 +308,32 @@ impl Terrain {
         }
     }
 
-    /// Whether the ground under `bounds` (on the map) is gentle enough for a foundation.
+    /// Whether the ground under `bounds` (on the map) is gentle enough for a foundation:
+    /// no cliff or ramp inside it (D44), and its sculpted ground varying by at most
+    /// [`MAX_SHAPE_RELIEF_CM`] (D122), integer centimetres.
     pub fn foundation_fits(&self, bounds: CellBounds) -> bool {
         bounds.inside(self.size)
             && footprint::foundation_fits(bounds, |x, y| {
                 i32::from(self.heights()[(y * i64::from(self.size) + x) as usize])
             })
+            && self
+                .shape_relief_cm(bounds)
+                .is_none_or(|relief| relief <= MAX_SHAPE_RELIEF_CM)
+    }
+
+    /// How much the sculpted ground varies over the cells of `bounds` (centimetres, each
+    /// cell's offset bilinear in fixed point); `None` on a map without a shape.
+    pub fn shape_relief_cm(&self, bounds: CellBounds) -> Option<i32> {
+        let shape = self.shape.as_ref()?;
+        let corners = canopy_content::map::shape::corners(self.size);
+        let halo = i64::from(MAP_HALO);
+        let (mut lo, mut hi) = (i32::MAX, i32::MIN);
+        for (x, y) in bounds.cells() {
+            let v = canopy_content::map::shape::bilinear_cm(shape, corners, x + halo, y + halo);
+            lo = lo.min(v);
+            hi = hi.max(v);
+        }
+        Some(if lo > hi { 0 } else { hi - lo })
     }
 }
 

@@ -379,6 +379,12 @@ impl Editor {
         self.shell.set_block_tool(name);
     }
 
+    /// The map view's camera: focus (world x, z), distance, yaw and pitch in radians
+    /// (captures).
+    pub fn set_map_camera(&mut self, focus: [f32; 2], distance: f32, yaw: f32, pitch: f32) {
+        self.shell.set_map_camera(focus, distance, yaw, pitch);
+    }
+
     /// Shows or hides the panels round the map view: the maps library and the map's panel
     /// (captures).
     pub fn set_map_panels(&mut self, library: bool, properties: bool) {

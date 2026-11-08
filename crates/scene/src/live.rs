@@ -511,6 +511,8 @@ pub struct Setup {
     pub tree_slots: BTreeMap<EntityId, usize>,
     /// Static instances in all.
     pub statics: usize,
+    /// The ground as drawn (D122): what everything stands on.
+    pub surface: std::sync::Arc<crate::surface::GroundSurface>,
 }
 
 /// Where a unit last stood, for its death.
@@ -631,6 +633,7 @@ struct EffectWorld<'a> {
     teams: &'a [(u32, [f32; 3])],
     posed: &'a [(u32, Posed)],
     terrain: &'a Terrain,
+    surface: &'a crate::surface::GroundSurface,
     missiles: &'a BTreeMap<u32, (Vec3, Vec3)>,
 }
 
@@ -651,9 +654,16 @@ impl EffectScene for EffectWorld<'_> {
 
     fn floor(&self, position: Milli, surface: Option<&str>) -> f32 {
         let (x, y) = cells(position);
-        self.terrain
+        let lift = if surface.is_none() {
+            self.surface.lift(x, y)
+        } else {
+            0.0
+        };
+        (self
+            .terrain
             .floor(x, y, surface)
-            .unwrap_or_else(|| self.terrain.field().sample(x, y)) as f32
+            .unwrap_or_else(|| self.terrain.field().sample(x, y))
+            + lift) as f32
     }
 
     fn missile_pose(&self, cast: u32) -> Option<(Vec3, Vec3)> {
@@ -694,6 +704,8 @@ fn dust_random(seed: u32, salt: u32) -> f32 {
 pub struct Presenter {
     content: Arc<Content>,
     terrain: Arc<Terrain>,
+    /// The ground as drawn, sculpted (D122).
+    surface: Arc<crate::surface::GroundSurface>,
     pack: Option<Arc<Pack>>,
     pub catalog: ModelCatalog,
     colors: Vec<[f32; 3]>,
@@ -924,6 +936,7 @@ impl Presenter {
             abyss,
             content,
             terrain: world.terrain().clone(),
+            surface: setup.surface,
             pack,
             catalog,
             colors: setup.colors,
@@ -1154,9 +1167,16 @@ impl Presenter {
 
     fn floor(&self, position: Milli, surface: Option<&str>) -> f32 {
         let (x, y) = cells(position);
-        self.terrain
+        let lift = if surface.is_none() {
+            self.surface.lift(x, y)
+        } else {
+            0.0
+        };
+        (self
+            .terrain
             .floor(x, y, surface)
-            .unwrap_or_else(|| self.terrain.field().sample(x, y)) as f32
+            .unwrap_or_else(|| self.terrain.field().sample(x, y))
+            + lift) as f32
     }
 
     /// At `at`, over ground at `floor`: the height a flyer keeps to (over a void, its
@@ -2114,6 +2134,7 @@ impl Presenter {
                         let field = self.terrain.field();
                         // Inside a void the ground lies far under its rim: bodies fall in.
                         let mut ground = field.ground().to_vec();
+                        self.surface.raise(&mut ground);
                         if let Some(abyss) = &self.abyss {
                             for (i, h) in ground.iter_mut().enumerate() {
                                 if abyss.state[i] == canopy_content::map::blocks::Abyss::INSIDE {
@@ -2246,6 +2267,7 @@ impl Presenter {
                 teams: &teams,
                 posed: &posed,
                 terrain: &self.terrain,
+                surface: &self.surface,
                 missiles: &self.missile_poses,
             },
             catalog,
@@ -2440,7 +2462,8 @@ impl Presenter {
         let floor = self
             .terrain
             .floor(x, y, None)
-            .unwrap_or_else(|| self.terrain.field().sample(x, y));
+            .unwrap_or_else(|| self.terrain.field().sample(x, y))
+            + self.surface.lift(x, y);
         Vec3::new(x as f32, floor as f32, y as f32)
     }
 
@@ -3014,7 +3037,11 @@ impl Presenter {
             let mut actor = Actor::new(
                 key(Part::Tree, 0, id.0),
                 model,
-                Vec3::new(x as f32, self.terrain.field().sample(x, z) as f32, z as f32),
+                Vec3::new(
+                    x as f32,
+                    (self.terrain.field().sample(x, z) + self.surface.lift(x, z)) as f32,
+                    z as f32,
+                ),
                 Quat::from_rotation_y(rotation),
                 Vec3::splat(scale as f32),
             );

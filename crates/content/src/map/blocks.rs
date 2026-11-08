@@ -214,6 +214,9 @@ pub struct Blocks {
     /// Kinds painted per cell over the columns (`side × BLOCK` per side; 0 keeps the
     /// column's kind, otherwise kind + 1), when the map has any.
     pub paint: Option<Vec<u8>>,
+    /// The sculpted ground (D122, [`super::shape`]): centimetres per block corner
+    /// (`(side + 1)²`), when the map has a shape.
+    pub shape: Option<Vec<i16>>,
 }
 
 /// One ramp region's plane: heights fall one level from `s0` to `s1` along `dir` (in
@@ -242,6 +245,7 @@ impl Blocks {
             side,
             columns: vec![Block::ground(1); (side * side) as usize],
             paint: None,
+            shape: None,
         }
     }
 
@@ -252,6 +256,9 @@ impl Blocks {
             if let Some(paint) = &terrain.block_paint {
                 let cells = (blocks.side * BLOCK) as usize;
                 blocks.paint = Some(paint.exactly(cells * cells)?.to_vec());
+            }
+            if let Some(shape) = &terrain.shape {
+                blocks.shape = Some(super::shape::decode(shape, terrain.size)?);
             }
             Ok(blocks)
         }))
@@ -299,6 +306,7 @@ impl Blocks {
                 })
                 .collect(),
             paint: None,
+            shape: None,
         })
     }
 
@@ -548,6 +556,7 @@ impl Blocks {
             overlay: None,
             blocks: None,
             block_paint: None,
+            shape: None,
         };
         self.apply(&mut terrain);
         terrain
@@ -579,6 +588,7 @@ impl Blocks {
         terrain.blocked = Some(Grid(blocked));
         terrain.blocks = Some(self.encode());
         terrain.block_paint = self.paint.as_ref().map(|p| Grid(p.clone()));
+        terrain.shape = self.shape_normalised().map(|s| super::shape::encode(&s));
     }
 
     /// Like [`Blocks::apply`] on `terrain` that holds what `before` applied, writing only
@@ -656,6 +666,7 @@ impl Blocks {
         }
         terrain.blocks = Some(self.encode());
         terrain.block_paint = self.paint.as_ref().map(|p| Grid(p.clone()));
+        terrain.shape = self.shape_normalised().map(|s| super::shape::encode(&s));
     }
 
     /// The height and water surface of vertex (`vx`, `vz`): the highest surface of the
@@ -944,6 +955,7 @@ mod tests {
             overlay: None,
             blocks: None,
             block_paint: None,
+            shape: None,
         }
     }
 

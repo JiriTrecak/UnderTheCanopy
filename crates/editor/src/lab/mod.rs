@@ -426,6 +426,7 @@ impl Session {
                 colors,
                 tree_slots: Default::default(),
                 statics: 0,
+                surface: Default::default(),
             },
         ));
         self.shown = [None, None];

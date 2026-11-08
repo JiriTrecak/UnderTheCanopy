@@ -29,6 +29,9 @@ pub struct Generated {
     pub map: UtcMap,
     pub objects: Vec<AuthoredObject>,
     pub dressing: DressingDesc,
+    /// The sculpted ground's offset per vertex (D122, centimetres) the ground was raised
+    /// by, when the map has a shape: what units and scenery stand on too.
+    pub surface: Option<Vec<i16>>,
 }
 
 impl Generated {
@@ -345,21 +348,42 @@ pub fn generate(map: &UtcMap, biome: &BiomeConfig) -> Option<Generated> {
     ground(&mut out, &cells, recipe, biome, seed);
     currents(&mut out, &cells);
     abyss(&mut out.authoring.terrain, &blocks, recipe);
+    // The sculpted ground (D122) over all of it: cliffs are still found where the levels
+    // drop (`base`), and everything stands on the surface.
+    let base = out.authoring.terrain.heights.0.clone();
+    let surface = blocks.surface_offsets();
+    if let Some(offsets) = &surface {
+        let bytes = &mut out.authoring.terrain.heights.0;
+        for (i, &cm) in offsets.iter().enumerate() {
+            if cm != 0 {
+                let at = i * 4;
+                let h =
+                    f32::from_le_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]])
+                        + f32::from(cm) / 100.0;
+                bytes[at..at + 4].copy_from_slice(&h.to_le_bytes());
+            }
+        }
+    }
     let heights = Heights {
         bytes: &out.authoring.terrain.heights.0,
         side: vertices,
     };
+    let base = Heights {
+        bytes: &base,
+        side: vertices,
+    };
     let objects = scatter(&cells, recipe, &Dressing::of(map, seed), seed);
-    let decals = decals(&cells, &heights, recipe, seed);
+    let decals = decals(&cells, &heights, &base, recipe, seed);
     let water = Heights {
         bytes: &out.authoring.terrain.water_heights.0,
         side: vertices,
     };
-    let cliffs = cliffs(&heights, &water, &cells, recipe, seed);
+    let cliffs = cliffs(&heights, &base, &water, &cells, recipe, seed);
     Some(Generated {
         map: out,
         objects,
         dressing: DressingDesc { cliffs, decals },
+        surface,
     })
 }
 
@@ -1299,7 +1323,15 @@ fn scatter_layer(
     }
 }
 
-fn decals(cells: &Cells, heights: &Heights, recipe: &BlockLook, seed: u64) -> Vec<DecalBatch> {
+/// The decals the recipe scatters, on `heights` (the surface), tilted along the sculpted
+/// ground (`heights` over `base`) so they lie on slopes.
+fn decals(
+    cells: &Cells,
+    heights: &Heights,
+    base: &Heights,
+    recipe: &BlockLook,
+    seed: u64,
+) -> Vec<DecalBatch> {
     let mut batches: Vec<DecalBatch> = Vec::new();
     for (k, rule) in recipe.decals.iter().enumerate() {
         if rule.density <= 0.0 || rule.count == 0 {
@@ -1332,6 +1364,11 @@ fn decals(cells: &Cells, heights: &Heights, recipe: &BlockLook, seed: u64) -> Ve
                 }
             }
             let shade = rng.range(0.85, 1.1);
+            let lift = |x: f32, z: f32| heights.at(x, z) - base.at(x, z);
+            let slope = [
+                lift(p.x + 0.5, p.y) - lift(p.x - 0.5, p.y),
+                lift(p.x, p.y + 0.5) - lift(p.x, p.y - 0.5),
+            ];
             decals.push(Decal {
                 position: [p.x, heights.at(p.x, p.y), p.y],
                 yaw: rng.range(0.0, std::f32::consts::TAU),
@@ -1345,6 +1382,8 @@ fn decals(cells: &Cells, heights: &Heights, recipe: &BlockLook, seed: u64) -> Ve
                     rule.tint[2] * shade,
                     1.0,
                 ],
+                slope,
+                pad: [0.0; 2],
             });
         }
         match batches.iter_mut().find(|b| b.atlas == rule.atlas) {
@@ -1683,7 +1722,15 @@ fn runs(segments: &mut [Segment], face: &[usize]) {
     }
 }
 
-fn contours(heights: &Heights, water: &Heights, cells: &Cells, side: usize) -> Vec<Segment> {
+/// The walls along every steep drop of `base` (the ground before its sculpted shape, so a
+/// sculpted slope never becomes a wall), standing on `heights` (the surface).
+fn contours(
+    heights: &Heights,
+    base: &Heights,
+    water: &Heights,
+    cells: &Cells,
+    side: usize,
+) -> Vec<Segment> {
     // The least drop across a cell edge that makes a wall: deeper than a shallow water's
     // bed lies; beside a ramp, steeper than a ramp ever falls (a level over two blocks at
     // the most), so its sides keep their walls almost to its foot.
@@ -1694,15 +1741,28 @@ fn contours(heights: &Heights, water: &Heights, cells: &Cells, side: usize) -> V
     for z in 0..side - 1 {
         for x in 0..side - 1 {
             let h = [
-                heights.vertex(x, z),
-                heights.vertex(x + 1, z),
-                heights.vertex(x + 1, z + 1),
-                heights.vertex(x, z + 1),
+                base.vertex(x, z),
+                base.vertex(x + 1, z),
+                base.vertex(x + 1, z + 1),
+                base.vertex(x, z + 1),
             ];
             let (lo, hi) = (
                 h.iter().copied().fold(f32::MAX, f32::min),
                 h.iter().copied().fold(f32::MIN, f32::max),
             );
+            // How far the sculpted shape lifts each corner (D122): the wall's top and foot
+            // at each end follow it, so a lip falling along a slope runs smooth.
+            let lift = [
+                heights.vertex(x, z) - h[0],
+                heights.vertex(x + 1, z) - h[1],
+                heights.vertex(x + 1, z + 1) - h[2],
+                heights.vertex(x, z + 1) - h[3],
+            ];
+            let ends = |e: usize| {
+                let (i, j) = (e, (e + 1) % 4);
+                let (high, low) = if h[i] >= h[j] { (i, j) } else { (j, i) };
+                (hi + lift[high], lo + lift[low])
+            };
             let near_ramp = ramp(x, z) || ramp(x + 1, z + 1);
             let step = if near_ramp { RAMP_STEP } else { STEP };
             if hi - lo < step {
@@ -1733,11 +1793,13 @@ fn contours(heights: &Heights, water: &Heights, cells: &Cells, side: usize) -> V
                 .iter()
                 .map(|&(e, _)| (corners[e] + corners[(e + 1) % 4]) * 0.5)
                 .collect();
+            let levels: Vec<(f32, f32)> = crossed.iter().map(|&(e, _)| ends(e)).collect();
             if points.len() < 2 {
                 continue;
             }
-            for pair in points.chunks_exact(2) {
+            for (pair, level) in points.chunks_exact(2).zip(levels.chunks_exact(2)) {
                 let (mut a, mut b) = (pair[0] - Vec2::splat(halo), pair[1] - Vec2::splat(halo));
+                let (mut ta, mut tb) = (level[0], level[1]);
                 // Ground falling into water has no cliff: the water hides its bank, and
                 // the shore's crust (`shore`) rims it.
                 let mid = (a + b) * 0.5;
@@ -1767,12 +1829,13 @@ fn contours(heights: &Heights, water: &Heights, cells: &Cells, side: usize) -> V
                 let dir = b - a;
                 if -dir.y * down.x + dir.x * down.y < 0.0 {
                     std::mem::swap(&mut a, &mut b);
+                    std::mem::swap(&mut ta, &mut tb);
                 }
                 out.push(Segment {
                     a,
                     b,
-                    top: [hi; 2],
-                    bottom: [lo; 2],
+                    top: [ta.0, tb.0],
+                    bottom: [ta.1, tb.1],
                     down,
                     downs: [down; 2],
                     end: [1e3; 2],
@@ -2158,6 +2221,7 @@ fn shore(mesh: &mut MeshBuilder, heights: &Heights, cells: &Cells, shore: &Shore
 /// The cliffs, one mesh per face material: the biome's cliff (face style 0) and its faces.
 fn cliffs(
     heights: &Heights,
+    base: &Heights,
     water: &Heights,
     cells: &Cells,
     recipe: &BlockLook,
@@ -2187,7 +2251,7 @@ fn cliffs(
         .collect();
     let mut rng = Rng(seed ^ 0xC11F);
     let side = heights.side;
-    let mut segments = contours(heights, water, cells, side);
+    let mut segments = contours(heights, base, water, cells, side);
     // The face of the column above each drop.
     let faces: Vec<usize> = segments
         .iter()
@@ -2250,14 +2314,19 @@ fn cliffs(
         if let Some(crown) = &look.crown {
             let drop = (s.top[0] - s.bottom[0]).max(0.5);
             let back = 0.5 + (talus(look, drop) * 0.35).min(1.2);
-            let top = s.top[0];
+            // The lip's height along the segment (it falls along a sculpted slope).
+            let ab = s.b - s.a;
+            let top = |p: Vec2| {
+                let u = ((p - s.a).dot(ab) / ab.length_squared().max(1e-6)).clamp(0.0, 1.0);
+                s.top[0] + (s.top[1] - s.top[0]) * u
+            };
             rim_strip(
                 &mut meshes[0],
                 s.a,
                 s.b,
                 [-s.downs[0], -s.downs[1]],
                 crown,
-                |p| heights.at(p.x, p.y).max(top - 0.25),
+                |p| heights.at(p.x, p.y).max(top(p) - 0.25),
                 |p| {
                     // On the lip, where the face's top turns over: a pale crust over the
                     // edge, following its wander.
@@ -2523,7 +2592,7 @@ mod tests {
             water.vertex(18 * 4 + 2, 18 * 4 + 2) < rim - a.depth,
             "no water in a void"
         );
-        let meshes = cliffs(&heights, &water, &cells, &recipe, 1);
+        let meshes = cliffs(&heights, &heights, &water, &cells, &recipe, 1);
         let lowest = meshes[0]
             .vertices
             .iter()
@@ -2533,6 +2602,69 @@ mod tests {
             lowest > rim - a.fade - 1.6 && lowest < rim - a.fade,
             "the faces end at {lowest}"
         );
+    }
+
+    /// A plateau beside a slope sculpted down a level's floor (D122): the walls stand where
+    /// the levels drop and nowhere on the slope, and their tops follow the sculpted lip.
+    #[test]
+    fn sculpted_slopes_make_no_walls_and_cliffs_keep_their_place() {
+        use canopy_content::map::blocks::Block;
+        let mut blocks = Blocks::flat(128);
+        for z in 0..blocks.side as i32 {
+            for x in 20..blocks.side as i32 {
+                blocks.set(x, z, Block::ground(2));
+            }
+        }
+        let walls = |blocks: &Blocks| {
+            let terrain = blocks.terrain(128);
+            let side = terrain.vertices() as usize;
+            let base = Heights {
+                bytes: &terrain.heights.0,
+                side,
+            };
+            let cells = classify(blocks, &base, terrain.span() as usize);
+            let mut bytes = terrain.heights.0.clone();
+            for (i, cm) in blocks.surface_offsets().iter().flatten().enumerate() {
+                let h = f32::from_le_bytes(bytes[i * 4..i * 4 + 4].try_into().unwrap())
+                    + f32::from(*cm) / 100.0;
+                bytes[i * 4..i * 4 + 4].copy_from_slice(&h.to_le_bytes());
+            }
+            let surface = Heights {
+                bytes: &bytes,
+                side,
+            };
+            let water = Heights {
+                bytes: &terrain.water_heights.0,
+                side,
+            };
+            contours(&surface, &base, &water, &cells, side)
+                .into_iter()
+                .map(|s| ((s.a + s.b) * 0.5, s.top[0]))
+                .collect::<Vec<_>>()
+        };
+        let flat = walls(&blocks);
+        // The lower level falls 4 m over eight blocks towards the cliff (its lip at corner
+        // 20, shared by top and foot), and the upper one rises back from its lip.
+        let n = blocks.corners();
+        blocks.shape = Some(
+            (0..n * n)
+                .map(|k| {
+                    let i = (k % n) as i32;
+                    if i <= 20 {
+                        -((i - 12).max(0) * 50) as i16
+                    } else {
+                        (-400 + (i - 20).min(4) * 100) as i16
+                    }
+                })
+                .collect(),
+        );
+        let shaped = walls(&blocks);
+        assert_eq!(shaped.len(), flat.len(), "no wall on the slope");
+        for ((a, _), (b, top)) in flat.iter().zip(&shaped) {
+            assert_eq!(a, b, "the cliff stays where the levels drop");
+            // The lip lies 4 m under its level's 6 m: the wall's top too.
+            assert!((top - 2.0).abs() < 0.6, "the wall's top at {top}");
+        }
     }
 
     #[test]

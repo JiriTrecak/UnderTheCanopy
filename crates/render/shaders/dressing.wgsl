@@ -1,6 +1,6 @@
 // A map's dressing (dressing.rs): the generated cliffs, textured by projection from the
 // three axes and lit like scenery, frosted with the biome; and decals, flat cut-outs on the
-// ground, lit with an upward normal, faded under ice. Decal sheets carry their own frost.
+// ground (tilted on sculpted slopes), lit with the ground's normal, faded under ice. Decal sheets carry their own frost.
 
 struct CliffInfo {
     // 1 / tile, roughness, has normal map, frost share
@@ -21,6 +21,9 @@ struct Decal {
     // How much rime lies on it (0–1).
     frost: f32,
     tint: vec4f,
+    // The ground's rise along x and z under it (sculpted slopes), and padding.
+    slope: vec2f,
+    pad: vec2f,
 }
 
 // --- Cliffs ---------------------------------------------------------------------------
@@ -114,7 +117,7 @@ fn vs_decal(@builtin(vertex_index) vertex: u32, @builtin(instance_index) index: 
     let k = cos(d.yaw);
     let local = vec2f(c.x * k - c.y * s, c.x * s + c.y * k) * d.size * 0.5;
     var out: DecalOut;
-    out.world = d.position + vec3f(local.x, 0.03, local.y);
+    out.world = d.position + vec3f(local.x, 0.03 + dot(d.slope, local), local.y);
     out.clip = frame.view_proj * vec4f(out.world, 1.0);
     let cells = decal_info.params.x;
     let cell = vec2f(d.cell % cells, floor(d.cell / cells));
@@ -126,6 +129,7 @@ fn vs_decal(@builtin(vertex_index) vertex: u32, @builtin(instance_index) index: 
 @fragment
 fn fs_decal(in: DecalOut) -> SceneOut {
     let d = decals[in.index];
+    let up = normalize(vec3f(-d.slope.x, 1.0, -d.slope.y));
     let texel = textureSample(decal_atlas, decal_sampler, in.uv);
     if (texel.a < 0.02) {
         discard;
@@ -134,7 +138,6 @@ fn fs_decal(in: DecalOut) -> SceneOut {
     var albedo = texel.rgb / max(texel.a, 0.001) * d.tint.rgb;
     let grey = dot(albedo, vec3f(0.2126, 0.7152, 0.0722));
     albedo = mix(albedo, vec3f(grey) * vec3f(0.75, 0.9, 1.0), d.under * 0.4);
-    let up = vec3f(0.0, 1.0, 0.0);
     var surface: Surface;
     surface.position = in.world;
     surface.normal = up;

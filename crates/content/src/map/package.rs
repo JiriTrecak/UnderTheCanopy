@@ -6,8 +6,9 @@
 //! ├─ map.json          size, biome, starts, placements, camps, environment, mission
 //! │                    (without its script)
 //! ├─ scenery.json      {"objects": […]}: placed scenery, in placement order
-//! ├─ terrain/          blocks and (block-paint), what the map is made of (D80), and what
-//! │                    they make: heights, water-heights, water-flow and (blocked)
+//! ├─ terrain/          blocks, (block-paint) and (shape), what the map is made of (D80,
+//! │                    D122), and what they make: heights, water-heights, water-flow
+//! │                    and (blocked)
 //! │                    (.grid, see [`super::grid`])
 //! ├─ mission.lua       the mission script, when there is a mission
 //! ├─ autoplay.lua      a mission's autoplay plan, when it has one (not in the identity)
@@ -177,6 +178,11 @@ pub fn load_package(package: &Package) -> Result<UtcMap, Errors> {
     if package.read_bytes(&grid_path("blocked")).is_ok() {
         terrain.blocked = Some(read_grid("blocked", Element::U8, (span, span)));
     }
+    // The sculpted ground (D122), when the map has one.
+    if package.read_bytes(&grid_path("shape")).is_ok() {
+        let corners = columns + 1;
+        terrain.shape = Some(read_grid("shape", Element::I16, (corners, corners)));
+    }
     // No painted ground until the biome generates it.
     let zeros = Grid(vec![0; (vertices * vertices * 4) as usize]);
     terrain.grass = zeros.clone();
@@ -286,6 +292,9 @@ pub fn write(map: &UtcMap, id: &str, version: &str, dir: &Path) -> std::io::Resu
     write_grid("blocks", blocks, Element::Rgba8, (columns, columns))?;
     if let Some(paint) = &terrain.block_paint {
         write_grid("block-paint", paint, Element::U8, (span, span))?;
+    }
+    if let Some(shape) = &terrain.shape {
+        write_grid("shape", shape, Element::I16, (columns + 1, columns + 1))?;
     }
     Ok(())
 }

@@ -21,6 +21,7 @@ impl Shell {
                 Ok(json!({ "png": base64::engine::general_purpose::STANDARD.encode(png) }))
             }
             Tool::MapBlocks(args) => self.map_blocks(args),
+            Tool::MapShape(args) => self.map_shape(args),
             Tool::MapPreview { map } => {
                 let root = self.map_root(&map)?;
                 let image = self.write_preview(&root)?;
@@ -286,6 +287,64 @@ impl Shell {
         }
     }
 
+    fn map_shape(&mut self, args: crate::mcp::MapShapeArgs) -> Result<Value, String> {
+        use crate::world::sculpt::{Brush, Sculpt};
+        use crate::world::{BlockOp, BlockTool, Symmetry};
+        let root = self.map_root(&args.map)?;
+        self.loaded_map(&root)?;
+        let session = self.maps.get_mut(&root).expect("loaded");
+        if let Some(symmetry) = &args.symmetry {
+            session.blocks.symmetry = match symmetry.as_str() {
+                "off" | "none" => Symmetry::None,
+                "point" => Symmetry::Point,
+                "x" => Symmetry::MirrorX,
+                "z" => Symmetry::MirrorZ,
+                other => return Err(format!("No symmetry {other}: off, point, x or z")),
+            };
+        }
+        let op = args.op.to_lowercase();
+        let edit = if op == "set" {
+            let from = args
+                .from
+                .ok_or("set needs from (a world point) and values")?;
+            let values = args.values.ok_or("set needs values: rows of centimetres")?;
+            crate::world::set_shape(session, from, &values)
+        } else {
+            let brush = Brush::named(&op).ok_or_else(|| {
+                format!("No op {op}: raise, lower, smooth, flatten, reset, roughen or set")
+            })?;
+            let points = args
+                .points
+                .clone()
+                .ok_or("points (the stroke) are needed")?;
+            let first = *points.first().ok_or("points (the stroke) are needed")?;
+            let blocks = crate::world::blocks_of(session).ok_or("The map has no blocks")?;
+            let column = blocks.column_at(first[0], first[1]);
+            let sculpt = Sculpt {
+                brush,
+                amount: args.amount.unwrap_or(100.0),
+                strength: args.strength.unwrap_or(1.0),
+                falloff: args.falloff.unwrap_or(0.6),
+                height: args.height,
+                seed: args.seed.unwrap_or(1),
+            };
+            crate::world::apply(
+                session,
+                &BlockOp {
+                    path: points,
+                    brush: true,
+                    radius: args.radius.unwrap_or(3.0),
+                    sculpt: Some(sculpt),
+                    ..BlockOp::new(BlockTool::Shape, column, column)
+                },
+            )
+        };
+        match edit {
+            Some(edit) => self.run_map_edit(&root, edit, true),
+            None => Ok(json!({ "done": "nothing changed" })),
+        }
+    }
+
     fn map_place(&mut self, args: MapPlaceArgs) -> Result<Value, String> {
         let content = self.content()?;
         let root = self.map_root(&args.map)?;
@@ -373,6 +432,22 @@ impl Shell {
                 }
             }
         }
+        // The sculpted ground (D122): its range and how much of the map it shapes.
+        let shape = canopy_content::map::blocks::Blocks::of(&map.authoring.terrain)
+            .and_then(Result::ok)
+            .and_then(|b| b.shape)
+            .map(|cm| {
+                let (lo, hi) = cm
+                    .iter()
+                    .fold((i16::MAX, i16::MIN), |(lo, hi), &v| (lo.min(v), hi.max(v)));
+                let shaped = cm.iter().filter(|&&v| v != 0).count();
+                json!({
+                    "lowestCm": lo,
+                    "highestCm": hi,
+                    "shapedCorners": shaped,
+                    "corners": cm.len(),
+                })
+            });
         let member: std::collections::HashSet<&str> = map
             .camps
             .iter()
@@ -401,6 +476,7 @@ impl Shell {
                 "note": "rows run north (z = 0) to south, columns west to east; ~ is water",
                 "rows": rows,
             },
+            "shape": shape,
             "unreachableFromPlayer1": unreachable,
             "problems": problems,
         }))

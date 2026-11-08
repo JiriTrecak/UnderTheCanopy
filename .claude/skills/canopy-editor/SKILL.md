@@ -83,6 +83,12 @@ Every document also has **Form** (from its schema) and **JSON** (its text) in th
   - **Cells:** `cells`, `uncells` and `fill` paint kinds cell by cell.
   - **`flat`** starts the map again.
   - **Symmetry:** `symmetry` (`point`, `x`, `z` or `off`) applies to this edit and later ones.
+- **`map_shape`** sculpts the ground within its levels (D122): one offset per block corner, ±6 m, as the block editor's **Shape** mode (K) does; one undo step.
+  - Ops along a stroke (`points` in world cells, `radius` in blocks, default 3; `falloff` 0–1, default 0.6): `raise` and `lower` by `amount` cm (default 100), `smooth` and `reset` (back to the level) by `strength` 0–1 (default 1), `flatten` to `height` metres (or to the surface where the stroke begins), `roughen` with seeded bumps of up to `amount` cm (`seed`).
+  - `set` writes exact offsets: `values` (rows of cm along x, rows along z) from the corner nearest the world point `from`. For scripts and imports.
+  - A stroke works once over all it sweeps (each corner by the most the brush reached it), so a longer stroke never raises more. The brushes keep neighbouring corners within a level per block (as steep as a ramp); `set` does not.
+  - Corners touching water, ice, ramps or voids stay at their level; a cliff's top and foot share their corners, so cliffs keep their height. `symmetry` works as for `map_blocks`.
+  - Slopes are walkable and change nothing in play but where buildings stand (a footprint's ground may vary by at most 1 m); `map_info` reports the shape's range (`shape`), `map_picture` does not show it.
 - **`map_place`** places an `amber` site, a `camp` (`tier`: easy, medium or hard) or the next player's `start`, as the editor's clicks do. **`map_remove`** removes what lies within a radius of a point.
 - **Looking at a map:**
   - `map_info` gives the layout and the check's problems for this map;

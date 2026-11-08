@@ -239,13 +239,14 @@ pub fn build(
     content: &Content,
     map: &UtcMap,
     scenery: &SceneryModels,
+    surface: &crate::surface::GroundSurface,
     sockets: &mut SocketFinder<'_>,
 ) -> StaticScene {
     let _span = tracing::info_span!("scene_statics").entered();
     let mut scene = StaticScene::default();
     let terrain = world.terrain();
     let field: &HeightField = terrain.field();
-    let ground = |x: f64, z: f64| field.sample(x, z);
+    let ground = |x: f64, z: f64| field.sample(x, z) + surface.lift(x, z);
     let entries: BTreeMap<&str, &SceneryEntry> = assets::scenery(&content.manifest)
         .map(|e| (e.id.as_str(), e))
         .collect();

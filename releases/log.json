@@ -2,7 +2,8 @@
   "schemaVersion": 1,
   "unreleased": {
     "added": [
-      "Camera setting: FOV1 or FOV2 (W3), a wider Warcraft III lens."
+      "Camera setting: FOV1 or FOV2 (W3), a wider Warcraft III lens.",
+      "Map editor: Shape sculpts hills, slopes and hollows within a level."
     ],
     "improved": [
       "Big battles run steadier: the simulation and falling bodies get priority, and settled bodies cost nothing",

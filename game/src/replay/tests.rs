@@ -62,6 +62,7 @@ fn record() -> (Replay, World, Arc<canopy_content::map::UtcMap>) {
             colors: vec![[1.0, 0.0, 0.0], [0.0, 0.0, 1.0]],
             tree_slots: Default::default(),
             statics: 0,
+            surface: Default::default(),
         },
     );
     let commands = session.commands();

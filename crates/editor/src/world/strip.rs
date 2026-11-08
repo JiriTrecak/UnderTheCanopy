@@ -17,8 +17,9 @@ use egui::{
     Sense, Stroke, Ui, pos2, vec2,
 };
 
-/// The tools in their groups: shaping the blocks, their surface, things on the map.
-const GROUPS: [&[BlockTool]; 3] = [
+/// The tools in their groups: shaping the blocks, sculpting their tops, their surface,
+/// things on the map.
+const GROUPS: [&[BlockTool]; 4] = [
     &[BlockTool::Select, BlockTool::Place],
     &[
         BlockTool::Raise,
@@ -28,6 +29,7 @@ const GROUPS: [&[BlockTool]; 3] = [
         BlockTool::Cut,
         BlockTool::Round,
     ],
+    &[BlockTool::Shape],
     &[BlockTool::Cells, BlockTool::Face],
 ];
 
@@ -43,6 +45,7 @@ fn icon(tool: BlockTool) -> Icon {
         BlockTool::Place => Icon::Place,
         BlockTool::Round => Icon::Round,
         BlockTool::Select => Icon::Select,
+        BlockTool::Shape => Icon::Shape,
     }
 }
 
@@ -721,6 +724,7 @@ fn settings(
             note(ui, "drag from a cliff's top down to its foot");
         }
         BlockTool::Cut => note(ui, "click near a block's corner; again removes the cut"),
+        BlockTool::Shape => sculpt_settings(ui, session),
         BlockTool::Cells => {
             shape(ui, session, true);
             divider(ui);
@@ -809,6 +813,46 @@ fn settings(
         }
     }
     edit
+}
+
+/// Shape's brush (D122): what it does, its size in blocks, its strength and falloff, and
+/// whether the view draws contours and where houses cannot stand.
+fn sculpt_settings(ui: &mut Ui, session: &mut Session) {
+    use super::sculpt::Brush;
+    let state = &mut session.blocks;
+    ui.spacing_mut().slider_width = 64.0;
+    for brush in Brush::ALL {
+        if segment(ui, state.sculpt.brush == brush, brush.name()) {
+            state.sculpt.brush = brush;
+        }
+    }
+    divider(ui);
+    ui.add(
+        egui::Slider::new(&mut state.shape_radius, 0.5..=16.0)
+            .step_by(0.5)
+            .text("blocks"),
+    );
+    divider(ui);
+    let s = &mut state.sculpt;
+    if s.brush.amounts() {
+        ui.add(
+            egui::Slider::new(&mut s.amount, 10.0..=300.0)
+                .step_by(10.0)
+                .suffix(" cm")
+                .text("strength"),
+        );
+    } else {
+        ui.add(egui::Slider::new(&mut s.strength, 0.05..=1.0).text("strength"));
+    }
+    ui.add(egui::Slider::new(&mut s.falloff, 0.0..=1.0).text("falloff"));
+    if s.brush == Brush::Flatten {
+        divider(ui);
+        note(ui, "to the height where the stroke begins");
+    }
+    divider(ui);
+    if segment(ui, state.contours, "Contours") {
+        state.contours = !state.contours;
+    }
 }
 
 /// The strips over `view`, the map's viewport: the tool bar at its foot, the chosen

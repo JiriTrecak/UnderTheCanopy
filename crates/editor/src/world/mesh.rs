@@ -508,6 +508,49 @@ pub fn pathing(terrain: &canopy_sim::terrain::Terrain) -> BlockoutMesh {
     b.mesh
 }
 
+/// The block view's mesh laid over the blocks' sculpted shape (D122): every vertex lifted
+/// by its corners' offsets, bilinear (walls keep their height, since top and foot share a
+/// corner), and the tops lit by their slope.
+pub fn sculpt(mesh: &mut BlockoutMesh, blocks: &Blocks) {
+    let Some(cm) = blocks.shape_normalised() else {
+        return;
+    };
+    if cm.iter().all(|&v| v == 0) {
+        return;
+    }
+    let _span = tracing::info_span!("blockout_sculpt").entered();
+    let n = blocks.corners() as i32;
+    let b = BLOCK as f32;
+    let halo = MAP_HALO as f32;
+    let at = |i: i32, j: i32| f32::from(cm[(j.clamp(0, n - 1) * n + i.clamp(0, n - 1)) as usize]);
+    let lift = |x: f32, z: f32| {
+        let (fx, fz) = ((x + halo) / b, (z + halo) / b);
+        let (i, j) = (fx.floor() as i32, fz.floor() as i32);
+        let (u, v) = (fx - i as f32, fz - j as f32);
+        ((at(i, j) * (1.0 - u) + at(i + 1, j) * u) * (1.0 - v)
+            + (at(i, j + 1) * (1.0 - u) + at(i + 1, j + 1) * u) * v)
+            / 100.0
+    };
+    let tops: Vec<bool> = mesh.vertices.iter().map(|v| v.normal[1] > 0.99).collect();
+    for v in &mut mesh.vertices {
+        v.position[1] += lift(v.position[0], v.position[2]);
+    }
+    for t in mesh.indices.chunks_exact(3) {
+        let [a, c, d] = [t[0] as usize, t[1] as usize, t[2] as usize];
+        if !(tops[a] && tops[c] && tops[d]) {
+            continue;
+        }
+        let p = |k: usize| Vec3::from_array(mesh.vertices[k].position);
+        let mut normal = (p(c) - p(a)).cross(p(d) - p(a)).normalize_or(Vec3::Y);
+        if normal.y < 0.0 {
+            normal = -normal;
+        }
+        for k in [a, c, d] {
+            mesh.vertices[k].normal = normal.to_array();
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -193,6 +193,12 @@ pub struct TerrainData {
     /// (`terrain/block-paint.grid`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub block_paint: Option<Grid>,
+    /// The sculpted ground (D122): `i16` centimetres per block corner (`(columns + 1)²`,
+    /// halo included) over the column's level, so hills, slopes and hollows shape the
+    /// ground within a level ([`super::shape`]). Optional (`terrain/shape.grid`); absent
+    /// means flat levels.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shape: Option<Grid>,
 }
 
 /// The saved scene: committed terrain plus placed objects. Procedural layers are editor-only
@@ -472,6 +478,11 @@ impl TerrainData {
             .map(|g| g.exactly(self.cell_count()))
         {
             errors.push(grid_error("blockPaint", message));
+        }
+        if let Some(shape) = &self.shape {
+            for message in super::shape::check(self, shape) {
+                errors.push(grid_error("shape", message));
+            }
         }
         let profiles = self.water_profiles.len();
         match self.water_flow.exactly(self.cell_count() * 4) {

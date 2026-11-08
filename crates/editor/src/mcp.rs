@@ -75,6 +75,7 @@ pub enum Tool {
         scale: Option<u32>,
     },
     MapBlocks(MapBlocksArgs),
+    MapShape(MapShapeArgs),
     MapPlace(MapPlaceArgs),
     MapRemove(MapRemoveArgs),
     UnusedAssets,
@@ -305,6 +306,41 @@ pub struct MapBlocksArgs {
     pub corner: Option<[f32; 2]>,
     /// Makes this and later edits in the mirror too, as the editor's Symmetry does:
     /// off, point (half a turn round the middle), x (left–right) or z (top–bottom).
+    pub symmetry: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct MapShapeArgs {
+    /// The map: its id or its package path.
+    pub map: String,
+    /// What the Shape brushes do to the sculpted ground (D122: a height per block corner
+    /// over its level, ±6 m; water, ice, ramps and voids stay at their level):
+    /// - raise, lower: by `amount` cm along the stroke;
+    /// - smooth: towards each corner's neighbours by `strength`;
+    /// - flatten: to `height` (metres), or to the surface at the stroke's first point;
+    /// - reset: back to the level by `strength`;
+    /// - roughen: seeded bumps of up to `amount` cm;
+    /// - set: writes `values` (rows of centimetres, z then x) from the corner at `from`.
+    pub op: String,
+    /// The stroke in world cells (x, z): one point dabs, several draw a line.
+    pub points: Option<Vec<[f32; 2]>>,
+    /// The brush's radius in blocks (default 3).
+    pub radius: Option<f32>,
+    /// raise, lower, roughen: centimetres at the brush's heart (default 100).
+    pub amount: Option<f32>,
+    /// smooth, flatten, reset: how far towards the target, 0–1 (default 1).
+    pub strength: Option<f32>,
+    /// The outer share of the radius over which the brush fades, 0–1 (default 0.6).
+    pub falloff: Option<f32>,
+    /// flatten: the height in metres (one level is 3 m; flat ground is at 3).
+    pub height: Option<f32>,
+    /// roughen: its seed.
+    pub seed: Option<u64>,
+    /// set: the world point (x, z) nearest the first corner written.
+    pub from: Option<[f32; 2]>,
+    /// set: rows of centimetres, each along x, the rows along z.
+    pub values: Option<Vec<Vec<i16>>>,
+    /// Makes this and later edits in the mirror too: off, point, x or z.
     pub symmetry: Option<String>,
 }
 
@@ -557,6 +593,16 @@ impl Handler {
         Parameters(args): Parameters<MapBlocksArgs>,
     ) -> Result<CallToolResult, ErrorData> {
         self.ask(Tool::MapBlocks(args)).await
+    }
+
+    #[tool(
+        description = "Sculpts a map's ground within its levels (D122) as the block editor's Shape brushes do, one undo step: raise, lower, smooth, flatten, reset (to the level), roughen along a stroke, or set corners' offsets directly. Hills and slopes are walkable; sight, high ground and cliffs keep to the levels; a building needs ground that varies by at most 1 m."
+    )]
+    async fn map_shape(
+        &self,
+        Parameters(args): Parameters<MapShapeArgs>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.ask(Tool::MapShape(args)).await
     }
 
     #[tool(
@@ -931,6 +977,7 @@ pub fn parse(name: &str, args: Value) -> Result<Tool, String> {
             }
         }
         "map_blocks" => Tool::MapBlocks(arg(args)?),
+        "map_shape" => Tool::MapShape(arg(args)?),
         "map_place" => Tool::MapPlace(arg(args)?),
         "map_remove" => Tool::MapRemove(arg(args)?),
         "unused_assets" => Tool::UnusedAssets,
@@ -986,7 +1033,7 @@ pub fn needs_approval(name: &str, args: &Value) -> bool {
 
 #[tool_handler(
     name = "Under the Canopy editor",
-    instructions = "Edits the game's base package (units, buildings, items, abilities, effects, races, rules, assets, maps) through the open editor. Find documents with list_elements, read them with read_document and their shape with document_schema, change them with edit (one undo step per call), check with problems, then save. Maps have their own tools: create_map, map_blocks (the block editor, D80), map_place, map_remove, map_info and map_picture. Campaigns too: create_campaign, campaign_steps, add_campaign_step, move_campaign_step, remove_campaign_step, set_campaign_step, set_mission_tech, mission_tech_tree, set_mission_players, campaign_outline, set_campaign_outline and campaign_read_through (docs/campaign.md); outline pictures: generate_image and view_image (skill canopy-outlines for ideation). Sounds: sound_events, generate_sound, pick_sound and keep_voice (D97, skill canopy-sounds). The Combat Lab: lab_run (scenarios are documents under @labs/). open shows a document to the user. read_skill lists and reads the repository's skills (canopy-editor covers the editor and these tools; the canopy-* skills the formats); read_doc reads docs/*.md."
+    instructions = "Edits the game's base package (units, buildings, items, abilities, effects, races, rules, assets, maps) through the open editor. Find documents with list_elements, read them with read_document and their shape with document_schema, change them with edit (one undo step per call), check with problems, then save. Maps have their own tools: create_map, map_blocks (the block editor, D80), map_shape (its Shape brushes, D122), map_place, map_remove, map_info and map_picture. Campaigns too: create_campaign, campaign_steps, add_campaign_step, move_campaign_step, remove_campaign_step, set_campaign_step, set_mission_tech, mission_tech_tree, set_mission_players, campaign_outline, set_campaign_outline and campaign_read_through (docs/campaign.md); outline pictures: generate_image and view_image (skill canopy-outlines for ideation). Sounds: sound_events, generate_sound, pick_sound and keep_voice (D97, skill canopy-sounds). The Combat Lab: lab_run (scenarios are documents under @labs/). open shows a document to the user. read_skill lists and reads the repository's skills (canopy-editor covers the editor and these tools; the canopy-* skills the formats); read_doc reads docs/*.md."
 )]
 impl ServerHandler for Handler {}
 

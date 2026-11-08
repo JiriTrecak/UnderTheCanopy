@@ -23,7 +23,7 @@ use crate::{
         CellBounds, MAX_GROUND_STEP_CM,
         footprint::{
             BUILDING_CELL, Extent, GRID_ORIGIN, body_overlaps_bounds, footprint_bounds,
-            footprint_cells, foundation_fits, placement_geometry_error,
+            footprint_cells, placement_geometry_error,
         },
         round_half_up,
     },
@@ -121,10 +121,8 @@ pub fn placeable(f: &Frame, def: Def, p: Pt, rotation: i32) -> bool {
             return false;
         }
     }
-    let terrain = &geo.terrain;
-    if !foundation_fits(cells, |x, y| {
-        i32::from(terrain.height_cm((y * size + x) as usize))
-    }) {
+    // The rule construction keeps (D44, D122): cliffs, ramps and sculpted relief.
+    if !geo.terrain.foundation_fits(cells) {
         return false;
     }
     let bounds = footprint_bounds(p.x, p.y, extent, f64::from(rotation));

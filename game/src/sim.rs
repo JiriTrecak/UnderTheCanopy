@@ -1623,6 +1623,7 @@ mod tests {
                 colors: vec![[1.0, 0.0, 0.0], [0.0, 0.0, 1.0]],
                 tree_slots: Default::default(),
                 statics: 0,
+                surface: Default::default(),
             },
         );
         let thread = SimThread::start(
@@ -1687,6 +1688,7 @@ mod tests {
                 colors: vec![[1.0, 0.0, 0.0], [0.0, 0.0, 1.0]],
                 tree_slots: Default::default(),
                 statics: 0,
+                surface: Default::default(),
             },
         );
         let thread = SimThread::start(world, session, presenter, TICK, 0, Seat::Player(0), None);
