@@ -76,6 +76,7 @@ pub enum Tool {
     },
     MapBlocks(MapBlocksArgs),
     MapShape(MapShapeArgs),
+    MapLights(MapLightsArgs),
     MapPlace(MapPlaceArgs),
     MapRemove(MapRemoveArgs),
     UnusedAssets,
@@ -344,6 +345,61 @@ pub struct MapShapeArgs {
     pub symmetry: Option<String>,
 }
 
+/// The light layer's tool (M7): the placed lights in a box, and changes to many of them
+/// and to the sun, as one undo step.
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct MapLightsArgs {
+    /// The map: its id or its package path.
+    pub map: String,
+    /// A box in world cells, two corners [x, z]: lists (and with `set` and no `ids`,
+    /// changes) the lights inside. The whole map when absent.
+    pub from: Option<[f64; 2]>,
+    pub to: Option<[f64; 2]>,
+    /// Lights by their scenery object's id (as listed): the ones `set` changes.
+    pub ids: Option<Vec<String>>,
+    /// Fields to set on every light named by `ids` (or in the box): written as each
+    /// placement's `light` override in scenery.json, a field equal to its scenery's light
+    /// left out.
+    pub set: Option<LightSet>,
+    /// The sun at the map's hour, as the map's `landscape.environment.light` (nothing
+    /// else of the environment changes).
+    pub sun: Option<SunSet>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct LightSet {
+    /// `#rrggbb`.
+    pub color: Option<String>,
+    /// 0 to 64 (warcraft: 1 lights a surface facing it as brightly as its own colour).
+    pub intensity: Option<f64>,
+    /// Metres before the placement's scale, above 0 and at most 48.
+    pub range: Option<f64>,
+    /// warcraft (the default), linear or physical.
+    pub falloff: Option<String>,
+    /// How far it dips as it wavers, 0–1 (0: steady).
+    pub flicker_amount: Option<f64>,
+    /// Wavers a second, 0.1–30.
+    pub flicker_rate: Option<f64>,
+    /// true puts the lights out (intensity 0), false lights them again.
+    pub out: Option<bool>,
+    /// true: back to each scenery's own light first (colour, intensity, range, falloff,
+    /// flicker).
+    pub reset: Option<bool>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SunSet {
+    /// Degrees the sun's daily path turns about the vertical, −180 to 180.
+    pub direction: Option<f64>,
+    /// 15 to 85; 60 keeps the path's own height.
+    pub height: Option<f64>,
+    /// true: back to the atmosphere's sun (direction and height).
+    pub reset: Option<bool>,
+}
+
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct MapPlaceArgs {
     /// The map: its id or its package path.
@@ -603,6 +659,16 @@ impl Handler {
         Parameters(args): Parameters<MapShapeArgs>,
     ) -> Result<CallToolResult, ErrorData> {
         self.ask(Tool::MapShape(args)).await
+    }
+
+    #[tool(
+        description = "A map's lights (the light layer, M7): lists the placed scenery lights in a box (object id, scenery, position and height, effective colour, intensity, range and reach, falloff, flicker, out, the fields the placement sets), how many a game view holds at most against the renderer's budget, and the sun at the map's hour. With set, changes fields on many lights by ids (or in the box); with sun, the sun's direction and height; one undo step."
+    )]
+    async fn map_lights(
+        &self,
+        Parameters(args): Parameters<MapLightsArgs>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.ask(Tool::MapLights(args)).await
     }
 
     #[tool(
@@ -978,6 +1044,7 @@ pub fn parse(name: &str, args: Value) -> Result<Tool, String> {
         }
         "map_blocks" => Tool::MapBlocks(arg(args)?),
         "map_shape" => Tool::MapShape(arg(args)?),
+        "map_lights" => Tool::MapLights(arg(args)?),
         "map_place" => Tool::MapPlace(arg(args)?),
         "map_remove" => Tool::MapRemove(arg(args)?),
         "unused_assets" => Tool::UnusedAssets,
@@ -1033,7 +1100,7 @@ pub fn needs_approval(name: &str, args: &Value) -> bool {
 
 #[tool_handler(
     name = "Under the Canopy editor",
-    instructions = "Edits the game's base package (units, buildings, items, abilities, effects, races, rules, assets, maps) through the open editor. Find documents with list_elements, read them with read_document and their shape with document_schema, change them with edit (one undo step per call), check with problems, then save. Maps have their own tools: create_map, map_blocks (the block editor, D80), map_shape (its Shape brushes, D122), map_place, map_remove, map_info and map_picture. Campaigns too: create_campaign, campaign_steps, add_campaign_step, move_campaign_step, remove_campaign_step, set_campaign_step, set_mission_tech, mission_tech_tree, set_mission_players, campaign_outline, set_campaign_outline and campaign_read_through (docs/campaign.md); outline pictures: generate_image and view_image (skill canopy-outlines for ideation). Sounds: sound_events, generate_sound, pick_sound and keep_voice (D97, skill canopy-sounds). The Combat Lab: lab_run (scenarios are documents under @labs/). open shows a document to the user. read_skill lists and reads the repository's skills (canopy-editor covers the editor and these tools; the canopy-* skills the formats); read_doc reads docs/*.md."
+    instructions = "Edits the game's base package (units, buildings, items, abilities, effects, races, rules, assets, maps) through the open editor. Find documents with list_elements, read them with read_document and their shape with document_schema, change them with edit (one undo step per call), check with problems, then save. Maps have their own tools: create_map, map_blocks (the block editor, D80), map_shape (its Shape brushes, D122), map_lights (its lights and the sun), map_place, map_remove, map_info and map_picture. Campaigns too: create_campaign, campaign_steps, add_campaign_step, move_campaign_step, remove_campaign_step, set_campaign_step, set_mission_tech, mission_tech_tree, set_mission_players, campaign_outline, set_campaign_outline and campaign_read_through (docs/campaign.md); outline pictures: generate_image and view_image (skill canopy-outlines for ideation). Sounds: sound_events, generate_sound, pick_sound and keep_voice (D97, skill canopy-sounds). The Combat Lab: lab_run (scenarios are documents under @labs/). open shows a document to the user. read_skill lists and reads the repository's skills (canopy-editor covers the editor and these tools; the canopy-* skills the formats); read_doc reads docs/*.md."
 )]
 impl ServerHandler for Handler {}
 

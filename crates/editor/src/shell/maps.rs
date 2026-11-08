@@ -22,6 +22,7 @@ impl Shell {
             }
             Tool::MapBlocks(args) => self.map_blocks(args),
             Tool::MapShape(args) => self.map_shape(args),
+            Tool::MapLights(args) => self.map_lights(args),
             Tool::MapPreview { map } => {
                 let root = self.map_root(&map)?;
                 let image = self.write_preview(&root)?;
@@ -343,6 +344,220 @@ impl Shell {
             Some(edit) => self.run_map_edit(&root, edit, true),
             None => Ok(json!({ "done": "nothing changed" })),
         }
+    }
+
+    /// The light layer's tool (M7): the lights in a box, how many a game view holds, the
+    /// sun; changes to many lights and the sun as one undo step.
+    fn map_lights(&mut self, args: crate::mcp::MapLightsArgs) -> Result<Value, String> {
+        use crate::world::lights::{self, Field};
+        use canopy_content::assets::scenery_look;
+        let content = self.content()?;
+        let root = self.map_root(&args.map)?;
+        self.loaded_map(&root)?;
+        let lookup = lights::Lookup::new(&content);
+        let within = |v: f64, range: std::ops::RangeInclusive<f64>, what: &str| {
+            if range.contains(&v) {
+                Ok(v)
+            } else {
+                Err(format!("{what}: {} to {}", range.start(), range.end()))
+            }
+        };
+        let mut fields = Vec::new();
+        if let Some(set) = &args.set {
+            if set.reset == Some(true) {
+                fields.push(Field::Reset);
+            }
+            if let Some(color) = &set.color {
+                if scenery_look::parse_hex_color(color).is_none() {
+                    return Err(format!("color {color}: #rrggbb"));
+                }
+                fields.push(Field::Color(color.clone()));
+            }
+            if let Some(v) = set.intensity {
+                let max = scenery_look::LIGHT_INTENSITY_MAX;
+                fields.push(Field::Intensity(within(v, 0.0..=max, "intensity")?));
+            }
+            if let Some(v) = set.range {
+                if !(v > 0.0 && v <= scenery_look::LIGHT_RANGE_MAX) {
+                    return Err(format!(
+                        "range: above 0 and at most {}",
+                        scenery_look::LIGHT_RANGE_MAX
+                    ));
+                }
+                fields.push(Field::Range(v));
+            }
+            if let Some(falloff) = &set.falloff {
+                let falloff = serde_json::from_value(json!(falloff))
+                    .map_err(|_| format!("No falloff {falloff}: warcraft, linear or physical"))?;
+                fields.push(Field::Falloff(falloff));
+            }
+            if let Some(v) = set.flicker_amount {
+                fields.push(Field::FlickerAmount(within(v, 0.0..=1.0, "flickerAmount")?));
+            }
+            if let Some(v) = set.flicker_rate {
+                fields.push(Field::FlickerRate(within(v, 0.1..=30.0, "flickerRate")?));
+            }
+            match set.out {
+                Some(true) => fields.push(Field::Out),
+                Some(false) => fields.push(Field::Relight),
+                None => {}
+            }
+        }
+        let mut sun: Vec<(&str, Option<f64>)> = Vec::new();
+        if let Some(s) = &args.sun {
+            if s.reset == Some(true) {
+                sun = vec![("sunDirection", None), ("sunHeight", None)];
+            }
+            if let Some(v) = s.direction {
+                sun.retain(|(f, _)| *f != "sunDirection");
+                sun.push((
+                    "sunDirection",
+                    Some(within(v, lights::SUN_DIRECTION, "direction")?),
+                ));
+            }
+            if let Some(v) = s.height {
+                sun.retain(|(f, _)| *f != "sunHeight");
+                sun.push(("sunHeight", Some(within(v, lights::SUN_HEIGHT, "height")?)));
+            }
+        }
+        let area = match (args.from, args.to) {
+            (Some(a), Some(b)) => Some((
+                a[0].min(b[0]),
+                a[1].min(b[1]),
+                a[0].max(b[0]),
+                a[1].max(b[1]),
+            )),
+            (None, None) => None,
+            _ => return Err("a box needs both from and to".into()),
+        };
+        let inside = |s: &lights::Spot| {
+            area.is_none_or(|(x0, z0, x1, z1)| {
+                let (x, z) = (f64::from(s.at.x), f64::from(s.at.z));
+                (x0..=x1).contains(&x) && (z0..=z1).contains(&z)
+            })
+        };
+        // Where the scenery's sockets stand: the view's scene found them, else the pack.
+        let sockets = |shell: &Self, map: &canopy_content::map::UtcMap, root: &str| {
+            if let Some(scene) = shell.maps.get(root).and_then(|s| s.scene.as_ref()) {
+                return scene.light_sockets.clone();
+            }
+            let Some(Ok(resources)) = shell.resources.as_ref() else {
+                return lights::Sockets::new();
+            };
+            let models: std::collections::BTreeMap<String, String> = resources
+                .pack
+                .scenery()
+                .map(|s| s.prototypes.into_iter().map(|p| (p.id, p.model)).collect())
+                .unwrap_or_default();
+            lights::sockets(
+                map,
+                &lookup,
+                |id| models.get(id).cloned(),
+                canopy_scene::socket_finder(&resources.pack),
+            )
+        };
+        let mut done = Value::Null;
+        if !fields.is_empty() || !sun.is_empty() {
+            let docs = self.map_docs(&root)?;
+            let map = self.loaded_map(&root)?.clone();
+            let spots = lights::spots(&map, &lookup, &sockets(self, &map, &root));
+            let ids: Vec<String> = match &args.ids {
+                Some(ids) => {
+                    let unknown: Vec<&str> = ids
+                        .iter()
+                        .filter(|id| !spots.iter().any(|s| &s.id == *id))
+                        .map(String::as_str)
+                        .collect();
+                    if !unknown.is_empty() {
+                        return Err(format!("No light on {}", unknown.join(", ")));
+                    }
+                    ids.clone()
+                }
+                None if !fields.is_empty() && area.is_none() => {
+                    return Err("set needs ids, or a box (from and to)".into());
+                }
+                None => spots
+                    .iter()
+                    .filter(|s| inside(s))
+                    .map(|s| s.id.clone())
+                    .collect(),
+            };
+            let session = self.maps.get(&root).expect("loaded");
+            let mut commands = Vec::new();
+            if !fields.is_empty() {
+                commands.extend(lights::commands(
+                    &session.path("scenery.json"),
+                    &docs.scenery["objects"],
+                    |asset| lookup.light(asset).cloned(),
+                    &ids,
+                    &fields,
+                ));
+            }
+            let changed = commands.len();
+            commands.extend(lights::sun_commands(
+                &session.path("map.json"),
+                &docs.map,
+                &sun,
+            ));
+            done = if commands.is_empty() {
+                json!("nothing changed")
+            } else {
+                let edit = map_view::step(session, "Lights", commands);
+                self.run_map_edit(&root, edit, false)?;
+                json!({ "lights": changed, "sun": !sun.is_empty() })
+            };
+        }
+        // The lights as they are now.
+        let data = self.data.clone();
+        let map = self.loaded_map(&root)?.clone();
+        let spots = lights::spots(&map, &lookup, &sockets(self, &map, &root));
+        let look =
+            data.and_then(|d| canopy_scene::Look::for_map(&d, &content, &map, None, None).ok());
+        let heat = lights::heat(&spots, map.size, &lights::GameView::farthest());
+        let round = |v: f32| (f64::from(v) * 100.0).round() / 100.0;
+        let listed: Vec<Value> = spots
+            .iter()
+            .filter(|s| inside(s))
+            .map(|s| {
+                json!({
+                    "id": s.id,
+                    "scenery": s.scenery,
+                    "x": round(s.at.x),
+                    "z": round(s.at.z),
+                    "height": round(s.at.y - s.ground),
+                    "color": s.light.color,
+                    "intensity": s.light.intensity,
+                    "range": s.light.range,
+                    "reach": round(s.reach),
+                    "falloff": s.light.falloff.unwrap_or_default(),
+                    "flicker": s.light.flicker,
+                    "out": s.out(),
+                    "own": s.own(),
+                })
+            })
+            .collect();
+        const MOST: usize = 400;
+        let more = listed.len().saturating_sub(MOST);
+        let sun = lights::sun_of(&map, look.as_ref().map(|l| &l.biome.light)).map(|s| {
+            json!({
+                "direction": round(s.direction),
+                "height": round(s.height),
+                "hour": s.hour,
+                "comesFrom": round(s.bearing()),
+                "elevation": round(s.elevation()),
+                "mapSets": { "direction": s.own.0, "height": s.own.1 },
+            })
+        });
+        Ok(json!({
+            "done": done,
+            "lights": listed.into_iter().take(MOST).collect::<Vec<_>>(),
+            "more": more,
+            "total": spots.len(),
+            "out": spots.iter().filter(|s| s.out()).count(),
+            "budget": lights::BUDGET,
+            "densestGameView": heat.densest().map(|(n, x, z)| json!({ "lights": n, "x": x, "z": z })),
+            "sun": sun,
+        }))
     }
 
     fn map_place(&mut self, args: MapPlaceArgs) -> Result<Value, String> {

@@ -11,6 +11,7 @@
 pub mod cameras;
 pub mod catalog;
 mod features;
+pub mod lights;
 pub mod mesh;
 mod minimap;
 pub mod palette;
@@ -58,10 +59,12 @@ pub enum BlockTool {
     Select,
     /// Sculpts the tops of the blocks (D122): hills, slopes and hollows within a level.
     Shape,
+    /// The light layer (M7): picks placed lights and the sun to edit them.
+    Lights,
 }
 
 impl BlockTool {
-    const ALL: [BlockTool; 11] = [
+    const ALL: [BlockTool; 12] = [
         BlockTool::Shape,
         BlockTool::Raise,
         BlockTool::Level,
@@ -73,6 +76,7 @@ impl BlockTool {
         BlockTool::Place,
         BlockTool::Round,
         BlockTool::Select,
+        BlockTool::Lights,
     ];
 
     pub fn named(name: &str) -> Option<Self> {
@@ -94,6 +98,7 @@ impl BlockTool {
             BlockTool::Round => "Round",
             BlockTool::Select => "Select",
             BlockTool::Shape => "Shape",
+            BlockTool::Lights => "Lights",
         }
     }
 
@@ -110,6 +115,7 @@ impl BlockTool {
             BlockTool::Round => egui::Key::O,
             BlockTool::Select => egui::Key::S,
             BlockTool::Shape => egui::Key::K,
+            BlockTool::Lights => egui::Key::L,
         }
     }
 
@@ -140,6 +146,9 @@ impl BlockTool {
             BlockTool::Shape => {
                 "Brush over the ground to sculpt hills, slopes and hollows within a level (Shift lowers)"
             }
+            BlockTool::Lights => {
+                "Click a light or the sun to edit it, drag a box round several (Shift adds); Shift L shows the lights with every tool"
+            }
         }
     }
 
@@ -147,7 +156,7 @@ impl BlockTool {
     fn strokes(self, brush: bool) -> bool {
         match self {
             BlockTool::Ramp | BlockTool::Cells | BlockTool::Shape => true,
-            BlockTool::Cut | BlockTool::Place | BlockTool::Select => false,
+            BlockTool::Cut | BlockTool::Place | BlockTool::Select | BlockTool::Lights => false,
             _ => brush,
         }
     }
@@ -394,6 +403,8 @@ pub struct State {
     pub open_picker: bool,
     /// The view looks through this saved camera; the editor's own camera to return to.
     pub looking: Option<(String, crate::map::Camera)>,
+    /// The light layer (M7): shown, what it has selected, its budget overlay.
+    pub lights: lights::State,
 }
 
 impl State {
@@ -460,6 +471,7 @@ impl Default for State {
             palette: palette::Palette::default(),
             open_picker: false,
             looking: None,
+            lights: lights::State::default(),
         }
     }
 }
@@ -780,7 +792,7 @@ pub fn apply(session: &mut Session, op: &BlockOp) -> Option<crate::tabs::Edit> {
         BlockTool::Cells if reverse => "Clear painted cells",
         BlockTool::Cells => "Paint cells",
         BlockTool::Face => "Cliff face",
-        BlockTool::Place | BlockTool::Select => return None,
+        BlockTool::Place | BlockTool::Select | BlockTool::Lights => return None,
         BlockTool::Round if reverse => "Uncut corners",
         BlockTool::Round => "Round corners",
         BlockTool::Shape => match op.sculpt.as_ref().map(|s| s.brush) {
@@ -928,7 +940,7 @@ fn change(blocks: &mut Blocks, op: &BlockOp, start: Block) {
                 }
             }
         }
-        BlockTool::Place | BlockTool::Select | BlockTool::Shape => {}
+        BlockTool::Place | BlockTool::Select | BlockTool::Shape | BlockTool::Lights => {}
         BlockTool::Round => round(blocks, &columns, reverse),
     }
 }
@@ -2253,7 +2265,18 @@ pub fn show(
     if response.hovered() && !input.modifiers.command && !typing {
         for tool in BlockTool::ALL {
             if input.key_pressed(tool.key()) {
-                session.blocks.tool = tool;
+                // The key's own modifiers: held Shift as the key went down.
+                let shifted = input.modifiers.shift
+                    || input.events.iter().any(|e| {
+                        matches!(e, egui::Event::Key { key, pressed: true, modifiers, .. }
+                            if *key == tool.key() && modifiers.shift)
+                    });
+                if tool == BlockTool::Lights && shifted {
+                    // Shift L: the light layer with every tool.
+                    session.blocks.lights.shown = !session.blocks.lights.shown;
+                } else {
+                    session.blocks.tool = tool;
+                }
             }
         }
         if input.key_pressed(egui::Key::B) {
@@ -2470,7 +2493,9 @@ pub fn show(
             op.from = drag.from;
             op.to = drag.to;
             op.path = drag.path.clone();
-            if op.tool != BlockTool::Select {
+            if op.tool == BlockTool::Lights {
+                // The light layer draws its own box.
+            } else if op.tool != BlockTool::Select {
                 if strokes {
                     preview(&op, SOFT);
                 } else {
@@ -2536,12 +2561,13 @@ pub fn show(
             // The map follows the drag (not for cuts and placements, which are clicks).
             if !matches!(
                 op.tool,
-                BlockTool::Place | BlockTool::Cut | BlockTool::Select
+                BlockTool::Place | BlockTool::Cut | BlockTool::Select | BlockTool::Lights
             ) {
                 live = Some(op.clone());
             }
         }
         (None, Some((c, p))) => match state.tool {
+            BlockTool::Lights => {}
             BlockTool::Cells => ring(p, radius.max(0.5), Color32::from_white_alpha(200)),
             // Place shows where it will land and what it puts down (its ghost), red with
             // the reason where it may not stand.
@@ -2929,6 +2955,27 @@ pub fn show(
                     }
                 }
             }
+        } else if op.tool == BlockTool::Lights {
+            // A click picks the nearest light, a drag every light in its box.
+            // Where the drag began and ended on the ground, on the screen (as Select's box).
+            let screen = |p: Option<&[f32; 2]>| {
+                let (p, map) = (p?, session.map.as_ref()?);
+                let y = crate::map::tools::ground_at(map, p[0], p[1]);
+                project(view_projection, rect, Vec3::new(p[0], y, p[1]))
+            };
+            let (from, to) = (screen(op.path.first()), screen(op.path.last()));
+            if let (Some(from), Some(to)) = (from, to) {
+                lights::pick(
+                    session,
+                    content,
+                    view_projection,
+                    rect,
+                    from,
+                    to,
+                    op.path.len() > 1,
+                    input.modifiers.shift,
+                );
+            }
         } else if op.tool == BlockTool::Place {
             if let (Some(content), Some(docs), Some(&at)) = (content, docs, op.path.first()) {
                 let placing = session.blocks.placing.clone();
@@ -3118,6 +3165,28 @@ pub fn show(
             &session.blocks.selection,
         );
     }
+    // The light layer: every placed light with its reach, the sun, the budget.
+    let dragging = (session.blocks.tool == BlockTool::Lights
+        && response.dragged_by(egui::PointerButton::Primary))
+    .then(|| {
+        Some(Rect::from_two_pos(
+            input.pointer.press_origin()?,
+            response.hover_pos()?,
+        ))
+    })
+    .flatten();
+    lights::draw(
+        ui,
+        session,
+        content,
+        docs,
+        &painter,
+        view_projection,
+        rect,
+        column.map(|(_, p)| p),
+        dragging,
+        &mut out.edits,
+    );
     // The playable area: a strong line round it, on the ground, and its size at a corner.
     if let Some(map) = session.map.as_ref() {
         let area = map.playable_area();

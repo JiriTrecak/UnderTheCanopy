@@ -424,6 +424,7 @@ pub(super) fn editor_ui(rig: &mut Rig, paths: &Paths) -> Result<()> {
     std::fs::write(ui.rig.out.join("editor-ui-widgets.txt"), &report)?;
     shell_flows(&mut ui, &scratch);
     map_flows(&mut ui);
+    light_flows(&mut ui);
     workbench_flows(&mut ui);
     outline_flows(&mut ui, &scratch);
     leaving_flows(&mut ui, &scratch);
@@ -916,6 +917,143 @@ fn map_flows(ui: &mut Ui) {
             "undo takes the new map away, its tab too",
         );
     }
+}
+
+/// The light layer (M7) on the torchlight bench: the Lights tool by key, a box round
+/// many lights, a change to all of them as one undo step, a typed intensity, the sun
+/// picked and dragged, the budget overlay, the layer with every tool (Shift L).
+fn light_flows(ui: &mut Ui) {
+    use egui::{Key, Modifiers, PointerButton, pos2};
+    ui.flow("lights: open the torchlight bench");
+    if let Some(showcase) = ui.find("showcase") {
+        ui.click_at(showcase.rect.center(), PointerButton::Primary);
+        ui.settle();
+    }
+    let search = ui
+        .widgets()
+        .iter()
+        .find(|w| w.role.contains("TextInput") && w.placeholder.contains("Search maps"))
+        .cloned();
+    if let Some(search) = search {
+        ui.click_at(search.rect.center(), PointerButton::Primary);
+        ui.select_all();
+        ui.type_text("Torchlight");
+        ui.settle();
+    }
+    ui.click("Torchlight");
+    ui.settle();
+    ui.frames(30);
+    ui.check(ui.shows("Torchlight"), "the torchlight bench opens");
+    let view = pos2(690.0, 560.0);
+
+    ui.flow("lights: the tool");
+    ui.send(vec![egui::Event::PointerMoved(view)]);
+    ui.key(Key::L, Modifiers::NONE);
+    ui.check(
+        ui.find("Lights").is_some_and(|w| w.on),
+        "L picks the Lights tool",
+    );
+    ui.settle();
+    ui.check(
+        ui.shows("Placed lights"),
+        "the panel counts the map's lights",
+    );
+
+    ui.flow("lights: many at once");
+    ui.drag(
+        pos2(430.0, 330.0),
+        pos2(1250.0, 880.0),
+        PointerButton::Primary,
+    );
+    ui.settle();
+    ui.check(
+        ui.find("Put out").is_some() && ui.shows(" lights"),
+        "a box selects the lights in it",
+    );
+    ui.click("Put out");
+    ui.settle();
+    ui.check(unsaved(ui) > 0, "Put out edits the lights");
+    ui.check(
+        ui.find("Relight").is_some(),
+        "the lights show out and offer Relight",
+    );
+    ui.key(Key::Z, Modifiers::COMMAND);
+    ui.settle();
+    ui.check(
+        unsaved(ui) == 0,
+        "one undo takes back the change to every light",
+    );
+    let panel = |w: &canopy_editor::Widget| w.rect.left() > 1500.0;
+    if let Some(field) = ui.field(|w| panel(w) && w.role == "SpinButton") {
+        ui.click_at(field.rect.center(), PointerButton::Primary);
+        ui.select_all();
+        ui.type_text("2.5");
+        ui.key(Key::Enter, Modifiers::NONE);
+        ui.settle();
+        ui.check(
+            unsaved(ui) > 0,
+            "a typed intensity edits every selected light",
+        );
+        undo_all(ui, 3);
+    } else {
+        ui.check(false, "the panel has the lights' numbers");
+    }
+    ui.check(unsaved(ui) == 0, "undo takes the intensity back");
+    ui.click("Linear");
+    ui.settle();
+    ui.check(unsaved(ui) > 0, "a falloff edits the lights");
+    undo_all(ui, 3);
+
+    ui.flow("lights: one");
+    ui.send(vec![egui::Event::PointerMoved(view)]);
+    ui.click_at(pos2(1550.0, 1010.0), PointerButton::Primary);
+    ui.settle();
+    ui.check(
+        ui.shows("Placed lights") || ui.find("Put out").is_some(),
+        "a click picks a light or clears the selection",
+    );
+
+    ui.flow("lights: the sun");
+    ui.click("Sun");
+    ui.settle();
+    ui.check(ui.shows("Direction"), "a click on the sun shows its panel");
+    if let Some(sun) = ui.find("Sun") {
+        let at = sun.rect.center();
+        ui.drag(at, at + egui::vec2(80.0, -30.0), PointerButton::Primary);
+        ui.settle();
+        ui.check(unsaved(ui) > 0, "dragging the sun turns it");
+        ui.check(
+            ui.find("Atmosphere's").is_some(),
+            "the map sets its own sun",
+        );
+        undo_all(ui, 3);
+    }
+    ui.check(unsaved(ui) == 0, "undo gives the sun back");
+    ui.click("Done");
+    ui.settle();
+
+    ui.flow("lights: the budget");
+    ui.click("Budget");
+    ui.frames(4);
+    ui.check(
+        ui.shows("Densest game view"),
+        "the budget overlay counts the view",
+    );
+    ui.click("Budget");
+    ui.frames(2);
+    ui.click("Select");
+    ui.send(vec![egui::Event::PointerMoved(view)]);
+    ui.key(Key::L, Modifiers::SHIFT);
+    ui.check(
+        ui.find("The lights layer").is_some_and(|w| w.on),
+        "Shift L shows the lights with every tool",
+    );
+    ui.check(
+        ui.find("Select").is_some_and(|w| w.on),
+        "Shift L keeps the tool",
+    );
+    ui.key(Key::L, Modifiers::SHIFT);
+    undo_all(ui, 3);
 }
 
 /// The tick the stage or the lab shows (`… · 18 t / 7.00 s`, `Tick 160 …`).

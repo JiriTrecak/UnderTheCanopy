@@ -37,6 +37,9 @@ pub struct Scene {
     pub hour: f32,
     /// The map's weather.
     pub weather: canopy_render::environment::Weather,
+    /// Where the sockets its scenery's lights start from stand in their models (the
+    /// light layer's markers, `crate::world::lights`).
+    pub light_sockets: crate::world::lights::Sockets,
 }
 
 /// The look (model file and scale) of definition `id` as the game draws it.
@@ -140,16 +143,32 @@ pub fn build(
         .filter_map(|a| Some((a.id.to_string(), a.scenery.as_ref()?.to_string())))
         .collect();
     let mut statics = Vec::new();
+    // The scenery's lights light the generated world as in the game (D118).
+    let mut point_lights = Vec::new();
+    let entries: BTreeMap<&str, &canopy_content::assets::SceneryEntry> =
+        canopy_content::assets::scenery(&content.manifest)
+            .map(|e| (e.id.as_str(), e))
+            .collect();
+    let mut sockets = canopy_scene::socket_finder(pack);
+    let lookup = crate::world::lights::Lookup::new(content);
+    let light_sockets = crate::world::lights::sockets(
+        map,
+        &lookup,
+        |id| scenery.get(id).map(|p| p.model.clone()),
+        &mut sockets,
+    );
     let generated_objects = generated
         .as_ref()
         .map(|g| g.objects.as_slice())
         .unwrap_or(&[]);
-    for object in map
+    let authored = map.authoring.objects.len();
+    for (k, object) in map
         .authoring
         .objects
         .iter()
         .chain(generated_objects)
-        .filter(|o| o.visible && blockout.is_none())
+        .enumerate()
+        .filter(|(_, o)| o.visible && blockout.is_none())
     {
         let id = by_model.get(&object.asset).unwrap_or(&object.asset);
         let Some(prototype) = scenery.get(id) else {
@@ -160,18 +179,33 @@ pub fn build(
             _ => ground(object.x, object.z) + object.elevation,
         };
         // Leaning and tinted as the game shows it (D118).
+        let transform = Mat4::from_scale_rotation_translation(
+            Vec3::splat(object.scale as f32),
+            Quat::from_euler(
+                glam::EulerRot::ZXY,
+                object.roll as f32,
+                object.pitch as f32,
+                object.yaw as f32,
+            ),
+            Vec3::new(object.x as f32, y as f32, object.z as f32),
+        );
+        // Only the map's own placements light (the biome's scatter does not, D118).
+        if k < authored
+            && let Some(light) = canopy_scene::statics::scenery_light(
+                prototype.light.as_ref(),
+                entries.get(id.as_str()).copied(),
+                Some(object),
+                &prototype.model,
+                &transform,
+                canopy_scene::statics::seed_of(&object.id, k as u32),
+                &mut sockets,
+            )
+        {
+            point_lights.push(light);
+        }
         statics.push(StaticInstance {
             model: prototype.model.clone(),
-            transform: Mat4::from_scale_rotation_translation(
-                Vec3::splat(object.scale as f32),
-                Quat::from_euler(
-                    glam::EulerRot::ZXY,
-                    object.roll as f32,
-                    object.pitch as f32,
-                    object.yaw as f32,
-                ),
-                Vec3::new(object.x as f32, y as f32, object.z as f32),
-            ),
+            transform,
             owner_color: None,
             tint: object
                 .tint
@@ -277,7 +311,7 @@ pub fn build(
             terrain,
             statics,
             glows: look.glows.by_model(content).map_err(|e| e.to_string())?,
-            point_lights: Vec::new(),
+            point_lights,
             actor_models: models,
             water,
             water_textures: look.water.textures(),
@@ -296,6 +330,7 @@ pub fn build(
         }),
         weather: look.weather(map),
         hour,
+        light_sockets,
     })
 }
 

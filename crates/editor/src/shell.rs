@@ -2695,6 +2695,10 @@ impl Shell {
             let tool = parts.next().unwrap_or(name);
             session.blocks.tool =
                 crate::world::BlockTool::named(tool).unwrap_or(session.blocks.tool);
+            // `lights:budget`, `lights:sun`, `lights:none` (the light layer).
+            if tool == "lights" {
+                session.blocks.lights.set_options(parts.clone());
+            }
             if let Some(brush) = parts.next().and_then(crate::world::sculpt::Brush::named) {
                 session.blocks.sculpt.brush = brush;
             }
