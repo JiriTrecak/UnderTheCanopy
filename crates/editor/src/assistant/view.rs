@@ -697,6 +697,7 @@ fn describe_call(name: &str, input: &Value) -> String {
         "read_doc" => format!("Read {}", s("path")),
         "lab_run" => format!("Run the lab scenario {}", s("scenario")),
         "map_blocks" => format!("Blocks: {} on {}", s("op"), s("map")),
+        "map_shape" => format!("Shape: {} on {}", s("op"), s("map")),
         "map_place" => format!("Place {} on {}", s("kind"), s("map")),
         "encounter" => format!("Cast {} on the stage", s("ability")),
         other => other.replace('_', " "),

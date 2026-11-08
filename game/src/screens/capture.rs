@@ -318,6 +318,7 @@ pub fn run(
             "multiplayer" => multiplayer(&mut rig)?,
             "editor" => editor(&mut rig, &paths)?,
             "blocks" => blocks(&mut rig, &paths)?,
+            "shape" => shape(&mut rig, &paths)?,
             "lab" => lab(&mut rig, &paths)?,
             "neutrals" => neutrals(&mut rig, &paths)?,
             "cameras" => cameras(&mut rig, &paths)?,
@@ -755,6 +756,166 @@ fn lab(rig: &mut Rig, paths: &Paths) -> Result<()> {
         settle(&mut editor, rig, 10);
         shoot(&mut editor, rig, &format!("lab-through-a-hundred-{ticks}"))?;
     }
+    Ok(())
+}
+
+/// The block editor's Shape mode (D122) on the Shape Bench: its brushes and settings, the
+/// brush on the surface with the contours and where houses cannot stand, a few strokes
+/// before and after, and the world generated from them.
+fn shape(rig: &mut Rig, paths: &Paths) -> Result<()> {
+    use canopy_editor::{Editor, Kind};
+    let format = CAPTURE_FORMAT.remove_srgb_suffix();
+    let mut editor = Editor::headless(&rig.gpu, format, crate::app::editor_setup(paths));
+    let ui_scale = rig.scale;
+    let frame = |editor: &mut Editor, rig: &mut Rig, events: Vec<egui::Event>| {
+        editor.run_headless_with(rig.size, rig.scale, &rig.gpu, events);
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    let settle = |editor: &mut Editor, rig: &mut Rig, n: usize| {
+        for _ in 0..n {
+            editor.run_headless(rig.size, rig.scale, &rig.gpu);
+            std::thread::sleep(Duration::from_millis(25));
+        }
+    };
+    let shoot = |editor: &mut Editor, rig: &mut Rig, name: &str| -> Result<()> {
+        let mut encoder = rig
+            .gpu
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        editor.paint(&mut encoder, &rig.target.ui_view);
+        rig.gpu.queue.submit([encoder.finish()]);
+        rig.save(name)
+    };
+    let point = move |x: f32, y: f32| egui::pos2(x / ui_scale, y / ui_scale);
+    let press = |p: egui::Pos2, pressed: bool| egui::Event::PointerButton {
+        pos: p,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    };
+    let drag = |editor: &mut Editor, rig: &mut Rig, path: &[(f32, f32)]| {
+        let a = point(path[0].0, path[0].1);
+        frame(editor, rig, vec![egui::Event::PointerMoved(a)]);
+        frame(editor, rig, vec![press(a, true)]);
+        for w in path.windows(2) {
+            for i in 1..=8 {
+                let t = i as f32 / 8.0;
+                let p = point(
+                    w[0].0 + (w[1].0 - w[0].0) * t,
+                    w[0].1 + (w[1].1 - w[0].1) * t,
+                );
+                frame(editor, rig, vec![egui::Event::PointerMoved(p)]);
+            }
+        }
+        let last = path[path.len() - 1];
+        frame(editor, rig, vec![press(point(last.0, last.1), false)]);
+        frame(editor, rig, vec![]);
+    };
+    let (w, h) = (rig.size[0] as f32, rig.size[1] as f32);
+    editor.select(Kind::Maps);
+    editor.open_document("maps/showcase/shape-bench.utcm/map.json");
+    settle(&mut editor, rig, 60);
+    // No minimap (M), so the strip's settings show whole.
+    let key = |pressed| egui::Event::Key {
+        key: egui::Key::M,
+        physical_key: None,
+        pressed,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    };
+    frame(&mut editor, rig, vec![key(true), key(false)]);
+    // The hill, the brush over its flank: the ring of its reach and where it fades, the
+    // contours and the houses' red squares, Shape's settings in the strip.
+    editor.set_map_camera([60.0, 56.0], 90.0, 0.5, 0.8);
+    editor.set_block_tool("shape:raise");
+    settle(&mut editor, rig, 20);
+    frame(
+        &mut editor,
+        rig,
+        vec![egui::Event::PointerMoved(point(w * 0.47, h * 0.45))],
+    );
+    settle(&mut editor, rig, 6);
+    shoot(&mut editor, rig, "editor-shape-brush")?;
+    for (brush, name) in [
+        ("shape:smooth", "editor-shape-smooth"),
+        ("shape:flatten", "editor-shape-flatten"),
+        ("shape:roughen", "editor-shape-roughen"),
+    ] {
+        editor.set_block_tool(brush);
+        frame(
+            &mut editor,
+            rig,
+            vec![egui::Event::PointerMoved(point(w * 0.47, h * 0.45))],
+        );
+        settle(&mut editor, rig, 4);
+        shoot(&mut editor, rig, name)?;
+    }
+    // A few strokes on the open plain north of the hollow: before and after.
+    editor.set_map_camera([60.0, 120.0], 110.0, 0.0, 0.85);
+    editor.set_block_tool("shape:raise:300");
+    settle(&mut editor, rig, 20);
+    frame(
+        &mut editor,
+        rig,
+        vec![egui::Event::PointerMoved(point(20.0, h * 0.5))],
+    );
+    settle(&mut editor, rig, 4);
+    shoot(&mut editor, rig, "editor-shape-strokes-before")?;
+    drag(
+        &mut editor,
+        rig,
+        &[
+            (w * 0.30, h * 0.40),
+            (w * 0.45, h * 0.35),
+            (w * 0.60, h * 0.42),
+        ],
+    );
+    drag(
+        &mut editor,
+        rig,
+        &[(w * 0.35, h * 0.55), (w * 0.37, h * 0.56)],
+    );
+    editor.set_block_tool("shape:smooth");
+    drag(
+        &mut editor,
+        rig,
+        &[(w * 0.30, h * 0.45), (w * 0.60, h * 0.45)],
+    );
+    editor.set_block_tool("shape:roughen:200");
+    drag(
+        &mut editor,
+        rig,
+        &[(w * 0.55, h * 0.60), (w * 0.65, h * 0.62)],
+    );
+    settle(&mut editor, rig, 20);
+    frame(
+        &mut editor,
+        rig,
+        vec![egui::Event::PointerMoved(point(w * 0.5, h * 0.45))],
+    );
+    settle(&mut editor, rig, 4);
+    shoot(&mut editor, rig, "editor-shape-strokes-after")?;
+    editor.set_block_view("split");
+    settle(&mut editor, rig, 80);
+    shoot(&mut editor, rig, "editor-shape-strokes-split")?;
+    editor.set_block_view("generated");
+    settle(&mut editor, rig, 60);
+    shoot(&mut editor, rig, "editor-shape-strokes-generated")?;
+    editor.undo_all();
+    editor.set_block_view("blocks");
+    // The Long Slope and its cliff in the block view, and the world generated from them.
+    editor.set_map_camera([140.0, 70.0], 100.0, 0.9, 0.7);
+    editor.set_block_tool("shape:raise");
+    frame(
+        &mut editor,
+        rig,
+        vec![egui::Event::PointerMoved(point(w * 0.5, h * 0.42))],
+    );
+    settle(&mut editor, rig, 30);
+    shoot(&mut editor, rig, "editor-shape-slope-blocks")?;
+    editor.set_block_view("generated");
+    settle(&mut editor, rig, 60);
+    shoot(&mut editor, rig, "editor-shape-slope-generated")?;
     Ok(())
 }
 

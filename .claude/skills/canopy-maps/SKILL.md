@@ -50,6 +50,8 @@ A map is made of **blocks** (D80, `crates/content/src/map/blocks.rs`): `blocks.g
 
 **Levels and voids.** A column stands at one of **16 levels** (0–15), 3 m each (`LEVEL_HEIGHT`, `MAX_LEVEL` in `blocks.rs`), so a cliff can drop up to 45 m as Warcraft III's do; flat ground is level 1, level 0 lies under it for water and hollows. Ground heights range from -16 to 48 m. A **void** column (kind 7) is a bottomless chasm: closed (never walked or built on), its ground for the simulation a level under the lowest ground (`VOID_HEIGHT`, -3 m, whatever its column's level), so sight passes over it as over low ground and a void never lifts the ledges round it. Nothing is drawn there: the generator sinks it under its ledges' rims and their faces fall into the biome's abyss (`blocks.abyss` in the biome: `color`, `fade` metres, `depth` to the floor, face `slope`; `#04050a`, 16, 28 and 0.25 by default; the Depth Bench shows them), into which everything under a rim fades, bodies falling in included. Flyers keep to the rim's height over it, and the camera never sinks into it.
 
+**Shape** (D122). Within its level, the ground can be sculpted: `shape.grid` holds one offset per **block corner** (every 4 cells, Warcraft III's per-tile-corner ground height), in centimetres over the level, ±6 m. Hills, slopes and hollows are walkable ground; sight, high ground, cliffs, pathing and every other rule keep to the levels (the simulation's `heights.grid` is made from levels alone). Corners touching water, ice, a ramp or a void stay at zero (the map check refuses others); a corner on a cliff edge is shared by its top and foot, so the drop stays its levels' height. A building needs a footprint whose sculpted ground varies by at most 1 m. The look interpolates the corners smoothly (Catmull-Rom), and units, buildings and scenery stand on it. Sculpt with the block editor's Shape mode or MCP `map_shape` (skill canopy-editor); never write `heights.grid` to shape ground. Shape Bench (`base/maps/showcase/shape-bench.utcm`, `tools/maps/shape_bench.py`) shows each case.
+
 The terrain covers the playable square plus a 16-cell halo on every side:
 - `span = size + 32` cells;
 - `vertices = span + 1` per side;
@@ -63,9 +65,10 @@ The terrain covers the playable square plus a 16-cell halo on every side:
 | `water-heights.grid` | f32 per vertex | made from the blocks; -17 means dry |
 | `water-flow.grid` | 4 bytes per cell | x, z (128 still), foam, profile (0 = the biome's water) |
 | `blocked.grid` (optional) | u8 per cell | made from the blocks: nonzero is closed (forest floor, rock, void), never walked or built on |
+| `shape.grid` (optional) | i16 per block corner, `(columns + 1)²` | the sculpted ground in cm over its level (D122); absent means flat levels |
 
 A `.grid` file is:
-- a 16-byte header: `UTCG`, format 1, sample type, codec, filter, width, height;
+- a 16-byte header: `UTCG`, format 1, sample type (1 f32, 2 u8, 3 four u8, 4 i16), codec, filter, width, height;
 - then the samples, little-endian, byte-shuffled, zlib-compressed.
 
 Samples come back bit-exact (`crates/content/src/map/grid.rs`).

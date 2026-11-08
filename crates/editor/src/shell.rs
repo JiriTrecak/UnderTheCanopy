@@ -2676,8 +2676,31 @@ impl Shell {
         if let Some(root) = self.active_map_root()
             && let Some(session) = self.maps.get_mut(&root)
         {
+            // `shape:<brush>[:<amount cm>]` picks Shape, its brush and its strength.
+            let mut parts = name.split(':');
+            let tool = parts.next().unwrap_or(name);
             session.blocks.tool =
-                crate::world::BlockTool::named(name).unwrap_or(session.blocks.tool);
+                crate::world::BlockTool::named(tool).unwrap_or(session.blocks.tool);
+            if let Some(brush) = parts.next().and_then(crate::world::sculpt::Brush::named) {
+                session.blocks.sculpt.brush = brush;
+            }
+            if let Some(amount) = parts.next().and_then(|a| a.parse().ok()) {
+                session.blocks.sculpt.amount = amount;
+            }
+        }
+    }
+
+    /// The map view's camera (captures): where it looks, from how far, turned and tilted.
+    pub fn set_map_camera(&mut self, focus: [f32; 2], distance: f32, yaw: f32, pitch: f32) {
+        if let Some(root) = self.active_map_root()
+            && let Some(session) = self.maps.get_mut(&root)
+        {
+            session.blocks.looking = None;
+            session.camera.focus = focus;
+            session.camera.distance = distance;
+            session.camera.yaw = yaw;
+            session.camera.pitch = pitch;
+            session.stale = true;
         }
     }
 

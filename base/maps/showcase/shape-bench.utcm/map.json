@@ -1,0 +1,220 @@
+{
+  "biome": "underleaf",
+  "camps": [],
+  "entities": [
+    {
+      "id": "bench.house",
+      "definition": "building.ants.house",
+      "owner": "player.1",
+      "initialState": {
+        "construction": "complete"
+      },
+      "position": {
+        "x": 135.5,
+        "y": 55.5
+      },
+      "rotation": 0.0
+    },
+    {
+      "definition": "building.neutral.amber-mine",
+      "id": "mine.0.0",
+      "initialState": {
+        "amount": 2500,
+        "construction": "complete"
+      },
+      "owner": "none",
+      "position": {
+        "x": 61.5,
+        "y": 105.5
+      },
+      "rotation": 0.0,
+      "appearance": {
+        "asset": "asset.models.resources.amber-crystal-1"
+      }
+    },
+    {
+      "definition": "building.neutral.amber-mine",
+      "id": "mine.0.1",
+      "initialState": {
+        "amount": 2500,
+        "construction": "complete"
+      },
+      "owner": "none",
+      "position": {
+        "x": 65.5,
+        "y": 101.5
+      },
+      "rotation": 0.0,
+      "appearance": {
+        "asset": "asset.models.resources.amber-crystal-2"
+      }
+    },
+    {
+      "definition": "building.neutral.amber-mine",
+      "id": "mine.0.2",
+      "initialState": {
+        "amount": 2500,
+        "construction": "complete"
+      },
+      "owner": "none",
+      "position": {
+        "x": 65.5,
+        "y": 97.5
+      },
+      "rotation": 0.0,
+      "appearance": {
+        "asset": "asset.models.resources.amber-crystal-3"
+      }
+    },
+    {
+      "definition": "building.neutral.amber-mine",
+      "id": "mine.0.3",
+      "initialState": {
+        "amount": 2500,
+        "construction": "complete"
+      },
+      "owner": "none",
+      "position": {
+        "x": 65.5,
+        "y": 93.5
+      },
+      "rotation": 0.0,
+      "appearance": {
+        "asset": "asset.models.resources.amber-crystal-4"
+      }
+    },
+    {
+      "definition": "building.neutral.amber-mine",
+      "id": "mine.0.4",
+      "initialState": {
+        "amount": 2500,
+        "construction": "complete"
+      },
+      "owner": "none",
+      "position": {
+        "x": 61.5,
+        "y": 89.5
+      },
+      "rotation": 0.0,
+      "appearance": {
+        "asset": "asset.models.resources.amber-crystal-5"
+      }
+    },
+    {
+      "definition": "building.neutral.amber-mine",
+      "id": "mine.1.0",
+      "initialState": {
+        "amount": 2500,
+        "construction": "complete"
+      },
+      "owner": "none",
+      "position": {
+        "x": 149.5,
+        "y": 129.5
+      },
+      "rotation": 0.0,
+      "appearance": {
+        "asset": "asset.models.resources.amber-crystal-1"
+      }
+    },
+    {
+      "definition": "building.neutral.amber-mine",
+      "id": "mine.1.1",
+      "initialState": {
+        "amount": 2500,
+        "construction": "complete"
+      },
+      "owner": "none",
+      "position": {
+        "x": 145.5,
+        "y": 129.5
+      },
+      "rotation": 0.0,
+      "appearance": {
+        "asset": "asset.models.resources.amber-crystal-2"
+      }
+    },
+    {
+      "definition": "building.neutral.amber-mine",
+      "id": "mine.1.2",
+      "initialState": {
+        "amount": 2500,
+        "construction": "complete"
+      },
+      "owner": "none",
+      "position": {
+        "x": 141.5,
+        "y": 133.5
+      },
+      "rotation": 0.0,
+      "appearance": {
+        "asset": "asset.models.resources.amber-crystal-3"
+      }
+    },
+    {
+      "definition": "building.neutral.amber-mine",
+      "id": "mine.1.3",
+      "initialState": {
+        "amount": 2500,
+        "construction": "complete"
+      },
+      "owner": "none",
+      "position": {
+        "x": 137.5,
+        "y": 137.5
+      },
+      "rotation": 0.0,
+      "appearance": {
+        "asset": "asset.models.resources.amber-crystal-4"
+      }
+    },
+    {
+      "definition": "building.neutral.amber-mine",
+      "id": "mine.1.4",
+      "initialState": {
+        "amount": 2500,
+        "construction": "complete"
+      },
+      "owner": "none",
+      "position": {
+        "x": 137.5,
+        "y": 141.5
+      },
+      "rotation": 0.0,
+      "appearance": {
+        "asset": "asset.models.resources.amber-crystal-5"
+      }
+    }
+  ],
+  "playerStarts": [
+    {
+      "mainFort": "start.player.1/main-fort",
+      "player": 1,
+      "setup": "setup.ants",
+      "x": 37.5,
+      "z": 97.5,
+      "rotation": 90
+    },
+    {
+      "mainFort": "start.player.2/main-fort",
+      "player": 2,
+      "setup": "setup.ants",
+      "x": 161.5,
+      "z": 149.5,
+      "rotation": 270
+    }
+  ],
+  "size": 192,
+  "playable": {
+    "x": 12,
+    "z": 12,
+    "width": 168,
+    "height": 168
+  },
+  "landscape": {
+    "environment": {
+      "hour": 15.0,
+      "playing": false
+    }
+  }
+}

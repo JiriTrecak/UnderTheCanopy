@@ -14,6 +14,7 @@ mod features;
 pub mod mesh;
 mod minimap;
 pub mod palette;
+pub mod sculpt;
 pub mod settings;
 mod strip;
 
@@ -55,10 +56,13 @@ pub enum BlockTool {
     /// remove it.
     #[default]
     Select,
+    /// Sculpts the tops of the blocks (D122): hills, slopes and hollows within a level.
+    Shape,
 }
 
 impl BlockTool {
-    const ALL: [BlockTool; 10] = [
+    const ALL: [BlockTool; 11] = [
+        BlockTool::Shape,
         BlockTool::Raise,
         BlockTool::Level,
         BlockTool::Paint,
@@ -89,6 +93,7 @@ impl BlockTool {
             BlockTool::Place => "Place",
             BlockTool::Round => "Round",
             BlockTool::Select => "Select",
+            BlockTool::Shape => "Shape",
         }
     }
 
@@ -104,6 +109,7 @@ impl BlockTool {
             BlockTool::Place => egui::Key::P,
             BlockTool::Round => egui::Key::O,
             BlockTool::Select => egui::Key::S,
+            BlockTool::Shape => egui::Key::K,
         }
     }
 
@@ -131,13 +137,16 @@ impl BlockTool {
             BlockTool::Select => {
                 "Click to select (Shift adds), drag a rectangle round several; drag the selection to move it, Delete removes it"
             }
+            BlockTool::Shape => {
+                "Brush over the ground to sculpt hills, slopes and hollows within a level (Shift lowers)"
+            }
         }
     }
 
     /// Whether the tool works along a stroke rather than a box.
     fn strokes(self, brush: bool) -> bool {
         match self {
-            BlockTool::Ramp | BlockTool::Cells => true,
+            BlockTool::Ramp | BlockTool::Cells | BlockTool::Shape => true,
             BlockTool::Cut | BlockTool::Place | BlockTool::Select => false,
             _ => brush,
         }
@@ -327,6 +336,11 @@ pub struct State {
     /// The brush's radius: blocks for block tools (0: one block), cells for Cells.
     pub radius: u8,
     pub cell_radius: u8,
+    /// Shape's brush and its radius in blocks.
+    pub sculpt: sculpt::Sculpt,
+    pub shape_radius: f32,
+    /// Shape draws the ground's contours and where a house cannot stand.
+    pub contours: bool,
     pub drag: Option<Drag>,
     /// What the view shows: the blocks, the world generated from them (G), or where
     /// ground units can walk (H).
@@ -412,6 +426,9 @@ impl Default for State {
             lasso: false,
             radius: 1,
             cell_radius: 2,
+            sculpt: sculpt::Sculpt::default(),
+            shape_radius: 3.0,
+            contours: true,
             drag: None,
             view: View::Blocks,
             before: View::Blocks,
@@ -471,6 +488,7 @@ fn commit(
         terrain.water_heights.0.clone(),
         terrain.blocks.clone(),
         terrain.block_paint.clone(),
+        terrain.shape.clone(),
     );
     change(&mut blocks);
     match shown {
@@ -482,7 +500,7 @@ fn commit(
         }
         None => blocks.apply(terrain),
     }
-    if terrain.blocks == before.2 && terrain.block_paint == before.3 {
+    if terrain.blocks == before.2 && terrain.block_paint == before.3 && terrain.shape == before.4 {
         return None;
     }
     let vertices = terrain.vertices();
@@ -513,6 +531,22 @@ fn commit(
             bytes: paint.0.clone(),
         });
     }
+    // The sculpted ground (D122), whole: a few hundred kilobytes at the largest.
+    if let Some(shape) = &terrain.shape
+        && terrain.shape != before.4
+    {
+        commands.push(Command::Grid {
+            document: format!("{root}/terrain/shape.grid"),
+            element: Sample::I16,
+            width: columns + 1,
+            height: columns + 1,
+            bytes: shape.0.clone(),
+        });
+    } else if terrain.shape.is_none() && before.4.is_some() {
+        commands.push(Command::Delete {
+            document: format!("{root}/terrain/shape.grid"),
+        });
+    }
     for (file, old, new) in [
         ("terrain/heights.grid", &before.0, &terrain.heights.0),
         (
@@ -535,6 +569,35 @@ pub fn flatten(session: &mut Session) -> Option<crate::tabs::Edit> {
     let map = session.map.as_ref()?;
     let blocks = Blocks::flat(map.size);
     commit(session, "Flat blocks", blocks, |_| {})
+}
+
+/// Writes the sculpted offsets `values` (rows along x, in centimetres) from the corner
+/// nearest world point `from` (D122): scripts and importers set the shape exactly. Locked
+/// corners stay at their level and every value within range, as the map stores them.
+pub fn set_shape(
+    session: &mut Session,
+    from: [f32; 2],
+    values: &[Vec<i16>],
+) -> Option<crate::tabs::Edit> {
+    let blocks = blocks_of(session)?;
+    commit(session, "Set ground shape", blocks, |blocks| {
+        let n = blocks.corners() as i32;
+        let b = BLOCK as f32;
+        let halo = MAP_HALO as f32;
+        let i0 = ((from[0] + halo) / b).round() as i32;
+        let j0 = ((from[1] + halo) / b).round() as i32;
+        let shape = blocks
+            .shape
+            .get_or_insert_with(|| vec![0; (n * n) as usize]);
+        for (dj, row) in values.iter().enumerate() {
+            for (di, &v) in row.iter().enumerate() {
+                let (i, j) = (i0 + di as i32, j0 + dj as i32);
+                if i >= 0 && j >= 0 && i < n && j < n {
+                    shape[(j * n + i) as usize] = v;
+                }
+            }
+        }
+    })
 }
 
 /// One block edit, as a drag of a tool does it.
@@ -562,6 +625,8 @@ pub struct BlockOp {
     pub fill: bool,
     /// Face: the face style.
     pub style: u8,
+    /// Shape: its brush.
+    pub sculpt: Option<sculpt::Sculpt>,
 }
 
 impl BlockOp {
@@ -580,6 +645,7 @@ impl BlockOp {
             radius: 1.0,
             fill: false,
             style: 0,
+            sculpt: None,
         }
     }
 }
@@ -712,20 +778,50 @@ pub fn apply(session: &mut Session, op: &BlockOp) -> Option<crate::tabs::Edit> {
         BlockTool::Place | BlockTool::Select => return None,
         BlockTool::Round if reverse => "Uncut corners",
         BlockTool::Round => "Round corners",
+        BlockTool::Shape => match op.sculpt.as_ref().map(|s| s.brush) {
+            Some(sculpt::Brush::Lower) => "Lower ground",
+            Some(sculpt::Brush::Smooth) => "Smooth ground",
+            Some(sculpt::Brush::Flatten) => "Flatten ground",
+            Some(sculpt::Brush::Reset) => "Level ground",
+            Some(sculpt::Brush::Roughen) => "Roughen ground",
+            _ => "Raise ground",
+        },
     };
     let current = blocks.clone();
     let size = session.map.as_ref().map_or(0, |m| m.size);
     let symmetry = session.blocks.symmetry;
     commit(session, label, current, |blocks| {
         let twin = (symmetry != Symmetry::None).then(|| symmetry.op(op, size, blocks.side as i32));
-        change_mirrored(blocks, op, start, twin.as_ref());
+        change_mirrored(blocks, op, start, twin.as_ref(), symmetry);
     })
 }
 
 /// `op`, then its mirror `twin`: a column both reach is raised or lowered once (a plateau
 /// raised across the mirror line is one level high, not two); the other tools set what
 /// they set, so doing them twice is the same.
-fn change_mirrored(blocks: &mut Blocks, op: &BlockOp, start: Block, twin: Option<&BlockOp>) {
+fn change_mirrored(
+    blocks: &mut Blocks,
+    op: &BlockOp,
+    start: Block,
+    twin: Option<&BlockOp>,
+    symmetry: Symmetry,
+) {
+    // A stroke and its mirror sculpt as one (a corner both reach changes once).
+    if op.tool == BlockTool::Shape {
+        if let Some(brush) = &op.sculpt {
+            let mut paths: Vec<&[[f32; 2]]> = vec![&op.path];
+            if let Some(twin) = twin {
+                paths.push(&twin.path);
+            }
+            // Roughen's bumps differ stroke by stroke, the same while one is drawn.
+            let mut brush = brush.clone();
+            if let Some(p) = op.path.first() {
+                brush.seed ^= (u64::from(p[0].to_bits()) << 32) | u64::from(p[1].to_bits());
+            }
+            sculpt::stroke(blocks, &paths, op.radius, &brush, symmetry);
+        }
+        return;
+    }
     let first: std::collections::BTreeSet<(i32, i32)> = match twin {
         Some(_) if op.tool == BlockTool::Raise => footprint(blocks, op).into_iter().collect(),
         _ => Default::default(),
@@ -827,7 +923,7 @@ fn change(blocks: &mut Blocks, op: &BlockOp, start: Block) {
                 }
             }
         }
-        BlockTool::Place | BlockTool::Select => {}
+        BlockTool::Place | BlockTool::Select | BlockTool::Shape => {}
         BlockTool::Round => round(blocks, &columns, reverse),
     }
 }
@@ -940,7 +1036,7 @@ fn live_preview(session: &mut Session, op: &BlockOp) {
     };
     let start = blocks.at(op.from.0, op.from.1);
     let twin = (symmetry != Symmetry::None).then(|| symmetry.op(op, size, blocks.side as i32));
-    change_mirrored(&mut blocks, op, start, twin.as_ref());
+    change_mirrored(&mut blocks, op, start, twin.as_ref(), symmetry);
     // The map shows the last preview: only what differs from it is applied again (the same
     // grids as applying the whole map to the terrain before the drag).
     match &shown {
@@ -2178,6 +2274,8 @@ pub fn show(
             let state = &mut session.blocks;
             if state.tool == BlockTool::Cells {
                 state.cell_radius = (state.cell_radius as i32 + grow).clamp(1, 16) as u8;
+            } else if state.tool == BlockTool::Shape {
+                state.shape_radius = (state.shape_radius + grow as f32 * 0.5).clamp(0.5, 16.0);
             } else {
                 state.radius = (state.radius as i32 + grow).clamp(0, 8) as u8;
             }
@@ -2255,10 +2353,10 @@ pub fn show(
 
     let state = &session.blocks;
     let strokes = state.tool.strokes(state.brush || state.lasso);
-    let radius = if state.tool == BlockTool::Cells {
-        state.cell_radius as f32
-    } else {
-        state.radius as f32
+    let radius = match state.tool {
+        BlockTool::Cells => state.cell_radius as f32,
+        BlockTool::Shape => state.shape_radius,
+        _ => state.radius as f32,
     };
     // A ring on the ground around `at`, `r` cells across.
     let ring = |at: Vec3, r: f32, color: Color32| {
@@ -2292,6 +2390,27 @@ pub fn show(
         painter.add(egui::Shape::line(points, Line::new(2.0, color)));
     };
     let preview = |op: &BlockOp, color: Color32| {
+        if op.tool == BlockTool::Shape {
+            // The brush on the surface, in gold: its reach, and where it starts to fade.
+            let color = Color32::from_rgba_unmultiplied(255, 214, 120, color.a());
+            if let Some(q) = op.path.last() {
+                let at = Vec3::new(q[0], 0.0, q[1]);
+                let reach = op.radius.max(0.25) * BLOCK as f32;
+                ring(at, reach, color);
+                let falloff = op.sculpt.as_ref().map_or(0.0, |s| s.falloff);
+                if falloff > 0.05 && falloff < 0.95 {
+                    ring(at, reach * (1.0 - falloff), color.gamma_multiply(0.55));
+                }
+                let y = crate::map::tools::ground_at(map, q[0], q[1]);
+                if let (Some(a), Some(b)) = (
+                    project(view_projection, rect, Vec3::new(q[0], y, q[1])),
+                    project(view_projection, rect, Vec3::new(q[0], y + 1.5, q[1])),
+                ) {
+                    painter.line_segment([a, b], Line::new(1.5, color));
+                }
+            }
+            return;
+        }
         if op.tool == BlockTool::Cells {
             return;
         }
@@ -2316,10 +2435,21 @@ pub fn show(
         fill: state.lasso
             && !matches!(
                 state.tool,
-                BlockTool::Ramp | BlockTool::Cut | BlockTool::Place | BlockTool::Select
+                BlockTool::Ramp
+                    | BlockTool::Cut
+                    | BlockTool::Place
+                    | BlockTool::Select
+                    | BlockTool::Shape
             ),
         radius,
         style: state.style,
+        sculpt: (state.tool == BlockTool::Shape).then(|| {
+            let mut s = state.sculpt.clone();
+            if shift && s.brush == sculpt::Brush::Raise {
+                s.brush = sculpt::Brush::Lower;
+            }
+            s
+        }),
         ..BlockOp::new(state.tool, (0, 0), (0, 0))
     };
     let mut ghost = None;
@@ -2511,6 +2641,140 @@ pub fn show(
             }
         },
         _ => {}
+    }
+    // Shape draws the sculpted ground round the brush: contours every half metre over the
+    // level, and where a house could not stand (its ground varying by more than a metre).
+    if session.blocks.tool == BlockTool::Shape
+        && session.blocks.contours
+        && let Some((_, p)) = column
+        && let Some(cm) = blocks.shape.as_ref()
+    {
+        let reach = session.blocks.shape_radius.max(0.25) * BLOCK as f32 + 24.0;
+        let halo = MAP_HALO as f32;
+        let last = blocks.cells() as i32;
+        let (x0, z0) = (
+            ((p.x - reach + halo).floor() as i32).clamp(0, last),
+            ((p.z - reach + halo).floor() as i32).clamp(0, last),
+        );
+        let (x1, z1) = (
+            ((p.x + reach + halo).ceil() as i32).clamp(0, last),
+            ((p.z + reach + halo).ceil() as i32).clamp(0, last),
+        );
+        let corners = blocks.corners();
+        let lift = |vx: i32, vz: i32| {
+            canopy_content::map::shape::bilinear_cm(cm, corners, i64::from(vx), i64::from(vz))
+                as f32
+                / 100.0
+        };
+        let world = |vx: f32, vz: f32| {
+            let (x, z) = (vx - halo, vz - halo);
+            Vec3::new(x, crate::map::tools::ground_at(map, x, z) + 0.06, z)
+        };
+        let fade = |at: Vec3| (1.0 - Vec2::new(at.x - p.x, at.z - p.z).length() / reach).max(0.0);
+        // Houses (8 cells) on the building lattice that the ground refuses.
+        let lattice = |c: i32| c - c.rem_euclid(4);
+        let mut lz = lattice(z0);
+        while lz + 4 <= z1 {
+            let mut lx = lattice(x0);
+            while lx + 4 <= x1 {
+                let (mut lo, mut hi) = (i32::MAX, i32::MIN);
+                for vz in lz - 2..lz + 6 {
+                    for vx in lx - 2..lx + 6 {
+                        let v = canopy_content::map::shape::bilinear_cm(
+                            cm,
+                            corners,
+                            i64::from(vx),
+                            i64::from(vz),
+                        );
+                        lo = lo.min(v);
+                        hi = hi.max(v);
+                    }
+                }
+                if hi - lo > canopy_content::map::shape::MAX_SHAPE_RELIEF_CM {
+                    let (ax, az, bx, bz) = (
+                        lx as f32 - 0.5,
+                        lz as f32 - 0.5,
+                        lx as f32 + 3.5,
+                        lz as f32 + 3.5,
+                    );
+                    let quad = [world(ax, az), world(bx, az), world(bx, bz), world(ax, bz)];
+                    let alpha = fade(quad[0]);
+                    let points: Vec<_> = quad
+                        .iter()
+                        .filter_map(|&q| project(view_projection, rect, q))
+                        .collect();
+                    if points.len() == 4 && alpha > 0.0 {
+                        painter.add(egui::Shape::convex_polygon(
+                            points,
+                            Color32::from_rgba_unmultiplied(230, 80, 70, (70.0 * alpha) as u8),
+                            Line::NONE,
+                        ));
+                    }
+                }
+                lx += 4;
+            }
+            lz += 4;
+        }
+        // Contours of the sculpt (marching squares over the cells).
+        const STEP: f32 = 0.5;
+        for vz in z0..z1 {
+            for vx in x0..x1 {
+                let h = [
+                    lift(vx, vz),
+                    lift(vx + 1, vz),
+                    lift(vx + 1, vz + 1),
+                    lift(vx, vz + 1),
+                ];
+                let (lo, hi) = (
+                    h.iter().copied().fold(f32::MAX, f32::min),
+                    h.iter().copied().fold(f32::MIN, f32::max),
+                );
+                if hi - lo < 1e-3 {
+                    continue;
+                }
+                let corner = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)];
+                let mut k = (lo / STEP).ceil();
+                while k * STEP <= hi {
+                    let level = k * STEP;
+                    k += 1.0;
+                    if level.abs() < 1e-3 {
+                        continue;
+                    }
+                    let mut cut = Vec::new();
+                    for e in 0..4 {
+                        let (a, c) = (h[e], h[(e + 1) % 4]);
+                        if (a < level) != (c < level) {
+                            let t = (level - a) / (c - a);
+                            let (pa, pc) = (corner[e], corner[(e + 1) % 4]);
+                            cut.push(world(
+                                vx as f32 + pa.0 + (pc.0 - pa.0) * t,
+                                vz as f32 + pa.1 + (pc.1 - pa.1) * t,
+                            ));
+                        }
+                    }
+                    for pair in cut.chunks_exact(2) {
+                        let alpha = fade(pair[0]);
+                        if let (Some(a), Some(b)) = (
+                            project(view_projection, rect, pair[0]),
+                            project(view_projection, rect, pair[1]),
+                        ) && alpha > 0.0
+                        {
+                            // Pale blue over the level, deeper blue under it; every
+                            // second metre stronger.
+                            let strong = (level / 2.0).fract().abs() < 1e-3;
+                            let (r, g) = if level > 0.0 { (150, 210) } else { (70, 130) };
+                            let color = Color32::from_rgba_unmultiplied(
+                                r,
+                                g,
+                                255,
+                                ((if strong { 220.0 } else { 120.0 }) * alpha) as u8,
+                            );
+                            painter.line_segment([a, b], Line::new(1.0, color));
+                        }
+                    }
+                }
+            }
+        }
     }
     session.overlay.ghost = ghost;
     session.overlay.moved = std::mem::take(&mut moved);
@@ -2956,7 +3220,7 @@ mod tests {
         for edit in [raise, ramp] {
             let start = blocks.at(edit.from.0, edit.from.1);
             let twin = Symmetry::Point.op(&edit, 256, side);
-            change_mirrored(&mut blocks, &edit, start, Some(&twin));
+            change_mirrored(&mut blocks, &edit, start, Some(&twin), Symmetry::Point);
         }
         for z in 0..side {
             for x in 0..side {
@@ -2979,7 +3243,7 @@ mod tests {
         let twin = Symmetry::MirrorX.op(&raise, 256, side);
         let start = blocks.at(raise.from.0, raise.from.1);
         let before = blocks.at(middle, 11).level;
-        change_mirrored(&mut blocks, &raise, start, Some(&twin));
+        change_mirrored(&mut blocks, &raise, start, Some(&twin), Symmetry::MirrorX);
         for x in middle - 4..=middle + 3 {
             assert_eq!(blocks.at(x, 11).level, before + 1, "column {x}");
         }

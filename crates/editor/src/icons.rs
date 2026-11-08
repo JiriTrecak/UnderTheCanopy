@@ -38,6 +38,7 @@ pub enum Icon {
     Place,
     Round,
     Select,
+    Shape,
     // The block editor's views.
     Blocks,
     World,
@@ -331,6 +332,21 @@ fn parts(icon: Icon) -> Vec<Part> {
             edge.push([20.0, 4.0]);
             vec![Open(edge)]
         }
+        // Rolling ground: a hill and a hollow over a level.
+        Icon::Shape => vec![
+            Open(vec![
+                [2.5, 17.0],
+                [5.0, 15.5],
+                [7.5, 12.0],
+                [10.0, 9.5],
+                [12.5, 10.0],
+                [14.5, 13.0],
+                [16.5, 15.5],
+                [19.0, 15.0],
+                [21.5, 13.0],
+            ]),
+            Open(vec![[2.5, 20.5], [21.5, 20.5]]),
+        ],
         // An arrow cursor.
         Icon::Select => vec![Closed(vec![
             [5.0, 3.0],
