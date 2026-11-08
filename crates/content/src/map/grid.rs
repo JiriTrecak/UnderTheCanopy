@@ -5,7 +5,7 @@
 //! |---|---|
 //! | 4 | magic `UTCG` |
 //! | 1 | format, 1 |
-//! | 1 | element: 1 `f32`, 2 `u8`, 3 four `u8` (water flow) |
+//! | 1 | element: 1 `f32`, 2 `u8`, 3 four `u8` (water flow), 4 `i16` (the shape) |
 //! | 1 | codec: 1 zlib |
 //! | 1 | filter: bit 0 byte-shuffled |
 //! | 4 | width (samples, little-endian `u32`) |
@@ -39,6 +39,8 @@ pub enum Element {
     U8,
     /// Four bytes per sample (water flow: x, z, foam, profile).
     Rgba8,
+    /// A signed 16-bit integer per sample (the shape's centimetres, D122).
+    I16,
 }
 
 impl Element {
@@ -47,6 +49,7 @@ impl Element {
             Self::F32 => 1,
             Self::U8 => 2,
             Self::Rgba8 => 3,
+            Self::I16 => 4,
         }
     }
 
@@ -54,6 +57,7 @@ impl Element {
     pub fn size(self) -> usize {
         match self {
             Self::F32 | Self::Rgba8 => 4,
+            Self::I16 => 2,
             Self::U8 => 1,
         }
     }
@@ -131,6 +135,7 @@ impl Grid {
             1 => Element::F32,
             2 => Element::U8,
             3 => Element::Rgba8,
+            4 => Element::I16,
             other => return Err(format!("unknown sample type {other}")),
         };
         let read =

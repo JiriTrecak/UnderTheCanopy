@@ -196,8 +196,40 @@ fn footprint(map: &UtcMap, cx: f32, cz: f32, radius: f32) -> Footprint {
     (out, [x0, z0, x1, z1])
 }
 
-/// The ground height at world (`x`, `z`), bilinear between vertices.
+/// The ground height at world (`x`, `z`), bilinear between vertices, with the map's
+/// sculpted shape (D122) bilinear between its block corners, as the block view draws it.
 pub fn ground_at(map: &UtcMap, x: f32, z: f32) -> f32 {
+    level_ground_at(map, x, z) + shape_at(map, x, z)
+}
+
+/// How far the map's sculpted shape lifts the ground at world (`x`, `z`), metres:
+/// bilinear between its block corners (0 without a shape).
+pub fn shape_at(map: &UtcMap, x: f32, z: f32) -> f32 {
+    let terrain = &map.authoring.terrain;
+    let Some(shape) = &terrain.shape else {
+        return 0.0;
+    };
+    let n = canopy_content::map::shape::corners(terrain.size) as i64;
+    let bytes = &shape.0;
+    if bytes.len() != (n * n * 2) as usize {
+        return 0.0;
+    }
+    let b = canopy_content::map::blocks::BLOCK as f32;
+    let (fx, fz) = ((x + MAP_HALO as f32) / b, (z + MAP_HALO as f32) / b);
+    let (i, j) = (fx.floor() as i64, fz.floor() as i64);
+    let (u, v) = (fx - i as f32, fz - j as f32);
+    let at = |i: i64, j: i64| {
+        let k = ((j.clamp(0, n - 1) * n + i.clamp(0, n - 1)) * 2) as usize;
+        f32::from(i16::from_le_bytes([bytes[k], bytes[k + 1]]))
+    };
+    let cm = (at(i, j) * (1.0 - u) + at(i + 1, j) * u) * (1.0 - v)
+        + (at(i, j + 1) * (1.0 - u) + at(i + 1, j + 1) * u) * v;
+    cm / 100.0
+}
+
+/// The ground height the blocks' levels make at world (`x`, `z`), bilinear between
+/// vertices (the simulation's ground).
+pub fn level_ground_at(map: &UtcMap, x: f32, z: f32) -> f32 {
     let side = map.authoring.terrain.vertices() as i64;
     let bytes = &map.authoring.terrain.heights.0;
     let (vx, vz) = (x + MAP_HALO as f32, z + MAP_HALO as f32);

@@ -19,6 +19,7 @@ pub mod look;
 mod mission;
 pub mod package;
 pub mod players;
+pub mod shape;
 mod stamp;
 mod validate;
 

@@ -17,6 +17,7 @@ pub mod ragdoll;
 pub mod sounds;
 pub mod state_effects;
 pub mod statics;
+pub mod surface;
 pub mod terrain;
 pub mod world_ui;
 
@@ -312,6 +313,8 @@ pub struct MapScene {
     pub sim_terrain: Arc<canopy_sim::terrain::Terrain>,
     /// The scenery's looping effects (D118), which the presenter hands the render thread.
     pub scenery_effects: Vec<statics::SceneryEffectSpot>,
+    /// The ground as drawn: the simulation's with the map's sculpted shape (D122).
+    pub surface: Arc<surface::GroundSurface>,
 }
 
 impl MapScene {
@@ -348,6 +351,7 @@ impl MapScene {
                 colors: self.colors.clone(),
                 tree_slots: self.tree_slots.clone(),
                 statics: self.world.statics.len(),
+                surface: self.surface.clone(),
             },
         );
         presenter.effects.set_scenery(&self.scenery_effects);
@@ -375,6 +379,11 @@ pub fn build(
     // A map shaped in blocks is dressed from them (D80).
     let generated = generate::generate(map, &look.biome);
     let ground_map = generated.as_ref().map_or(map, |g| &g.map);
+    // What units and scenery stand on: the ground the generator sculpted (D122).
+    let surface = Arc::new(surface::GroundSurface::from_offsets(
+        map.authoring.terrain.vertices() as usize,
+        generated.as_ref().and_then(|g| g.surface.clone()),
+    ));
     let (terrain, water) =
         terrain::build(ground_map, &content.landscape, &look.biome).map_err(anyhow::Error::msg)?;
     let forest = look
@@ -412,7 +421,7 @@ pub fn build(
         }
         found.map(|s| glam::Vec3::new(s.rest[3], s.rest[7], s.rest[11]))
     };
-    let mut scene = statics::build(world, content, map, &scenery, &mut sockets);
+    let mut scene = statics::build(world, content, map, &scenery, &surface, &mut sockets);
     let mut dressing = None;
     if let Some(generated) = generated {
         scene.instances.extend(generated.instances(&scenery));
@@ -468,6 +477,7 @@ pub fn build(
         tree_slots: scene.tree_slots,
         sim_terrain: world.terrain().clone(),
         scenery_effects: scene.effects,
+        surface,
     })
 }
 

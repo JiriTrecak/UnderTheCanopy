@@ -69,6 +69,7 @@ pub enum Sample {
     F32,
     U8,
     Rgba8,
+    I16,
 }
 
 impl Sample {
@@ -77,6 +78,7 @@ impl Sample {
             Sample::F32 => Element::F32,
             Sample::U8 => Element::U8,
             Sample::Rgba8 => Element::Rgba8,
+            Sample::I16 => Element::I16,
         }
     }
 
@@ -85,6 +87,7 @@ impl Sample {
             Element::F32 => Sample::F32,
             Element::U8 => Sample::U8,
             Element::Rgba8 => Sample::Rgba8,
+            Element::I16 => Sample::I16,
         }
     }
 }

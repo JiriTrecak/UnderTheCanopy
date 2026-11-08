@@ -68,6 +68,10 @@ pub struct Decal {
     /// How much rime lies on it (0–1).
     pub frost: f32,
     pub tint: [f32; 4],
+    /// How the ground under it rises along x and z (metres a metre): it lies tilted on
+    /// sculpted slopes (D122), flat at zero.
+    pub slope: [f32; 2],
+    pub pad: [f32; 2],
 }
 
 /// Decals of one atlas.
