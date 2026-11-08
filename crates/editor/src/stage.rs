@@ -122,6 +122,24 @@ pub struct SceneShot {
     pub overlay: Overlay,
 }
 
+/// A look to light a stage with: the lighting configuration and a composed biome.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SceneLight {
+    pub lighting: canopy_render::environment::LightingConfig,
+    pub biome: canopy_render::environment::BiomeConfig,
+}
+
+/// Which light a stage draws in.
+#[derive(Clone, Copy)]
+pub enum Light<'a> {
+    /// The zinc stage's.
+    Stage,
+    /// A biome's under its default atmosphere.
+    Biome(&'a str),
+    /// A look as given (a map's, an atmosphere being edited).
+    Look(&'a Arc<SceneLight>),
+}
+
 pub struct Stage {
     renderer: Renderer,
     pack: Arc<Pack>,
@@ -129,6 +147,8 @@ pub struct Stage {
     /// The zinc stage's lighting, and which lighting the renderer has ("stage" or a biome).
     stage_environment: canopy_render::Environment,
     environment: String,
+    /// The look last lit by [`Light::Look`], with its hour and weather.
+    lit: Option<(Arc<SceneLight>, f32, canopy_render::environment::Weather)>,
     target: wgpu::Texture,
     /// The renderer draws through the sRGB view; egui samples the same texels through
     /// `shown`, a plain `Rgba8Unorm` view, as egui-wgpu expects of native textures (it
@@ -203,6 +223,7 @@ impl Stage {
             data: data.to_path_buf(),
             stage_environment: environment,
             environment: "stage".into(),
+            lit: None,
             target,
             view,
             shown,
@@ -251,7 +272,7 @@ impl Stage {
         let size = self.fit(gpu, egui, shot.size);
         self.leave_encounter();
         let scene = &shot.scene;
-        self.light(gpu, Some(&scene.biome), scene.hour, scene.weather);
+        self.light(gpu, Light::Look(&scene.light), scene.hour, scene.weather);
         let loaded = Loaded::Scene(shot.root.clone(), shot.version);
         if self.loaded.as_ref() != Some(&loaded) {
             let same_map =
@@ -316,21 +337,39 @@ impl Stage {
         }
     }
 
-    /// Lights the stage as `biome` at `hour` under `weather`, or as the zinc stage.
-    fn light(
+    /// Lights the stage with `light` at `hour` under `weather`.
+    pub fn light(
         &mut self,
         gpu: &Gpu,
-        biome: Option<&str>,
+        light: Light,
         hour: f32,
         weather: canopy_render::environment::Weather,
     ) {
-        let Some(biome) = biome else {
-            if self.environment != "stage" {
-                self.renderer
-                    .set_environment(gpu, self.stage_environment.clone());
-                self.environment = "stage".into();
+        let biome = match light {
+            Light::Stage => {
+                if self.environment != "stage" {
+                    self.renderer
+                        .set_environment(gpu, self.stage_environment.clone());
+                    self.environment = "stage".into();
+                }
+                return;
             }
-            return;
+            Light::Look(look) => {
+                let same = self.environment == "look"
+                    && self.lit.as_ref().is_some_and(|(l, h, w)| {
+                        (Arc::ptr_eq(l, look) || **l == **look) && *h == hour && *w == weather
+                    });
+                if !same {
+                    let environment =
+                        canopy_render::Environment::new(&look.lighting, &look.biome, hour)
+                            .with_weather(weather);
+                    self.renderer.set_environment(gpu, environment);
+                    self.environment = "look".into();
+                    self.lit = Some((look.clone(), hour, weather));
+                }
+                return;
+            }
+            Light::Biome(biome) => biome,
         };
         let key = format!("{biome}@{hour}@{weather:?}");
         if self.environment == key {
@@ -360,7 +399,7 @@ impl Stage {
         let hour = shot.scene.hour;
         self.light(
             gpu,
-            shot.biome.as_deref(),
+            shot.biome.as_deref().map_or(Light::Stage, Light::Biome),
             hour,
             canopy_render::environment::Weather::Clear,
         );
@@ -470,7 +509,12 @@ impl Stage {
     pub fn draw(&mut self, gpu: &Gpu, egui: &mut egui_wgpu::Renderer, shot: &Shot) {
         let size = self.fit(gpu, egui, shot.size);
         self.leave_encounter();
-        self.light(gpu, None, 12.0, canopy_render::environment::Weather::Clear);
+        self.light(
+            gpu,
+            Light::Stage,
+            12.0,
+            canopy_render::environment::Weather::Clear,
+        );
         let kept = match &self.loaded {
             Some(Loaded::Models(models)) => models.iter().position(|(m, _)| *m == shot.model),
             _ => None,

@@ -144,6 +144,7 @@ impl App {
                 hour: o.hour,
                 players: o.players,
                 biome: o.biome.clone(),
+                atmosphere: o.atmosphere.clone(),
                 crowd: o.crowd,
                 colors: o.colors.clone(),
                 races: o.races.clone(),

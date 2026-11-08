@@ -32,7 +32,8 @@ pub struct Scene {
     pub colors: Vec<[f32; 3]>,
     /// The player colours themselves, linear, in `COLOR_NAMES` order.
     pub palette: Vec<[f32; 3]>,
-    pub biome: String,
+    /// The map's light: its biome under its atmosphere and its own overrides (D118).
+    pub light: Arc<crate::stage::SceneLight>,
     pub hour: f32,
     /// The map's weather.
     pub weather: canopy_render::environment::Weather,
@@ -289,7 +290,10 @@ pub fn build(
         ghost,
         colors,
         palette,
-        biome: map.biome().to_string(),
+        light: Arc::new(crate::stage::SceneLight {
+            lighting: look.lighting.clone(),
+            biome: look.biome.clone(),
+        }),
         weather: look.weather(map),
         hour,
     })

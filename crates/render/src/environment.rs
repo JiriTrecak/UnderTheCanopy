@@ -121,14 +121,55 @@ pub struct Daylight {
     pub keys: Vec<DaylightKey>,
 }
 
-/// The light at one hour of a keyed profile.
-#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+/// The light at one hour of a keyed profile: a mood (D124) when it is named, held from
+/// `hour` until `until` (wrapping past midnight) and blended into the next key over the
+/// transition between them; an extra key otherwise.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DaylightKey {
     pub hour: f32,
+    /// The hour its light holds until (none: the key is a moment).
+    #[serde(default)]
+    pub until: Option<f32>,
+    /// Its mood's name (night, dawn, day, dusk, or static for a frozen clock).
+    #[serde(default)]
+    pub mood: Option<String>,
     pub ambient: DaytimeColor,
     pub sky: DaytimeColor,
     pub sun: DaytimeColor,
+}
+
+/// The moods an atmosphere's keys may name (D124).
+pub const MOODS: [&str; 5] = ["night", "dawn", "day", "dusk", "static"];
+
+/// Hours from `from` forward to `to`, wrapping past midnight (0–24).
+pub fn hours_between(from: f32, to: f32) -> f32 {
+    (to - from).rem_euclid(24.0)
+}
+
+/// A profile of `config/lighting.json` by name, or the light over the day written into
+/// the atmosphere itself (D124): moods and extra keys the atmosphere workbench edits.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(untagged)]
+pub enum DaylightChoice {
+    Profile(String),
+    Own(Daylight),
+}
+
+impl DaylightChoice {
+    /// The profile it is, from `lighting` when named.
+    pub fn profile<'a>(&'a self, lighting: &'a LightingConfig) -> Option<&'a Daylight> {
+        match self {
+            Self::Profile(name) => lighting.daylight.get(name),
+            Self::Own(daylight) => Some(daylight),
+        }
+    }
+}
+
+impl From<&str> for DaylightChoice {
+    fn from(name: &str) -> Self {
+        Self::Profile(name.to_owned())
+    }
 }
 
 /// A profile's light at an hour: linear colour and multiplier of sun, ambient and sky.
@@ -198,28 +239,91 @@ impl Daylight {
         }
     }
 
+    /// The keys as moments by ascending hour: a held key is two, at its start and its end.
+    pub fn moments(&self) -> Vec<(f32, &DaylightKey)> {
+        let mut out: Vec<(f32, &DaylightKey)> = Vec::with_capacity(self.keys.len() * 2);
+        for key in &self.keys {
+            out.push((wrap_hour(key.hour), key));
+            if let Some(until) = key.until
+                && hours_between(key.hour, until) > 0.0
+            {
+                out.push((wrap_hour(until), key));
+            }
+        }
+        out.sort_by(|a, b| a.0.total_cmp(&b.0));
+        out
+    }
+
+    /// Why the keys cannot be read: their hours out of order, or holds overlapping the
+    /// next key.
+    pub fn key_problem(&self) -> Option<String> {
+        if self.keys.windows(2).any(|w| w[0].hour >= w[1].hour)
+            || self.keys.iter().any(|k| !(0.0..24.0).contains(&k.hour))
+        {
+            return Some("keys need increasing hours within 0–24".into());
+        }
+        if let Some(k) = self
+            .keys
+            .iter()
+            .find(|k| k.until.is_some_and(|u| !(0.0..=24.0).contains(&u)))
+        {
+            return Some(format!("a key at {} holds past 0–24", k.hour));
+        }
+        if let Some(k) = self
+            .keys
+            .iter()
+            .find(|k| k.mood.as_deref().is_some_and(|m| !MOODS.contains(&m)))
+        {
+            return Some(format!(
+                "mood {:?} is none of {}",
+                k.mood.as_deref().unwrap_or_default(),
+                MOODS.join(", ")
+            ));
+        }
+        // Each key's hold ends before the next key starts (wrapping).
+        let n = self.keys.len();
+        let held: f32 = self
+            .keys
+            .iter()
+            .map(|k| k.until.map_or(0.0, |u| hours_between(k.hour, u)))
+            .sum();
+        for (i, key) in self.keys.iter().enumerate() {
+            let Some(until) = key.until else { continue };
+            let next = &self.keys[(i + 1) % n];
+            let gap = if n == 1 {
+                24.0
+            } else {
+                hours_between(key.hour, next.hour)
+            };
+            if hours_between(key.hour, until) >= gap && !(n == 1 && held <= 24.0) {
+                return Some(format!(
+                    "the key at {} holds into the next key at {}",
+                    key.hour, next.hour
+                ));
+            }
+        }
+        None
+    }
+
     fn keyed(&self, hour: f32) -> DaylightSample {
-        let keys = &self.keys;
+        let moments = self.moments();
+        let keys = &moments;
         let Some(last) = keys.last() else {
             return DaylightSample::DARK;
         };
         let h = wrap_hour(hour);
-        // The keys around `h`, wrapping past midnight.
-        let next = keys.iter().position(|k| k.hour > h);
-        let (a, b, span, into) = match next {
+        // The moments around `h`, wrapping past midnight.
+        let next = keys.iter().position(|k| k.0 > h);
+        let ((_, a), (_, b), span, into) = match next {
             Some(0) | None => {
-                let (a, b) = (last, &keys[0]);
-                let span = b.hour + 24.0 - a.hour;
-                let into = if h >= a.hour {
-                    h - a.hour
-                } else {
-                    h + 24.0 - a.hour
-                };
+                let (a, b) = (*last, keys[0]);
+                let span = b.0 + 24.0 - a.0;
+                let into = if h >= a.0 { h - a.0 } else { h + 24.0 - a.0 };
                 (a, b, span, into)
             }
             Some(i) => {
-                let (a, b) = (&keys[i - 1], &keys[i]);
-                (a, b, b.hour - a.hour, h - a.hour)
+                let (a, b) = (keys[i - 1], keys[i]);
+                (a, b, b.0 - a.0, h - a.0)
             }
         };
         let t = if span > 0.0 {
@@ -238,6 +342,27 @@ impl Daylight {
             ambient: mix(&a.ambient, &b.ambient),
             sky: mix(&a.sky, &b.sky),
         }
+    }
+
+    /// What makes the profile unreadable: both kinds or neither, keys out of order or
+    /// overlapping, colours out of range.
+    pub fn check(&self) -> Result<(), String> {
+        let phased = self.day.is_some() && self.night.is_some();
+        let keyed = !self.keys.is_empty();
+        if phased == keyed || (keyed && (self.day.is_some() || self.night.is_some())) {
+            return Err("give either a day and a night look or keys".into());
+        }
+        if let Some(problem) = self.key_problem() {
+            return Err(problem);
+        }
+        for color in self.colors() {
+            if color.rgb.iter().any(|c| !(0.0..=255.0).contains(c))
+                || !(0.0..=10.0).contains(&color.multiplier)
+            {
+                return Err("colours are 0–255, multipliers 0–10".into());
+            }
+        }
+        Ok(())
     }
 
     /// Every colour the profile holds.
@@ -335,8 +460,8 @@ pub struct BiomeConfig {
     /// Its picture in the picker: an icon asset (`<id>/image.png` in the pack).
     #[serde(default)]
     pub preview: Option<String>,
-    /// A profile of [`LightingConfig::daylight`].
-    pub daylight: String,
+    /// A profile of [`LightingConfig::daylight`], or the atmosphere's own keys (D124).
+    pub daylight: DaylightChoice,
     pub light: BiomeLight,
     pub canopy: Canopy,
     pub grade: Grade,
@@ -1220,32 +1345,7 @@ impl LightingConfig {
             return Err("phases must be increasing hours within 0–24".into());
         }
         for (name, set) in &self.daylight {
-            let phased = set.day.is_some() && set.night.is_some();
-            let keyed = !set.keys.is_empty();
-            if phased == keyed || (keyed && (set.day.is_some() || set.night.is_some())) {
-                return Err(format!(
-                    "daylight {name}: give either a day and a night look or keys"
-                ));
-            }
-            if set
-                .keys
-                .windows(2)
-                .any(|w| w[0].hour.partial_cmp(&w[1].hour) != Some(std::cmp::Ordering::Less))
-                || set.keys.iter().any(|k| !(0.0..24.0).contains(&k.hour))
-            {
-                return Err(format!(
-                    "daylight {name}: keys need increasing hours within 0–24"
-                ));
-            }
-            for color in set.colors() {
-                if color.rgb.iter().any(|c| !(0.0..=255.0).contains(c))
-                    || !(0.0..=10.0).contains(&color.multiplier)
-                {
-                    return Err(format!(
-                        "daylight {name}: colours are 0–255, multipliers 0–10"
-                    ));
-                }
-            }
+            set.check().map_err(|e| format!("daylight {name}: {e}"))?;
         }
         let s = &self.shadow;
         if !s.resolution.is_power_of_two() || !(256..=4096).contains(&s.resolution) {
@@ -1279,8 +1379,12 @@ impl BiomeConfig {
                 Err(format!("{name} must be within {min}–{max}, got {value}"))
             }
         };
-        if !lighting.daylight.contains_key(&self.daylight) {
-            return Err(format!("unknown daylight profile {}", self.daylight));
+        match &self.daylight {
+            DaylightChoice::Profile(name) if !lighting.daylight.contains_key(name) => {
+                return Err(format!("unknown daylight profile {name}"));
+            }
+            DaylightChoice::Own(own) => own.check().map_err(|e| format!("daylight: {e}"))?,
+            DaylightChoice::Profile(_) => {}
         }
         let l = &self.light;
         range("light.sunStrength", l.sun_strength, 0.0, 3.0)?;
@@ -1537,7 +1641,10 @@ pub fn sun_direction(hour: f32, turn_degrees: f32, height: f32) -> Vec3 {
 impl Lighting {
     /// The biome's light at `hour`.
     pub fn resolve(lighting: &LightingConfig, biome: &BiomeConfig, hour: f32) -> Self {
-        let set = &lighting.daylight[&biome.daylight];
+        let set = biome
+            .daylight
+            .profile(lighting)
+            .expect("a checked look names a known daylight profile");
         let sample = set.at(&lighting.phases, lighting.toning.as_ref(), hour);
         let noon = set.noon();
         let ((sun_rgb, sun_m), (ambient_rgb, ambient_m), (sky_rgb, sky_m)) =
@@ -1951,6 +2058,8 @@ mod tests {
         };
         let key = |hour: f32, m: f32| DaylightKey {
             hour,
+            until: None,
+            mood: None,
             ambient: color(m),
             sky: color(m),
             sun: color(m),
@@ -1979,6 +2088,53 @@ mod tests {
         both.day = Some(lighting.daylight["test"].day.unwrap());
         lighting.daylight.insert("both".into(), both);
         assert!(lighting.validate().is_err());
+    }
+
+    /// Moods hold their light until their end and blend into the next over the
+    /// transition; a hold may wrap past midnight; holds may not reach the next key.
+    #[test]
+    fn moods_hold_then_blend() {
+        let color = |m: f32| DaytimeColor {
+            rgb: [255.0; 3],
+            multiplier: m,
+        };
+        let mood = |hour: f32, until: f32, m: f32| DaylightKey {
+            hour,
+            until: Some(until),
+            mood: Some("day".into()),
+            ambient: color(m),
+            sky: color(m),
+            sun: color(m),
+        };
+        let phases = lighting().phases;
+        // Day 8–17 at 4, night 21–5 at 1 (over midnight).
+        let profile = Daylight {
+            day: None,
+            night: None,
+            keys: vec![mood(8.0, 17.0, 4.0), mood(21.0, 5.0, 1.0)],
+        };
+        assert_eq!(profile.check(), Ok(()));
+        let sun = |h: f32| profile.at(&phases, None, h).sun.1;
+        assert!((sun(12.0) - 4.0).abs() < 1e-5);
+        assert!((sun(17.0) - 4.0).abs() < 1e-5);
+        assert!((sun(19.0) - 2.5).abs() < 1e-5);
+        assert!((sun(23.0) - 1.0).abs() < 1e-5);
+        assert!((sun(3.0) - 1.0).abs() < 1e-5);
+        assert!((sun(6.5) - 2.5).abs() < 1e-5);
+        let mut overlapping = profile.clone();
+        overlapping.keys[0].until = Some(22.0);
+        assert!(overlapping.check().is_err());
+        let mut unknown = profile;
+        unknown.keys[0].mood = Some("noon".into());
+        assert!(unknown.check().is_err());
+        // One static mood holds all day.
+        let frozen = Daylight {
+            day: None,
+            night: None,
+            keys: vec![mood(0.0, 24.0, 0.5)],
+        };
+        assert_eq!(frozen.check(), Ok(()));
+        assert!((frozen.at(&phases, None, 13.0).sun.1 - 0.5).abs() < 1e-5);
     }
 
     #[test]

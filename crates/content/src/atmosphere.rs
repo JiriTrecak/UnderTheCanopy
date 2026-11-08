@@ -19,8 +19,12 @@ pub struct AtmosphereFile {
     pub id: String,
     pub name: String,
     pub description: Option<String>,
-    /// A daylight profile of `config/lighting.json` (its day and night palettes).
-    pub daylight: String,
+    /// The atmosphere it derives from (D124): this file holds only its differences,
+    /// merged over the base's document (objects field by field, `null` removes).
+    pub base: Option<String>,
+    /// A daylight profile of `config/lighting.json` by name, or the atmosphere's own
+    /// light over the day (D124).
+    pub daylight: DaylightChoice,
     pub light: Light,
     /// The dappled shade of the crowns overhead.
     pub canopy: Canopy,
@@ -38,6 +42,86 @@ pub struct AtmosphereFile {
     pub fog: Option<Fog>,
     /// The weather of maps that set none.
     pub weather: Option<WeatherKind>,
+}
+
+/// A daylight profile by name, or the light over the day written into the atmosphere.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(untagged)]
+pub enum DaylightChoice {
+    Profile(String),
+    Own(OwnDaylight),
+}
+
+/// An atmosphere's own light over the day: keys by ascending hour, blended linearly in
+/// light between them and wrapping at midnight (Warcraft III's rigs are about eight keys
+/// a day). A key naming a mood holds from `hour` until `until`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OwnDaylight {
+    pub keys: Vec<DaylightKey>,
+}
+
+/// The light at an hour; a mood when named.
+#[skip_serializing_none]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DaylightKey {
+    /// 0–24.
+    pub hour: f64,
+    /// The hour its light holds until (wrapping past midnight).
+    pub until: Option<f64>,
+    /// night, dawn, day, dusk, or static (a frozen clock).
+    pub mood: Option<String>,
+    pub sun: DaylightColor,
+    pub ambient: DaylightColor,
+    pub sky: DaylightColor,
+}
+
+/// 0–255 sRGB and an intensity, 0–10.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DaylightColor {
+    pub rgb: [f64; 3],
+    pub multiplier: f64,
+}
+
+/// The moods a key may name.
+pub const MOODS: [&str; 5] = ["night", "dawn", "day", "dusk", "static"];
+
+/// Most atmospheres in a chain of `base`s.
+const MAX_BASES: usize = 8;
+
+/// The document of atmosphere `id` among `raw` (by id, as written) with the atmospheres
+/// it derives from merged under it, without `base`.
+pub fn resolve(
+    raw: &std::collections::BTreeMap<String, serde_json::Value>,
+    id: &str,
+) -> Result<serde_json::Value, String> {
+    let find = |id: &str| {
+        raw.get(id)
+            .cloned()
+            .ok_or_else(|| format!("unknown atmosphere {id}"))
+    };
+    let mut chain = vec![find(id)?];
+    while let Some(base) = chain
+        .last_mut()
+        .and_then(serde_json::Value::as_object_mut)
+        .and_then(|o| o.remove("base"))
+    {
+        let base = base
+            .as_str()
+            .ok_or("base must be an atmosphere id")?
+            .to_owned();
+        if chain.len() > MAX_BASES {
+            return Err(format!("more than {MAX_BASES} bases (a cycle?) at {base}"));
+        }
+        chain.push(find(&base)?);
+    }
+    let mut document = chain.pop().unwrap_or_default();
+    while let Some(top) = chain.pop() {
+        crate::package::layer::merge(&mut document, &top);
+    }
+    Ok(document)
 }
 
 #[skip_serializing_none]
@@ -320,6 +404,41 @@ impl AtmosphereFile {
             c.color(at, Some(color));
         }
         c.color("shafts.sunTint", self.shafts.sun_tint.as_deref());
+        if let DaylightChoice::Own(own) = &self.daylight {
+            if own.keys.is_empty() {
+                c.problems
+                    .push(("daylight.keys".into(), "needs at least one key".into()));
+            }
+            for (i, key) in own.keys.iter().enumerate() {
+                let at = format!("daylight.keys.{i}");
+                c.range(&format!("{at}.hour"), Some(key.hour), 0.0, 23.999);
+                c.range(&format!("{at}.until"), key.until, 0.0, 24.0);
+                if let Some(mood) = key.mood.as_deref().filter(|m| !MOODS.contains(m)) {
+                    c.problems.push((
+                        format!("{at}.mood"),
+                        format!("{mood:?} is none of {}", MOODS.join(", ")),
+                    ));
+                }
+                for (name, color) in [("sun", key.sun), ("ambient", key.ambient), ("sky", key.sky)]
+                {
+                    c.range(
+                        &format!("{at}.{name}.multiplier"),
+                        Some(color.multiplier),
+                        0.0,
+                        10.0,
+                    );
+                    if color.rgb.iter().any(|v| !(0.0..=255.0).contains(v)) {
+                        c.problems
+                            .push((format!("{at}.{name}.rgb"), "components are 0–255".into()));
+                    }
+                }
+            }
+            // Order and holds are checked with the renderer's reading when the look loads.
+            if own.keys.windows(2).any(|w| w[0].hour >= w[1].hour) {
+                c.problems
+                    .push(("daylight.keys".into(), "keys need increasing hours".into()));
+            }
+        }
         if let Some(u) = &l.units {
             c.color("light.units.keyTint", Some(&u.key_tint));
             c.color("light.units.fillTint", Some(&u.fill_tint));

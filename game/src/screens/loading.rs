@@ -27,6 +27,8 @@ pub struct DevSpec {
     pub hour: Option<f32>,
     pub players: Option<usize>,
     pub biome: Option<String>,
+    /// Another atmosphere for the map (`--atmosphere`, D118).
+    pub atmosphere: Option<String>,
     pub crowd: Option<u32>,
     pub colors: Option<Vec<usize>>,
     pub races: Option<Vec<String>>,
@@ -144,7 +146,7 @@ fn dev(
             hour: spec.hour,
             players: spec.players,
             biome: spec.biome.as_deref(),
-            atmosphere: None,
+            atmosphere: spec.atmosphere.as_deref(),
             weather: None,
             crowd: spec.crowd,
             gallery: false,

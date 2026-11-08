@@ -82,8 +82,8 @@ pub struct AtmosphereConfig {
     pub name: String,
     #[serde(default)]
     pub description: Option<String>,
-    /// A profile of `config/lighting.json`'s daylight.
-    pub daylight: String,
+    /// A profile of `config/lighting.json`'s daylight, or its own keys (D124).
+    pub daylight: crate::environment::DaylightChoice,
     pub light: BiomeLight,
     pub canopy: Canopy,
     pub grade: Grade,
@@ -252,6 +252,41 @@ pub fn biome_document(sources: &Sources, biome: &str) -> Result<Value, ConfigErr
     Ok(document)
 }
 
+/// An atmosphere's document with the atmospheres it derives from (`"base": "<id>"`,
+/// D124: only its differences) merged under it, and its file.
+pub fn atmosphere_document(sources: &Sources, id: &str) -> Result<(String, Value), String> {
+    let find = |id: &str| {
+        sources
+            .atmospheres
+            .get(id)
+            .cloned()
+            .ok_or_else(|| format!("unknown atmosphere {id:?}"))
+    };
+    let (label, first) = find(id)?;
+    let mut chain = vec![first];
+    while let Some(base) = chain
+        .last_mut()
+        .and_then(Value::as_object_mut)
+        .and_then(|o| o.remove("base"))
+    {
+        let base = base
+            .as_str()
+            .ok_or_else(|| format!("{label}: base must be an atmosphere id"))?
+            .to_owned();
+        if chain.len() > MAX_BIOME_BASES {
+            return Err(format!(
+                "{label}: more than {MAX_BIOME_BASES} bases (a cycle?) at {base}"
+            ));
+        }
+        chain.push(find(&base)?.1);
+    }
+    let mut document = chain.pop().unwrap_or_default();
+    while let Some(top) = chain.pop() {
+        merge(&mut document, top);
+    }
+    Ok((label, document))
+}
+
 /// The fields of an atmosphere a map may override (`landscape.environment`).
 pub const OVERRIDES: [&str; 3] = ["light", "grade", "fog"];
 
@@ -275,12 +310,11 @@ pub fn load(
             message: e.to_string(),
         })?;
     let id = atmosphere.unwrap_or(&biome_file.atmosphere).to_owned();
-    let (label, document) = sources.atmospheres.get(&id).ok_or_else(|| ConfigError {
-        file: biome_label.clone(),
-        message: format!("unknown atmosphere {id:?}"),
-    })?;
-    let mut document = document.clone();
-    let mut label = label.clone();
+    let (mut label, mut document) =
+        atmosphere_document(sources, &id).map_err(|message| ConfigError {
+            file: biome_label.clone(),
+            message,
+        })?;
     if let Some(overrides) = overrides.and_then(Value::as_object) {
         let picked: serde_json::Map<String, Value> = overrides
             .iter()

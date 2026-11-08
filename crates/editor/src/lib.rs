@@ -9,6 +9,7 @@
 
 mod assets;
 mod assistant;
+mod atmosphere;
 mod campaign;
 mod checker;
 mod document;

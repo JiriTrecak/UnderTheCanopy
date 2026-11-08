@@ -368,6 +368,9 @@ pub struct State {
     /// The map panel's state, and the biomes its picker offers.
     pub settings: settings::State,
     pub biomes: Vec<settings::BiomeInfo>,
+    /// The atmospheres the map panel's picker offers, and the content they were read from.
+    pub atmospheres: Vec<settings::AtmosphereInfo>,
+    pub atmospheres_source: usize,
     pub symmetry: Symmetry,
     pub twin: Option<Twin>,
     /// The minimap's picture, drawn again when the map changes.
@@ -444,6 +447,8 @@ impl Default for State {
             selection: Vec::new(),
             settings: settings::State::default(),
             biomes: Vec::new(),
+            atmospheres: Vec::new(),
+            atmospheres_source: 0,
             symmetry: Symmetry::default(),
             twin: None,
             minimap: None,

@@ -360,29 +360,215 @@ fn map_settings(
         ui.weak(format!("{hours:.2} hours pass a minute"));
     }
     if next != (weather, hour, dynamic, day_minutes) {
-        let mut environment = json!({"hour": next.1, "playing": next.2});
-        if next.0 != WeatherKind::Clear {
-            environment["weather"] = json!({"kind": next.0});
+        // Only the fields that changed: the atmosphere and the map's own light, grade
+        // and fog stay as they are.
+        let mut fields = vec![
+            ("hour", Some(json!(next.1))),
+            ("playing", Some(json!(next.2))),
+        ];
+        if next.0 != weather {
+            fields.push((
+                "weather",
+                (next.0 != WeatherKind::Clear).then(|| json!({"kind": next.0})),
+            ));
         }
-        if let Some(minutes) = next.3 {
-            environment["dayMinutes"] = json!(minutes);
+        if next.3 != day_minutes {
+            fields.push(("dayMinutes", next.3.map(|m| json!(m))));
         }
-        edits.push(if docs.map.get("landscape").is_some_and(Value::is_object) {
-            set(
-                session,
-                "Weather and time",
-                "/landscape/environment",
-                environment,
-            )
-        } else {
-            set(
-                session,
-                "Weather and time",
-                "/landscape",
-                json!({"environment": environment}),
-            )
-        });
+        edits.push(environment_edit(session, docs, "Weather and time", &fields));
     }
+    field(ui, "Atmosphere");
+    let current = environment.as_ref().and_then(|e| e.atmosphere.clone());
+    if let Some(chosen) = atmosphere_picker(ui, session, current.as_deref()) {
+        edits.push(environment_edit(
+            session,
+            docs,
+            "Atmosphere",
+            &[("atmosphere", chosen.map(Value::String))],
+        ));
+    }
+}
+
+/// An atmosphere the picker offers: id, name, what it is about, and the sun's colour
+/// over the day (sRGB, at its relative strength).
+#[derive(Debug, Clone, PartialEq)]
+pub struct AtmosphereInfo {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub strip: Vec<[u8; 3]>,
+}
+
+/// One undo step setting (or, for `None`, removing) fields of the map's
+/// `landscape.environment`, creating it when the map has none.
+fn environment_edit(
+    session: &Session,
+    docs: &Docs,
+    label: &str,
+    fields: &[(&str, Option<Value>)],
+) -> Edit {
+    let document = session.path("map.json");
+    let environment = docs
+        .map
+        .pointer("/landscape/environment")
+        .filter(|v| v.is_object());
+    let commands = if let Some(environment) = environment {
+        fields
+            .iter()
+            .filter_map(|(name, value)| {
+                let pointer = format!("/landscape/environment/{name}");
+                match value {
+                    Some(value) => Some(Command::Set {
+                        document: document.clone(),
+                        pointer,
+                        value: value.clone(),
+                        at: None,
+                    }),
+                    None => environment.get(*name).map(|_| Command::Remove {
+                        document: document.clone(),
+                        pointer,
+                    }),
+                }
+            })
+            .collect()
+    } else {
+        let mut environment = json!({"hour": 12.0, "playing": true});
+        for (name, value) in fields {
+            if let Some(value) = value {
+                environment[*name] = value.clone();
+            }
+        }
+        let (pointer, value) = if docs.map.get("landscape").is_some_and(Value::is_object) {
+            ("/landscape/environment", environment)
+        } else {
+            ("/landscape", json!({"environment": environment}))
+        };
+        vec![Command::Set {
+            document,
+            pointer: pointer.into(),
+            value,
+            at: None,
+        }]
+    };
+    let mut edit = step(session, label, commands);
+    edit.merge = Some(format!("{}/landscape/environment {label}", session.root));
+    edit
+}
+
+/// The sun over the day as a strip of colour, `rect` wide.
+pub fn paint_strip(ui: &Ui, rect: egui::Rect, strip: &[[u8; 3]]) {
+    if strip.is_empty() {
+        ui.painter().rect_filled(rect, 3, SELECTED);
+        return;
+    }
+    let w = rect.width() / strip.len() as f32;
+    for (i, c) in strip.iter().enumerate() {
+        let r = egui::Rect::from_min_size(
+            egui::pos2(rect.left() + i as f32 * w, rect.top()),
+            vec2(w + 0.5, rect.height()),
+        );
+        ui.painter()
+            .rect_filled(r, 0, egui::Color32::from_rgb(c[0], c[1], c[2]));
+    }
+    ui.painter().rect_stroke(
+        rect,
+        3,
+        egui::Stroke::new(1.0, BORDER),
+        egui::StrokeKind::Inside,
+    );
+}
+
+/// The atmosphere picker: the biome's own, or any atmosphere of the packages. Returns
+/// the choice when it changed (`Some(None)`: back to the biome's own).
+fn atmosphere_picker(
+    ui: &mut Ui,
+    session: &mut Session,
+    current: Option<&str>,
+) -> Option<Option<String>> {
+    let atmospheres = session.blocks.atmospheres.clone();
+    let shown = current.and_then(|c| atmospheres.iter().find(|a| a.id == c));
+    let width = ui.available_width();
+    let (rect, response) = ui.allocate_exact_size(vec2(width, 44.0), Sense::click());
+    response
+        .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, true, "Atmosphere"));
+    ui.painter().rect(
+        rect,
+        7,
+        if response.hovered() { RAISED } else { SELECTED },
+        egui::Stroke::new(1.0, BORDER),
+        egui::StrokeKind::Inside,
+    );
+    let name = match (current, shown) {
+        (None, _) => "The biome's own".to_string(),
+        (Some(_), Some(a)) => a.name.clone(),
+        (Some(id), None) => id.to_string(),
+    };
+    ui.painter().text(
+        rect.left_top() + vec2(10.0, 7.0),
+        egui::Align2::LEFT_TOP,
+        name,
+        egui::FontId::proportional(13.0),
+        TEXT,
+    );
+    if let Some(a) = shown {
+        let strip = egui::Rect::from_min_max(
+            egui::pos2(rect.left() + 10.0, rect.bottom() - 14.0),
+            egui::pos2(rect.right() - 10.0, rect.bottom() - 7.0),
+        );
+        paint_strip(ui, strip, &a.strip);
+    }
+    let mut chosen = None;
+    egui::Popup::from_toggle_button_response(&response)
+        .align(egui::RectAlign::LEFT_START)
+        .gap(8.0)
+        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+        .show(|ui| {
+            ui.set_width(300.0);
+            egui::ScrollArea::vertical()
+                .max_height(520.0)
+                .show(ui, |ui| {
+                    if ui
+                        .selectable_label(current.is_none(), "The biome's own")
+                        .clicked()
+                    {
+                        chosen = Some(None);
+                        ui.close();
+                    }
+                    for a in &atmospheres {
+                        let (rect, row) = ui.allocate_exact_size(vec2(300.0, 46.0), Sense::click());
+                        row.widget_info(|| {
+                            egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &a.name)
+                        });
+                        let on = current == Some(a.id.as_str());
+                        if on || row.hovered() {
+                            ui.painter()
+                                .rect_filled(rect, 6, if on { SELECTED } else { RAISED });
+                        }
+                        ui.painter().text(
+                            rect.left_top() + vec2(8.0, 5.0),
+                            egui::Align2::LEFT_TOP,
+                            &a.name,
+                            egui::FontId::proportional(13.0),
+                            TEXT,
+                        );
+                        let strip = egui::Rect::from_min_max(
+                            egui::pos2(rect.left() + 8.0, rect.bottom() - 16.0),
+                            egui::pos2(rect.right() - 8.0, rect.bottom() - 7.0),
+                        );
+                        paint_strip(ui, strip, &a.strip);
+                        let row = if a.description.is_empty() {
+                            row
+                        } else {
+                            row.on_hover_text(&a.description)
+                        };
+                        if row.clicked() {
+                            chosen = Some(Some(a.id.clone()));
+                            ui.close();
+                        }
+                    }
+                });
+        });
+    chosen.filter(|c| c.as_deref() != current)
 }
 
 /// A setting of package.json at `pointer` (its name, its description).

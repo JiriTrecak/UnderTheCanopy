@@ -412,6 +412,7 @@ impl Game {
                 hour: None,
                 players: Some(2),
                 biome: None,
+                atmosphere: None,
                 crowd: None,
                 colors: None,
                 races: None,

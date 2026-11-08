@@ -884,8 +884,16 @@ impl Shell {
             .as_ref()
             .and_then(|l| serde_json::to_string(&l.environment).ok())
             .unwrap_or_default();
-        let key = format!("map {biome} {environment}");
+        // The atmospheres' documents change with every edit of one: the content the look
+        // is composed from is part of what decides it.
+        let key = format!(
+            "map {biome} {environment} {}",
+            Arc::as_ptr(&content) as usize
+        );
         if !resources.looks.contains_key(&key) {
+            resources
+                .looks
+                .retain(|k, _| !k.starts_with("map ") || k.starts_with(&format!("map {biome} ")));
             let Some(data) = &self.data else { return };
             match canopy_scene::Look::for_map(data, &content, map, None, None) {
                 Ok(look) => {
@@ -938,8 +946,14 @@ impl Shell {
                 }
             }
         }
-        // What Place can put down, from the content of the last passing check.
+        // The atmospheres the map panel's picker offers.
         let source = Arc::as_ptr(&content) as usize;
+        if session.blocks.atmospheres_source != source {
+            session.blocks.atmospheres =
+                crate::atmosphere::infos(&content, &resources.looks[&key].lighting);
+            session.blocks.atmospheres_source = source;
+        }
+        // What Place can put down, from the content of the last passing check.
         if session.blocks.catalog.source != source {
             session.blocks.catalog = crate::world::catalog::Catalog::new(&content);
             session.blocks.catalog.source = source;

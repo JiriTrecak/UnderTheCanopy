@@ -121,12 +121,25 @@ fn atmospheres(
     errors: &mut Vec<Error>,
 ) -> BTreeMap<String, Value> {
     let mut out = BTreeMap::new();
-    for element in elements(&ATMOSPHERES, packages, files, errors) {
-        let (id, file, value) = (
-            element.id.clone(),
-            element.file.clone(),
-            element.value.clone(),
-        );
+    let elements = elements(&ATMOSPHERES, packages, files, errors);
+    let raw: BTreeMap<String, Value> = elements
+        .iter()
+        .map(|e| (e.id.clone(), e.value.clone()))
+        .collect();
+    for element in elements {
+        let (id, file) = (element.id.clone(), element.file.clone());
+        // A derived atmosphere (D124) is checked and kept with its bases merged under it.
+        let value = match crate::atmosphere::resolve(&raw, &id) {
+            Ok(value) => value,
+            Err(message) => {
+                errors.push(Error::new(&file, "base", message));
+                continue;
+            }
+        };
+        let element = Element {
+            value: value.clone(),
+            ..element
+        };
         if let Some(atmosphere) = element.parse::<crate::atmosphere::AtmosphereFile>(errors) {
             if !atmosphere.id.starts_with("atmosphere.") {
                 errors.push(Error::new(&file, "id", "must be atmosphere.<name>"));
