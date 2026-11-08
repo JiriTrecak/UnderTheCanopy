@@ -1,0 +1,342 @@
+{
+  "id": "atmosphere.meadow-gold",
+  "name": "Meadow Gold",
+  "description": "Warm white noon, a green-gold dawn.",
+  "daylight": {
+    "keys": [
+      {
+        "hour": 0.0,
+        "sun": {
+          "rgb": [
+            76,
+            131,
+            255
+          ],
+          "multiplier": 1.83
+        },
+        "ambient": {
+          "rgb": [
+            117,
+            157,
+            244
+          ],
+          "multiplier": 1.72
+        },
+        "sky": {
+          "rgb": [
+            117,
+            157,
+            244
+          ],
+          "multiplier": 0.86
+        },
+        "mood": "night"
+      },
+      {
+        "hour": 4.0,
+        "sun": {
+          "rgb": [
+            69,
+            120,
+            255
+          ],
+          "multiplier": 1.98
+        },
+        "ambient": {
+          "rgb": [
+            113,
+            149,
+            244
+          ],
+          "multiplier": 1.86
+        },
+        "sky": {
+          "rgb": [
+            113,
+            149,
+            244
+          ],
+          "multiplier": 0.93
+        }
+      },
+      {
+        "hour": 5.8,
+        "sun": {
+          "rgb": [
+            234,
+            242,
+            125
+          ],
+          "multiplier": 2.18
+        },
+        "ambient": {
+          "rgb": [
+            223,
+            231,
+            157
+          ],
+          "multiplier": 2.05
+        },
+        "sky": {
+          "rgb": [
+            223,
+            231,
+            157
+          ],
+          "multiplier": 1.02
+        },
+        "mood": "dawn"
+      },
+      {
+        "hour": 7.6,
+        "sun": {
+          "rgb": [
+            255,
+            246,
+            235
+          ],
+          "multiplier": 2.37
+        },
+        "ambient": {
+          "rgb": [
+            237,
+            233,
+            231
+          ],
+          "multiplier": 2.23
+        },
+        "sky": {
+          "rgb": [
+            237,
+            233,
+            231
+          ],
+          "multiplier": 1.11
+        }
+      },
+      {
+        "hour": 11.1,
+        "sun": {
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "multiplier": 2.56
+        },
+        "ambient": {
+          "rgb": [
+            237,
+            239,
+            244
+          ],
+          "multiplier": 2.41
+        },
+        "sky": {
+          "rgb": [
+            237,
+            239,
+            244
+          ],
+          "multiplier": 1.2
+        },
+        "mood": "day"
+      },
+      {
+        "hour": 15.4,
+        "sun": {
+          "rgb": [
+            255,
+            208,
+            204
+          ],
+          "multiplier": 2.44
+        },
+        "ambient": {
+          "rgb": [
+            237,
+            208,
+            210
+          ],
+          "multiplier": 2.29
+        },
+        "sky": {
+          "rgb": [
+            237,
+            208,
+            210
+          ],
+          "multiplier": 1.15
+        }
+      },
+      {
+        "hour": 17.0,
+        "sun": {
+          "rgb": [
+            221,
+            166,
+            105
+          ],
+          "multiplier": 2.34
+        },
+        "ambient": {
+          "rgb": [
+            214,
+            180,
+            144
+          ],
+          "multiplier": 2.2
+        },
+        "sky": {
+          "rgb": [
+            214,
+            180,
+            144
+          ],
+          "multiplier": 1.1
+        }
+      },
+      {
+        "hour": 18.0,
+        "sun": {
+          "rgb": [
+            163,
+            134,
+            227
+          ],
+          "multiplier": 2.29
+        },
+        "ambient": {
+          "rgb": [
+            175,
+            159,
+            225
+          ],
+          "multiplier": 2.15
+        },
+        "sky": {
+          "rgb": [
+            175,
+            159,
+            225
+          ],
+          "multiplier": 1.08
+        },
+        "mood": "dusk"
+      },
+      {
+        "hour": 18.5,
+        "sun": {
+          "rgb": [
+            100,
+            133,
+            230
+          ],
+          "multiplier": 2.25
+        },
+        "ambient": {
+          "rgb": [
+            133,
+            158,
+            227
+          ],
+          "multiplier": 2.11
+        },
+        "sky": {
+          "rgb": [
+            133,
+            158,
+            227
+          ],
+          "multiplier": 1.06
+        }
+      },
+      {
+        "hour": 19.2,
+        "sun": {
+          "rgb": [
+            66,
+            133,
+            246
+          ],
+          "multiplier": 2.2
+        },
+        "ambient": {
+          "rgb": [
+            111,
+            158,
+            238
+          ],
+          "multiplier": 2.07
+        },
+        "sky": {
+          "rgb": [
+            111,
+            158,
+            238
+          ],
+          "multiplier": 1.03
+        }
+      }
+    ]
+  },
+  "light": {
+    "sunTint": "#ffffff",
+    "sunStrength": 2.7,
+    "sunDirection": 118,
+    "sunHeight": 38,
+    "ambientTint": "#ffffff",
+    "ambientStrength": 0.55,
+    "skyTint": "#ffffff",
+    "fillStrength": 0.75,
+    "shadowSoftness": 4.5,
+    "frost": 0,
+    "shadowCeiling": 30
+  },
+  "canopy": {
+    "height": 150,
+    "scale": 100,
+    "coverage": 0.45,
+    "softness": 0.12,
+    "strength": 0,
+    "skyShade": 0.35,
+    "sway": 1.2,
+    "speed": 0.3,
+    "seed": 517
+  },
+  "grade": {
+    "exposure": 1.15,
+    "contrast": 1.0,
+    "saturation": 1.0,
+    "highlightShoulder": 0.5,
+    "shadowTint": "#2e4a78",
+    "highlightTint": "#fff0cc",
+    "splitStrength": 0,
+    "vignette": 0.3
+  },
+  "contact": {
+    "strength": 0.85,
+    "radius": 2.0,
+    "bias": 0.06
+  },
+  "shafts": {
+    "enabled": false,
+    "color": "#8b9478",
+    "sunTint": "#ffd9a0",
+    "density": 0.0004,
+    "shaftDensity": 0.0012,
+    "baseHeight": 0.5,
+    "heightFalloff": 24,
+    "sunStrength": 1.6,
+    "noiseScale": 0.05,
+    "noiseStrength": 0.8,
+    "driftSpeed": 0.3,
+    "overheadStrength": 0.08,
+    "shaftElevation": 70
+  },
+  "haze": {
+    "color": "#7e8870",
+    "start": 150,
+    "end": 850
+  }
+}

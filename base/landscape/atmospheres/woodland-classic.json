@@ -1,0 +1,260 @@
+{
+  "id": "atmosphere.woodland-classic",
+  "name": "Woodland (Classic)",
+  "description": "Even daylight, steel-blue night.",
+  "daylight": {
+    "keys": [
+      {
+        "hour": 0.0,
+        "sun": {
+          "rgb": [
+            60,
+            102,
+            153
+          ],
+          "multiplier": 3.4
+        },
+        "ambient": {
+          "rgb": [
+            89,
+            178,
+            204
+          ],
+          "multiplier": 3.2
+        },
+        "sky": {
+          "rgb": [
+            89,
+            178,
+            204
+          ],
+          "multiplier": 1.6
+        },
+        "mood": "night"
+      },
+      {
+        "hour": 5.3,
+        "sun": {
+          "rgb": [
+            120,
+            180,
+            253
+          ],
+          "multiplier": 3.4
+        },
+        "ambient": {
+          "rgb": [
+            110,
+            194,
+            254
+          ],
+          "multiplier": 3.2
+        },
+        "sky": {
+          "rgb": [
+            110,
+            194,
+            254
+          ],
+          "multiplier": 1.6
+        }
+      },
+      {
+        "hour": 5.5,
+        "sun": {
+          "rgb": [
+            153,
+            198,
+            254
+          ],
+          "multiplier": 3.4
+        },
+        "ambient": {
+          "rgb": [
+            126,
+            202,
+            254
+          ],
+          "multiplier": 3.2
+        },
+        "sky": {
+          "rgb": [
+            126,
+            202,
+            254
+          ],
+          "multiplier": 1.6
+        }
+      },
+      {
+        "hour": 5.9,
+        "sun": {
+          "rgb": [
+            234,
+            243,
+            254
+          ],
+          "multiplier": 3.4
+        },
+        "ambient": {
+          "rgb": [
+            224,
+            228,
+            254
+          ],
+          "multiplier": 3.2
+        },
+        "sky": {
+          "rgb": [
+            224,
+            228,
+            254
+          ],
+          "multiplier": 1.6
+        },
+        "mood": "dawn"
+      },
+      {
+        "hour": 6.1,
+        "sun": {
+          "rgb": [
+            254,
+            254,
+            254
+          ],
+          "multiplier": 3.4
+        },
+        "ambient": {
+          "rgb": [
+            224,
+            254,
+            247
+          ],
+          "multiplier": 3.2
+        },
+        "sky": {
+          "rgb": [
+            224,
+            254,
+            247
+          ],
+          "multiplier": 1.6
+        }
+      },
+      {
+        "hour": 18.0,
+        "sun": {
+          "rgb": [
+            254,
+            254,
+            254
+          ],
+          "multiplier": 3.4
+        },
+        "ambient": {
+          "rgb": [
+            216,
+            253,
+            254
+          ],
+          "multiplier": 3.2
+        },
+        "sky": {
+          "rgb": [
+            216,
+            253,
+            254
+          ],
+          "multiplier": 1.6
+        },
+        "mood": "dusk"
+      },
+      {
+        "hour": 19.3,
+        "sun": {
+          "rgb": [
+            160,
+            202,
+            254
+          ],
+          "multiplier": 3.4
+        },
+        "ambient": {
+          "rgb": [
+            116,
+            211,
+            254
+          ],
+          "multiplier": 3.2
+        },
+        "sky": {
+          "rgb": [
+            116,
+            211,
+            254
+          ],
+          "multiplier": 1.6
+        }
+      }
+    ]
+  },
+  "light": {
+    "sunTint": "#ffffff",
+    "sunStrength": 2.7,
+    "sunDirection": 118,
+    "sunHeight": 38,
+    "ambientTint": "#ffffff",
+    "ambientStrength": 0.55,
+    "skyTint": "#ffffff",
+    "fillStrength": 0.75,
+    "shadowSoftness": 4.5,
+    "frost": 0,
+    "shadowCeiling": 30
+  },
+  "canopy": {
+    "height": 150,
+    "scale": 100,
+    "coverage": 0.45,
+    "softness": 0.12,
+    "strength": 0,
+    "skyShade": 0.35,
+    "sway": 1.2,
+    "speed": 0.3,
+    "seed": 517
+  },
+  "grade": {
+    "exposure": 1.15,
+    "contrast": 1.0,
+    "saturation": 1.0,
+    "highlightShoulder": 0.5,
+    "shadowTint": "#2e4a78",
+    "highlightTint": "#fff0cc",
+    "splitStrength": 0,
+    "vignette": 0.3
+  },
+  "contact": {
+    "strength": 0.85,
+    "radius": 2.0,
+    "bias": 0.06
+  },
+  "shafts": {
+    "enabled": false,
+    "color": "#8b9478",
+    "sunTint": "#ffd9a0",
+    "density": 0.0004,
+    "shaftDensity": 0.0012,
+    "baseHeight": 0.5,
+    "heightFalloff": 24,
+    "sunStrength": 1.6,
+    "noiseScale": 0.05,
+    "noiseStrength": 0.8,
+    "driftSpeed": 0.3,
+    "overheadStrength": 0.08,
+    "shaftElevation": 70
+  },
+  "haze": {
+    "color": "#7e8870",
+    "start": 150,
+    "end": 850
+  }
+}

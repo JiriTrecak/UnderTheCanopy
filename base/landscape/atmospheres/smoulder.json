@@ -1,0 +1,107 @@
+{
+  "id": "atmosphere.smoulder",
+  "name": "Smoulder",
+  "description": "Embers and smoke at nightfall.",
+  "daylight": {
+    "keys": [
+      {
+        "hour": 12.0,
+        "sun": {
+          "rgb": [
+            255,
+            149,
+            47
+          ],
+          "multiplier": 9.81
+        },
+        "ambient": {
+          "rgb": [
+            237,
+            169,
+            105
+          ],
+          "multiplier": 9.22
+        },
+        "sky": {
+          "rgb": [
+            237,
+            169,
+            105
+          ],
+          "multiplier": 4.61
+        },
+        "mood": "static"
+      }
+    ]
+  },
+  "light": {
+    "sunTint": "#ffffff",
+    "sunStrength": 2.7,
+    "sunDirection": 118,
+    "sunHeight": 38,
+    "ambientTint": "#ffffff",
+    "ambientStrength": 0.55,
+    "skyTint": "#ffffff",
+    "fillStrength": 0.75,
+    "shadowSoftness": 4.5,
+    "frost": 0,
+    "shadowCeiling": 30
+  },
+  "canopy": {
+    "height": 150,
+    "scale": 100,
+    "coverage": 0.45,
+    "softness": 0.12,
+    "strength": 0,
+    "skyShade": 0.35,
+    "sway": 1.2,
+    "speed": 0.3,
+    "seed": 517
+  },
+  "grade": {
+    "exposure": 1.15,
+    "contrast": 1.0,
+    "saturation": 1.0,
+    "highlightShoulder": 0.5,
+    "shadowTint": "#2e4a78",
+    "highlightTint": "#fff0cc",
+    "splitStrength": 0,
+    "vignette": 0.3
+  },
+  "contact": {
+    "strength": 0.85,
+    "radius": 2.0,
+    "bias": 0.06
+  },
+  "shafts": {
+    "enabled": false,
+    "color": "#8b9478",
+    "sunTint": "#ffd9a0",
+    "density": 0.0004,
+    "shaftDensity": 0.0012,
+    "baseHeight": 0.5,
+    "heightFalloff": 24,
+    "sunStrength": 1.6,
+    "noiseScale": 0.05,
+    "noiseStrength": 0.8,
+    "driftSpeed": 0.3,
+    "overheadStrength": 0.08,
+    "shaftElevation": 70
+  },
+  "haze": {
+    "color": "#e59933",
+    "start": 150,
+    "end": 850
+  },
+  "fog": {
+    "distance": {
+      "style": "linear",
+      "from": "focus",
+      "color": "#e59933",
+      "start": 0.0,
+      "end": 57.8
+    },
+    "followsDaylight": true,
+    "blend": "display"
+  }
+}

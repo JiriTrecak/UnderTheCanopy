@@ -1,0 +1,315 @@
+{
+  "id": "atmosphere.woodland-lavender",
+  "name": "Woodland Lavender",
+  "description": "Lavender daylight in the trees.",
+  "daylight": {
+    "keys": [
+      {
+        "hour": 0.0,
+        "sun": {
+          "rgb": [
+            78,
+            134,
+            202
+          ],
+          "multiplier": 1.57
+        },
+        "ambient": {
+          "rgb": [
+            119,
+            159,
+            209
+          ],
+          "multiplier": 1.48
+        },
+        "sky": {
+          "rgb": [
+            119,
+            159,
+            209
+          ],
+          "multiplier": 0.74
+        },
+        "mood": "night"
+      },
+      {
+        "hour": 4.0,
+        "sun": {
+          "rgb": [
+            118,
+            132,
+            245
+          ],
+          "multiplier": 1.96
+        },
+        "ambient": {
+          "rgb": [
+            145,
+            157,
+            237
+          ],
+          "multiplier": 1.84
+        },
+        "sky": {
+          "rgb": [
+            145,
+            157,
+            237
+          ],
+          "multiplier": 0.92
+        }
+      },
+      {
+        "hour": 5.8,
+        "sun": {
+          "rgb": [
+            212,
+            213,
+            249
+          ],
+          "multiplier": 2.3
+        },
+        "ambient": {
+          "rgb": [
+            208,
+            211,
+            240
+          ],
+          "multiplier": 2.16
+        },
+        "sky": {
+          "rgb": [
+            208,
+            211,
+            240
+          ],
+          "multiplier": 1.08
+        },
+        "mood": "dawn"
+      },
+      {
+        "hour": 7.6,
+        "sun": {
+          "rgb": [
+            180,
+            180,
+            235
+          ],
+          "multiplier": 2.62
+        },
+        "ambient": {
+          "rgb": [
+            187,
+            189,
+            231
+          ],
+          "multiplier": 2.46
+        },
+        "sky": {
+          "rgb": [
+            187,
+            189,
+            231
+          ],
+          "multiplier": 1.23
+        }
+      },
+      {
+        "hour": 12.2,
+        "sun": {
+          "rgb": [
+            195,
+            195,
+            253
+          ],
+          "multiplier": 2.99
+        },
+        "ambient": {
+          "rgb": [
+            197,
+            199,
+            243
+          ],
+          "multiplier": 2.81
+        },
+        "sky": {
+          "rgb": [
+            197,
+            199,
+            243
+          ],
+          "multiplier": 1.41
+        },
+        "mood": "day"
+      },
+      {
+        "hour": 15.4,
+        "sun": {
+          "rgb": [
+            180,
+            180,
+            249
+          ],
+          "multiplier": 2.39
+        },
+        "ambient": {
+          "rgb": [
+            187,
+            189,
+            240
+          ],
+          "multiplier": 2.25
+        },
+        "sky": {
+          "rgb": [
+            187,
+            189,
+            240
+          ],
+          "multiplier": 1.12
+        }
+      },
+      {
+        "hour": 17.0,
+        "sun": {
+          "rgb": [
+            161,
+            132,
+            229
+          ],
+          "multiplier": 2.1
+        },
+        "ambient": {
+          "rgb": [
+            174,
+            157,
+            227
+          ],
+          "multiplier": 1.97
+        },
+        "sky": {
+          "rgb": [
+            174,
+            157,
+            227
+          ],
+          "multiplier": 0.99
+        }
+      },
+      {
+        "hour": 18.5,
+        "sun": {
+          "rgb": [
+            142,
+            132,
+            230
+          ],
+          "multiplier": 1.88
+        },
+        "ambient": {
+          "rgb": [
+            161,
+            157,
+            227
+          ],
+          "multiplier": 1.77
+        },
+        "sky": {
+          "rgb": [
+            161,
+            157,
+            227
+          ],
+          "multiplier": 0.88
+        },
+        "mood": "dusk"
+      },
+      {
+        "hour": 19.2,
+        "sun": {
+          "rgb": [
+            68,
+            132,
+            246
+          ],
+          "multiplier": 1.84
+        },
+        "ambient": {
+          "rgb": [
+            112,
+            157,
+            238
+          ],
+          "multiplier": 1.73
+        },
+        "sky": {
+          "rgb": [
+            112,
+            157,
+            238
+          ],
+          "multiplier": 0.86
+        }
+      }
+    ]
+  },
+  "light": {
+    "sunTint": "#ffffff",
+    "sunStrength": 2.7,
+    "sunDirection": 118,
+    "sunHeight": 38,
+    "ambientTint": "#ffffff",
+    "ambientStrength": 0.55,
+    "skyTint": "#ffffff",
+    "fillStrength": 0.75,
+    "shadowSoftness": 4.5,
+    "frost": 0,
+    "shadowCeiling": 30
+  },
+  "canopy": {
+    "height": 150,
+    "scale": 100,
+    "coverage": 0.45,
+    "softness": 0.12,
+    "strength": 0,
+    "skyShade": 0.35,
+    "sway": 1.2,
+    "speed": 0.3,
+    "seed": 517
+  },
+  "grade": {
+    "exposure": 1.15,
+    "contrast": 1.0,
+    "saturation": 1.0,
+    "highlightShoulder": 0.5,
+    "shadowTint": "#2e4a78",
+    "highlightTint": "#fff0cc",
+    "splitStrength": 0,
+    "vignette": 0.3
+  },
+  "contact": {
+    "strength": 0.85,
+    "radius": 2.0,
+    "bias": 0.06
+  },
+  "shafts": {
+    "enabled": false,
+    "color": "#8b9478",
+    "sunTint": "#ffd9a0",
+    "density": 0.0004,
+    "shaftDensity": 0.0012,
+    "baseHeight": 0.5,
+    "heightFalloff": 24,
+    "sunStrength": 1.6,
+    "noiseScale": 0.05,
+    "noiseStrength": 0.8,
+    "driftSpeed": 0.3,
+    "overheadStrength": 0.08,
+    "shaftElevation": 70
+  },
+  "haze": {
+    "color": "#7e8870",
+    "start": 150,
+    "end": 850
+  }
+}

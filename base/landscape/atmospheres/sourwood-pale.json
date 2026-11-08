@@ -1,0 +1,288 @@
+{
+  "id": "atmosphere.sourwood-pale",
+  "name": "Sourwood Pale",
+  "description": "Bleached light over a dying wood.",
+  "daylight": {
+    "keys": [
+      {
+        "hour": 0.0,
+        "sun": {
+          "rgb": [
+            76,
+            131,
+            255
+          ],
+          "multiplier": 1.83
+        },
+        "ambient": {
+          "rgb": [
+            117,
+            157,
+            244
+          ],
+          "multiplier": 1.72
+        },
+        "sky": {
+          "rgb": [
+            117,
+            157,
+            244
+          ],
+          "multiplier": 0.86
+        },
+        "mood": "night"
+      },
+      {
+        "hour": 4.0,
+        "sun": {
+          "rgb": [
+            69,
+            120,
+            255
+          ],
+          "multiplier": 1.98
+        },
+        "ambient": {
+          "rgb": [
+            113,
+            149,
+            244
+          ],
+          "multiplier": 1.86
+        },
+        "sky": {
+          "rgb": [
+            113,
+            149,
+            244
+          ],
+          "multiplier": 0.93
+        }
+      },
+      {
+        "hour": 5.8,
+        "sun": {
+          "rgb": [
+            212,
+            212,
+            249
+          ],
+          "multiplier": 2.3
+        },
+        "ambient": {
+          "rgb": [
+            208,
+            211,
+            240
+          ],
+          "multiplier": 2.16
+        },
+        "sky": {
+          "rgb": [
+            208,
+            211,
+            240
+          ],
+          "multiplier": 1.08
+        },
+        "mood": "dawn"
+      },
+      {
+        "hour": 11.1,
+        "sun": {
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "multiplier": 2.9
+        },
+        "ambient": {
+          "rgb": [
+            237,
+            239,
+            244
+          ],
+          "multiplier": 2.73
+        },
+        "sky": {
+          "rgb": [
+            237,
+            239,
+            244
+          ],
+          "multiplier": 1.36
+        },
+        "mood": "day"
+      },
+      {
+        "hour": 17.0,
+        "sun": {
+          "rgb": [
+            213,
+            213,
+            250
+          ],
+          "multiplier": 2.58
+        },
+        "ambient": {
+          "rgb": [
+            209,
+            211,
+            241
+          ],
+          "multiplier": 2.43
+        },
+        "sky": {
+          "rgb": [
+            209,
+            211,
+            241
+          ],
+          "multiplier": 1.21
+        }
+      },
+      {
+        "hour": 18.0,
+        "sun": {
+          "rgb": [
+            161,
+            132,
+            231
+          ],
+          "multiplier": 2.5
+        },
+        "ambient": {
+          "rgb": [
+            174,
+            157,
+            228
+          ],
+          "multiplier": 2.35
+        },
+        "sky": {
+          "rgb": [
+            174,
+            157,
+            228
+          ],
+          "multiplier": 1.17
+        },
+        "mood": "dusk"
+      },
+      {
+        "hour": 18.5,
+        "sun": {
+          "rgb": [
+            101,
+            135,
+            230
+          ],
+          "multiplier": 2.45
+        },
+        "ambient": {
+          "rgb": [
+            134,
+            159,
+            227
+          ],
+          "multiplier": 2.3
+        },
+        "sky": {
+          "rgb": [
+            134,
+            159,
+            227
+          ],
+          "multiplier": 1.15
+        }
+      },
+      {
+        "hour": 19.2,
+        "sun": {
+          "rgb": [
+            70,
+            130,
+            245
+          ],
+          "multiplier": 2.37
+        },
+        "ambient": {
+          "rgb": [
+            113,
+            156,
+            237
+          ],
+          "multiplier": 2.23
+        },
+        "sky": {
+          "rgb": [
+            113,
+            156,
+            237
+          ],
+          "multiplier": 1.11
+        }
+      }
+    ]
+  },
+  "light": {
+    "sunTint": "#ffffff",
+    "sunStrength": 2.7,
+    "sunDirection": 118,
+    "sunHeight": 38,
+    "ambientTint": "#ffffff",
+    "ambientStrength": 0.55,
+    "skyTint": "#ffffff",
+    "fillStrength": 0.75,
+    "shadowSoftness": 4.5,
+    "frost": 0,
+    "shadowCeiling": 30
+  },
+  "canopy": {
+    "height": 150,
+    "scale": 100,
+    "coverage": 0.45,
+    "softness": 0.12,
+    "strength": 0,
+    "skyShade": 0.35,
+    "sway": 1.2,
+    "speed": 0.3,
+    "seed": 517
+  },
+  "grade": {
+    "exposure": 1.15,
+    "contrast": 1.0,
+    "saturation": 1.0,
+    "highlightShoulder": 0.5,
+    "shadowTint": "#2e4a78",
+    "highlightTint": "#fff0cc",
+    "splitStrength": 0,
+    "vignette": 0.3
+  },
+  "contact": {
+    "strength": 0.85,
+    "radius": 2.0,
+    "bias": 0.06
+  },
+  "shafts": {
+    "enabled": false,
+    "color": "#8b9478",
+    "sunTint": "#ffd9a0",
+    "density": 0.0004,
+    "shaftDensity": 0.0012,
+    "baseHeight": 0.5,
+    "heightFalloff": 24,
+    "sunStrength": 1.6,
+    "noiseScale": 0.05,
+    "noiseStrength": 0.8,
+    "driftSpeed": 0.3,
+    "overheadStrength": 0.08,
+    "shaftElevation": 70
+  },
+  "haze": {
+    "color": "#7e8870",
+    "start": 150,
+    "end": 850
+  }
+}

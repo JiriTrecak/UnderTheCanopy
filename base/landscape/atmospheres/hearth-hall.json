@@ -1,0 +1,107 @@
+{
+  "id": "atmosphere.hearth-hall",
+  "name": "Hearth Hall",
+  "description": "Red hearth light indoors.",
+  "daylight": {
+    "keys": [
+      {
+        "hour": 0.0,
+        "sun": {
+          "rgb": [
+            227,
+            70,
+            32
+          ],
+          "multiplier": 1.54
+        },
+        "ambient": {
+          "rgb": [
+            218,
+            116,
+            95
+          ],
+          "multiplier": 1.45
+        },
+        "sky": {
+          "rgb": [
+            218,
+            116,
+            95
+          ],
+          "multiplier": 0.72
+        },
+        "mood": "static"
+      }
+    ]
+  },
+  "light": {
+    "sunTint": "#ffffff",
+    "sunStrength": 2.7,
+    "sunDirection": 118,
+    "sunHeight": 38,
+    "ambientTint": "#ffffff",
+    "ambientStrength": 0.55,
+    "skyTint": "#ffffff",
+    "fillStrength": 0.75,
+    "shadowSoftness": 4.5,
+    "frost": 0,
+    "shadowCeiling": 30
+  },
+  "canopy": {
+    "height": 150,
+    "scale": 100,
+    "coverage": 0.45,
+    "softness": 0.12,
+    "strength": 0,
+    "skyShade": 0.35,
+    "sway": 1.2,
+    "speed": 0.3,
+    "seed": 517
+  },
+  "grade": {
+    "exposure": 1.15,
+    "contrast": 1.0,
+    "saturation": 1.0,
+    "highlightShoulder": 0.5,
+    "shadowTint": "#2e4a78",
+    "highlightTint": "#fff0cc",
+    "splitStrength": 0,
+    "vignette": 0.3
+  },
+  "contact": {
+    "strength": 0.85,
+    "radius": 2.0,
+    "bias": 0.06
+  },
+  "shafts": {
+    "enabled": false,
+    "color": "#8b9478",
+    "sunTint": "#ffd9a0",
+    "density": 0.0004,
+    "shaftDensity": 0.0012,
+    "baseHeight": 0.5,
+    "heightFalloff": 24,
+    "sunStrength": 1.6,
+    "noiseScale": 0.05,
+    "noiseStrength": 0.8,
+    "driftSpeed": 0.3,
+    "overheadStrength": 0.08,
+    "shaftElevation": 70
+  },
+  "haze": {
+    "color": "#968c80",
+    "start": 150,
+    "end": 850
+  },
+  "fog": {
+    "distance": {
+      "style": "exponentialSquared",
+      "from": "focus",
+      "color": "#968c80",
+      "start": 0.0,
+      "density": 0.00267
+    },
+    "followsDaylight": true,
+    "blend": "display"
+  }
+}

@@ -1,0 +1,514 @@
+{
+  "id": "atmosphere.overcast",
+  "name": "Overcast",
+  "description": "Grey skies and a heavy haze.",
+  "daylight": {
+    "keys": [
+      {
+        "hour": 4.1,
+        "sun": {
+          "rgb": [
+            57,
+            57,
+            111
+          ],
+          "multiplier": 0.11
+        },
+        "ambient": {
+          "rgb": [
+            64,
+            64,
+            183
+          ],
+          "multiplier": 0.1
+        },
+        "sky": {
+          "rgb": [
+            64,
+            64,
+            183
+          ],
+          "multiplier": 0.05
+        }
+      },
+      {
+        "hour": 4.5,
+        "sun": {
+          "rgb": [
+            65,
+            58,
+            90
+          ],
+          "multiplier": 0.31
+        },
+        "ambient": {
+          "rgb": [
+            68,
+            65,
+            172
+          ],
+          "multiplier": 0.29
+        },
+        "sky": {
+          "rgb": [
+            68,
+            65,
+            172
+          ],
+          "multiplier": 0.15
+        }
+      },
+      {
+        "hour": 4.9,
+        "sun": {
+          "rgb": [
+            74,
+            59,
+            70
+          ],
+          "multiplier": 2.01
+        },
+        "ambient": {
+          "rgb": [
+            72,
+            65,
+            162
+          ],
+          "multiplier": 1.89
+        },
+        "sky": {
+          "rgb": [
+            72,
+            65,
+            162
+          ],
+          "multiplier": 0.94
+        }
+      },
+      {
+        "hour": 5.5,
+        "sun": {
+          "rgb": [
+            73,
+            66,
+            61
+          ],
+          "multiplier": 3.21
+        },
+        "ambient": {
+          "rgb": [
+            80,
+            74,
+            158
+          ],
+          "multiplier": 3.02
+        },
+        "sky": {
+          "rgb": [
+            80,
+            74,
+            158
+          ],
+          "multiplier": 1.51
+        }
+      },
+      {
+        "hour": 6.3,
+        "sun": {
+          "rgb": [
+            114,
+            104,
+            93
+          ],
+          "multiplier": 3.86
+        },
+        "ambient": {
+          "rgb": [
+            184,
+            155,
+            172
+          ],
+          "multiplier": 3.63
+        },
+        "sky": {
+          "rgb": [
+            184,
+            155,
+            172
+          ],
+          "multiplier": 1.81
+        },
+        "mood": "dawn"
+      },
+      {
+        "hour": 6.5,
+        "sun": {
+          "rgb": [
+            124,
+            113,
+            102
+          ],
+          "multiplier": 3.89
+        },
+        "ambient": {
+          "rgb": [
+            190,
+            156,
+            134
+          ],
+          "multiplier": 3.66
+        },
+        "sky": {
+          "rgb": [
+            190,
+            156,
+            134
+          ],
+          "multiplier": 1.83
+        }
+      },
+      {
+        "hour": 6.9,
+        "sun": {
+          "rgb": [
+            142,
+            131,
+            121
+          ],
+          "multiplier": 3.95
+        },
+        "ambient": {
+          "rgb": [
+            198,
+            186,
+            184
+          ],
+          "multiplier": 3.71
+        },
+        "sky": {
+          "rgb": [
+            198,
+            186,
+            184
+          ],
+          "multiplier": 1.86
+        }
+      },
+      {
+        "hour": 7.5,
+        "sun": {
+          "rgb": [
+            158,
+            148,
+            139
+          ],
+          "multiplier": 4.06
+        },
+        "ambient": {
+          "rgb": [
+            184,
+            184,
+            197
+          ],
+          "multiplier": 3.82
+        },
+        "sky": {
+          "rgb": [
+            184,
+            184,
+            197
+          ],
+          "multiplier": 1.91
+        }
+      },
+      {
+        "hour": 10.2,
+        "sun": {
+          "rgb": [
+            191,
+            189,
+            186
+          ],
+          "multiplier": 4.28
+        },
+        "ambient": {
+          "rgb": [
+            222,
+            222,
+            220
+          ],
+          "multiplier": 4.02
+        },
+        "sky": {
+          "rgb": [
+            222,
+            222,
+            220
+          ],
+          "multiplier": 2.01
+        }
+      },
+      {
+        "hour": 12.4,
+        "sun": {
+          "rgb": [
+            173,
+            168,
+            164
+          ],
+          "multiplier": 4.7
+        },
+        "ambient": {
+          "rgb": [
+            214,
+            212,
+            210
+          ],
+          "multiplier": 4.42
+        },
+        "sky": {
+          "rgb": [
+            214,
+            212,
+            210
+          ],
+          "multiplier": 2.21
+        },
+        "mood": "day"
+      },
+      {
+        "hour": 15.8,
+        "sun": {
+          "rgb": [
+            150,
+            141,
+            131
+          ],
+          "multiplier": 4.37
+        },
+        "ambient": {
+          "rgb": [
+            198,
+            193,
+            193
+          ],
+          "multiplier": 4.11
+        },
+        "sky": {
+          "rgb": [
+            198,
+            193,
+            193
+          ],
+          "multiplier": 2.05
+        }
+      },
+      {
+        "hour": 16.4,
+        "sun": {
+          "rgb": [
+            154,
+            143,
+            133
+          ],
+          "multiplier": 3.57
+        },
+        "ambient": {
+          "rgb": [
+            188,
+            183,
+            194
+          ],
+          "multiplier": 3.36
+        },
+        "sky": {
+          "rgb": [
+            188,
+            183,
+            194
+          ],
+          "multiplier": 1.68
+        }
+      },
+      {
+        "hour": 18.2,
+        "sun": {
+          "rgb": [
+            79,
+            71,
+            65
+          ],
+          "multiplier": 1.45
+        },
+        "ambient": {
+          "rgb": [
+            98,
+            94,
+            160
+          ],
+          "multiplier": 1.36
+        },
+        "sky": {
+          "rgb": [
+            98,
+            94,
+            160
+          ],
+          "multiplier": 0.68
+        },
+        "mood": "dusk"
+      },
+      {
+        "hour": 18.4,
+        "sun": {
+          "rgb": [
+            71,
+            64,
+            59
+          ],
+          "multiplier": 0.98
+        },
+        "ambient": {
+          "rgb": [
+            84,
+            80,
+            157
+          ],
+          "multiplier": 0.92
+        },
+        "sky": {
+          "rgb": [
+            84,
+            80,
+            157
+          ],
+          "multiplier": 0.46
+        }
+      },
+      {
+        "hour": 19.9,
+        "sun": {
+          "rgb": [
+            45,
+            36,
+            57
+          ],
+          "multiplier": 0.35
+        },
+        "ambient": {
+          "rgb": [
+            61,
+            56,
+            156
+          ],
+          "multiplier": 0.33
+        },
+        "sky": {
+          "rgb": [
+            61,
+            56,
+            156
+          ],
+          "multiplier": 0.16
+        }
+      },
+      {
+        "hour": 20.9,
+        "sun": {
+          "rgb": [
+            69,
+            69,
+            176
+          ],
+          "multiplier": 0.11
+        },
+        "ambient": {
+          "rgb": [
+            70,
+            70,
+            216
+          ],
+          "multiplier": 0.1
+        },
+        "sky": {
+          "rgb": [
+            70,
+            70,
+            216
+          ],
+          "multiplier": 0.05
+        }
+      }
+    ]
+  },
+  "light": {
+    "sunTint": "#ffffff",
+    "sunStrength": 2.7,
+    "sunDirection": 118,
+    "sunHeight": 38,
+    "ambientTint": "#ffffff",
+    "ambientStrength": 0.55,
+    "skyTint": "#ffffff",
+    "fillStrength": 0.75,
+    "shadowSoftness": 4.5,
+    "frost": 0,
+    "shadowCeiling": 30
+  },
+  "canopy": {
+    "height": 150,
+    "scale": 100,
+    "coverage": 0.45,
+    "softness": 0.12,
+    "strength": 0,
+    "skyShade": 0.35,
+    "sway": 1.2,
+    "speed": 0.3,
+    "seed": 517
+  },
+  "grade": {
+    "exposure": 1.15,
+    "contrast": 1.0,
+    "saturation": 1.0,
+    "highlightShoulder": 0.5,
+    "shadowTint": "#2e4a78",
+    "highlightTint": "#fff0cc",
+    "splitStrength": 0,
+    "vignette": 0.3
+  },
+  "contact": {
+    "strength": 0.85,
+    "radius": 2.0,
+    "bias": 0.06
+  },
+  "shafts": {
+    "enabled": false,
+    "color": "#8b9478",
+    "sunTint": "#ffd9a0",
+    "density": 0.0004,
+    "shaftDensity": 0.0012,
+    "baseHeight": 0.5,
+    "heightFalloff": 24,
+    "sunStrength": 1.6,
+    "noiseScale": 0.05,
+    "noiseStrength": 0.8,
+    "driftSpeed": 0.3,
+    "overheadStrength": 0.08,
+    "shaftElevation": 70
+  },
+  "haze": {
+    "color": "#c8c8c8",
+    "start": 150,
+    "end": 850
+  },
+  "fog": {
+    "distance": {
+      "style": "exponentialSquared",
+      "from": "focus",
+      "color": "#c8c8c8",
+      "start": 0.0,
+      "density": 0.016
+    },
+    "followsDaylight": true,
+    "blend": "display"
+  }
+}
