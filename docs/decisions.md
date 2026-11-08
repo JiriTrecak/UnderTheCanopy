@@ -1401,7 +1401,7 @@ Measured on the four calibrated Forsaken-mine views (`target/wc3-lab`, lab only)
   | Highlight shoulder | sunlit sand, snow | 0.01–0.53 / ≤ 6% | keep (keeps lit ground and torch hearts from clipping) |
   | Contrast | everywhere | 1.3–8.9 / 8–79% | keep |
   | Saturation | Underleaf | 0–2.4 / ≤ 61% | keep |
-  | Split toning | everywhere, most at night | 2.3–10.7 / 63–96% | keep (authored; it is the blue in Underleaf's darks, D120: Jiri's call) |
+  | Split toning | everywhere, most at night | 2.3–10.7 / 63–96% | **disabled** (Jiri, 2026-11-08: "drop toning"; `splitStrength` 0 in every shipped atmosphere, the enchanted forest's override removed: neutral, crisper darks) |
   | Shadow lift (`shadowLift`) | — | ≤ 0.34 / 0% | **removed** (it only lifts blacks) |
   | Vignette | everywhere | 5.6–10.7 / 51–73% | keep |
   | Contact shading | under units and props | 0.3–1.1 / 2–9% | keep |
@@ -1425,6 +1425,7 @@ Warcraft III's split of cliff levels and ground height (M8): blocks keep the str
 - **Editor**: the block editor stays the one map editor; a Shape mode sculpts the tops of the blocks with raise, lower, smooth, flatten (to the level or to a clicked height) and roughen, with size in blocks, strength, falloff, symmetry and undo; MCP gets the same operation.
 - **Generator and look**: cliff faces, lips, rubble and scatter follow the sculpted surface; units, buildings and props stand on it; the camera follows it smoothly.
 - **Importer**: Warcraft ground height becomes level plus offset; the Reforged mine is re-imported as the test (its slopes walkable as slopes).
+- **Settled after review** (Jiri, 2026-11-08: "i agree with all your recommends"): the slope cap stays a brush rule, not a map rule (imports keep Warcraft's steeper slopes); a building on sculpted ground stands at the highest point under its footprint, its foundation filling down to the rest (`GroundSurface::highest`; the simulation keeps the levels); the block view laying blocks over the shape is enough for authoring for now.
 - **Later, not in this step** (Jiri: "very likely we'll move off of procedural generator to actual placement, but at the same time keep the procedural options"): authored control of props and dressing (per-region generation off, baking generated dressing into placed scenery, cliff style per edge) and painted ground layers, each with its own design.
 - **Built** (2026-11-08, Claude; technical choices refining the above, for review):
   - *Data*: `terrain/shape.grid`, `i16` centimetres per block corner (`(columns + 1)²`, grid element 4), `canopy_content::map::shape`; absent means flat levels, so every existing map, digest and replay is unchanged (match_bench fingerprints identical). Corners touching water, ice, a ramp or a void are locked at zero (`Blocks::apply` stores them so; the map check refuses others, and corners beyond ±6 m or above 48 m). A corner on a cliff edge is *shared* by the cliff's top and foot, so every drop stays its levels' height and the lip stays crisp; ramps keep their planes.

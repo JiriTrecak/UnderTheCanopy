@@ -33,7 +33,7 @@
     "highlightShoulder": 0.5,
     "shadowTint": "#2e4a78",
     "highlightTint": "#fff0cc",
-    "splitStrength": 0.5,
+    "splitStrength": 0,
     "vignette": 0.3
   },
   "contact": {

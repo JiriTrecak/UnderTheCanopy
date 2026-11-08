@@ -689,15 +689,12 @@ const ENCHANTED_ELEVATION: f32 = 0.58;
 
 impl Weather {
     /// The finish under this weather, when it has its own: an enchanted forest is richer
-    /// and warmer in the light, bluer in the shade.
+    /// and more saturated, its edges darker.
     pub fn grade(self, grade: &mut Grade) -> bool {
         match self {
             Weather::EnchantedForest => {
                 grade.contrast = (grade.contrast * 1.06).min(2.0);
                 grade.saturation = (grade.saturation * 1.14).min(2.0);
-                grade.shadow_tint = Hex([0x2c, 0x40, 0x78]);
-                grade.highlight_tint = Hex([0xff, 0xe0, 0xae]);
-                grade.split_strength = grade.split_strength.max(0.55);
                 grade.vignette = grade.vignette.max(0.36);
                 true
             }
@@ -857,6 +854,10 @@ pub struct Grade {
     pub saturation: f32,
     /// Knee of the hue-preserving highlight shoulder; 0 bypasses it (values clip at 1).
     pub highlight_shoulder: f32,
+    /// Split toning: shadows towards `shadow_tint`, highlights towards `highlight_tint`, by
+    /// `split_strength`. Disabled (D121, Jiri 2026-11-08: "drop toning"): every shipped
+    /// atmosphere sets 0, for crisper, neutral darks; kept so it need not be rebuilt; do not
+    /// use without a reason.
     pub shadow_tint: Hex,
     pub highlight_tint: Hex,
     pub split_strength: f32,

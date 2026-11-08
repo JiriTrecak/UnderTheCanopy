@@ -121,6 +121,8 @@ pub struct Grade {
     pub saturation: f64,
     /// Knee of the highlight shoulder; 0 clips.
     pub highlight_shoulder: f64,
+    /// Split toning. Disabled (D121): every shipped atmosphere sets `split_strength` 0; kept
+    /// so it need not be rebuilt; do not use without a reason.
     pub shadow_tint: String,
     pub highlight_tint: String,
     pub split_strength: f64,

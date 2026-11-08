@@ -1408,6 +1408,21 @@ impl Presenter {
                     z as f32,
                 )
             };
+            // A building on sculpted ground stands at the highest point under its footprint;
+            // its foundation (D44) fills down to the rest (D122).
+            if d.kind == Kind::Building
+                && e.public.surface.is_none()
+                && self.surface.shaped()
+                && let Some(f) = &d.footprint
+            {
+                let (x, z) = cells(e.public.position);
+                let quarter = ((f64::from(e.public.rotation) / 1000.0 / 90.0).round() as i64)
+                    .rem_euclid(2)
+                    == 1;
+                let (w, h) = (f64::from(f.width) / 2.0, f64::from(f.depth) / 2.0);
+                let half = if quarter { [h, w] } else { [w, h] };
+                position.y += (self.surface.highest(x, z, half) - self.surface.lift(x, z)) as f32;
+            }
             let mut rotation_y = yaw(e.public.rotation);
             let entity_key = key(Part::Entity, 0, id.0);
             let mut actor = Actor::new(

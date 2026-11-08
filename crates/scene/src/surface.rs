@@ -63,6 +63,32 @@ impl GroundSurface {
             + (at(x0, z1) * (1.0 - tx) + at(x1, z1) * tx) * tz
     }
 
+    /// The highest the surface lies over the simulation's ground within the rectangle
+    /// centred on (`x`, `z`) with half extents `half` (x, z): where a building on sculpted
+    /// ground stands, its foundation filling down to the rest (D122). The surface is
+    /// bilinear between vertices, so its highest point is a vertex inside or a corner.
+    pub fn highest(&self, x: f64, z: f64, half: [f64; 2]) -> f64 {
+        if self.offsets.is_none() {
+            return 0.0;
+        }
+        let (x0, x1) = (x - half[0], x + half[0]);
+        let (z0, z1) = (z - half[1], z + half[1]);
+        let mut best = [(x0, z0), (x1, z0), (x0, z1), (x1, z1)]
+            .into_iter()
+            .map(|(x, z)| self.lift(x, z))
+            .fold(f64::MIN, f64::max);
+        let mut vz = z0.ceil();
+        while vz <= z1 {
+            let mut vx = x0.ceil();
+            while vx <= x1 {
+                best = best.max(self.lift(vx, vz));
+                vx += 1.0;
+            }
+            vz += 1.0;
+        }
+        best
+    }
+
     /// `ground` (one height per vertex) raised onto the surface.
     pub fn raise(&self, ground: &mut [f32]) {
         if let Some(offsets) = &self.offsets
