@@ -2,7 +2,7 @@
 // calls `surface_light`; the material model picks how ambient light is gathered:
 //
 // - LIGHT_STANDARD (units, buildings, props, foliage): Lambert + GGX sun, flat ambient
-//   and sky/ground hemisphere over π, environment irradiance and reflections.
+//   and sky hemisphere over π, environment irradiance and reflections.
 // - LIGHT_GROUND (terrain): the old game's ground lighting: energy-conserving GGX sun,
 //   ambient tinted by the ground probe, environment reflections.
 //
@@ -48,8 +48,10 @@ fn ground_probe(n: vec3f) -> vec3f {
     return mix(frame.probe_side.rgb, frame.probe_down.rgb, -n.y);
 }
 
+// The sky's fill: full on faces looking up, none on faces looking down (the ground's
+// bounce added almost nothing and was removed, D121).
 fn hemisphere(n: vec3f) -> vec3f {
-    return mix(frame.ground.rgb, frame.sky.rgb, 0.5 * n.y + 0.5);
+    return frame.sky.rgb * (0.5 * n.y + 0.5);
 }
 
 // Split-sum environment BRDF, analytic fit (Karis).
@@ -129,8 +131,9 @@ fn point_light(s: Surface, diffuse: vec3f, i: u32) -> vec3f {
     if (d >= range) {
         return vec3f(0.0);
     }
-    // Scenery lights (color.w 1) fade linearly to their range, broad pools (D118);
-    // spells' and effects' (0) take the windowed inverse square.
+    // Scenery lights with `falloff: linear` (color.w 1) fade linearly to their range in
+    // light, broad pools (D118); spells' and effects' (0) take the windowed inverse
+    // square. Scenery's default is Warcraft's (`warcraft_light`, D121).
     var falloff: f32;
     if (light.color.w > 0.5) {
         falloff = 1.0 - d / range;
@@ -162,7 +165,8 @@ fn warcraft_light(s: Surface, i: u32) -> vec3f {
 // a strong orange light runs to yellow-white at its heart instead of deeper red.
 fn point_light_sum(s: Surface, diffuse: vec3f) -> vec3f {
     var sum = vec3f(0.0);
-    if (frame.counts.x == 0u) {
+    // (A capture measuring without point lights: audit.rs.)
+    if (frame.counts.x == 0u || (frame.counts.y & 8u) != 0u) {
         return sum;
     }
     var warcraft = vec3f(0.0);
@@ -186,10 +190,16 @@ fn point_light_sum(s: Surface, diffuse: vec3f) -> vec3f {
     return sum + min(warcraft, vec3f(1.0)) * diffuse;
 }
 
-// Outgoing linear radiance of a surface lit by the frame's environment.
-fn surface_light(s: Surface, view: vec3f, frag: vec2f) -> vec3f {
+// A key light's terms on a surface (Lambert's cosine, wrapped for foliage; GGX
+// specular per unit of irradiance; the Fresnel term).
+struct Key {
+    nl: f32,
+    specular: vec3f,
+    fresnel: vec3f,
+}
+
+fn key_terms(s: Surface, view: vec3f, l: vec3f) -> Key {
     let n = s.normal;
-    let l = frame.sun_direction.xyz;
     let h = normalize(l + view);
     let nl = mix(clamp(dot(n, l), 0.0, 1.0), 1.0, s.backside);
     let nv = abs(dot(n, view)) + 1e-5;
@@ -204,6 +214,19 @@ fn surface_light(s: Surface, view: vec3f, frag: vec2f) -> vec3f {
     let f0 = mix(vec3f(0.04), s.albedo, s.metalness);
     let fresnel = f0 + (1.0 - f0) * pow(1.0 - hv, 5.0);
     let specular = distribution * visibility * fresnel * nl / (4.0 * nv * nl + 1e-5) * s.specular;
+    return Key(nl, specular, fresnel);
+}
+
+// Outgoing linear radiance of a surface lit by the frame's environment.
+fn surface_light(s: Surface, view: vec3f, frag: vec2f) -> vec3f {
+    let n = s.normal;
+    let key = key_terms(s, view, frame.sun_direction.xyz);
+    let nl = key.nl;
+    let specular = key.specular;
+    let fresnel = key.fresnel;
+    let nv = abs(dot(n, view)) + 1e-5;
+    let r = max(s.roughness, 0.001);
+    let f0 = mix(vec3f(0.04), s.albedo, s.metalness);
     let diffuse = s.albedo * (1.0 - s.metalness);
     // Surfaces facing away from the sun receive no direct light: skip the shadow taps.
     var shadowed = 0.0;
@@ -211,7 +234,10 @@ fn surface_light(s: Surface, view: vec3f, frag: vec2f) -> vec3f {
         shadowed = sun_visibility(s.position, n, frag);
     }
     let sun = frame.sun.rgb * shadowed;
-    let reflection = environment_irradiance(reflect(-view, n)) * environment_brdf(f0, r, nv) * s.specular;
+    // (Captures may measure without the reflections or the irradiance: audit.rs.)
+    let reflection = environment_irradiance(reflect(-view, n)) * environment_brdf(f0, r, nv) * s.specular
+        * select(1.0, 0.0, (frame.counts.y & 1u) != 0u);
+    let irradiance = select(1.0, 0.0, (frame.counts.y & 2u) != 0u);
 
     var direct: vec3f;
     var indirect: vec3f;
@@ -226,7 +252,7 @@ fn surface_light(s: Surface, view: vec3f, frag: vec2f) -> vec3f {
         direct = sun * (diffuse * nl / PI + specular);
         let fe = environment_brdf(f0, r, nv);
         indirect = ((frame.ambient.rgb + hemisphere(n)) * diffuse / PI
-            + diffuse * environment_irradiance(n) * (1.0 - fe)) * s.occlusion
+            + diffuse * environment_irradiance(n) * irradiance * (1.0 - fe)) * s.occlusion
             + reflection * s.occlusion;
     }
     // The crowns take the sun; the cool sky still reaches the shade beneath them, and
@@ -234,6 +260,26 @@ fn surface_light(s: Surface, view: vec3f, frag: vec2f) -> vec3f {
     let shade = canopy_shade(s.position);
     return direct * (1.0 - shade) + indirect * (1.0 - shade * frame.canopy_offset.z)
         + point_light_sum(s, diffuse);
+}
+
+// A live model under the atmosphere's unit light (D121, `light.units`): its own key and
+// flat fill instead of the sun, ambient, sky and environment, as Warcraft III lights
+// units with a rig of their own; the scenery's, spells' and effects' lights reach it as
+// they reach everything. A key that is the sun keeps the sun's shadows and the canopy's
+// shade.
+fn unit_light(s: Surface, view: vec3f, frag: vec2f) -> vec3f {
+    let key = key_terms(s, view, frame.unit_key_direction.xyz);
+    let diffuse = s.albedo * (1.0 - s.metalness);
+    var lit = 1.0;
+    if (frame.unit_key_direction.w > 0.5) {
+        if (key.nl > 0.0) {
+            lit = sun_visibility(s.position, s.normal, frag);
+        }
+        lit *= canopy_light(s.position);
+    }
+    let direct = frame.unit_key.rgb * lit * (diffuse * key.nl / PI + key.specular);
+    let fill = frame.unit_fill.rgb * diffuse / PI * s.occlusion;
+    return direct + fill + point_light_sum(s, diffuse);
 }
 
 // Distance haze towards the surroundings colour (beyond the map only).

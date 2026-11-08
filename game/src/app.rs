@@ -193,7 +193,7 @@ impl App {
         let vsync = self.options.vsync && settings.graphics.vsync;
         let display = Display::new(window.clone(), vsync)?;
         let look = canopy_scene::Look::load(&self.paths.data, canopy_content::map::BIOMES[0])?;
-        let environment = canopy_render::Environment::new(&look.lighting, &look.biome, 12.0, None);
+        let environment = canopy_render::Environment::new(&look.lighting, &look.biome, 12.0);
         let mut renderer =
             Renderer::new(&display.gpu, display.format(), display.size(), environment);
         // `Auto` (the default) takes the adapter's preset (D42).

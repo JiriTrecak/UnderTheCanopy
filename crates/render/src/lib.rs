@@ -2,6 +2,7 @@
 //! simulation: callers describe the world with plain data and drive a camera.
 
 pub mod actors;
+pub mod audit;
 pub mod bench;
 pub mod blockout;
 pub mod camera;

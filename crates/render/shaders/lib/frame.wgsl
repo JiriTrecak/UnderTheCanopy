@@ -12,8 +12,8 @@ struct Frame {
     // rgb: linear sun irradiance (after canopy clouds)
     sun: vec4f,
     ambient: vec4f,
+    // rgb: the sky's fill from above (the hemisphere, none from below)
     sky: vec4f,
-    ground: vec4f,
     probe_up: vec4f,
     probe_side: vec4f,
     probe_down: vec4f,
@@ -31,14 +31,18 @@ struct Frame {
     // shadow ceiling (metres over their base)
     haze: vec4f,
     haze_range: vec4f,
-    // x: point light count
+    // x: point light count; y: terms a capture measures without (audit.rs, 0 in play)
     counts: vec4u,
     // x: 1 / fog size, y: fog on (0/1), z: fog size
     fog: vec4f,
     // x: scenery cutaway on (0/1)
     cutaway: vec4f,
-    // rgb: the night's rim on live models; w: their fill (share of the albedo)
-    units: vec4f,
+    // The light on live models alone (D121, `light.units`): rgb the key, w 1 when set;
+    // xyz towards the key, w 1 when it is the sun (shadowed, under the canopy); rgb the
+    // fill.
+    unit_key: vec4f,
+    unit_key_direction: vec4f,
+    unit_fill: vec4f,
     // The world fog (world_fog.rs). x: style (0 none, 1 linear, 2 exponential,
     // 3 exponential squared), y: start, z: end (linear) or density, w: most
     distance_fog: vec4f,
@@ -159,7 +163,7 @@ fn apply_fog(world: vec3f, color: vec3f) -> vec3f {
 // How much of a surface's light the map's frame shade leaves at a world position: the
 // painted darkening that keeps a map's non-playable frame below its playable ground.
 fn frame_shade(world: vec3f) -> f32 {
-    if (frame.cutaway.y < 0.5) {
+    if (frame.cutaway.y < 0.5 || (frame.counts.y & 4u) != 0u) {
         return 1.0;
     }
     let uv = (world.xz - frame.cutaway.z + 0.5) * frame.cutaway.w;

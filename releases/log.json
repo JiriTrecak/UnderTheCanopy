@@ -8,7 +8,10 @@
       "Big battles run steadier: the simulation and falling bodies get priority, and settled bodies cost nothing",
       "Matches load only the effects they can use, so start-up stays light as content grows",
       "Editor: nearly idle while its window is in the background",
-      "Editor: maps up to 2048 cells across"
+      "Editor: maps up to 2048 cells across",
+      "Lanterns, tanks and glowing pools cast tighter, richer pools of light.",
+      "Sky light falls from above, and shade and night scenes keep deeper darks.",
+      "Cleaner, crisper lighting: highlights no longer bloom and shadows stay true."
     ],
     "fixed": [],
     "knownIssues": []

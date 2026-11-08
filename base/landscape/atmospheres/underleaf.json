@@ -10,16 +10,10 @@
     "ambientTint": "#7f9bc4",
     "ambientStrength": 0.55,
     "skyTint": "#9fbbe0",
-    "bounceTint": "#a08c66",
     "fillStrength": 0.75,
     "shadowSoftness": 4.5,
     "frost": 0,
-    "shadowCeiling": 30,
-    "nightUnits": {
-      "rimTint": "#a9bcff",
-      "rim": 0,
-      "fill": 0
-    }
+    "shadowCeiling": 30
   },
   "canopy": {
     "height": 150,
@@ -30,7 +24,6 @@
     "skyShade": 0.35,
     "sway": 1.2,
     "speed": 0.3,
-    "cloudShadow": 0.04,
     "seed": 517
   },
   "grade": {
@@ -41,16 +34,7 @@
     "shadowTint": "#2e4a78",
     "highlightTint": "#fff0cc",
     "splitStrength": 0.5,
-    "shadowLift": 0.015,
-    "vignette": 0.3,
-    "daytimeLut": "asset.texture.woodland-daytime-grades/data.json#day",
-    "daytimeLutStrength": 0
-  },
-  "bloom": {
-    "strength": 0.2,
-    "threshold": 1.0,
-    "knee": 0.3,
-    "radius": 3
+    "vignette": 0.3
   },
   "contact": {
     "strength": 0.85,

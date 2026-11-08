@@ -6,7 +6,7 @@ use anyhow::{Context, Result, anyhow};
 use canopy_assets::Pack;
 use canopy_content::{Content, map};
 use canopy_net::Session;
-use canopy_render::{Environment, environment::DaytimeLut};
+use canopy_render::Environment;
 use canopy_scene::{Look, MapScene, effects::frame::EffectEvaluator, live::Presenter};
 use std::sync::Arc;
 
@@ -341,22 +341,8 @@ fn assemble(
         weather: look.weather(map),
     });
     let hour = hour.unwrap_or(scene.hour);
-    let grade = &look.biome.grade;
-    let lut_texture = match (&grade.daytime_lut, grade.daytime_lut_strength > 0.0) {
-        (Some(entry), true) => Some(pack.texture(entry).with_context(|| entry.clone())?),
-        _ => None,
-    };
-    let lut_texels = lut_texture.as_ref().map(|t| t.decode_level(0));
-    let lut = match (&lut_texture, &lut_texels) {
-        (Some(t), Some(rgba)) => Some(DaytimeLut {
-            size: t.meta.width,
-            rgba,
-            strength: grade.daytime_lut_strength,
-        }),
-        _ => None,
-    };
-    let environment = Environment::new(&look.lighting, &look.biome, hour, lut.as_ref())
-        .with_weather(look.weather(map));
+    let environment =
+        Environment::new(&look.lighting, &look.biome, hour).with_weather(look.weather(map));
     let _span = tracing::info_span!("match_obstacles").entered();
     let obstacles = canopy_scene::obstruction::Obstacles::new(
         &pack,

@@ -447,7 +447,12 @@ mod tests {
         let p = Vec3::from_array(light.light.position);
         assert!((p - Vec3::new(12.0, 2.0, 20.0)).length() < 1e-5, "{p}");
         assert!((light.light.range - 10.0).abs() < 1e-4);
-        assert_eq!(light.light.color, [2.0; 3]);
+        // Warcraft's falloff by default (D121): the colour × intensity^2.2.
+        assert_eq!(light.light.pad, canopy_render::frame::WARCRAFT_FALLOFF);
+        assert_eq!(
+            light.light.color,
+            canopy_render::frame::warcraft_color([1.0; 3], 2.0)
+        );
         assert_eq!((light.flicker, light.rate, light.seed), (0.5, 4.0, 9));
         let mut object = AuthoredObject::new("o", "scenery.torch", 0.0, 0.0);
         object.light = Some(LightChange {
@@ -479,7 +484,10 @@ mod tests {
         )
         .unwrap();
         assert!((changed.light.range - 6.0).abs() < 1e-4);
-        assert_eq!(changed.light.color, [2.0; 3]);
+        assert_eq!(
+            changed.light.color,
+            canopy_render::frame::warcraft_color([1.0; 3], 2.0)
+        );
         object.light = Some(LightChange {
             intensity: Some(0.0),
             ..Default::default()

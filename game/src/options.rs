@@ -27,6 +27,8 @@
 //!           [--shadow-map <256–4096>]
 //!           [--biome <id>] (preview the map in another biome's look)
 //!           [--atmosphere <id>] (preview the map in another atmosphere, D118)
+//!           [--without <term,…>] (shot: lighting and post terms switched off, to measure
+//!           what each adds; `canopy_render::audit::TERMS`, D121)
 //!           [--fov <degrees>] (the camera's vertical field of view at 16:9, framed like
 //!           the game's: the eye nearer for a wider lens; the game's is 34.3)
 //! ```
@@ -235,6 +237,8 @@ pub struct Options {
     pub biome: Option<String>,
     /// Another atmosphere for the map (previews, D118).
     pub atmosphere: Option<String>,
+    /// Lighting and post terms a shot switches off (`--without`, D121).
+    pub without: Vec<canopy_render::audit::Term>,
     /// Standalone effects a shot plays at the camera's focus, in a row.
     pub effects: Vec<EffectSpec>,
     /// Watch as this player (0-based slot): their fog of war. Observers see everything.
@@ -325,6 +329,7 @@ impl Options {
             sequence: None,
             biome: None,
             atmosphere: None,
+            without: Vec::new(),
             effects: Vec::new(),
             damage: Vec::new(),
             kill: None,
@@ -464,6 +469,10 @@ impl Options {
                 "--biome" => options.biome = Some(value("--biome")?),
                 "--atmosphere" => options.atmosphere = Some(value("--atmosphere")?),
                 "--weather" => options.weather = Some(value("--weather")?),
+                "--without" => {
+                    options.without = canopy_render::audit::parse(&value("--without")?)
+                        .map_err(|e| anyhow::anyhow!("--without: {e}"))?;
+                }
                 "--effect" => options
                     .effects
                     .push(EffectSpec::parse(&value("--effect")?)?),
@@ -524,7 +533,7 @@ impl Options {
                     size = [w.parse().context("--size")?, h.parse().context("--size")?];
                 }
                 other => bail!(
-                    "unknown option {other} (expected --data, --no-vsync, --map, --autoplay, --spectate, --players, --races, --tick, --crowd, --gallery, --only, --colors, --camera, --hour, --render-scale, --no-contact, --no-bloom, --haze, --preset, --lod-pixels, --shadow-map, --biome, --atmosphere, --weather, --fov; shot: --out, --size, --time, --frames, --no-shadows, --pitch, --movers, --sequence, --effect, --flight, --viewer, --select, --health, --damage, --kill, --play, --observe, --input, --scene, --sheet, --compare, --set)"
+                    "unknown option {other} (expected --data, --no-vsync, --map, --autoplay, --spectate, --players, --races, --tick, --crowd, --gallery, --only, --colors, --camera, --hour, --render-scale, --no-contact, --no-bloom, --haze, --preset, --lod-pixels, --shadow-map, --biome, --atmosphere, --weather, --fov; shot: --without, --out, --size, --time, --frames, --no-shadows, --pitch, --movers, --sequence, --effect, --flight, --viewer, --select, --health, --damage, --kill, --play, --observe, --input, --scene, --sheet, --compare, --set)"
                 ),
             }
             first = false;

@@ -84,16 +84,19 @@ pub fn linear_to_srgb(c: f32) -> f32 {
 
 // --- config/lighting.json ------------------------------------------------------------
 
-/// Settings shared by every biome.
+/// Settings shared by every atmosphere (`config/lighting.json`, kept minimal by D121).
+/// Nothing here lights a place by itself: the palettes are what an atmosphere's tints
+/// and strengths scale over the hours, the ground probe is how terrain takes the
+/// atmosphere's ambient, and the environment is the shape of its sky light (scaled by
+/// its ambient and `environmentStrength`).
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct LightingConfig {
     /// Day and night palettes per daylight profile.
     pub daylight: BTreeMap<String, Daylight>,
     pub phases: Phases,
-    /// Hemisphere ground colour = biome `bounceTint` × this.
-    pub bounce_strength: f32,
-    /// Ambient irradiance terrain receives by normal direction (up, horizon, down).
+    /// The share of the atmosphere's ambient terrain takes by its normal (up, horizon,
+    /// down): flat ground about 0.74, cliffs 0.56 (the old reflection cube's last mip).
     pub ground_probe: GroundProbe,
     pub environment: EnvironmentProbe,
     pub shadow: ShadowConfig,
@@ -149,8 +152,10 @@ pub struct GroundProbe {
     pub down: [f32; 3],
 }
 
-/// Environment irradiance as order-2 spherical harmonics of radiance (y up), and the
-/// strength it is applied with.
+/// Environment irradiance as order-2 spherical harmonics of radiance (y up: the sky
+/// above is brightest, D121), and the strength it is applied with. It is the sky light's
+/// shape: an atmosphere's ambient (tint, strength) and the hour scale it, and its
+/// `environmentStrength` on top.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct EnvironmentProbe {
@@ -743,7 +748,6 @@ pub struct BiomeLight {
     pub ambient_tint: Hex,
     pub ambient_strength: f32,
     pub sky_tint: Hex,
-    pub bounce_tint: Hex,
     pub fill_strength: f32,
     /// Shadow filter radius in shadow-map texels.
     pub shadow_softness: f32,
@@ -756,15 +760,15 @@ pub struct BiomeLight {
     /// ground in the map's own light; its stalk or bole below keeps its long shadow.
     #[serde(default = "shadow_ceiling")]
     pub shadow_ceiling: f32,
-    /// How the army stays readable as the light falls (Warcraft III keeps its units
-    /// readable by night): a moonlit rim and a fill on live models only, full by night,
-    /// half at dusk and dawn, none by day. None when absent.
+    /// A light of their own on live models (units and buildings), as Warcraft III's
+    /// unit light rig: they take its key and fill instead of the sun, ambient, sky and
+    /// environment, so an army stays readable in a dark place (D121). Absent: they are
+    /// lit as everything else.
     #[serde(default)]
-    pub night_units: Option<NightUnits>,
+    pub units: Option<UnitLight>,
     /// How much of the environment's light reaches surfaces: its sky irradiance and
-    /// reflections (`config/lighting.json`, the same everywhere), which the ambient
-    /// strength does not scale. 1 when absent (as configured); a dark place lit by its own
-    /// fires takes little of it.
+    /// reflections (`config/lighting.json`), which follow the ambient's tint and strength
+    /// and the hour (D121). 1 when absent.
     #[serde(default = "full_environment")]
     pub environment_strength: f32,
 }
@@ -777,18 +781,44 @@ fn full_environment() -> f32 {
     1.0
 }
 
-/// Light on units and buildings alone as the night falls ([`BiomeLight::night_units`]).
+/// The light on live models alone ([`BiomeLight::units`], D121): a key and a fill
+/// described like the atmosphere's sun and ambient (tints over the daylight palette's
+/// sun and ambient, and strengths), so they change over the hours as the main light
+/// does. It replaces the main light on units and buildings only: the terrain, scenery
+/// and water keep the atmosphere's; scenery, spell and effect lights reach units as
+/// before. (It folds in D83's night rim and fill, which no atmosphere used any more.)
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct NightUnits {
-    /// The moonlight's colour along a model's silhouette, where its surface turns away
-    /// from the camera, and how strong it is (linear radiance at full night).
-    pub rim_tint: Hex,
-    pub rim: f32,
-    /// A lift of the model's own colour that no shadow takes away, in the rim's hue
-    /// (its share of the albedo at full night): the darkest parts never sink into the
-    /// ground, and team colour keeps its hue.
-    pub fill: f32,
+pub struct UnitLight {
+    /// The key's colour over the palette's sun, and its strength (as `sunStrength`).
+    pub key_tint: Hex,
+    pub key_strength: f32,
+    /// Where the key comes from, as `sunDirection` and `sunHeight`; the sun's own when
+    /// both are absent, and then the key takes the sun's shadows and canopy shade too.
+    #[serde(default)]
+    pub key_direction: Option<f32>,
+    #[serde(default)]
+    pub key_height: Option<f32>,
+    /// The fill's colour over the palette's ambient, and its strength (as
+    /// `ambientStrength`): flat, from every side, no shadow takes it away.
+    pub fill_tint: Hex,
+    pub fill_strength: f32,
+    /// Whether the key and fill follow the hour (true when absent); false holds them at
+    /// noon's colour, strength and direction whatever the hour.
+    #[serde(default)]
+    pub follows_daylight: Option<bool>,
+}
+
+/// The unit light resolved for an hour ([`UnitLight`]).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct UnitLighting {
+    /// Linear irradiance of the key, and the unit vector towards it.
+    pub key: Vec3,
+    pub direction: Vec3,
+    /// The key is the sun: it takes the sun's shadow map and the canopy's shade.
+    pub follows_sun: bool,
+    /// Linear irradiance of the fill.
+    pub fill: Vec3,
 }
 
 fn full_shade() -> f32 {
@@ -810,6 +840,10 @@ pub struct Canopy {
     pub sky_shade: f32,
     pub sway: f32,
     pub speed: f32,
+    /// Moving cloud shadow: the sun dimmed by up to this share over time (0 when
+    /// absent). Disabled (D121): contributes almost nothing in our looks; kept so it need not be rebuilt; do not use without a reason.
+    /// (Measured at 0.04 on Underleaf: under 0.8 levels on average and no pixel past 4.)
+    #[serde(default)]
     pub cloud_shadow: f32,
     pub seed: u32,
 }
@@ -826,14 +860,12 @@ pub struct Grade {
     pub shadow_tint: Hex,
     pub highlight_tint: Hex,
     pub split_strength: f32,
-    pub shadow_lift: f32,
     pub vignette: f32,
-    /// The pack's daytime colour grade volume (`…/data.json#day`) and its weight; 0
-    /// leaves it out (every current biome).
-    pub daytime_lut: Option<String>,
-    pub daytime_lut_strength: f32,
 }
 
+/// Bloom of highlights over `threshold` (linear light). Disabled (D121): contributes almost nothing in our looks; kept so it need not be rebuilt; do not use without a reason.
+/// (Measured: under 0.2 levels on every view, spells by day and night included; our
+/// glows are painted into the effects' textures.) An atmosphere without `bloom` has none.
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Bloom {
@@ -841,6 +873,16 @@ pub struct Bloom {
     pub threshold: f32,
     pub knee: f32,
     pub radius: f32,
+}
+
+impl Bloom {
+    /// No bloom (the default, D121).
+    pub const OFF: Self = Self {
+        strength: 0.0,
+        threshold: 1.0,
+        knee: 0.1,
+        radius: 1.0,
+    };
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
@@ -1092,6 +1134,16 @@ impl BiomeConfig {
             0.0,
             4.0,
         )?;
+        if let Some(u) = &l.units {
+            range("light.units.keyStrength", u.key_strength, 0.0, 6.0)?;
+            range("light.units.fillStrength", u.fill_strength, 0.0, 6.0)?;
+            if let Some(d) = u.key_direction {
+                range("light.units.keyDirection", d, -180.0, 180.0)?;
+            }
+            if let Some(h) = u.key_height {
+                range("light.units.keyHeight", h, 15.0, 85.0)?;
+            }
+        }
         let c = &self.canopy;
         range("canopy.height", c.height, 12.0, 256.0)?;
         range("canopy.scale", c.scale, 16.0, 1024.0)?;
@@ -1108,9 +1160,7 @@ impl BiomeConfig {
         range("grade.saturation", g.saturation, 0.0, 2.0)?;
         range("grade.highlightShoulder", g.highlight_shoulder, 0.0, 0.99)?;
         range("grade.splitStrength", g.split_strength, 0.0, 1.0)?;
-        range("grade.shadowLift", g.shadow_lift, 0.0, 1.0)?;
         range("grade.vignette", g.vignette, 0.0, 1.0)?;
-        range("grade.daytimeLutStrength", g.daytime_lut_strength, 0.0, 1.0)?;
         if self.terrain.extra.len() > 8 {
             return Err("terrain.extra takes at most 8 layers".into());
         }
@@ -1241,9 +1291,9 @@ pub struct Lighting {
     pub daylight_ambient: Vec3,
     /// Flat ambient irradiance (`ambientLightColor`).
     pub ambient: Vec3,
-    /// Hemisphere irradiance from above and below.
+    /// Hemisphere irradiance from the sky (none from below: the ground's bounce added
+    /// almost nothing and was removed, D121).
     pub sky: Vec3,
-    pub ground: Vec3,
     /// Background colour behind the world (linear, may exceed 1).
     pub background: Vec3,
     /// Terrain's ambient probe (up, horizon, down).
@@ -1256,10 +1306,9 @@ pub struct Lighting {
     /// Metres over a giant's base above which it casts no shadow
     /// ([`BiomeLight::shadow_ceiling`]).
     pub shadow_ceiling: f32,
-    /// The night's rim on live models (linear radiance) and its fill (share of their
-    /// albedo, in the rim's hue), already weighted by the hour ([`NightUnits`]).
-    pub unit_rim: Vec3,
-    pub unit_fill: f32,
+    /// The light on live models alone, when the atmosphere gives them one
+    /// ([`UnitLight`]).
+    pub units: Option<UnitLighting>,
     pub canopy: Canopy,
     pub grade: Grade,
     /// The world fog (none unless the biome or the map sets one).
@@ -1367,23 +1416,52 @@ impl Lighting {
             daylight_ambient: ambient_rgb * ambient_m,
             ambient: ambient_rgb * l.ambient_tint.linear() * ambient_m * l.ambient_strength,
             sky: sky_rgb * l.sky_tint.linear() * hemisphere,
-            ground: l.bounce_tint.linear() * lighting.bounce_strength * hemisphere,
             background: sky_rgb * sky_m,
             ground_probe: [
                 probe(lighting.ground_probe.up),
                 probe(lighting.ground_probe.side),
                 probe(lighting.ground_probe.down),
             ],
-            environment: env
-                .irradiance
-                .map(|c| Vec3::from_array(c) * env.intensity * l.environment_strength),
+            // The environment's light is the sky light's shape (D121): it follows the
+            // atmosphere's ambient (its tint and strength) and the hour as the flat
+            // ambient does, times the atmosphere's `environmentStrength`.
+            environment: {
+                let day = set.day.ambient.linear() * set.day.ambient.multiplier;
+                let follow = ambient_rgb * ambient_m * l.ambient_tint.linear() * l.ambient_strength
+                    / day.max(Vec3::splat(1e-4));
+                env.irradiance
+                    .map(|c| Vec3::from_array(c) * env.intensity * l.environment_strength * follow)
+            },
             shadow_softness: l.shadow_softness,
             shadow_ceiling: l.shadow_ceiling,
             frost: l.frost,
-            unit_rim: l.night_units.map_or(Vec3::ZERO, |u| {
-                u.rim_tint.linear() * u.rim * tone_weights(hour).2
+            units: l.units.map(|u| {
+                // Held at noon's light when it does not follow the hour.
+                let held = u.follows_daylight == Some(false);
+                let (sun, sun_m, ambient, ambient_m, at) = if held {
+                    let day = &set.day;
+                    (
+                        day.sun.linear(),
+                        day.sun.multiplier,
+                        day.ambient.linear(),
+                        day.ambient.multiplier,
+                        12.0,
+                    )
+                } else {
+                    (sun_rgb, sun_m, ambient_rgb, ambient_m, hour)
+                };
+                let own = u.key_direction.is_some() || u.key_height.is_some();
+                UnitLighting {
+                    key: sun * u.key_tint.linear() * sun_m * u.key_strength,
+                    direction: sun_direction(
+                        at,
+                        u.key_direction.unwrap_or(l.sun_direction),
+                        u.key_height.unwrap_or(l.sun_height),
+                    ),
+                    follows_sun: !own && !held,
+                    fill: ambient * u.fill_tint.linear() * ambient_m * u.fill_strength,
+                }
             }),
-            unit_fill: l.night_units.map_or(0.0, |u| u.fill * tone_weights(hour).2),
             canopy: biome.canopy,
             grade: biome.grade.clone(),
             fog: {
@@ -1513,8 +1591,6 @@ pub fn grade_color(g: &Grade, c: Vec3) -> Vec3 {
     let mut tint = shadow.lerp(g.highlight_tint.display(), smoothstep(0.2, 0.85, l));
     tint /= luminance(tint).max(0.01);
     c *= Vec3::ONE.lerp(tint, g.split_strength);
-    let sw = (1.0 - smoothstep(0.04, 0.72, l)).powi(2) * smoothstep(0.01, 0.16, l);
-    c = c.lerp(c.max(shadow), g.shadow_lift * sw);
     let chroma = c.max_element() - c.min_element();
     let sat = if g.saturation > 1.0 {
         1.0 + (g.saturation - 1.0) * (1.0 - smoothstep(0.15, 0.65, chroma))
@@ -1530,68 +1606,14 @@ pub fn grade_color(g: &Grade, c: Vec3) -> Vec3 {
     c
 }
 
-/// A daytime lookup volume from the pack and the weight it is mixed in with.
-pub struct DaytimeLut<'a> {
-    pub size: u32,
-    /// RGBA8, red fastest.
-    pub rgba: &'a [u8],
-    pub strength: f32,
-}
-
-impl DaytimeLut<'_> {
-    /// Trilinear lookup of a display colour (no half-texel remap, as the old composite).
-    fn sample(&self, c: Vec3) -> Vec3 {
-        let n = self.size as usize;
-        let max = (n - 1) as f32;
-        let p = (c.clamp(Vec3::ZERO, Vec3::ONE) * max).to_array();
-        let i0 = p.map(|v| (v.floor() as usize).min(n - 1));
-        let i1 = i0.map(|v| (v + 1).min(n - 1));
-        let f = [
-            p[0] - i0[0] as f32,
-            p[1] - i0[1] as f32,
-            p[2] - i0[2] as f32,
-        ];
-        let at = |x: usize, y: usize, z: usize| {
-            let o = ((z * n + y) * n + x) * 4;
-            Vec3::new(
-                f32::from(self.rgba[o]),
-                f32::from(self.rgba[o + 1]),
-                f32::from(self.rgba[o + 2]),
-            ) / 255.0
-        };
-        let mut out = Vec3::ZERO;
-        for corner in 0..8 {
-            let (bx, by, bz) = (corner & 1, (corner >> 1) & 1, (corner >> 2) & 1);
-            let w = [f[0], f[1], f[2]]
-                .iter()
-                .zip([bx, by, bz])
-                .map(|(&t, b)| if b == 1 { t } else { 1.0 - t })
-                .product::<f32>();
-            let pick = |b: usize, a: [usize; 3], c: [usize; 3], axis: usize| {
-                if b == 1 { c[axis] } else { a[axis] }
-            };
-            out += at(
-                pick(bx, i0, i1, 0),
-                pick(by, i0, i1, 1),
-                pick(bz, i0, i1, 2),
-            ) * w;
-        }
-        out
-    }
-}
-
-/// Bakes the display-space grade into a [`GRADE_SIZE`]³ RGBA8 volume (red fastest):
-/// the optional daytime lookup, then the biome finish.
-pub fn bake_grade(grade: &Grade, daytime: Option<&DaytimeLut<'_>>) -> Vec<u8> {
+/// Bakes the display-space grade into a [`GRADE_SIZE`]³ RGBA8 volume (red fastest).
+pub fn bake_grade(grade: &Grade) -> Vec<u8> {
     let n = GRADE_SIZE;
     let mut out = Vec::with_capacity((n * n * n * 4) as usize);
     for b in 0..n {
         for g in 0..n {
             for r in 0..n {
-                let mut c = Vec3::new(r as f32, g as f32, b as f32) / (n - 1) as f32;
-                if let Some(lut) = daytime.filter(|l| l.strength > 0.0) {
-                    c = c.lerp(lut.sample(c), lut.strength);
-                }
+                let c = Vec3::new(r as f32, g as f32, b as f32) / (n - 1) as f32;
                 let c = grade_color(grade, c).clamp(Vec3::ZERO, Vec3::ONE);
                 out.extend(c.to_array().map(|v| (v * 255.0).round() as u8));
                 out.push(255);
@@ -1640,7 +1662,6 @@ mod tests {
                 dusk_start: 17.8,
                 dusk_end: 18.2,
             },
-            bounce_strength: 0.15,
             ground_probe: GroundProbe {
                 up: [1.0; 3],
                 side: [0.5; 3],
@@ -1686,12 +1707,11 @@ mod tests {
                 ambient_tint: Hex([255; 3]),
                 ambient_strength: 0.3,
                 sky_tint: Hex([0xe0, 0xee, 0xff]),
-                bounce_tint: Hex([255; 3]),
                 fill_strength: 0.8,
                 shadow_softness: 3.0,
                 frost: 0.0,
                 shadow_ceiling: 75.0,
-                night_units: None,
+                units: None,
                 environment_strength: 1.0,
             },
             canopy: Canopy {
@@ -1714,10 +1734,7 @@ mod tests {
                 shadow_tint: white(),
                 highlight_tint: white(),
                 split_strength: 0.0,
-                shadow_lift: 0.0,
                 vignette: 0.0,
-                daytime_lut: None,
-                daytime_lut_strength: 0.0,
             },
             bloom: Bloom {
                 strength: 0.0,
@@ -1789,8 +1806,8 @@ mod tests {
         assert!(close(lit.sun, Vec3::splat(3.2), 1e-5));
         assert!(close(lit.ambient, Vec3::new(0.8218, 0.8448, 0.8218), 1e-3));
         assert!(close(lit.sky, Vec3::new(0.6534, 0.8360, 1.1368), 1e-3));
-        assert!(close(lit.ground, Vec3::splat(0.18), 1e-5));
-        assert!(close(lit.environment[0], Vec3::new(0.5, 0.0, 0.0), 1e-6));
+        // The environment at its intensity, following the white ambient's strength.
+        assert!(close(lit.environment[0], Vec3::new(0.15, 0.0, 0.0), 1e-6));
     }
 
     #[test]
@@ -1807,6 +1824,46 @@ mod tests {
         let noon = sun_direction(12.0, 0.0, 60.0);
         assert!((noon.y - 60f32.to_radians().sin()).abs() < 1e-5);
         assert!((sun_direction(6.0, 0.0, 60.0).y - 40f32.to_radians().sin()).abs() < 1e-5);
+    }
+
+    /// The unit light follows the hour as the sun does, keeps the sun's path unless
+    /// given its own, and holds noon's light when it does not follow the daylight.
+    #[test]
+    fn the_unit_light_follows_the_hour_like_the_main_light() {
+        let mut b = biome();
+        assert_eq!(Lighting::resolve(&lighting(), &b, 12.0).units, None);
+        let unit = UnitLight {
+            key_tint: Hex([255, 255, 255]),
+            key_strength: 1.0,
+            key_direction: None,
+            key_height: None,
+            fill_tint: Hex([255, 255, 255]),
+            fill_strength: 0.5,
+            follows_daylight: None,
+        };
+        b.light.units = Some(unit);
+        let at = |b: &BiomeConfig, hour: f32| Lighting::resolve(&lighting(), b, hour);
+        let (noon, night) = (at(&b, 12.0), at(&b, 23.0));
+        let (n, m) = (noon.units.unwrap(), night.units.unwrap());
+        assert!(n.follows_sun && n.direction == noon.sun_direction);
+        // Its key is the sun's at the strengths' ratio, at noon and by night alike.
+        let ratio = b.light.sun_strength;
+        assert!((n.key * ratio).distance(noon.sun) < 1e-4);
+        assert!((m.key * ratio).distance(night.sun) < 1e-4);
+        assert!(m.key.distance(n.key) > 1e-3);
+        b.light.units = Some(UnitLight {
+            follows_daylight: Some(false),
+            key_direction: Some(40.0),
+            ..unit
+        });
+        let held = at(&b, 23.0).units.unwrap();
+        let noon_own = at(&b, 12.0).units.unwrap();
+        assert!(!held.follows_sun);
+        assert_eq!(
+            (held.key, held.direction),
+            (noon_own.key, noon_own.direction)
+        );
+        assert!(held.key.distance(n.key) < 1e-4);
     }
 
     #[test]
@@ -1834,7 +1891,7 @@ mod tests {
     #[test]
     fn a_neutral_grade_is_the_identity() {
         let grade = biome().grade;
-        let volume = bake_grade(&grade, None);
+        let volume = bake_grade(&grade);
         assert_eq!(volume.len(), (GRADE_SIZE.pow(3) * 4) as usize);
         for (i, texel) in volume.chunks_exact(4).enumerate() {
             let i = i as u32;
@@ -1855,24 +1912,6 @@ mod tests {
         grade.split_strength = 1.0;
         let tinted = grade_color(&grade, Vec3::splat(0.1));
         assert!(tinted.z > tinted.x);
-        // A daytime volume at full strength replaces the input.
-        let size = 2;
-        let inverted: Vec<u8> = (0..8u32)
-            .flat_map(|i| {
-                [i & 1, (i >> 1) & 1, (i >> 2) & 1]
-                    .map(|b| if b == 1 { 0 } else { 255 })
-                    .into_iter()
-                    .chain([255])
-            })
-            .map(|v| v as u8)
-            .collect();
-        let lut = DaytimeLut {
-            size,
-            rgba: &inverted,
-            strength: 1.0,
-        };
-        let volume = bake_grade(&biome().grade, Some(&lut));
-        assert_eq!(&volume[..3], &[255, 255, 255]);
     }
 
     #[test]

@@ -52,7 +52,7 @@ Each role gets its own spawner (its own layer for us) so it has its own window a
 
 - **Textures are greyscale; colour lives in a curve over life.** Three keys: `(0,0,0,0)` → hot peak → cooled tail. Additive particles fade by going to black.
 - **Colours cool as they die.** Fire: white-yellow → orange → deep red → nothing; gold → orange-red; blue → violet. The tail keeps only the dominant channel.
-- **Brightness above 1 drives bloom.** Push value with Colour over life's **shift** (`[0, ds, dv]` in hue, saturation and value), not RGB multiplies, so the hue holds while the core burns white: +0.5–1.5 on long-lived motes, +2.5–7 on flashes, rings and sparks, up to +10 on thin streaks and rays. **Add saturation with brightness** (+0.1–0.6) or bloom washes to white.
+- **Brightness above 1 burns the core white.** (No atmosphere blooms by default since D121: the glow must be in the layers themselves, a soft glow sprite under the core.) Push value with Colour over life's **shift** (`[0, ds, dv]` in hue, saturation and value), not RGB multiplies, so the hue holds while the core burns white: +0.5–1.5 on long-lived motes, +2.5–7 on flashes, rings and sparks, up to +10 on thin streaks and rays. **Add saturation with brightness** (+0.1–0.6) or the core washes to white.
 - **Brightness × screen time stays about constant.** Big boosts on short, rare things (flashes, rings); long-lived and area layers stay dim (value boost ≤ 1, or below the texture's own brightness) so units standing in them stay readable.
 - **Random per-particle brightness:** Colour over life's `brightness` range 1–3 … 1–6; value jitter large.
 - **Retint by hue shift.** Author one ramp per kind (hot fire ramp, holy ramp, cool magic ramp) and rotate the hue for other elements.

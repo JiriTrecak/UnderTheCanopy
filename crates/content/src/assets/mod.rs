@@ -164,14 +164,16 @@ pub struct Light {
     pub z: f64,
     /// `#rrggbb`.
     pub color: String,
-    /// 0 to 64: the light at its centre (`linear`), or its strength over the distance
-    /// squared (`physical`).
+    /// 0 to 64: the light at its centre (`warcraft`: 1 lights a surface facing it as
+    /// brightly as its own colour; `linear`), or its strength over the distance squared
+    /// (`physical`).
     pub intensity: f64,
     /// Metres, above 0 and at most 48 (times the placement's scale): where it reaches
     /// nothing.
     pub range: f64,
-    /// How it fades with distance: `linear` (the default, Warcraft's broad, soft pools)
-    /// or `physical` (the spells' windowed inverse square).
+    /// How it fades with distance: `warcraft` (the default, Warcraft III's tight pools
+    /// in display values, D121), `linear` (broad, soft pools in light) or `physical`
+    /// (the spells' windowed inverse square).
     pub falloff: Option<LightFalloff>,
     /// A model socket (or node) the offset starts from.
     pub socket: Option<String>,

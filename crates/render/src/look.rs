@@ -87,7 +87,9 @@ pub struct AtmosphereConfig {
     pub light: BiomeLight,
     pub canopy: Canopy,
     pub grade: Grade,
-    pub bloom: Bloom,
+    /// Disabled (D121) unless given: see [`Bloom`].
+    #[serde(default)]
+    pub bloom: Option<Bloom>,
     pub contact: Contact,
     /// Volumetric haze and light shafts in canopy openings.
     pub shafts: Atmosphere,
@@ -119,7 +121,7 @@ pub fn compose(biome: BiomeFile, atmosphere: AtmosphereConfig) -> BiomeConfig {
         light: atmosphere.light,
         canopy: atmosphere.canopy,
         grade: atmosphere.grade,
-        bloom: atmosphere.bloom,
+        bloom: atmosphere.bloom.unwrap_or(Bloom::OFF),
         contact: atmosphere.contact,
         atmosphere: atmosphere.shafts,
         terrain: biome.terrain,

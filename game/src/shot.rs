@@ -213,8 +213,14 @@ pub fn run(options: &Options, paths: &Paths, out: &Path, size: [u32; 2]) -> Resu
     }
     let simulate_ms = started.elapsed().as_secs_f32() * 1000.0;
 
-    let mut renderer = Renderer::new(&gpu, CAPTURE_FORMAT, size, loaded.environment.clone());
+    let mut environment = loaded.environment.clone();
+    let without = options
+        .without
+        .iter()
+        .fold(0, |bits, term| bits | term.apply(&mut environment));
+    let mut renderer = Renderer::new(&gpu, CAPTURE_FORMAT, size, environment);
     renderer.shadows = options.shadows;
+    renderer.without = without;
     renderer.set_pass_timing(&gpu, true);
     renderer.set_quality(&gpu, options.quality);
     let started = std::time::Instant::now();

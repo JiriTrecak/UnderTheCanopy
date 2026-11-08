@@ -192,8 +192,7 @@ impl Stage {
         let pack = Arc::new(Pack::open(&pack_path).map_err(|e| e.to_string())?);
         let look = canopy_scene::Look::load(data, canopy_content::map::BIOMES[0])
             .map_err(|e| e.to_string())?;
-        let mut environment =
-            canopy_render::Environment::new(&look.lighting, &look.biome, 12.0, None);
+        let mut environment = canopy_render::Environment::new(&look.lighting, &look.biome, 12.0);
         environment.lighting.background = STAGE;
         let size = [256, 256];
         let renderer = Renderer::new(gpu, FORMAT, size, environment.clone());
@@ -340,7 +339,7 @@ impl Stage {
         match canopy_scene::Look::load(&self.data, biome) {
             Ok(look) => {
                 let environment =
-                    canopy_render::Environment::new(&look.lighting, &look.biome, hour, None)
+                    canopy_render::Environment::new(&look.lighting, &look.biome, hour)
                         .with_weather(weather);
                 self.renderer.set_environment(gpu, environment);
                 self.environment = key;
