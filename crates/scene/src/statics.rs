@@ -124,7 +124,7 @@ pub struct SceneryEffectSpot {
 pub type SocketFinder<'a> = dyn FnMut(&str, &str) -> Option<Vec3> + 'a;
 
 /// A stable seed of a placement's id and a part of it.
-fn seed_of(id: &str, part: u32) -> u32 {
+pub fn seed_of(id: &str, part: u32) -> u32 {
     let mut h: u32 = 0x811c_9dc5;
     for b in id.bytes().chain(part.to_le_bytes()) {
         h ^= u32::from(b);
@@ -135,8 +135,9 @@ fn seed_of(id: &str, part: u32) -> u32 {
 
 /// The light of a placement (D118) at `transform`: the cooked prototype's when nothing
 /// changes it (`prototype`, as before D118), otherwise from the definition's light with
-/// the object's change; `None` when it gives none or is out.
-fn scenery_light(
+/// the object's change; `None` when it gives none or is out. The editor lights its view
+/// of a map with it too.
+pub fn scenery_light(
     prototype: Option<&canopy_assets::PointLight>,
     entry: Option<&SceneryEntry>,
     object: Option<&AuthoredObject>,

@@ -18,8 +18,8 @@ use egui::{
 };
 
 /// The tools in their groups: shaping the blocks, sculpting their tops, their surface,
-/// things on the map.
-const GROUPS: [&[BlockTool]; 4] = [
+/// things on the map, its lights.
+const GROUPS: [&[BlockTool]; 5] = [
     &[BlockTool::Select, BlockTool::Place],
     &[
         BlockTool::Raise,
@@ -31,6 +31,7 @@ const GROUPS: [&[BlockTool]; 4] = [
     ],
     &[BlockTool::Shape],
     &[BlockTool::Cells, BlockTool::Face],
+    &[BlockTool::Lights],
 ];
 
 fn icon(tool: BlockTool) -> Icon {
@@ -46,6 +47,7 @@ fn icon(tool: BlockTool) -> Icon {
         BlockTool::Round => Icon::Round,
         BlockTool::Select => Icon::Select,
         BlockTool::Shape => Icon::Shape,
+        BlockTool::Lights => Icon::Light,
     }
 }
 
@@ -725,6 +727,27 @@ fn settings(
         }
         BlockTool::Cut => note(ui, "click near a block's corner; again removes the cut"),
         BlockTool::Shape => sculpt_settings(ui, session),
+        BlockTool::Lights => {
+            let state = &mut session.blocks.lights;
+            let what = match (state.sun, state.selection.as_slice()) {
+                (true, _) => "the sun".to_string(),
+                (false, []) => String::new(),
+                (false, [id]) => id.clone(),
+                (false, many) => format!("{} lights", many.len()),
+            };
+            if what.is_empty() {
+                note(
+                    ui,
+                    "click a light or the sun; drag a box round several; Shift adds",
+                );
+            } else {
+                ui.label(RichText::new(what).size(12.0).color(TEXT));
+            }
+            divider(ui);
+            if segment(ui, state.budget, "Budget") {
+                state.budget = !state.budget;
+            }
+        }
         BlockTool::Cells => {
             shape(ui, session, true);
             divider(ui);
@@ -978,6 +1001,15 @@ pub(super) fn view_bar(ctx: &egui::Context, session: &mut Session, view: Rect) {
                         }
                         if panels != before {
                             panels.set(ui.ctx());
+                        }
+                        let lights = &mut session.blocks.lights;
+                        if panel_button(
+                            ui,
+                            Icon::Light,
+                            lights.shown,
+                            "The lights layer with every tool: each placed light with its reach (Shift L)",
+                        ) {
+                            lights.shown = !lights.shown;
                         }
                         divider(ui);
                         // Symmetry: every edit and placement made in the mirror too (Y).

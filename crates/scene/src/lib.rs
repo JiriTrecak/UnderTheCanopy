@@ -360,6 +360,34 @@ impl MapScene {
     }
 }
 
+/// Where the sockets of scenery models stand in model space, looked up by socket name
+/// (else node) in `pack`, each model's list read once: the points lights and effects of
+/// scenery start from (D118). A socket the model lacks is `None` (warned once a lookup).
+pub fn socket_finder(
+    pack: &canopy_assets::Pack,
+) -> impl FnMut(&str, &str) -> Option<glam::Vec3> + '_ {
+    let mut socket_lists: BTreeMap<String, Vec<canopy_assets::Socket>> = BTreeMap::new();
+    move |model: &str, name: &str| -> Option<glam::Vec3> {
+        let list = socket_lists.entry(model.to_string()).or_insert_with(|| {
+            pack.model(model)
+                .map(|m| m.meta.sockets)
+                .unwrap_or_default()
+        });
+        let found = list
+            .iter()
+            .find(|s| s.name == name)
+            .or_else(|| list.iter().find(|s| s.node == name));
+        if found.is_none() {
+            tracing::warn!(
+                model,
+                socket = name,
+                "scenery socket not found: at the origin"
+            );
+        }
+        found.map(|s| glam::Vec3::new(s.rest[3], s.rest[7], s.rest[11]))
+    }
+}
+
 /// Builds the scene of `map` at the start of the match `world` begins: terrain and the
 /// static models.
 pub fn build(
@@ -400,27 +428,7 @@ pub fn build(
         .map(|p| (p.id.clone(), p))
         .collect();
     let colors = player_colors(&look.players, map);
-    // Socket positions of the scenery models lights and effects start from, by model.
-    let mut socket_lists: BTreeMap<String, Vec<canopy_assets::Socket>> = BTreeMap::new();
-    let mut sockets = |model: &str, name: &str| -> Option<glam::Vec3> {
-        let list = socket_lists.entry(model.to_string()).or_insert_with(|| {
-            pack.model(model)
-                .map(|m| m.meta.sockets)
-                .unwrap_or_default()
-        });
-        let found = list
-            .iter()
-            .find(|s| s.name == name)
-            .or_else(|| list.iter().find(|s| s.node == name));
-        if found.is_none() {
-            tracing::warn!(
-                model,
-                socket = name,
-                "scenery socket not found: at the origin"
-            );
-        }
-        found.map(|s| glam::Vec3::new(s.rest[3], s.rest[7], s.rest[11]))
-    };
+    let mut sockets = socket_finder(pack);
     let mut scene = statics::build(world, content, map, &scenery, &surface, &mut sockets);
     let mut dressing = None;
     if let Some(generated) = generated {

@@ -1615,6 +1615,62 @@ fn editor(rig: &mut Rig, paths: &Paths) -> Result<()> {
         editor.unsaved().is_empty(),
         "undo takes every map edit back"
     );
+    // The light layer (M7) on the torchlight bench at night, in the generated world: every
+    // light with its reach, a box of the path's torches selected, made blue as one step
+    // (as map_lights does it), the budget overlay, the sun picked.
+    editor.open_document("maps/showcase/torchlight-bench.utcm/map.json");
+    for _ in 0..60 {
+        frame(&mut editor, rig, vec![]);
+    }
+    editor.set_block_view("generated");
+    editor.set_block_tool("lights:none");
+    editor.set_map_camera([72.0, 154.0], 80.0, 0.0, 0.95);
+    for _ in 0..30 {
+        frame(&mut editor, rig, vec![]);
+    }
+    shoot(&mut editor, rig, "editor-lights")?;
+    let (w, h) = (rig.size[0] as f32, rig.size[1] as f32);
+    drag(&mut editor, rig, (w * 0.30, h * 0.36), (w * 0.62, h * 0.62));
+    shoot(&mut editor, rig, "editor-lights-selected")?;
+    let path: Vec<String> = (0..24).map(|k| format!("torch.{k}")).collect();
+    editor
+        .run_tool(
+            "map_lights",
+            serde_json::json!({
+                "map": "torchlight-bench",
+                "ids": path,
+                "set": { "color": "#58a6ff", "intensity": 1.8 },
+            }),
+        )
+        .map_err(anyhow::Error::msg)?;
+    for _ in 0..30 {
+        frame(&mut editor, rig, vec![]);
+    }
+    shoot(&mut editor, rig, "editor-lights-edited")?;
+    editor.set_block_tool("lights:budget");
+    editor.set_map_camera([160.0, 160.0], 260.0, 0.0, 1.1);
+    for _ in 0..20 {
+        frame(&mut editor, rig, vec![]);
+    }
+    let hover = point(w * 0.45, h * 0.5);
+    frame(&mut editor, rig, vec![egui::Event::PointerMoved(hover)]);
+    frame(&mut editor, rig, vec![]);
+    shoot(&mut editor, rig, "editor-lights-budget")?;
+    editor.set_block_tool("lights:none:sun");
+    editor.set_map_camera([72.0, 154.0], 80.0, 0.0, 0.95);
+    for _ in 0..20 {
+        frame(&mut editor, rig, vec![]);
+    }
+    shoot(&mut editor, rig, "editor-lights-sun")?;
+    editor.set_block_tool("select");
+    editor.undo_all();
+    for _ in 0..5 {
+        frame(&mut editor, rig, vec![]);
+    }
+    anyhow::ensure!(
+        editor.unsaved().is_empty(),
+        "undo takes the lights' edit back"
+    );
 
     // Test in game: the editor's checked data (a renamed race: its name is in the text
     // library, D96) plays a skirmish, and the game's own data is back once the match is

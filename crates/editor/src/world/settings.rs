@@ -121,7 +121,12 @@ pub fn show(
                     .selection
                     .retain(|(kind, id)| super::selection_at(map, *kind, id).is_some());
             }
-            if session.blocks.selection.is_empty()
+            // The light layer's tool shows the lights and the sun it picks.
+            if session.blocks.tool == super::BlockTool::Lights
+                && let Some(content) = content
+            {
+                super::lights::panel(ui, session, content, docs, &mut edits);
+            } else if session.blocks.selection.is_empty()
                 || session.blocks.tool != super::BlockTool::Select
             {
                 map_settings(ui, session, content, docs, package, &mut edits);

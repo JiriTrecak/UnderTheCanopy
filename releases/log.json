@@ -6,7 +6,8 @@
       "Map editor: Shape sculpts hills, slopes and hollows within a level.",
       "Atmosphere workbench in the editor: see an atmosphere on any map at any hour, shape its night, dawn, day and dusk on a timeline, compare it, and match it to a screenshot.",
       "43 new atmospheres to start from, from bright meadow days to torch-lit catacombs.",
-      "Maps can choose their atmosphere in the editor."
+      "Maps can choose their atmosphere in the editor.",
+      "Map editor light layer: see every placed light and its reach, edit many at once, turn the sun, and spot views with too many lights."
     ],
     "improved": [
       "Big battles run steadier: the simulation and falling bodies get priority, and settled bodies cost nothing",

@@ -48,6 +48,8 @@ pub enum Icon {
     PanelRight,
     Minimap,
     Symmetry,
+    // The light layer: a lantern's glow.
+    Light,
     // Campaigns: the rail's banner, the Tech view's tree.
     Campaign,
     Tech,
@@ -413,6 +415,16 @@ fn parts(icon: Icon) -> Vec<Part> {
             Open(vec![[12.0, 3.0], [12.0, 6.0]]),
             Open(vec![[12.0, 10.5], [12.0, 13.5]]),
             Open(vec![[12.0, 18.0], [12.0, 21.0]]),
+        ],
+        // A light with its rays, over the pool it casts.
+        Icon::Light => vec![
+            circle([12.0, 9.0], 3.5),
+            Open(vec![[12.0, 2.0], [12.0, 3.5]]),
+            Open(vec![[5.0, 9.0], [6.5, 9.0]]),
+            Open(vec![[17.5, 9.0], [19.0, 9.0]]),
+            Open(vec![[7.0, 4.0], [8.1, 5.1]]),
+            Open(vec![[17.0, 4.0], [15.9, 5.1]]),
+            Open(arc([12.0, 18.5], [8.5, 2.5], 0.0, 2.0 * PI)),
         ],
         // A banner on its pole: a campaign.
         Icon::Campaign => vec![
