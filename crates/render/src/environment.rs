@@ -105,11 +105,157 @@ pub struct LightingConfig {
     pub toning: Option<Toning>,
 }
 
+/// A daylight profile: either a day and a night look, held between the phases and toned
+/// through the day, or keys through the day (Warcraft III's day/night rigs are about eight
+/// keys a day), blended linearly between them and wrapping at midnight, untoned: the keys
+/// carry their own colour.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Daylight {
-    pub day: DaytimeLook,
-    pub night: DaytimeLook,
+    #[serde(default)]
+    pub day: Option<DaytimeLook>,
+    #[serde(default)]
+    pub night: Option<DaytimeLook>,
+    /// Keys by ascending hour (0–24); a single key holds all day.
+    #[serde(default)]
+    pub keys: Vec<DaylightKey>,
+}
+
+/// The light at one hour of a keyed profile.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DaylightKey {
+    pub hour: f32,
+    pub ambient: DaytimeColor,
+    pub sky: DaytimeColor,
+    pub sun: DaytimeColor,
+}
+
+/// A profile's light at an hour: linear colour and multiplier of sun, ambient and sky.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct DaylightSample {
+    pub sun: (Vec3, f32),
+    pub ambient: (Vec3, f32),
+    pub sky: (Vec3, f32),
+}
+
+impl Daylight {
+    /// A profile of a day and a night look.
+    pub fn phased(day: DaytimeLook, night: DaytimeLook) -> Self {
+        Self {
+            day: Some(day),
+            night: Some(night),
+            keys: Vec::new(),
+        }
+    }
+
+    /// The light at `hour`: the phased looks blended and toned, or the keys blended.
+    pub fn at(&self, phases: &Phases, toning: Option<&Toning>, hour: f32) -> DaylightSample {
+        if !self.keys.is_empty() {
+            return self.keyed(hour);
+        }
+        let (Some(day), Some(night)) = (&self.day, &self.night) else {
+            return DaylightSample::DARK;
+        };
+        let t = night_weight(phases, hour);
+        let mix = |a: &DaytimeColor, b: &DaytimeColor| {
+            (
+                a.linear().lerp(b.linear(), t),
+                a.multiplier + (b.multiplier - a.multiplier) * t,
+            )
+        };
+        let mut sample = DaylightSample {
+            sun: mix(&day.sun, &night.sun),
+            ambient: mix(&day.ambient, &night.ambient),
+            sky: mix(&day.sky, &night.sky),
+        };
+        // Toned through the day: warm at dawn and dusk, cold and dim by night.
+        if let Some(toning) = toning {
+            let (dawn, dusk, night) = tone_weights(hour);
+            let tone = |c: Vec3, pick: fn(&Tone) -> [f32; 3]| {
+                let lerp = |w: f32, m: [f32; 3]| Vec3::ONE.lerp(Vec3::from_array(m), w);
+                c * lerp(dawn, pick(&toning.dawn))
+                    * lerp(dusk, pick(&toning.dusk))
+                    * lerp(night, pick(&toning.night))
+            };
+            sample.sun.0 = tone(sample.sun.0, |t| t.sun);
+            sample.ambient.0 = tone(sample.ambient.0, |t| t.ambient);
+            sample.sky.0 = tone(sample.sky.0, |t| t.sky);
+        }
+        sample
+    }
+
+    /// The light at noon as authored: the day look untoned, or the keys at 12:00. What the
+    /// environment's light is authored against and what a unit light held at noon takes.
+    pub fn noon(&self) -> DaylightSample {
+        match &self.day {
+            Some(day) if self.keys.is_empty() => DaylightSample {
+                sun: (day.sun.linear(), day.sun.multiplier),
+                ambient: (day.ambient.linear(), day.ambient.multiplier),
+                sky: (day.sky.linear(), day.sky.multiplier),
+            },
+            _ => self.keyed(12.0),
+        }
+    }
+
+    fn keyed(&self, hour: f32) -> DaylightSample {
+        let keys = &self.keys;
+        let Some(last) = keys.last() else {
+            return DaylightSample::DARK;
+        };
+        let h = wrap_hour(hour);
+        // The keys around `h`, wrapping past midnight.
+        let next = keys.iter().position(|k| k.hour > h);
+        let (a, b, span, into) = match next {
+            Some(0) | None => {
+                let (a, b) = (last, &keys[0]);
+                let span = b.hour + 24.0 - a.hour;
+                let into = if h >= a.hour {
+                    h - a.hour
+                } else {
+                    h + 24.0 - a.hour
+                };
+                (a, b, span, into)
+            }
+            Some(i) => {
+                let (a, b) = (&keys[i - 1], &keys[i]);
+                (a, b, b.hour - a.hour, h - a.hour)
+            }
+        };
+        let t = if span > 0.0 {
+            (into / span).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let mix = |a: &DaytimeColor, b: &DaytimeColor| {
+            (
+                a.linear().lerp(b.linear(), t),
+                a.multiplier + (b.multiplier - a.multiplier) * t,
+            )
+        };
+        DaylightSample {
+            sun: mix(&a.sun, &b.sun),
+            ambient: mix(&a.ambient, &b.ambient),
+            sky: mix(&a.sky, &b.sky),
+        }
+    }
+
+    /// Every colour the profile holds.
+    fn colors(&self) -> Vec<DaytimeColor> {
+        let looks = self.day.iter().chain(&self.night);
+        looks
+            .flat_map(|l| [l.ambient, l.sky, l.sun])
+            .chain(self.keys.iter().flat_map(|k| [k.ambient, k.sky, k.sun]))
+            .collect()
+    }
+}
+
+impl DaylightSample {
+    const DARK: Self = Self {
+        sun: (Vec3::ZERO, 0.0),
+        ambient: (Vec3::ZERO, 0.0),
+        sky: (Vec3::ZERO, 0.0),
+    };
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
@@ -1074,15 +1220,30 @@ impl LightingConfig {
             return Err("phases must be increasing hours within 0–24".into());
         }
         for (name, set) in &self.daylight {
-            for look in [&set.day, &set.night] {
-                for color in [look.ambient, look.sky, look.sun] {
-                    if color.rgb.iter().any(|c| !(0.0..=255.0).contains(c))
-                        || !(0.0..=10.0).contains(&color.multiplier)
-                    {
-                        return Err(format!(
-                            "daylight {name}: colours are 0–255, multipliers 0–10"
-                        ));
-                    }
+            let phased = set.day.is_some() && set.night.is_some();
+            let keyed = !set.keys.is_empty();
+            if phased == keyed || (keyed && (set.day.is_some() || set.night.is_some())) {
+                return Err(format!(
+                    "daylight {name}: give either a day and a night look or keys"
+                ));
+            }
+            if set
+                .keys
+                .windows(2)
+                .any(|w| w[0].hour.partial_cmp(&w[1].hour) != Some(std::cmp::Ordering::Less))
+                || set.keys.iter().any(|k| !(0.0..24.0).contains(&k.hour))
+            {
+                return Err(format!(
+                    "daylight {name}: keys need increasing hours within 0–24"
+                ));
+            }
+            for color in set.colors() {
+                if color.rgb.iter().any(|c| !(0.0..=255.0).contains(c))
+                    || !(0.0..=10.0).contains(&color.multiplier)
+                {
+                    return Err(format!(
+                        "daylight {name}: colours are 0–255, multipliers 0–10"
+                    ));
                 }
             }
         }
@@ -1377,34 +1538,10 @@ impl Lighting {
     /// The biome's light at `hour`.
     pub fn resolve(lighting: &LightingConfig, biome: &BiomeConfig, hour: f32) -> Self {
         let set = &lighting.daylight[&biome.daylight];
-        let t = night_weight(&lighting.phases, hour);
-        let mix = |a: &DaytimeColor, b: &DaytimeColor| {
-            (
-                a.linear().lerp(b.linear(), t),
-                a.multiplier + (b.multiplier - a.multiplier) * t,
-            )
-        };
-        let (sun_rgb, sun_m) = mix(&set.day.sun, &set.night.sun);
-        let (ambient_rgb, ambient_m) = mix(&set.day.ambient, &set.night.ambient);
-        let (sky_rgb, sky_m) = mix(&set.day.sky, &set.night.sky);
-        // Toned through the day: warm at dawn and dusk, cold and dim by night.
-        let (sun_rgb, ambient_rgb, sky_rgb) = match &lighting.toning {
-            Some(toning) => {
-                let (dawn, dusk, night) = tone_weights(hour);
-                let tone = |c: Vec3, pick: fn(&Tone) -> [f32; 3]| {
-                    let lerp = |w: f32, m: [f32; 3]| Vec3::ONE.lerp(Vec3::from_array(m), w);
-                    c * lerp(dawn, pick(&toning.dawn))
-                        * lerp(dusk, pick(&toning.dusk))
-                        * lerp(night, pick(&toning.night))
-                };
-                (
-                    tone(sun_rgb, |t| t.sun),
-                    tone(ambient_rgb, |t| t.ambient),
-                    tone(sky_rgb, |t| t.sky),
-                )
-            }
-            None => (sun_rgb, ambient_rgb, sky_rgb),
-        };
+        let sample = set.at(&lighting.phases, lighting.toning.as_ref(), hour);
+        let noon = set.noon();
+        let ((sun_rgb, sun_m), (ambient_rgb, ambient_m), (sky_rgb, sky_m)) =
+            (sample.sun, sample.ambient, sample.sky);
         let l = &biome.light;
         let hemisphere = sky_m * l.fill_strength;
         let probe = |c: [f32; 3]| Vec3::from_array(c);
@@ -1427,7 +1564,7 @@ impl Lighting {
             // atmosphere's ambient (its tint and strength) and the hour as the flat
             // ambient does, times the atmosphere's `environmentStrength`.
             environment: {
-                let day = set.day.ambient.linear() * set.day.ambient.multiplier;
+                let day = noon.ambient.0 * noon.ambient.1;
                 let follow = ambient_rgb * ambient_m * l.ambient_tint.linear() * l.ambient_strength
                     / day.max(Vec3::splat(1e-4));
                 env.irradiance
@@ -1440,14 +1577,7 @@ impl Lighting {
                 // Held at noon's light when it does not follow the hour.
                 let held = u.follows_daylight == Some(false);
                 let (sun, sun_m, ambient, ambient_m, at) = if held {
-                    let day = &set.day;
-                    (
-                        day.sun.linear(),
-                        day.sun.multiplier,
-                        day.ambient.linear(),
-                        day.ambient.multiplier,
-                        12.0,
-                    )
+                    (noon.sun.0, noon.sun.1, noon.ambient.0, noon.ambient.1, 12.0)
                 } else {
                     (sun_rgb, sun_m, ambient_rgb, ambient_m, hour)
                 };
@@ -1474,7 +1604,7 @@ impl Lighting {
                     .as_ref()
                     .is_some_and(|f| f.follows_daylight != Some(false))
                 {
-                    let day = set.day.ambient.linear() * set.day.ambient.multiplier;
+                    let day = noon.ambient.0 * noon.ambient.1;
                     let now = ambient_rgb * ambient_m;
                     let follow = (now / day.max(Vec3::splat(1e-4))).min(Vec3::splat(4.0));
                     fog.distance_color *= follow;
@@ -1656,7 +1786,7 @@ mod tests {
         };
         LightingConfig {
             toning: None,
-            daylight: BTreeMap::from([("test".to_owned(), Daylight { day, night })]),
+            daylight: BTreeMap::from([("test".to_owned(), Daylight::phased(day, night))]),
             phases: Phases {
                 dawn_start: 5.8,
                 dawn_end: 6.2,
@@ -1809,6 +1939,46 @@ mod tests {
         assert!(close(lit.sky, Vec3::new(0.6534, 0.8360, 1.1368), 1e-3));
         // The environment at its intensity, following the white ambient's strength.
         assert!(close(lit.environment[0], Vec3::new(0.15, 0.0, 0.0), 1e-6));
+    }
+
+    /// A keyed profile blends linearly between its keys and wraps past midnight; one key
+    /// holds all day; noon is the keys at 12:00.
+    #[test]
+    fn keyed_daylight_blends_and_wraps() {
+        let color = |m: f32| DaytimeColor {
+            rgb: [255.0; 3],
+            multiplier: m,
+        };
+        let key = |hour: f32, m: f32| DaylightKey {
+            hour,
+            ambient: color(m),
+            sky: color(m),
+            sun: color(m),
+        };
+        let phases = lighting().phases;
+        let profile = Daylight {
+            day: None,
+            night: None,
+            keys: vec![key(6.0, 2.0), key(18.0, 4.0)],
+        };
+        let sun = |h: f32| profile.at(&phases, None, h).sun.1;
+        assert!((sun(12.0) - 3.0).abs() < 1e-5);
+        assert!((sun(0.0) - 3.0).abs() < 1e-5);
+        assert!((sun(3.0) - 2.5).abs() < 1e-5);
+        assert!((sun(21.0) - 3.5).abs() < 1e-5);
+        assert!((profile.noon().sun.1 - 3.0).abs() < 1e-5);
+        let held = Daylight {
+            keys: vec![key(4.0, 1.5)],
+            ..profile.clone()
+        };
+        assert!((held.at(&phases, None, 15.0).ambient.1 - 1.5).abs() < 1e-5);
+        let mut lighting = lighting();
+        lighting.daylight.insert("keyed".into(), profile.clone());
+        assert!(lighting.validate().is_ok());
+        let mut both = profile;
+        both.day = Some(lighting.daylight["test"].day.unwrap());
+        lighting.daylight.insert("both".into(), both);
+        assert!(lighting.validate().is_err());
     }
 
     #[test]

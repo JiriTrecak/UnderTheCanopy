@@ -23,6 +23,197 @@
         "sky": { "rgb": [182, 205, 236], "multiplier": 1.2 },
         "sun": { "rgb": [213, 225, 250], "multiplier": 2.2 }
       }
+    },
+    "meadow-day": {
+      "keys": [
+        { "hour": 0.0, "sun": { "rgb": [79, 135, 203], "multiplier": 1.46 }, "ambient": { "rgb": [119, 159, 209], "multiplier": 1.37 }, "sky": { "rgb": [119, 159, 209], "multiplier": 0.69 } },
+        { "hour": 4.0, "sun": { "rgb": [119, 133, 246], "multiplier": 1.84 }, "ambient": { "rgb": [146, 158, 238], "multiplier": 1.73 }, "sky": { "rgb": [146, 158, 238], "multiplier": 0.86 } },
+        { "hour": 6.0, "sun": { "rgb": [214, 214, 250], "multiplier": 3.2 }, "ambient": { "rgb": [209, 212, 241], "multiplier": 3.01 }, "sky": { "rgb": [209, 212, 241], "multiplier": 1.5 } },
+        { "hour": 17.3, "sun": { "rgb": [214, 214, 250], "multiplier": 3.2 }, "ambient": { "rgb": [209, 212, 241], "multiplier": 3.01 }, "sky": { "rgb": [209, 212, 241], "multiplier": 1.5 } },
+        { "hour": 18.0, "sun": { "rgb": [164, 136, 231], "multiplier": 2.54 }, "ambient": { "rgb": [176, 160, 228], "multiplier": 2.39 }, "sky": { "rgb": [176, 160, 228], "multiplier": 1.19 } },
+        { "hour": 18.5, "sun": { "rgb": [100, 133, 230], "multiplier": 1.68 }, "ambient": { "rgb": [133, 158, 227], "multiplier": 1.58 }, "sky": { "rgb": [133, 158, 227], "multiplier": 0.79 } },
+        { "hour": 19.2, "sun": { "rgb": [66, 133, 246], "multiplier": 1.34 }, "ambient": { "rgb": [111, 158, 238], "multiplier": 1.26 }, "sky": { "rgb": [111, 158, 238], "multiplier": 0.63 } }
+      ]
+    },
+    "woodland-day": {
+      "keys": [
+        { "hour": 0.0, "sun": { "rgb": [79, 135, 203], "multiplier": 1.74 }, "ambient": { "rgb": [119, 159, 209], "multiplier": 1.64 }, "sky": { "rgb": [119, 159, 209], "multiplier": 0.82 } },
+        { "hour": 4.0, "sun": { "rgb": [119, 133, 246], "multiplier": 1.93 }, "ambient": { "rgb": [146, 158, 238], "multiplier": 1.81 }, "sky": { "rgb": [146, 158, 238], "multiplier": 0.91 } },
+        { "hour": 6.0, "sun": { "rgb": [214, 214, 250], "multiplier": 2.62 }, "ambient": { "rgb": [209, 212, 241], "multiplier": 2.46 }, "sky": { "rgb": [209, 212, 241], "multiplier": 1.23 } },
+        { "hour": 17.3, "sun": { "rgb": [214, 214, 250], "multiplier": 2.62 }, "ambient": { "rgb": [209, 212, 241], "multiplier": 2.46 }, "sky": { "rgb": [209, 212, 241], "multiplier": 1.23 } },
+        { "hour": 18.0, "sun": { "rgb": [164, 136, 231], "multiplier": 2.29 }, "ambient": { "rgb": [176, 160, 228], "multiplier": 2.15 }, "sky": { "rgb": [176, 160, 228], "multiplier": 1.08 } },
+        { "hour": 18.5, "sun": { "rgb": [100, 133, 230], "multiplier": 1.85 }, "ambient": { "rgb": [133, 158, 227], "multiplier": 1.74 }, "sky": { "rgb": [133, 158, 227], "multiplier": 0.87 } },
+        { "hour": 19.2, "sun": { "rgb": [68, 133, 246], "multiplier": 1.68 }, "ambient": { "rgb": [112, 158, 238], "multiplier": 1.58 }, "sky": { "rgb": [112, 158, 238], "multiplier": 0.79 } }
+      ]
+    },
+    "crypt-glow": {
+      "keys": [
+        { "hour": 0.0, "sun": { "rgb": [171, 48, 88], "multiplier": 2.07 }, "ambient": { "rgb": [213, 152, 172], "multiplier": 1.95 }, "sky": { "rgb": [213, 152, 172], "multiplier": 0.97 } },
+        { "hour": 4.0, "sun": { "rgb": [189, 75, 147], "multiplier": 2.13 }, "ambient": { "rgb": [222, 165, 201], "multiplier": 2.0 }, "sky": { "rgb": [222, 165, 201], "multiplier": 1.0 } },
+        { "hour": 6.0, "sun": { "rgb": [221, 96, 156], "multiplier": 2.27 }, "ambient": { "rgb": [238, 176, 206], "multiplier": 2.13 }, "sky": { "rgb": [238, 176, 206], "multiplier": 1.07 } },
+        { "hour": 17.3, "sun": { "rgb": [223, 113, 181], "multiplier": 2.27 }, "ambient": { "rgb": [239, 184, 218], "multiplier": 2.13 }, "sky": { "rgb": [239, 184, 218], "multiplier": 1.07 } },
+        { "hour": 18.0, "sun": { "rgb": [193, 70, 159], "multiplier": 2.11 }, "ambient": { "rgb": [224, 162, 207], "multiplier": 1.98 }, "sky": { "rgb": [224, 162, 207], "multiplier": 0.99 } },
+        { "hour": 18.5, "sun": { "rgb": [183, 60, 160], "multiplier": 2.0 }, "ambient": { "rgb": [219, 158, 208], "multiplier": 1.88 }, "sky": { "rgb": [219, 158, 208], "multiplier": 0.94 } },
+        { "hour": 19.2, "sun": { "rgb": [182, 86, 188], "multiplier": 1.85 }, "ambient": { "rgb": [218, 170, 222], "multiplier": 1.74 }, "sky": { "rgb": [218, 170, 222], "multiplier": 0.87 } }
+      ]
+    },
+    "spring-day": {
+      "keys": [
+        { "hour": 0.0, "sun": { "rgb": [38, 64, 217], "multiplier": 1.31 }, "ambient": { "rgb": [146, 86, 236], "multiplier": 1.23 }, "sky": { "rgb": [146, 86, 236], "multiplier": 0.62 } },
+        { "hour": 4.0, "sun": { "rgb": [51, 64, 191], "multiplier": 1.31 }, "ambient": { "rgb": [153, 96, 192], "multiplier": 1.23 }, "sky": { "rgb": [153, 96, 192], "multiplier": 0.62 } },
+        { "hour": 4.8, "sun": { "rgb": [111, 68, 128], "multiplier": 1.31 }, "ambient": { "rgb": [183, 100, 148], "multiplier": 1.23 }, "sky": { "rgb": [183, 100, 148], "multiplier": 0.62 } },
+        { "hour": 6.0, "sun": { "rgb": [202, 74, 34], "multiplier": 2.7 }, "ambient": { "rgb": [228, 108, 88], "multiplier": 2.54 }, "sky": { "rgb": [228, 108, 88], "multiplier": 1.27 } },
+        { "hour": 6.5, "sun": { "rgb": [205, 88, 56], "multiplier": 3.26 }, "ambient": { "rgb": [230, 116, 98], "multiplier": 3.06 }, "sky": { "rgb": [230, 116, 98], "multiplier": 1.53 } },
+        { "hour": 9.7, "sun": { "rgb": [227, 179, 196], "multiplier": 4.17 }, "ambient": { "rgb": [241, 170, 160], "multiplier": 3.92 }, "sky": { "rgb": [241, 170, 160], "multiplier": 1.96 } },
+        { "hour": 12.0, "sun": { "rgb": [253, 249, 250], "multiplier": 4.83 }, "ambient": { "rgb": [254, 210, 182], "multiplier": 4.54 }, "sky": { "rgb": [254, 210, 182], "multiplier": 2.27 } },
+        { "hour": 12.2, "sun": { "rgb": [255, 255, 255], "multiplier": 4.78 }, "ambient": { "rgb": [255, 212, 184], "multiplier": 4.49 }, "sky": { "rgb": [255, 212, 184], "multiplier": 2.25 } },
+        { "hour": 17.2, "sun": { "rgb": [239, 110, 108], "multiplier": 3.12 }, "ambient": { "rgb": [247, 127, 122], "multiplier": 2.93 }, "sky": { "rgb": [247, 127, 122], "multiplier": 1.47 } },
+        { "hour": 18.0, "sun": { "rgb": [237, 87, 84], "multiplier": 2.02 }, "ambient": { "rgb": [246, 114, 113], "multiplier": 1.9 }, "sky": { "rgb": [246, 114, 113], "multiplier": 0.95 } },
+        { "hour": 18.5, "sun": { "rgb": [168, 79, 130], "multiplier": 1.32 }, "ambient": { "rgb": [212, 108, 143], "multiplier": 1.24 }, "sky": { "rgb": [212, 108, 143], "multiplier": 0.62 } },
+        { "hour": 19.4, "sun": { "rgb": [44, 64, 213], "multiplier": 1.31 }, "ambient": { "rgb": [150, 97, 198], "multiplier": 1.23 }, "sky": { "rgb": [150, 97, 198], "multiplier": 0.62 } }
+      ]
+    },
+    "grey-vigil": {
+      "keys": [
+        { "hour": 0.0, "sun": { "rgb": [38, 64, 217], "multiplier": 0.52 }, "ambient": { "rgb": [146, 86, 236], "multiplier": 0.49 }, "sky": { "rgb": [146, 86, 236], "multiplier": 0.24 } },
+        { "hour": 4.0, "sun": { "rgb": [51, 64, 191], "multiplier": 0.65 }, "ambient": { "rgb": [153, 96, 192], "multiplier": 0.61 }, "sky": { "rgb": [153, 96, 192], "multiplier": 0.31 } },
+        { "hour": 6.0, "sun": { "rgb": [153, 89, 178], "multiplier": 1.44 }, "ambient": { "rgb": [204, 116, 160], "multiplier": 1.35 }, "sky": { "rgb": [204, 116, 160], "multiplier": 0.68 } },
+        { "hour": 12.0, "sun": { "rgb": [153, 115, 140], "multiplier": 3.27 }, "ambient": { "rgb": [204, 143, 126], "multiplier": 3.07 }, "sky": { "rgb": [204, 143, 126], "multiplier": 1.54 } },
+        { "hour": 18.0, "sun": { "rgb": [178, 89, 115], "multiplier": 1.44 }, "ambient": { "rgb": [216, 116, 128], "multiplier": 1.35 }, "sky": { "rgb": [216, 116, 128], "multiplier": 0.68 } },
+        { "hour": 19.6, "sun": { "rgb": [140, 64, 191], "multiplier": 0.65 }, "ambient": { "rgb": [198, 96, 192], "multiplier": 0.61 }, "sky": { "rgb": [198, 96, 192], "multiplier": 0.31 } }
+      ]
+    },
+    "harvest-day": {
+      "keys": [
+        { "hour": 0.0, "sun": { "rgb": [72, 127, 212], "multiplier": 1.46 }, "ambient": { "rgb": [36, 191, 192], "multiplier": 1.37 }, "sky": { "rgb": [36, 191, 192], "multiplier": 0.69 } },
+        { "hour": 4.0, "sun": { "rgb": [73, 112, 176], "multiplier": 1.84 }, "ambient": { "rgb": [36, 184, 174], "multiplier": 1.73 }, "sky": { "rgb": [36, 184, 174], "multiplier": 0.86 } },
+        { "hour": 6.0, "sun": { "rgb": [233, 228, 174], "multiplier": 2.76 }, "ambient": { "rgb": [222, 221, 190], "multiplier": 2.59 }, "sky": { "rgb": [222, 221, 190], "multiplier": 1.3 } },
+        { "hour": 9.2, "sun": { "rgb": [228, 220, 164], "multiplier": 4.23 }, "ambient": { "rgb": [219, 216, 183], "multiplier": 3.98 }, "sky": { "rgb": [219, 216, 183], "multiplier": 1.99 } },
+        { "hour": 14.9, "sun": { "rgb": [219, 204, 147], "multiplier": 4.6 }, "ambient": { "rgb": [213, 205, 172], "multiplier": 4.32 }, "sky": { "rgb": [213, 205, 172], "multiplier": 2.16 } },
+        { "hour": 15.5, "sun": { "rgb": [218, 203, 145], "multiplier": 5.11 }, "ambient": { "rgb": [212, 205, 171], "multiplier": 4.8 }, "sky": { "rgb": [212, 205, 171], "multiplier": 2.4 } },
+        { "hour": 17.3, "sun": { "rgb": [215, 198, 139], "multiplier": 3.54 }, "ambient": { "rgb": [210, 201, 167], "multiplier": 3.33 }, "sky": { "rgb": [210, 201, 167], "multiplier": 1.66 } },
+        { "hour": 17.9, "sun": { "rgb": [226, 217, 190], "multiplier": 2.98 }, "ambient": { "rgb": [217, 214, 201], "multiplier": 2.8 }, "sky": { "rgb": [217, 214, 201], "multiplier": 1.4 } },
+        { "hour": 18.5, "sun": { "rgb": [225, 223, 212], "multiplier": 1.7 }, "ambient": { "rgb": [217, 218, 215], "multiplier": 1.6 }, "sky": { "rgb": [217, 218, 215], "multiplier": 0.8 } },
+        { "hour": 19.2, "sun": { "rgb": [64, 115, 136], "multiplier": 1.34 }, "ambient": { "rgb": [109, 146, 165], "multiplier": 1.26 }, "sky": { "rgb": [109, 146, 165], "multiplier": 0.63 } }
+      ]
+    },
+    "drizzle": {
+      "keys": [
+        { "hour": 0.0, "sun": { "rgb": [72, 127, 212], "multiplier": 0.65 }, "ambient": { "rgb": [36, 191, 204], "multiplier": 0.61 }, "sky": { "rgb": [36, 191, 204], "multiplier": 0.31 } },
+        { "hour": 4.0, "sun": { "rgb": [73, 112, 176], "multiplier": 0.77 }, "ambient": { "rgb": [36, 184, 186], "multiplier": 0.72 }, "sky": { "rgb": [36, 184, 186], "multiplier": 0.36 } },
+        { "hour": 4.3, "sun": { "rgb": [92, 129, 176], "multiplier": 0.78 }, "ambient": { "rgb": [46, 192, 186], "multiplier": 0.73 }, "sky": { "rgb": [46, 192, 186], "multiplier": 0.37 } },
+        { "hour": 6.0, "sun": { "rgb": [206, 228, 174], "multiplier": 1.28 }, "ambient": { "rgb": [204, 221, 190], "multiplier": 1.2 }, "sky": { "rgb": [204, 221, 190], "multiplier": 0.6 } },
+        { "hour": 9.6, "sun": { "rgb": [194, 218, 163], "multiplier": 2.34 }, "ambient": { "rgb": [196, 215, 183], "multiplier": 2.2 }, "sky": { "rgb": [196, 215, 183], "multiplier": 1.1 } },
+        { "hour": 14.5, "sun": { "rgb": [177, 205, 148], "multiplier": 2.68 }, "ambient": { "rgb": [185, 206, 173], "multiplier": 2.52 }, "sky": { "rgb": [185, 206, 173], "multiplier": 1.26 } },
+        { "hour": 16.7, "sun": { "rgb": [170, 200, 141], "multiplier": 2.19 }, "ambient": { "rgb": [180, 203, 168], "multiplier": 2.06 }, "sky": { "rgb": [180, 203, 168], "multiplier": 1.03 } },
+        { "hour": 17.3, "sun": { "rgb": [168, 198, 139], "multiplier": 1.76 }, "ambient": { "rgb": [179, 201, 167], "multiplier": 1.65 }, "sky": { "rgb": [179, 201, 167], "multiplier": 0.83 } },
+        { "hour": 17.9, "sun": { "rgb": [205, 217, 190], "multiplier": 1.34 }, "ambient": { "rgb": [203, 214, 201], "multiplier": 1.26 }, "sky": { "rgb": [203, 214, 201], "multiplier": 0.63 } },
+        { "hour": 18.6, "sun": { "rgb": [214, 218, 211], "multiplier": 1.09 }, "ambient": { "rgb": [209, 215, 215], "multiplier": 1.02 }, "sky": { "rgb": [209, 215, 215], "multiplier": 0.51 } },
+        { "hour": 19.1, "sun": { "rgb": [86, 130, 147], "multiplier": 0.92 }, "ambient": { "rgb": [124, 156, 172], "multiplier": 0.86 }, "sky": { "rgb": [124, 156, 172], "multiplier": 0.43 } }
+      ]
+    },
+    "storm": {
+      "keys": [
+        { "hour": 0.0, "sun": { "rgb": [72, 127, 212], "multiplier": 0.65 }, "ambient": { "rgb": [36, 191, 204], "multiplier": 0.61 }, "sky": { "rgb": [36, 191, 204], "multiplier": 0.31 } },
+        { "hour": 4.0, "sun": { "rgb": [73, 112, 176], "multiplier": 0.72 }, "ambient": { "rgb": [36, 184, 186], "multiplier": 0.68 }, "sky": { "rgb": [36, 184, 186], "multiplier": 0.34 } },
+        { "hour": 6.0, "sun": { "rgb": [206, 228, 174], "multiplier": 1.0 }, "ambient": { "rgb": [204, 221, 190], "multiplier": 0.94 }, "sky": { "rgb": [204, 221, 190], "multiplier": 0.47 } },
+        { "hour": 9.0, "sun": { "rgb": [196, 220, 165], "multiplier": 1.41 }, "ambient": { "rgb": [197, 216, 184], "multiplier": 1.33 }, "sky": { "rgb": [197, 216, 184], "multiplier": 0.66 } },
+        { "hour": 13.9, "sun": { "rgb": [180, 207, 150], "multiplier": 1.61 }, "ambient": { "rgb": [187, 207, 174], "multiplier": 1.51 }, "sky": { "rgb": [187, 207, 174], "multiplier": 0.76 } },
+        { "hour": 16.6, "sun": { "rgb": [170, 200, 141], "multiplier": 1.61 }, "ambient": { "rgb": [180, 203, 168], "multiplier": 1.51 }, "sky": { "rgb": [180, 203, 168], "multiplier": 0.76 } },
+        { "hour": 17.3, "sun": { "rgb": [168, 198, 139], "multiplier": 1.33 }, "ambient": { "rgb": [179, 201, 167], "multiplier": 1.25 }, "sky": { "rgb": [179, 201, 167], "multiplier": 0.63 } },
+        { "hour": 17.9, "sun": { "rgb": [205, 217, 190], "multiplier": 1.08 }, "ambient": { "rgb": [203, 214, 201], "multiplier": 1.02 }, "sky": { "rgb": [203, 214, 201], "multiplier": 0.51 } },
+        { "hour": 18.6, "sun": { "rgb": [214, 218, 211], "multiplier": 0.87 }, "ambient": { "rgb": [209, 215, 215], "multiplier": 0.82 }, "sky": { "rgb": [209, 215, 215], "multiplier": 0.41 } },
+        { "hour": 19.0, "sun": { "rgb": [112, 148, 160], "multiplier": 0.75 }, "ambient": { "rgb": [141, 168, 181], "multiplier": 0.7 }, "sky": { "rgb": [141, 168, 181], "multiplier": 0.35 } },
+        { "hour": 19.2, "sun": { "rgb": [64, 115, 136], "multiplier": 0.74 }, "ambient": { "rgb": [109, 146, 165], "multiplier": 0.7 }, "sky": { "rgb": [109, 146, 165], "multiplier": 0.35 } }
+      ]
+    },
+    "golden-evening": {
+      "keys": [
+        { "hour": 0.0, "sun": { "rgb": [72, 127, 212], "multiplier": 1.46 }, "ambient": { "rgb": [36, 191, 192], "multiplier": 1.37 }, "sky": { "rgb": [36, 191, 192], "multiplier": 0.69 } },
+        { "hour": 4.0, "sun": { "rgb": [116, 142, 176], "multiplier": 1.84 }, "ambient": { "rgb": [58, 198, 174], "multiplier": 1.73 }, "sky": { "rgb": [58, 198, 174], "multiplier": 0.86 } },
+        { "hour": 6.0, "sun": { "rgb": [249, 216, 174], "multiplier": 3.2 }, "ambient": { "rgb": [233, 213, 190], "multiplier": 3.01 }, "sky": { "rgb": [233, 213, 190], "multiplier": 1.5 } },
+        { "hour": 8.5, "sun": { "rgb": [248, 207, 164], "multiplier": 4.91 }, "ambient": { "rgb": [232, 207, 183], "multiplier": 4.62 }, "sky": { "rgb": [232, 207, 183], "multiplier": 2.31 } },
+        { "hour": 15.8, "sun": { "rgb": [244, 181, 136], "multiplier": 4.72 }, "ambient": { "rgb": [229, 190, 165], "multiplier": 4.44 }, "sky": { "rgb": [229, 190, 165], "multiplier": 2.22 } },
+        { "hour": 17.4, "sun": { "rgb": [243, 175, 129], "multiplier": 4.17 }, "ambient": { "rgb": [229, 186, 160], "multiplier": 3.92 }, "sky": { "rgb": [229, 186, 160], "multiplier": 1.96 } },
+        { "hour": 17.7, "sun": { "rgb": [246, 173, 118], "multiplier": 4.07 }, "ambient": { "rgb": [231, 185, 153], "multiplier": 3.83 }, "sky": { "rgb": [231, 185, 153], "multiplier": 1.91 } },
+        { "hour": 18.0, "sun": { "rgb": [249, 171, 107], "multiplier": 3.58 }, "ambient": { "rgb": [233, 183, 145], "multiplier": 3.37 }, "sky": { "rgb": [233, 183, 145], "multiplier": 1.68 } },
+        { "hour": 18.5, "sun": { "rgb": [254, 129, 96], "multiplier": 2.67 }, "ambient": { "rgb": [236, 155, 138], "multiplier": 2.51 }, "sky": { "rgb": [236, 155, 138], "multiplier": 1.25 } },
+        { "hour": 19.2, "sun": { "rgb": [116, 142, 176], "multiplier": 1.34 }, "ambient": { "rgb": [144, 164, 191], "multiplier": 1.26 }, "sky": { "rgb": [144, 164, 191], "multiplier": 0.63 } }
+      ]
+    },
+    "burning-sky": {
+      "keys": [
+        { "hour": 0.0, "sun": { "rgb": [0, 84, 170], "multiplier": 3.92 }, "ambient": { "rgb": [67, 125, 187], "multiplier": 3.68 }, "sky": { "rgb": [67, 125, 187], "multiplier": 1.84 } },
+        { "hour": 5.9, "sun": { "rgb": [95, 124, 150], "multiplier": 10.0 }, "ambient": { "rgb": [130, 152, 174], "multiplier": 9.4 }, "sky": { "rgb": [130, 152, 174], "multiplier": 4.7 } },
+        { "hour": 10.2, "sun": { "rgb": [255, 125, 44], "multiplier": 10.0 }, "ambient": { "rgb": [237, 153, 103], "multiplier": 9.4 }, "sky": { "rgb": [237, 153, 103], "multiplier": 4.7 } },
+        { "hour": 12.0, "sun": { "rgb": [216, 96, 25], "multiplier": 10.0 }, "ambient": { "rgb": [211, 133, 91], "multiplier": 9.4 }, "sky": { "rgb": [211, 133, 91], "multiplier": 4.7 } },
+        { "hour": 13.0, "sun": { "rgb": [194, 81, 16], "multiplier": 10.0 }, "ambient": { "rgb": [196, 123, 85], "multiplier": 9.4 }, "sky": { "rgb": [196, 123, 85], "multiplier": 4.7 } },
+        { "hour": 14.9, "sun": { "rgb": [144, 84, 60], "multiplier": 10.0 }, "ambient": { "rgb": [163, 125, 114], "multiplier": 9.4 }, "sky": { "rgb": [163, 125, 114], "multiplier": 4.7 } },
+        { "hour": 17.3, "sun": { "rgb": [107, 64, 61], "multiplier": 8.93 }, "ambient": { "rgb": [138, 112, 115], "multiplier": 8.39 }, "sky": { "rgb": [138, 112, 115], "multiplier": 4.2 } },
+        { "hour": 20.4, "sun": { "rgb": [0, 71, 142], "multiplier": 6.19 }, "ambient": { "rgb": [67, 117, 169], "multiplier": 5.82 }, "sky": { "rgb": [67, 117, 169], "multiplier": 2.91 } },
+        { "hour": 23.0, "sun": { "rgb": [0, 81, 163], "multiplier": 3.92 }, "ambient": { "rgb": [67, 123, 183], "multiplier": 3.68 }, "sky": { "rgb": [67, 123, 183], "multiplier": 1.84 } }
+      ]
+    },
+    "catacomb": {
+      "keys": [
+        { "hour": 0.0, "sun": { "rgb": [23, 29, 66], "multiplier": 0.13 }, "ambient": { "rgb": [82, 89, 118], "multiplier": 0.12 }, "sky": { "rgb": [82, 89, 118], "multiplier": 0.06 } },
+        { "hour": 4.2, "sun": { "rgb": [23, 29, 66], "multiplier": 0.13 }, "ambient": { "rgb": [82, 89, 118], "multiplier": 0.12 }, "sky": { "rgb": [82, 89, 118], "multiplier": 0.06 } }
+      ]
+    },
+    "torchlit-hall": {
+      "keys": [
+        { "hour": 16.1, "sun": { "rgb": [229, 146, 46], "multiplier": 3.97 }, "ambient": { "rgb": [219, 167, 105], "multiplier": 3.73 }, "sky": { "rgb": [219, 167, 105], "multiplier": 1.87 } },
+        { "hour": 16.6, "sun": { "rgb": [229, 146, 46], "multiplier": 3.97 }, "ambient": { "rgb": [219, 167, 105], "multiplier": 3.73 }, "sky": { "rgb": [219, 167, 105], "multiplier": 1.87 } }
+      ]
+    },
+    "sunset-garden": {
+      "keys": [
+        { "hour": 19.2, "sun": { "rgb": [255, 139, 50], "multiplier": 8.86 }, "ambient": { "rgb": [237, 162, 107], "multiplier": 8.33 }, "sky": { "rgb": [237, 162, 107], "multiplier": 4.16 } },
+        { "hour": 19.4, "sun": { "rgb": [254, 139, 50], "multiplier": 8.78 }, "ambient": { "rgb": [236, 162, 107], "multiplier": 8.25 }, "sky": { "rgb": [236, 162, 107], "multiplier": 4.13 } },
+        { "hour": 23.0, "sun": { "rgb": [31, 55, 181], "multiplier": 6.14 }, "ambient": { "rgb": [87, 106, 195], "multiplier": 5.77 }, "sky": { "rgb": [87, 106, 195], "multiplier": 2.89 } },
+        { "hour": 23.2, "sun": { "rgb": [31, 55, 181], "multiplier": 5.76 }, "ambient": { "rgb": [87, 106, 195], "multiplier": 5.41 }, "sky": { "rgb": [87, 106, 195], "multiplier": 2.71 } }
+      ]
+    },
+    "harbour-afternoon": {
+      "keys": [
+        { "hour": 0.0, "sun": { "rgb": [255, 204, 108], "multiplier": 1.46 }, "ambient": { "rgb": [237, 205, 146], "multiplier": 1.37 }, "sky": { "rgb": [237, 205, 146], "multiplier": 0.69 } },
+        { "hour": 4.0, "sun": { "rgb": [255, 204, 108], "multiplier": 1.84 }, "ambient": { "rgb": [237, 205, 146], "multiplier": 1.73 }, "sky": { "rgb": [237, 205, 146], "multiplier": 0.86 } },
+        { "hour": 6.0, "sun": { "rgb": [255, 204, 108], "multiplier": 3.2 }, "ambient": { "rgb": [237, 205, 146], "multiplier": 3.01 }, "sky": { "rgb": [237, 205, 146], "multiplier": 1.5 } },
+        { "hour": 13.6, "sun": { "rgb": [255, 204, 108], "multiplier": 7.89 }, "ambient": { "rgb": [237, 205, 146], "multiplier": 7.42 }, "sky": { "rgb": [237, 205, 146], "multiplier": 3.71 } },
+        { "hour": 14.0, "sun": { "rgb": [255, 201, 103], "multiplier": 8.11 }, "ambient": { "rgb": [237, 203, 143], "multiplier": 7.62 }, "sky": { "rgb": [237, 203, 143], "multiplier": 3.81 } },
+        { "hour": 18.4, "sun": { "rgb": [255, 171, 51], "multiplier": 7.97 }, "ambient": { "rgb": [237, 183, 108], "multiplier": 7.49 }, "sky": { "rgb": [237, 183, 108], "multiplier": 3.75 } },
+        { "hour": 18.7, "sun": { "rgb": [255, 169, 48], "multiplier": 7.63 }, "ambient": { "rgb": [237, 182, 106], "multiplier": 7.17 }, "sky": { "rgb": [237, 182, 106], "multiplier": 3.59 } }
+      ]
+    },
+    "sickly-noon": {
+      "keys": [
+        { "hour": 1.5, "sun": { "rgb": [137, 138, 77], "multiplier": 10.0 }, "ambient": { "rgb": [158, 161, 125], "multiplier": 9.4 }, "sky": { "rgb": [158, 161, 125], "multiplier": 4.7 } },
+        { "hour": 11.0, "sun": { "rgb": [137, 138, 77], "multiplier": 10.0 }, "ambient": { "rgb": [158, 161, 125], "multiplier": 9.4 }, "sky": { "rgb": [158, 161, 125], "multiplier": 4.7 } }
+      ]
+    },
+    "ember-hour": {
+      "keys": [
+        { "hour": 16.1, "sun": { "rgb": [255, 117, 23], "multiplier": 10.0 }, "ambient": { "rgb": [237, 147, 89], "multiplier": 9.4 }, "sky": { "rgb": [237, 147, 89], "multiplier": 4.7 } },
+        { "hour": 16.6, "sun": { "rgb": [255, 117, 23], "multiplier": 10.0 }, "ambient": { "rgb": [237, 147, 89], "multiplier": 9.4 }, "sky": { "rgb": [237, 147, 89], "multiplier": 4.7 } }
+      ]
+    },
+    "moonless": {
+      "keys": [
+        { "hour": 0.0, "sun": { "rgb": [7, 7, 7], "multiplier": 9.16 }, "ambient": { "rgb": [71, 74, 79], "multiplier": 8.61 }, "sky": { "rgb": [71, 74, 79], "multiplier": 4.31 } },
+        { "hour": 1.0, "sun": { "rgb": [5, 6, 7], "multiplier": 3.92 }, "ambient": { "rgb": [70, 73, 79], "multiplier": 3.68 }, "sky": { "rgb": [70, 73, 79], "multiplier": 1.84 } },
+        { "hour": 2.0, "sun": { "rgb": [4, 5, 6], "multiplier": 0.26 }, "ambient": { "rgb": [69, 73, 78], "multiplier": 0.24 }, "sky": { "rgb": [69, 73, 78], "multiplier": 0.12 } }
+      ]
+    },
+    "cold-camp": {
+      "keys": [
+        { "hour": 0.0, "sun": { "rgb": [199, 214, 232], "multiplier": 0.78 }, "ambient": { "rgb": [199, 212, 229], "multiplier": 0.73 }, "sky": { "rgb": [199, 212, 229], "multiplier": 0.37 } }
+      ]
+    },
+    "cathedral-glow": {
+      "keys": [
+        { "hour": 0.4, "sun": { "rgb": [239, 189, 138], "multiplier": 10.0 }, "ambient": { "rgb": [226, 195, 166], "multiplier": 9.4 }, "sky": { "rgb": [226, 195, 166], "multiplier": 4.7 } },
+        { "hour": 4.2, "sun": { "rgb": [239, 189, 138], "multiplier": 10.0 }, "ambient": { "rgb": [226, 195, 166], "multiplier": 9.4 }, "sky": { "rgb": [226, 195, 166], "multiplier": 4.7 } }
+      ]
     }
   },
   "phases": { "dawnStart": 5.4, "dawnEnd": 5.9, "duskStart": 18.1, "duskEnd": 18.6 },

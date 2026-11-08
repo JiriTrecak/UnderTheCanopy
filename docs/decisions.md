@@ -1433,3 +1433,26 @@ Warcraft III's split of cliff levels and ground height (M8): blocks keep the str
   - *Surface*: Catmull-Rom between corners in exact integers (weights in 128ths) per terrain vertex, the stencil mirrored at every neighbour that is not the same dry level, so surfaces meet cliff edges, ramps and water flat across and never carry one level's shape into another (`Blocks::surface_offsets`). The generator finds cliffs where the levels drop (never on a sculpted slope), stands faces, lips (their tops following the sculpted lip along the drop), rubble, decals (tilted) and scatter on the surface; units, buildings, trees, placed scenery, ragdolls, effects and the camera stand on it (`canopy_scene::surface::GroundSurface`).
   - *Editor*: Shape (K) in the block editor with Raise, Lower, Smooth, Flatten (to the height where the stroke begins), Level (back to the level) and Roughen; size in blocks, strength, falloff, symmetry and undo; a stroke works once over what it sweeps. Its view draws the brush's reach and fade on the surface, contours every half metre and where a house could not stand; the block view lays its blocks over the shape. MCP `map_shape` (with `set` for scripts). The brushes keep neighbouring corners within a level per block (about 37°, the steepest ramp; `MAX_SHAPE_SLOPE_CM`), which the map check does not enforce (imports keep Warcraft's steeper slopes).
   - *Shape Bench* (`base/maps/showcase/shape-bench.utcm`, `tools/maps/shape_bench.py`): a hill, a hollow, a long slope down a plateau's floor beside its cliff, a ramp, a pond with raised banks, an ant house on gentle slope.
+
+## D123. Daylight palettes from Warcraft III's day/night rigs, as starting points (2026-11-08, Jiri: "copy the palettes w3 has so we have starting point. You can modify and name them different, so they serve only as blank inspiration. Like spring day etc."; translation and names Claude's)
+
+- **Keyed daylight profiles**: a profile of `config/lighting.json`'s `daylight` is either the day and night looks as before (held between the phases, toned at dawn, dusk and night) or `keys`: `{hour, sun, ambient, sky}` by ascending hour, blended linearly in light between keys and wrapping at midnight, untoned (the keys carry their own colour), as Warcraft III's rigs are about eight keys a day. One key holds all day. The environment light, fog and a unit light held at noon take the keys at 12:00 where they took the day look (`Daylight::at`, `Daylight::noon`). No shipped atmosphere uses one yet: nothing that shipped looks different.
+- **Nineteen profiles**, each translated from one rig (the lab's `tools/light/dnc.py` reads the rigs, `palettes.py` writes the profiles; lab only, the rigs are never committed): only the rig's main key light (its static ambient is near zero, Reforged's fill comes from its sky maps); hours from its colour and intensity keys; the sun its colour (BGR in MDX) as display RGB, its intensity scaled so a tileset noon (1.223) is our day sun 3.2, at most 10; the ambient the sun's colour a third of the way to a neutral sky grey (half way to the rig's coloured fill where it keys one) at 0.94 of the sun, the sky that colour at 0.47 (our day ratios); keys where a cinematic rig keeps its light off dropped.
+
+  | Profile | Starts from | Character |
+  |---|---|---|
+  | `meadow-day` | the tilesets' common rig (Lordaeron) | blue night, lavender pre-dawn, near-white day, violet then blue dusk |
+  | `woodland-day` | the same rig, the forest tilesets' intensities | softer day, lighter night |
+  | `crypt-glow` | the dungeon tileset | magenta all day |
+  | `spring-day` | a human campaign city and countryside | deep blue night, orange dawn, pink morning, white noon, coral dusk |
+  | `grey-vigil` | a human campaign interlude | dim mauve day, dark blue night |
+  | `harvest-day`, `drizzle`, `storm` | an undead campaign map in clear, light and heavy rain | cream day; the rain ones dimmer and greener |
+  | `golden-evening` | an undead campaign map | peach day, amber to coral dusk |
+  | `burning-sky` | an undead campaign map | blue night, steel dawn, orange to burnt day |
+  | `catacomb` | the Undercity mission (the Forsaken mine's) | near black: the placed lights do everything |
+  | `torchlit-hall`, `ember-hour`, `cathedral-glow` | held cinematic rigs | amber, deep orange, warm peach, all day |
+  | `sunset-garden`, `harbour-afternoon` | cinematic rigs | orange to night blue; gold to amber |
+  | `sickly-noon`, `moonless`, `cold-camp` | held mission rigs | olive; near black; a dim cold grey |
+
+- **What they show** (captures on underleaf-lookdev under Underleaf's tints, every profile at 0, 5, 9, 13, 18 and 18:48): Warcraft's day is a lavender-white, its dusk violet and blue where ours runs orange, and its nights are about twice as dark as ours (the tilesets' night sun about 11% of noon's, ours about 25%), which is where a darker night palette can start.
+
