@@ -748,6 +748,7 @@ struct RockOut {
     @location(2) at: vec2f,
     @location(3) below: f32,
     @location(4) occlusion: f32,
+    @location(5) tint: vec3f,
 }
 
 @vertex
@@ -757,6 +758,7 @@ fn vs_rock(
     @location(2) at: vec2f,
     @location(3) below: f32,
     @location(4) occlusion: f32,
+    @location(5) tint: vec3f,
 ) -> RockOut {
     var out: RockOut;
     out.world = position;
@@ -764,6 +766,7 @@ fn vs_rock(
     out.at = at;
     out.below = below;
     out.occlusion = occlusion;
+    out.tint = tint;
     out.clip = frame.view_proj * vec4f(position, 1.0);
     return out;
 }
@@ -807,13 +810,16 @@ fn fs_rock(in: RockOut) -> SceneOut {
         n_x = sample_tile(rock.tiles.y, 1u, uv_x, dpdx(uv_x), dpdy(uv_x)).xyz * 2.0 - 1.0;
         n_z = sample_tile(rock.tiles.y, 1u, uv_z, dpdx(uv_z), dpdy(uv_z)).xyz * 2.0 - 1.0;
     }
-    var albedo = mix(mix(a_z, a_x, blend_x), a_y, blend_y).rgb;
+    // The strata, modulated by the piece's own albedo and occlusion.
+    var albedo = mix(mix(a_z, a_x, blend_x), a_y, blend_y).rgb * in.tint;
     // The images' across and up on each plane, added to the model's own normal.
     let on_x = vec3f(0.0, n_x.y, -n_x.x * side.x);
     let on_z = vec3f(n_z.x * side.y, n_z.y, 0.0);
-    var n = normalize(geo + mix(on_z, on_x, blend_x) * (1.0 - blend_y));
+    // At half strength: the strata's relief, not facets.
+    var n = normalize(geo + mix(on_z, on_x, blend_x) * (1.0 - blend_y) * 0.5);
     // High and low read apart: the rock darkens down the drop, lit at the top.
-    let fall = mix(1.0, 0.62, smoothstep(0.6, 6.0, in.below));
+    // Ledges facing up catch the light: warmer and brighter than the faces under them.
+    let fall = mix(1.0, 0.72, smoothstep(0.6, 8.0, in.below)) * mix(1.0, 1.25, smoothstep(0.35, 0.8, geo.y));
     albedo = frosted(albedo, n, world, frost_amount() * bitcast<f32>(rock.tiles.z)) * mix(0.45, 1.0, in.occlusion) * fall;
     var surface: Surface;
     surface.position = world;
