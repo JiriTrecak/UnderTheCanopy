@@ -25,7 +25,8 @@
       "Cliffs drop straight from the ground above them, with new mossy sandstone, root bank and stone walls."
     ],
     "fixed": [
-      "Changing a map's weather or time of day in the editor no longer resets its atmosphere."
+      "Changing a map's weather or time of day in the editor no longer resets its atmosphere.",
+      "Diagonal cliffs cast straight shadows, without a staircase of teeth."
     ],
     "knownIssues": [
       "Maps no longer grow generated ground cover, rubble or scenery; hand-placed dressing comes next.",

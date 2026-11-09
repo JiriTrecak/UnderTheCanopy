@@ -122,9 +122,24 @@ fn vs_main(@builtin(vertex_index) vid: u32, @builtin(instance_index) inst: u32) 
     return out;
 }
 
+// The ground in the sun's map, at a coarser level than drawn: each vertex at the lowest
+// fine height within its triangles' reach, so the coarse surface never stands above the
+// real one. Over a drop it would (a level's corners reaching out past a wall along a
+// diagonal) and cast a staircase of teeth beside the wall's own straight shadow.
 @vertex
 fn vs_shadow(@builtin(vertex_index) vid: u32, @builtin(instance_index) inst: u32) -> @builtin(position) vec4f {
-    return frame.view_proj * vec4f(chunk_vertex(vid, inst), 1.0);
+    var world = chunk_vertex(vid, inst);
+    let lod = chunks[inst].levels & 0xffu;
+    let reach = i32(1u << lod);
+    let at = vec2i(world.xz - terrain.grid.x);
+    let last = i32(terrain.grid.y);
+    for (var dz = -reach; dz <= reach; dz++) {
+        for (var dx = -reach; dx <= reach; dx++) {
+            let p = clamp(at + vec2i(dx, dz), vec2i(0), vec2i(last));
+            world.y = min(world.y, height_at(u32(p.x), u32(p.y)));
+        }
+    }
+    return frame.view_proj * vec4f(world, 1.0);
 }
 
 // --- Noise (old `terrainNoise`) ------------------------------------------------------
