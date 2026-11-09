@@ -513,6 +513,12 @@ impl TerrainData {
                 errors.push(grid_error("shape", message));
             }
         }
+        // Slopes units cannot climb (D128).
+        if let Some(Ok(blocks)) = super::blocks::Blocks::of(self) {
+            for message in super::slope::check(&blocks) {
+                errors.push(grid_error("blocks", message));
+            }
+        }
         let profiles = self.water_profiles.len();
         match self.water_flow.exactly(self.cell_count() * 4) {
             Ok(bytes) => {

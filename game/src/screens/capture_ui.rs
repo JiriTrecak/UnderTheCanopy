@@ -882,6 +882,7 @@ fn map_flows(ui: &mut Ui) {
         (Key::C, "Cells"),
         (Key::F, "Walls"),
         (Key::A, "Grass"),
+        (Key::J, "Slope"),
         (Key::P, "Place"),
         (Key::Q, "Raise"),
     ] {
@@ -900,6 +901,35 @@ fn map_flows(ui: &mut Ui) {
     ui.settle();
     ui.check(unsaved(ui) > 0, "a paint drag edits the blocks");
     undo_all(ui, 5);
+
+    ui.flow("slope");
+    ui.click("Slope");
+    ui.settle();
+    for mode in ["Upper sinks", "Meet halfway", "Lower rises"] {
+        ui.click(mode);
+        ui.check(
+            ui.find(mode).is_some_and(|w| w.on),
+            &format!("Slope's mode picker picks {mode}"),
+        );
+    }
+    ui.check(
+        ui.find("blocks each side").is_some(),
+        "Slope's width is a labelled slider",
+    );
+    ui.click("Lasso");
+    ui.check(
+        ui.find("blocks each side").is_none(),
+        "a lasso slope has no width",
+    );
+    ui.click("Brush");
+    ui.drag(view, view + egui::vec2(140.0, 10.0), PointerButton::Primary);
+    ui.settle();
+    ui.check(
+        unsaved(ui) > 0 || ui.shows("an edge between two levels"),
+        "a slope stroke edits the blocks, or says why not",
+    );
+    undo_all(ui, 5);
+    ui.check(unsaved(ui) == 0, "undo takes the slope back");
 
     ui.flow("views");
     for (view_name, key) in [

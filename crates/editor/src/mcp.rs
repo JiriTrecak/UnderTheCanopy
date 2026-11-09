@@ -280,12 +280,17 @@ pub struct MapBlocksArgs {
     pub map: String,
     /// What the block editor's tools do (D80): `flat` (starts the map again as level-1
     /// ground), raise, lower, level, paint, ramp,
-    /// unramp, cut, uncut, cells, uncells, fill, round, unround.
+    /// unramp, cut, uncut, cells, uncells, fill, round, unround, slope, unslope.
     /// - raise, lower, level, paint: the blocks of the box `from`–`to`, or
     ///   with `points`, those within `radius` blocks of that line.
     /// - ramp: from its top (`from`) to its foot (`to`), `radius` blocks to each side
     ///   (default 1); it falls one level that way. A diagonal ramp's teeth are cut.
     /// - round, unround: cuts (or uncuts) the plateaus' turning corners at 45°.
+    /// - slope (D128): a natural, walkable hill joining the two levels of the edge the
+    ///   stroke `points` crosses (or, with `fill`, inside the outline `points`), its blocks
+    ///   within `radius` blocks each side; `mode` picks which side gives way. Too narrow a
+    ///   stroke is widened to 2 blocks across per level (the result's `note` says so); a
+    ///   too narrow outline is refused. unslope: slopes along `points` back to ground.
     /// - cells, uncells: kinds painted cell by cell within `radius` cells of `points`;
     ///   fill: the cells inside the outline `points`, painted `kind` (`none` clears).
     pub op: String,
@@ -307,6 +312,9 @@ pub struct MapBlocksArgs {
     pub kind: Option<String>,
     /// cut: the corner of the block at `to` nearest this world point is cut away.
     pub corner: Option<[f32; 2]>,
+    /// slope: which side of the edge gives way: rise (the lower ground rises, default),
+    /// sink (the upper ground sinks) or meet (both, halfway).
+    pub mode: Option<String>,
     /// Makes this and later edits in the mirror too, as the editor's Symmetry does:
     /// off, point (half a turn round the middle), x (left–right) or z (top–bottom).
     pub symmetry: Option<String>,
@@ -658,7 +666,7 @@ impl Handler {
     }
 
     #[tool(
-        description = "Edits a map's blocks (D80) as the block editor's tools do, one undo step: raise, lower, level, paint a kind, add or remove ramps and diagonal cuts over an area. Heights, cliffs, water and closed ground follow from the blocks; the world is generated from them."
+        description = "Edits a map's blocks (D80) as the block editor's tools do, one undo step: raise, lower, level, paint a kind, add or remove ramps, slopes (natural hills joining two levels, D128) and diagonal cuts over an area. Heights, cliffs, water and closed ground follow from the blocks; the world is generated from them."
     )]
     async fn map_blocks(
         &self,

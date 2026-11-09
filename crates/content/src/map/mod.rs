@@ -20,6 +20,7 @@ mod mission;
 pub mod package;
 pub mod players;
 pub mod shape;
+pub mod slope;
 mod stamp;
 mod validate;
 

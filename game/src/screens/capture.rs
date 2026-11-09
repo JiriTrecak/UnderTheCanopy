@@ -319,6 +319,7 @@ pub fn run(
             "editor" => editor(&mut rig, &paths)?,
             "blocks" => blocks(&mut rig, &paths)?,
             "shape" => shape(&mut rig, &paths)?,
+            "slope" => slope(&mut rig, &paths)?,
             "lab" => lab(&mut rig, &paths)?,
             "neutrals" => neutrals(&mut rig, &paths)?,
             "cameras" => cameras(&mut rig, &paths)?,
@@ -763,6 +764,74 @@ fn lab(rig: &mut Rig, paths: &Paths) -> Result<()> {
 /// The block editor's Shape mode (D122) on the Shape Bench: its brushes and settings, the
 /// brush on the surface with the contours and where houses cannot stand, a few strokes
 /// before and after, and the world generated from them.
+/// Slopes (D128) on Slope Bench: the plateau's edge as a cliff (its slopes taken back), and
+/// the bank rising into it as a hill, in the blocks, the generated world and the pathing
+/// view; the Slope tool's strip over the edge.
+fn slope(rig: &mut Rig, paths: &Paths) -> Result<()> {
+    use canopy_editor::{Editor, Kind};
+    let format = CAPTURE_FORMAT.remove_srgb_suffix();
+    let mut editor = Editor::headless(&rig.gpu, format, crate::app::editor_setup(paths));
+    let ui_scale = rig.scale;
+    let frame = |editor: &mut Editor, rig: &mut Rig, events: Vec<egui::Event>| {
+        editor.run_headless_with(rig.size, rig.scale, &rig.gpu, events);
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    let settle = |editor: &mut Editor, rig: &mut Rig, n: usize| {
+        for _ in 0..n {
+            editor.run_headless(rig.size, rig.scale, &rig.gpu);
+            std::thread::sleep(Duration::from_millis(25));
+        }
+    };
+    let shoot = |editor: &mut Editor, rig: &mut Rig, name: &str| -> Result<()> {
+        let mut encoder = rig
+            .gpu
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        editor.paint(&mut encoder, &rig.target.ui_view);
+        rig.gpu.queue.submit([encoder.finish()]);
+        rig.save(name)
+    };
+    let point = move |x: f32, y: f32| egui::pos2(x / ui_scale, y / ui_scale);
+    let (w, h) = (rig.size[0] as f32, rig.size[1] as f32);
+    editor.select(Kind::Maps);
+    editor.open_document("maps/showcase/slope-bench.utcm/map.json");
+    settle(&mut editor, rig, 60);
+    editor.set_map_camera([52.0, 62.0], 70.0, 0.35, 0.75);
+    let views = |editor: &mut Editor, rig: &mut Rig, when: &str| -> Result<()> {
+        for view in ["blocks", "generated", "pathing"] {
+            editor.set_block_view(view);
+            settle(editor, rig, if view == "blocks" { 20 } else { 60 });
+            shoot(editor, rig, &format!("editor-slope-{when}-{view}"))?;
+        }
+        editor.set_block_view("blocks");
+        Ok(())
+    };
+    // Before: the edge a cliff all along.
+    let taken = editor.run_tool(
+        "map_blocks",
+        serde_json::json!({"map": "slope-bench", "op": "unslope",
+            "points": [[0, 60], [80, 60]], "radius": 3}),
+    );
+    if let Err(error) = taken {
+        anyhow::bail!("unslope: {error}");
+    }
+    views(&mut editor, rig, "before")?;
+    // After: the bench as saved, the bank rising into the plateau.
+    editor.undo_all();
+    settle(&mut editor, rig, 10);
+    views(&mut editor, rig, "after")?;
+    // The Slope tool over the edge: its modes, its width, what it says.
+    editor.set_block_tool("slope");
+    frame(
+        &mut editor,
+        rig,
+        vec![egui::Event::PointerMoved(point(w * 0.5, h * 0.45))],
+    );
+    settle(&mut editor, rig, 6);
+    shoot(&mut editor, rig, "editor-slope-tool")?;
+    Ok(())
+}
+
 fn shape(rig: &mut Rig, paths: &Paths) -> Result<()> {
     use canopy_editor::{Editor, Kind};
     let format = CAPTURE_FORMAT.remove_srgb_suffix();

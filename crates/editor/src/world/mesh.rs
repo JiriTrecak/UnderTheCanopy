@@ -1,5 +1,6 @@
 //! The block view's mesh (D80): every column as a block of flat colour, its top (a sloped
-//! top for a ramp, two triangles for a cut), and walls wherever it stands above its
+//! top for a ramp, its cells on the hill for a slope (D128), two triangles for a cut), and
+//! walls wherever it stands above its
 //! neighbour, split at every level so each cube reads as a cube. The heights are the ones
 //! the blocks give the map (`Blocks::apply`), water drawn at its surface.
 
@@ -7,6 +8,7 @@ use canopy_content::map::MAP_HALO;
 use canopy_content::map::blocks::{
     BASE_HEIGHT, BLOCK, Block, BlockKind, Blocks, Cut, LEVEL_HEIGHT, RampPlane, VOID_HEIGHT,
 };
+use canopy_content::map::slope::Slopes;
 use canopy_render::blockout::{BlockVertex, BlockoutMesh};
 use glam::Vec3;
 
@@ -34,6 +36,7 @@ pub fn color(block: Block) -> [f32; 3] {
         BlockKind::Deep => 0x2e6fa4,
         BlockKind::Ice => 0xbfe3ee,
         BlockKind::Void => 0x16131d,
+        BlockKind::Slope => 0xb9a46a,
     })
 }
 
@@ -133,11 +136,31 @@ const SIDES: [Side; 4] = [
     ((-1, 0), [(0.0, 0.0), (0.0, 1.0)]),
 ];
 
+/// What the blocks' regions make: the ramps' planes and the slopes' surface.
+struct Regions {
+    planes: Vec<Option<RampPlane>>,
+    slopes: Option<Slopes>,
+}
+
+impl Regions {
+    fn of(blocks: &Blocks) -> Self {
+        Self {
+            planes: blocks.ramp_planes(),
+            slopes: blocks.slopes(),
+        }
+    }
+
+    /// The slope's height at vertex (`vx`, `vz`), if a slope joining two levels has it.
+    fn slope(&self, vx: i32, vz: i32) -> Option<f32> {
+        self.slopes.as_ref().and_then(|s| s.at(vx, vz))
+    }
+}
+
 /// The height of column (`x`, `z`)'s top at its corner (`u`, `v`), on the side `side`
 /// (the half that owns that side when the column is cut).
 fn edge_height(
     blocks: &Blocks,
-    planes: &[Option<RampPlane>],
+    regions: &Regions,
     x: i32,
     z: i32,
     side: (i32, i32),
@@ -150,7 +173,15 @@ fn edge_height(
     }
     let block = blocks.at(x, z);
     if block.kind == BlockKind::Ramp {
-        return (blocks.ramp_height(planes, x, z, u, v), block);
+        return (blocks.ramp_height(&regions.planes, x, z, u, v), block);
+    }
+    if block.kind == BlockKind::Slope && block.cut == Cut::None {
+        let b = BLOCK as f32;
+        let (vx, vz) = (
+            x * BLOCK as i32 + (u * b).round() as i32,
+            z * BLOCK as i32 + (v * b).round() as i32,
+        );
+        return (regions.slope(vx, vz).unwrap_or(top(block)), block);
     }
     // A point just inside the side decides which half of a cut column owns it.
     let (su, sv) = (0.5 + side.0 as f32 * 0.49, 0.5 + side.1 as f32 * 0.49);
@@ -165,10 +196,10 @@ fn mesh(blocks: &Blocks) -> BlockoutMesh {
     let mut b = Builder {
         mesh: BlockoutMesh::default(),
     };
-    let planes = blocks.ramp_planes();
+    let regions = Regions::of(blocks);
     for z in 0..blocks.side as i32 {
         for x in 0..blocks.side as i32 {
-            column(&mut b, blocks, &planes, x, z);
+            column(&mut b, blocks, &regions, x, z);
         }
     }
     // Painted cells: a tile of their kind's colour over the top they lie on.
@@ -205,10 +236,19 @@ impl std::fmt::Debug for MeshCache {
     }
 }
 
+/// What a strip was built from: its rows' blocks, ramp planes, painted cells and slope
+/// vertices.
+type StripInputs = (
+    Vec<Block>,
+    Vec<Option<RampPlane>>,
+    Option<Vec<u8>>,
+    Option<Vec<f32>>,
+);
+
 /// One strip: what it was built from, its columns' faces and its painted tiles.
 #[derive(Clone)]
 struct Strip {
-    inputs: (Vec<Block>, Vec<Option<RampPlane>>, Option<Vec<u8>>),
+    inputs: StripInputs,
     columns: BlockoutMesh,
     cells: BlockoutMesh,
 }
@@ -218,7 +258,8 @@ struct Strip {
 /// them.
 pub fn mesh_cached(blocks: &Blocks, cache: &mut MeshCache) -> BlockoutMesh {
     let _span = tracing::info_span!("blockout_mesh").entered();
-    let planes = blocks.ramp_planes();
+    let regions = Regions::of(blocks);
+    let planes = &regions.planes;
     let side = blocks.side as i32;
     let strips = (side + STRIP - 1) / STRIP;
     if cache.strips.len() != strips as usize {
@@ -240,6 +281,11 @@ pub fn mesh_cached(blocks: &Blocks, cache: &mut MeshCache) -> BlockoutMesh {
                 .paint
                 .as_ref()
                 .map(|p| p[r0 * b * cells..r1 * b * cells].to_vec()),
+            // The slopes' vertices under these rows (a slope's region reaches far).
+            regions.slopes.as_ref().map(|s| {
+                let n = s.vertices;
+                s.heights[r0 * b * n..((r1 * b + 1) * n).min(s.heights.len())].to_vec()
+            }),
         );
         if cache
             .strips
@@ -253,7 +299,7 @@ pub fn mesh_cached(blocks: &Blocks, cache: &mut MeshCache) -> BlockoutMesh {
         };
         for z in z0..z1 {
             for x in 0..side {
-                column(&mut columns, blocks, &planes, x, z);
+                column(&mut columns, blocks, &regions, x, z);
             }
         }
         let mut tiles = Builder {
@@ -293,7 +339,7 @@ pub fn mesh_cached(blocks: &Blocks, cache: &mut MeshCache) -> BlockoutMesh {
 }
 
 /// Column (`x`, `z`)'s top and the walls where it stands above its neighbours.
-fn column(b: &mut Builder, blocks: &Blocks, planes: &[Option<RampPlane>], x: i32, z: i32) {
+fn column(b: &mut Builder, blocks: &Blocks, regions: &Regions, x: i32, z: i32) {
     let s = BLOCK as f32;
     let halo = MAP_HALO as f32;
     let up = Vec3::Y;
@@ -303,11 +349,29 @@ fn column(b: &mut Builder, blocks: &Blocks, planes: &[Option<RampPlane>], x: i32
     let corners = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)];
     // The top.
     if block.kind == BlockKind::Ramp {
-        let h = corners.map(|(u, v)| edge_height(blocks, planes, x, z, (0, 0), u, v).0);
+        let h = corners.map(|(u, v)| edge_height(blocks, regions, x, z, (0, 0), u, v).0);
         let p: [Vec3; 4] = std::array::from_fn(|k| at(corners[k].0, corners[k].1, h[k]));
         let n = (p[2] - p[0]).cross(p[1] - p[3]).normalize_or(up);
         let n = if n.y < 0.0 { -n } else { n };
         b.quad([p[0], p[3], p[2], p[1]], n, color(block));
+    } else if block.kind == BlockKind::Slope && block.cut == Cut::None {
+        // The hill cell by cell, on the slope's own vertices.
+        let bi = BLOCK as i32;
+        let fallback = top(block);
+        for cz in 0..bi {
+            for cx in 0..bi {
+                let p: [Vec3; 4] = std::array::from_fn(|k| {
+                    let (u, v) = corners[k];
+                    let (vx, vz) = (x * bi + cx + u as i32, z * bi + cz + v as i32);
+                    let y = regions.slope(vx, vz).unwrap_or(fallback);
+                    let (cu, cv) = ((cx as f32 + u) / s, (cz as f32 + v) / s);
+                    at(cu, cv, y)
+                });
+                let n = (p[2] - p[0]).cross(p[1] - p[3]).normalize_or(up);
+                let n = if n.y < 0.0 { -n } else { n };
+                b.quad([p[0], p[3], p[2], p[1]], n, color(block));
+            }
+        }
     } else if let Some((cx, cz)) = block.cut.corner() {
         let fill = blocks.sample(x, z, 0.5 + cx as f32 * 0.45, 0.5 + cz as f32 * 0.45);
         let own = Block {
@@ -361,15 +425,15 @@ fn column(b: &mut Builder, blocks: &Blocks, planes: &[Option<RampPlane>], x: i32
     }
     // Walls where this column stands above its neighbour.
     for ((dx, dz), [ca, cb]) in SIDES {
-        let (ha, mine) = edge_height(blocks, planes, x, z, (dx, dz), ca.0, ca.1);
-        let (hb, _) = edge_height(blocks, planes, x, z, (dx, dz), cb.0, cb.1);
+        let (ha, mine) = edge_height(blocks, regions, x, z, (dx, dz), ca.0, ca.1);
+        let (hb, _) = edge_height(blocks, regions, x, z, (dx, dz), cb.0, cb.1);
         // The neighbour's matching corners on its far side.
         let (na, nb) = (
             (ca.0 - dx as f32, ca.1 - dz as f32),
             (cb.0 - dx as f32, cb.1 - dz as f32),
         );
-        let (la, _) = edge_height(blocks, planes, x + dx, z + dz, (-dx, -dz), na.0, na.1);
-        let (lb, _) = edge_height(blocks, planes, x + dx, z + dz, (-dx, -dz), nb.0, nb.1);
+        let (la, _) = edge_height(blocks, regions, x + dx, z + dz, (-dx, -dz), na.0, na.1);
+        let (lb, _) = edge_height(blocks, regions, x + dx, z + dz, (-dx, -dz), nb.0, nb.1);
         b.wall(
             at(ca.0, ca.1, 0.0),
             at(cb.0, cb.1, 0.0),
@@ -395,7 +459,7 @@ fn painted_cell(b: &mut Builder, blocks: &Blocks, cx: i32, cz: i32) {
         ((cz % bi) as f32 + 0.5) / BLOCK as f32,
     );
     let cell = blocks.sample(x, z, u, v);
-    if cell.kind == BlockKind::Ramp {
+    if cell.kind.sloped() {
         return;
     }
     let block = Block { kind, ..cell };
@@ -576,7 +640,7 @@ mod tests {
                 let n = blocks.cells();
                 let (cx, cz) = (next(n) as i32, next(n) as i32);
                 for d in 0..6 {
-                    let kind = (next(3) > 0).then(|| kinds[next(8) as usize]);
+                    let kind = (next(3) > 0).then(|| kinds[next(9) as usize]);
                     blocks.paint_cell(cx + d, cz + d / 2, kind);
                 }
             } else {
@@ -584,7 +648,7 @@ mod tests {
                     for dx in 0..1 + next(3) as i32 {
                         let block = Block {
                             level: next(16) as u8,
-                            kind: kinds[next(8) as usize],
+                            kind: kinds[next(9) as usize],
                             cut: Cut::from_u8(next(5) as u8),
                             ramp: next(9) as u8,
                             style: next(3) as u8,

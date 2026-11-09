@@ -79,6 +79,7 @@ Every document also has **Form** (from its schema) and **JSON** (its text) in th
   - **Shaping:** `raise`, `lower`, `level` (with `level`, 0–15: sixteen levels of 3 m, flat ground at 1), `paint` (`kind`).
   - **Kinds** (`paint`, `cells`, `fill`): `ground`, `wall` (forest floor), `rock`, `shallow`, `deep`, `ice`, `void`, or `none` to clear painted cells. A **void** is a bottomless chasm: nothing walks or builds there, no ground is drawn, and the ledges round it fall into the biome's abyss; its level does not matter. In the block editor the kinds are on keys 1–8 (void is 8).
   - **Ramps:** `ramp` and `unramp` go from the top (`from`) to the foot (`to`).
+  - **Slopes** (D128): `slope` turns the blocks along a stroke across an edge (`points`, `radius` blocks each side) or inside an outline (`points` with `fill`) into a natural, walkable hill joining the edge's two levels, with no wall. `mode`: `rise` (the lower ground rises, default), `sink` (the upper sinks) or `meet` (halfway). A slope needs 2 blocks across per level: a narrower stroke is widened and the result's `note` says so; a narrower outline is refused. `unslope` turns slopes along `points` back to ground. In the block editor: the Slope tool (J), Brush or Lasso, the width slider, the mode picker, Shift removes. The Shape brushes work on top of a slope.
   - **Cuts:** `cut` and `uncut` work on the block at `to`; `corner` picks which corner.
   - **Corners:** `round` and `unround`.
   - **Cells:** `cells`, `uncells` and `fill` paint kinds cell by cell.
