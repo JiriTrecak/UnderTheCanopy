@@ -4,7 +4,7 @@
 //!   slot. `scene_out` (`frame.wgsl`) reads it for every opaque surface: whatever lies
 //!   under the level is seen through the water along the view, so a bed, a wall standing
 //!   into the water or a wading unit darkens with its real depth behind the surface.
-//!   Levels reach two vertices past the wet ones, so walls and banks standing on the
+//!   Levels reach three vertices past the wet ones, so walls and banks standing on the
 //!   water's edge see the same level as the water in front of them.
 //! - **Banks** ([`banks`]): per vertex the vector to the nearest bank (dry ground or the
 //!   top of a wall, D125) and that bank's height, which the water's reflections march
@@ -17,7 +17,7 @@ use crate::terrain::TerrainDesc;
 pub const NO_WATER: f32 = -30000.0;
 
 /// How many vertices past the wet ones the level reaches.
-const REACH: usize = 2;
+const REACH: usize = 3;
 
 /// Per-vertex level and profile slot of a world's water.
 #[derive(Debug, Clone, PartialEq)]
@@ -208,7 +208,7 @@ pub fn banks(terrain: &TerrainDesc) -> Vec<[f32; 2]> {
             }
         }
     }
-    (0..n * n)
+    let mut field = (0..n * n)
         .map(|i| {
             let s = nearest[i];
             if s == u32::MAX {
@@ -218,7 +218,29 @@ pub fn banks(terrain: &TerrainDesc) -> Vec<[f32; 2]> {
             let d = dist2(i, s).sqrt();
             [(d - before).clamp(0.0, BANK_REACH), height]
         })
-        .collect()
+        .collect::<Vec<_>>();
+    // The banks' heights come vertex by vertex; averaged over their neighbours they
+    // change smoothly along a diagonal wall instead of in cell steps.
+    for _ in 0..2 {
+        let before = field.clone();
+        for (i, out) in field.iter_mut().enumerate() {
+            let (x, z) = (i % n, i / n);
+            let (mut sum, mut count) = (0.0, 0.0);
+            for nz in z.saturating_sub(1)..=(z + 1).min(n - 1) {
+                for nx in x.saturating_sub(1)..=(x + 1).min(n - 1) {
+                    let h = before[nz * n + nx][1];
+                    if h > NO_WATER * 0.5 {
+                        sum += h;
+                        count += 1.0;
+                    }
+                }
+            }
+            if count > 0.0 {
+                out[1] = sum / count;
+            }
+        }
+    }
+    field
 }
 
 #[cfg(test)]

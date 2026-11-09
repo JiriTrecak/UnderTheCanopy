@@ -319,9 +319,11 @@ fn into_abyss(world: vec3f, color: vec3f) -> vec3f {
     return mix(color, frame.abyss.rgb, abyss_depth(world));
 }
 
-// One filtered compare in the sun's map at `world` (1 lit, 0 shadowed; 1 without
-// shadows or outside the map).
-fn sun_shadow_at(world: vec3f) -> f32 {
+// The sun's shadow on water (1 lit, 0 shadowed; 1 without shadows or outside the map),
+// soft: eight filtered compares over a disk about five
+// shadow texels wide, so the jagged silhouettes of rock never print as cell-like steps
+// on the water's flat face.
+fn soft_sun_shadow_at(world: vec3f) -> f32 {
     if (frame.sun_direction.w < 0.5) {
         return 1.0;
     }
@@ -330,7 +332,15 @@ fn sun_shadow_at(world: vec3f) -> f32 {
     if (any(uv < vec2f(0.0)) || any(uv > vec2f(1.0)) || clip.z >= 1.0) {
         return 1.0;
     }
-    return textureSampleCompareLevel(shadow_map, shadow_sampler, uv, clip.z - frame.shadow.w);
+    let reach = frame.shadow.x * 5.0;
+    var lit = 0.0;
+    for (var k = 0; k < 8; k++) {
+        let a = f32(k) * 2.3999632;
+        let r = sqrt((f32(k) + 0.5) / 8.0) * reach;
+        let o = vec2f(cos(a), sin(a)) * r;
+        lit += textureSampleCompareLevel(shadow_map, shadow_sampler, uv + o, clip.z - frame.shadow.w * 2.0);
+    }
+    return lit / 8.0;
 }
 
 // The light in a water's body, normalised to sunlit water: 1 in full sun, less in the
@@ -341,7 +351,7 @@ fn water_body_light(surface: vec3f) -> vec3f {
     let luma = vec3f(0.2126, 0.7152, 0.0722);
     let sun = dot(frame.sun.rgb, luma) * 0.31831 * max(frame.sun_direction.y, 0.0);
     let ambient = dot(frame.ambient.rgb, luma) * 0.6;
-    let shadow = sun_shadow_at(surface);
+    let shadow = soft_sun_shadow_at(surface);
     return vec3f((sun * mix(0.55, 1.0, shadow) + ambient) / max(sun + ambient, 0.001));
 }
 
@@ -364,7 +374,10 @@ fn under_water(world: vec3f, color: vec3f) -> vec3f {
     let ray = world - frame.eye.xyz;
     let down = max(-ray.y / max(length(ray), 0.001), 0.08);
     let along = below / down;
-    let path = 0.5 * (along + below);
+    // Gentle near the surface (rock just under it keeps its colour and shading, a little
+    // tinted), then the full absorption with depth: no line at the waterline.
+    let way = 0.5 * (along + below);
+    let path = way * way / (way + 0.8);
     let clarity = max(0.2, pr.shallow.a);
     let through = exp(-path / clarity * vec3f(1.7, 0.9, 0.65));
     let surface = world - ray * (along / max(length(ray), 0.001));
