@@ -32,6 +32,10 @@ const DROP_SLACK: f32 = 0.75;
 const LOW_DROP: f32 = 1.0;
 /// How much a straight piece may stretch or shrink to fit its stretch.
 const STRETCH: f32 = 0.15;
+/// How far each straight piece reaches over its neighbours at either end (a 4 m piece
+/// advances 3.2 m), so one piece's bulge covers the next one's recessed end and a run
+/// reads as one mass, not a row of columns.
+const OVERLAP: f32 = 0.4;
 /// The longest chamfer a convex corner's two 45° turns enclose (a cell's diagonal and a
 /// little).
 const CHAMFER: f32 = 1.6;
@@ -352,6 +356,7 @@ fn vary(at: Vec2, salt: i64, mirrors: bool) -> Vary {
         depth: 0.85 + 0.27 * unit(h, 8),
         shift: -0.18 * unit(h, 24),
         height: 0.82 + 0.36 * unit(h, 40),
+        bulge: -0.15 + 0.3 * unit(h, 48),
     }
 }
 
@@ -553,7 +558,11 @@ fn fit(
     let mut offset = 0.0;
     for (layer, &levels) in stack.iter().enumerate() {
         let options = pieces(kit, KitRole::Straight, levels, false);
-        let mut lengths: Vec<f32> = options.iter().map(|p| p.length).collect();
+        // Fitted by how far each piece advances (its length less the overlaps).
+        let mut lengths: Vec<f32> = options
+            .iter()
+            .map(|p| (p.length - 2.0 * OVERLAP).max(p.length * 0.5))
+            .collect();
         lengths.sort_by(|a, b| b.total_cmp(a));
         lengths.dedup();
         // Every mix of up to three lengths that fits; of those near the fewest pieces,
@@ -649,19 +658,21 @@ fn fit(
             let same: Vec<&KitPieceLook> = options
                 .iter()
                 .copied()
-                .filter(|p| (p.length - l).abs() < 1e-4)
+                .filter(|p| ((p.length - 2.0 * OVERLAP).max(p.length * 0.5) - l).abs() < 1e-4)
                 .collect();
             let salt = (layer * 1000 + i) as i64;
             let (piece, model) = choose(&same, at, salt, previous.as_deref());
             previous = Some(model.to_owned());
-            let end = s + l * stretch[i];
+            let f = stretch[i];
+            let end = s + l * f;
+            let reach = (piece.length - l) * 0.5 * f;
             layers_out.push(RockPiece {
                 model: model.to_owned(),
                 length: piece.length,
                 place: RockPlace::Bent {
                     path,
-                    from: s,
-                    to: end,
+                    from: s - reach,
+                    to: end + reach,
                 },
                 offset,
                 nominal,
@@ -919,7 +930,7 @@ mod tests {
             side,
         };
         let cells = classify(blocks, terrain.span() as usize);
-        let (meshes, _, _, rocks) = cliffs(&heights, &heights, &cells, None, &recipe());
+        let (meshes, _, _, rocks, _) = cliffs(&heights, &heights, &cells, None, &recipe());
         let clean = meshes.iter().map(|m| m.indices.len() / 3).sum();
         (clean, rocks.unwrap_or_default())
     }
@@ -982,7 +993,7 @@ mod tests {
             .filter(|p| matches!(p.place, RockPlace::Rigid { .. }))
             .count();
         assert!(corners >= 8, "outer and inner corners: {corners}");
-        // Bent pieces of one layer never overlap along their path.
+        // Bent pieces of one layer overlap only by their designed reach.
         let mut spans: BTreeMap<(usize, i32), Vec<(f32, f32)>> = BTreeMap::new();
         for p in &kit.pieces {
             if let RockPlace::Bent { path, from, to } = p.place {
@@ -1000,7 +1011,9 @@ mod tests {
         for list in spans.values_mut() {
             list.sort_by(|a, b| a.0.total_cmp(&b.0));
             for pair in list.windows(2) {
-                assert!(pair[1].0 >= pair[0].1 - 1e-3, "{pair:?} overlap");
+                let reach = 2.0 * OVERLAP * (1.0 + STRETCH) + 1e-3;
+                assert!(pair[1].0 >= pair[0].1 - reach, "{pair:?} overlap");
+                assert!(pair[1].0 > pair[0].0, "{pair:?} in order");
             }
         }
         assert!(

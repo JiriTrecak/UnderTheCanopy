@@ -734,8 +734,8 @@ fn fs_cap(in: CapOut) -> SceneOut {
 struct RockInfo {
     // 1 / tile, 1 / band, roughness, paint depth
     params: vec4f,
-    // the strata's albedo and normal layers in the tile arrays (NONE: no normal), the
-    // frost share's bits, 0
+    // the rock texture's albedo and normal layers in the tile arrays (NONE: no normal),
+    // the frost share's bits, 1 when the pieces carry their own colour
     tiles: vec4u,
 }
 
@@ -810,13 +810,23 @@ fn fs_rock(in: RockOut) -> SceneOut {
         n_x = sample_tile(rock.tiles.y, 1u, uv_x, dpdx(uv_x), dpdy(uv_x)).xyz * 2.0 - 1.0;
         n_z = sample_tile(rock.tiles.y, 1u, uv_z, dpdx(uv_z), dpdy(uv_z)).xyz * 2.0 - 1.0;
     }
-    // The strata, modulated by the piece's own albedo and occlusion.
-    var albedo = mix(mix(a_z, a_x, blend_x), a_y, blend_y).rgb * in.tint;
+    // The rock is the pieces' own colour (albedo × baked occlusion, COLOR_0): shape and
+    // shadow carry it. The rock texture adds only a fine, low-contrast grain around its
+    // mean, and the height a faint, wide drift of colour; no bands. Pieces without
+    // colour take the texture as it is.
+    let texture = mix(mix(a_z, a_x, blend_x), a_y, blend_y).rgb;
+    var albedo = texture;
+    if (rock.tiles.w == 1u) {
+        let mean = sample_tile(ax, 0u, uv_z, vec2f(64.0), vec2f(64.0)).rgb;
+        let grain = dot(texture, vec3f(0.2126, 0.7152, 0.0722)) / max(dot(mean, vec3f(0.2126, 0.7152, 0.0722)), 0.01);
+        let drift = 1.0 + 0.05 * sin(world.y * 0.35 + noise2(world.xz * 0.05) * 3.0);
+        albedo = in.tint * mix(1.0, clamp(grain, 0.5, 1.6), 0.22) * drift;
+    }
     // The images' across and up on each plane, added to the model's own normal.
     let on_x = vec3f(0.0, n_x.y, -n_x.x * side.x);
     let on_z = vec3f(n_z.x * side.y, n_z.y, 0.0);
-    // At half strength: the strata's relief, not facets.
-    var n = normalize(geo + mix(on_z, on_x, blend_x) * (1.0 - blend_y) * 0.5);
+    // Faint: the rock's grain, not its texture's bands.
+    var n = normalize(geo + mix(on_z, on_x, blend_x) * (1.0 - blend_y) * select(0.5, 0.15, rock.tiles.w == 1u));
     // High and low read apart: the rock darkens down the drop, lit at the top.
     // Ledges facing up catch the light: warmer and brighter than the faces under them.
     let fall = mix(1.0, 0.72, smoothstep(0.6, 8.0, in.below)) * mix(1.0, 1.25, smoothstep(0.35, 0.8, geo.y));

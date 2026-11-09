@@ -108,6 +108,7 @@ pub fn build(
         terrain.grass = canopy_scene::terrain::grass(
             ground_map,
             generated.as_ref().map(|g| g.standing.as_slice()),
+            generated.as_ref().map_or(&[][..], |g| g.lips.as_slice()),
             &look.biome,
         );
         let forest = look

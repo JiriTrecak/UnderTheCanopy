@@ -86,6 +86,9 @@ pub struct Vary {
     /// Exponent on the share of the way down the face: below 1 the face's features rise,
     /// above 1 they sink; the top and the foot stay.
     pub height: f32,
+    /// Metres the face below the lip stands out (or back) as a whole, so overlapping
+    /// neighbours show varied bulges; the lip keeps to the edge.
+    pub bulge: f32,
 }
 
 impl Default for Vary {
@@ -95,6 +98,7 @@ impl Default for Vary {
             depth: 1.0,
             shift: 0.0,
             height: 1.0,
+            bulge: 0.0,
         }
     }
 }
@@ -209,7 +213,8 @@ pub struct RockVertex {
     pub below: f32,
     /// How open the surface is (its hollows darker), 1 open.
     pub occlusion: f32,
-    /// The piece's own albedo × occlusion over the kit's mean (1: the strata as they are).
+    /// The piece's own albedo × baked occlusion (linear; white where a kit's pieces carry
+    /// none, which then shade with the rock texture alone).
     pub tint: [f32; 3],
 }
 
@@ -303,6 +308,14 @@ fn corner_ground(p: Vec2, turn: f32) -> Vec2 {
     }
 }
 
+/// Whether a kit's pieces carry their own colour (`COLOR_0`): then the rock is shaded
+/// from it, the rock texture adding only grain.
+fn coloured(mesh: &RockMesh) -> bool {
+    mesh.vertices
+        .iter()
+        .any(|v| v.tint.iter().any(|&c| c < 0.99))
+}
+
 /// Smooth value noise in 0…1 over world metres (deterministic: integer hashes only).
 fn noise(p: Vec2) -> f32 {
     let cell = p.floor();
@@ -365,6 +378,10 @@ fn place(piece: &RockPiece, walks: &[Walk], lip: Lip, p: Vec3) -> (Vec3, Vec2, f
         z *= 1.0 + (v.depth - 1.0) * ends;
     }
     z += v.shift * ends * smooth(-1.0, -0.3, z);
+    // The whole face below the lip out or back, never the lip itself.
+    if matches!(piece.place, RockPlace::Bent { .. }) {
+        z += v.bulge * smooth(0.8, 1.8, -(piece.offset + p.y)) * smooth(-0.6, 0.0, p.z);
+    }
     // Height: the face's features move up or down, the top and the foot stay.
     let height = 1.0 + (v.height - 1.0) * ends;
     let yy = piece.offset + p.y;
@@ -485,20 +502,7 @@ pub fn bake(kit: &RockKit, models: &mut impl FnMut(&str) -> Option<Arc<PieceMode
         }
     }
     weld(&mut out);
-    // The pieces' own colour modulates the strata around their mean, so the strata keep
-    // the kit's colour and the pieces add their hollows, stains and lit faces.
-    if !out.vertices.is_empty() {
-        let sum = out
-            .vertices
-            .iter()
-            .fold(Vec3::ZERO, |s, v| s + Vec3::from(v.tint));
-        let mean = (sum / out.vertices.len() as f32).max(Vec3::splat(0.02));
-        for v in &mut out.vertices {
-            v.tint = (Vec3::from(v.tint) / mean)
-                .clamp(Vec3::splat(0.25), Vec3::splat(1.8))
-                .to_array();
-        }
-    }
+
     out
 }
 
@@ -577,8 +581,8 @@ fn weld(mesh: &mut RockMesh) {
 struct RockUniform {
     /// 1 / tile, 1 / band, roughness, paint depth.
     params: [f32; 4],
-    /// The strata's albedo and normal layers in the terrain's tile arrays (none: no
-    /// normal), the frost share's bits, 0.
+    /// The rock texture's albedo and normal layers in the terrain's tile arrays (none: no
+    /// normal), the frost share's bits, and whether the pieces carry their own colour.
     tiles: [u32; 4],
 }
 
@@ -675,7 +679,12 @@ impl RocksGpu {
                         rock.roughness,
                         rock.paint_depth,
                     ],
-                    tiles: [tile[0], tile[1], rock.frost.to_bits(), 0],
+                    tiles: [
+                        tile[0],
+                        tile[1],
+                        rock.frost.to_bits(),
+                        u32::from(coloured(&mesh)),
+                    ],
                 }),
                 usage: wgpu::BufferUsages::UNIFORM,
             });

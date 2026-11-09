@@ -35,6 +35,9 @@ pub struct Generated {
     pub surface: Option<Vec<i16>>,
     /// The ground per vertex before the walls sink behind them: what grass stands on.
     pub standing: Vec<f32>,
+    /// Where cliff kit pieces stand: each covered wall's edge (two ends at the wall's top,
+    /// x z) and its way down, so grass keeps back from the pieces' lips.
+    pub lips: Vec<[Vec2; 3]>,
 }
 
 fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {
@@ -190,7 +193,7 @@ pub fn generate(map: &UtcMap, biome: &BiomeConfig) -> Option<Generated> {
         .chunks_exact(4)
         .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
         .collect();
-    let (cliffs, caps, steep, rocks) = cliffs(
+    let (cliffs, caps, steep, rocks, lips) = cliffs(
         &heights,
         &levels,
         &cells,
@@ -215,8 +218,19 @@ pub fn generate(map: &UtcMap, biome: &BiomeConfig) -> Option<Generated> {
         rocks,
         surface,
         standing,
+        lips,
     })
 }
+
+/// What [`cliffs`] makes: the clean walls by look, their tops, the cells they cross, the
+/// kits' pieces and the edges those stand on ([`Generated::lips`]).
+type Walls = (
+    Vec<CliffMesh>,
+    WallCaps,
+    Vec<SteepCell>,
+    Option<RockLayout>,
+    Vec<[Vec2; 3]>,
+);
 
 /// A cell a wall crosses (x, z in the terrain's grid) and the drop that made it a wall.
 type SteepCell = ((usize, usize), f32);
@@ -1049,12 +1063,13 @@ fn cliffs(
     cells: &Cells,
     painted: Option<&Grid>,
     recipe: &BlockLook,
-) -> (Vec<CliffMesh>, WallCaps, Vec<SteepCell>, Option<RockLayout>) {
+) -> Walls {
     let _span = tracing::info_span!("blocks_cliffs").entered();
     let mut caps = WallCaps::default();
     let Some(own) = recipe.cliff.as_ref() else {
-        return (Vec::new(), caps, Vec::new(), None);
+        return (Vec::new(), caps, Vec::new(), None, Vec::new());
     };
+    let mut lips = Vec::new();
     let looks: Vec<&CliffLook> = std::iter::once(own).chain(&recipe.walls).collect();
     let mut meshes: Vec<MeshBuilder> = looks
         .iter()
@@ -1115,6 +1130,7 @@ fn cliffs(
             continue;
         }
         if placed.as_ref().is_some_and(|p| p.covered[i]) {
+            lips.push([s.face_at(0.0), s.face_at(1.0), s.down.normalize_or_zero()]);
             wall(None, &mut caps, s);
             continue;
         }
@@ -1149,7 +1165,7 @@ fn cliffs(
         .collect();
     let steep = segments.iter().map(|s| (s.cell, s.step)).collect();
     let rocks = placed.map(|p| p.layout).filter(|l| !l.kits.is_empty());
-    (meshes, caps, steep, rocks)
+    (meshes, caps, steep, rocks, lips)
 }
 
 #[cfg(test)]
@@ -1234,7 +1250,7 @@ mod tests {
             water.vertex(18 * 4 + 2, 18 * 4 + 2) < rim - a.depth,
             "no water in a void"
         );
-        let (meshes, _, _, _) = cliffs(&heights, &heights, &cells, None, &recipe);
+        let (meshes, _, _, _, _) = cliffs(&heights, &heights, &cells, None, &recipe);
         let lowest = meshes[0]
             .vertices
             .iter()
