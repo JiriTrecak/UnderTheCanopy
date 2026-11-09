@@ -493,12 +493,22 @@ pub fn bake(kit: &RockKit, models: &mut impl FnMut(&str) -> Option<Arc<PieceMode
                 tint: color.to_array(),
             });
         }
-        if piece.vary.mirror {
-            for t in model.indices.chunks_exact(3) {
+        // Slivers (an area under 1 % of the longest edge squared) are left out: on open
+        // generated shells they show as dark flaps.
+        let sliver = |t: &[u32]| {
+            let [a, b, c] = [t[0], t[1], t[2]].map(|i| model.positions[i as usize]);
+            let longest = (b - a)
+                .length_squared()
+                .max((c - b).length_squared())
+                .max((a - c).length_squared());
+            (b - a).cross(c - a).length() * 0.5 < 0.01 * longest
+        };
+        for t in model.indices.chunks_exact(3).filter(|t| !sliver(t)) {
+            if piece.vary.mirror {
                 out.indices.extend([base + t[0], base + t[2], base + t[1]]);
+            } else {
+                out.indices.extend([base + t[0], base + t[1], base + t[2]]);
             }
-        } else {
-            out.indices.extend(model.indices.iter().map(|&i| base + i));
         }
     }
     weld(&mut out);
@@ -746,8 +756,10 @@ impl RocksGpu {
                 compilation_options: Default::default(),
                 buffers: &buffers,
             },
+            // Generated pieces are open shells (double-sided in their glTF): their insides
+            // draw too, shaded as the side facing the eye.
             primitive: wgpu::PrimitiveState {
-                cull_mode: Some(wgpu::Face::Back),
+                cull_mode: None,
                 ..Default::default()
             },
             depth_stencil: Some(targets::scene_depth(true)),

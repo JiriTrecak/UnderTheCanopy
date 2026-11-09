@@ -33,9 +33,9 @@ const LOW_DROP: f32 = 1.0;
 /// How much a straight piece may stretch or shrink to fit its stretch.
 const STRETCH: f32 = 0.15;
 /// How far each straight piece reaches over its neighbours at either end (a 4 m piece
-/// advances 3.2 m), so one piece's bulge covers the next one's recessed end and a run
+/// advances 2 m), so one piece's bulge covers the next one's recessed end and a run
 /// reads as one mass, not a row of columns.
-const OVERLAP: f32 = 0.4;
+const OVERLAP: f32 = 1.0;
 /// The longest chamfer a convex corner's two 45° turns enclose (a cell's diagonal and a
 /// little).
 const CHAMFER: f32 = 1.6;

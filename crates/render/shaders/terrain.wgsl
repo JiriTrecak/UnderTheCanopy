@@ -787,9 +787,10 @@ fn vs_rock_shadow(
 // above on its tops; up-facing rock near the wall's top is the plateau's ground, read
 // behind the edge as a wall's top is (`fs_cap`), so the paint runs onto the lip.
 @fragment
-fn fs_rock(in: RockOut) -> SceneOut {
+fn fs_rock(in: RockOut, @builtin(front_facing) front: bool) -> SceneOut {
     let world = in.world;
-    let geo = normalize(in.normal);
+    // An open shell's inside, seen through its open edge, shades as the side facing us.
+    let geo = select(-1.0, 1.0, front) * normalize(in.normal);
     let dx = dpdx(world);
     let dy = dpdy(world);
     let side = select(vec2f(-1.0), vec2f(1.0), geo.xz >= vec2f(0.0));
@@ -830,14 +831,16 @@ fn fs_rock(in: RockOut) -> SceneOut {
     // High and low read apart: the rock darkens down the drop, lit at the top.
     // Ledges facing up catch the light: warmer and brighter than the faces under them.
     let fall = mix(1.0, 0.72, smoothstep(0.6, 8.0, in.below)) * mix(1.0, 1.25, smoothstep(0.35, 0.8, geo.y));
-    albedo = frosted(albedo, n, world, frost_amount() * bitcast<f32>(rock.tiles.z)) * mix(0.45, 1.0, in.occlusion) * fall;
+    // An inside is a hollow: dark, as a crevice would be.
+    let inside = select(0.35, 1.0, front);
+    albedo = frosted(albedo, n, world, frost_amount() * bitcast<f32>(rock.tiles.z)) * mix(0.45, 1.0, in.occlusion) * fall * inside;
     var surface: Surface;
     surface.position = world;
     surface.normal = n;
     surface.albedo = albedo;
     surface.roughness = rock.params.z;
     surface.metalness = 0.0;
-    surface.occlusion = in.occlusion;
+    surface.occlusion = in.occlusion * inside;
     surface.backside = 0.0;
     surface.specular = 1.0;
     surface.model = LIGHT_STANDARD;
