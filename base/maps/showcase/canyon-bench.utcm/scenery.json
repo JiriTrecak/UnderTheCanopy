@@ -2,39 +2,116 @@
   "objects": [
     {
       "id": "mass.0",
-      "asset": "scenery.charred-mass-shelf",
-      "x": 77.6,
-      "z": 86.11,
+      "asset": "scenery.charred-mass-lobes",
+      "x": 65.0,
+      "z": 75.35,
       "elevation": 5.6,
       "heightMode": "absolute",
       "yaw": 0.0,
-      "scale": 1.3,
-      "tint": "#b89ca4"
+      "scale": 0.85,
+      "tint": "#7f6c71"
     },
     {
       "id": "mass.1",
       "asset": "scenery.charred-mass-pair",
-      "x": 71.2,
-      "z": 89.55,
+      "x": 72.55,
+      "z": 76.08,
       "elevation": 5.6,
       "heightMode": "absolute",
-      "yaw": 2.0944,
-      "scale": 1.1,
-      "tint": "#b89ca4"
+      "yaw": 0.0,
+      "scale": 1.0,
+      "tint": "#7f6c71"
     },
     {
       "id": "mass.2",
-      "asset": "scenery.charred-mass-lobes",
-      "x": 76.8,
-      "z": 99.01,
+      "asset": "scenery.charred-mass-shelf",
+      "x": 78.3,
+      "z": 80.0,
       "elevation": 5.6,
       "heightMode": "absolute",
-      "yaw": 2.0071,
-      "scale": 1.4,
-      "tint": "#b89ca4"
+      "yaw": -0.4014,
+      "scale": 1.45,
+      "tint": "#7f6c71"
     },
     {
       "id": "mass.3",
+      "asset": "scenery.charred-mass-pair",
+      "x": 72.2,
+      "z": 99.4,
+      "elevation": 5.6,
+      "heightMode": "absolute",
+      "yaw": 0.0,
+      "scale": 1.5,
+      "tint": "#7f6c71"
+    },
+    {
+      "id": "mass.4",
+      "asset": "scenery.charred-mass-lobes",
+      "x": 75.1,
+      "z": 105.7,
+      "elevation": 5.6,
+      "heightMode": "absolute",
+      "yaw": 0.5236,
+      "scale": 0.95,
+      "tint": "#7f6c71"
+    },
+    {
+      "id": "mass.5",
+      "asset": "scenery.charred-mass-lobes",
+      "x": 83.88,
+      "z": 95.09,
+      "elevation": -0.4,
+      "heightMode": "absolute",
+      "yaw": 0.3491,
+      "scale": 0.75,
+      "tint": "#7f6c71"
+    },
+    {
+      "id": "mass.6",
+      "asset": "scenery.charred-mass-pair",
+      "x": 89.0,
+      "z": 98.3,
+      "elevation": -0.4,
+      "heightMode": "absolute",
+      "yaw": 0.0,
+      "scale": 0.95,
+      "tint": "#7f6c71"
+    },
+    {
+      "id": "mass.7",
+      "asset": "scenery.charred-mass-lobes",
+      "x": 90.57,
+      "z": 104.65,
+      "elevation": -0.4,
+      "heightMode": "absolute",
+      "yaw": 0.6981,
+      "scale": 0.9,
+      "tint": "#7f6c71"
+    },
+    {
+      "id": "mass.8",
+      "asset": "scenery.charred-mass-pair",
+      "x": 94.84,
+      "z": 113.24,
+      "elevation": -0.4,
+      "heightMode": "absolute",
+      "yaw": 0.5236,
+      "scale": 1.1,
+      "tint": "#7f6c71"
+    },
+    {
+      "id": "mass.9",
+      "asset": "scenery.charred-mass-slab",
+      "x": 94.02,
+      "z": 118.86,
+      "elevation": -0.4,
+      "heightMode": "absolute",
+      "yaw": 1.2217,
+      "scale": 0.9,
+      "tint": "#7f6c71"
+    },
+    {
+      "id": "mass.10",
       "asset": "scenery.charred-mass-knob",
       "x": 171.5,
       "z": 185.25,
@@ -42,10 +119,10 @@
       "heightMode": "absolute",
       "yaw": 0.0,
       "scale": 1.2,
-      "tint": "#b89ca4"
+      "tint": "#7f6c71"
     },
     {
-      "id": "mass.4",
+      "id": "mass.11",
       "asset": "scenery.charred-mass-shelf",
       "x": 179.0,
       "z": 179.0,
@@ -53,10 +130,10 @@
       "heightMode": "absolute",
       "yaw": 0.0,
       "scale": 1.5,
-      "tint": "#b89ca4"
+      "tint": "#7f6c71"
     },
     {
-      "id": "mass.5",
+      "id": "mass.12",
       "asset": "scenery.charred-mass-lobes",
       "x": 159.0,
       "z": 187.75,
@@ -64,10 +141,10 @@
       "heightMode": "absolute",
       "yaw": 0.3491,
       "scale": 1.4,
-      "tint": "#b89ca4"
+      "tint": "#7f6c71"
     },
     {
-      "id": "mass.6",
+      "id": "mass.13",
       "asset": "scenery.charred-mass-slab",
       "x": 192.75,
       "z": 195.25,
@@ -75,7 +152,7 @@
       "heightMode": "absolute",
       "yaw": 4.7124,
       "scale": 1.0,
-      "tint": "#b89ca4"
+      "tint": "#7f6c71"
     }
   ]
 }
