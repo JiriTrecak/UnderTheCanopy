@@ -826,6 +826,22 @@ fn atmosphere_flows(ui: &mut Ui) {
     ui.settle();
     ui.check(unsaved(ui) > before, "painting the ground is an edit");
     undo_all(ui, 4);
+    // The grass brush (D127): a stroke paints grass, as one undo step.
+    ui.flow("grass brush");
+    ui.key(egui::Key::A, egui::Modifiers::NONE);
+    ui.check(
+        ui.shows("Shift clears the grass"),
+        "A picks the grass brush",
+    );
+    let before = unsaved(ui);
+    ui.drag(
+        pos2(w * 0.42, h * 0.55),
+        pos2(w * 0.55, h * 0.57),
+        PointerButton::Primary,
+    );
+    ui.settle();
+    ui.check(unsaved(ui) > before, "painting grass is an edit");
+    undo_all(ui, 4);
 }
 
 /// The block editor: its tools by click and key, the views, placing, selecting and
@@ -864,6 +880,7 @@ fn map_flows(ui: &mut Ui) {
         (Key::O, "Round"),
         (Key::C, "Cells"),
         (Key::F, "Walls"),
+        (Key::A, "Grass"),
         (Key::P, "Place"),
         (Key::Q, "Raise"),
     ] {

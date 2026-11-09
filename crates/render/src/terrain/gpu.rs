@@ -226,6 +226,8 @@ pub struct TerrainGpu {
     pub rocks: Option<super::rocks::RocksGpu>,
     aux_group: wgpu::BindGroup,
     foundations: FoundationsGpu,
+    /// The map's grass blades (D127).
+    grass: Option<super::grass::GrassGpu>,
     // Scratch, reused every frame.
     draws: Vec<ChunkDraw>,
     shadow_draws: Vec<ChunkDraw>,
@@ -1089,7 +1091,76 @@ impl TerrainGpu {
         };
         bytes += rocks.as_ref().map_or(0, |r| r.bytes);
 
+        // The map's grass: the ground's albedo baked from above once (its roots' colour),
+        // then the blades' own resources.
+        let grass = match &desc.grass {
+            Some(grass) => {
+                let _span = tracing::info_span!("grass_ground_bake").entered();
+                let bake = super::grass::GroundBake::target(device, desc.span);
+                let bake_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                    label: Some("grass ground bake"),
+                    bind_group_layouts: &[None, Some(&layout)],
+                    immediate_size: 0,
+                });
+                let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                    label: Some("grass ground bake"),
+                    layout: Some(&bake_layout),
+                    vertex: wgpu::VertexState {
+                        module: &shader,
+                        entry_point: Some("vs_bake"),
+                        compilation_options: Default::default(),
+                        buffers: &[],
+                    },
+                    primitive: wgpu::PrimitiveState::default(),
+                    depth_stencil: None,
+                    multisample: wgpu::MultisampleState::default(),
+                    fragment: Some(wgpu::FragmentState {
+                        module: &shader,
+                        entry_point: Some("fs_bake"),
+                        compilation_options: Default::default(),
+                        targets: &[Some(wgpu::TextureFormat::Rgba8UnormSrgb.into())],
+                    }),
+                    multiview_mask: None,
+                    cache: None,
+                });
+                let target = bake
+                    .texture
+                    .create_view(&wgpu::TextureViewDescriptor::default());
+                let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                    label: Some("grass ground bake"),
+                });
+                {
+                    let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                        label: Some("grass ground bake"),
+                        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                            view: &target,
+                            depth_slice: None,
+                            resolve_target: None,
+                            ops: wgpu::Operations {
+                                load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                                store: wgpu::StoreOp::Store,
+                            },
+                        })],
+                        depth_stencil_attachment: None,
+                        timestamp_writes: None,
+                        occlusion_query_set: None,
+                        multiview_mask: None,
+                    });
+                    rp.set_pipeline(&pipeline);
+                    rp.set_bind_group(1, &bind_group, &[]);
+                    rp.draw(0..3, 0..1);
+                }
+                queue.submit([encoder.finish()]);
+                let gpu =
+                    super::grass::GrassGpu::new(device, queue, grass, desc, &bake, frame_layout)?;
+                bytes += gpu.bytes;
+                Some(gpu)
+            }
+            None => None,
+        };
+
         Ok(Self {
+            grass,
             lowest: lowest - 1.0,
             draws: Vec::with_capacity((grid.chunks * grid.chunks) as usize),
             shadow_draws: Vec::with_capacity((grid.chunks * grid.chunks) as usize),
@@ -1304,5 +1375,14 @@ impl TerrainGpu {
     /// The focus ground height and terrain queries for cameras.
     pub fn chunk_grid(&self) -> &ChunkGrid {
         &self.grid
+    }
+
+    /// The map's grass, when it has any.
+    pub fn grass(&self) -> Option<&super::grass::GrassGpu> {
+        self.grass.as_ref()
+    }
+
+    pub fn grass_mut(&mut self) -> Option<&mut super::grass::GrassGpu> {
+        self.grass.as_mut()
     }
 }

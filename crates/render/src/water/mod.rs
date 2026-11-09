@@ -9,11 +9,17 @@
 //!   wet when its centre or a corner lies within 0.15 of the water), in 32-cell chunks
 //!   culled on the CPU. Swells move the vertices with a depth-scaled amplitude that never
 //!   changes phase (`water.wgsl`).
-//! - **Look**: body colour from the water column through the profile's shallow and deep
-//!   colours and clarity, caustics, the old reflection cube and glints, shore, crest and
-//!   flow foam, ripples from moving bodies ([`ripples`]).
+//! - **Depth**: everything under the surface is seen through the water by `scene_out`
+//!   (`frame.wgsl`): the bed, walls and wading units darken towards the profile's body
+//!   colour with their depth along the view ([`medium`]).
+//! - **Surface**: the reflection (the profile's sky or the shared woodland cube, and the
+//!   banks and walls over the water, [`medium::banks`]) by Fresnel, roughened by small
+//!   waves carried along the current, the sun's highlight and glints, caustics, shore,
+//!   crest and flow foam, ripples from moving bodies ([`ripples`]).
 
 pub mod gpu;
+pub mod medium;
+pub mod mirror;
 pub mod ripples;
 
 use crate::terrain::{CHUNK, TerrainDesc};
@@ -130,7 +136,23 @@ pub struct WaterProfile {
     /// Frozen water: shelf width (metres), floes (0–1), cracks (0–1) and the ice's
     /// linear colour; none when the width is 0.
     pub ice: WaterIce,
+    /// The sky it reflects; `None` reflects the shared woodland cube.
+    pub sky: Option<WaterSky>,
+    /// Linear colour of the banks and walls in its reflection.
+    pub bank: [f32; 3],
 }
+
+/// The sky a water reflects (linear colours).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct WaterSky {
+    pub zenith: [f32; 3],
+    pub horizon: [f32; 3],
+    /// Cloud cover, 0–1.
+    pub clouds: f32,
+}
+
+/// Banks in a reflection when a profile names no colour: a dark earth (linear).
+pub const DEFAULT_BANK: [f32; 3] = [0.035, 0.03, 0.025];
 
 /// The ice of frozen water.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -191,9 +213,14 @@ impl WaterDesc {
     }
 }
 
-/// Eight rows per profile, as `water.wgsl` reads them.
-pub fn profile_rows(p: &WaterProfile) -> [[f32; 4]; 8] {
+/// Rows per profile, as `WaterProfile` in `frame.wgsl` reads them.
+pub const PROFILE_ROWS: usize = 11;
+
+/// A profile's rows, as `WaterProfile` in `frame.wgsl` reads them.
+pub fn profile_rows(p: &WaterProfile) -> [[f32; 4]; PROFILE_ROWS] {
     let w = &p.waves;
+    let sky = p.sky.unwrap_or_default();
+    let own_sky = if p.sky.is_some() { 1.0 } else { 0.0 };
     [
         [p.shallow[0], p.shallow[1], p.shallow[2], p.clarity],
         [p.deep[0], p.deep[1], p.deep[2], p.reflection_strength],
@@ -213,6 +240,9 @@ pub fn profile_rows(p: &WaterProfile) -> [[f32; 4]; 8] {
         ],
         [p.ice.width, p.ice.floes, p.ice.cracks, 0.0],
         [p.ice.color[0], p.ice.color[1], p.ice.color[2], 0.0],
+        [sky.zenith[0], sky.zenith[1], sky.zenith[2], sky.clouds],
+        [sky.horizon[0], sky.horizon[1], sky.horizon[2], own_sky],
+        [p.bank[0], p.bank[1], p.bank[2], 0.0],
     ]
 }
 
@@ -307,55 +337,82 @@ pub fn vertex_fields(terrain: &TerrainDesc) -> (Vec<f32>, Vec<f32>) {
     (terrain.water.clone(), depth)
 }
 
-/// How far each vertex is from dry ground (metres, chamfer distance over the vertex grid,
-/// at most 64): where frozen water's shelf and floes lie.
-pub fn shore_distance(depths: &[f32], n: u32) -> Vec<f32> {
-    let n = n as usize;
-    let far = 64.0f32;
-    let mut d: Vec<f32> = depths
+/// Texels per side of the small waves' slope field.
+pub const WAVES_SIZE: u32 = 128;
+
+/// The small waves' surface slopes over one tile that repeats seamlessly: a sum of
+/// travelling-wave crests of many lengths and directions (whole cycles per tile, so it
+/// tiles), longer waves taller, mostly across one axis. RG8 snorm texels (x and z slope,
+/// the steepest at ±1), every mip level down to 1², largest first; the shader scales
+/// them by the profile's ripple strength.
+pub fn wave_slopes() -> Vec<Vec<[i8; 2]>> {
+    let n = WAVES_SIZE as usize;
+    // A fixed LCG: the same field every run.
+    let mut state = 0x2545_f491_u32;
+    let mut next = move || {
+        state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        f64::from(state >> 8) / f64::from(1u32 << 24)
+    };
+    let mut waves = Vec::new();
+    while waves.len() < 56 {
+        let kx = (next() * 41.0) as i32 - 20;
+        let kz = (next() * 41.0) as i32 - 20;
+        let k = f64::from(kx * kx + kz * kz).sqrt();
+        if !(2.0..=20.0).contains(&k) {
+            continue;
+        }
+        // Most waves run across the x axis; turned copies make the second scale.
+        let lean = (f64::from(kx) / k).abs();
+        let amplitude = k.powf(-1.5) * (0.35 + 0.65 * lean);
+        waves.push((
+            f64::from(kx),
+            f64::from(kz),
+            amplitude,
+            next() * std::f64::consts::TAU,
+        ));
+    }
+    let mut slopes = vec![[0.0f64; 2]; n * n];
+    let mut most = 0.0f64;
+    for (i, s) in slopes.iter_mut().enumerate() {
+        let (u, v) = ((i % n) as f64 / n as f64, (i / n) as f64 / n as f64);
+        for &(kx, kz, a, phase) in &waves {
+            let arg = std::f64::consts::TAU * (kx * u + kz * v) + phase;
+            // Rounded troughs and sharper crests: the slope of sin + 0.25 sin(2x).
+            let d = a * std::f64::consts::TAU * (arg.cos() + 0.5 * (2.0 * arg).cos());
+            s[0] += d * kx;
+            s[1] += d * kz;
+        }
+        most = most.max(s[0].abs()).max(s[1].abs());
+    }
+    let mut level: Vec<[f32; 2]> = slopes
         .iter()
-        .map(|&depth| if depth <= 0.05 { 0.0 } else { far })
+        .map(|s| [(s[0] / most) as f32, (s[1] / most) as f32])
         .collect();
-    let (a, b) = (1.0f32, std::f32::consts::SQRT_2);
-    for z in 0..n {
-        for x in 0..n {
-            let i = z * n + x;
-            let mut v = d[i];
-            if x > 0 {
-                v = v.min(d[i - 1] + a);
+    let quantise = |l: &[[f32; 2]]| -> Vec<[i8; 2]> {
+        l.iter()
+            .map(|s| s.map(|v| (v.clamp(-1.0, 1.0) * 127.0).round() as i8))
+            .collect()
+    };
+    let mut mips = vec![quantise(&level)];
+    let mut side = n;
+    while side > 1 {
+        let half = side / 2;
+        let mut down = vec![[0.0f32; 2]; half * half];
+        for z in 0..half {
+            for x in 0..half {
+                let at = |dx: usize, dz: usize| level[(2 * z + dz) * side + 2 * x + dx];
+                let sum = [at(0, 0), at(1, 0), at(0, 1), at(1, 1)];
+                down[z * half + x] = [
+                    sum.iter().map(|s| s[0]).sum::<f32>() / 4.0,
+                    sum.iter().map(|s| s[1]).sum::<f32>() / 4.0,
+                ];
             }
-            if z > 0 {
-                v = v.min(d[i - n] + a);
-                if x > 0 {
-                    v = v.min(d[i - n - 1] + b);
-                }
-                if x + 1 < n {
-                    v = v.min(d[i - n + 1] + b);
-                }
-            }
-            d[i] = v;
         }
+        level = down;
+        side = half;
+        mips.push(quantise(&level));
     }
-    for z in (0..n).rev() {
-        for x in (0..n).rev() {
-            let i = z * n + x;
-            let mut v = d[i];
-            if x + 1 < n {
-                v = v.min(d[i + 1] + a);
-            }
-            if z + 1 < n {
-                v = v.min(d[i + n] + a);
-                if x + 1 < n {
-                    v = v.min(d[i + n + 1] + b);
-                }
-                if x > 0 {
-                    v = v.min(d[i + n - 1] + b);
-                }
-            }
-            d[i] = v;
-        }
-    }
-    d
+    mips
 }
 
 /// The 256² hash lattice of the water noise: R = hash(i), G = hash(i + 31.7) (old
@@ -416,28 +473,18 @@ impl ripples::WaterField for TerrainDesc {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests_support {
     use super::*;
     use crate::terrain::{LayerKind, TerrainLayer, TextureGrid};
 
-    /// A 64-cell terrain: a lake (bed −1, water 0) in the west half, dry land at 1 in
-    /// the east half.
-    fn terrain() -> TerrainDesc {
-        let span = 64u32;
+    /// A dry, flat terrain of `span` cells, vertex 0 at the origin.
+    pub fn flat(span: u32) -> TerrainDesc {
         let w = (span + 1) as usize;
-        let mut heights = vec![1.0; w * w];
-        for z in 0..w {
-            for x in 0..w {
-                if x <= 20 {
-                    heights[z * w + x] = -1.0;
-                }
-            }
-        }
         TerrainDesc {
             span,
-            origin: -16.0,
-            water: vec![0.0; w * w],
-            heights,
+            origin: 0.0,
+            water: vec![-1.0; w * w],
+            heights: vec![0.0; w * w],
             layers: vec![TerrainLayer {
                 kind: LayerKind::Base { tiling: 1.0 },
                 albedo: String::new(),
@@ -459,10 +506,11 @@ mod tests {
             abyss: None,
             caps: None,
             rocks: None,
+            grass: None,
         }
     }
 
-    fn profile() -> WaterProfile {
+    pub fn profile() -> WaterProfile {
         WaterProfile {
             shallow: [0.1, 0.2, 0.2],
             deep: [0.0, 0.05, 0.1],
@@ -477,7 +525,31 @@ mod tests {
             glint: 0.0,
             ice: Default::default(),
             waves: DEFAULT_WAVES,
+            sky: None,
+            bank: DEFAULT_BANK,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::tests_support::profile;
+    use super::*;
+
+    /// A 64-cell terrain: a lake (bed −1, water 0) in the west half, dry land at 1 in
+    /// the east half.
+    fn terrain() -> TerrainDesc {
+        let mut t = tests_support::flat(64);
+        let w = 65;
+        t.origin = -16.0;
+        t.water = vec![0.0; w * w];
+        t.heights = vec![1.0; w * w];
+        for z in 0..w {
+            for x in 0..=20 {
+                t.heights[z * w + x] = -1.0;
+            }
+        }
+        t
     }
 
     #[test]
@@ -537,6 +609,29 @@ mod tests {
         };
         assert!(bad.validate().is_err());
         assert!(parse(r#"{ "reflection": { "asset": "r", "size": 64, "levels": 7 }, "caustics": "c", "x": 1 }"#).is_err());
+    }
+
+    #[test]
+    fn the_wave_field_tiles_and_has_every_mip() {
+        let mips = wave_slopes();
+        assert_eq!(mips.len(), WAVES_SIZE.trailing_zeros() as usize + 1);
+        let n = WAVES_SIZE as usize;
+        let top = &mips[0];
+        assert_eq!(top.len(), n * n);
+        assert!(top.iter().any(|s| s[0].abs() == 127 || s[1].abs() == 127));
+        // Across the seam the field changes no more than between any two neighbours.
+        let step = |a: [i8; 2], b: [i8; 2]| (i32::from(a[0]) - i32::from(b[0])).abs();
+        let inside = (0..n * n)
+            .filter(|i| i % n + 1 < n)
+            .map(|i| step(top[i + 1], top[i]))
+            .max()
+            .unwrap();
+        let seam = (0..n)
+            .map(|z| step(top[z * n], top[z * n + n - 1]))
+            .max()
+            .unwrap();
+        assert!(seam <= inside, "seam {seam}, inside {inside}");
+        assert_eq!(mips.last().unwrap().len(), 1);
     }
 
     #[test]

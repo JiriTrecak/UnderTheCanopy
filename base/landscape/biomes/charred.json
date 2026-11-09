@@ -1,0 +1,144 @@
+{
+  "base": "underleaf",
+  "name": "Charred",
+  "description": "A red desert canyon: fine red sand, olive grass stains towards the rims, sandstone walls, dark wet ground by deep water.",
+  "atmosphere": "atmosphere.charred",
+  "terrain": {
+    "soil": {
+      "albedo": "asset.terrain.charred-sand",
+      "normal": "asset.terrain.charred-sand-normal",
+      "tiling": 1.6,
+      "blend": -1
+    },
+    "grass": {
+      "albedo": "asset.terrain.charred-grass",
+      "normal": "asset.terrain.charred-grass-normal",
+      "tiling": 2.4,
+      "blend": 0.3,
+      "breakup": 0,
+      "tint": "#c4c48c"
+    },
+    "dirt": {
+      "albedo": "asset.terrain.charred-rim-rock",
+      "normal": "asset.terrain.charred-rim-rock-normal",
+      "tiling": 1.8,
+      "blend": 0.35,
+      "breakup": 0
+    },
+    "waterbed": {
+      "albedo": "asset.terrain.charred-wet-soil",
+      "normal": "asset.terrain.charred-wet-soil-normal",
+      "tiling": 2.0,
+      "blend": 0.3,
+      "breakup": 0
+    },
+    "stones": {
+      "albedo": "asset.terrain.charred-rim-rock",
+      "normal": "asset.terrain.charred-rim-rock-normal",
+      "tiling": 1.8,
+      "blend": 0.35
+    },
+    "rock": {
+      "albedo": "asset.terrain.charred-rim-rock",
+      "normal": "asset.terrain.charred-rim-rock-normal",
+      "tiling": 1.8,
+      "blend": 0.35
+    },
+    "extra": []
+  },
+  "water": "water.charred-canyon",
+  "surroundings": {
+    "floorTexture": "asset.terrain.charred-sand",
+    "floorColor": "#9a5a42",
+    "forest": null
+  },
+  "groundCover": {
+    "radius": 0,
+    "strength": 0
+  },
+  "motes": {
+    "dust": 260,
+    "dustBrightness": 0.9,
+    "leaves": 0
+  },
+  "blocks": {
+    "cliff": {
+      "name": "Sandstone strata",
+      "albedo": "asset.terrain.wall-charred-strata/data.bin",
+      "normal": "asset.terrain.wall-charred-strata-normal/data.bin",
+      "tile": 3.0,
+      "roughness": 0.85,
+      "frost": 0
+    }
+  },
+  "grass": [
+    {
+      "name": "Rim grass",
+      "height": [
+        0.3,
+        0.6
+      ],
+      "width": 0.06,
+      "density": 150,
+      "color": "#1f2a0c",
+      "tip": "#5d6128",
+      "root": 0.15,
+      "variation": 0.25,
+      "lean": 0.5,
+      "wind": 0.4,
+      "clump": 0.55
+    },
+    {
+      "name": "Short grass",
+      "height": [
+        0.14,
+        0.28
+      ],
+      "width": 0.05,
+      "density": 120,
+      "color": "#344016",
+      "tip": "#7f7a3c",
+      "root": 0.2,
+      "variation": 0.25,
+      "lean": 0.55,
+      "wind": 0.3,
+      "clump": 0.3
+    },
+    {
+      "name": "Tall tufts",
+      "height": [
+        0.6,
+        1.1
+      ],
+      "width": 0.08,
+      "density": 40,
+      "color": "#1a240a",
+      "tip": "#56592a",
+      "root": 0.12,
+      "variation": 0.2,
+      "lean": 0.45,
+      "wind": 0.6,
+      "clump": 0.85
+    },
+    {
+      "name": "Rim meadow",
+      "height": [
+        0.3,
+        0.6
+      ],
+      "width": 0.06,
+      "density": 150,
+      "color": "#1f2a0c",
+      "tip": "#5d6128",
+      "root": 0.15,
+      "variation": 0.25,
+      "lean": 0.5,
+      "wind": 0.4,
+      "clump": 0.55,
+      "mix": {
+        "kind": 3,
+        "share": 0.1
+      }
+    }
+  ]
+}

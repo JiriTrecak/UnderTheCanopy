@@ -30,7 +30,12 @@ const GROUPS: [&[BlockTool]; 5] = [
         BlockTool::Round,
     ],
     &[BlockTool::Shape],
-    &[BlockTool::Ground, BlockTool::Walls, BlockTool::Cells],
+    &[
+        BlockTool::Ground,
+        BlockTool::Walls,
+        BlockTool::Grass,
+        BlockTool::Cells,
+    ],
     &[BlockTool::Lights],
 ];
 
@@ -49,6 +54,7 @@ fn icon(tool: BlockTool) -> Icon {
         BlockTool::Lights => Icon::Light,
         BlockTool::Ground => Icon::Ground,
         BlockTool::Walls => Icon::Wall,
+        BlockTool::Grass => Icon::Grass,
     }
 }
 
@@ -724,6 +730,23 @@ fn settings(
                 ui,
                 "paint the cells at a wall's top · Shift paints the biome's wall",
             );
+        }
+        BlockTool::Grass => {
+            shape(ui, session, true);
+            divider(ui);
+            let state = &mut session.blocks;
+            if state.grasses.is_empty() {
+                note(ui, "this biome grows no grass");
+            }
+            let mut chosen = state.grass;
+            for (value, name) in &state.grasses {
+                if segment(ui, chosen == *value, name) {
+                    chosen = *value;
+                }
+            }
+            state.grass = chosen;
+            divider(ui);
+            note(ui, "Shift clears the grass");
         }
         BlockTool::Ramp => {
             let mut r = session.blocks.radius;

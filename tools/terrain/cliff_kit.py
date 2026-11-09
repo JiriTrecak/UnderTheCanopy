@@ -1,0 +1,735 @@
+"""Fits Tripo cliff pieces to the cliff piece contract (Charred, D125) and writes the kit, in
+Blender, headless:
+
+    /Applications/Blender.app/Contents/MacOS/Blender -b -P tools/terrain/cliff_kit.py -- \\
+        fit tools/terrain/charred_kit.json <glb folder> [<piece name> ...]
+    /Applications/Blender.app/Contents/MacOS/Blender -b -P tools/terrain/cliff_kit.py -- \\
+        preview <out.png> [--strata <albedo.png>] [--top] <glb> [<glb> ...]
+
+The contract, in the game's frame (Y up, metres; Blender's is X, −Z, Y): the origin is on the
+cells' edge at the wall's top; +X runs along the wall, +Z points out over the drop. The top is
+flat at y = 0 behind the lip, back to z = −2; the face drops to y = −3 (one level) or −6 (two),
+and 0.3 m further; it bulges out to z ≤ +0.6 only below y = −0.8, and the lip stays at z ≤ 0.
+Roles: `straight` (x 0…L), `outer` (a convex 90° corner: a half-edge along x −2…0 facing +Z
+meeting one along z 0…−2 facing +X), `inner` (concave: x −2…0 facing +Z, then z 0…+2 facing
+−X), and `diagonal` (a 45° turn, outer or inner, bent from a fitted straight piece: x −2…0,
+then 2 m along the turned direction).
+
+`fit` builds every piece of the spec (or the named ones), family by family (levels 1 and 2):
+1. imports the Tripo GLB (tools/assets/materials.py makes its maps ours), joins and turns it
+   (`turn`, degrees about the vertical, so its face looks along +Z, or a corner's apex along
+   +X+Z / its opening along −X+Z);
+2. scales the height so its plateau lies at y = 0 and its foot at −(3·levels + 0.3), the plan
+   so its lips (the front-most top rock of each face) lie on the edge lines and it reaches
+   back past z = −2;
+3. keeps the lip behind the edge line and the face's bulges within the contract by soft limits,
+   flattens the top behind the lip to y = 0 (its front 1.2 m keeps its chipped relief and breaks
+   into stepped, tilted slabs with cracks between them, `lip_relief`),
+   clamps everything at or below y = 0;
+4. blends each far end of a face over its last 0.8 m to the family's mean face profile (measured
+   along the inside of all its pieces' faces), so any piece joins any other;
+5. cuts the far ends and the back on their planes and closes the cuts;
+6. bends the `diagonal` pieces from their `from` straight piece;
+7. shrinks the textures, bakes occlusion, and writes `<out>/<prefix><name>/` (geometry.glb,
+   source.blend, asset.json) and the kit manifest (`manifest`, base/landscape/kits/<kit>.json: an
+   asset folder may hold only element folders).
+
+`preview` renders the GLBs side by side on the neutral zinc stage (AGENTS.md), optionally
+shaded by a strata albedo mapped by world height (3 m a repeat), from the RTS angle or from
+directly above (`--top`)."""
+import bpy, bmesh, json, math, os, sys, zlib
+import mathutils
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, os.path.join(ROOT, 'tools', 'assets'))
+import materials  # noqa: E402
+
+LIP_FREE = 1.2      # the lip's broken slabs may step below y = 0 this far behind the edge
+BULGE = 0.6         # the face may bulge out this far over the drop...
+BULGE_BELOW = -0.8  # ...below this height
+BACK = 2.0          # the top reaches back this far
+END_BLEND = 0.8     # metres over which a face's far end takes the family profile
+BIN = 0.25          # height bins of an end profile
+
+
+# --- frames ------------------------------------------------------------------------------------
+
+def to_game(co):
+    """Blender (x, y, z) → contract (X, Y up, Z out)."""
+    return np.stack([co[:, 0], co[:, 2], -co[:, 1]], axis=1)
+
+
+def to_blender(g):
+    return np.stack([g[:, 0], -g[:, 2], g[:, 1]], axis=1)
+
+
+def get(obj):
+    co = np.empty(len(obj.data.vertices) * 3)
+    obj.data.vertices.foreach_get('co', co)
+    return to_game(co.reshape(-1, 3))
+
+
+def put(obj, g):
+    obj.data.vertices.foreach_set('co', to_blender(g).ravel())
+    obj.data.update()
+
+
+def smoothstep(a, b, x):
+    t = np.clip((x - a) / (b - a), 0.0, 1.0)
+    return t * t * (3 - 2 * t)
+
+
+# --- faces of each role --------------------------------------------------------------------------
+# A face: its outward axis (index into X, Z of the plan: 0 = X, 1 = Z) and sign, the plan region
+# whose top rock sets its lip, and its far end (axis, value, which side is inside).
+
+def faces(role):
+    if role == 'straight':
+        return [{'n': (1, 1), 'region': lambda X, Z: np.ones_like(X, bool), 'ends': [(0, 0.0), (0, None)]}]
+    if role == 'outer':
+        return [{'n': (1, 1), 'region': lambda X, Z: X < -0.5, 'ends': [(0, -2.0)]},
+                {'n': (0, 1), 'region': lambda X, Z: Z < -0.5, 'ends': [(1, -2.0)]}]
+    if role == 'inner':
+        return [{'n': (1, 1), 'region': lambda X, Z: X < -0.5, 'ends': [(0, -2.0)]},
+                {'n': (0, -1), 'region': lambda X, Z: Z > 0.5, 'ends': [(1, 2.0)]}]
+    raise ValueError(role)
+
+
+def behind(role, X, Z):
+    """How far a point of the plan lies behind the nearest lip line (≤ 0 over the drop)."""
+    if role == 'straight':
+        return -Z
+    if role == 'outer':
+        return np.minimum(-X, -Z)
+    # inner: the drop is the quadrant X < 0, Z > 0
+    d = np.where(X <= 0, -Z, np.where(Z >= 0, X, np.hypot(X, Z)))
+    return d
+
+
+def limit(over, lim):
+    """Soft limit: `over` (distance past the edge line) eased to at most `lim`."""
+    out = over.copy()
+    knee = 0.6 * lim
+    hi = over > knee
+    span = np.maximum(lim - knee, 1e-4)
+    out[hi] = knee[hi] + span[hi] * np.tanh((over[hi] - knee[hi]) / span[hi])
+    hard = lim <= 1e-4
+    out[hard] = np.minimum(over[hard], 0.0)
+    return out
+
+
+def allowed(Y):
+    """How far out over the drop the rock may reach at height Y."""
+    return BULGE * smoothstep(-0.3, BULGE_BELOW, Y)
+
+
+# --- fitting -----------------------------------------------------------------------------------
+
+def load(path, turn):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    materials.import_glb(path)
+    meshes = [o for o in bpy.context.scene.objects if o.type == 'MESH']
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in meshes:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = meshes[0]
+    if len(meshes) > 1:
+        bpy.ops.object.join()
+    obj = bpy.context.view_layer.objects.active
+    bpy.ops.object.parent_clear(type='CLEAR_KEEP_TRANSFORM')
+    for o in list(bpy.context.scene.objects):
+        if o != obj:
+            bpy.data.objects.remove(o, do_unlink=True)
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    if turn:
+        obj.data.transform(mathutils.Matrix.Rotation(math.radians(turn), 4, 'Z'))
+    return obj
+
+
+def fit(obj, item):
+    role, levels = item['role'], item['levels']
+    L = item.get('length', 4.0)
+    depth = levels * 3.0 + 0.3
+    g = get(obj)
+    X, Y, Z = g[:, 0], g[:, 1], g[:, 2]
+
+    # Height: the plateau (the median of the top rock) at 0, the foot at −depth.
+    top, bottom = Y.max(), Y.min()
+    crown = Y > top - 0.08 * (top - bottom)
+    plateau = float(np.median(Y[crown]))
+    sy = depth / (plateau - bottom)
+    Y = (Y - plateau) * sy
+
+    # Plan: the same scale both ways, from the piece's footprint.
+    span = np.array([X.max() - X.min(), Z.max() - Z.min()])
+    if role == 'straight':
+        s = (L + 0.4) / span[0]
+        X = (X - X.min()) * s - 0.2
+        Z = (Z - Z.max()) * s
+    else:
+        s = {'outer': 2.6, 'inner': 4.4}[role] / span.max()
+        X = (X - (X.max() + X.min()) / 2) * s
+        Z = (Z - (Z.max() + Z.min()) / 2) * s
+    top_layer = Y > -0.3
+    for f in faces(role):
+        ax, sign = f['n']
+        P = (X, Z)[ax] * sign
+        reg = f['region'](X, Z) & top_layer
+        lip = P[reg].max()
+        if ax == 0:
+            X = X - sign * lip
+        else:
+            Z = Z - sign * lip
+    # Full width at every height: a piece that tapers to a point (a wedge at its foot, a lip
+    # chipped short of the end) would leave V-shaped gaps between neighbours, so each far end
+    # is stretched, height by height, to reach past its cut plane.
+    if role == 'straight':
+        lo, hi = per_height(Y, X, np.min), per_height(Y, X, np.max)
+        X = -0.2 + (X - lo) / np.maximum(hi - lo, 1e-3) * (L + 0.4)
+    else:
+        lo = per_height(Y, X, np.min)
+        X = np.where(X < 0, X * (BACK + 0.2) / np.maximum(-lo, 0.3), X)
+        if role == 'outer':
+            lo = per_height(Y, Z, np.min)
+            Z = np.where(Z < 0, Z * (BACK + 0.2) / np.maximum(-lo, 0.3), Z)
+        else:
+            hi = per_height(Y, Z, np.max)
+            Z = np.where(Z > 0, Z * (BACK + 0.2) / np.maximum(hi, 0.3), Z)
+    # Reach back past the cut planes.
+    if role == 'straight':
+        if Z.min() > -(BACK + 0.15):
+            Z = np.where(Z < 0, Z * (BACK + 0.15) / -Z.min(), Z)
+    elif role == 'outer':
+        for ax in (0, 1):
+            c = (X, Z)[ax]
+            if c.min() > -(BACK + 0.15):
+                c = np.where(c < 0, c * (BACK + 0.15) / -c.min(), c)
+            X, Z = (c, Z) if ax == 0 else (X, c)
+    else:
+        if X.min() > -(BACK + 0.15):
+            X = np.where(X < 0, X * (BACK + 0.15) / -X.min(), X)
+        if Z.max() < BACK + 0.15:
+            Z = np.where(Z > 0, Z * (BACK + 0.15) / Z.max(), Z)
+        if Z.min() > -(BACK + 0.15):
+            Z = np.where(Z < 0, Z * (BACK + 0.15) / -Z.min(), Z)
+        if X.max() < BACK + 0.15:
+            X = np.where(X > 0, X * (BACK + 0.15) / X.max(), X)
+
+    # Over the drop: the lip stays behind the edge line, bulges within the contract.
+    X, Z = clamp_drop(role, X, Y, Z)
+
+    # The top: flat at 0 behind the lip, its front LIP_FREE m keeping its relief; nothing above 0.
+    # Only the top surface flattens (the highest rock of each 0.25 m column, not a cave's ceiling
+    # under it), so an undercut stays an undercut.
+    d = behind(role, X, Z)
+    ix, iz = np.floor(X / 0.25).astype(np.int64), np.floor(Z / 0.25).astype(np.int64)
+    key = (ix - ix.min()) * 100000 + (iz - iz.min())
+    order = np.argsort(key)
+    uniq, start = np.unique(key[order], return_index=True)
+    colmax = np.maximum.reduceat(Y[order], start)
+    top_of = np.empty_like(Y)
+    top_of[order] = np.repeat(colmax, np.diff(np.append(start, len(Y))))
+    surface = smoothstep(top_of - 0.35, top_of - 0.15, Y)
+    w = smoothstep(LIP_FREE - 0.4, LIP_FREE, d) * smoothstep(-0.9, -0.3, Y) * surface
+    Y = np.where(Y > -0.9, Y * (1 - w), Y)
+    Y = np.minimum(Y, 0.0)
+    Y = Y + lip_relief(item, role, X, Y, Z, d)
+    put(obj, np.stack([X, Y, Z], axis=1))
+
+
+def clamp_drop(role, X, Y, Z):
+    """The lip stays behind the edge line and the face's bulges within the contract (soft)."""
+    lim = allowed(Y)
+    for f in faces(role):
+        ax, sign = f['n']
+        P = (X, Z)[ax] * sign
+        if role == 'inner':
+            # Each face of the concave corner only over its own half of the drop quadrant
+            # (split on its diagonal), or one face's limit would squash the other face.
+            mask = ((X < 0.0) & (-X >= Z)) if ax == 1 else ((Z > 0.0) & (Z > -X))
+        else:
+            mask = np.ones_like(P, bool)
+        new = np.where(mask & (P > 0.6 * lim), limit(P, lim), P) * sign
+        if ax == 0:
+            X = new
+        else:
+            Z = new
+    return X, Z
+
+
+def per_height(Y, C, reduce):
+    """`reduce` of C over 0.25 m height bins, eased over neighbouring bins, read at every Y."""
+    edges = np.arange(Y.min(), Y.max() + 0.25, 0.25)
+    mids, vals = [], []
+    for a in edges:
+        sel = (Y >= a) & (Y < a + 0.25)
+        if sel.sum() >= 3:
+            mids.append(a + 0.125)
+            vals.append(reduce(C[sel]))
+    vals = np.array(vals)
+    if len(vals) >= 3:
+        vals = np.convolve(np.pad(vals, 1, mode='edge'), np.ones(3) / 3, mode='valid')
+    return np.interp(Y, mids, vals)
+
+
+def lip_relief(item, role, X, Y, Z, d):
+    """Broken slabs along the lip, the wear of an exposed edge: the top within about a metre of
+    the edge breaks into slabs 0.6–1.5 m wide, each stepped down and tilted toward the drop by
+    its own amount, with a crack between neighbours. Seeded by the piece's name, so a piece is
+    the same every build and no two pieces alike."""
+    rng = np.random.default_rng(zlib.crc32(item['name'].encode()))
+    # Position along the lip: X for the straight run, the run's arc length round a corner.
+    if role == 'straight':
+        u = X
+    elif role == 'outer':
+        u = np.where(X < Z, X, -Z)  # x −2…0 then z 0…−2 as one run
+    else:
+        u = np.where(Z > -X, Z, X)
+    lo, hi = float(u.min()) - 0.5, float(u.max()) + 0.5
+    cuts = [lo]
+    while cuts[-1] < hi:
+        cuts.append(cuts[-1] + rng.uniform(0.6, 1.5))
+    cuts = np.array(cuts)
+    n = len(cuts) - 1
+    drop = rng.uniform(0.0, 0.2, n) * (rng.uniform(0, 1, n) > 0.3)
+    tilt = rng.uniform(0.0, 0.1, n)
+    reach = rng.uniform(0.5, 1.1, n)
+    k = np.clip(np.searchsorted(cuts, u) - 1, 0, n - 1)
+    e = reach[k]
+    inside = smoothstep(e, e - 0.2, d)
+    dy = -(drop[k] + tilt[k] * np.clip(e - d, 0.0, None)) * inside
+    # A crack where two slabs meet, deepest at the edge.
+    gap = np.min(np.abs(u[:, None] - cuts[None, 1:-1]), axis=1) if n > 1 else np.full_like(u, 9.0)
+    dy -= 0.1 * smoothstep(0.1, 0.0, gap) * smoothstep(0.6, 0.1, d)
+    return dy * smoothstep(-0.9, -0.2, Y) * (d > -0.05)
+
+
+def end_profiles(obj, item):
+    """The face's front envelope over height bins, in 0.4 m windows along the inside of each
+    face (away from its far ends, which Tripo leaves as receding rough breaks): their mean is
+    the profile every far end of the family takes, so joins look like the middle of a face."""
+    g = get(obj)
+    X, Y, Z = g[:, 0], g[:, 1], g[:, 2]
+    depth = item['levels'] * 3.0 + 0.3
+    bins = np.arange(0.0, -depth - 1e-6, -BIN)
+    role, L = item['role'], item.get('length', 4.0)
+    windows = {'straight': [(0, (0.8, L - 0.8))],
+               'outer': [(0, (-1.6, -0.6)), (1, (-1.6, -0.6))],
+               'inner': [(0, (-1.6, -0.6)), (1, (0.6, 1.6))]}[role]
+    out = []
+    for f, (end_ax, (a, b)) in zip(faces(role), windows):
+        ax, sign = f['n']
+        P = (X, Z)[ax] * sign
+        U = (X, Z)[end_ax]
+        for c in np.arange(a, b + 1e-6, 0.4):
+            near = np.abs(U - c) < 0.2
+            env = np.full(len(bins), np.nan)
+            for i, top in enumerate(bins):
+                sel = near & (Y <= top) & (Y > top - BIN)
+                if sel.any():
+                    env[i] = P[sel].max()
+            out.append(env)
+    return out
+
+
+def blend_ends(obj, item, canon):
+    g = get(obj)
+    X, Y, Z = g[:, 0], g[:, 1], g[:, 2]
+    depth = item['levels'] * 3.0 + 0.3
+    bins = np.arange(0.0, -depth - 1e-6, -BIN)
+    for f in faces(item['role']):
+        ax, sign = f['n']
+        for end_ax, at in f['ends']:
+            at = item.get('length', 4.0) if at is None else at
+            P = (X, Z)[ax] * sign
+            U = (X, Z)[end_ax]
+            near = np.abs(U - at) < 0.4
+            env = np.full(len(bins), np.nan)
+            for i, b in enumerate(bins):
+                sel = near & (Y <= b) & (Y > b - BIN)
+                if sel.any():
+                    env[i] = P[sel].max()
+            good = ~np.isnan(env)
+            env = np.interp(np.arange(len(bins)), np.flatnonzero(good), env[good])
+            # At most 0.4 m either way: a deep alcove at an end is filled part of the way, not
+            # dragged out into stretched sheets.
+            shift_bins = np.clip(canon - env, -0.4, 0.4)
+            # Height bins run downwards: interpolate on −Y.
+            shift = np.interp(-Y, -bins, shift_bins)
+            w = smoothstep(END_BLEND, 0.0, np.abs(U - at)) * smoothstep(-1.6, -1.0, P)
+            P = P + shift * w
+            if ax == 0:
+                X = P * sign
+            else:
+                Z = P * sign
+    X, Z = clamp_drop(item['role'], X, Y, Z)
+    Y = np.minimum(Y, 0.0)
+    put(obj, np.stack([X, Y, Z], axis=1))
+
+
+def cut(obj, item):
+    """Cuts the far ends and the back on their planes and closes the cuts."""
+    role, L = item['role'], item.get('length', 4.0)
+    # (game axis, value, keep side +1 = keep greater)
+    planes = {
+        'straight': [(0, 0.0, 1), (0, L, -1), (2, -BACK, 1)],
+        'outer': [(0, -BACK, 1), (2, -BACK, 1)],
+        'inner': [(0, -BACK, 1), (2, BACK, -1), (2, -BACK, 1), (0, BACK, -1)],
+    }[role]
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    for axis, at, keep in planes:
+        # Game axis → Blender: X → x, Z → −y.
+        if axis == 0:
+            co, no = (at, 0, 0), (keep, 0, 0)
+        else:
+            co, no = (0, -at, 0), (0, -keep, 0)
+        geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
+        res = bmesh.ops.bisect_plane(bm, geom=geom, dist=1e-5, plane_co=co, plane_no=no, clear_inner=True)
+        edges = [e for e in res['geom_cut'] if isinstance(e, bmesh.types.BMEdge)]
+        boundary = [e for e in edges if e.is_boundary]
+        if boundary:
+            try:
+                filled = bmesh.ops.triangle_fill(bm, edges=boundary, use_beauty=True, use_dissolve=False)
+                for f in filled['geom']:
+                    if isinstance(f, bmesh.types.BMFace):
+                        f.smooth = False
+            except Exception as e:  # a cut section too tangled to close stays open
+                print('cliff_kit: could not close a cut:', e)
+    bm.normal_update()
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.update()
+
+
+def bend(obj, turn):
+    """Bends a fitted straight piece (x 0…4) into a 45° turn: x −2…0, then 2 m along the turned
+    direction, through an arc whose tangent points keep both ends on the run's lines."""
+    g = get(obj)
+    s, Y, q = g[:, 0] - 2.0, g[:, 1], g[:, 2]
+    th = math.radians(45.0)
+    r = 2.5
+    t = r * math.tan(th / 2)
+    sgn = -1.0 if turn == 'outer' else 1.0  # outer turns toward the plateau (−Z)
+    d2 = np.array([math.cos(th), sgn * math.sin(th)])
+    n2 = np.array([-sgn * math.sin(th), math.cos(th)])
+    PX = np.empty_like(s)
+    PZ = np.empty_like(s)
+    NX = np.empty_like(s)
+    NZ = np.empty_like(s)
+    a = s <= -t
+    PX[a], PZ[a], NX[a], NZ[a] = s[a], 0.0, 0.0, 1.0
+    b = s >= t
+    PX[b], PZ[b] = s[b] * d2[0], s[b] * d2[1]
+    NX[b], NZ[b] = n2[0], n2[1]
+    c = ~a & ~b
+    phi = th * (s[c] + t) / (2 * t)
+    PX[c] = -t + r * np.sin(phi)
+    PZ[c] = sgn * (r - r * np.cos(phi))
+    NX[c], NZ[c] = -sgn * np.sin(phi), np.cos(phi)
+    put(obj, np.stack([PX + q * NX, Y, PZ + q * NZ], axis=1))
+
+
+# --- output ------------------------------------------------------------------------------------
+
+def finish(obj, folder, asset_id, title, texture, tags, license_):
+    for p in obj.data.polygons:
+        p.use_smooth = p.use_smooth  # keep Tripo's shading; cut caps were made flat
+    for mat in obj.data.materials:
+        if not mat or not mat.use_nodes:
+            continue
+        for node in mat.node_tree.nodes:
+            if node.type == 'TEX_IMAGE' and node.image and node.image.size[0] > texture:
+                node.image.scale(texture, texture)
+                node.image.pack()
+    materials.bake_occlusion()
+    os.makedirs(folder, exist_ok=True)
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(folder, 'source.blend'))
+    if os.path.exists(os.path.join(folder, 'source.blend1')):
+        os.remove(os.path.join(folder, 'source.blend1'))
+    bpy.ops.export_scene.gltf(filepath=os.path.join(folder, 'geometry.glb'), export_format='GLB',
+                              export_yup=True, export_apply=True, export_image_format='JPEG',
+                              export_jpeg_quality=90)
+    asset = {
+        'id': asset_id, 'name': title, 'kind': 'prop', 'tags': tags,
+        'resources': [{'role': 'geometry', 'index': 1, 'format': 'glb'},
+                      {'role': 'source', 'index': 1, 'format': 'blend'}],
+        'transform': {'scale': 1, 'pivot': [0, 0, 0], 'up': 'Y', 'forward': '+Z'},
+        'license': license_,
+    }
+    with open(os.path.join(folder, 'asset.json'), 'w') as f:
+        json.dump(asset, f, indent=2, ensure_ascii=False)
+        f.write('\n')
+    tris = sum(len(p.vertices) - 2 for p in obj.data.polygons)
+    g = get(obj)
+    print('built %s: %d triangles, x %.2f…%.2f, y %.2f…%.2f, z %.2f…%.2f' % (
+        asset_id, tris, g[:, 0].min(), g[:, 0].max(), g[:, 1].min(), g[:, 1].max(), g[:, 2].min(), g[:, 2].max()))
+    return tris
+
+
+def run_fit(spec_path, source, only):
+    spec = json.load(open(spec_path))
+    out = os.path.join(ROOT, spec['out'])
+    prefix = spec.get('prefix', '')
+    tags = spec.get('tags', ['tripo'])
+    license_ = spec.get('license', 'Generated with Tripo (image to 3D) from gpt-image-2 concepts for Under the Canopy; fitted by tools/terrain/cliff_kit.py.')
+    pieces = spec['pieces']
+    built = {}
+    for levels in sorted({p['levels'] for p in pieces}):
+        family = [p for p in pieces if p['levels'] == levels and p['role'] != 'diagonal']
+        # Pass 1: fit every piece and measure its ends; the family's mean end is the target.
+        envs = []
+        for item in family:
+            obj = load(os.path.join(source, item['glb']), item.get('turn', 0))
+            fit(obj, item)
+            envs += end_profiles(obj, item)
+        stack = np.array(envs)
+        canon = np.nanmean(stack, axis=0)
+        good = ~np.isnan(canon)
+        canon = np.interp(np.arange(len(canon)), np.flatnonzero(good), canon[good])
+        canon = np.convolve(np.pad(canon, 2, mode='edge'), np.ones(5) / 5, mode='valid')
+        print('family %d-level end profile:' % levels, np.round(canon, 2).tolist())
+        # Pass 2: fit again, take the profile at the ends, cut, write.
+        for item in family + [p for p in pieces if p['levels'] == levels and p['role'] == 'diagonal']:
+            if only and item['name'] not in only:
+                continue
+            src = item if item['role'] != 'diagonal' else next(p for p in family if p['name'] == item['from'])
+            obj = load(os.path.join(source, src['glb']), src.get('turn', 0))
+            fit(obj, src)
+            blend_ends(obj, src, canon)
+            cut(obj, src)
+            if item['role'] == 'diagonal':
+                bend(obj, item['turn'])
+            name = prefix + item['name']
+            title = item.get('title', name.replace('-', ' '))
+            tris = finish(obj, os.path.join(out, name), 'asset.models.environment.' + name, title,
+                          spec.get('texture', 1024), tags, license_)
+            built[item['name']] = tris
+    manifest = {
+        'kit': spec['kit'],
+        'pieces': [
+            {k: v for k, v in {
+                'model': 'asset.models.environment.' + prefix + p['name'],
+                'role': p['role'],
+                'turn': p.get('turn') if p['role'] == 'diagonal' else None,
+                'levels': p['levels'],
+                'length': p.get('length', 4.0),
+            }.items() if v is not None}
+            for p in pieces
+        ],
+    }
+    manifest_path = os.path.join(ROOT, spec['manifest'])
+    os.makedirs(os.path.dirname(manifest_path), exist_ok=True)
+    with open(manifest_path, 'w') as f:
+        json.dump(manifest, f, indent=2)
+        f.write('\n')
+    print('triangles', json.dumps(built))
+
+
+# --- preview -----------------------------------------------------------------------------------
+
+def hex_rgb(h):
+    h = h.lstrip('#')
+    return tuple((int(h[i:i + 2], 16) / 255.0) ** 2.2 for i in (0, 2, 4)) + (1.0,)
+
+
+def strata_material(path):
+    """World-height strata (3 m a repeat) on the sides, box-projected, and the rock-top texture
+    (the `-rocktop` beside `-strata`, if there) on up-facing surfaces, multiplied with the
+    model's own colour: how the renderer is meant to shade the kit (cliff piece contract)."""
+    img = bpy.data.images.load(path)
+    top_path = path.replace('charred-strata', 'charred-rocktop')
+    top_img = bpy.data.images.load(top_path) if top_path != path and os.path.exists(top_path) else img
+
+    def apply(mat):
+        nt = mat.node_tree
+        bsdf = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
+        geo = nt.nodes.new('ShaderNodeNewGeometry')
+        mp = nt.nodes.new('ShaderNodeMapping')
+        mp.inputs['Scale'].default_value = (1 / 3.0, 1 / 3.0, 1 / 3.0)
+        nt.links.new(geo.outputs['Position'], mp.inputs['Vector'])
+        side = nt.nodes.new('ShaderNodeTexImage')
+        side.image = img
+        side.projection = 'BOX'
+        side.projection_blend = 0.3
+        top = nt.nodes.new('ShaderNodeTexImage')
+        top.image = top_img
+        top.projection = 'BOX'
+        top.projection_blend = 0.3
+        for t in (side, top):
+            nt.links.new(mp.outputs['Vector'], t.inputs['Vector'])
+        sep = nt.nodes.new('ShaderNodeSeparateXYZ')
+        nt.links.new(geo.outputs['Normal'], sep.inputs['Vector'])
+        rng = nt.nodes.new('ShaderNodeMapRange')
+        rng.inputs['From Min'].default_value = 0.55
+        rng.inputs['From Max'].default_value = 0.85
+        nt.links.new(sep.outputs['Z'], rng.inputs['Value'])
+        pick = nt.nodes.new('ShaderNodeMix')
+        pick.data_type = 'RGBA'
+        nt.links.new(rng.outputs['Result'], pick.inputs['Factor'])
+        nt.links.new(side.outputs['Color'], pick.inputs['A'])
+        nt.links.new(top.outputs['Color'], pick.inputs['B'])
+        old = bsdf.inputs['Base Color'].links[0].from_socket if bsdf.inputs['Base Color'].links else None
+        mix = nt.nodes.new('ShaderNodeMix')
+        mix.data_type = 'RGBA'
+        mix.blend_type = 'MULTIPLY'
+        mix.inputs['Factor'].default_value = 0.6
+        nt.links.new(pick.outputs['Result'], mix.inputs['A'])
+        if old is not None:
+            nt.links.new(old, mix.inputs['B'])
+        else:
+            mix.inputs['B'].default_value = (1, 1, 1, 1)
+        nt.links.new(mix.outputs['Result'], bsdf.inputs['Base Color'])
+    return apply
+
+
+def run_preview(out, paths, strata=None, top=False, run=False):
+    """`run`: the pieces end to end along +X on their own origins (a wall run of straight
+    pieces), instead of side by side with a gap."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    apply = strata_material(strata) if strata else None
+    x = 0.0
+    for p in paths:
+        before = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=p)
+        new = [o for o in bpy.data.objects if o not in before]
+        meshes = [o for o in new if o.type == 'MESH']
+        lo = min(min((o.matrix_world @ mathutils.Vector(c)).x for c in o.bound_box) for o in meshes)
+        hi = max(max((o.matrix_world @ mathutils.Vector(c)).x for c in o.bound_box) for o in meshes)
+        roots = [o for o in new if o.parent is None]
+        for o in roots:
+            o.location.x += x if run else x - lo
+        if apply:
+            for o in meshes:
+                for m in o.data.materials:
+                    if m and m.use_nodes:
+                        apply(m)
+        x += 4.0 if run else (hi - lo) + 1.5
+    stage_and_render(out, top)
+
+
+def stage_and_render(out, top, floors=None):
+    """The neutral zinc stage (AGENTS.md) under whatever the scene holds, framed and rendered.
+    `floors`: optional zinc plates [(polygon in game x, z, height), ...] standing in for the
+    plateau and the low ground of a layout; otherwise one floor under the lowest point."""
+    scene = bpy.context.scene
+    bpy.context.view_layer.update()
+    gm = bpy.data.materials.new('ground')
+    gm.use_nodes = True
+    gm.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = hex_rgb('#27272a')
+    gm.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = 0.9
+    pieces = [o for o in bpy.data.objects if o.type == 'MESH']
+    zmin = min(min((o.matrix_world @ mathutils.Vector(c)).z for c in o.bound_box) for o in pieces)
+    plates = floors or [([(-200, 200), (200, 200), (200, -200), (-200, -200)], zmin - 0.01)]
+    for poly, h in plates:
+        mesh = bpy.data.meshes.new('floor')
+        mesh.from_pydata([(x, -z, h) for x, z in poly], [], [list(range(len(poly)))])
+        ob = bpy.data.objects.new('floor', mesh)
+        ob.data.materials.append(gm)
+        scene.collection.objects.link(ob)
+    world = bpy.data.worlds.new('w')
+    world.use_nodes = True
+    world.node_tree.nodes['Background'].inputs['Color'].default_value = hex_rgb('#18181b')
+    world.node_tree.nodes['Background'].inputs['Strength'].default_value = 1.0
+    scene.world = world
+    sun = bpy.data.lights.new('sun', 'SUN')
+    sun.energy = 4.0
+    sun.angle = math.radians(3)
+    so = bpy.data.objects.new('sun', sun)
+    so.rotation_euler = (math.radians(50), 0, math.radians(-35))
+    scene.collection.objects.link(so)
+    # Frame the pieces: the camera looks 35° off vertical (the RTS angle), or straight down.
+    pts = [o.matrix_world @ mathutils.Vector(c) for o in pieces for c in o.bound_box]
+    lo = mathutils.Vector([min(p[i] for p in pts) for i in range(3)])
+    hi = mathutils.Vector([max(p[i] for p in pts) for i in range(3)])
+    centre = (lo + hi) / 2
+    tilt = 0.0 if top else math.radians(35)
+    rot = mathutils.Euler((tilt, 0, 0))
+    forward = rot.to_matrix() @ mathutils.Vector((0, 0, -1))
+    up = rot.to_matrix() @ mathutils.Vector((0, 1, 0))
+    aspect = 0.62 if floors else (0.35 if top else 0.45)
+    tall = max(abs((p - centre).dot(up)) for p in pts) * 2
+    cam = bpy.data.cameras.new('cam')
+    cam.type = 'ORTHO'
+    cam.ortho_scale = max(hi.x - lo.x, tall / aspect) * 1.08
+    cam.clip_end = 1000
+    co = bpy.data.objects.new('cam', cam)
+    co.location = centre - forward * 100
+    co.rotation_euler = rot
+    scene.collection.objects.link(co)
+    scene.camera = co
+    scene.render.engine = 'CYCLES'
+    scene.cycles.samples = 48
+    scene.cycles.device = 'CPU'
+    scene.render.resolution_x = 1800
+    scene.render.resolution_y = int(1800 * aspect)
+    scene.view_settings.view_transform = 'AgX' if 'AgX' in [v.identifier for v in scene.view_settings.bl_rna.properties['view_transform'].enum_items] else 'Filmic'
+    scene.render.filepath = out
+    bpy.ops.render.render(write_still=True)
+    print('rendered', out)
+
+
+def run_layout(out, layout_path, strata=None, top=False):
+    """A layout of fitted pieces on a zinc plateau and low ground: {"plateau": [[x, z], ...],
+    "low": height, "pieces": [{"glb", "x", "z", "rot" (degrees about +Y)}]} in game metres."""
+    layout = json.load(open(layout_path))
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    apply = strata_material(strata) if strata else None
+    for item in layout['pieces']:
+        before = set(bpy.data.objects)
+        path = item['glb'] if os.path.isabs(item['glb']) else os.path.join(ROOT, item['glb'])
+        bpy.ops.import_scene.gltf(filepath=path)
+        new = [o for o in bpy.data.objects if o not in before]
+        holder = bpy.data.objects.new('piece', None)
+        bpy.context.scene.collection.objects.link(holder)
+        for o in new:
+            if o.parent is None:
+                o.parent = holder
+        holder.location = (item['x'], -item['z'], 0)
+        holder.rotation_euler = (0, 0, math.radians(item.get('rot', 0)))
+        if apply:
+            for o in new:
+                if o.type == 'MESH':
+                    for m in o.data.materials:
+                        if m and m.use_nodes and not any(n.type == 'TEX_IMAGE' and n.image and n.image.filepath == strata for n in m.node_tree.nodes):
+                            apply(m)
+    bpy.context.view_layer.update()
+    poly = layout['plateau']
+    xs, zs = [p[0] for p in poly], [p[1] for p in poly]
+    pad = 8
+    low = [(min(xs) - pad, max(zs) + pad), (max(xs) + pad, max(zs) + pad), (max(xs) + pad, min(zs) - pad), (min(xs) - pad, min(zs) - pad)]
+    stage_and_render(out, top, [(poly, -0.02), (low, layout['low'])])
+
+
+def main():
+    argv = sys.argv[sys.argv.index('--') + 1:]
+    if argv[0] == 'fit':
+        run_fit(argv[1], argv[2], set(argv[3:]))
+    elif argv[0] == 'layout':
+        args = argv[3:]
+        strata = None
+        if '--strata' in args:
+            strata = args[args.index('--strata') + 1]
+        run_layout(argv[1], argv[2], strata, '--top' in args)
+    elif argv[0] == 'preview':
+        args = argv[2:]
+        strata = None
+        top = False
+        if '--strata' in args:
+            i = args.index('--strata')
+            strata = args[i + 1]
+            del args[i:i + 2]
+        if '--top' in args:
+            args.remove('--top')
+            top = True
+        run = '--run' in args
+        if run:
+            args.remove('--run')
+        run_preview(argv[1], args, strata, top, run)
+
+
+main()

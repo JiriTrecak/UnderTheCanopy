@@ -186,6 +186,10 @@ pub fn load_package(package: &Package) -> Result<UtcMap, Errors> {
     if package.read_bytes(&grid_path("walls")).is_ok() {
         terrain.walls = Some(read_grid("walls", Element::U8, (span, span)));
     }
+    // Grass painted cell by cell, when the map has it.
+    if package.read_bytes(&grid_path("grass-cover")).is_ok() {
+        terrain.grass_cover = Some(read_grid("grass-cover", Element::U8, (span, span)));
+    }
     // The sculpted ground (D122), when the map has one.
     if package.read_bytes(&grid_path("shape")).is_ok() {
         let corners = columns + 1;
@@ -306,6 +310,9 @@ pub fn write(map: &UtcMap, id: &str, version: &str, dir: &Path) -> std::io::Resu
     }
     if let Some(walls) = &terrain.walls {
         write_grid("walls", walls, Element::U8, (span, span))?;
+    }
+    if let Some(grass) = &terrain.grass_cover {
+        write_grid("grass-cover", grass, Element::U8, (span, span))?;
     }
     if let Some(shape) = &terrain.shape {
         write_grid("shape", shape, Element::I16, (columns + 1, columns + 1))?;

@@ -484,6 +484,10 @@ pub struct BiomeConfig {
     /// blocks, or biomes without this, look as authored.
     #[serde(default)]
     pub blocks: Option<BlockLook>,
+    /// The grass a map paints cell by cell (`terrain/grass-cover.grid`: n is `grass[n - 1]`),
+    /// drawn as blades ([`crate::terrain::grass`]).
+    #[serde(default)]
+    pub grass: Vec<GrassKind>,
     /// What the place sounds like (D97): sound event ids the game plays; the renderer
     /// only carries them.
     #[serde(default)]
@@ -680,6 +684,63 @@ fn default_lip_sink() -> f32 {
 
 fn default_paint_depth() -> f32 {
     0.8
+}
+
+/// A kind of grass: blades rooted in the ground's colour, turning to their own towards the
+/// tip, leaning and swaying in the wind.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct GrassKind {
+    /// Shown in the editor's Grass tool.
+    pub name: String,
+    /// A blade's height, metres: from the first to the second, at random.
+    pub height: [f32; 2],
+    /// A blade's width at its root, metres.
+    pub width: f32,
+    /// Blades per square metre (at most [`GRASS_MAX_DENSITY`]).
+    pub density: f32,
+    /// The blade's own colour above its root, and at its tip.
+    pub color: Hex,
+    pub tip: Hex,
+    /// Share of the blade's height over which it turns from the ground's colour to its own.
+    #[serde(default = "grass_root")]
+    pub root: f32,
+    /// Random brightness from blade to blade (0–1).
+    #[serde(default = "grass_variation")]
+    pub variation: f32,
+    /// How far blades lean from upright (0 upright, 1 lying almost flat).
+    pub lean: f32,
+    /// How much the wind sways them (0 still, 1 strongly).
+    pub wind: f32,
+    /// How much blades gather into tufts (0 evenly spread, 1 tight tufts).
+    #[serde(default)]
+    pub clump: f32,
+    /// Another kind growing among these: its number (from 1) and its share of the blades.
+    #[serde(default)]
+    pub mix: Option<GrassMix>,
+}
+
+/// Another kind of grass mixed into one.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct GrassMix {
+    /// Its number in the biome's `grass` (from 1).
+    pub kind: u8,
+    /// Its share of the blades (0–1).
+    pub share: f32,
+}
+
+/// Most blades per square metre a grass kind may have.
+pub const GRASS_MAX_DENSITY: f32 = 160.0;
+/// Most grass kinds a biome may have (`terrain/grass-cover.grid` keeps 4 bits a cell).
+pub const GRASS_MAX_KINDS: usize = 15;
+
+fn grass_root() -> f32 {
+    0.3
+}
+
+fn grass_variation() -> f32 {
+    0.15
 }
 
 /// A biome's ambient motes.
@@ -1303,6 +1364,27 @@ impl BiomeConfig {
             range("blocks.abyss.fade", a.fade, 0.5, 32.0)?;
             range("blocks.abyss.depth", a.depth, a.fade, 64.0)?;
         }
+        if self.grass.len() > GRASS_MAX_KINDS {
+            return Err(format!("grass takes at most {GRASS_MAX_KINDS} kinds"));
+        }
+        for (i, g) in self.grass.iter().enumerate() {
+            let name = |field: &str| format!("grass.{i}.{field}");
+            range(&name("height"), g.height[0], 0.01, 4.0)?;
+            range(&name("height"), g.height[1], g.height[0], 4.0)?;
+            range(&name("width"), g.width, 0.002, 0.5)?;
+            range(&name("density"), g.density, 0.0, GRASS_MAX_DENSITY)?;
+            range(&name("root"), g.root, 0.0, 1.0)?;
+            range(&name("variation"), g.variation, 0.0, 1.0)?;
+            range(&name("lean"), g.lean, 0.0, 1.0)?;
+            range(&name("wind"), g.wind, 0.0, 2.0)?;
+            range(&name("clump"), g.clump, 0.0, 1.0)?;
+            if let Some(mix) = &g.mix {
+                range(&name("mix.share"), mix.share, 0.0, 1.0)?;
+                if mix.kind == 0 || usize::from(mix.kind) > self.grass.len() {
+                    return Err(format!("{}: no grass kind {}", name("mix.kind"), mix.kind));
+                }
+            }
+        }
         let b = &self.bloom;
         range("bloom.strength", b.strength, 0.0, 2.0)?;
         range("bloom.threshold", b.threshold, 0.0, 8.0)?;
@@ -1840,6 +1922,7 @@ mod tests {
             },
             motes: None,
             blocks: None,
+            grass: Vec::new(),
             ambience: None,
             fog: None,
             atmosphere_id: String::new(),

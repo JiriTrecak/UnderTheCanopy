@@ -55,6 +55,36 @@ struct Frame {
     abyss: vec4f,
     // x: world x and z of the abyss's vertex 0; y: 1 / its vertices per side
     abyss_grid: vec4f,
+    // The water medium (shade.rs): x world x and z of its vertex 0, y 1 / its vertices
+    // per side, z 1 with water, w the highest water level
+    water: vec4f,
+}
+
+// A water profile (water/mod.rs, `profile_rows`).
+struct WaterProfile {
+    // rgb shallow colour (linear), a clarity
+    shallow: vec4f,
+    // rgb deep colour, a reflection strength
+    deep: vec4f,
+    // ripple scale, ripple strength, caustic strength, foam strength
+    effects: vec4f,
+    // cloud strength, flow speed, glint, 0
+    extra: vec4f,
+    // swell height, length, speed, depth end
+    swell: vec4f,
+    // depth start, shallow strength, shore width, crest strength
+    shore: vec4f,
+    // frozen water: shelf width (m), floes, cracks, 0 (none when the width is 0)
+    ice: vec4f,
+    // rgb the ice's colour (linear)
+    ice_color: vec4f,
+    // rgb the reflected sky's zenith (linear), a its cloud cover
+    sky_zenith: vec4f,
+    // rgb the reflected sky's horizon, a 1 when the water reflects its own sky (else the
+    // shared woodland cube)
+    sky_horizon: vec4f,
+    // rgb the banks' and walls' colour in the reflection
+    bank: vec4f,
 }
 
 struct PointLight {
@@ -92,6 +122,10 @@ struct Lights {
 // The world's voids (shade.rs): r the rim of the ledge over a void, g 1 on and in a void;
 // per terrain vertex.
 @group(0) @binding(10) var abyss_map: texture_2d<f32>;
+// The water as a medium (shade.rs): r the water's level, g its profile slot; per terrain
+// vertex, the level reaching a little past the water's edge.
+@group(0) @binding(11) var water_medium: texture_2d<f32>;
+@group(0) @binding(12) var<storage, read> water_profiles: array<WaterProfile>;
 
 // How close to the horizon the camera looks: 0 at RTS pitches, 1 for close cameras.
 fn view_fade() -> f32 {
@@ -285,9 +319,63 @@ fn into_abyss(world: vec3f, color: vec3f) -> vec3f {
     return mix(color, frame.abyss.rgb, abyss_depth(world));
 }
 
+// One filtered compare in the sun's map at `world` (1 lit, 0 shadowed; 1 without
+// shadows or outside the map).
+fn sun_shadow_at(world: vec3f) -> f32 {
+    if (frame.sun_direction.w < 0.5) {
+        return 1.0;
+    }
+    let clip = frame.shadow_matrix * vec4f(world, 1.0);
+    let uv = clip.xy * vec2f(0.5, -0.5) + 0.5;
+    if (any(uv < vec2f(0.0)) || any(uv > vec2f(1.0)) || clip.z >= 1.0) {
+        return 1.0;
+    }
+    return textureSampleCompareLevel(shadow_map, shadow_sampler, uv, clip.z - frame.shadow.w);
+}
+
+// The light in a water's body, normalised to sunlit water: 1 in full sun, less in the
+// sun's shadow at `surface` (a point on the water's surface). Grey: the light scattered
+// in the water keeps the water's own colour (a violet dusk never turns it violet), and
+// some always reaches it from the open water around, so shade never goes black.
+fn water_body_light(surface: vec3f) -> vec3f {
+    let luma = vec3f(0.2126, 0.7152, 0.0722);
+    let sun = dot(frame.sun.rgb, luma) * 0.31831 * max(frame.sun_direction.y, 0.0);
+    let ambient = dot(frame.ambient.rgb, luma) * 0.6;
+    let shadow = sun_shadow_at(surface);
+    return vec3f((sun * mix(0.55, 1.0, shadow) + ambient) / max(sun + ambient, 0.001));
+}
+
+// A surface at `world` seen through the water over it (D126): along the view under the
+// level it fades towards the water's body colour, its own light dimmed by the water
+// over it and the water between it and the eye (half each, so a bed seen from above
+// darkens as with its depth and a wall standing into the water as it goes down). Above
+// the water, or with none, the colour is as it was.
+fn under_water(world: vec3f, color: vec3f) -> vec3f {
+    if (frame.water.z < 0.5 || world.y >= frame.water.w) {
+        return color;
+    }
+    let uv = (world.xz - frame.water.x + 0.5) * frame.water.y;
+    let medium = textureSampleLevel(water_medium, fog_sampler, uv, 0.0).rg;
+    let below = medium.r - world.y;
+    if (below <= 0.0 || any(uv < vec2f(0.0)) || any(uv > vec2f(1.0))) {
+        return color;
+    }
+    let pr = water_profiles[min(u32(medium.g + 0.5), arrayLength(&water_profiles) - 1u)];
+    let ray = world - frame.eye.xyz;
+    let down = max(-ray.y / max(length(ray), 0.001), 0.08);
+    let along = below / down;
+    let path = 0.5 * (along + below);
+    let clarity = max(0.2, pr.shallow.a);
+    let through = exp(-path / clarity * vec3f(1.7, 0.9, 0.65));
+    let surface = world - ray * (along / max(length(ray), 0.001));
+    let body = mix(pr.shallow.rgb, pr.deep.rgb, 1.0 - exp(-path / (clarity * 1.5))) * water_body_light(surface);
+    return color * through + body * (1.0 - through);
+}
+
 fn scene_out(color: vec4f, world: vec3f) -> SceneOut {
     var out: SceneOut;
-    out.color = vec4f(apply_fog(world, fogged(world, into_abyss(world, color.rgb * frame_shade(world)))), color.a);
+    let seen = under_water(world, color.rgb * frame_shade(world));
+    out.color = vec4f(apply_fog(world, fogged(world, into_abyss(world, seen))), color.a);
     out.depth = encode_depth(view_depth(world));
     return out;
 }

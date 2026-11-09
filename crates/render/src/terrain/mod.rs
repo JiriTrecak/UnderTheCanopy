@@ -13,6 +13,7 @@
 pub mod foundations;
 pub mod gpu;
 pub mod rocks;
+pub mod grass;
 
 use crate::camera::CameraView;
 use glam::{Vec3, Vec4};
@@ -142,6 +143,8 @@ pub struct TerrainDesc {
     pub caps: Option<WallCaps>,
     /// The cliff kits' rock pieces along the map's walls ([`rocks`]).
     pub rocks: Option<rocks::RockLayout>,
+    /// The map's grass, when it paints any.
+    pub grass: Option<grass::GrassDesc>,
 }
 
 /// One vertex of the walls' tops (D125).
@@ -680,6 +683,7 @@ mod tests {
             abyss: None,
             caps: None,
             rocks: None,
+            grass: None,
         }
     }
 

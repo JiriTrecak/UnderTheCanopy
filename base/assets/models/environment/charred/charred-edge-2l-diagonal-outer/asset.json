@@ -1,0 +1,33 @@
+{
+  "id": "asset.models.environment.charred-edge-2l-diagonal-outer",
+  "name": "Charred edge, two levels, 45° outer turn",
+  "kind": "prop",
+  "tags": [
+    "charred",
+    "cliff-kit",
+    "tripo"
+  ],
+  "resources": [
+    {
+      "role": "geometry",
+      "index": 1,
+      "format": "glb"
+    },
+    {
+      "role": "source",
+      "index": 1,
+      "format": "blend"
+    }
+  ],
+  "transform": {
+    "scale": 1,
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "up": "Y",
+    "forward": "+Z"
+  },
+  "license": "Generated with Tripo (image to 3D) from gpt-image-2 concepts for Under the Canopy; fitted by tools/terrain/cliff_kit.py."
+}

@@ -132,6 +132,12 @@ pub fn all() -> Vec<(&'static str, &'static [Module], &'static str)> {
         ),
         ("skin", &[], include_str!("../shaders/skin.wgsl")),
         ("cull", &[], include_str!("../shaders/cull.wgsl")),
+        ("grass", LIT, include_str!("../shaders/grass.wgsl")),
+        (
+            "grass_cull",
+            &[],
+            include_str!("../shaders/grass_cull.wgsl"),
+        ),
         ("ripples", &[], include_str!("../shaders/ripples.wgsl")),
         (
             "caustics",

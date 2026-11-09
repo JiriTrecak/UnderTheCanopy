@@ -416,6 +416,11 @@ pub fn build(
         terrain::build(ground_map, &content.landscape, &look.biome).map_err(anyhow::Error::msg)?;
     terrain.caps = generated.as_ref().map(|g| g.caps.clone());
     terrain.rocks = generated.as_ref().and_then(|g| g.rocks.clone());
+    terrain.grass = terrain::grass(
+        ground_map,
+        generated.as_ref().map(|g| g.standing.as_slice()),
+        &look.biome,
+    );
     let forest = look
         .biome
         .surroundings

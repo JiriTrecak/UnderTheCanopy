@@ -1,0 +1,17 @@
+{
+  "id": "asset.terrain.charred-strata-normal",
+  "name": "Charred sandstone strata · normal/height",
+  "kind": "terrain-material",
+  "tags": [
+    "imagegen",
+    "charred"
+  ],
+  "resources": [
+    {
+      "role": "data",
+      "index": 1,
+      "format": "bin"
+    }
+  ],
+  "license": "Original ImageGen rock texture for Under the Canopy (gpt-image-2), made seamless and packed by tools/terrain/pack_strata.py."
+}
