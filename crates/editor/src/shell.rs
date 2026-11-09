@@ -676,6 +676,7 @@ impl Shell {
                 map_list: &self.map_list.1,
                 pane_textures: &self.viewport_pane_textures,
                 readback: readback.as_ref(),
+                user: self.user.as_deref(),
                 pack,
                 looks,
                 wanted_looks: &mut self.wanted_looks,
@@ -726,6 +727,7 @@ impl Shell {
                 overlay: session.overlay.clone(),
                 panes: Vec::new(),
                 read: false,
+                reference: session.blocks.reference.overlay(),
             });
         }
         if let Some(request) = atmosphere_request
@@ -745,6 +747,7 @@ impl Shell {
                 overlay: Default::default(),
                 panes: request.panes,
                 read: request.read,
+                reference: None,
             });
         }
         if let Some((root, size)) = map_size
@@ -763,6 +766,7 @@ impl Shell {
                 overlay: session.overlay.clone(),
                 panes: Vec::new(),
                 read: false,
+                reference: session.blocks.reference.overlay(),
             });
         }
         for edit in edits {

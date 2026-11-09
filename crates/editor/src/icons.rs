@@ -63,6 +63,8 @@ pub enum Icon {
     Lock,
     Eraser,
     Wave,
+    // The map view's reference overlay: a framed picture.
+    Picture,
 }
 
 /// One stroke of an icon: an open or closed polyline in grid units.
@@ -409,6 +411,18 @@ fn parts(icon: Icon) -> Vec<Part> {
             Closed(vec![[3.0, 3.0], [21.0, 3.0], [21.0, 21.0], [3.0, 21.0]]),
             Closed(vec![[7.0, 11.0], [15.0, 11.0], [17.0, 17.0], [5.0, 17.0]]),
             circle([16.0, 7.0], 1.5),
+        ],
+        // A framed picture: a sun over hills.
+        Icon::Picture => vec![
+            Closed(vec![[3.0, 4.0], [21.0, 4.0], [21.0, 20.0], [3.0, 20.0]]),
+            circle([9.0, 9.5], 2.0),
+            Open(vec![
+                [3.0, 17.0],
+                [9.0, 12.5],
+                [13.0, 15.5],
+                [16.0, 13.0],
+                [21.0, 17.0],
+            ]),
         ],
         // Two halves mirrored across a dashed line.
         Icon::Symmetry => vec![

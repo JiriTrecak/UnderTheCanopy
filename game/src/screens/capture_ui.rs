@@ -424,6 +424,7 @@ pub(super) fn editor_ui(rig: &mut Rig, paths: &Paths) -> Result<()> {
     std::fs::write(ui.rig.out.join("editor-ui-widgets.txt"), &report)?;
     shell_flows(&mut ui, &scratch);
     map_flows(&mut ui);
+    reference_flows(&mut ui, &scratch);
     light_flows(&mut ui);
     workbench_flows(&mut ui);
     atmosphere_flows(&mut ui);
@@ -1011,6 +1012,125 @@ fn map_flows(ui: &mut Ui) {
             "undo takes the new map away, its tab too",
         );
     }
+}
+
+/// The reference overlay on Frozen Dream: its panel, a picture from a path, I hiding and
+/// showing it, the opacity, the blends, a pasted view preset and the editor's lens back,
+/// and the overlay remembered in the user folder.
+fn reference_flows(ui: &mut Ui, scratch: &Path) {
+    use egui::{Key, Modifiers, PointerButton, pos2};
+    ui.flow("reference: open Frozen Dream");
+    let search = ui
+        .widgets()
+        .iter()
+        .find(|w| w.role.contains("TextInput") && w.placeholder.contains("Search maps"))
+        .cloned();
+    if let Some(search) = search {
+        ui.click_at(search.rect.center(), PointerButton::Primary);
+        ui.select_all();
+        ui.type_text("Frozen");
+        ui.settle();
+    }
+    ui.click("Frozen Dream");
+    ui.settle();
+    ui.frames(10);
+    let view = pos2(690.0, 560.0);
+
+    ui.flow("reference: the panel");
+    ui.click("Reference picture");
+    ui.frames(2);
+    ui.check(
+        ui.shows("Picture file"),
+        "the view bar opens the reference panel",
+    );
+    let picture = scratch.join("maps/skirmish/frozen-dream.utcm/preview.webp");
+    ui.type_into("Picture file", &picture.display().to_string());
+    ui.key(Key::Enter, Modifiers::NONE);
+    ui.frames(4);
+    let shown = |ui: &Ui| ui.find("Show over the view").is_some_and(|w| w.on);
+    ui.check(shown(ui), "a picture's path loads it and shows it");
+    ui.check(ui.shows("512 × 512"), "the panel gives the picture's size");
+    ui.click("Generated");
+    ui.frames(20);
+    let _ = ui.shoot("editor-ui-reference-normal");
+
+    ui.flow("reference: the key");
+    ui.send(vec![egui::Event::PointerMoved(view)]);
+    ui.key(Key::I, Modifiers::NONE);
+    ui.check(!shown(ui), "I hides the picture");
+    ui.send(vec![egui::Event::PointerMoved(view)]);
+    ui.key(Key::I, Modifiers::NONE);
+    ui.check(shown(ui), "I shows it again");
+
+    ui.flow("reference: opacity and blends");
+    match ui.field(|w| w.role == "SpinButton" && w.value.starts_with("50")) {
+        Some(field) => {
+            ui.click_at(field.rect.center(), PointerButton::Primary);
+            ui.select_all();
+            ui.type_text("25");
+            ui.key(Key::Enter, Modifiers::NONE);
+            let typed = ui
+                .field(|w| w.role == "SpinButton" && w.value.starts_with("25"))
+                .is_some();
+            ui.check(typed, "a typed opacity takes");
+        }
+        None => {
+            ui.check(false, "the opacity shows 50% at first");
+        }
+    }
+    for blend in ["Difference", "Outlines", "Normal"] {
+        ui.click(blend);
+        ui.frames(4);
+        ui.check(
+            ui.find(blend).is_some_and(|w| w.on),
+            &format!("{blend} blends the picture"),
+        );
+        if blend != "Normal" {
+            let _ = ui.shoot(&format!("editor-ui-reference-{}", blend.to_lowercase()));
+        }
+    }
+
+    ui.flow("reference: view presets");
+    ui.type_into(
+        "Paste a view",
+        "--map x --camera 100,120,0.3,15 --pitch 60 --fov 30",
+    );
+    ui.click("Go");
+    ui.frames(6);
+    ui.check(
+        ui.shows("--camera 100.00,120.00,0.3000,15.00 --pitch 60.00 --fov 30.00"),
+        "a pasted view moves the camera there, closer than a player's zoom too",
+    );
+    // The same view as `canopy shot --map frozen-dream --camera 100,120,0.3,15 --pitch 60
+    // --fov 30 --size 512x512`, under the picture's outlines.
+    ui.click("Outlines");
+    ui.frames(10);
+    let _ = ui.shoot("editor-ui-reference-preset");
+    ui.click("Normal");
+    ui.click("Editor lens");
+    ui.frames(4);
+    ui.check(
+        !ui.shows("--fov 30.00"),
+        "Editor lens leaves the preset's lens",
+    );
+    let remembered = scratch
+        .parent()
+        .map(|user| user.join("editor/references.json"))
+        .and_then(|file| std::fs::read_to_string(file).ok())
+        .unwrap_or_default();
+    ui.check(
+        remembered.contains("preview.webp") && remembered.contains("0.25"),
+        "the overlay is remembered in the user folder",
+    );
+
+    ui.flow("reference: off again");
+    ui.send(vec![egui::Event::PointerMoved(view)]);
+    ui.key(Key::I, Modifiers::NONE);
+    ui.click("Hide");
+    ui.frames(2);
+    ui.check(!ui.shows("Picture file"), "Hide closes the panel");
+    ui.click("Blocks");
+    ui.frames(6);
 }
 
 /// The light layer (M7) on the torchlight bench: the Lights tool by key, a box round

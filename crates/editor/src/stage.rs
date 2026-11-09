@@ -134,6 +134,8 @@ pub struct SceneShot {
     pub panes: Vec<Pane>,
     /// Read the first pane back for the scopes and the eyedropper.
     pub read: bool,
+    /// A reference picture laid over the picture (one pane only).
+    pub reference: Option<crate::reference_overlay::Overlay>,
 }
 
 /// A pane's picture read back: RGBA8, display values.
@@ -195,6 +197,8 @@ pub struct Stage {
     texture: Option<egui::TextureId>,
     started: std::time::Instant,
     live: Live,
+    /// The reference overlay's pass, made when first needed.
+    composite: Option<crate::reference_overlay::Composite>,
 }
 
 /// Whether `next` differs from `last` in its blockout alone (a map's block view while its
@@ -268,6 +272,7 @@ impl Stage {
             texture: None,
             started: std::time::Instant::now(),
             live: Live::default(),
+            composite: None,
         })
     }
 
@@ -406,7 +411,7 @@ impl Stage {
         let camera = CameraView::look_at(
             eye,
             target,
-            crate::map::view::FOV,
+            shot.camera.fov_y(aspect),
             aspect,
             distance * 0.02,
             distance * 6.0,
@@ -416,6 +421,13 @@ impl Stage {
             self.fit_panes(gpu, egui, 0);
             self.renderer
                 .render(gpu, &camera, seconds, &self.view, None);
+            if let Some(overlay) = &shot.reference {
+                self.composite
+                    .get_or_insert_with(|| {
+                        crate::reference_overlay::Composite::new(&gpu.device, SHOWN)
+                    })
+                    .apply(gpu, &self.target, &self.shown, self.size, overlay);
+            }
             return;
         }
         self.fit_panes(gpu, egui, shot.panes.len() - 1);

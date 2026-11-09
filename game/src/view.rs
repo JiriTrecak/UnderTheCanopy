@@ -10,6 +10,9 @@ use glam::Vec3;
 
 /// The spectator may zoom out further than a player (the game stops at 1.25).
 pub const SPECTATOR_MAX_ZOOM: f32 = 6.0;
+/// The closest a shot's `--camera` pose stands: the editor's reference overlay
+/// (`canopy_editor`'s view presets) uses the same.
+pub const FREE_MIN_ZOOM: f32 = 0.05;
 
 /// The camera a view starts with: the requested pose, or the first player's start at
 /// the game's default zoom.

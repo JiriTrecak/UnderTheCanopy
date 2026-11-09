@@ -546,6 +546,7 @@ pub fn show(ui: &mut Ui, session: &mut Session, raw: &Value, view: View) -> Out 
                 distance: 70.0,
                 yaw: 0.0,
                 pitch: 0.95,
+                lens: None,
             };
             session.framed = Some(root.clone());
         }

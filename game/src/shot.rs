@@ -252,6 +252,12 @@ pub fn run(options: &Options, paths: &Paths, out: &Path, size: [u32; 2]) -> Resu
         other => other.and_then(CameraChoice::pose),
     };
     let mut camera = view::initial(spec, &loaded.scene);
+    // A pose given by `--camera` is taken as it is, closer than a player's camera too,
+    // as the editor's view presets (the reference overlay) are: they render identically.
+    if let Some(spec) = options.camera.and_then(CameraChoice::pose) {
+        camera.zoom_range.0 = view::FREE_MIN_ZOOM;
+        camera.set_zoom(spec.zoom);
+    }
     if let Some(fov) = options.fov {
         camera.set_lens(canopy_render::camera::Lens::framed(fov));
     }

@@ -1009,6 +1009,15 @@ pub(super) fn view_bar(ctx: &egui::Context, session: &mut Session, view: Rect) {
                         if panels != before {
                             panels.set(ui.ctx());
                         }
+                        let reference = &mut session.blocks.reference;
+                        if panel_button(
+                            ui,
+                            Icon::Picture,
+                            reference.open,
+                            "Reference picture: a screenshot over the view to match, and the view as canopy shot arguments (I shows or hides the picture)",
+                        ) {
+                            reference.open = !reference.open;
+                        }
                         let lights = &mut session.blocks.lights;
                         if panel_button(
                             ui,
