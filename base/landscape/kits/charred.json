@@ -5,19 +5,22 @@
       "model": "asset.models.environment.charred-edge-1l-straight-a",
       "role": "straight",
       "levels": 1,
-      "length": 4.0
+      "length": 4.0,
+      "plate": 3.5
     },
     {
       "model": "asset.models.environment.charred-edge-1l-straight-b",
       "role": "straight",
       "levels": 1,
-      "length": 4.0
+      "length": 4.0,
+      "plate": 3.5
     },
     {
       "model": "asset.models.environment.charred-edge-1l-straight-c",
       "role": "straight",
       "levels": 1,
-      "length": 4.0
+      "length": 4.0,
+      "plate": 3.5
     },
     {
       "model": "asset.models.environment.charred-edge-1l-outer",
