@@ -125,18 +125,22 @@ fn chamfer(side: usize, seed: impl Fn(usize) -> bool) -> Vec<f32> {
 /// The grass's share per vertex from the cells a map paints (`painted`, `span²`, the
 /// kind or 0), and the kind every cell within the fade grows: full inside, fading over
 /// [`FADE_IN`] metres in from the painted area's edge and [`FADE_OUT`] metres out
-/// (smoothly), the cells beyond the edge taking the nearest painted cell's kind.
-pub fn fade(painted: &[u8], span: usize) -> (Vec<u8>, Vec<u8>) {
+/// (smoothly), the cells beyond the edge taking the nearest painted cell's kind. Where
+/// grass meets an `end` (a drop or water: cells grass cannot spread into) it stays full
+/// to the edge and spreads no further.
+pub fn fade(painted: &[u8], ends: &[bool], span: usize) -> (Vec<u8>, Vec<u8>) {
     let side = span + 1;
-    let cell = |x: usize, z: usize| painted[z.min(span - 1) * span + x.min(span - 1)];
+    let at = |x: usize, z: usize| z.min(span - 1) * span + x.min(span - 1);
     let around = |i: usize| {
         let (x, z) = (i % side, i / side);
         let (x0, z0) = (x.saturating_sub(1), z.saturating_sub(1));
-        [(x0, z0), (x, z0), (x0, z), (x, z)].map(|(x, z)| cell(x, z) != 0)
+        [(x0, z0), (x, z0), (x0, z), (x, z)].map(|(x, z)| at(x, z))
     };
-    // The edge runs through vertices touching both painted and bare cells.
-    let outside = chamfer(side, |i| around(i).iter().any(|&p| p));
-    let inside = chamfer(side, |i| around(i).iter().any(|&p| !p));
+    // The edge runs through vertices touching both painted and bare cells (not ends).
+    let outside = chamfer(side, |i| around(i).iter().any(|&c| painted[c] != 0));
+    let inside = chamfer(side, |i| {
+        around(i).iter().any(|&c| painted[c] == 0 && !ends[c])
+    });
     let weight = (0..side * side)
         .map(|i| {
             let signed = if outside[i] > 0.0 {
@@ -171,7 +175,7 @@ pub fn fade(painted: &[u8], span: usize) -> (Vec<u8>, Vec<u8>) {
                     continue;
                 }
                 let j = nz as usize * span + nx as usize;
-                if kinds[j] == 0 {
+                if kinds[j] == 0 && !ends[j] {
                     kinds[j] = kinds[i];
                     next.push(j);
                 }
@@ -757,7 +761,7 @@ mod tests {
                 painted[z * span + x] = 2;
             }
         }
-        let (kinds, weight) = fade(&painted, span);
+        let (kinds, weight) = fade(&painted, &vec![false; span * span], span);
         let side = span + 1;
         let w = |x: usize, z: usize| weight[z * side + x];
         assert_eq!(w(20, 20), 255, "full inside");
@@ -772,5 +776,16 @@ mod tests {
         // Cells just outside grow the painted kind; far ones nothing.
         assert_eq!(kinds[20 * span + 13], 2);
         assert_eq!(kinds[20 * span + 5], 0);
+    }
+
+    #[test]
+    fn grass_stays_full_to_a_drop() {
+        // Painted x < 20; the cells from x = 20 on are a drop.
+        let span = 40;
+        let painted: Vec<u8> = (0..span * span).map(|i| u8::from(i % span < 20)).collect();
+        let ends: Vec<bool> = (0..span * span).map(|i| i % span >= 20).collect();
+        let (kinds, weight) = fade(&painted, &ends, span);
+        assert_eq!(weight[20 * (span + 1) + 20], 255, "full at the rim");
+        assert_eq!(kinds[20 * span + 21], 0, "nothing below it");
     }
 }

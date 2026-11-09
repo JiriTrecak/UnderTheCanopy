@@ -281,6 +281,29 @@ pub fn abyss(
     })
 }
 
+/// The share of grass kept off the biome's grass soil (D127).
+const SOIL_FLOOR: f32 = 0.4;
+
+/// The weight per vertex (`side²`, 0–1) of the biome's grass soil (its `terrain.grass`
+/// layer) the generated `map` paints, faded as the layer fades; none when it paints none.
+fn soil_weight(map: &UtcMap, biome: &BiomeConfig, side: usize) -> Option<Vec<f32>> {
+    let layers = biome.terrain.ordered();
+    let grass = layers.get(GRASS)?;
+    let paint = map
+        .authoring
+        .terrain
+        .paint
+        .iter()
+        .find(|p| p.material == grass.albedo)?;
+    let bytes = &paint.weights.0;
+    (bytes.len() == side * side * 4).then(|| {
+        bytes
+            .chunks_exact(4)
+            .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]).clamp(0.0, 1.0))
+            .collect()
+    })
+}
+
 /// The grass `map` paints cell by cell (`terrain/grass-cover.grid`, D127) in its biome's
 /// kinds, standing on `standing` (the ground before the walls sink behind them; the map's
 /// own heights when absent): flat at a cell's highest corner where its ground sank (a
@@ -331,8 +354,46 @@ pub fn grass(
         return None;
     }
     // Grass fades over a few metres round what is painted (its share per vertex), and
-    // the cells it fades into grow the nearest painted kind.
-    let (mut cells, weight) = canopy_render::terrain::grass::fade(&painted, span);
+    // the cells it fades into grow the nearest painted kind; at a drop (a cell a metre or
+    // more below a painted neighbour) or water it stays full to the edge.
+    let top = |i: usize| {
+        corners(i)
+            .iter()
+            .map(|&c| heights[c])
+            .fold(f32::MIN, f32::max)
+    };
+    let ends: Vec<bool> = (0..span * span)
+        .map(|i| {
+            if painted[i] != 0 {
+                return false;
+            }
+            if wet(i) {
+                return true;
+            }
+            let (x, z) = ((i % span) as isize, (i / span) as isize);
+            let own = top(i);
+            (-1..=1).any(|dz| {
+                (-1..=1).any(|dx| {
+                    let (nx, nz) = (x + dx, z + dz);
+                    nx >= 0
+                        && nz >= 0
+                        && (nx as usize) < span
+                        && (nz as usize) < span
+                        && painted[nz as usize * span + nx as usize] != 0
+                        && top(nz as usize * span + nx as usize) > own + 1.0
+                })
+            })
+        })
+        .collect();
+    let (mut cells, mut weight) = canopy_render::terrain::grass::fade(&painted, &ends, span);
+    // Where the map paints the biome's grass soil, the blades follow its fading weight too
+    // (thinning with the olive soil into the sand); off it they keep a sparse share, so
+    // grass painted on bare ground still shows.
+    if let Some(soil) = soil_weight(map, biome, side) {
+        for (w, s) in weight.iter_mut().zip(soil) {
+            *w = (f32::from(*w) * (SOIL_FLOOR + (1.0 - SOIL_FLOOR) * s)).round() as u8;
+        }
+    }
     for (i, cell) in cells.iter_mut().enumerate() {
         if *cell == 0 {
             continue;

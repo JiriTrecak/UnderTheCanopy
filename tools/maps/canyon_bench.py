@@ -28,7 +28,7 @@ captures the bench from the reference views (VIEWS below), and
 
     python3 tools/maps/canyon_bench.py grass
 
-repaints only its grass (`terrain/grass-cover.grid`, D127) from the committed ground."""
+repaints its ground and grass (`terrain/grass-cover.grid`, D127) from the committed heights."""
 import base64, math, os, struct, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'terrain'))
@@ -244,10 +244,15 @@ def grass(heights, water, ground, span):
     for cz in range(span):
         for cx in range(span):
             i = cz * span + cx
-            if ground[i] != GRASS or wet[i] or level[i] == 0:
+            if wet[i] or level[i] == 0:
                 continue
             x, z = cx - HALO + 0.5, cz - HALO + 0.5
             d = dist[i]
+            # Grass on the olive stains, and over the rim rock where a stain reaches the rim.
+            near_stain = any(ground[min(span - 1, max(0, cz + dz)) * span + min(span - 1, max(0, cx + dx))] == GRASS
+                             for dz in range(-3, 4) for dx in range(-3, 4))
+            if not (ground[i] == GRASS or (ground[i] == RIM and d < 3 and near_stain)):
+                continue
             if d < 2.5 + 3 * fbm(x, z, 6, 61):
                 out[i] = RIM_MEADOW
             elif d < 5 + 6 * fbm(x, z, 11, 67):
@@ -257,17 +262,26 @@ def grass(heights, water, ground, span):
     return out
 
 
+def under_grass(ground, cover):
+    """The ground with the grass layer (its olive soil) under every cell grass grows on,
+    so no bright sand shows between the blades."""
+    return bytearray(GRASS if c else g for g, c in zip(ground, cover))
+
+
 def write_grass():
-    """Writes the bench's grass from its committed ground (no editor needed)."""
+    """Repaints the bench's ground and grass from its committed heights (no editor
+    needed)."""
     import grids
     terrain = os.path.join(PACKAGE, 'terrain')
     _, side, _, raw = grids.read(os.path.join(terrain, 'heights.grid'))
     heights = struct.unpack(f'<{side * side}f', raw)
     _, _, _, raw = grids.read(os.path.join(terrain, 'water-heights.grid'))
     water = struct.unpack(f'<{side * side}f', raw)
-    _, span, _, ground = grids.read(os.path.join(terrain, 'ground.grid'))
+    span = side - 1
+    ground = paint(heights, water, span)
     out = grass(heights, water, ground, span)
     grids.write(os.path.join(terrain, 'grass-cover.grid'), 2, span, span, bytes(out))
+    grids.write(os.path.join(terrain, 'ground.grid'), 2, span, span, bytes(under_grass(ground, out)))
     print('grass on', sum(1 for v in out if v), 'cells')
 
 
@@ -334,11 +348,12 @@ def author():
     water = struct.unpack(f'<{side * side}f', raw)
     span = side - 1
     ground = paint(heights, water, span)
+    cover = grass(heights, water, ground, span)
+    ground = under_grass(ground, cover)
     c.call('edit', label='Paint the ground', commands=[
         {'op': 'grid', 'document': f'maps/showcase/{M}.utcm/terrain/ground.grid', 'element': 'u8',
          'width': span, 'height': span, 'bytes': base64.b64encode(bytes(ground)).decode()},
     ])
-    cover = grass(heights, water, ground, span)
     c.call('edit', label='Paint grass', commands=[
         {'op': 'grid', 'document': f'maps/showcase/{M}.utcm/terrain/grass-cover.grid', 'element': 'u8',
          'width': span, 'height': span, 'bytes': base64.b64encode(bytes(cover)).decode()},
