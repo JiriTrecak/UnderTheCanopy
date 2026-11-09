@@ -15,6 +15,7 @@ pub mod lights;
 pub mod mesh;
 mod minimap;
 pub mod palette;
+pub mod picking;
 pub mod reference;
 pub mod sculpt;
 pub mod settings;
@@ -293,6 +294,10 @@ pub struct Drag {
     pub from: (i32, i32),
     pub to: (i32, i32),
     pub path: Vec<[f32; 2]>,
+    /// A Select drag that took hold of the selection: the height where the pointer's ray
+    /// met it. The path then follows the pointer over that level plane, so a raised thing
+    /// (a mass on a rim, over a drop) stays under the pointer.
+    pub grab: Option<f32>,
 }
 
 /// The block editor's state in a map's session.
@@ -441,6 +446,11 @@ pub struct State {
     pub reference: reference::Reference,
     /// The light layer (M7): shown, what it has selected, its budget overlay.
     pub lights: lights::State,
+    /// Why the last arrow-key nudge was refused, and when (`egui` time): the view says so
+    /// for a moment.
+    pub refused: Option<(String, f64)>,
+    /// The view's last projection and rectangle (captures find world points on screen).
+    pub last_view: Option<(glam::Mat4, Rect)>,
 }
 
 impl State {
@@ -513,6 +523,8 @@ impl Default for State {
             looking: None,
             lights: lights::State::default(),
             reference: reference::Reference::default(),
+            refused: None,
+            last_view: None,
         }
     }
 }
@@ -1559,21 +1571,6 @@ fn placed(map: &canopy_content::map::UtcMap) -> Vec<(Picked, String, f64, f64)> 
     out
 }
 
-/// The selected item under world point `at`, if any.
-fn selection_under(session: &Session, at: [f32; 2]) -> Option<(Picked, String)> {
-    let map = session.map.as_ref()?;
-    session
-        .blocks
-        .selection
-        .iter()
-        .find(|(kind, id)| {
-            let reach = if *kind == Picked::Start { 8.0 } else { 3.5 };
-            selection_at(map, *kind, id)
-                .is_some_and(|(x, z)| (x as f32 - at[0]).hypot(z as f32 - at[1]) < reach)
-        })
-        .cloned()
-}
-
 /// A drag of the selection by `delta`, snapped: whole blocks when a building, a start or
 /// a node moves, so they stay on the building lattice; otherwise as fine as Place is set.
 fn snapped_delta(
@@ -1581,7 +1578,21 @@ fn snapped_delta(
     content: Option<&canopy_content::Content>,
     delta: (f64, f64),
 ) -> (f64, f64) {
-    let lattice = session
+    let step = if lattice(session, content) || !session.blocks.fine {
+        4.0
+    } else {
+        1.0
+    };
+    (
+        (delta.0 / step).round() * step,
+        (delta.1 / step).round() * step,
+    )
+}
+
+/// Whether the selection holds a building, a start or a node: it moves by whole blocks,
+/// to stay on the building lattice.
+fn lattice(session: &Session, content: Option<&canopy_content::Content>) -> bool {
+    session
         .blocks
         .selection
         .iter()
@@ -1594,16 +1605,7 @@ fn snapped_delta(
                 .and_then(|e| content?.definition(e.definition.as_str()))
                 .is_some_and(|d| d.kind == canopy_content::game::Kind::Building),
             Picked::Object | Picked::Camera => false,
-        });
-    let step = if lattice || !session.blocks.fine {
-        4.0
-    } else {
-        1.0
-    };
-    (
-        (delta.0 / step).round() * step,
-        (delta.1 / step).round() * step,
-    )
+        })
 }
 
 /// What a move of the selection carries along: every selected thing, a camp member's
@@ -1851,15 +1853,14 @@ pub fn ghost_look(content: &canopy_content::Content, placing: &Placing) -> Optio
     }
 }
 
-/// The commands that move the whole selection by `delta`: each camp and each old amber
-/// site once, however many of its members are selected.
+/// The commands that move the whole selection by `delta` (already snapped): each camp
+/// and each old amber site once, however many of its members are selected.
 fn move_all(
     session: &Session,
     content: Option<&canopy_content::Content>,
     docs: &crate::map::view::Docs,
     delta: (f64, f64),
 ) -> Vec<Command> {
-    let delta = snapped_delta(session, content, delta);
     let camps = docs.map["camps"].as_array().cloned().unwrap_or_default();
     let group = |id: &str| -> String {
         if let Some(c) = camps.iter().position(|c| {
@@ -2169,6 +2170,82 @@ fn place(
 }
 
 /// The block view of `session`; `texture` is the scene's last picture.
+/// The arrow keys nudge Select's selection as seen on screen (Left and Right across the
+/// view, Up away from the viewer, each along the world axis nearest that way): a block
+/// per press, a cell with Shift (buildings, starts and nodes always a block), by the
+/// drag's rules: refused, with the reason, where something may not stand. Presses in a
+/// row on one selection fold into one undo step.
+#[allow(clippy::too_many_arguments)]
+fn nudge(
+    ui: &Ui,
+    response: &egui::Response,
+    input: &egui::InputState,
+    session: &mut Session,
+    content: Option<&canopy_content::Content>,
+    docs: Option<&crate::map::view::Docs>,
+    terrain: Option<&canopy_sim::terrain::Terrain>,
+    edits: &mut Vec<crate::tabs::Edit>,
+) {
+    // Not while a widget has the keyboard (a field typed in, a focused button the arrows
+    // walk egui's focus from).
+    let typing = ui.ctx().egui_wants_keyboard_input();
+    if !response.hovered() || typing || input.modifiers.command {
+        return;
+    }
+    let Some(docs) = docs else {
+        return;
+    };
+    // Screen right on the ground is (cos, -sin) of the camera's yaw, away (-sin, -cos).
+    let (s, c) = session.camera.yaw.sin_cos();
+    let (right, away) = (Vec2::new(c, -s), Vec2::new(-s, -c));
+    let Some((key, way)) = [
+        (egui::Key::ArrowLeft, -right),
+        (egui::Key::ArrowRight, right),
+        (egui::Key::ArrowUp, away),
+        (egui::Key::ArrowDown, -away),
+    ]
+    .into_iter()
+    .find(|(key, _)| input.key_pressed(*key)) else {
+        return;
+    };
+    // The key's own modifiers: Shift held as it went down.
+    let shift = input.modifiers.shift
+        || input.events.iter().any(|e| {
+            matches!(e, egui::Event::Key { key: k, pressed: true, modifiers, .. }
+                if *k == key && modifiers.shift)
+        });
+    let cells = if shift && !lattice(session, content) {
+        1.0
+    } else {
+        4.0
+    };
+    let (dx, dz) = if way.x.abs() >= way.y.abs() {
+        (way.x.signum(), 0.0)
+    } else {
+        (0.0, way.y.signum())
+    };
+    let delta = (f64::from(dx) * cells, f64::from(dz) * cells);
+    let fits = match content {
+        Some(content) => move_fits(session, content, terrain, delta),
+        None => Ok(()),
+    };
+    match fits {
+        Ok(()) => {
+            session.blocks.refused = None;
+            let commands = move_all(session, content, docs, delta);
+            if !commands.is_empty() {
+                let mut edit = step(session, "Nudge", commands);
+                edit.merge = Some(format!(
+                    "nudge {} {:?}",
+                    session.root, session.blocks.selection
+                ));
+                edits.push(edit);
+            }
+        }
+        Err(why) => session.blocks.refused = Some((why, input.time)),
+    }
+}
+
 pub fn show(
     ui: &mut Ui,
     session: &mut Session,
@@ -2334,8 +2411,17 @@ pub fn show(
     if !tech && session.blocks.view == View::Tech {
         session.blocks.view = session.blocks.before;
     }
+    // With a selection, the arrows nudge it (below) instead of moving the camera.
+    let nudging = session.blocks.tool == BlockTool::Select && !session.blocks.selection.is_empty();
     if session.blocks.view != View::Tech {
-        navigate(&input, &response, rect, &mut session.camera, map_size);
+        navigate(
+            &input,
+            &response,
+            rect,
+            &mut session.camera,
+            map_size,
+            !nudging,
+        );
     }
     // G switches between the blocks and the generated world, H shows where ground units
     // walk and back, V both side by side and back, M shows or hides the minimap, wherever
@@ -2478,6 +2564,32 @@ pub fn show(
         });
     let column = hit.map(|p| (blocks.column_at(p.x, p.z), p));
     let shift = input.modifiers.shift;
+    // Select picks by the pointer's ray (`picking`): what is seen there, raised or not.
+    let ray = pointer.map(|p| picking::Ray::through(view_projection, eye, rect, p));
+    session.blocks.last_view = Some((view_projection, rect));
+    // A model box's edges, projected.
+    let wire = |b: &picking::Bounds, color: Color32| {
+        let corners = b.corners().map(|c| project(view_projection, rect, c));
+        const EDGES: [(usize, usize); 12] = [
+            (0, 1),
+            (1, 2),
+            (2, 3),
+            (3, 0),
+            (4, 5),
+            (5, 6),
+            (6, 7),
+            (7, 4),
+            (0, 4),
+            (1, 5),
+            (2, 6),
+            (3, 7),
+        ];
+        for (a, b) in EDGES {
+            if let (Some(a), Some(b)) = (corners[a], corners[b]) {
+                painter.line_segment([a, b], Line::new(1.5, color));
+            }
+        }
+    };
 
     // A block's top outline, projected.
     let outline = |(x, z): (i32, i32), (x2, z2): (i32, i32), color: Color32| {
@@ -2618,9 +2730,14 @@ pub fn show(
         (Some(drag), Some((c, p))) => {
             let mut drag = drag.clone();
             drag.to = c;
-            let last = drag.path.last().copied().unwrap_or([p.x, p.z]);
-            if Vec2::from_array(last).distance(Vec2::new(p.x, p.z)) > 0.75 {
-                drag.path.push([p.x, p.z]);
+            // A grabbed selection follows the pointer over its level plane.
+            let at = drag
+                .grab
+                .and_then(|y| ray?.on_plane(y))
+                .map_or(Vec2::new(p.x, p.z), |q| Vec2::new(q.x, q.z));
+            let last = drag.path.last().copied().unwrap_or(at.to_array());
+            if Vec2::from_array(last).distance(at) > 0.75 {
+                drag.path.push(at.to_array());
             }
             op.from = drag.from;
             op.to = drag.to;
@@ -2635,14 +2752,14 @@ pub fn show(
                 }
                 shown = Some(op.clone());
             } else if let (Some(a), Some(content)) = (drag.path.first(), content)
-                && selection_under(session, *a).is_some()
+                && drag.grab.is_some()
             {
                 // The selection follows the pointer, snapped as it will land, red where
                 // something may not stand.
                 let delta = snapped_delta(
                     session,
                     Some(content),
-                    (f64::from(p.x - a[0]), f64::from(p.z - a[1])),
+                    (f64::from(at.x - a[0]), f64::from(at.y - a[1])),
                 );
                 let fits = move_fits(session, content, terrain.as_deref(), delta);
                 let color = if fits.is_ok() {
@@ -2776,18 +2893,22 @@ pub fn show(
                     ring(p, 4.0, gold);
                 }
             }
-            // Select rings what a click would pick.
+            // Select outlines what a click would pick: its model box, or a ring.
             BlockTool::Select => {
-                if let Some((kind, id)) = crate::map::view::nearest(session, p.x, p.z)
-                    && let Some((x, z)) = selection_at(map, kind, &id)
+                if let Some(ray) = &ray
+                    && let Some((kind, id)) = picking::under(session, ray, Some(p))
                 {
-                    let y = crate::map::tools::ground_at(map, x as f32, z as f32);
-                    let radius = if kind == Picked::Start { 8.0 } else { 3.0 };
-                    ring(
-                        Vec3::new(x as f32, y, z as f32),
-                        radius,
-                        Color32::from_white_alpha(170),
-                    );
+                    if let Some(b) = picking::of(picking::boxes(session), kind, &id) {
+                        wire(b, Color32::from_white_alpha(170));
+                    } else if let Some((x, z)) = selection_at(map, kind, &id) {
+                        let y = crate::map::tools::ground_at(map, x as f32, z as f32);
+                        let radius = if kind == Picked::Start { 8.0 } else { 3.0 };
+                        ring(
+                            Vec3::new(x as f32, y, z as f32),
+                            radius,
+                            Color32::from_white_alpha(170),
+                        );
+                    }
                 }
             }
             _ if strokes && state.tool != BlockTool::Ramp => {
@@ -2967,15 +3088,34 @@ pub fn show(
     {
         // A drag begins where the button went down, not where it has moved to by the
         // time it counts as a drag: what was pressed on is what moves.
-        let (c, p) = input
-            .pointer
-            .press_origin()
+        let origin = input.pointer.press_origin();
+        let (c, p) = origin
             .and_then(|o| pick(session, view_projection, eye, rect, o))
             .map_or((c, p), |o| (blocks.column_at(o.x, o.z), o));
+        // Select: a drag that begins on the selection (by the ray) takes hold of it where
+        // the ray meets it.
+        let grab = origin
+            .filter(|_| session.blocks.tool == BlockTool::Select)
+            .and_then(|o| {
+                let ray = picking::Ray::through(view_projection, eye, rect, o);
+                let item = picking::under(session, &ray, Some(p))?;
+                if !session.blocks.selection.contains(&item) {
+                    return None;
+                }
+                let held = picking::of(picking::boxes(session), item.0, &item.1)
+                    .and_then(|b| b.hit(&ray))
+                    .map(|t| ray.at(t).y);
+                Some(held.unwrap_or(p.y))
+            });
+        let start = grab
+            .zip(origin)
+            .and_then(|(y, o)| picking::Ray::through(view_projection, eye, rect, o).on_plane(y))
+            .map_or([p.x, p.z], |q| [q.x, q.z]);
         session.blocks.drag = Some(Drag {
             from: c,
             to: c,
-            path: vec![[p.x, p.z]],
+            path: vec![start],
+            grab,
         });
     }
     let mut finished = None;
@@ -2989,6 +3129,7 @@ pub fn show(
             from: c,
             to: c,
             path: vec![[p.x, p.z]],
+            grab: None,
         });
     }
     if session.blocks.drag.is_none() && finished.is_none() {
@@ -2996,6 +3137,7 @@ pub fn show(
     }
     if let Some(drag) = finished {
         session.blocks.shown = restore_keeping(session);
+        let grabbed = drag.grab.is_some();
         op.from = drag.from;
         op.to = drag.to;
         op.path = drag.path;
@@ -3007,13 +3149,9 @@ pub fn show(
                 _ => None,
             };
             let adding = input.modifiers.shift;
-            let on_selection = op
-                .path
-                .first()
-                .is_some_and(|a| selection_under(session, *a).is_some());
             match (moved, docs) {
                 // A drag that begins on the selection moves all of it.
-                (Some(delta), Some(docs)) if on_selection => {
+                (Some(delta), Some(docs)) if grabbed => {
                     let snapped = snapped_delta(session, content, delta);
                     let fits = match content {
                         Some(content) => move_fits(session, content, terrain.as_deref(), snapped),
@@ -3021,7 +3159,7 @@ pub fn show(
                     };
                     // Where something may not stand, the move does not happen.
                     if fits.is_ok() {
-                        let commands = move_all(session, content, docs, delta);
+                        let commands = move_all(session, content, docs, snapped);
                         if !commands.is_empty() {
                             out.edits.push(step(session, "Move", commands));
                         }
@@ -3037,23 +3175,29 @@ pub fn show(
                             project(view_projection, rect, Vec3::new(p[0], y, p[1]))
                         };
                         if let (Some(a), Some(b)) = (corner(a), corner(b)) {
+                            // What has a model box is in when its middle is, as seen;
+                            // anything else by where it stands on the ground.
                             let area = Rect::from_two_pos(a, b);
-                            let inside = placed(map)
+                            let boxes = picking::boxes(session);
+                            let inside: Vec<(Picked, String)> = placed(map)
                                 .into_iter()
-                                .filter(|(_, _, x, z)| {
-                                    let y = crate::map::tools::ground_at(map, *x as f32, *z as f32);
-                                    project(
-                                        view_projection,
-                                        rect,
-                                        Vec3::new(*x as f32, y, *z as f32),
-                                    )
-                                    .is_some_and(|p| area.contains(p))
+                                .filter(|(kind, id, x, z)| {
+                                    let at = match picking::of(boxes, *kind, id) {
+                                        Some(b) => b.centre(),
+                                        None => {
+                                            let (x, z) = (*x as f32, *z as f32);
+                                            Vec3::new(x, crate::map::tools::ground_at(map, x, z), z)
+                                        }
+                                    };
+                                    project(view_projection, rect, at)
+                                        .is_some_and(|p| area.contains(p))
                                 })
-                                .map(|(kind, id, _, _)| (kind, id));
+                                .map(|(kind, id, _, _)| (kind, id))
+                                .collect();
                             if !adding {
                                 session.blocks.selection.clear();
                             }
-                            for item in inside.collect::<Vec<_>>() {
+                            for item in inside {
                                 if !session.blocks.selection.contains(&item) {
                                     session.blocks.selection.push(item);
                                 }
@@ -3065,14 +3209,22 @@ pub fn show(
                 // it or takes it away.
                 _ => {
                     if let Some(at) = op.path.first() {
-                        let body = input
-                            .pointer
-                            .press_origin()
+                        // Where the click was (the press is over by now, so its origin
+                        // is gone): a camera's body there, else what the ray meets first.
+                        let clicked = input.pointer.interact_pos();
+                        let body = clicked
                             .zip(session.map.as_ref())
                             .and_then(|(p, map)| cameras::pick(map, view_projection, rect, p));
-                        let picked = body
-                            .map(|id| (Picked::Camera, id))
-                            .or_else(|| crate::map::view::nearest(session, at[0], at[1]));
+                        let picked =
+                            body.map(|id| (Picked::Camera, id))
+                                .or_else(|| match clicked {
+                                    Some(o) => picking::under(
+                                        session,
+                                        &picking::Ray::through(view_projection, eye, rect, o),
+                                        pick(session, view_projection, eye, rect, o),
+                                    ),
+                                    None => crate::map::view::nearest(session, at[0], at[1]),
+                                });
                         let selection = &mut session.blocks.selection;
                         match picked {
                             Some(item) if adding => match selection.iter().position(|s| *s == item)
@@ -3181,7 +3333,7 @@ pub fn show(
             response.hover_pos().or(response.interact_pointer_pos()),
         )
         && let Some(a) = drag.path.first()
-        && selection_under(session, *a).is_none()
+        && drag.grab.is_none()
     {
         let y = crate::map::tools::ground_at(map, a[0], a[1]);
         if let Some(start) = project(view_projection, rect, Vec3::new(a[0], y, a[1])) {
@@ -3237,7 +3389,11 @@ pub fn show(
                     continue;
                 };
                 kept.push((*kind, id.clone()));
-                let y = crate::map::tools::ground_at(map, x as f32, z as f32);
+                // Where it stands: its model's foot (a raised mass's), else the ground.
+                let y = match picking::of(picking::boxes(session), *kind, id) {
+                    Some(b) => b.base().y,
+                    None => crate::map::tools::ground_at(map, x as f32, z as f32),
+                };
                 let radius = if *kind == Picked::Start { 8.0 } else { 3.0 };
                 let points: Vec<_> = (0..=32)
                     .filter_map(|k| {
@@ -3278,6 +3434,26 @@ pub fn show(
                 out.edits.push(step(session, "Delete", commands));
                 session.blocks.selection.clear();
             }
+        }
+        nudge(
+            ui,
+            &response,
+            &input,
+            session,
+            content,
+            docs,
+            terrain.as_deref(),
+            &mut out.edits,
+        );
+    }
+    // A refused nudge says why for a moment.
+    if let Some((why, at)) = session.blocks.refused.clone() {
+        if input.time - at < 2.5 && session.blocks.tool == BlockTool::Select {
+            reason(&painter, pointer.unwrap_or(rect.center()), &why);
+            ui.ctx()
+                .request_repaint_after(std::time::Duration::from_millis(250));
+        } else {
+            session.blocks.refused = None;
         }
     }
     // The mission's cameras, with their frustums.

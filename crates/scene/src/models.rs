@@ -221,7 +221,8 @@ impl ModelInfo {
 /// Model `name` of `pack`, read once for every presenter of the process: each match, shot
 /// and editor stage makes a presenter of its own, and reading the models a match preloads
 /// took milliseconds each time. Kept for the pack read last (a new pack starts afresh).
-fn read_kept(pack: &Pack, name: &str) -> Arc<ModelInfo> {
+/// The editor reads its models' bounds here too, to pick them under the pointer.
+pub fn read_kept(pack: &Pack, name: &str) -> Arc<ModelInfo> {
     type Kept = (u64, BTreeMap<String, Arc<ModelInfo>>);
     static KEPT: std::sync::Mutex<Option<Kept>> = std::sync::Mutex::new(None);
     let kept_info = |kept: &mut Option<Kept>| {
