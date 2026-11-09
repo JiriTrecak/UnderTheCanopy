@@ -1,0 +1,12 @@
+{
+  "id": "scenery.charred-mass-knob",
+  "name": "Charred rock mass, knob",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.environment.charred-mass-knob",
+  "blocker": {
+    "width": 3.2,
+    "depth": 3.0,
+    "shape": "ellipse"
+  }
+}
