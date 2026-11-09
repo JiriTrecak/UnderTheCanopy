@@ -648,6 +648,221 @@ def save_and_export(folder):
                               export_jpeg_quality=90, export_vertex_color='ACTIVE')
 
 
+# --- big forms ---------------------------------------------------------------------------------
+
+VOXEL = 0.12          # remesh cell: chips and slivers smaller than this fuse into the mass
+TRIM = 0.3            # the remesh rounds a cut; this much is trimmed off each cut and stretched back
+BUDGET = {1: 2300, 2: 2900}   # triangles of a consolidated straight (corners take 1.15 of it)
+ROCK = (0.58, 0.36, 0.26)     # the kit's sandstone in display values, under its occlusion
+
+
+def remesh_smooth(obj):
+    """Big forms first (Jiri: "they look super fragmented"): a voxel remesh fuses chips and
+    slivers into solid volumes, a volume-keeping smooth rounds them into broad surfaces."""
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+    mod = obj.modifiers.new('remesh', 'REMESH')
+    mod.mode = 'VOXEL'
+    mod.voxel_size = VOXEL
+    mod.adaptivity = 0.0
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    mod = obj.modifiers.new('smooth', 'LAPLACIANSMOOTH')
+    mod.iterations = SMOOTH
+    mod.lambda_factor = 0.4
+    mod.use_volume_preserve = True
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+
+
+def retop(obj, role):
+    """The top again after a remesh: flat at 0 behind the lip, nothing above it, the lip and
+    face within the contract."""
+    g = get(obj)
+    X, Y, Z = g[:, 0], g[:, 1], g[:, 2]
+    d = behind(role, X, Z)
+    w = smoothstep(LIP_FREE - 0.4, LIP_FREE, d) * smoothstep(-0.9, -0.3, Y)
+    Y = np.where(Y > -0.9, Y * (1 - w), Y)
+    Y = np.minimum(Y, 0.0)
+    X, Z = clamp_drop(role, X, Y, Z)
+    put(obj, np.stack([X, Y, Z], axis=1))
+
+
+def to_budget(obj, item):
+    """Decimates to the piece's budget and gives it one plain rock material (no textures: the
+    piece shades by COLOR_0 and the strata)."""
+    role = item['role']
+    target = BUDGET[item['levels']] * (1.0 if role == 'straight' else 1.15)
+    tris = sum(len(p.vertices) - 2 for p in obj.data.polygons)
+    if tris > target:
+        bpy.context.view_layer.objects.active = obj
+        mod = obj.modifiers.new('decimate', 'DECIMATE')
+        mod.ratio = target / tris
+        mod.use_collapse_triangulate = True
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+    for p in obj.data.polygons:
+        p.use_smooth = True
+    mat = bpy.data.materials.new('rock')
+    mat.use_nodes = True
+    bsdf = mat.node_tree.nodes['Principled BSDF']
+    bsdf.inputs['Base Color'].default_value = (1, 1, 1, 1)
+    bsdf.inputs['Roughness'].default_value = 0.85
+    bsdf.inputs['Metallic'].default_value = 0.0
+    obj.data.materials.clear()
+    obj.data.materials.append(mat)
+    for uv in list(obj.data.uv_layers):
+        obj.data.uv_layers.remove(uv)
+
+
+def consolidate(obj, item):
+    """`remesh_smooth` for a piece already cut (from its source.blend): the remesh's rounded
+    cuts are trimmed TRIM inside and stretched back to the contract's planes, then `retop`."""
+    remesh_smooth(obj)
+    role, L = item['role'], item.get('length', 4.0)
+    planes = {
+        'straight': [(0, TRIM, 1), (0, L - TRIM, -1), (2, -BACK + TRIM, 1)],
+        'outer': [(0, -BACK + TRIM, 1), (2, -BACK + TRIM, 1)],
+        'inner': [(0, -BACK + TRIM, 1), (2, BACK - TRIM, -1), (2, -BACK + TRIM, 1), (0, BACK - TRIM, -1)],
+    }[role]
+    cut_planes(obj, planes)
+    g = get(obj)
+    X, Y, Z = g[:, 0], g[:, 1], g[:, 2]
+    k = BACK / (BACK - TRIM)
+    if role == 'straight':
+        X = (X - TRIM) * L / (L - 2 * TRIM)
+        Z = np.where(Z < 0, Z * k, Z)
+    elif role == 'outer':
+        X = np.where(X < 0, X * k, X)
+        Z = np.where(Z < 0, Z * k, Z)
+    else:
+        X = X * k
+        Z = Z * k
+    put(obj, np.stack([X, Y, Z], axis=1))
+    retop(obj, role)
+    close_mesh(obj)
+    to_budget(obj, item)
+    close_mesh(obj)
+
+
+SMOOTH = 1
+
+
+def cut_planes(obj, planes):
+    """Cuts on planes (game axis, value, keep side), dropping the outside, leaving holes."""
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    for axis, at, keep in planes:
+        co, no = ((at, 0, 0), (keep, 0, 0)) if axis == 0 else ((0, -at, 0), (0, -keep, 0))
+        geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
+        bmesh.ops.bisect_plane(bm, geom=geom, dist=1e-5, plane_co=co, plane_no=no, clear_inner=True)
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.update()
+
+
+def bake_form_colour(obj):
+    """COLOR_0 for consolidated pieces, smooth and from the form alone: the kit's sandstone
+    darkened by ambient occlusion (ray-cast at every vertex: clefts and undercuts dark) and
+    lifted on up-facing surfaces (lit tops), eased over neighbours, in display values."""
+    from mathutils.bvhtree import BVHTree
+    me = obj.data
+    me.update()
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.normal_update()
+    tree = BVHTree.FromBMesh(bm)
+    rng = np.random.default_rng(7)
+    m = 40
+    u1, u2 = rng.uniform(0, 1, m), rng.uniform(0, 1, m)
+    r, phi = np.sqrt(u1), 2 * math.pi * u2
+    local = np.stack([r * np.cos(phi), r * np.sin(phi), np.sqrt(1 - u1)], axis=1)  # cosine lobe
+    nv = len(bm.verts)
+    ao = np.ones(nv)
+    up = np.zeros(nv)
+    for v in bm.verts:
+        n = v.normal.normalized()
+        t = n.orthogonal().normalized()
+        b = n.cross(t)
+        origin = v.co + n * 0.03
+        hits = 0.0
+        for lx, ly, lz in local:
+            d = t * lx + b * ly + n * lz
+            loc, _, _, dist = tree.ray_cast(origin, d, 3.0)
+            if loc is not None:
+                hits += 1.0 - dist / 3.0 * 0.4
+        ao[v.index] = 1.0 - hits / m
+        up[v.index] = n.z  # Blender Z is up
+    nbr = [[e.other_vert(v).index for e in v.link_edges] for v in bm.verts]
+    for _ in range(2):
+        ao = np.array([(ao[i] * 2 + ao[nb].sum()) / (2 + len(nb)) if nb else ao[i] for i, nb in enumerate(nbr)])
+    # Concavity at the scale of the big forms: how far a vertex sits behind its neighbourhood
+    # (the mean of its neighbours, widened by easing), along its normal. Clefts are concave.
+    co = np.array([v.co[:] for v in bm.verts])
+    no = np.array([v.normal[:] for v in bm.verts])
+    ring = co.copy()
+    for _ in range(6):
+        ring = np.array([ring[nb].mean(axis=0) if nb else ring[i] for i, nb in enumerate(nbr)])
+    cav = np.einsum('ij,ij->i', ring - co, no)  # > 0: the surroundings stand in front: a cleft
+    for _ in range(2):
+        cav = np.array([(cav[i] * 2 + cav[nb].sum()) / (2 + len(nb)) if nb else cav[i] for i, nb in enumerate(nbr)])
+    bm.free()
+    cleft = np.clip(cav / 0.12, 0.0, 1.0)
+    ridge = np.clip(-cav / 0.12, 0.0, 1.0)
+    shade = (0.3 + 0.7 * np.clip(ao, 0, 1) ** 2.2) * (1.0 - 0.45 * cleft) * (1.0 + 0.08 * ridge) \
+        * (1.0 + 0.16 * np.clip(up, 0, 1))
+    rgb = np.clip(np.array(ROCK)[None, :] * shade[:, None], 0, 1)
+    for a in [a for a in me.color_attributes if a.name == 'COLOR_0']:
+        me.color_attributes.remove(a)
+    attr = me.color_attributes.new('COLOR_0', 'FLOAT_COLOR', 'POINT')
+    attr.data.foreach_set('color', np.concatenate([rgb, np.ones((nv, 1))], 1).astype(np.float32).ravel())
+    me.color_attributes.active_color = attr
+    me.color_attributes.render_color_index = me.color_attributes.find('COLOR_0')
+    print('form colour: ao mean %.2f, clefts %.0f%%, colour mean %s' % (
+        ao.mean(), 100 * (cleft > 0.5).mean(), np.round(rgb.mean(axis=0), 3).tolist()))
+
+
+def run_formcolour(spec_path, only):
+    """Bakes COLOR_0 from the form again (`bake_form_colour`) into the pieces already written."""
+    spec = json.load(open(spec_path))
+    out = os.path.join(ROOT, spec['out'])
+    for item in spec['pieces']:
+        if only and item['name'] not in only:
+            continue
+        folder = os.path.join(out, spec.get('prefix', '') + item['name'])
+        bpy.ops.wm.open_mainfile(filepath=os.path.join(folder, 'source.blend'))
+        obj = next(o for o in bpy.context.scene.objects if o.type == 'MESH')
+        bake_form_colour(obj)
+        save_and_export(folder)
+
+
+def run_rebuild(spec_path, only):
+    """Rebuilds the kit for big forms from the pieces in the repository (their source.blend
+    holds the fitted Tripo mesh): `consolidate`, the diagonals bent again from their
+    consolidated straights, then COLOR_0 from the form (`bake_form_colour`)."""
+    spec = json.load(open(spec_path))
+    out = os.path.join(ROOT, spec['out'])
+    prefix = spec.get('prefix', '')
+    items = [p for p in spec['pieces'] if p['role'] != 'diagonal'] + \
+            [p for p in spec['pieces'] if p['role'] == 'diagonal']
+    for item in items:
+        if only and item['name'] not in only:
+            continue
+        folder = os.path.join(out, prefix + item['name'])
+        if item['role'] == 'diagonal':
+            bpy.ops.wm.open_mainfile(filepath=os.path.join(out, prefix + item['from'], 'source.blend'))
+            obj = next(o for o in bpy.context.scene.objects if o.type == 'MESH')
+            bend(obj, item['turn'])
+            close_mesh(obj)
+        else:
+            bpy.ops.wm.open_mainfile(filepath=os.path.join(folder, 'source.blend'))
+            obj = next(o for o in bpy.context.scene.objects if o.type == 'MESH')
+            consolidate(obj, item)
+        bake_form_colour(obj)
+        save_and_export(folder)
+        g = get(obj)
+        print('rebuilt %s: %d triangles, x %.2f…%.2f, y %.2f…%.2f, z %.2f…%.2f' % (
+            item['name'], sum(len(p.vertices) - 2 for p in obj.data.polygons),
+            g[:, 0].min(), g[:, 0].max(), g[:, 1].min(), g[:, 1].max(), g[:, 2].min(), g[:, 2].max()))
+
+
 def run_recolour(spec_path, only):
     """Closes the pieces already in the repository (`close_mesh`) and bakes their COLOR_0, from
     their source.blend (the fitted mesh, its textures and baked occlusion), and exports them again:
@@ -666,19 +881,11 @@ def run_recolour(spec_path, only):
         print('recoloured', item['name'])
 
 
-def finish(obj, folder, asset_id, title, texture, tags, license_):
-    for p in obj.data.polygons:
-        p.use_smooth = p.use_smooth  # keep Tripo's shading; cut caps were made flat
-    for mat in obj.data.materials:
-        if not mat or not mat.use_nodes:
-            continue
-        for node in mat.node_tree.nodes:
-            if node.type == 'TEX_IMAGE' and node.image and node.image.size[0] > texture:
-                node.image.scale(texture, texture)
-                node.image.pack()
+def finish(obj, item, folder, asset_id, title, tags, license_):
     close_mesh(obj)
-    materials.bake_occlusion()
-    bake_vertex_colour(obj)
+    to_budget(obj, item)
+    close_mesh(obj)
+    bake_form_colour(obj)
     save_and_export(folder)
     asset = {
         'id': asset_id, 'name': title, 'kind': 'prop', 'tags': tags,
@@ -727,13 +934,15 @@ def run_fit(spec_path, source, only):
             obj = load(os.path.join(source, src['glb']), src.get('turn', 0))
             fit(obj, src)
             blend_ends(obj, src, canon)
+            remesh_smooth(obj)
+            retop(obj, src['role'])
             cut(obj, src)
             if item['role'] == 'diagonal':
                 bend(obj, item['turn'])
             name = prefix + item['name']
             title = item.get('title', name.replace('-', ' '))
-            tris = finish(obj, os.path.join(out, name), 'asset.models.environment.' + name, title,
-                          spec.get('texture', 1024), tags, license_)
+            tris = finish(obj, item, os.path.join(out, name), 'asset.models.environment.' + name, title,
+                          tags, license_)
             built[item['name']] = tris
     manifest = {
         'kit': spec['kit'],
@@ -908,14 +1117,14 @@ def stage_and_render(out, top, floors=None):
     sun.energy = 4.0
     sun.angle = math.radians(3)
     so = bpy.data.objects.new('sun', sun)
-    so.rotation_euler = (math.radians(50), 0, math.radians(-35))
+    so.rotation_euler = (math.radians(55), 0, math.radians(-70))  # raking from the front-left
     scene.collection.objects.link(so)
     # Frame the pieces: the camera looks 35° off vertical (the RTS angle), or straight down.
     pts = [o.matrix_world @ mathutils.Vector(c) for o in pieces for c in o.bound_box]
     lo = mathutils.Vector([min(p[i] for p in pts) for i in range(3)])
     hi = mathutils.Vector([max(p[i] for p in pts) for i in range(3)])
     centre = (lo + hi) / 2
-    tilt = 0.0 if top else math.radians(35)
+    tilt = 0.0 if top else math.radians(float(os.environ.get('KIT_TILT', 35)))
     rot = mathutils.Euler((tilt, 0, 0))
     forward = rot.to_matrix() @ mathutils.Vector((0, 0, -1))
     up = rot.to_matrix() @ mathutils.Vector((0, 1, 0))
@@ -941,12 +1150,13 @@ def stage_and_render(out, top, floors=None):
     print('rendered', out)
 
 
-def run_layout(out, layout_path, strata=None, top=False):
+def run_layout(out, layout_path, strata=None, top=False, vcol=False):
     """A layout of fitted pieces on a zinc plateau and low ground: {"plateau": [[x, z], ...],
-    "low": height, "pieces": [{"glb", "x", "z", "rot" (degrees about +Y)}]} in game metres."""
+    "low": height, "pieces": [{"glb", "x", "z", "rot" (degrees about +Y)}]} in game metres.
+    `vcol`: shaded by COLOR_0 only, as the rock pass reads it."""
     layout = json.load(open(layout_path))
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    apply = strata_material(strata) if strata else None
+    apply = strata_material(strata) if strata else (vertex_colour_material if vcol else None)
     for item in layout['pieces']:
         before = set(bpy.data.objects)
         path = item['glb'] if os.path.isabs(item['glb']) else os.path.join(ROOT, item['glb'])
@@ -959,6 +1169,12 @@ def run_layout(out, layout_path, strata=None, top=False):
                 o.parent = holder
         holder.location = (item['x'], -item['z'], 0)
         holder.rotation_euler = (0, 0, math.radians(item.get('rot', 0)))
+        if vcol:
+            rows = glb_colour(path)
+            for o in new:
+                if o.type == 'MESH' and rows is not None and len(o.data.vertices) == len(rows):
+                    a = o.data.color_attributes.new('COLOR_0', 'FLOAT_COLOR', 'POINT')
+                    a.data.foreach_set('color', np.concatenate([rows, np.ones((len(rows), 1), np.float32)], 1).ravel())
         if apply:
             for o in new:
                 if o.type == 'MESH':
@@ -979,12 +1195,16 @@ def main():
         run_fit(argv[1], argv[2], set(argv[3:]))
     elif argv[0] == 'recolour':
         run_recolour(argv[1], set(argv[2:]))
+    elif argv[0] == 'rebuild':
+        run_rebuild(argv[1], set(argv[2:]))
+    elif argv[0] == 'formcolour':
+        run_formcolour(argv[1], set(argv[2:]))
     elif argv[0] == 'layout':
         args = argv[3:]
         strata = None
         if '--strata' in args:
             strata = args[args.index('--strata') + 1]
-        run_layout(argv[1], argv[2], strata, '--top' in args)
+        run_layout(argv[1], argv[2], strata, '--top' in args, '--vcol' in args)
     elif argv[0] == 'preview':
         args = argv[2:]
         strata = None
