@@ -709,29 +709,33 @@ fn contours(heights: &Heights, base: &Heights, cells: &Cells, side: usize) -> Ve
             // A wall crosses each steep edge of the cell at its middle height, so the
             // cells either side of the edge agree where; a ramp's side, falling with the
             // ramp, keeps its wall down to where the drop gives out.
-            let mut crossed: Vec<(usize, f32)> = (0..4)
-                .filter_map(|e| {
-                    let d = (h[e] - h[(e + 1) % 4]).abs();
-                    (d >= step).then_some((e, d))
-                })
+            let crossed: Vec<usize> = (0..4)
+                .filter(|&e| (h[e] - h[(e + 1) % 4]).abs() >= step)
                 .collect();
-            if crossed.len() % 2 == 1 {
-                let least = (0..crossed.len())
-                    .min_by(|&i, &j| crossed[i].1.total_cmp(&crossed[j].1))
-                    .unwrap_or(0);
-                crossed.remove(least);
-            }
-            let points: Vec<Vec2> = crossed
-                .iter()
-                .map(|&(e, _)| (corners[e] + corners[(e + 1) % 4]) * 0.5)
-                .collect();
-            let levels: Vec<(f32, f32)> = crossed.iter().map(|&(e, _)| ends(e)).collect();
-            if points.len() < 2 {
-                continue;
-            }
-            for (pair, level) in points.chunks_exact(2).zip(levels.chunks_exact(2)) {
-                let (mut a, mut b) = (pair[0] - Vec2::splat(halo), pair[1] - Vec2::splat(halo));
-                let (mut ta, mut tb) = (level[0], level[1]);
+            let at = |e: usize| ((corners[e] + corners[(e + 1) % 4]) * 0.5, ends(e));
+            // Each wall a pair of crossings. Where three heights meet in one cell (a cliff
+            // above both ground and water), the wall from the highest runs on through it
+            // and the lower one's wall ends against it, a T, so neither breaks off.
+            let pairs: Vec<[(Vec2, (f32, f32)); 2]> = match crossed.len() {
+                2 | 4 => crossed
+                    .chunks_exact(2)
+                    .map(|p| [at(p[0]), at(p[1])])
+                    .collect(),
+                3 => {
+                    let stem = (0..3)
+                        .min_by(|&i, &j| ends(crossed[i]).0.total_cmp(&ends(crossed[j]).0))
+                        .unwrap_or(0);
+                    let main: Vec<usize> =
+                        (0..3).filter(|&i| i != stem).map(|i| crossed[i]).collect();
+                    let (from, level) = at(crossed[stem]);
+                    let joint = (at(main[0]).0 + at(main[1]).0) * 0.5;
+                    vec![[at(main[0]), at(main[1])], [(from, level), (joint, level)]]
+                }
+                _ => Vec::new(),
+            };
+            for [(pa, la), (pb, lb)] in pairs {
+                let (mut a, mut b) = (pa - Vec2::splat(halo), pb - Vec2::splat(halo));
+                let (mut ta, mut tb) = (la, lb);
                 // The way down: across the segment, to whichever side is lower (a cell's
                 // own slope says nothing where two walls cross it).
                 let across = Vec2::new(-(b - a).y, (b - a).x).normalize_or(Vec2::X);
@@ -765,18 +769,13 @@ fn contours(heights: &Heights, base: &Heights, cells: &Cells, side: usize) -> Ve
     out
 }
 
-/// How far behind a wall's line its top reaches back: over the steep cell and the cell
-/// behind it, whose ground still leans towards the drop (more along a diagonal, whose
-/// staircase of cells reaches half a cell's diagonal further); and how far out its face
-/// stands: past the steep cell's foot, so the terrain's own slope stays hidden.
-fn reach(down: Vec2) -> (f32, f32) {
-    let diagonal = smoothstep(
-        0.25,
-        0.7,
-        2.0 * (down.x * down.y).abs() / down.length_squared().max(1e-6),
-    );
-    (-1.5 - 0.3 * diagonal, 0.5 + 0.3 * diagonal)
-}
+/// How far behind a wall's line its top reaches back (over the steep cell and the cell
+/// behind it, whose ground still leans towards the drop), and how far out its face stands:
+/// past the steep cell's foot and the half cell's diagonal a diagonal's staircase of cells
+/// reaches, so the terrain's own slope stays hidden. The same for every wall, so walls
+/// meeting at any angle mitre exactly.
+const BACK: f32 = -1.8;
+const OUT: f32 = 0.8;
 
 /// Where a wall's top reads its ground: at least this far behind its line, in the cell
 /// it stands under (the steep cell's own paint never shows on it).
@@ -800,7 +799,7 @@ fn wall(mesh: &mut MeshBuilder, caps: &mut WallCaps, s: &Segment) {
             let bottom = s.bottom[0] + (s.bottom[1] - s.bottom[0]) * u;
             let top = s.top[0] + (s.top[1] - s.top[0]) * u;
             let down = s.down_at(u);
-            let (back, out) = reach(down);
+            let (back, out) = (BACK, OUT);
             let f = r as f32 / (rows - 1) as f32;
             let y = top + 0.03 + (bottom - 0.3 - top - 0.03) * f;
             points.push(Vec3::new(at.x + down.x * out, y, at.y + down.y * out));

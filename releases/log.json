@@ -26,7 +26,8 @@
     ],
     "fixed": [
       "Changing a map's weather or time of day in the editor no longer resets its atmosphere.",
-      "Diagonal cliffs cast straight shadows, without a staircase of teeth."
+      "Diagonal cliffs cast straight shadows, without a staircase of teeth.",
+      "Cliffs meeting both ground and water no longer break, and their corners meet cleanly."
     ],
     "knownIssues": [
       "Maps no longer grow generated ground cover, rubble or scenery; hand-placed dressing comes next.",
