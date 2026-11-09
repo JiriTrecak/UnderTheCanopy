@@ -34,13 +34,15 @@ then 2 m along the turned direction).
    along the inside of all its pieces' faces), so any piece joins any other;
 5. cuts the far ends and the back on their planes and closes the cuts;
 6. bends the `diagonal` pieces from their `from` straight piece;
-7. shrinks the textures, bakes occlusion, bakes COLOR_0 (albedo × occlusion, display values,
+7. closes the piece into a solid (`close_mesh`: welds Tripo's UV-seam splits, fills the cut
+   ends, back and any hole, removes slivers, turns every face outward);
+8. shrinks the textures, bakes occlusion, bakes COLOR_0 (filled faces take nearby colour) (albedo × occlusion, display values,
    per corner; the rock pass can't sample each piece's textures), and writes `<out>/<prefix><name>/` (geometry.glb,
    source.blend, asset.json) and the kit manifest (`manifest`, base/landscape/kits/<kit>.json: an
    asset folder may hold only element folders).
 
-`recolour <spec> [names]` bakes COLOR_0 into the pieces already written, from their
-source.blend, without the Tripo exports.
+`recolour <spec> [names]` closes the pieces already written and bakes their COLOR_0, from
+their source.blend, without the Tripo exports.
 
 `preview` renders the GLBs side by side on the neutral zinc stage (AGENTS.md), optionally
 shaded by a strata albedo mapped by world height (3 m a repeat), from the RTS angle or from
@@ -443,6 +445,108 @@ def bend(obj, turn):
 
 # --- output ------------------------------------------------------------------------------------
 
+def close_mesh(obj):
+    """Makes the fitted piece a closed solid, so no light leaks through it: welds the vertices
+    Tripo split along UV seams, fills every hole left (the cut ends and back, any gap) with
+    faces marked `kit_fill`, collapses or flips sliver triangles (area under 1 % of the longest
+    edge squared), and turns every face outward. Prints the open and non-manifold edges left."""
+    me = obj.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    fill = bm.faces.layers.int.get('kit_fill') or bm.faces.layers.int.new('kit_fill')
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=5e-4)
+
+    def fill_holes():
+        before = set(bm.faces)
+        boundary = [e for e in bm.edges if e.is_boundary]
+        if boundary:
+            bmesh.ops.holes_fill(bm, edges=boundary, sides=0)
+        # Loops holes_fill leaves (it refuses some): one face per loop, walked in order.
+        remaining = [e for e in bm.edges if e.is_boundary]
+        done = set()
+        for start in remaining:
+            if start in done:
+                continue
+            loop, v, e = [], start.verts[0], start
+            while e is not None and e not in done:
+                done.add(e)
+                loop.append(v)
+                v = e.other_vert(v)
+                e = next((x for x in v.link_edges if x.is_boundary and x not in done), None)
+            if len(loop) >= 3:
+                try:
+                    bm.faces.new(loop)
+                except ValueError:
+                    pass
+        new = [f for f in bm.faces if f not in before]
+        for f in new:
+            f[fill] = 1
+            f.smooth = False
+        big = [f for f in new if len(f.verts) > 3]
+        if big:
+            res = bmesh.ops.triangulate(bm, faces=big, quad_method='BEAUTY', ngon_method='BEAUTY')
+            for f in res['faces']:
+                f[fill] = 1
+                f.smooth = False
+
+    fill_holes()
+    # Slivers: a needle loses its shortest edge, a flat cap has its longest edge turned.
+    for _ in range(6):
+        bm.faces.ensure_lookup_table()
+        needles, caps = [], []
+        for f in bm.faces:
+            if len(f.verts) != 3:
+                continue
+            lengths = sorted((e.calc_length(), i) for i, e in enumerate(f.edges))
+            longest = lengths[-1][0]
+            if longest <= 0 or f.calc_area() >= 0.01 * longest * longest:
+                continue
+            if lengths[0][0] < 0.25 * longest:
+                needles.append(f.edges[lengths[0][1]])
+            else:
+                caps.append(f.edges[lengths[-1][1]])
+        if not needles and not caps:
+            break
+        seen, collapse = set(), []
+        for e in needles:
+            if e.is_valid and not (set(e.verts) & seen):
+                collapse.append(e)
+                seen.update(e.verts)
+        if collapse:
+            bmesh.ops.collapse(bm, edges=collapse, uvs=True)
+        caps = list({e for e in caps if e.is_valid and len(e.link_faces) == 2})
+        if caps:
+            bmesh.ops.rotate_edges(bm, edges=caps, use_ccw=False)
+        bmesh.ops.dissolve_degenerate(bm, dist=1e-5, edges=bm.edges)
+    # What collapsing opened or fanned: an edge with more than two faces keeps its two
+    # largest, then the holes close again.
+    for _ in range(3):
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=5e-4)
+        extra = set()
+        for e in bm.edges:
+            if len(e.link_faces) > 2:
+                extra.update(sorted(e.link_faces, key=lambda f: f.calc_area())[:-2])
+        if extra:
+            bmesh.ops.delete(bm, geom=list(extra), context='FACES')
+        if not extra and not any(e.is_boundary for e in bm.edges):
+            break
+        fill_holes()
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    open_edges = sum(1 for e in bm.edges if len(e.link_faces) == 1)
+    multi = sum(1 for e in bm.edges if len(e.link_faces) > 2)
+    slivers = 0
+    for f in bm.faces:
+        longest = max(e.calc_length() for e in f.edges)
+        if f.calc_area() < 0.01 * longest * longest:
+            slivers += 1
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+    print('closed: %d open edges, %d non-manifold edges, %d slivers, %d triangles' % (
+        open_edges, multi, slivers, sum(len(p.vertices) - 2 for p in me.polygons)))
+    return open_edges + multi
+
+
 def to_display(c):
     return np.where(c <= 0.0031308, c * 12.92, 1.055 * np.power(np.clip(c, 0.0, None), 1 / 2.4) - 0.055)
 
@@ -500,6 +604,30 @@ def bake_vertex_colour(obj):
             if node is not None and node.image is not None:
                 ao = sample(node.image, uv[sel])[:, 0]
                 rgb[sel] *= np.clip(ao, 0.0, 1.0)[:, None]
+    # Filled faces (cut ends, back, holes) have no real UVs: they take the colour of the
+    # nearest textured corners.
+    fill = me.attributes.get('kit_fill')
+    if fill is not None:
+        flags = np.empty(len(me.polygons), np.int32)
+        fill.data.foreach_get('value', flags)
+        loop_fill = np.repeat(flags, counts) == 1
+        if loop_fill.any() and (~loop_fill).any():
+            import mathutils.kdtree
+            loop_vert = np.empty(n, np.int64)
+            me.loops.foreach_get('vertex_index', loop_vert)
+            co = np.empty(len(me.vertices) * 3, np.float32)
+            me.vertices.foreach_get('co', co)
+            co = co.reshape(-1, 3)
+            known = np.flatnonzero(~loop_fill)
+            tree = mathutils.kdtree.KDTree(len(known))
+            for k, li in enumerate(known):
+                tree.insert(co[loop_vert[li]], k)
+            tree.balance()
+            for li in np.flatnonzero(loop_fill):
+                found = tree.find_n(co[loop_vert[li]], 8)
+                w = np.array([1.0 / max(d, 1e-3) for _, _, d in found])
+                c = np.array([rgb[known[k]] for _, k, _ in found])
+                rgb[li] = (c * w[:, None]).sum(axis=0) / w.sum()
     for a in [a for a in me.color_attributes if a.name == 'COLOR_0']:
         me.color_attributes.remove(a)
     attr = me.color_attributes.new('COLOR_0', 'FLOAT_COLOR', 'CORNER')
@@ -521,8 +649,8 @@ def save_and_export(folder):
 
 
 def run_recolour(spec_path, only):
-    """Bakes COLOR_0 into the pieces already in the repository from their source.blend (the
-    fitted mesh, its textures and baked occlusion) and exports them again, geometry unchanged:
+    """Closes the pieces already in the repository (`close_mesh`) and bakes their COLOR_0, from
+    their source.blend (the fitted mesh, its textures and baked occlusion), and exports them again:
     for when the Tripo exports `fit` starts from are gone (AGENTS.md, Disk)."""
     spec = json.load(open(spec_path))
     out = os.path.join(ROOT, spec['out'])
@@ -532,6 +660,7 @@ def run_recolour(spec_path, only):
         folder = os.path.join(out, spec.get('prefix', '') + item['name'])
         bpy.ops.wm.open_mainfile(filepath=os.path.join(folder, 'source.blend'))
         obj = next(o for o in bpy.context.scene.objects if o.type == 'MESH')
+        close_mesh(obj)
         bake_vertex_colour(obj)
         save_and_export(folder)
         print('recoloured', item['name'])
@@ -547,6 +676,7 @@ def finish(obj, folder, asset_id, title, texture, tags, license_):
             if node.type == 'TEX_IMAGE' and node.image and node.image.size[0] > texture:
                 node.image.scale(texture, texture)
                 node.image.pack()
+    close_mesh(obj)
     materials.bake_occlusion()
     bake_vertex_colour(obj)
     save_and_export(folder)
