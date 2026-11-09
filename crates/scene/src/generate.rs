@@ -35,9 +35,9 @@ pub struct Generated {
     pub surface: Option<Vec<i16>>,
     /// The ground per vertex before the walls sink behind them: what grass stands on.
     pub standing: Vec<f32>,
-    /// Where cliff kit pieces stand: each covered wall's edge (two ends at the wall's top,
-    /// x z) and its way down, so grass keeps back from the pieces' lips.
-    pub lips: Vec<[Vec2; 3]>,
+    /// Where cliff kit pieces stand: each covered wall's edge, so grass keeps back from
+    /// the pieces' tops.
+    pub lips: Vec<Lip>,
 }
 
 fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {
@@ -222,6 +222,7 @@ pub fn generate(map: &UtcMap, biome: &BiomeConfig) -> Option<Generated> {
         vertices,
         &steep,
     );
+    under_plates(&mut terrain.heights, &lips, vertices);
     Some(Generated {
         map: out,
         dressing: DressingDesc {
@@ -236,6 +237,49 @@ pub fn generate(map: &UtcMap, biome: &BiomeConfig) -> Option<Generated> {
     })
 }
 
+/// An edge cliff kit pieces stand on: its ends at the wall's top (x z), its way down,
+/// and how far in behind it the pieces' tops reach (the wall's top and the grass stop
+/// there).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Lip {
+    pub a: Vec2,
+    pub b: Vec2,
+    pub down: Vec2,
+    pub reach: f32,
+}
+
+impl Lip {
+    /// Whether world point `p` lies behind the edge within `depth`.
+    pub fn behind(&self, p: Vec2, depth: f32) -> bool {
+        let along = (self.b - self.a).normalize_or_zero();
+        let t = (p - self.a).dot(along);
+        let back = (self.a - p).dot(self.down);
+        (-0.5..=(self.b - self.a).length() + 0.5).contains(&t) && (-0.2..=depth).contains(&back)
+    }
+
+    /// The grid vertices (x, z in the terrain's grid, `side` per row) within `depth`
+    /// behind the edge.
+    pub fn vertices(&self, depth: f32, side: usize) -> impl Iterator<Item = usize> + '_ {
+        let halo = MAP_HALO as f32;
+        let lo = self.a.min(self.b) - Vec2::splat(depth + 1.0);
+        let hi = self.a.max(self.b) + Vec2::splat(depth + 1.0);
+        let range = move |l: f32, h: f32| {
+            ((l + halo).floor().max(0.0) as usize)
+                ..=((h + halo).ceil().max(0.0) as usize).min(side - 1)
+        };
+        range(lo.y, hi.y).flat_map(move |z| {
+            range(lo.x, hi.x).filter_map(move |x| {
+                let p = Vec2::new(x as f32 - halo, z as f32 - halo);
+                self.behind(p, depth).then_some(z * side + x)
+            })
+        })
+    }
+}
+
+/// How far below the plateau the drawn ground lies under a kit piece's top plate (the look
+/// only), so it never pokes through the plate.
+const UNDER_PLATE: f32 = 0.06;
+
 /// What [`cliffs`] makes: the clean walls by look, their tops, the cells they cross, the
 /// kits' pieces and the edges those stand on ([`Generated::lips`]).
 type Walls = (
@@ -243,8 +287,27 @@ type Walls = (
     WallCaps,
     Vec<SteepCell>,
     Option<RockLayout>,
-    Vec<[Vec2; 3]>,
+    Vec<Lip>,
 );
+
+/// Under kit pieces whose plates reach in past their lips, the drawn ground sinks a few
+/// centimetres (the look only), so it never shows through a plate.
+fn under_plates(heights: &mut Grid, lips: &[Lip], side: usize) {
+    let mut sunk = std::collections::BTreeSet::new();
+    for lip in lips.iter().filter(|l| l.reach > LIP) {
+        sunk.extend(lip.vertices(lip.reach + 1.0, side));
+    }
+    for i in sunk {
+        let at = i * 4;
+        let h = f32::from_le_bytes([
+            heights.0[at],
+            heights.0[at + 1],
+            heights.0[at + 2],
+            heights.0[at + 3],
+        ]) - UNDER_PLATE;
+        heights.0[at..at + 4].copy_from_slice(&h.to_le_bytes());
+    }
+}
 
 /// A cell a wall crosses (x, z in the terrain's grid) and the drop that made it a wall.
 type SteepCell = ((usize, usize), f32);
@@ -1138,6 +1201,18 @@ fn cliffs(
         }
     }
     let looks_of: Vec<usize> = segments.iter().map(&look_of).collect();
+    // How far each look's pieces' plates reach in (the deepest of its pieces').
+    let plates: Vec<Option<f32>> = kit_looks
+        .iter()
+        .map(|k| {
+            k.and_then(|k| {
+                k.pieces
+                    .iter()
+                    .filter_map(|p| p.plate)
+                    .fold(None, |m: Option<f32>, p| Some(m.map_or(p, |m| m.max(p))))
+            })
+        })
+        .collect();
     let placed = (!kits.is_empty()).then(|| {
         kit::place(&kit::Input {
             segments: &segments,
@@ -1154,8 +1229,20 @@ fn cliffs(
             continue;
         }
         if placed.as_ref().is_some_and(|p| p.covered[i]) {
-            lips.push([s.face_at(0.0), s.face_at(1.0), s.down.normalize_or_zero()]);
-            wall(None, &mut caps, s);
+            // The top stops short of the pieces' plates (a metre before their inner end).
+            let reach = plates[looks_of[i]].map_or(LIP, |p| (p - 1.0).max(LIP));
+            lips.push(Lip {
+                a: s.face_at(0.0),
+                b: s.face_at(1.0),
+                down: s.down.normalize_or_zero(),
+                reach,
+            });
+            let k = reach / LIP;
+            let mut cut = s.clone();
+            for e in 0..2 {
+                cut.fronts[e] = s.faces[e] + (s.fronts[e] - s.faces[e]) * k;
+            }
+            wall(None, &mut caps, &cut);
             continue;
         }
         let mesh = &mut meshes[looks_of[i]];

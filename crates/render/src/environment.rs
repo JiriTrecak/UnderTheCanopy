@@ -641,6 +641,11 @@ pub struct KitPieceLook {
     /// A diagonal piece's turn.
     #[serde(default)]
     pub turn: Option<KitTurn>,
+    /// Metres the piece's top plate reaches in behind the edge; the wall's top and the
+    /// grass stop a metre short of it, so the ground's paint runs over its inner end.
+    /// Absent: a lip only (the wall's top stops 1.3 m in).
+    #[serde(default)]
+    pub plate: Option<f32>,
 }
 
 impl KitPieceLook {
