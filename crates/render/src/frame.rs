@@ -55,9 +55,12 @@ pub struct FrameUniform {
     pub abyss: [f32; 4],
     /// x: world x and z of the abyss's vertex 0; y: 1 / its vertices per side.
     pub abyss_grid: [f32; 4],
+    /// The water medium ([`crate::shade`]): x world x and z of its vertex 0, y 1 / its
+    /// vertices per side, z 1 with water (0 without), w the highest water level.
+    pub water: [f32; 4],
 }
 
-const _: () = assert!(std::mem::size_of::<FrameUniform>() == 704);
+const _: () = assert!(std::mem::size_of::<FrameUniform>() == 720);
 
 /// Most point lights the frame buffer holds: the scenery's in view
 /// ([`crate::scenery_lights`]), then the marks' and the effects'.
@@ -185,6 +188,8 @@ pub struct FrameParams<'a> {
     pub world_fog: crate::world_fog::WorldFog,
     /// The world's voids; `None` without.
     pub abyss: Option<crate::shade::AbyssPlacement>,
+    /// The world's water as a medium; `None` without.
+    pub water: Option<crate::shade::WaterPlacement>,
 }
 
 impl FrameUniform {
@@ -258,6 +263,9 @@ impl FrameUniform {
                 .map_or([0.0; 4], |a| [a.color[0], a.color[1], a.color[2], a.fade]),
             abyss_grid: p.abyss.map_or([0.0; 4], |a| {
                 [a.origin, 1.0 / a.vertices.max(1) as f32, 0.0, 0.0]
+            }),
+            water: p.water.map_or([0.0; 4], |w| {
+                [w.origin, 1.0 / w.vertices.max(1) as f32, 1.0, w.top]
             }),
         }
     }
@@ -334,6 +342,18 @@ pub fn layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
             texture(8, wgpu::TextureSampleType::Float { filterable: false }),
             texture(9, wgpu::TextureSampleType::Float { filterable: true }),
             texture(10, wgpu::TextureSampleType::Float { filterable: true }),
+            // The water medium and the water's profiles ([`crate::shade`]).
+            texture(11, wgpu::TextureSampleType::Float { filterable: true }),
+            wgpu::BindGroupLayoutEntry {
+                binding: 12,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Storage { read_only: true },
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            },
         ],
     })
 }

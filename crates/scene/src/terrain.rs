@@ -246,6 +246,18 @@ pub fn water_profile(
             },
             None => Default::default(),
         },
+        sky: match &water.sky {
+            Some(sky) => Some(canopy_render::water::WaterSky {
+                zenith: color(&sky.zenith)?,
+                horizon: color(&sky.horizon)?,
+                clouds: sky.clouds.clamp(0.0, 1.0) as f32,
+            }),
+            None => None,
+        },
+        bank: match &water.bank_color {
+            Some(hex) => color(hex)?,
+            None => canopy_render::water::DEFAULT_BANK,
+        },
     })
 }
 

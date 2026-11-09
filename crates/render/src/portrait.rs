@@ -292,6 +292,7 @@ impl PortraitGpu {
             shade: None,
             world_fog: Default::default(),
             abyss: None,
+            water: None,
         });
         queue.write_buffer(&self.frame_buffer, 0, bytemuck::bytes_of(&uniform));
     }

@@ -1,0 +1,33 @@
+{
+  "id": "water.canyon-teal",
+  "name": "Canyon water",
+  "water": {
+    "shallowColor": "#143048",
+    "deepColor": "#060d1e",
+    "clarity": 0.8,
+    "rippleScale": 0.05,
+    "rippleStrength": 0.022,
+    "foamStrength": 0.0,
+    "reflectionStrength": 1.3,
+    "causticStrength": 0.05,
+    "cloudStrength": 0.0,
+    "flowSpeed": 0.35,
+    "glint": 0.0,
+    "waves": {
+      "height": 0.04,
+      "length": 14,
+      "speed": 0.3,
+      "depthStart": 0.5,
+      "depthEnd": 3.0,
+      "shallowStrength": 0.05,
+      "shoreWidth": 0.0,
+      "crestStrength": 0.0
+    },
+    "sky": {
+      "zenith": "#26344f",
+      "horizon": "#56627c",
+      "clouds": 0.38
+    },
+    "bankColor": "#1c100c"
+  }
+}
