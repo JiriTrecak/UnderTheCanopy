@@ -137,6 +137,27 @@ pub struct TerrainDesc {
     pub overlay: Option<TerrainOverlay>,
     /// The map's voids, when it has any.
     pub abyss: Option<TerrainAbyss>,
+    /// The flat tops of the map's walls, drawn as the ground.
+    pub caps: Option<WallCaps>,
+}
+
+/// One vertex of the walls' tops (D125).
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
+pub struct CapVertex {
+    pub position: [f32; 3],
+    /// Where its ground is read (world x, z): the cell the wall stands under, behind the
+    /// steep cell the cap hides, so the cap is that cell's ground to its very edge.
+    pub sample: [f32; 2],
+}
+
+/// The flat tops of the walls (D125), triangles over `vertices`: each wall's top reaches
+/// back over the steep cell behind it at the plateau's height, shaded as the ground there
+/// (its layers, painted cells and lighting), so a wall drops straight from the ground.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct WallCaps {
+    pub vertices: Vec<CapVertex>,
+    pub indices: Vec<u32>,
 }
 
 /// A map's voids (bottomless chasms of blocks): every forward surface under a ledge's rim
@@ -654,6 +675,7 @@ mod tests {
             shade: None,
             overlay: None,
             abyss: None,
+            caps: None,
         }
     }
 

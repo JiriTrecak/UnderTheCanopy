@@ -34,6 +34,7 @@ pub enum Icon {
     Ramp,
     Cut,
     Cells,
+    Wall,
     Place,
     Round,
     Select,
@@ -307,6 +308,17 @@ fn parts(icon: Icon) -> Vec<Part> {
             Open(vec![[14.67, 4.0], [14.67, 20.0]]),
             Open(vec![[4.0, 9.33], [20.0, 9.33]]),
             Open(vec![[4.0, 14.67], [20.0, 14.67]]),
+        ],
+        // A wall of stones.
+        Icon::Wall => vec![
+            Closed(vec![[3.0, 5.0], [21.0, 5.0], [21.0, 19.0], [3.0, 19.0]]),
+            Open(vec![[3.0, 9.67], [21.0, 9.67]]),
+            Open(vec![[3.0, 14.33], [21.0, 14.33]]),
+            Open(vec![[9.0, 5.0], [9.0, 9.67]]),
+            Open(vec![[15.0, 5.0], [15.0, 9.67]]),
+            Open(vec![[12.0, 9.67], [12.0, 14.33]]),
+            Open(vec![[9.0, 14.33], [9.0, 19.0]]),
+            Open(vec![[15.0, 14.33], [15.0, 19.0]]),
         ],
         // A map pin.
         // Something set down on the ground: an arrow onto a spot.

@@ -457,6 +457,7 @@ mod tests {
             shade: None,
             overlay: None,
             abyss: None,
+            caps: None,
         }
     }
 

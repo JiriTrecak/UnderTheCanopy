@@ -39,10 +39,27 @@
   },
   "blocks": {
     "cliff": {
-      "albedo": "asset.terrain.debug-cliff/data.bin",
-      "normal": "asset.terrain.debug-cliff-normal/data.bin",
+      "name": "Sandstone columns",
+      "albedo": "asset.terrain.wall-sandstone-columns/data.bin",
+      "normal": "asset.terrain.wall-sandstone-columns-normal/data.bin",
       "tile": 3.0,
-      "roughness": 0.9
-    }
+      "roughness": 0.85
+    },
+    "walls": [
+      {
+        "name": "Root bank",
+        "albedo": "asset.terrain.wall-root-bank/data.bin",
+        "normal": "asset.terrain.wall-root-bank-normal/data.bin",
+        "tile": 3.0,
+        "roughness": 0.85
+      },
+      {
+        "name": "Mossy stone",
+        "albedo": "asset.terrain.wall-mossy-stone/data.bin",
+        "normal": "asset.terrain.wall-mossy-stone-normal/data.bin",
+        "tile": 3.0,
+        "roughness": 0.85
+      }
+    ]
   }
 }

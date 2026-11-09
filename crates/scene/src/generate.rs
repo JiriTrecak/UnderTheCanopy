@@ -16,12 +16,15 @@ use canopy_content::map::blocks::{BLOCK, BlockKind, Blocks, LEVEL_HEIGHT};
 use canopy_content::map::{MAP_HALO, PaintLayer, UtcMap, grid::Grid};
 use canopy_render::dressing::{CliffMesh, CliffVertex, DressingDesc};
 use canopy_render::environment::{BiomeConfig, BlockLook, CliffLook};
+use canopy_render::terrain::{CapVertex, WallCaps};
 use glam::{Vec2, Vec3};
 
 /// What the generator made: the map with its ground and the walls the renderer draws.
 pub struct Generated {
     pub map: UtcMap,
     pub dressing: DressingDesc,
+    /// The walls' tops, drawn as the ground ([`canopy_render::terrain::TerrainDesc::caps`]).
+    pub caps: WallCaps,
     /// The sculpted ground's offset per vertex (D122, centimetres) the ground was raised
     /// by, when the map has a shape: what units and scenery stand on too.
     pub surface: Option<Vec<i16>>,
@@ -172,13 +175,20 @@ pub fn generate(map: &UtcMap, biome: &BiomeConfig) -> Option<Generated> {
         bytes: &base,
         side: vertices,
     };
-    let cliffs = cliffs(&heights, &base, &cells, recipe);
+    let (cliffs, caps) = cliffs(
+        &heights,
+        &base,
+        &cells,
+        out.authoring.terrain.walls.as_ref(),
+        recipe,
+    );
     Some(Generated {
         map: out,
         dressing: DressingDesc {
             cliffs,
             decals: Vec::new(),
         },
+        caps,
         surface,
     })
 }
@@ -580,6 +590,7 @@ impl MeshBuilder {
                     position: points[r * cols + c].to_array(),
                     normal: n.to_array(),
                     occlusion: 1.0,
+                    wall: [0.0, 1.0],
                 });
             }
         }
@@ -754,18 +765,34 @@ fn contours(heights: &Heights, base: &Heights, cells: &Cells, side: usize) -> Ve
     out
 }
 
-/// One stretch of wall (D125, as StarCraft's cliffs): a flat cap from the plateau over
-/// the drop's steep cell, then straight down past the foot, so the terrain's own slope
-/// stays hidden behind it. Lit a little darker towards its foot. Along a diagonal the
-/// cells' staircase reaches half a cell's diagonal further, so the cap and the wall reach
-/// past it.
-fn wall(mesh: &mut MeshBuilder, s: &Segment) {
+/// How far behind a wall's line its top reaches back: over the steep cell and the cell
+/// behind it, whose ground still leans towards the drop (more along a diagonal, whose
+/// staircase of cells reaches half a cell's diagonal further); and how far out its face
+/// stands: past the steep cell's foot, so the terrain's own slope stays hidden.
+fn reach(down: Vec2) -> (f32, f32) {
+    let diagonal = smoothstep(
+        0.25,
+        0.7,
+        2.0 * (down.x * down.y).abs() / down.length_squared().max(1e-6),
+    );
+    (-1.5 - 0.3 * diagonal, 0.5 + 0.3 * diagonal)
+}
+
+/// Where a wall's top reads its ground: at least this far behind its line, in the cell
+/// it stands under (the steep cell's own paint never shows on it).
+const CAP_SAMPLE: f32 = 1.0;
+
+/// One stretch of wall (D125, as StarCraft's cliffs): its face straight down from the
+/// plateau's height past its foot, lit a little darker towards the foot, and its top: a
+/// flat strip of the plateau's ground reaching back over the drop's steep cell.
+fn wall(mesh: &mut MeshBuilder, caps: &mut WallCaps, s: &Segment) {
     let length = (s.b - s.a).length();
     let cols = ((length / 0.33).ceil() as usize).max(1) + 1;
     let drop = (s.top[0] - s.bottom[0]).max(0.5);
-    let rows = ((drop / 0.33).ceil() as usize).max(2) + 2;
+    let rows = ((drop / 0.33).ceil() as usize).max(2) + 1;
     let mut points = Vec::with_capacity(rows * cols);
-    let mut open = Vec::with_capacity(rows * cols);
+    let mut bands = Vec::with_capacity(rows * cols);
+    let first = caps.vertices.len() as u32;
     for r in 0..rows {
         for c in 0..cols {
             let u = c as f32 / (cols - 1) as f32;
@@ -773,40 +800,67 @@ fn wall(mesh: &mut MeshBuilder, s: &Segment) {
             let bottom = s.bottom[0] + (s.bottom[1] - s.bottom[0]) * u;
             let top = s.top[0] + (s.top[1] - s.top[0]) * u;
             let down = s.down_at(u);
-            let diagonal = smoothstep(
-                0.25,
-                0.7,
-                2.0 * (down.x * down.y).abs() / down.length_squared().max(1e-6),
-            );
-            let (y, out) = if r == 0 {
-                (top + 0.03, -0.6 - 0.3 * diagonal)
-            } else {
-                let f = (r - 1) as f32 / (rows - 2) as f32;
-                (
-                    top + 0.03 + (bottom - 0.3 - top - 0.03) * f,
-                    0.5 + 0.3 * diagonal,
-                )
-            };
+            let (back, out) = reach(down);
+            let f = r as f32 / (rows - 1) as f32;
+            let y = top + 0.03 + (bottom - 0.3 - top - 0.03) * f;
             points.push(Vec3::new(at.x + down.x * out, y, at.y + down.y * out));
-            open.push(1.0 - 0.25 * r as f32 / (rows - 1) as f32);
+            bands.push([(top + 0.03 - y) / (top - bottom).max(0.5), drop]);
+            if r == 0 {
+                for d in [back, out] {
+                    let p = at + down * d;
+                    let sample = at + down * d.min(-CAP_SAMPLE);
+                    caps.vertices.push(CapVertex {
+                        position: [p.x, top + 0.03, p.y],
+                        sample: sample.to_array(),
+                    });
+                }
+            }
         }
+    }
+    for c in 0..cols as u32 - 1 {
+        let (i, j) = (first + 2 * c, first + 2 * c + 2);
+        caps.indices
+            .extend_from_slice(&[i, j, i + 1, i + 1, j, j + 1]);
     }
     let base = mesh.vertices.len();
     mesh.grid(&points, rows, cols);
-    for (v, o) in mesh.vertices[base..].iter_mut().zip(open) {
-        v.occlusion = o;
+    for (k, (v, band)) in mesh.vertices[base..].iter_mut().zip(bands).enumerate() {
+        let f = (k / cols) as f32 / (rows - 1) as f32;
+        v.occlusion = 1.0 - 0.25 * f;
+        v.wall = band;
     }
 }
 
-/// The walls, in the biome's wall texture.
-fn cliffs(heights: &Heights, base: &Heights, cells: &Cells, recipe: &BlockLook) -> Vec<CliffMesh> {
+/// The walls, one mesh per wall texture (the biome's, and those a map paints cell by cell
+/// at the walls' tops), and their tops.
+fn cliffs(
+    heights: &Heights,
+    base: &Heights,
+    cells: &Cells,
+    painted: Option<&Grid>,
+    recipe: &BlockLook,
+) -> (Vec<CliffMesh>, WallCaps) {
     let _span = tracing::info_span!("blocks_cliffs").entered();
-    let Some(look) = recipe.cliff.as_ref() else {
-        return Vec::new();
+    let mut caps = WallCaps::default();
+    let Some(own) = recipe.cliff.as_ref() else {
+        return (Vec::new(), caps);
     };
-    let mut mesh = MeshBuilder {
-        vertices: Vec::new(),
-        indices: Vec::new(),
+    let looks: Vec<&CliffLook> = std::iter::once(own).chain(&recipe.walls).collect();
+    let mut meshes: Vec<MeshBuilder> = looks
+        .iter()
+        .map(|_| MeshBuilder {
+            vertices: Vec::new(),
+            indices: Vec::new(),
+        })
+        .collect();
+    let painted = painted.filter(|g| g.0.len() == cells.span * cells.span);
+    // The wall a segment takes: the one painted on the cell at its top.
+    let look_of = |s: &Segment| {
+        let mid = (s.a + s.b) * 0.5 - s.down.normalize_or_zero() * (CAP_SAMPLE + 0.4);
+        let value = painted
+            .zip(cells.at(mid.x, mid.y))
+            .map_or(0, |(g, i)| g.0[i] as usize);
+        if value < looks.len() { value } else { 0 }
     };
     let mut segments = contours(heights, base, cells, heights.side);
     mitre(&mut segments);
@@ -825,6 +879,7 @@ fn cliffs(heights: &Heights, base: &Heights, cells: &Cells, recipe: &BlockLook) 
         if (s.b - s.a).length() < 0.05 {
             continue;
         }
+        let mesh = &mut meshes[look_of(s)];
         if into_void(s) {
             let reach = recipe.abyss.fade + 1.0;
             let shallow = Segment {
@@ -834,24 +889,26 @@ fn cliffs(heights: &Heights, base: &Heights, cells: &Cells, recipe: &BlockLook) 
                 ],
                 ..s.clone()
             };
-            wall(&mut mesh, &shallow);
+            wall(mesh, &mut caps, &shallow);
         } else {
-            wall(&mut mesh, s);
+            wall(mesh, &mut caps, s);
         }
     }
-    vec![wall_mesh(mesh, look)]
-}
-
-fn wall_mesh(mesh: MeshBuilder, look: &CliffLook) -> CliffMesh {
-    CliffMesh {
-        vertices: mesh.vertices,
-        indices: mesh.indices,
-        albedo: look.albedo.clone(),
-        normal: look.normal.clone(),
-        tile: look.tile,
-        roughness: look.roughness,
-        frost: look.frost,
-    }
+    let meshes = meshes
+        .into_iter()
+        .zip(looks)
+        .filter(|(mesh, _)| !mesh.indices.is_empty())
+        .map(|(mesh, look)| CliffMesh {
+            vertices: mesh.vertices,
+            indices: mesh.indices,
+            albedo: look.albedo.clone(),
+            normal: look.normal.clone(),
+            tile: look.tile,
+            roughness: look.roughness,
+            frost: look.frost,
+        })
+        .collect();
+    (meshes, caps)
 }
 
 #[cfg(test)]
@@ -917,7 +974,7 @@ mod tests {
             water.vertex(18 * 4 + 2, 18 * 4 + 2) < rim - a.depth,
             "no water in a void"
         );
-        let meshes = cliffs(&heights, &heights, &cells, &recipe);
+        let (meshes, _) = cliffs(&heights, &heights, &cells, None, &recipe);
         let lowest = meshes[0]
             .vertices
             .iter()

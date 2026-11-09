@@ -249,6 +249,7 @@ fn cliff_over(
 // surface facing `base_normal`: the cell's layers in order, cliffs gated by its slope.
 fn ground_at(
     world: vec3f,
+    at: vec2f,
     base_normal: vec3f,
     dx: vec2f,
     dy: vec2f,
@@ -258,10 +259,12 @@ fn ground_at(
     let xz = world.xz;
     let origin = terrain.grid.x;
     let vertices = terrain.grid.z;
-    let mask_uv = (xz - origin + 0.5) / vertices;
+    // Which layers and how much of each: read at `at` (the place itself, but for a wall's
+    // top, which is the ground of the cell behind it); the textures at the place.
+    let mask_uv = (at - origin + 0.5) / vertices;
     let slope = length(base_normal.xz) / max(base_normal.y, 0.0001);
     let span = u32(terrain.grid.y);
-    let cell = vec2u(clamp(floor(xz - origin - terrain.cells.w), vec2f(0.0), vec2f(f32(span - 1u))));
+    let cell = vec2u(clamp(floor(at - origin - terrain.cells.w), vec2f(0.0), vec2f(f32(span - 1u))));
     let slots = textureLoad(selection, cell, 0);
 
     var g: Ground;
@@ -397,7 +400,7 @@ fn fs_main(in: VsOut) -> SceneOut {
     let frag = in.clip;
     let world = in.world;
     let base_normal = terrain_normal(world.xz);
-    let g = ground_at(world, base_normal, dpdx(world.xz), dpdy(world.xz), dpdx(world.y), dpdy(world.y));
+    let g = ground_at(world, world.xz, base_normal, dpdx(world.xz), dpdy(world.xz), dpdx(world.y), dpdy(world.y));
     let tangent = 2.0 * (g.nh.rgb - 0.50196) * vec3f(1.0, 1.0, 0.55);
     let normal = normalize(ground_basis(base_normal) * tangent);
     var surface: Surface;
@@ -604,7 +607,7 @@ fn fs_foundation(in: FoundationOut) -> SceneOut {
     let ground_normal = terrain_normal(world.xz);
     let dx = dpdx(world);
     let dy = dpdy(world);
-    let g = ground_at(world, ground_normal, dx.xz, dy.xz, dx.y, dy.y);
+    let g = ground_at(world, world.xz, ground_normal, dx.xz, dy.xz, dx.y, dy.y);
     let bank = normalize(in.normal);
     var n = normalize(mix(bank, ground_normal, smoothstep(0.55, 1.0, in.toe)));
     n = normalize(vec3f(n.x, max(n.y, 0.05), n.z));
@@ -612,6 +615,49 @@ fn fs_foundation(in: FoundationOut) -> SceneOut {
     var surface: Surface;
     surface.position = world;
     surface.normal = normalize(ground_basis(n) * tangent);
+    surface.albedo = g.ar.rgb;
+    surface.roughness = g.ar.a;
+    surface.metalness = g.om.y;
+    surface.occlusion = g.om.x;
+    surface.backside = 0.0;
+    surface.specular = 1.0 - g.painted;
+    surface.model = LIGHT_GROUND;
+    let view = normalize(frame.eye.xyz - world);
+    let color = surface_light(surface, view, in.clip.xy);
+    return scene_out(vec4f(color, 1.0), world);
+}
+
+// --- Wall tops (D125, `WallCaps`) ------------------------------------------------------
+
+struct CapOut {
+    @builtin(position) clip: vec4f,
+    @location(0) world: vec3f,
+    @location(1) at: vec2f,
+}
+
+@vertex
+fn vs_cap(@location(0) position: vec3f, @location(1) at: vec2f) -> CapOut {
+    var out: CapOut;
+    out.world = position;
+    out.at = at;
+    out.clip = frame.view_proj * vec4f(position, 1.0);
+    return out;
+}
+
+// A wall's top is the ground behind it: its layers and paint read there, its textures
+// mapped where it lies, lit with the ground's normal there, so the plateau runs to the
+// wall's edge without a seam.
+@fragment
+fn fs_cap(in: CapOut) -> SceneOut {
+    let world = in.world;
+    let ground_normal = terrain_normal(in.at);
+    let dx = dpdx(world);
+    let dy = dpdy(world);
+    let g = ground_at(world, in.at, ground_normal, dx.xz, dy.xz, dx.y, dy.y);
+    let tangent = 2.0 * (g.nh.rgb - 0.50196) * vec3f(1.0, 1.0, 0.55);
+    var surface: Surface;
+    surface.position = world;
+    surface.normal = normalize(ground_basis(ground_normal) * tangent);
     surface.albedo = g.ar.rgb;
     surface.roughness = g.ar.a;
     surface.metalness = g.om.y;

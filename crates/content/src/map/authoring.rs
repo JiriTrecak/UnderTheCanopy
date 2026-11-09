@@ -196,10 +196,14 @@ pub struct TerrainData {
     /// The ground painted cell by cell, `u8` per cell (halo included): 0 is the biome's
     /// base ground, n its ground layer n (its `terrain` layers in order: soil, grass, dirt,
     /// waterbed, stones, rock, then the extras), blended between cells by each layer's
-    /// sharpness (D125). Read by biomes whose block recipe is `manual`. Optional
-    /// (`terrain/ground.grid`).
+    /// sharpness (D125). Optional (`terrain/ground.grid`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ground: Option<Grid>,
+    /// The walls' texture painted cell by cell, `u8` per cell (halo included): 0 is the
+    /// biome's wall, n its wall n (`blocks.walls`, from 1). A wall takes the cell at its top
+    /// (D125). Optional (`terrain/walls.grid`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub walls: Option<Grid>,
     /// The sculpted ground (D122): `i16` centimetres per block corner (`(columns + 1)²`,
     /// halo included) over the column's level, so hills, slopes and hollows shape the
     /// ground within a level ([`super::shape`]). Optional (`terrain/shape.grid`); absent
@@ -488,6 +492,9 @@ impl TerrainData {
         }
         if let Some(Err(message)) = self.ground.as_ref().map(|g| g.exactly(self.cell_count())) {
             errors.push(grid_error("ground", message));
+        }
+        if let Some(Err(message)) = self.walls.as_ref().map(|g| g.exactly(self.cell_count())) {
+            errors.push(grid_error("walls", message));
         }
         if let Some(shape) = &self.shape {
             for message in super::shape::check(self, shape) {

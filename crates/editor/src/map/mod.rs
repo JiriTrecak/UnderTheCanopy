@@ -101,8 +101,9 @@ pub fn build(
     let (terrain, water, forest) = if blockout.is_some() {
         (None, None, None)
     } else {
-        let (terrain, water) =
+        let (mut terrain, water) =
             canopy_scene::terrain::build(ground_map, &content.landscape, &look.biome)?;
+        terrain.caps = generated.as_ref().map(|g| g.caps.clone());
         let forest = look
             .biome
             .surroundings

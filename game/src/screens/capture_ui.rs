@@ -863,6 +863,7 @@ fn map_flows(ui: &mut Ui) {
         (Key::T, "Cut"),
         (Key::O, "Round"),
         (Key::C, "Cells"),
+        (Key::F, "Walls"),
         (Key::P, "Place"),
         (Key::Q, "Raise"),
     ] {

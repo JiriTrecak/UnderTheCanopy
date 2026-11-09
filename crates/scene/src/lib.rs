@@ -412,8 +412,9 @@ pub fn build(
         map.authoring.terrain.vertices() as usize,
         generated.as_ref().and_then(|g| g.surface.clone()),
     ));
-    let (terrain, water) =
+    let (mut terrain, water) =
         terrain::build(ground_map, &content.landscape, &look.biome).map_err(anyhow::Error::msg)?;
+    terrain.caps = generated.as_ref().map(|g| g.caps.clone());
     let forest = look
         .biome
         .surroundings

@@ -1039,6 +1039,28 @@ impl Shell {
             }
             out
         };
+        // The walls Walls paints (D125): the biome's own, then its others.
+        session.blocks.walls = resources.looks[&key]
+            .biome
+            .blocks
+            .as_ref()
+            .map(|b| {
+                let own = b
+                    .cliff
+                    .as_ref()
+                    .map(|c| c.name.clone())
+                    .filter(|n| !n.is_empty())
+                    .unwrap_or_else(|| "The biome's wall".into());
+                std::iter::once((0, own))
+                    .chain(
+                        b.walls
+                            .iter()
+                            .enumerate()
+                            .map(|(i, w)| (i as u8 + 1, w.name.clone())),
+                    )
+                    .collect()
+            })
+            .unwrap_or_default();
         if session.blocks.palette.biome != biome {
             session.blocks.palette = crate::world::palette::Palette::new(
                 &biome,

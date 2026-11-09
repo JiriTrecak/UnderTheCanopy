@@ -61,10 +61,13 @@ pub enum BlockTool {
     Lights,
     /// The ground painted cell by cell (D125): the biome's soils (Shift: its base).
     Ground,
+    /// The walls' texture painted cell by cell (D125): a wall takes the cell at its top
+    /// (Shift: the biome's own wall).
+    Walls,
 }
 
 impl BlockTool {
-    const ALL: [BlockTool; 12] = [
+    const ALL: [BlockTool; 13] = [
         BlockTool::Shape,
         BlockTool::Raise,
         BlockTool::Level,
@@ -77,6 +80,7 @@ impl BlockTool {
         BlockTool::Select,
         BlockTool::Lights,
         BlockTool::Ground,
+        BlockTool::Walls,
     ];
 
     pub fn named(name: &str) -> Option<Self> {
@@ -99,12 +103,16 @@ impl BlockTool {
             BlockTool::Shape => "Shape",
             BlockTool::Lights => "Lights",
             BlockTool::Ground => "Ground",
+            BlockTool::Walls => "Walls",
         }
     }
 
     /// Whether it paints cell by cell (a radius in cells, outlines filled cell by cell).
     pub fn cellwise(self) -> bool {
-        matches!(self, BlockTool::Cells | BlockTool::Ground)
+        matches!(
+            self,
+            BlockTool::Cells | BlockTool::Ground | BlockTool::Walls
+        )
     }
 
     fn key(self) -> egui::Key {
@@ -121,6 +129,7 @@ impl BlockTool {
             BlockTool::Shape => egui::Key::K,
             BlockTool::Lights => egui::Key::L,
             BlockTool::Ground => egui::Key::D,
+            BlockTool::Walls => egui::Key::F,
         }
     }
 
@@ -154,13 +163,20 @@ impl BlockTool {
             BlockTool::Ground => {
                 "Paint the ground cell by cell with the chosen soil (Shift: the base soil)"
             }
+            BlockTool::Walls => {
+                "Paint the cells at a wall's top with the chosen wall (Shift: the biome's wall)"
+            }
         }
     }
 
     /// Whether the tool works along a stroke rather than a box.
     fn strokes(self, brush: bool) -> bool {
         match self {
-            BlockTool::Ramp | BlockTool::Cells | BlockTool::Ground | BlockTool::Shape => true,
+            BlockTool::Ramp
+            | BlockTool::Cells
+            | BlockTool::Ground
+            | BlockTool::Walls
+            | BlockTool::Shape => true,
             BlockTool::Cut | BlockTool::Place | BlockTool::Select | BlockTool::Lights => false,
             _ => brush,
         }
@@ -344,6 +360,9 @@ pub struct State {
     /// The soil Ground paints, and the soils the map's biome offers: (value, name).
     pub ground: u8,
     pub grounds: Vec<(u8, String)>,
+    /// The wall Walls paints, and the walls the map's biome offers: (value, name).
+    pub wall: u8,
+    pub walls: Vec<(u8, String)>,
     /// Block tools follow a brush stroke instead of a box (B).
     pub brush: bool,
     /// Block tools and Cells fill the loop a drag draws (B again).
@@ -440,6 +459,8 @@ impl Default for State {
             kind: BlockKind::default(),
             ground: 1,
             grounds: Vec::new(),
+            wall: 0,
+            walls: Vec::new(),
             cell_kind: BlockKind::Ice,
             brush: false,
             lasso: false,
@@ -646,7 +667,8 @@ pub struct BlockOp {
     pub fill: bool,
     /// Shape: its brush.
     pub sculpt: Option<sculpt::Sculpt>,
-    /// Ground: the soil painted (0 the base, n the biome's ground layer n).
+    /// Ground: the soil painted (0 the base, n the biome's ground layer n); Walls: the wall
+    /// (0 the biome's, n its wall n).
     pub ground: u8,
 }
 
@@ -782,8 +804,8 @@ fn cell_footprint(blocks: &Blocks, op: &BlockOp) -> Vec<(i32, i32)> {
 
 /// The step `op` makes of the session's blocks (none when nothing changes).
 pub fn apply(session: &mut Session, op: &BlockOp) -> Option<crate::tabs::Edit> {
-    if op.tool == BlockTool::Ground {
-        return paint_ground(session, op);
+    if matches!(op.tool, BlockTool::Ground | BlockTool::Walls) {
+        return paint_cells(session, op);
     }
     let blocks = blocks_of(session)?;
     let start = blocks.at(op.from.0, op.from.1);
@@ -798,7 +820,11 @@ pub fn apply(session: &mut Session, op: &BlockOp) -> Option<crate::tabs::Edit> {
         BlockTool::Cut => "Cut a block",
         BlockTool::Cells if reverse => "Clear painted cells",
         BlockTool::Cells => "Paint cells",
-        BlockTool::Place | BlockTool::Select | BlockTool::Lights | BlockTool::Ground => {
+        BlockTool::Place
+        | BlockTool::Select
+        | BlockTool::Lights
+        | BlockTool::Ground
+        | BlockTool::Walls => {
             return None;
         }
         BlockTool::Round if reverse => "Uncut corners",
@@ -821,9 +847,11 @@ pub fn apply(session: &mut Session, op: &BlockOp) -> Option<crate::tabs::Edit> {
     })
 }
 
-/// The ground painted cell by cell (D125) along `op`'s stroke (and its mirror's), as one
-/// undo step writing `terrain/ground.grid`.
-fn paint_ground(session: &mut Session, op: &BlockOp) -> Option<crate::tabs::Edit> {
+/// The ground (Ground) or the walls' texture (Walls) painted cell by cell (D125) along
+/// `op`'s stroke (and its mirror's), as one undo step writing `terrain/ground.grid` or
+/// `terrain/walls.grid`.
+fn paint_cells(session: &mut Session, op: &BlockOp) -> Option<crate::tabs::Edit> {
+    let walls = op.tool == BlockTool::Walls;
     let blocks = blocks_of(session)?;
     let size = session.map.as_ref().map_or(0, |m| m.size);
     let symmetry = session.blocks.symmetry;
@@ -839,9 +867,12 @@ fn paint_ground(session: &mut Session, op: &BlockOp) -> Option<crate::tabs::Edit
     let terrain = &mut map.authoring.terrain;
     let span = terrain.span() as usize;
     let value = if op.reverse { 0 } else { op.ground };
-    let ground = terrain
-        .ground
-        .get_or_insert_with(|| canopy_content::map::grid::Grid(vec![0; span * span]));
+    let grid = if walls {
+        &mut terrain.walls
+    } else {
+        &mut terrain.ground
+    };
+    let ground = grid.get_or_insert_with(|| canopy_content::map::grid::Grid(vec![0; span * span]));
     if ground.0.len() != span * span {
         ground.0 = vec![0; span * span];
     }
@@ -861,16 +892,20 @@ fn paint_ground(session: &mut Session, op: &BlockOp) -> Option<crate::tabs::Edit
     let bytes = ground.0.clone();
     session.own = true;
     session.stale = true;
-    let label = if op.reverse {
-        "Ground back to the base"
-    } else {
-        "Paint the ground"
+    let label = match (walls, op.reverse) {
+        (true, true) => "Walls back to the biome's",
+        (true, false) => "Paint walls",
+        (false, true) => "Ground back to the base",
+        (false, false) => "Paint the ground",
     };
     Some(step(
         session,
         label,
         vec![Command::Grid {
-            document: format!("{root}/terrain/ground.grid"),
+            document: format!(
+                "{root}/terrain/{}.grid",
+                if walls { "walls" } else { "ground" }
+            ),
             element: Sample::U8,
             width: span as u32,
             height: span as u32,
@@ -1002,7 +1037,8 @@ fn change(blocks: &mut Blocks, op: &BlockOp, start: Block) {
         | BlockTool::Select
         | BlockTool::Shape
         | BlockTool::Lights
-        | BlockTool::Ground => {}
+        | BlockTool::Ground
+        | BlockTool::Walls => {}
         BlockTool::Round => round(blocks, &columns, reverse),
     }
 }
@@ -2444,7 +2480,7 @@ pub fn show(
     let state = &session.blocks;
     let strokes = state.tool.strokes(state.brush || state.lasso);
     let radius = match state.tool {
-        BlockTool::Cells | BlockTool::Ground => state.cell_radius as f32,
+        BlockTool::Cells | BlockTool::Ground | BlockTool::Walls => state.cell_radius as f32,
         BlockTool::Shape => state.shape_radius,
         _ => state.radius as f32,
     };
@@ -2520,7 +2556,11 @@ pub fn show(
         } else {
             state.kind
         },
-        ground: state.ground,
+        ground: if state.tool == BlockTool::Walls {
+            state.wall
+        } else {
+            state.ground
+        },
         point: column.map(|(_, p)| [p.x, p.z]),
         brush: state.brush || state.lasso,
         fill: state.lasso
@@ -2630,7 +2670,7 @@ pub fn show(
         }
         (None, Some((c, p))) => match state.tool {
             BlockTool::Lights => {}
-            BlockTool::Cells | BlockTool::Ground => {
+            BlockTool::Cells | BlockTool::Ground | BlockTool::Walls => {
                 ring(p, radius.max(0.5), Color32::from_white_alpha(200))
             }
             // Place shows where it will land and what it puts down (its ghost), red with

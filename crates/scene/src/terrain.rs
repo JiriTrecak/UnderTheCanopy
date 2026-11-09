@@ -518,6 +518,7 @@ pub fn build(
     let abyss = abyss(data, &decoded.heights, biome);
     let terrain = TerrainDesc {
         abyss,
+        caps: None,
         span,
         origin,
         heights: decoded.heights,

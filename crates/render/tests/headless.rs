@@ -263,6 +263,7 @@ fn terrain() -> TerrainDesc {
         shade: None,
         overlay: None,
         abyss: None,
+        caps: None,
     }
 }
 

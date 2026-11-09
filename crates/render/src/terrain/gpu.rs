@@ -220,6 +220,8 @@ pub struct TerrainGpu {
     forward: wgpu::RenderPipeline,
     shadow: wgpu::RenderPipeline,
     floor: Option<(wgpu::Buffer, u32, wgpu::RenderPipeline)>,
+    /// The walls' tops (D125): vertices, indices, their count and the pipeline.
+    caps: Option<(wgpu::Buffer, wgpu::Buffer, u32, wgpu::RenderPipeline)>,
     aux_group: wgpu::BindGroup,
     foundations: FoundationsGpu,
     // Scratch, reused every frame.
@@ -1004,6 +1006,58 @@ impl TerrainGpu {
             (buffer, mesh.len() as u32, pipeline)
         });
 
+        // The walls' tops, shaded as the ground (D125).
+        let caps = desc
+            .caps
+            .as_ref()
+            .filter(|c| !c.indices.is_empty())
+            .map(|caps| {
+                let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                    label: Some("wall tops"),
+                    contents: bytemuck::cast_slice(&caps.vertices),
+                    usage: wgpu::BufferUsages::VERTEX,
+                });
+                let indices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                    label: Some("wall top indices"),
+                    contents: bytemuck::cast_slice(&caps.indices),
+                    usage: wgpu::BufferUsages::INDEX,
+                });
+                let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                    label: Some("wall tops"),
+                    bind_group_layouts: &[Some(frame_layout), Some(&layout)],
+                    immediate_size: 0,
+                });
+                let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                    label: Some("wall tops"),
+                    layout: Some(&layout),
+                    vertex: wgpu::VertexState {
+                        module: &shader,
+                        entry_point: Some("vs_cap"),
+                        compilation_options: Default::default(),
+                        buffers: &[Some(wgpu::VertexBufferLayout {
+                            array_stride: std::mem::size_of::<super::CapVertex>() as u64,
+                            step_mode: wgpu::VertexStepMode::Vertex,
+                            attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x2],
+                        })],
+                    },
+                    primitive: wgpu::PrimitiveState {
+                        cull_mode: None,
+                        ..Default::default()
+                    },
+                    depth_stencil: Some(targets::scene_depth(true)),
+                    multisample: targets::scene_multisample(false),
+                    fragment: Some(wgpu::FragmentState {
+                        module: &shader,
+                        entry_point: Some("fs_cap"),
+                        compilation_options: Default::default(),
+                        targets: &targets::forward_targets(None, true),
+                    }),
+                    multiview_mask: None,
+                    cache: None,
+                });
+                (vertices, indices, caps.indices.len() as u32, pipeline)
+            });
+
         Ok(Self {
             lowest: lowest - 1.0,
             draws: Vec::with_capacity((grid.chunks * grid.chunks) as usize),
@@ -1021,6 +1075,7 @@ impl TerrainGpu {
             forward,
             shadow,
             floor,
+            caps,
             aux_group: floor_group,
             foundations,
             main_counts: [(0, 0); LODS],
@@ -1156,6 +1211,13 @@ impl TerrainGpu {
             }
             let (first, n) = self.ranges[lod];
             pass.draw_indexed(first..first + n, 0, start..start + count);
+            draws += 1;
+        }
+        if let Some((vertices, indices, count, pipeline)) = &self.caps {
+            pass.set_pipeline(pipeline);
+            pass.set_vertex_buffer(0, vertices.slice(..));
+            pass.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint32);
+            pass.draw_indexed(0..*count, 0, 0..1);
             draws += 1;
         }
         let f = &self.foundations;

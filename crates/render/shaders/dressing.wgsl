@@ -1,5 +1,5 @@
-// A map's dressing (dressing.rs): the generated cliffs, textured by projection from the
-// three axes and lit like scenery, frosted with the biome; and decals, flat cut-outs on the
+// A map's dressing (dressing.rs): the walls (D125), one texture from each wall's top to its
+// foot, tiled along it, lit like scenery and frosted with the biome; and decals, flat cut-outs on the
 // ground (tilted on sculpted slopes), lit with the ground's normal, faded under ice. Decal sheets carry their own frost.
 
 struct CliffInfo {
@@ -38,43 +38,59 @@ struct CliffOut {
     @location(0) world: vec3f,
     @location(1) normal: vec3f,
     @location(2) occlusion: f32,
+    @location(3) wall: vec2f,
 }
 
 @vertex
-fn vs_cliff(@location(0) position: vec3f, @location(1) normal: vec3f, @location(2) occlusion: f32) -> CliffOut {
+fn vs_cliff(
+    @location(0) position: vec3f,
+    @location(1) normal: vec3f,
+    @location(2) occlusion: f32,
+    @location(3) wall: vec2f,
+) -> CliffOut {
     var out: CliffOut;
     out.world = position;
     out.normal = normal;
     out.occlusion = occlusion;
+    out.wall = wall;
     out.clip = frame.view_proj * vec4f(position, 1.0);
     return out;
 }
 
 @vertex
-fn vs_cliff_shadow(@location(0) position: vec3f, @location(1) normal: vec3f, @location(2) occlusion: f32) -> @builtin(position) vec4f {
+fn vs_cliff_shadow(
+    @location(0) position: vec3f,
+    @location(1) normal: vec3f,
+    @location(2) occlusion: f32,
+    @location(3) wall: vec2f,
+) -> @builtin(position) vec4f {
     return frame.view_proj * vec4f(position, 1.0);
 }
 
 @fragment
 fn fs_cliff(in: CliffOut) -> SceneOut {
     var n = normalize(in.normal);
-    // Triplanar: each axis's projection, weighted by how much the surface faces it.
-    var w = pow(abs(n), vec3f(4.0));
-    w = w / (w.x + w.y + w.z);
-    let p = in.world * cliff.params.x;
-    let ax = textureSample(cliff_albedo, cliff_sampler, p.zy);
-    let ay = textureSample(cliff_albedo, cliff_sampler, p.xz);
-    let az = textureSample(cliff_albedo, cliff_sampler, p.xy);
-    let albedo = ax * w.x + ay * w.y + az * w.z;
+    // Across: the wall's face projected on the two vertical planes it faces most (so
+    // walls meeting at any angle join), the texture as wide as `tile` metres per 3 m of
+    // drop; down: once from the wall's top (v 0) to its foot (v 1), held below it.
+    let scale = cliff.params.x * 3.0 / max(in.wall.y, 0.5);
+    let side = select(vec2f(-1.0), vec2f(1.0), n.xz >= vec2f(0.0));
+    let blend_x = smoothstep(0.3, 0.7, abs(n.x) / max(abs(n.x) + abs(n.z), 0.0001));
+    let v = clamp(in.wall.x, 0.004, 0.996);
+    let uv_x = vec2f(-in.world.z * side.x * scale, v);
+    let uv_z = vec2f(in.world.x * side.y * scale, v);
+    let albedo = mix(
+        textureSample(cliff_albedo, cliff_sampler, uv_z),
+        textureSample(cliff_albedo, cliff_sampler, uv_x),
+        blend_x,
+    );
     if (cliff.params.z > 0.5) {
-        // The tangent-space normals of the three projections, swizzled onto their axes.
-        let nx = textureSample(cliff_normal, cliff_sampler, p.zy).xyz * 2.0 - 1.0;
-        let ny = textureSample(cliff_normal, cliff_sampler, p.xz).xyz * 2.0 - 1.0;
-        let nz = textureSample(cliff_normal, cliff_sampler, p.xy).xyz * 2.0 - 1.0;
-        let tx = vec3f(0.0, nx.y, nx.x) * sign(n.x);
-        let ty = vec3f(ny.x, 0.0, ny.y) * sign(n.y);
-        let tz = vec3f(nz.x, nz.y, 0.0) * sign(n.z);
-        n = normalize(n + tx * w.x + ty * w.y + tz * w.z);
+        // Tangent space on each plane: across it, up the wall (the image's up), out of it.
+        let nx = textureSample(cliff_normal, cliff_sampler, uv_x).xyz * 2.0 - 1.0;
+        let nz = textureSample(cliff_normal, cliff_sampler, uv_z).xyz * 2.0 - 1.0;
+        let on_x = vec3f(nx.z * side.x, nx.y, -nx.x * side.x);
+        let on_z = vec3f(nz.x * side.y, nz.y, nz.z * side.y);
+        n = normalize(mix(on_z, on_x, blend_x));
     }
     var surface: Surface;
     surface.position = in.world;

@@ -518,8 +518,11 @@ pub struct Ambience {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct BlockLook {
-    /// The walls' texture.
+    /// The walls' texture: every wall's, but where a map paints one of `walls`.
     pub cliff: Option<CliffLook>,
+    /// The other walls a map can paint cell by cell (`terrain/walls.grid`: n is `walls[n - 1]`).
+    #[serde(default)]
+    pub walls: Vec<CliffLook>,
     /// What a void block falls into (the [`AbyssLook`] default when absent).
     #[serde(default)]
     pub abyss: AbyssLook,
@@ -551,10 +554,13 @@ impl Default for AbyssLook {
     }
 }
 
-/// The walls' texture.
+/// A wall's texture: one image from the wall's top to its foot, tiled along it (D125).
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct CliffLook {
+    /// Shown in the editor's Walls tool.
+    #[serde(default)]
+    pub name: String,
     /// Pack texture entries.
     pub albedo: String,
     pub normal: Option<String>,

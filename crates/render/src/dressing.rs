@@ -37,6 +37,10 @@ pub struct CliffVertex {
     pub normal: [f32; 3],
     /// How open the surface is to the sky (0 deep in a groove, 1 open).
     pub occlusion: f32,
+    /// Where on its wall (D125): the share of the way from the wall's top to its foot (past
+    /// 1 below the foot), and the wall's drop in metres. The texture runs once from top to
+    /// foot and is tiled along the wall in proportion.
+    pub wall: [f32; 2],
 }
 
 /// The generated cliff faces and rubble, triangles over `vertices`.
@@ -444,7 +448,8 @@ impl DressingGpu {
                 bind_group_layouts: &[Some(frame_layout), Some(&decal_layout)],
                 immediate_size: 0,
             });
-        let attributes = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32];
+        let attributes =
+            wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32, 3 => Float32x2];
         let buffers = [Some(wgpu::VertexBufferLayout {
             array_stride: std::mem::size_of::<CliffVertex>() as u64,
             step_mode: wgpu::VertexStepMode::Vertex,
@@ -645,6 +650,7 @@ mod tests {
             position: [x, y, z],
             normal: [0.0, 0.0, 1.0],
             occlusion: 1.0,
+            wall: [0.0, 4.0],
         };
         let mut vertices = Vec::new();
         let mut indices = Vec::new();
