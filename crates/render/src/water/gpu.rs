@@ -47,6 +47,8 @@ struct WaterInfo {
     grid: [f32; 4],
     ripples: [f32; 4],
     ambient: [f32; 4],
+    mirrored: [[f32; 4]; 4],
+    mirror: [f32; 4],
 }
 
 #[repr(C)]
@@ -261,6 +263,7 @@ impl WaterGpu {
         textures: &WaterTextures,
         frame_layout: &wgpu::BindGroupLayout,
         profiles: &wgpu::Buffer,
+        mirror_layout: &wgpu::BindGroupLayout,
     ) -> Result<Option<Self>> {
         let _span = tracing::info_span!("water_upload").entered();
         water.validate(terrain).map_err(anyhow::Error::msg)?;
@@ -524,7 +527,7 @@ impl WaterGpu {
         );
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("water"),
-            bind_group_layouts: &[Some(frame_layout), Some(&layout)],
+            bind_group_layouts: &[Some(frame_layout), Some(&layout), Some(mirror_layout)],
             immediate_size: 0,
         });
         let keep_alpha = wgpu::BlendComponent {
@@ -693,7 +696,9 @@ impl WaterGpu {
         }))
     }
 
-    /// Culls chunks for `camera` and uploads this frame's values and live rings.
+    /// Culls chunks for `camera` and uploads this frame's values and live rings;
+    /// `mirrored` is the view-projection of the frame the water's mirror holds, if any
+    /// ([`super::mirror`]).
     pub fn prepare(
         &mut self,
         queue: &impl crate::upload::Writes,
@@ -701,6 +706,7 @@ impl WaterGpu {
         seconds: f32,
         ripples: &Ripples,
         daylight_ambient: Vec3,
+        mirrored: Option<glam::Mat4>,
     ) -> WaterStats {
         let _span = tracing::trace_span!("water_prepare").entered();
         let planes = camera.frustum();
@@ -734,6 +740,13 @@ impl WaterGpu {
                 daylight_ambient.x,
                 daylight_ambient.y,
                 daylight_ambient.z,
+                0.0,
+            ],
+            mirrored: mirrored.unwrap_or_default().to_cols_array_2d(),
+            mirror: [
+                if mirrored.is_some() { 1.0 } else { 0.0 },
+                (super::mirror::LEVELS - 1) as f32,
+                0.0,
                 0.0,
             ],
         };
@@ -836,13 +849,20 @@ impl WaterGpu {
     }
 
     /// The water surface, after every opaque surface of the forward pass (which saw what
-    /// lies under it through the water already).
-    pub fn draw<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>, frame: &'a wgpu::BindGroup) -> u32 {
+    /// lies under it through the water already); `mirror` is the mirror's group
+    /// ([`super::mirror::Mirror::group`]).
+    pub fn draw<'a>(
+        &'a self,
+        pass: &mut wgpu::RenderPass<'a>,
+        frame: &'a wgpu::BindGroup,
+        mirror: &'a wgpu::BindGroup,
+    ) -> u32 {
         if self.draws.is_empty() {
             return 0;
         }
         pass.set_bind_group(0, frame, &[]);
         pass.set_bind_group(1, &self.group, &[]);
+        pass.set_bind_group(2, mirror, &[]);
         pass.set_index_buffer(self.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
         pass.set_pipeline(&self.pipeline);
         for &(start, count) in &self.draws {

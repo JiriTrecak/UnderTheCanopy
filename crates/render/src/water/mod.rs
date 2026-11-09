@@ -19,6 +19,7 @@
 
 pub mod gpu;
 pub mod medium;
+pub mod mirror;
 pub mod ripples;
 
 use crate::terrain::{CHUNK, TerrainDesc};

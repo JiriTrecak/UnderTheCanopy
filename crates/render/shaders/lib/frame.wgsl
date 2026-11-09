@@ -334,13 +334,15 @@ fn sun_shadow_at(world: vec3f) -> f32 {
 }
 
 // The light in a water's body, normalised to sunlit water: 1 in full sun, less in the
-// sun's shadow at `surface` (a point on the water's surface).
+// sun's shadow at `surface` (a point on the water's surface). Grey: the light scattered
+// in the water keeps the water's own colour (a violet dusk never turns it violet), and
+// some always reaches it from the open water around, so shade never goes black.
 fn water_body_light(surface: vec3f) -> vec3f {
-    let sun = frame.sun.rgb * 0.31831 * max(frame.sun_direction.y, 0.0);
-    let ambient = frame.ambient.rgb * 0.6;
+    let luma = vec3f(0.2126, 0.7152, 0.0722);
+    let sun = dot(frame.sun.rgb, luma) * 0.31831 * max(frame.sun_direction.y, 0.0);
+    let ambient = dot(frame.ambient.rgb, luma) * 0.6;
     let shadow = sun_shadow_at(surface);
-    let full = sun + ambient;
-    return (sun * mix(0.38, 1.0, shadow) + ambient) / max(dot(full, vec3f(0.2126, 0.7152, 0.0722)), 0.001);
+    return vec3f((sun * mix(0.55, 1.0, shadow) + ambient) / max(sun + ambient, 0.001));
 }
 
 // A surface at `world` seen through the water over it (D126): along the view under the
