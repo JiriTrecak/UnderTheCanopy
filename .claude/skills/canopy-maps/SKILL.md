@@ -51,6 +51,8 @@ A map is made of **blocks** (D80, `crates/content/src/map/blocks.rs`): `blocks.g
 
 **Shape** (D122). Within its level, the ground can be sculpted: `shape.grid` holds one offset per **block corner** (every 4 cells, Warcraft III's per-tile-corner ground height), in centimetres over the level, ±6 m. Hills, slopes and hollows are walkable ground; sight, high ground, cliffs, pathing and every other rule keep to the levels (the simulation's `heights.grid` is made from levels alone). Corners touching water, ice, a ramp or a void stay at zero (the map check refuses others); a corner on a cliff edge is shared by its top and foot, so the drop stays its levels' height. A building needs a footprint whose sculpted ground varies by at most 1 m. The look interpolates the corners smoothly (Catmull-Rom), and units, buildings and scenery stand on it. Sculpt with the block editor's Shape mode or MCP `map_shape` (skill canopy-editor); never write `heights.grid` to shape ground. Shape Bench (`base/maps/showcase/shape-bench.utcm`, `tools/maps/shape_bench.py`) shows each case.
 
+**Slopes** (D128, `crates/content/src/map/slope.rs`). A natural hill joining two levels with no wall is a **slope region**: connected slope columns (kind 8). It needs no grid of its own: the levels it joins are its neighbours' (the lowest and highest columns round it), and its surface rises between them by distance to each side (integer chamfer distances, a smoothstep across), meeting both without a step. Unlike the shape, a slope is in `heights.grid`, so the simulation walks it as it walks a ramp (cells no steeper than a 90 cm step), placement follows D44's footprint rule, and pathing, the map check and the H view agree. A slope's own level byte is the side it was made from; a region with no two levels round it is flat ground. It needs 2 blocks across per level (the map check refuses a region units cannot climb anywhere). No wall stands on its cells; the Shape brushes sculpt on top of it. Make slopes with the block editor's Slope tool (J) or MCP `map_blocks` `slope` (skill canopy-editor).
+
 The terrain covers the playable square plus a 16-cell halo on every side:
 - `span = size + 32` cells;
 - `vertices = span + 1` per side;
@@ -58,7 +60,7 @@ The terrain covers the playable square plus a 16-cell halo on every side:
 
 | File | Samples | Values |
 |---|---|---|
-| `blocks.grid` | 4 bytes per 4 × 4-cell column | level (0–15), kind (0 ground, 1 ramp, 2 forest floor, 3 rock, 4 shallow, 5 deep, 6 ice, 7 void), cut and ramp direction, face style (`blocks.rs`) |
+| `blocks.grid` | 4 bytes per 4 × 4-cell column | level (0–15), kind (0 ground, 1 ramp, 2 forest floor, 3 rock, 4 shallow, 5 deep, 6 ice, 7 void, 8 slope), cut and ramp direction, face style (`blocks.rs`) |
 | `block-paint.grid` (optional) | u8 per cell | 0 keeps the column's kind, else kind + 1 |
 | `heights.grid` | f32 per vertex | made from the blocks |
 | `water-heights.grid` | f32 per vertex | made from the blocks; -17 means dry |

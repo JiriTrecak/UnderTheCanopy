@@ -850,7 +850,9 @@ fn fs_rock(in: RockOut, @builtin(front_facing) front: bool) -> SceneOut {
     let fray = noise2(world.xz * 1.7) - 0.5;
     let fray_fine = noise2(world.xz * 5.3 + vec2f(3.1, 7.7)) - 0.5;
     let reach = depth * (1.0 + 0.9 * fray + 0.35 * fray_fine);
-    let paint = smoothstep(0.2, 0.6, geo.y + 0.3 * fray_fine) * (1.0 - smoothstep(reach * 0.6, reach, in.below));
+    // A plate standing proud of the plateau is rock: the sand thins onto it.
+    let proud = smoothstep(0.02, 0.14, -in.below + 0.06 * fray);
+    let paint = smoothstep(0.2, 0.6, geo.y + 0.3 * fray_fine) * (1.0 - smoothstep(reach * 0.6, reach, in.below)) * (1.0 - proud);
     if (paint > 0.0) {
         let up = vec3f(0.0, 1.0, 0.0);
         let g = ground_at(world, in.at, up, dx.xz, dy.xz, dx.y, dy.y);

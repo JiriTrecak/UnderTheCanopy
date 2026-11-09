@@ -1,19 +1,20 @@
-"""Authors Kit Bench, the test map of automatic cliff kits (the Charred brief), through the
-editor's MCP tools, in the `kit-bench` biome (the forest floor with the placeholder kit):
+"""Authors Kit Bench, a local test map for automatic cliff kits (the Charred brief), through
+the editor's MCP tools, in the Charred biome:
 
-- **The Mesa** (north-west, level 2): straight runs and outer corners, a notch on its north
-  side (inner corners), a ramp down its east side; its west half rises a level more
-  (level 3), so a two-level wall meets one-level walls in T-junctions.
-- **The Rounded Mesa** (north-east, level 2): its corners cut at 45° (diagonals), and a
-  pond at its south foot (a wall straight into water).
-- **The Canyon** (south): two level-3 plateaus facing each other across a channel of
-  water, open to the plain at its east end (a cliff meeting ground and water).
+- **The Blob** (west): one raised level, roughly round and about 22 m across, its whole
+  outline a chain of edge pieces (the acceptance view for placement and rotation jitter,
+  after `best-edge-raised-plateau` in the references).
+- **The Mesa** (east, level 2): straight runs and corners, with a ramp down its south side
+  (two blocks long, as the editor makes them), lined by pieces falling with it.
+- **The Slope** (south-east): the Mesa's south-east corner meets the plain over a slope
+  (D128), so the cliff beside it falls along the slope's edge.
 
 Run with your own server up (`CANOPY_MCP_PORT=<free port> ./target/release/canopy mcp
 --data "$PWD"`, and the same port for this script): `python3 tools/maps/kit_bench.py`.
-It creates the map (a local test map, not shipped: its starts are not playable), so remove
-the package first to rebuild it."""
-import os, sys, time
+It creates the map (a local test map, not shipped), so remove the package first to rebuild
+it. Shots: the Blob `--camera 30,34,0.22,0 --pitch 55`, the ramp `--camera 72,52,0.2,0
+--pitch 45`, the slope edge `--camera 96,48,0.2,0 --pitch 45`."""
+import math, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mcp
 
@@ -24,7 +25,7 @@ c = mcp.Client()
 
 for attempt in range(60):  # a fresh server checks the package first
     try:
-        c.call('create_map', id=M, name='Kit Bench', size=SIZE, biome='kit-bench', folder='showcase')
+        c.call('create_map', id=M, name='Kit Bench', size=SIZE, biome='charred', folder='showcase')
         break
     except RuntimeError as error:
         if 'check' not in str(error):
@@ -43,34 +44,20 @@ c.call('edit', label='No units; the playable area; afternoon', commands=[
 c.call('map_blocks', map=M, op='flat')
 
 
-def box(x0, z0, x1, z1, level):
-    c.call('map_blocks', map=M, op='level', **{'from': [x0, z0]}, to=[x1 - 0.1, z1 - 0.1], level=level)
+def circle(cx, cz, r, n=28):
+    return [[cx + r * math.cos(a), cz + r * math.sin(a)] for a in (k * 2 * math.pi / n for k in range(n))]
 
 
-def paint(x0, z0, x1, z1, kind):
-    c.call('map_blocks', map=M, op='paint', **{'from': [x0, z0]}, to=[x1 - 0.1, z1 - 0.1], kind=kind)
+# The Blob: a round raised level, its turning corners cut at 45°.
+c.call('map_blocks', map=M, op='level', points=circle(30, 30, 11), fill=True, level=2)
+c.call('map_blocks', map=M, op='round', **{'from': [12, 12]}, to=[48, 48])
 
+# The Mesa and its ramp down the south side.
+c.call('map_blocks', map=M, op='level', **{'from': [56, 16]}, to=[103.9, 43.9], level=2)
+c.call('map_blocks', map=M, op='ramp', **{'from': [72, 42]}, to=[72, 50], radius=1, level=2)
 
-# The Mesa, its notch, its high west half and its ramp.
-box(16, 16, 60, 52, 2)
-box(32, 16, 40, 24, 1)
-box(16, 32, 36, 52, 3)
-c.call('map_blocks', map=M, op='ramp', **{'from': [58, 42]}, to=[63, 42], radius=1, level=2)
+# The Slope at the Mesa's south-east.
+print(c.call('map_blocks', map=M, op='slope', points=[[92, 44], [102, 44]], radius=2, mode='rise'))
 
-# The Rounded Mesa and the pond at its foot.
-box(72, 16, 108, 48, 2)
-c.call('map_blocks', map=M, op='round', **{'from': [70, 14]}, to=[110, 50])
-paint(76, 48, 104, 56, 'shallow')
-paint(84, 48, 96, 52, 'deep')
-
-# The Canyon: two high plateaus across a channel open to the plain at its east end.
-box(16, 64, 64, 80, 3)
-box(16, 88, 64, 108, 3)
-paint(16, 80, 72, 88, 'shallow')
-paint(16, 82, 56, 86, 'deep')
-
-print(c.call('map_place', map=M, kind='start', x=100.5, z=72.5))
-print(c.call('map_place', map=M, kind='start', x=100.5, z=100.5))
-print(c.call('map_info', map=M))
 print(c.call('problems'))
 print(c.call('save', force=True))

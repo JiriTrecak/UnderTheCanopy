@@ -103,11 +103,21 @@ pub(crate) fn project(view_projection: Mat4, rect: Rect, p: Vec3) -> Option<Pos2
 
 /// The nearest start, entity or object to world (`x`, `z`) within 4 cells.
 pub(crate) fn nearest(session: &Session, x: f32, z: f32) -> Option<(Picked, String)> {
+    nearest_where(session, x, z, |_, _| true)
+}
+
+/// [`nearest`] among what `allowed` lets through.
+pub(crate) fn nearest_where(
+    session: &Session,
+    x: f32,
+    z: f32,
+    allowed: impl Fn(Picked, &str) -> bool,
+) -> Option<(Picked, String)> {
     let map = session.map.as_ref()?;
     let d = |px: f64, pz: f64| (px as f32 - x).powi(2) + (pz as f32 - z).powi(2);
     let mut best: Option<(f32, Picked, String)> = None;
     let mut consider = |dist: f32, kind: Picked, id: String, limit: f32| {
-        if dist <= limit * limit && best.as_ref().is_none_or(|b| dist < b.0) {
+        if dist <= limit * limit && best.as_ref().is_none_or(|b| dist < b.0) && allowed(kind, &id) {
             best = Some((dist, kind, id));
         }
     };
@@ -428,13 +438,15 @@ pub fn place(
 }
 
 /// The viewport camera's controls: right or middle drag pans, Alt-drag turns, scroll
-/// zooms, arrows move; the focus stays over the map.
+/// zooms, arrows move (when `arrows`: a selection takes them to nudge itself); the focus
+/// stays over the map.
 pub(crate) fn navigate(
     input: &egui::InputState,
     response: &egui::Response,
     rect: Rect,
     camera: &mut Camera,
     map_size: u32,
+    arrows: bool,
 ) {
     if response.dragged_by(egui::PointerButton::Secondary)
         || response.dragged_by(egui::PointerButton::Middle)
@@ -465,7 +477,7 @@ pub(crate) fn navigate(
             (egui::Key::ArrowUp, 0.0, -1.0),
             (egui::Key::ArrowDown, 0.0, 1.0),
         ] {
-            if input.key_down(key) && !typing {
+            if arrows && input.key_down(key) && !typing {
                 camera.focus[0] += (dx * c + dz * s) * speed;
                 camera.focus[1] += (-dx * s + dz * c) * speed;
                 // It glides while the key is held: the next frame at once.

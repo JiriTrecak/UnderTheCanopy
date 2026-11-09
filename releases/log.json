@@ -14,7 +14,8 @@
       "Charred: a red desert canyon biome with sandstone walls, olive grass and a deep canyon river, shown on the new Canyon Bench map.",
       "Grass: maps can grow fields of 3D grass that sway in the wind, painted with the editor's new Grass brush.",
       "Map editor: a reference picture over the view (normal, difference or outlines; I toggles), and the camera as shot arguments to copy or paste.",
-      "Charred cliffs are modelled rock: broken sandstone ledges along every wall, rounded at the corners."
+      "Charred cliffs are modelled rock: broken sandstone ledges along every wall, rounded at the corners.",
+      "Map editor: Slope joins two cliff levels with a walkable hill, drawn in one stroke."
     ],
     "improved": [
       "Big battles run steadier: the simulation and falling bodies get priority, and settled bodies cost nothing",
@@ -29,7 +30,8 @@
       "Cliffs drop straight from the ground above them, with new mossy sandstone, root bank and stone walls.",
       "Painted ground fades softly into its neighbours over a few metres instead of stopping at the cell edge.",
       "Water shows its depth: cliffs fade down into it, it reflects the sky and the walls above it, and it moves in calm, gentle waves.",
-      "The camera zooms in closer, in matches and in the editor."
+      "The camera zooms in closer, in matches and in the editor.",
+      "Map editor: the arrow keys nudge the selection (Shift: one cell), and clicks pick what they hit, so rocks on cliffs and over drops are easy to select."
     ],
     "fixed": [
       "Changing a map's weather or time of day in the editor no longer resets its atmosphere.",

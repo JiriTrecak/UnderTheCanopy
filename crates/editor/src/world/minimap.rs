@@ -8,7 +8,7 @@
 use super::{Session, mesh};
 use canopy_content::map::{
     MAP_HALO, Playable,
-    blocks::{BLOCK, BlockKind, Blocks},
+    blocks::{BLOCK, Blocks},
 };
 use egui::{Align2, Color32, Id, Order, Pos2, Rect, Sense, Shape, Stroke, pos2, vec2};
 use glam::{Mat4, Vec3, Vec4};
@@ -100,14 +100,14 @@ fn paint(
             let mut color = mesh::color(here);
             // An edge where the ground falls to a neighbour (not along a ramp's slope); a
             // void lies under every level.
-            let falls = here.kind != BlockKind::Ramp
+            let falls = !here.kind.sloped()
                 && [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|(di, dj)| {
                     let (ni, nj) = (i as i32 + di, j as i32 + dj);
                     if ni < 0 || nj < 0 || ni >= n as i32 || nj >= n as i32 {
                         return false;
                     }
                     let there = sample(ni as usize, nj as usize);
-                    there.kind != BlockKind::Ramp && there.depth() < here.depth()
+                    !there.kind.sloped() && there.depth() < here.depth()
                 });
             let shade = match (falls, inside(i, j)) {
                 (true, true) => 0.35,
@@ -402,6 +402,7 @@ pub(super) fn show(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use canopy_content::map::blocks::BlockKind;
 
     #[test]
     fn a_raised_plateau_is_outlined_where_it_falls() {
@@ -463,7 +464,7 @@ mod tests {
                     for dx in 0..1 + next(3) as i32 {
                         let block = Block {
                             level: next(16) as u8,
-                            kind: kinds[next(8) as usize],
+                            kind: kinds[next(9) as usize],
                             cut: Cut::from_u8(next(5) as u8),
                             ramp: next(9) as u8,
                             style: 0,
@@ -473,7 +474,7 @@ mod tests {
                 }
                 let cells = blocks.cells();
                 let (cx, cz) = (next(cells) as i32, next(cells) as i32);
-                blocks.paint_cell(cx, cz, Some(kinds[next(8) as usize]));
+                blocks.paint_cell(cx, cz, Some(kinds[next(9) as usize]));
                 if let Some(rect) = changed_pixels(size, n, &blocks, &before) {
                     paint(size, area, &blocks, &mut image, rect);
                 }

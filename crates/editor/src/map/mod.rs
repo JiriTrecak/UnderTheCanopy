@@ -40,6 +40,9 @@ pub struct Scene {
     /// Where the sockets its scenery's lights start from stand in their models (the
     /// light layer's markers, `crate::world::lights`).
     pub light_sockets: crate::world::lights::Sockets,
+    /// The model box of everything drawn that Select picks (scenery, entities, starts'
+    /// halls), where it stands: the pointer's ray picks by them.
+    pub bounds: Vec<crate::world::picking::Bounds>,
 }
 
 /// The look (model file and scale) of definition `id` as the game draws it.
@@ -151,6 +154,14 @@ pub fn build(
         .filter_map(|a| Some((a.id.to_string(), a.scenery.as_ref()?.to_string())))
         .collect();
     let mut statics = Vec::new();
+    let mut bounds = Vec::new();
+    // A model's box, standing at `transform`, for picking.
+    let boxed = |key: (tools::Picked, String), file: &str, transform: Mat4| {
+        let info = canopy_scene::models::read_kept(pack, file);
+        (!info.missing).then(|| {
+            crate::world::picking::Bounds::new(key, transform, info.rest_min, info.rest_max)
+        })
+    };
     // The scenery's lights light the generated world as in the game (D118).
     let mut point_lights = Vec::new();
     let entries: BTreeMap<&str, &canopy_content::assets::SceneryEntry> =
@@ -202,6 +213,11 @@ pub fn build(
         ) {
             point_lights.push(light);
         }
+        bounds.extend(boxed(
+            (tools::Picked::Object, object.id.clone()),
+            &prototype.model,
+            transform,
+        ));
         statics.push(StaticInstance {
             model: prototype.model.clone(),
             transform,
@@ -301,6 +317,11 @@ pub fn build(
         keys.push((tools::Picked::Start, start.player.to_string()));
     }
     let ghost = ghost.map(|(file, scale)| (model_index(&file), scale));
+    for (actor, key) in actors.iter().zip(&keys) {
+        if let Some(file) = models.get(actor.model as usize) {
+            bounds.extend(boxed(key.clone(), file, actor.transform));
+        }
+    }
     let hour = map
         .landscape
         .as_ref()
@@ -330,6 +351,7 @@ pub fn build(
         weather: look.weather(map),
         hour,
         light_sockets,
+        bounds,
     })
 }
 

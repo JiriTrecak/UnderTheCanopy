@@ -314,6 +314,7 @@ impl Shell {
             };
         }
         let op = args.op.to_lowercase();
+        let mut note: Option<String> = None;
         let edit = if op == "flat" {
             crate::world::flatten(session)
         } else {
@@ -356,12 +357,22 @@ impl Shell {
                 "uncells" => (BlockTool::Cells, true),
                 "round" => (BlockTool::Round, false),
                 "unround" => (BlockTool::Round, true),
+                "slope" => (BlockTool::Slope, false),
+                "unslope" => (BlockTool::Slope, true),
                 other => {
                     return Err(format!(
-                        "No op {other}: flat, raise, lower, level, paint, ramp, unramp, cut, uncut, cells, uncells, fill, round, unround"
+                        "No op {other}: flat, raise, lower, level, paint, ramp, unramp, cut, uncut, cells, uncells, fill, round, unround, slope, unslope"
                     ));
                 }
             };
+            let mode = match args.mode.as_deref() {
+                None => crate::world::slope::SlopeMode::default(),
+                Some(name) => crate::world::slope::SlopeMode::named(name)
+                    .ok_or_else(|| format!("No slope mode {name}: rise, sink or meet"))?,
+            };
+            if tool == BlockTool::Slope && points.is_empty() {
+                return Err("slope and unslope need points (a stroke across an edge, or with fill an outline)".into());
+            }
             let path = if tool == BlockTool::Ramp {
                 vec![from, to]
             } else {
@@ -370,24 +381,35 @@ impl Shell {
             if tool == BlockTool::Cells && path.is_empty() {
                 return Err("cells and fill need points".into());
             }
-            crate::world::apply(
-                session,
-                &BlockOp {
-                    reverse,
-                    kind,
-                    level: args.level,
-                    point: args.corner,
-                    brush: !points.is_empty(),
-                    path,
-                    radius: args.radius.unwrap_or(1.0),
-                    fill: op == "fill" || args.fill.unwrap_or(false),
-                    ..BlockOp::new(tool, column(from), column(to))
-                },
-            )
+            let block_op = BlockOp {
+                reverse,
+                kind,
+                level: args.level,
+                point: args.corner,
+                brush: !points.is_empty(),
+                path,
+                radius: args.radius.unwrap_or(1.0),
+                fill: op == "fill" || args.fill.unwrap_or(false),
+                slope: mode,
+                ..BlockOp::new(tool, column(from), column(to))
+            };
+            // What a slope stroke says: why it widened, or why it did nothing.
+            if tool == BlockTool::Slope {
+                let mut trial = blocks.clone();
+                note = crate::world::slope::stroke(&mut trial, &block_op).note;
+            }
+            crate::world::apply(session, &block_op)
         };
-        match edit {
+        let result = match edit {
             Some(edit) => self.run_map_edit(&root, edit, true),
             None => Ok(json!({ "done": "nothing changed" })),
+        };
+        match (result, note) {
+            (Ok(Value::Object(mut fields)), Some(note)) => {
+                fields.insert("note".into(), Value::String(note));
+                Ok(Value::Object(fields))
+            }
+            (result, _) => result,
         }
     }
 

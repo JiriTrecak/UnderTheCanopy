@@ -2934,6 +2934,27 @@ impl Shell {
         }
     }
 
+    /// What the open map's Select holds: its placements' ids (captures).
+    pub fn map_selection(&mut self) -> Vec<String> {
+        self.active_map_root()
+            .and_then(|root| self.maps.get(&root))
+            .map(|s| {
+                s.blocks
+                    .selection
+                    .iter()
+                    .map(|(_, id)| id.clone())
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// Where world point `point` showed in the open map's view last frame (captures).
+    pub fn map_screen_point(&mut self, point: [f32; 3]) -> Option<egui::Pos2> {
+        let root = self.active_map_root()?;
+        let (view_projection, rect) = self.maps.get(&root)?.blocks.last_view?;
+        crate::map::view::project(view_projection, rect, glam::Vec3::from(point))
+    }
+
     /// Shows Place's category and group by name (captures).
     pub fn set_place_group(&mut self, category: &str, group: &str) {
         if let Some(root) = self.active_map_root()
