@@ -7,8 +7,8 @@
 //!   along, mitred where it turns.
 //! - **Corners**: a 90° turn (a sharp concave corner, or the two 45° turns of a convex
 //!   corner's chamfer) takes an `outer` or `inner` piece at the sharp corner of the cells'
-//!   edge, its arms reaching along both edges; a 45° turn takes a `diagonal` piece where
-//!   the kit has one and is bent through otherwise; sharper turns break the run.
+//!   edge, its arms reaching along both edges; at a 45° turn the straight segments bend
+//!   round (fanned, their seams square to the rim); sharper turns break the run.
 //! - **Stretches** between corners take `straight` pieces fitted to their length (each
 //!   stretched at most 15 %), variants by a hash of where they stand, one- or two-level
 //!   pieces by the drop, stacked for three levels and more.
@@ -29,13 +29,13 @@ const LEVEL: f32 = canopy_content::map::blocks::LEVEL_HEIGHT;
 const DROP_SLACK: f32 = 0.75;
 /// The lowest drop that still takes pieces (a ramp's side near its foot); lower ones keep
 /// the clean wall's low step.
-const LOW_DROP: f32 = 1.0;
+const LOW_DROP: f32 = 0.3;
 /// How much a straight piece may stretch or shrink to fit its stretch.
 const STRETCH: f32 = 0.15;
 /// How far each straight piece reaches over its neighbours at either end (a 4 m piece
-/// advances 2 m), so one piece's bulge covers the next one's recessed end and a run
+/// advances 3.4 m), so one piece's bulge covers the next one's recessed end and a run
 /// reads as one mass, not a row of columns.
-const OVERLAP: f32 = 1.0;
+const OVERLAP: f32 = 0.3;
 /// The longest chamfer a convex corner's two 45° turns enclose (a cell's diagonal and a
 /// little).
 const CHAMFER: f32 = 1.6;
@@ -357,6 +357,13 @@ fn vary(at: Vec2, salt: i64, mirrors: bool) -> Vary {
         shift: -0.18 * unit(h, 24),
         height: 0.82 + 0.36 * unit(h, 40),
         bulge: -0.15 + 0.3 * unit(h, 48),
+        // ±3–5°, either way: small enough that no gap opens at a seam.
+        yaw: {
+            let degrees = 3.0 + 2.0 * unit(h, 16);
+            let sign = if h & 2 == 2 { 1.0 } else { -1.0 };
+            (sign * degrees).to_radians()
+        },
+        lift: -0.05 + 0.1 * unit(h, 32),
     }
 }
 
@@ -450,7 +457,9 @@ fn events(kit: &KitLook, line: &Line) -> Vec<Event> {
                     KitRole::Inner
                 })
             } else if near(t.abs(), FRAC_PI_4, 0.2) {
-                Some(KitRole::Diagonal)
+                // A rounded outline: the straight segments fan round it, bent to the
+                // edge, their seams square to the rim.
+                None
             } else {
                 None
             };
@@ -1024,10 +1033,9 @@ mod tests {
     }
 
     /// Cut corners (45°) and a ramp: pieces bend through the diagonals, the ramp's sides
-    /// keep the clean wall where the drop gives out, and the layout comes out the same
-    /// every time.
+    /// take pieces falling with the ramp, and the layout comes out the same every time.
     #[test]
-    fn diagonals_bend_ramps_fall_back_and_layouts_repeat() {
+    fn diagonals_bend_ramps_take_pieces_and_layouts_repeat() {
         let mut blocks = Blocks::flat(128);
         plateau(&mut blocks, 8, 8, 15, 15, 2);
         for (x, z, cut) in [
@@ -1045,18 +1053,31 @@ mod tests {
                 },
             );
         }
-        blocks.set(
-            16,
-            11,
-            Block {
-                kind: BlockKind::Ramp,
-                ramp: 1,
-                ..Block::ground(2)
-            },
-        );
-        let (clean, layout) = walls(&blocks);
-        assert!(clean > 0, "the ramp's sides keep the clean wall");
+        // A ramp two blocks long (a level over two blocks, as the editor makes them).
+        for x in [16, 17] {
+            blocks.set(
+                x,
+                11,
+                Block {
+                    kind: BlockKind::Ramp,
+                    ramp: 1,
+                    ..Block::ground(2)
+                },
+            );
+        }
+        let (_, layout) = walls(&blocks);
         let kit = &layout.kits[0];
+        let sloped = kit.paths.iter().any(|p| {
+            let (lo, hi) = p
+                .top
+                .iter()
+                .fold((f32::MAX, f32::MIN), |(l, h), &t| (l.min(t), h.max(t)));
+            hi - lo > 1.0
+        });
+        assert!(
+            sloped,
+            "the ramp's sides take pieces, falling with the ramp"
+        );
         let bent = kit
             .pieces
             .iter()

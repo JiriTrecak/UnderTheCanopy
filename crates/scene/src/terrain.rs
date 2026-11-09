@@ -311,7 +311,7 @@ fn soil_weight(map: &UtcMap, biome: &BiomeConfig, side: usize) -> Option<Vec<f32
 pub fn grass(
     map: &UtcMap,
     standing: Option<&[f32]>,
-    lips: &[[glam::Vec2; 3]],
+    lips: &[crate::generate::Lip],
     biome: &BiomeConfig,
 ) -> Option<canopy_render::terrain::grass::GrassDesc> {
     use canopy_render::terrain::grass::{FLAT, KIND_MASK};
@@ -414,33 +414,13 @@ pub fn grass(
     })
 }
 
-/// How far behind a cliff kit's edge no grass grows: past the pieces' broken lip slabs,
-/// so no blade roots over the drop (weights are per vertex, so it fades in over the next
-/// metre).
-const LIP_CLEAR: f32 = 1.3;
-
-/// No grass within [`LIP_CLEAR`] behind any edge kit pieces stand on (`lips`: the edge's
-/// ends and its way down, world x z).
-fn clear_lips(weight: &mut [u8], lips: &[[glam::Vec2; 3]], side: usize) {
-    let halo = MAP_HALO as f32;
-    for &[a, b, down] in lips {
-        let lo = a.min(b) - glam::Vec2::splat(LIP_CLEAR + 1.0);
-        let hi = a.max(b) + glam::Vec2::splat(LIP_CLEAR + 1.0);
-        let along = (b - a).normalize_or_zero();
-        let length = (b - a).length();
-        let range = |l: f32, h: f32| {
-            ((l + halo).floor().max(0.0) as usize)
-                ..=((h + halo).ceil().max(0.0) as usize).min(side - 1)
-        };
-        for z in range(lo.y, hi.y) {
-            for x in range(lo.x, hi.x) {
-                let p = glam::Vec2::new(x as f32 - halo, z as f32 - halo);
-                let t = (p - a).dot(along);
-                let behind = (a - p).dot(down);
-                if (-0.5..=length + 0.5).contains(&t) && (-0.2..=LIP_CLEAR).contains(&behind) {
-                    weight[z * side + x] = 0;
-                }
-            }
+/// No grass behind any edge kit pieces stand on, as far in as the wall's top stops
+/// (`Lip::reach`), so no blade roots on a plate or over the drop (weights are per vertex,
+/// so it fades in over the next metre).
+fn clear_lips(weight: &mut [u8], lips: &[crate::generate::Lip], side: usize) {
+    for lip in lips {
+        for i in lip.vertices(lip.reach, side) {
+            weight[i] = 0;
         }
     }
 }

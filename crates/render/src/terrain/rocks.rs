@@ -89,6 +89,11 @@ pub struct Vary {
     /// Metres the face below the lip stands out (or back) as a whole, so overlapping
     /// neighbours show varied bulges; the lip keeps to the edge.
     pub bulge: f32,
+    /// Radians a straight piece turns about its middle.
+    pub yaw: f32,
+    /// Metres the whole piece stands higher (or lower): its top plate proud of the plateau
+    /// or sunk into it.
+    pub lift: f32,
 }
 
 impl Default for Vary {
@@ -99,6 +104,8 @@ impl Default for Vary {
             shift: 0.0,
             height: 1.0,
             bulge: 0.0,
+            yaw: 0.0,
+            lift: 0.0,
         }
     }
 }
@@ -373,7 +380,21 @@ fn place(piece: &RockPiece, walks: &[Walk], lip: Lip, p: Vec3) -> (Vec3, Vec2, f
         RockPlace::Bent { .. } => smooth(0.0, 0.9, x.min(piece.length - x)),
         RockPlace::Rigid { .. } => 0.0,
     };
-    let mut z = p.z;
+    // A straight piece turns a little about its middle (as one laid by hand), and steps
+    // back by as much as the turn swings an end out, so its lip stays behind the edge.
+    let (x, z) = match piece.place {
+        RockPlace::Bent { .. } if v.yaw != 0.0 => {
+            let (sin, cos) = v.yaw.sin_cos();
+            let half = piece.length * 0.5;
+            let dx = x - half;
+            (
+                half + dx * cos - p.z * sin,
+                dx * sin + p.z * cos - (half * sin).abs(),
+            )
+        }
+        _ => (x, p.z),
+    };
+    let mut z = z;
     if z > 0.0 {
         z *= 1.0 + (v.depth - 1.0) * ends;
     }
@@ -384,7 +405,7 @@ fn place(piece: &RockPiece, walks: &[Walk], lip: Lip, p: Vec3) -> (Vec3, Vec2, f
     }
     // Height: the face's features move up or down, the top and the foot stay.
     let height = 1.0 + (v.height - 1.0) * ends;
-    let yy = piece.offset + p.y;
+    let yy = piece.offset + p.y + v.lift;
     let t = -yy / nominal;
     let warped = if t <= 0.0 {
         t
