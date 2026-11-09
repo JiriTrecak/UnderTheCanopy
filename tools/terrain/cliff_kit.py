@@ -56,6 +56,35 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, 'tools', 'assets'))
 import materials  # noqa: E402
 
+SLAB = False        # spec "style": "slab": the top is a rock plate standing PROUD above y = 0
+PROUD = 0.06        # how far a slab's plate stands above the plateau (the contract allows 0.2)
+PLATE = 3.5         # how far a slab straight's plate reaches back from the edge (its `plate`)
+SINK = -0.06        # the plate's inner metre ends this far below the ground, so ground paint runs over it
+
+
+def set_back(role):
+    """The depth the top reaches back for this role: a slab straight's deep plate, else 2 m."""
+    global BACK
+    BACK = PLATE if SLAB and role in ('straight', 'diagonal') else 2.0
+
+
+def set_style(item, spec):
+    """A piece's style (its own "style", else the spec's): "slab" pieces carry a plate."""
+    global SLAB
+    SLAB = item.get('style', spec.get('style')) == 'slab'
+    set_back(item['role'])
+
+
+def slab_top(Y, d, surface):
+    """A slab's top: the plate flattened most of the way to PROUD behind its broken front
+    (keeping a little of its own steps), never above 0.2, and its inner metre sinking to SINK
+    so the ground's paint covers its ragged end."""
+    # The whole plate, up to its broken front, settles at PROUD (its own steps kept a little).
+    w = smoothstep(0.05, 0.35, d) * smoothstep(-0.9, -0.3, Y) * surface
+    Y = np.where(Y > -0.9, Y + (PROUD - Y) * 0.9 * w, Y)
+    inner = smoothstep(BACK - 1.2, BACK - 0.2, d) * smoothstep(-0.9, -0.3, Y) * surface
+    Y = np.where(Y > -0.9, Y + (SINK - Y) * inner, Y)
+    return np.minimum(Y, 0.2)
 LIP_FREE = 1.2      # the lip's broken slabs may step below y = 0 this far behind the edge
 BULGE = 0.6         # the face may bulge out this far over the drop...
 BULGE_BELOW = -0.8  # ...below this height
@@ -126,12 +155,15 @@ def limit(over, lim):
     span = np.maximum(lim - knee, 1e-4)
     out[hi] = knee[hi] + span[hi] * np.tanh((over[hi] - knee[hi]) / span[hi])
     hard = lim <= 1e-4
-    out[hard] = np.minimum(over[hard], 0.0)
+    out[hard] = np.minimum(over[hard], lim[hard])
     return out
 
 
 def allowed(Y):
-    """How far out over the drop the rock may reach at height Y."""
+    """How far out over the drop the rock may reach at height Y. A slab's block stays 0.15 m
+    behind its plate's front, so the plate overhangs it."""
+    if SLAB:
+        return -0.15 * smoothstep(-0.9, -1.2, Y)
     return BULGE * smoothstep(-0.3, BULGE_BELOW, Y)
 
 
@@ -169,8 +201,12 @@ def fit(obj, item):
     top, bottom = Y.max(), Y.min()
     crown = Y > top - 0.08 * (top - bottom)
     plateau = float(np.median(Y[crown]))
-    sy = depth / (plateau - bottom)
-    Y = (Y - plateau) * sy
+    if SLAB:
+        sy = (depth + PROUD) / (plateau - bottom)
+        Y = (Y - plateau) * sy + PROUD
+    else:
+        sy = depth / (plateau - bottom)
+        Y = (Y - plateau) * sy
 
     # Plan: the same scale both ways, from the piece's footprint.
     span = np.array([X.max() - X.min(), Z.max() - Z.min()])
@@ -209,7 +245,13 @@ def fit(obj, item):
             Z = np.where(Z > 0, Z * (BACK + 0.2) / np.maximum(hi, 0.3), Z)
     # Reach back past the cut planes.
     if role == 'straight':
-        if Z.min() > -(BACK + 0.15):
+        if SLAB and Z.min() > -(BACK + 0.15):
+            # A slab's deep plate: the front keeps its proportions (the broken edge, the face),
+            # only the plain plate behind it is drawn out to the plate's depth.
+            z0 = min(-1.2, 0.5 * Z.min())
+            k = (-(BACK + 0.15) - z0) / (Z.min() - z0)
+            Z = np.where(Z < z0, z0 + (Z - z0) * k, Z)
+        elif Z.min() > -(BACK + 0.15):
             Z = np.where(Z < 0, Z * (BACK + 0.15) / -Z.min(), Z)
     elif role == 'outer':
         for ax in (0, 1):
@@ -243,9 +285,13 @@ def fit(obj, item):
     top_of[order] = np.repeat(colmax, np.diff(np.append(start, len(Y))))
     surface = smoothstep(top_of - 0.35, top_of - 0.15, Y)
     w = smoothstep(LIP_FREE - 0.4, LIP_FREE, d) * smoothstep(-0.9, -0.3, Y) * surface
-    Y = np.where(Y > -0.9, Y * (1 - w), Y)
-    Y = np.minimum(Y, 0.0)
-    Y = Y + lip_relief(item, role, X, Y, Z, d)
+    if SLAB:
+        Y = slab_top(Y, d, surface)
+        Y = Y + plate_slabs(item, X, Y, Z, d) * surface
+    else:
+        Y = np.where(Y > -0.9, Y * (1 - w), Y)
+        Y = np.minimum(Y, 0.0)
+        Y = Y + lip_relief(item, role, X, Y, Z, d)
     put(obj, np.stack([X, Y, Z], axis=1))
 
 
@@ -261,7 +307,7 @@ def clamp_drop(role, X, Y, Z):
             mask = ((X < 0.0) & (-X >= Z)) if ax == 1 else ((Z > 0.0) & (Z > -X))
         else:
             mask = np.ones_like(P, bool)
-        new = np.where(mask & (P > 0.6 * lim), limit(P, lim), P) * sign
+        new = np.where(mask & (P > np.minimum(0.6 * lim, lim)), limit(P, lim), P) * sign
         if ax == 0:
             X = new
         else:
@@ -282,6 +328,30 @@ def per_height(Y, C, reduce):
     if len(vals) >= 3:
         vals = np.convolve(np.pad(vals, 1, mode='edge'), np.ones(3) / 3, mode='valid')
     return np.interp(Y, mids, vals)
+
+
+def plate_slabs(item, X, Y, Z, d):
+    """A slab's plate breaks into a few big slabs: wandering, slanted cracks across it every
+    1.6-2.8 m and one wandering crack along it 1.4-2.4 m behind the edge, each slab a few
+    centimetres higher or lower than its neighbour (2-10 cm steps), the cracks open grooves.
+    Seeded by the piece's name."""
+    rng = np.random.default_rng(zlib.crc32(('plate-' + item['name']).encode()))
+    ph = rng.uniform(0, 2 * math.pi, 4)
+    slope = rng.uniform(-0.35, 0.35)
+    xw = X + slope * d + 0.22 * np.sin(1.7 * d + ph[0]) + 0.1 * np.sin(4.3 * d + ph[1])
+    dw = d + 0.25 * np.sin(1.3 * X + ph[2]) + 0.1 * np.sin(3.9 * X + ph[3])
+    cuts = [-1.5 + rng.uniform(0, 1.0)]
+    while cuts[-1] < X.max() + 1.5:
+        cuts.append(cuts[-1] + rng.uniform(1.6, 2.8))
+    cuts = np.array(cuts)
+    k = np.clip(np.searchsorted(cuts, xw) - 1, 0, len(cuts) - 2)
+    along = rng.uniform(1.4, 2.4)
+    row = (dw > along).astype(np.int64)
+    steps = rng.uniform(-0.08, 0.02, (len(cuts), 2))
+    dy = steps[k, row]
+    gap = np.minimum(np.min(np.abs(xw[:, None] - cuts[None, 1:-1]), axis=1), np.abs(dw - along))
+    dy = dy - 0.09 * smoothstep(0.09, 0.0, gap)
+    return dy * smoothstep(0.1, 0.4, d) * smoothstep(-0.9, -0.3, Y)
 
 
 def lip_relief(item, role, X, Y, Z, d):
@@ -421,7 +491,7 @@ def bend(obj, turn):
     g = get(obj)
     s, Y, q = g[:, 0] - 2.0, g[:, 1], g[:, 2]
     th = math.radians(45.0)
-    r = 2.5
+    r = max(2.5, BACK + 0.5)
     t = r * math.tan(th / 2)
     sgn = -1.0 if turn == 'outer' else 1.0  # outer turns toward the plateau (−Z)
     d2 = np.array([math.cos(th), sgn * math.sin(th)])
@@ -441,6 +511,203 @@ def bend(obj, turn):
     PZ[c] = sgn * (r - r * np.cos(phi))
     NX[c], NZ[c] = -sgn * np.sin(phi), np.cos(phi)
     put(obj, np.stack([PX + q * NX, Y, PZ + q * NZ], axis=1))
+
+
+# --- slab plates ---------------------------------------------------------------------------------
+
+PLATE_TOP = (0.55, 0.36, 0.28)   # a slab plate: dusty warm tan, display values (measured: refs #774332-#8d574b lit)
+FACE_RECESS = 0.4                # the block under the plate stands this far behind the plate's rim
+
+
+def _clip(poly, a, b):
+    """Sutherland-Hodgman: the part of polygon `poly` (list of (x, z)) where a·p <= b."""
+    out = []
+    n = len(poly)
+    for i in range(n):
+        p, q = poly[i], poly[(i + 1) % n]
+        dp, dq = a[0] * p[0] + a[1] * p[1] - b, a[0] * q[0] + a[1] * q[1] - b
+        if dp <= 0:
+            out.append(p)
+        if (dp < 0) != (dq < 0) and dp != dq:
+            t = dp / (dp - dq)
+            out.append((p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t))
+    return out
+
+
+def _area(poly):
+    return 0.5 * sum(poly[i][0] * poly[(i + 1) % len(poly)][1] - poly[(i + 1) % len(poly)][0] * poly[i][1]
+                     for i in range(len(poly)))
+
+
+def plate_cells(item, L):
+    """The plate of a slab straight as 3-5 fractured flagstones, in the plan (x along the wall,
+    z out over the drop): a Voronoi split of a ragged outline whose front is a sawtooth of
+    straight breaks (corners jutting 0-0.45 m), whose inner end lies 2.5-4 m back at a different
+    depth per slab, and whose ends reach 0.2-0.6 m past x = 0 and x = L at angled breaks, so
+    neighbours overlap like shingles. Each cell comes back shrunk by half a crack (3-8 cm gaps)."""
+    rng = np.random.default_rng(zlib.crc32(('slabs-' + item['name']).encode()))
+    xl, xr = -rng.uniform(0.2, 0.6), L + rng.uniform(0.2, 0.6)
+    # Front: straight breaks 0.7-1.8 m long meeting at corners that jut by different amounts.
+    front = [(xl, rng.uniform(-0.1, 0.25))]
+    x = xl
+    while True:
+        x += rng.uniform(0.7, 1.8)
+        if x >= xr - 0.3:
+            break
+        front.append((x, rng.uniform(-0.15, 0.45)))
+    front.append((xr, rng.uniform(-0.1, 0.25)))
+    # The inner end: a ragged line 2.6-3.8 m back, neighbouring corners at most 0.6 m apart.
+    back = []
+    x, depth = xr, rng.uniform(2.6, 3.8)
+    while x > xl + 0.3:
+        back.append((x, -depth))
+        x -= rng.uniform(0.7, 1.6)
+        depth = float(np.clip(depth + rng.uniform(-0.6, 0.6), 2.6, 3.8))
+    back.append((xl, -depth))
+    # Ends: an angled break with one kink, reaching past the piece's end.
+    # Ends: a zigzag break, 2-3 straight runs at different angles, so the joint with a
+    # neighbour is a ragged crack and never a line across the rim.
+    right = [(xr + rng.uniform(-0.35, 0.3), -z) for z in sorted(rng.uniform(0.6, 2.4, int(rng.integers(2, 4))))]
+    left = [(xl + rng.uniform(-0.3, 0.35), -z) for z in sorted(rng.uniform(0.6, 2.4, int(rng.integers(2, 4))))[::-1]]
+    outline = front + right + back + left
+    # Chunky chipped corners along the front: about half its corners lose a triangle.
+    chipped = []
+    n = len(outline)
+    for i, (px, pz) in enumerate(outline):
+        if pz > -0.6 and rng.uniform() < 0.5:
+            (ax, az), (bx, bz) = outline[i - 1], outline[(i + 1) % n]
+            for (qx, qz) in ((ax, az), (bx, bz)):
+                dl = math.hypot(qx - px, qz - pz)
+                t = min(rng.uniform(0.12, 0.3), 0.4 * dl) / max(dl, 1e-6)
+                chipped.append((px + (qx - px) * t, pz + (qz - pz) * t))
+            chipped[-2], chipped[-1] = chipped[-2], chipped[-1]
+        else:
+            chipped.append((px, pz))
+    outline = chipped
+    if _area(outline) < 0:
+        outline = outline[::-1]
+    seeds = []
+    n_front = int(rng.integers(2, 4))
+    for i in range(n_front):
+        seeds.append((xl + (xr - xl) * (i + rng.uniform(0.3, 0.7)) / n_front, rng.uniform(-1.3, -0.6)))
+    n_back = int(rng.integers(1, 3))
+    for i in range(n_back):
+        seeds.append((xl + (xr - xl) * (i + rng.uniform(0.3, 0.7)) / n_back, rng.uniform(-3.0, -2.2)))
+    def voronoi(seeds):
+        out = []
+        for i, si in enumerate(seeds):
+            cell = list(outline)
+            for j, sj in enumerate(seeds):
+                if i == j:
+                    continue
+                a = (sj[0] - si[0], sj[1] - si[1])
+                b = (sj[0] ** 2 + sj[1] ** 2 - si[0] ** 2 - si[1] ** 2) / 2
+                cell = _clip(cell, a, b)
+                if len(cell) < 3:
+                    break
+            out.append(cell if len(cell) >= 3 else [])
+        return out
+
+    # Two Lloyd steps: seeds move to their cells' centres, so the slabs come out chunky
+    # 5-7 sided polygons rather than splinters.
+    for _ in range(2):
+        cells_now = voronoi(seeds)
+        seeds = [(sum(p[0] for p in c) / len(c), sum(p[1] for p in c) / len(c)) if c else sd
+                 for c, sd in zip(cells_now, seeds)]
+    cells = []
+    for cell, si in zip(voronoi(seeds), seeds):
+        if len(cell) >= 3 and abs(_area(cell)) > 0.05:
+            cx = sum(p[0] for p in cell) / len(cell)
+            cz = sum(p[1] for p in cell) / len(cell)
+            gap = rng.uniform(0.015, 0.04)
+            shrunk = []
+            for px, pz in cell:
+                dx, dz = cx - px, cz - pz
+                dl = max(math.hypot(dx, dz), 1e-6)
+                shrunk.append((px + dx / dl * gap, pz + dz / dl * gap))
+            cells.append((shrunk, si[1] < -2.0))
+    return cells, rng
+
+
+def build_plate(item, L):
+    """The slab plate of a straight as its own object: each flagstone a crisp prism, flat-shaded,
+    its own plane (tilted 1-4 degrees), its own height (5-15 cm steps; back slabs dipping to just
+    under the ground at their inner end), 0.28-0.4 m thick with a thin bevel, coloured per slab
+    (value +-6 %, a small hue shift), lighter along its bevel, darker down its sides."""
+    cells, rng = plate_cells(item, L)
+    verts, faces, cols = [], [], []
+    for poly, is_back in cells:
+        if _area(poly) < 0:
+            poly = poly[::-1]
+        cx = sum(p[0] for p in poly) / len(poly)
+        cz = sum(p[1] for p in poly) / len(poly)
+        ang = rng.uniform(0, 2 * math.pi)
+        slope = math.tan(math.radians(rng.uniform(1.0, 4.0)))
+        gx, gz = slope * math.cos(ang), slope * math.sin(ang)
+        h = rng.uniform(0.04, 0.17)
+        if is_back:
+            # The inner slabs dip to just under the ground at their back edge.
+            zmin = min(p[1] for p in poly)
+            gz = (h + 0.03) / max(cz - zmin, 0.3)
+            gx *= 0.5
+        # Never above 0.2 (the contract): a tilted slab sinks until its highest corner is there.
+        peak = max(h + gx * (px - cx) + gz * (pz - cz) for px, pz in poly)
+        if peak > 0.18:
+            h -= peak - 0.18
+        thick = rng.uniform(0.28, 0.4)
+        bevel = 0.05
+        top = lambda x, z: h + gx * (x - cx) + gz * (z - cz)
+        inset = []
+        for px, pz in poly:
+            dx, dz = cx - px, cz - pz
+            dl = max(math.hypot(dx, dz), 1e-6)
+            inset.append((px + dx / dl * bevel, pz + dz / dl * bevel))
+        tint = np.array(PLATE_TOP) * rng.uniform(0.94, 1.06) * np.array([1.0, rng.uniform(0.96, 1.04), rng.uniform(0.94, 1.06)])
+        n = len(poly)
+
+        def face(points, colour):
+            base = len(verts)
+            verts.extend(points)
+            faces.append(list(range(base, base + len(points))))
+            cols.extend([colour] * len(points))
+
+        face([(x, top(x, z), z) for x, z in inset], tint)
+        for i in range(n):
+            j = (i + 1) % n
+            (ax, az), (bx, bz) = poly[i], poly[j]
+            (iax, iaz), (ibx, ibz) = inset[i], inset[j]
+            face([(ax, top(ax, az) - bevel, az), (bx, top(bx, bz) - bevel, bz),
+                  (ibx, top(ibx, ibz), ibz), (iax, top(iax, iaz), iaz)], np.minimum(tint * 1.12, 1.0))
+            face([(ax, top(ax, az) - thick, az), (bx, top(bx, bz) - thick, bz),
+                  (bx, top(bx, bz) - bevel, bz), (ax, top(ax, az) - bevel, az)], tint * 0.62)
+        face([(x, top(x, z) - thick, z) for x, z in poly[::-1]], tint * 0.4)
+    mesh = bpy.data.meshes.new('plate')
+    mesh.from_pydata([tuple(v) for v in to_blender(np.array(verts, dtype=np.float64))], [], faces)
+    mesh.validate()
+    for poly in mesh.polygons:
+        poly.use_smooth = False
+    attr = mesh.color_attributes.new('COLOR_0', 'FLOAT_COLOR', 'POINT')
+    rgba = np.concatenate([np.clip(np.array(cols), 0, 1), np.ones((len(cols), 1))], axis=1)
+    attr.data.foreach_set('color', rgba.astype(np.float32).ravel())
+    mesh.normals_split_custom_set([(0, 0, 0)] * len(mesh.loops)) if False else None
+    obj = bpy.data.objects.new('plate', mesh)
+    bpy.context.scene.collection.objects.link(obj)
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(mesh)
+    bm.free()
+    return obj
+
+
+def slab_face(obj):
+    """The block under a slab plate: its own top (Tripo's plate) cut away under the plate's
+    bottom, and its face held FACE_RECESS behind the edge line, so the plate overhangs it."""
+    cut_planes(obj, [(1, -0.25, -1)])  # keep y below −0.25 (axis 1: game Y)
+    g = get(obj)
+    X, Y, Z = g[:, 0], g[:, 1], g[:, 2]
+    Z = np.minimum(Z, -FACE_RECESS + 0.12 * np.sin(1.9 * X) * smoothstep(-0.6, -1.5, Y))
+    put(obj, np.stack([X, Y, Z], axis=1))
 
 
 # --- output ------------------------------------------------------------------------------------
@@ -653,7 +920,9 @@ def save_and_export(folder):
 VOXEL = 0.12          # remesh cell: chips and slivers smaller than this fuse into the mass
 TRIM = 0.3            # the remesh rounds a cut; this much is trimmed off each cut and stretched back
 BUDGET = {1: 2300, 2: 2900}   # triangles of a consolidated straight (corners take 1.15 of it)
-ROCK = (0.58, 0.36, 0.26)     # the kit's sandstone in display values, under its occlusion
+ROCK = (0.46, 0.29, 0.21)     # the kit's sandstone in display values, under its occlusion (0.8x of the first set)
+SLAB_TOP = (0.52, 0.35, 0.27)  # a slab top cast by the form bake
+SLAB_FACE = (0.30, 0.17, 0.15) # the block below: dark maroon-brown
 
 
 def remesh_smooth(obj):
@@ -680,8 +949,11 @@ def retop(obj, role):
     X, Y, Z = g[:, 0], g[:, 1], g[:, 2]
     d = behind(role, X, Z)
     w = smoothstep(LIP_FREE - 0.4, LIP_FREE, d) * smoothstep(-0.9, -0.3, Y)
-    Y = np.where(Y > -0.9, Y * (1 - w), Y)
-    Y = np.minimum(Y, 0.0)
+    if SLAB:
+        Y = np.minimum(Y, 0.2)  # the plate keeps its slabs and cracks
+    else:
+        Y = np.where(Y > -0.9, Y * (1 - w), Y)
+        Y = np.minimum(Y, 0.0)
     X, Z = clamp_drop(role, X, Y, Z)
     put(obj, np.stack([X, Y, Z], axis=1))
 
@@ -699,7 +971,8 @@ def to_budget(obj, item):
         mod.use_collapse_triangulate = True
         bpy.ops.object.modifier_apply(modifier=mod.name)
     for p in obj.data.polygons:
-        p.use_smooth = True
+        # A slab's plate is flat-shaded, a crisp slab of rock, not a soft field of gradients.
+        p.use_smooth = not (SLAB and p.normal.z > 0.9)
     mat = bpy.data.materials.new('rock')
     mat.use_nodes = True
     bsdf = mat.node_tree.nodes['Principled BSDF']
@@ -750,7 +1023,12 @@ def cut_planes(obj, planes):
     bm = bmesh.new()
     bm.from_mesh(obj.data)
     for axis, at, keep in planes:
-        co, no = ((at, 0, 0), (keep, 0, 0)) if axis == 0 else ((0, -at, 0), (0, -keep, 0))
+        if axis == 0:
+            co, no = (at, 0, 0), (keep, 0, 0)
+        elif axis == 1:
+            co, no = (0, 0, at), (0, 0, keep)
+        else:
+            co, no = (0, -at, 0), (0, -keep, 0)
         geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
         bmesh.ops.bisect_plane(bm, geom=geom, dist=1e-5, plane_co=co, plane_no=no, clear_inner=True)
     bm.to_mesh(obj.data)
@@ -808,7 +1086,19 @@ def bake_form_colour(obj):
     ridge = np.clip(-cav / 0.12, 0.0, 1.0)
     shade = (0.3 + 0.7 * np.clip(ao, 0, 1) ** 2.2) * (1.0 - 0.45 * cleft) * (1.0 + 0.08 * ridge) \
         * (1.0 + 0.16 * np.clip(up, 0, 1))
-    rgb = np.clip(np.array(ROCK)[None, :] * shade[:, None], 0, 1)
+    if SLAB:
+        # A light plate over a dark block: the plate's top light, its thick front between, the
+        # block below dark grey-brown; cracks dark in both.
+        height = co[:, 2]  # Blender Z is up
+        top = smoothstep(0.45, 0.75, up) * smoothstep(-1.4, -0.9, height)
+        band = smoothstep(-1.0, -0.85, height)
+        face = np.array(SLAB_FACE)[None, :] * (1 - band[:, None]) + \
+            (0.85 * np.array(SLAB_TOP))[None, :] * band[:, None]
+        base = face * (1 - top[:, None]) + np.array(SLAB_TOP)[None, :] * top[:, None]
+        shade = (0.35 + 0.65 * np.clip(ao, 0, 1) ** 2.0) * (1.0 - 0.5 * cleft)
+        rgb = np.clip(base * shade[:, None], 0, 1)
+    else:
+        rgb = np.clip(np.array(ROCK)[None, :] * shade[:, None], 0, 1)
     for a in [a for a in me.color_attributes if a.name == 'COLOR_0']:
         me.color_attributes.remove(a)
     attr = me.color_attributes.new('COLOR_0', 'FLOAT_COLOR', 'POINT')
@@ -821,7 +1111,9 @@ def bake_form_colour(obj):
 
 def run_formcolour(spec_path, only):
     """Bakes COLOR_0 from the form again (`bake_form_colour`) into the pieces already written."""
+    global SLAB
     spec = json.load(open(spec_path))
+    SLAB = spec.get('style') == 'slab'
     out = os.path.join(ROOT, spec['out'])
     for item in spec['pieces']:
         if only and item['name'] not in only:
@@ -882,10 +1174,22 @@ def run_recolour(spec_path, only):
 
 
 def finish(obj, item, folder, asset_id, title, tags, license_):
+    plated = SLAB and item['role'] == 'straight'
+    if plated:
+        slab_face(obj)
     close_mesh(obj)
     to_budget(obj, item)
     close_mesh(obj)
     bake_form_colour(obj)
+    if plated:
+        plate = build_plate(item, item.get('length', 4.0))
+        bpy.ops.object.select_all(action='DESELECT')
+        plate.select_set(True)
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        plate.data.materials.append(obj.data.materials[0])
+        bpy.ops.object.join()
+        obj = bpy.context.view_layer.objects.active
     save_and_export(folder)
     asset = {
         'id': asset_id, 'name': title, 'kind': 'prop', 'tags': tags,
@@ -905,7 +1209,9 @@ def finish(obj, item, folder, asset_id, title, tags, license_):
 
 
 def run_fit(spec_path, source, only):
+    global SLAB
     spec = json.load(open(spec_path))
+    SLAB = spec.get('style') == 'slab'
     out = os.path.join(ROOT, spec['out'])
     prefix = spec.get('prefix', '')
     tags = spec.get('tags', ['tripo'])
@@ -917,6 +1223,7 @@ def run_fit(spec_path, source, only):
         # Pass 1: fit every piece and measure its ends; the family's mean end is the target.
         envs = []
         for item in family:
+            set_style(item, spec)
             obj = load(os.path.join(source, item['glb']), item.get('turn', 0))
             fit(obj, item)
             envs += end_profiles(obj, item)
@@ -930,7 +1237,15 @@ def run_fit(spec_path, source, only):
         for item in family + [p for p in pieces if p['levels'] == levels and p['role'] == 'diagonal']:
             if only and item['name'] not in only:
                 continue
-            src = item if item['role'] != 'diagonal' else next(p for p in family if p['name'] == item['from'])
+            if item['role'] != 'diagonal':
+                src = item
+            elif 'glb' in item:
+                # A diagonal with its own source: bent from that, fitted as a plain straight.
+                src = {k: v for k, v in item.items() if k not in ('turn', 'style')}
+                src.update(role='straight', name=item['from'])
+            else:
+                src = next(p for p in family if p['name'] == item['from'])
+            set_style(src, spec)
             obj = load(os.path.join(source, src['glb']), src.get('turn', 0))
             fit(obj, src)
             blend_ends(obj, src, canon)
@@ -953,6 +1268,9 @@ def run_fit(spec_path, source, only):
                 'turn': p.get('turn') if p['role'] == 'diagonal' else None,
                 'levels': p['levels'],
                 'length': p.get('length', 4.0),
+                # The plate depth, once the engine's manifest reads it (spec "plateField": true).
+                'plate': PLATE if spec.get('plateField') and p.get('style', spec.get('style')) == 'slab'
+                and p['role'] == 'straight' else None,
             }.items() if v is not None}
             for p in pieces
         ],
@@ -1063,6 +1381,10 @@ def run_preview(out, paths, strata=None, top=False, run=False, vcol=False):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     apply = strata_material(strata) if strata else (vertex_colour_material if vcol else None)
+    # The engine's placement for a run: pieces overlap (KIT_OVERLAP m) and turn (KIT_YAW degrees).
+    spacing = 4.0 - float(os.environ.get('KIT_OVERLAP', 0))
+    yaw = float(os.environ.get('KIT_YAW', 0))
+    yaw_rng = np.random.default_rng(11)
     x = 0.0
     for p in paths:
         before = set(bpy.data.objects)
@@ -1074,6 +1396,8 @@ def run_preview(out, paths, strata=None, top=False, run=False, vcol=False):
         roots = [o for o in new if o.parent is None]
         for o in roots:
             o.location.x += x if run else x - lo
+            if run and yaw:
+                o.rotation_euler.z += math.radians(float(yaw_rng.uniform(-yaw, yaw)))
         if vcol:
             rows = glb_colour(p)
             for o in meshes:
@@ -1085,7 +1409,7 @@ def run_preview(out, paths, strata=None, top=False, run=False, vcol=False):
                 for m in o.data.materials:
                     if m and m.use_nodes:
                         apply(m)
-        x += 4.0 if run else (hi - lo) + 1.5
+        x += spacing if run else (hi - lo) + 1.5
     stage_and_render(out, top)
 
 
@@ -1118,6 +1442,14 @@ def stage_and_render(out, top, floors=None):
     sun.angle = math.radians(3)
     so = bpy.data.objects.new('sun', sun)
     so.rotation_euler = (math.radians(55), 0, math.radians(-70))  # raking from the front-left
+    if os.environ.get('KIT_PLATEAU'):
+        mesh = bpy.data.meshes.new('plateau')
+        mesh.from_pydata([(-50, 0.3, 0), (200, 0.3, 0), (200, 30, 0), (-50, 30, 0)], [], [[0, 1, 2, 3]])
+        ob = bpy.data.objects.new('plateau', mesh)
+        ob.data.materials.append(gm)
+        scene.collection.objects.link(ob)
+    if os.environ.get('KIT_SUN') == 'low':
+        so.rotation_euler = (math.radians(72), 0, math.radians(-100))  # low, from the side
     scene.collection.objects.link(so)
     # Frame the pieces: the camera looks 35° off vertical (the RTS angle), or straight down.
     pts = [o.matrix_world @ mathutils.Vector(c) for o in pieces for c in o.bound_box]
