@@ -41,17 +41,17 @@ HALO = 16
 PACKAGE = os.path.join(ROOT, 'base', 'maps', 'showcase', f'{M}.utcm')
 
 # The capture views matching the references (`canopy shot`): focus x, z (cells), zoom (1 =
-# the game's default distance; 0.515 is its nearest), yaw (degrees, 0 looks north, 90
+# the game's default distance; play and the editor stop at 0.309), yaw (degrees, 0 looks north, 90
 # west), pitch (degrees below the horizon) and hour.
 VIEWS = {
-    'a': {'camera': (80, 96, 0.515, 0), 'pitch': 72, 'hour': 16.5, 'size': '1586x1708'},
-    'b': {'camera': (184, 204, 0.515, 0), 'pitch': 46, 'hour': 16.5, 'size': '2000x1704'},
+    'a': {'camera': (80, 96, 0.32, 0), 'pitch': 72, 'hour': 16.5, 'size': '1586x1708'},
+    'b': {'camera': (184, 204, 0.32, 0), 'pitch': 46, 'hour': 16.5, 'size': '2000x1704'},
 }
 
-# View A's frame on the ground: centre and size in cells (about what zoom 0.515 shows at its
-# pitch), so the layout is written in the reference picture's own coordinates (0–1 across,
-# 0–1 down; north is up).
-A_CENTRE, A_SIZE = (80.0, 96.0), (64.0, 69.0)
+# View A's frame on the ground: centre and size in cells (the reference's ground at true
+# scale, about 40 m across; zoom 0.32 frames it), so the layout is written in the reference
+# picture's own coordinates (0–1 across, 0–1 down; north is up).
+A_CENTRE, A_SIZE = (80.0, 96.0), (40.0, 43.0)
 
 
 def fa(u, v):
@@ -79,12 +79,28 @@ B_CENTRE = (184.0, 204.0)
 
 
 def fb(dx, dz):
-    return [B_CENTRE[0] + dx, B_CENTRE[1] + dz]
+    # Laid out first for a frame 1.6 times too wide; scaled to true scale here.
+    return [B_CENTRE[0] + dx * 0.625, B_CENTRE[1] + dz * 0.625]
 
 
 B_WALL = [fb(*p) for p in [(-56, -72), (-2, -72), (-2, -40), (-16, -38), (-16, -26), (-56, -24)]]
 B_WATER = [fb(*p) for p in [(-16, -38), (12, -40), (13, -12), (12, 30), (5, 30), (5, -8),
                             (-4, -10), (-16, -12)]]
+
+# The big rock masses placed by hand (the rock kit's scenery), as the references' red boxes:
+# (scenery, x, z, yaw in degrees, scale), sized to the boxes at true scale.
+MASSES = [
+    # A: the mass at the canyon's end, overhanging the water's end from the level-2 ground.
+    ('scenery.charred-mass-shelf', *fa(0.46, 0.21), 180, 1.3),
+    # A: the two big ones on the left rim.
+    ('scenery.charred-mass-pair', *fa(0.18, 0.12), 150, 1.1),
+    ('scenery.charred-mass-lobes', *fa(0.36, 0.55), 115, 1.4),
+    # B: the far wall's top, its overhang over the pool, and the right rim's corner.
+    ('scenery.charred-mass-knob', *fb(-30, -30), 0, 1.2),
+    ('scenery.charred-mass-shelf', *fb(-8, -42), 0, 1.5),
+    ('scenery.charred-mass-lobes', *fb(-46, -28), 20, 1.4),
+    ('scenery.charred-mass-slab', *fb(18, -16), 270, 1.0),
+]
 
 
 def shots(argv):
@@ -198,12 +214,12 @@ def paint(heights, water, span):
             d = dist[i]
             if level[i] == 1:
                 # The low bank: grassy along its edge, sand up its hill.
-                if d < 9 + 8 * fbm(x, z, 18, 61) and fbm(x, z, 6, 67) > 0.22:
+                if d < 5 + 6 * fbm(x, z, 18, 61) and fbm(x, z, 6, 67) > 0.22:
                     out[i] = GRASS
                 continue
             # Grass: a band back from the rim whose depth wanders (6 to 18 cells), broken
             # into stains, plus a few stains out on the open sand.
-            reach = 12 + 16 * fbm(x, z, 26, 3)
+            reach = 8 + 12 * fbm(x, z, 26, 3)
             stain = fbm(x, z, 7, 11)
             if d < reach and stain > 0.12 + 0.55 * (d / max(reach, 1)):
                 out[i] = GRASS
@@ -295,9 +311,16 @@ def author():
     blocks('paint', points=B_WATER, fill=True, kind='deep')
     blocks('round', from_=[-15.9, -15.9], to=[SIZE + 15.9, SIZE + 15.9])
     # A's hill: the bank's ground rises about five metres towards the top right.
-    c.call('map_shape', map=M, op='raise', points=A_HILL, radius=5, amount=500, falloff=1.0)
-    c.call('map_shape', map=M, op='smooth', points=A_HILL, radius=6, strength=0.6)
+    c.call('map_shape', map=M, op='raise', points=A_HILL, radius=3, amount=500, falloff=1.0)
+    c.call('map_shape', map=M, op='smooth', points=A_HILL, radius=4, strength=0.6)
 
+    S = f'maps/showcase/{M}.utcm/scenery.json'
+    c.call('edit', label='The rock masses', commands=[
+        {'op': 'set', 'document': S, 'pointer': '/objects', 'value': [
+            {'id': f'mass.{k}', 'asset': asset, 'x': round(x, 2), 'z': round(z, 2),
+             'yaw': round(math.radians(yaw), 4), 'scale': scale}
+            for k, (asset, x, z, yaw, scale) in enumerate(MASSES)]},
+    ])
     print(c.call('map_place', map=M, kind='start', x=38.5, z=222.5))
     print(c.call('map_place', map=M, kind='start', x=222.5, z=46.5))
     print(c.call('problems'))

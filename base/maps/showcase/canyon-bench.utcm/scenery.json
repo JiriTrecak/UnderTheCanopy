@@ -1,3 +1,60 @@
 {
-  "objects": []
+  "objects": [
+    {
+      "id": "mass.0",
+      "asset": "scenery.charred-mass-shelf",
+      "x": 78.4,
+      "z": 83.53,
+      "yaw": 3.1416,
+      "scale": 1.3
+    },
+    {
+      "id": "mass.1",
+      "asset": "scenery.charred-mass-pair",
+      "x": 67.2,
+      "z": 79.66,
+      "yaw": 2.618,
+      "scale": 1.1
+    },
+    {
+      "id": "mass.2",
+      "asset": "scenery.charred-mass-lobes",
+      "x": 74.4,
+      "z": 98.15,
+      "yaw": 2.0071,
+      "scale": 1.4
+    },
+    {
+      "id": "mass.3",
+      "asset": "scenery.charred-mass-knob",
+      "x": 165.25,
+      "z": 185.25,
+      "yaw": 0.0,
+      "scale": 1.2
+    },
+    {
+      "id": "mass.4",
+      "asset": "scenery.charred-mass-shelf",
+      "x": 179.0,
+      "z": 177.75,
+      "yaw": 0.0,
+      "scale": 1.5
+    },
+    {
+      "id": "mass.5",
+      "asset": "scenery.charred-mass-lobes",
+      "x": 155.25,
+      "z": 186.5,
+      "yaw": 0.3491,
+      "scale": 1.4
+    },
+    {
+      "id": "mass.6",
+      "asset": "scenery.charred-mass-slab",
+      "x": 195.25,
+      "z": 194.0,
+      "yaw": 4.7124,
+      "scale": 1.0
+    }
+  ]
 }

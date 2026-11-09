@@ -37,7 +37,8 @@
 //! on the first `--players` starts); with `--autoplay` the map's autoplay plan plays you
 //! (a campaign's mission as its step, sped up, docs/campaign.md "Autoplay"); `--spectate` watches computer players on every
 //! start (or the first `--players`); `--tick` fast-forwards the match first. A shot's `battle`
-//! camera looks at the largest fight of that tick. `--crowd <n>` replaces the match by a
+//! camera looks at the largest fight of that tick. A shot's `--camera` zoom may go below the play camera's
+//! nearest (0.309), to frame a closer view still. `--crowd <n>` replaces the match by a
 //! measured battle of eight players with `n` soldiers each; `--colors i,j,…` gives slot
 //! `k` the `k`-th listed player colour (to review every colour).
 

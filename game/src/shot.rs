@@ -252,6 +252,12 @@ pub fn run(options: &Options, paths: &Paths, out: &Path, size: [u32; 2]) -> Resu
         other => other.and_then(CameraChoice::pose),
     };
     let mut camera = view::initial(spec, &loaded.scene);
+    // A capture may frame closer than play allows (to match a reference picture's view):
+    // the nearest play zoom is a gameplay limit, not a capture's.
+    if let Some(spec) = spec.filter(|s| s.zoom < camera.zoom_range.0) {
+        camera.zoom_range.0 = spec.zoom.max(0.05);
+        camera.set_zoom(spec.zoom);
+    }
     if let Some(fov) = options.fov {
         camera.set_lens(canopy_render::camera::Lens::framed(fov));
     }

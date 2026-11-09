@@ -99,11 +99,15 @@ impl Default for Lens {
     }
 }
 
-/// The zoom range a player may use: 60 units close (0.5146) to 40 building cells across
-/// (1.25).
+/// The zoom range a player may use: 36 units close (0.3088) to 40 building cells across
+/// (1.25). The nearest was 60 units (0.5146); Jiri (2026-11-09) let the game and the editor
+/// come as close as the Charred references' ~40 m view, its feel in play still to judge.
 pub fn game_zoom() -> (f32, f32) {
-    (60.0 / game_distance(), 1.25)
+    (NEAREST_DISTANCE / game_distance(), 1.25)
 }
+
+/// The nearest the play and editor cameras come, world units from the focus.
+pub const NEAREST_DISTANCE: f32 = 36.0;
 
 /// Ground and water heights the camera follows, world units.
 pub trait Ground {
@@ -378,7 +382,7 @@ mod tests {
         assert!(close(game_fov_degrees(), 34.31829, 1e-4));
         assert!(close(game_distance(), 116.59146, 1e-3));
         let (min, max) = game_zoom();
-        assert!(close(min, 0.51462, 1e-4));
+        assert!(close(min, 0.30877, 1e-4));
         assert_eq!(max, 1.25);
         let camera = RtsCamera::new([100.0, 100.0], None);
         let view = camera.view(16.0 / 9.0, &FlatGround);
