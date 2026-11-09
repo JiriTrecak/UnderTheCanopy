@@ -18,6 +18,7 @@ pub mod palette;
 pub mod reference;
 pub mod sculpt;
 pub mod settings;
+pub mod slope;
 mod strip;
 
 use crate::document::{Command, Sample};
@@ -67,10 +68,13 @@ pub enum BlockTool {
     Walls,
     /// Grass painted cell by cell (D127): the biome's grass kinds (Shift: clears it).
     Grass,
+    /// A natural hill joining two levels with no wall (D128), stroked across their edge
+    /// (Shift: back to ground).
+    Slope,
 }
 
 impl BlockTool {
-    const ALL: [BlockTool; 14] = [
+    const ALL: [BlockTool; 15] = [
         BlockTool::Shape,
         BlockTool::Raise,
         BlockTool::Level,
@@ -85,6 +89,7 @@ impl BlockTool {
         BlockTool::Ground,
         BlockTool::Walls,
         BlockTool::Grass,
+        BlockTool::Slope,
     ];
 
     pub fn named(name: &str) -> Option<Self> {
@@ -109,6 +114,7 @@ impl BlockTool {
             BlockTool::Ground => "Ground",
             BlockTool::Walls => "Walls",
             BlockTool::Grass => "Grass",
+            BlockTool::Slope => "Slope",
         }
     }
 
@@ -136,6 +142,7 @@ impl BlockTool {
             BlockTool::Ground => egui::Key::D,
             BlockTool::Walls => egui::Key::F,
             BlockTool::Grass => egui::Key::A,
+            BlockTool::Slope => egui::Key::J,
         }
     }
 
@@ -173,6 +180,9 @@ impl BlockTool {
                 "Paint the cells at a wall's top with the chosen wall (Shift: the biome's wall)"
             }
             BlockTool::Grass => "Paint grass cell by cell with the chosen kind (Shift: clears it)",
+            BlockTool::Slope => {
+                "Stroke across an edge to join its levels with a walkable hill (Shift: back to ground)"
+            }
         }
     }
 
@@ -184,7 +194,8 @@ impl BlockTool {
             | BlockTool::Ground
             | BlockTool::Walls
             | BlockTool::Grass
-            | BlockTool::Shape => true,
+            | BlockTool::Shape
+            | BlockTool::Slope => true,
             BlockTool::Cut | BlockTool::Place | BlockTool::Select | BlockTool::Lights => false,
             _ => brush,
         }
@@ -386,6 +397,10 @@ pub struct State {
     pub shape_radius: f32,
     /// Shape draws the ground's contours and where a house cannot stand.
     pub contours: bool,
+    /// Which side of an edge Slope makes give way, and what its last stroke said (why it
+    /// widened or refused).
+    pub slope: slope::SlopeMode,
+    pub slope_note: Option<String>,
     pub drag: Option<Drag>,
     /// What the view shows: the blocks, the world generated from them (G), or where
     /// ground units can walk (H).
@@ -484,6 +499,8 @@ impl Default for State {
             sculpt: sculpt::Sculpt::default(),
             shape_radius: 3.0,
             contours: true,
+            slope: slope::SlopeMode::default(),
+            slope_note: None,
             drag: None,
             view: View::Blocks,
             before: View::Blocks,
@@ -686,6 +703,8 @@ pub struct BlockOp {
     /// Ground: the soil painted (0 the base, n the biome's ground layer n); Walls: the wall
     /// (0 the biome's, n its wall n); Grass: the kind (n the biome's grass n).
     pub ground: u8,
+    /// Slope: which side of the edge gives way.
+    pub slope: slope::SlopeMode,
 }
 
 impl BlockOp {
@@ -705,6 +724,7 @@ impl BlockOp {
             fill: false,
             sculpt: None,
             ground: 0,
+            slope: slope::SlopeMode::default(),
         }
     }
 }
@@ -849,6 +869,8 @@ pub fn apply(session: &mut Session, op: &BlockOp) -> Option<crate::tabs::Edit> {
         }
         BlockTool::Round if reverse => "Uncut corners",
         BlockTool::Round => "Round corners",
+        BlockTool::Slope if reverse => "Remove slopes",
+        BlockTool::Slope => "Slope",
         BlockTool::Shape => match op.sculpt.as_ref().map(|s| s.brush) {
             Some(sculpt::Brush::Lower) => "Lower ground",
             Some(sculpt::Brush::Smooth) => "Smooth ground",
@@ -1059,12 +1081,15 @@ fn change(blocks: &mut Blocks, op: &BlockOp, start: Block) {
         | BlockTool::Walls
         | BlockTool::Grass => {}
         BlockTool::Round => round(blocks, &columns, reverse),
+        BlockTool::Slope => {
+            slope::stroke(blocks, op);
+        }
     }
 }
 
 /// Cuts the convex corners of `columns` at 45°: a corner where both neighbours beside it
 /// are lower (and the one across it no higher), so a plateau's outline rounds off; with
-/// `reverse`, takes those cuts away. Ramps keep their own.
+/// `reverse`, takes those cuts away. Ramps and slopes keep their own.
 /// Cuts the teeth of the staircase a diagonal ramp's blocks make, as the Ramp tool does
 /// (the importers).
 pub(crate) fn ramp_teeth(blocks: &mut Blocks, columns: &[(i32, i32)], level: u8, dir: u8) {
@@ -1080,7 +1105,7 @@ fn round(blocks: &mut Blocks, columns: &[(i32, i32)], reverse: bool) {
     let mut cuts = Vec::new();
     for &(x, z) in columns {
         let Some(b) = blocks.get(x, z) else { continue };
-        if b.kind == BlockKind::Ramp {
+        if b.kind.sloped() {
             continue;
         }
         if reverse {
@@ -2603,6 +2628,7 @@ pub fn show(
                     | BlockTool::Shape
             ),
         radius,
+        slope: state.slope,
         sculpt: (state.tool == BlockTool::Shape).then(|| {
             let mut s = state.sculpt.clone();
             if shift && s.brush == sculpt::Brush::Raise {
@@ -2940,6 +2966,14 @@ pub fn show(
                 }
             }
         }
+    }
+    // Slope says what the stroke under way (or under the pointer) would do: widen to a
+    // climbable width, or refuse.
+    if session.blocks.tool == BlockTool::Slope {
+        session.blocks.slope_note = shown.as_ref().and_then(|o| {
+            let mut trial = blocks.clone();
+            slope::stroke(&mut trial, o).note
+        });
     }
     session.overlay.ghost = ghost;
     session.overlay.moved = std::mem::take(&mut moved);

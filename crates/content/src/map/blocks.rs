@@ -16,6 +16,9 @@
 //! A ramp is a region: connected ramp columns of one level and one direction slope as one
 //! plane, falling one level along their direction across the whole region, so ramps can be
 //! wide, long and diagonal.
+//!
+//! A slope (D128, [`super::slope`]) is a region too: connected slope columns rise as a
+//! smooth hill from the lowest level round them to the highest, with no wall.
 
 use super::{DRY_WATER_HEIGHT, MAP_HALO, TerrainData, grid::Grid};
 
@@ -55,10 +58,13 @@ pub enum BlockKind {
     /// A bottomless chasm: impassable and unbuildable, with no ground drawn; the ledges
     /// round it fall into the biome's abyss. Its level does not matter.
     Void = 7,
+    /// A natural hill (D128): walkable ground rising smoothly from the lowest level round
+    /// its region to the highest, with no wall.
+    Slope = 8,
 }
 
 impl BlockKind {
-    pub const ALL: [BlockKind; 8] = [
+    pub const ALL: [BlockKind; 9] = [
         BlockKind::Ground,
         BlockKind::Ramp,
         BlockKind::Wall,
@@ -67,6 +73,7 @@ impl BlockKind {
         BlockKind::Deep,
         BlockKind::Ice,
         BlockKind::Void,
+        BlockKind::Slope,
     ];
 
     pub fn from_u8(v: u8) -> Self {
@@ -83,6 +90,7 @@ impl BlockKind {
             BlockKind::Deep => "Deep water",
             BlockKind::Ice => "Ice",
             BlockKind::Void => "Void",
+            BlockKind::Slope => "Slope",
         }
     }
 
@@ -99,6 +107,12 @@ impl BlockKind {
 
     pub fn water(self) -> bool {
         matches!(self, BlockKind::Shallow | BlockKind::Deep)
+    }
+
+    /// A kind whose surface its region makes (ramps, slopes): cells painted over it keep
+    /// it.
+    pub fn sloped(self) -> bool {
+        matches!(self, BlockKind::Ramp | BlockKind::Slope)
     }
 }
 
@@ -217,6 +231,13 @@ pub struct Blocks {
     /// The sculpted ground (D122, [`super::shape`]): centimetres per block corner
     /// (`(side + 1)²`), when the map has a shape.
     pub shape: Option<Vec<i16>>,
+}
+
+/// What the blocks' regions make before their vertices are: the ramps' planes and the
+/// slopes' surface.
+struct Made {
+    planes: Vec<Option<RampPlane>>,
+    slopes: Option<super::slope::Slopes>,
 }
 
 /// One ramp region's plane: heights fall one level from `s0` to `s1` along `dir` (in
@@ -369,18 +390,25 @@ impl Blocks {
         } else {
             block
         };
-        if block.kind != BlockKind::Ramp && self.paint.is_some() {
+        if !block.kind.sloped() && self.paint.is_some() {
             let b = BLOCK as i32;
             let side = self.side as i32 - 1;
             let cell =
                 |c: i32, f: f32| c.clamp(0, side) * b + ((f * b as f32) as i32).clamp(0, b - 1);
             if let Some(kind) = self.painted(cell(x, u), cell(z, v))
-                && kind != BlockKind::Ramp
+                && !kind.sloped()
             {
                 block.kind = kind;
             }
         }
         block
+    }
+
+    fn made(&self) -> Made {
+        Made {
+            planes: self.ramp_planes(),
+            slopes: self.slopes(),
+        }
     }
 
     /// Every column's ramp plane (`None` off ramps): connected ramp columns of one level and
@@ -495,22 +523,25 @@ impl Blocks {
     }
 
     /// The surface height a column makes at (`u`, `v`) within it (ground, bed under water).
-    /// (`su`, `sv`) is the same point nudged inside the column, which decides the cut.
+    /// (`su`, `sv`) is the same point nudged inside the column, which decides the cut; `u`
+    /// and `v` fall on the column's vertices, so a slope reads its vertex there.
     #[allow(clippy::too_many_arguments)]
-    fn surface(
-        &self,
-        planes: &[Option<RampPlane>],
-        x: i32,
-        z: i32,
-        su: f32,
-        sv: f32,
-        u: f32,
-        v: f32,
-    ) -> f32 {
+    fn surface(&self, made: &Made, x: i32, z: i32, su: f32, sv: f32, u: f32, v: f32) -> f32 {
         let block = self.sample(x, z, su, sv);
         let top = BASE_HEIGHT + block.level as f32 * LEVEL_HEIGHT;
         match block.kind {
-            BlockKind::Ramp => self.ramp_height(planes, x, z, u, v),
+            BlockKind::Ramp => self.ramp_height(&made.planes, x, z, u, v),
+            BlockKind::Slope => {
+                let b = BLOCK as f32;
+                let (vx, vz) = (
+                    x * BLOCK as i32 + (u * b).round() as i32,
+                    z * BLOCK as i32 + (v * b).round() as i32,
+                );
+                made.slopes
+                    .as_ref()
+                    .and_then(|s| s.at(vx, vz))
+                    .unwrap_or(top)
+            }
             BlockKind::Shallow => top - 0.7,
             BlockKind::Deep => top - 4.0,
             BlockKind::Ice => top - 0.15,
@@ -570,10 +601,10 @@ impl Blocks {
         let span = terrain.span();
         let mut heights = Vec::with_capacity((vertices * vertices * 4) as usize);
         let mut water = Vec::with_capacity((vertices * vertices * 4) as usize);
-        let planes = self.ramp_planes();
+        let made = self.made();
         for vz in 0..vertices as i32 {
             for vx in 0..vertices as i32 {
-                let (h, surface) = self.vertex(&planes, vx, vz);
+                let (h, surface) = self.vertex(&made, vx, vz);
                 heights.extend_from_slice(&h.to_le_bytes());
                 water.extend_from_slice(&surface.to_le_bytes());
             }
@@ -614,8 +645,9 @@ impl Blocks {
         if !fits {
             return self.apply(terrain);
         }
-        let planes = self.ramp_planes();
-        let old = before.ramp_planes();
+        let made = self.made();
+        let old = before.made();
+        let (planes, old_planes) = (&made.planes, &old.planes);
         let side = self.side as i32;
         let b = BLOCK as usize;
         let cells = self.side as usize * b;
@@ -632,9 +664,30 @@ impl Blocks {
             for x in 0..side {
                 let i = (z * side + x) as usize;
                 if self.columns[i] != before.columns[i]
-                    || planes[i] != old[i]
+                    || planes[i] != old_planes[i]
                     || painted_differs(x, z)
                 {
+                    changed = Some(match changed {
+                        Some((x0, z0, x1, z1)) => (x0.min(x), z0.min(z), x1.max(x), z1.max(z)),
+                        None => (x, z, x, z),
+                    });
+                }
+            }
+        }
+        // The columns whose slope surface differs (a slope's whole region follows a stroke
+        // at its edge).
+        if made.slopes.is_some() || old.slopes.is_some() {
+            let b = BLOCK as i32;
+            let n = vertices as usize;
+            let at = |s: &Option<super::slope::Slopes>, i: usize| {
+                s.as_ref().map_or(f32::NEG_INFINITY, |s| s.heights[i])
+            };
+            for i in 0..n * n {
+                if at(&made.slopes, i) != at(&old.slopes, i) {
+                    let (x, z) = (
+                        ((i % n) as i32 / b).min(side - 1),
+                        ((i / n) as i32 / b).min(side - 1),
+                    );
                     changed = Some(match changed {
                         Some((x0, z0, x1, z1)) => (x0.min(x), z0.min(z), x1.max(x), z1.max(z)),
                         None => (x, z, x, z),
@@ -652,7 +705,7 @@ impl Blocks {
             let last = vertices as i32 - 1;
             for vz in z0 * b..=((z1 + 1) * b).min(last) {
                 for vx in x0 * b..=((x1 + 1) * b).min(last) {
-                    let (h, surface) = self.vertex(&planes, vx, vz);
+                    let (h, surface) = self.vertex(&made, vx, vz);
                     let at = (vz as usize * vertices as usize + vx as usize) * 4;
                     terrain.heights.0[at..at + 4].copy_from_slice(&h.to_le_bytes());
                     terrain.water_heights.0[at..at + 4].copy_from_slice(&surface.to_le_bytes());
@@ -674,7 +727,7 @@ impl Blocks {
 
     /// The height and water surface of vertex (`vx`, `vz`): the highest surface of the
     /// columns it touches, and the highest water over them.
-    fn vertex(&self, planes: &[Option<RampPlane>], vx: i32, vz: i32) -> (f32, f32) {
+    fn vertex(&self, made: &Made, vx: i32, vz: i32) -> (f32, f32) {
         let b = BLOCK as i32;
         // The columns this vertex touches, and where it lies in each.
         let mut h = f32::MIN;
@@ -696,7 +749,7 @@ impl Blocks {
                 let (u, v) = (u.clamp(0.0, 1.0), v.clamp(0.0, 1.0));
                 // Sample just inside the column so a cut's diagonal edge is exact.
                 let (su, sv) = (u.clamp(0.02, 0.98), v.clamp(0.02, 0.98));
-                h = h.max(self.surface(planes, cx, cz, su, sv, u, v));
+                h = h.max(self.surface(made, cx, cz, su, sv, u, v));
                 if let Some(level) = self.water(cx, cz, su, sv) {
                     w = Some(w.map_or(level, |o: f32| o.max(level)));
                 }
@@ -722,15 +775,7 @@ impl Blocks {
                     })
                 })
                 .map(|(cx, cz, u, v)| {
-                    self.surface(
-                        planes,
-                        cx,
-                        cz,
-                        u.clamp(0.02, 0.98),
-                        v.clamp(0.02, 0.98),
-                        u,
-                        v,
-                    )
+                    self.surface(made, cx, cz, u.clamp(0.02, 0.98), v.clamp(0.02, 0.98), u, v)
                 })
                 .fold(f32::MAX, f32::min);
         }
@@ -1245,7 +1290,7 @@ mod tests {
                 let (cx, cz) = (next(n) as i32, next(n) as i32);
                 for dz in 0..h * 3 {
                     for dx in 0..w * 3 {
-                        let kind = (next(3) > 0).then(|| kinds[next(8) as usize]);
+                        let kind = (next(3) > 0).then(|| kinds[next(9) as usize]);
                         blocks.paint_cell(cx + dx, cz + dz, kind);
                     }
                 }
@@ -1254,7 +1299,7 @@ mod tests {
                     for dx in 0..w {
                         let block = Block {
                             level: next(16) as u8,
-                            kind: kinds[next(8) as usize],
+                            kind: kinds[next(9) as usize],
                             cut: Cut::from_u8(next(5) as u8),
                             ramp: next(9) as u8,
                             style: next(3) as u8,

@@ -39,6 +39,7 @@ pub enum Icon {
     Round,
     Select,
     Shape,
+    Slope,
     // The block editor's views.
     Blocks,
     World,
@@ -357,6 +358,18 @@ fn parts(icon: Icon) -> Vec<Part> {
             ]),
             Open(vec![[2.5, 20.5], [21.5, 20.5]]),
         ],
+        // A hill rising smoothly from low ground to a plateau.
+        Icon::Slope => vec![Closed(vec![
+            [3.0, 20.0],
+            [3.0, 17.0],
+            [6.0, 16.8],
+            [9.0, 15.5],
+            [12.0, 12.0],
+            [15.0, 8.5],
+            [18.0, 7.2],
+            [21.0, 7.0],
+            [21.0, 20.0],
+        ])],
         // An arrow cursor.
         Icon::Select => vec![Closed(vec![
             [5.0, 3.0],

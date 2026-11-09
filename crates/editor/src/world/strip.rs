@@ -29,7 +29,7 @@ const GROUPS: [&[BlockTool]; 5] = [
         BlockTool::Cut,
         BlockTool::Round,
     ],
-    &[BlockTool::Shape],
+    &[BlockTool::Shape, BlockTool::Slope],
     &[
         BlockTool::Ground,
         BlockTool::Walls,
@@ -55,6 +55,7 @@ fn icon(tool: BlockTool) -> Icon {
         BlockTool::Ground => Icon::Ground,
         BlockTool::Walls => Icon::Wall,
         BlockTool::Grass => Icon::Grass,
+        BlockTool::Slope => Icon::Slope,
     }
 }
 
@@ -151,7 +152,7 @@ fn kind_picks() -> Vec<Pick> {
     BlockKind::ALL
         .iter()
         .enumerate()
-        .filter(|(_, k)| **k != BlockKind::Ramp)
+        .filter(|(_, k)| !k.sloped())
         .map(|(n, k)| Pick {
             choice: Choice::Kind(*k),
             name: k.name().to_string(),
@@ -754,6 +755,32 @@ fn settings(
             session.blocks.radius = r;
             divider(ui);
             note(ui, "drag from a cliff's top down to its foot");
+        }
+        BlockTool::Slope => {
+            let options: &[(&str, bool)] = &[("Brush", false), ("Lasso", true)];
+            for &(name, lasso) in options {
+                if segment(ui, session.blocks.lasso == lasso, name) {
+                    session.blocks.brush = true;
+                    session.blocks.lasso = lasso;
+                }
+            }
+            if !session.blocks.lasso {
+                divider(ui);
+                let mut r = session.blocks.radius;
+                ui.add(egui::Slider::new(&mut r, 0..=8).text("blocks each side"));
+                session.blocks.radius = r;
+            }
+            divider(ui);
+            for mode in super::slope::SlopeMode::ALL {
+                if segment(ui, session.blocks.slope == mode, mode.name()) {
+                    session.blocks.slope = mode;
+                }
+            }
+            divider(ui);
+            match &session.blocks.slope_note {
+                Some(why) => note(ui, why),
+                None => note(ui, "stroke across an edge · Shift removes"),
+            }
         }
         BlockTool::Cut => note(ui, "click near a block's corner; again removes the cut"),
         BlockTool::Shape => sculpt_settings(ui, session),

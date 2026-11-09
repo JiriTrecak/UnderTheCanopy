@@ -82,10 +82,13 @@ const WEIGHTS: [[i32; 4]; 5] = [
     [0, 0, 128, 0],
 ];
 
-/// Whether ground of `kind` takes a shape: dry ground and the frame, never water, ice,
-/// ramps or voids.
+/// Whether ground of `kind` takes a shape: dry ground, slopes (D128) and the frame, never
+/// water, ice, ramps or voids.
 pub fn shapeable(kind: BlockKind) -> bool {
-    matches!(kind, BlockKind::Ground | BlockKind::Wall | BlockKind::Rock)
+    matches!(
+        kind,
+        BlockKind::Ground | BlockKind::Wall | BlockKind::Rock | BlockKind::Slope
+    )
 }
 
 /// What [`check`] finds wrong with a map's shape grid.
@@ -213,10 +216,16 @@ impl Blocks {
     }
 
     /// Whether column (`x`, `z`) and its neighbour (`nx`, `nz`) are one sculpted surface:
-    /// both on the map, dry ground of one level.
+    /// both on the map, dry ground of one level, or a slope and the ground it joins.
     fn joined(&self, x: i32, z: i32, nx: i32, nz: i32) -> bool {
         match (self.get(x, z), self.get(nx, nz)) {
-            (Some(a), Some(b)) => shapeable(a.kind) && shapeable(b.kind) && a.level == b.level,
+            (Some(a), Some(b)) => {
+                shapeable(a.kind)
+                    && shapeable(b.kind)
+                    && (a.level == b.level
+                        || a.kind == BlockKind::Slope
+                        || b.kind == BlockKind::Slope)
+            }
             _ => false,
         }
     }

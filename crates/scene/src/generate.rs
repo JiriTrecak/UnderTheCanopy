@@ -109,11 +109,25 @@ impl Cells {
 
     /// Whether vertex (`vx`, `vz`) is a corner of a ramp cell.
     fn by_ramp(&self, vx: usize, vz: usize) -> bool {
+        self.by(vx, vz, |k| k == BlockKind::Ramp)
+    }
+
+    /// Whether vertex (`vx`, `vz`) is a corner of a ramp or a slope cell (D128): the walls
+    /// beside them fall with them.
+    fn by_sloped(&self, vx: usize, vz: usize) -> bool {
+        self.by(vx, vz, BlockKind::sloped)
+    }
+
+    fn by(&self, vx: usize, vz: usize, kind: impl Fn(BlockKind) -> bool) -> bool {
         let span = self.span;
         (vz.saturating_sub(1)..=vz.min(span - 1)).any(|z| {
-            (vx.saturating_sub(1)..=vx.min(span - 1))
-                .any(|x| self.kind[z * span + x] == BlockKind::Ramp)
+            (vx.saturating_sub(1)..=vx.min(span - 1)).any(|x| kind(self.kind[z * span + x]))
         })
+    }
+
+    /// Whether cell (`x`, `z`) is a slope's (D128): no wall stands on it.
+    fn slope(&self, x: usize, z: usize) -> bool {
+        x < self.span && z < self.span && self.kind[z * self.span + x] == BlockKind::Slope
     }
 }
 
@@ -893,11 +907,15 @@ fn contours(heights: &Heights, base: &Heights, cells: &Cells, side: usize) -> Ve
     // bed lies; beside a ramp, steeper than a ramp ever falls (a level over two blocks at
     // the most), so its sides keep their walls almost to its foot.
     const STEP: f32 = LEVEL_HEIGHT * 0.25;
-    let ramp = |vx: usize, vz: usize| cells.by_ramp(vx, vz);
+    let ramp = |vx: usize, vz: usize| cells.by_sloped(vx, vz);
     let halo = MAP_HALO as f32;
     let mut out = Vec::new();
     for z in 0..side - 1 {
         for x in 0..side - 1 {
+            // A slope is a hill, never a wall (D128), however steep its ends fall.
+            if cells.slope(x, z) {
+                continue;
+            }
             let h = [
                 base.vertex(x, z),
                 base.vertex(x + 1, z),
@@ -1325,5 +1343,60 @@ mod tests {
             // The lip lies 4 m under its level's 6 m: the wall's top too.
             assert!((top - 2.0).abs() < 0.6, "the wall's top at {top}");
         }
+    }
+
+    /// A slope region (D128) where a plateau's cliff was: no wall on its cells, the cliff
+    /// beyond its ends where it was.
+    #[test]
+    fn a_slope_region_makes_no_walls_and_the_cliff_beside_it_stays() {
+        use canopy_content::map::blocks::{Block, BlockKind};
+        let mut blocks = Blocks::flat(128);
+        let side = blocks.side as i32;
+        for z in 0..side {
+            for x in 20..side {
+                blocks.set(x, z, Block::ground(2));
+            }
+        }
+        let walls = |blocks: &Blocks| {
+            let terrain = blocks.terrain(128);
+            let side = terrain.vertices() as usize;
+            let heights = Heights {
+                bytes: &terrain.heights.0,
+                side,
+            };
+            let cells = classify(blocks, terrain.span() as usize);
+            contours(&heights, &heights, &cells, side)
+                .into_iter()
+                .map(|s| (s.a + s.b) * 0.5)
+                .collect::<Vec<_>>()
+        };
+        let cliff = walls(&blocks);
+        // The bank's last two columns rise into the plateau between rows 10 and 20.
+        for z in 10..20 {
+            for x in 18..20 {
+                blocks.set(
+                    x,
+                    z,
+                    Block {
+                        kind: BlockKind::Slope,
+                        ..Block::ground(1)
+                    },
+                );
+            }
+        }
+        let sloped = walls(&blocks);
+        let halo = MAP_HALO as f32;
+        let within = |p: &Vec2| (10.0 * 4.0 - halo..20.0 * 4.0 - halo).contains(&p.y);
+        assert!(cliff.iter().any(within), "a cliff stood there");
+        assert!(
+            !sloped.iter().any(|p| within(p) && p.x < 20.0 * 4.0 - halo),
+            "no wall on the slope"
+        );
+        let beyond = |p: &&Vec2| p.y < 9.0 * 4.0 - halo || p.y > 21.0 * 4.0 - halo;
+        assert_eq!(
+            cliff.iter().filter(beyond).count(),
+            sloped.iter().filter(beyond).count(),
+            "the cliff beyond its ends stays"
+        );
     }
 }
