@@ -171,7 +171,7 @@ pub fn generate(map: &UtcMap, biome: &BiomeConfig) -> Option<Generated> {
     let span = terrain.span() as usize;
     let cells = classify(&blocks, span);
     let mut out = map.clone();
-    ground(&mut out, &cells, biome);
+    ground(&mut out, &cells);
     currents(&mut out, &cells);
     abyss(&mut out.authoring.terrain, &blocks, recipe);
     // The sculpted ground (D122) over all of it: walls are still found where the levels
@@ -223,6 +223,14 @@ pub fn generate(map: &UtcMap, biome: &BiomeConfig) -> Option<Generated> {
         &steep,
     );
     under_plates(&mut terrain.heights, &lips, vertices);
+    // The ground painted cell by cell, the cells the walls cross left out.
+    let mut crossed = vec![false; span * span];
+    for &((x, z), _) in &steep {
+        if x < span && z < span {
+            crossed[z * span + x] = true;
+        }
+    }
+    terrain.paint = cell_paint(terrain.ground.as_ref(), biome, &crossed, span, vertices);
     Some(Generated {
         map: out,
         dressing: DressingDesc {
@@ -577,10 +585,9 @@ fn floats(values: impl Iterator<Item = f32>) -> Grid {
 }
 
 /// The map's ground: its heights and water as the blocks made them, the water levelled and
-/// lying under its banks, ramps' low sides sloping, and the ground painted cell by cell.
-fn ground(map: &mut UtcMap, cells: &Cells, biome: &BiomeConfig) {
+/// lying under its banks, and ramps' low sides sloping.
+fn ground(map: &mut UtcMap, cells: &Cells) {
     let terrain = &mut map.authoring.terrain;
-    let span = cells.span;
     let side = terrain.vertices() as usize;
     // Shallow and deep water side by side lie at one level (the higher), so no step runs
     // along the surface where they meet; and the surface reaches in under the banks round
@@ -697,16 +704,19 @@ fn ground(map: &mut UtcMap, cells: &Cells, biome: &BiomeConfig) {
     terrain.grass = floats(std::iter::repeat_n(0.0, side * side));
     terrain.rock = floats(std::iter::repeat_n(0.0, side * side));
     terrain.shade = None;
-    terrain.paint = cell_paint(terrain.ground.as_ref(), biome, span, side);
 }
 
 /// The ground painted cell by cell (`terrain/ground.grid`) as the layers' weights per
 /// vertex: each vertex takes the share of the four cells around it that hold a layer, and
 /// the layer's own sharpness shapes the blend between cells by its texture's height.
-/// Cells holding 0 (or nothing painted) show the biome's base ground.
+/// Cells holding 0 (or nothing painted) show the biome's base ground. A cell a wall
+/// crosses (`crossed`) has no ground of its own (its plateau side lies under the wall's
+/// top, its low side behind the wall): it gives its paint to no vertex that touches other
+/// cells, so the wet soil of the water at a wall's foot never shows along its top.
 fn cell_paint(
     ground: Option<&Grid>,
     biome: &BiomeConfig,
+    crossed: &[bool],
     span: usize,
     side: usize,
 ) -> Vec<PaintLayer> {
@@ -734,15 +744,24 @@ fn cell_paint(
             for vx in 0..side {
                 let (x0, z0) = (vx.saturating_sub(1), vz.saturating_sub(1));
                 let (x1, z1) = (vx.min(span - 1), vz.min(span - 1));
-                let n = [(x0, z0), (x1, z0), (x0, z1), (x1, z1)]
-                    .iter()
-                    .filter(|&&(x, z)| same(cell(x, z)))
-                    .count();
-                weights.push(n as f32 / 4.0);
+                let around = [(x0, z0), (x1, z0), (x0, z1), (x1, z1)];
+                // The cells no wall crosses; all four where a wall crosses each.
+                let open = |x: usize, z: usize| !crossed[z * span + x];
+                let any = around.iter().any(|&(x, z)| open(x, z));
+                let (mut held, mut all) = (0.0f32, 0.0f32);
+                for &(x, z) in around.iter().filter(|&&(x, z)| !any || open(x, z)) {
+                    all += 1.0;
+                    if same(cell(x, z)) {
+                        held += 1.0;
+                    }
+                }
+                weights.push(held / all);
             }
         }
         if layer.fade > 0.0 {
-            let painted: Vec<bool> = (0..span * span).map(|i| same(ground.0[i])).collect();
+            let painted: Vec<bool> = (0..span * span)
+                .map(|i| same(ground.0[i]) && !crossed[i])
+                .collect();
             weights = faded(&painted, span, layer.fade, index as u32);
         }
         out.push(PaintLayer {
@@ -1183,9 +1202,14 @@ fn tails(segments: &mut Vec<Segment>, looks: &mut Vec<usize>, kit: &[bool], heig
     }
 }
 
-/// Where a wall's top reads its ground: this far behind the cells' edge, in the cell at
-/// the wall's top (which the steep cell is).
+/// Where a wall takes its look from: this far behind the cells' edge, in the cell at the
+/// wall's top (which the steep cell is).
 const CAP_SAMPLE: f32 = 0.5;
+
+/// Where a clean wall's top reads its ground's paint at its front: this far behind the
+/// cells' edge, past the cell the wall crosses (along a diagonal too), where only the
+/// plateau's own vertices weigh in and none of the ground at the wall's foot.
+const CAP_PAINT: f32 = 1.1;
 
 /// How far a wall's top floats over the plateau's ground: just clear of it, with no step
 /// a contact shadow would outline.
@@ -1214,10 +1238,10 @@ fn wall(mesh: Option<&mut MeshBuilder>, caps: &mut WallCaps, s: &Segment) {
             points.push(Vec3::new(face.x, y, face.y));
             bands.push([(top + LIFT - y) / (top - bottom).max(0.5), drop]);
             if r == 0 {
-                let inward = s.down.normalize_or_zero() * CAP_SAMPLE;
+                let inward = s.down.normalize_or_zero() * CAP_PAINT;
                 let back = s.back_at(u);
-                // A clean wall's top runs to the face and reads its ground just behind
-                // it; one stopping short of kit pieces reads where it lies, as their own
+                // A clean wall's top runs to the face and reads its ground behind the
+                // cell it crosses; one stopping short of kit pieces reads where it lies, as their own
                 // tops do, so the ground's paint runs on across its front edge.
                 let (front, sample) = if mesh.is_some() {
                     (face, face - inward)

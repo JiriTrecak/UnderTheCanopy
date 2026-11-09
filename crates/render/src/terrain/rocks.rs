@@ -27,8 +27,9 @@ use std::ops::Range;
 use std::sync::Arc;
 use wgpu::util::DeviceExt;
 
-/// How far behind the cells' edge rock reads the plateau's ground (as a wall's top does).
-const GROUND_SAMPLE: f32 = 0.5;
+/// How far behind the cells' edge rock reads the plateau's ground (as a wall's top does):
+/// past the cell the wall crosses, whose low side is the ground at the wall's foot.
+const GROUND_SAMPLE: f32 = 1.1;
 
 /// A line pieces bend along: the cells' edge at a wall run's top.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -1112,7 +1113,7 @@ mod tests {
         );
         let at = Vec2::from(mesh.vertices[0].at);
         assert!(
-            (at - Vec2::new(10.5, 6.0)).length() < 1e-4,
+            (at - Vec2::new(10.0 + GROUND_SAMPLE, 6.0)).length() < 1e-4,
             "ground read behind the edge"
         );
         assert_eq!(mesh.indices.len(), 6);
@@ -1130,7 +1131,7 @@ mod tests {
             (inner - Vec2::new(-1.5, -GROUND_SAMPLE)).length() < 1e-5,
             "{inner}"
         );
-        let behind = corner_ground(Vec2::new(-1.5, -1.0), FRAC_PI_2);
-        assert_eq!(behind, Vec2::new(-1.5, -1.0));
+        let behind = corner_ground(Vec2::new(-1.5, -1.5), FRAC_PI_2);
+        assert_eq!(behind, Vec2::new(-1.5, -1.5));
     }
 }
