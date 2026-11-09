@@ -519,6 +519,7 @@ pub fn build(
     let terrain = TerrainDesc {
         abyss,
         caps: None,
+        rocks: None,
         span,
         origin,
         heights: decoded.heights,

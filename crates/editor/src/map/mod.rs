@@ -104,6 +104,7 @@ pub fn build(
         let (mut terrain, water) =
             canopy_scene::terrain::build(ground_map, &content.landscape, &look.biome)?;
         terrain.caps = generated.as_ref().map(|g| g.caps.clone());
+        terrain.rocks = generated.as_ref().and_then(|g| g.rocks.clone());
         let forest = look
             .biome
             .surroundings

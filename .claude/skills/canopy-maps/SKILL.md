@@ -66,7 +66,7 @@ The terrain covers the playable square plus a 16-cell halo on every side:
 | `blocked.grid` (optional) | u8 per cell | made from the blocks: nonzero is closed (forest floor, rock, void), never walked or built on |
 | `shape.grid` (optional) | i16 per block corner, `(columns + 1)²` | the sculpted ground in cm over its level (D122); absent means flat levels |
 | `ground.grid` (optional) | u8 per cell | the ground painted cell by cell (D125): 0 the biome's base, n its terrain layer n |
-| `walls.grid` (optional) | u8 per cell | the walls' texture painted cell by cell (D125): 0 the biome's wall, n its `blocks.walls[n - 1]`; a wall takes the cell at its top |
+| `walls.grid` (optional) | u8 per cell | the walls painted cell by cell (D125): 0 the biome's wall (its `cliff` texture and `kit`), n its `blocks.walls[n - 1]` (a texture and optionally a cliff kit); a wall takes the cell at its top |
 
 A `.grid` file is:
 - a 16-byte header: `UTCG`, format 1, sample type (1 f32, 2 u8, 3 four u8, 4 i16), codec, filter, width, height;

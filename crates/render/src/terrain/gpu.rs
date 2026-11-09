@@ -222,6 +222,8 @@ pub struct TerrainGpu {
     floor: Option<(wgpu::Buffer, u32, wgpu::RenderPipeline)>,
     /// The walls' tops (D125): vertices, indices, their count and the pipeline.
     caps: Option<(wgpu::Buffer, wgpu::Buffer, u32, wgpu::RenderPipeline)>,
+    /// The cliff kits' rock along the walls.
+    pub rocks: Option<super::rocks::RocksGpu>,
     aux_group: wgpu::BindGroup,
     foundations: FoundationsGpu,
     // Scratch, reused every frame.
@@ -478,6 +480,22 @@ impl TerrainGpu {
                 corners: packed,
             };
         }
+        // The cliff kits' rock samples the same tile arrays (the shader stage has no
+        // texture bindings to spare).
+        let rock_tiles: Vec<[u32; 2]> = desc
+            .rocks
+            .iter()
+            .flat_map(|r| &r.kits)
+            .map(|k| {
+                [
+                    index_of(&mut albedo_names, &k.rock.albedo),
+                    k.rock
+                        .normal
+                        .as_deref()
+                        .map_or(NONE, |n| index_of(&mut normal_names, n)),
+                ]
+            })
+            .collect();
         let array = |label: &str, names: &[String]| -> Result<wgpu::Texture> {
             if names.is_empty() {
                 return Ok(texture::solid(
@@ -1057,6 +1075,19 @@ impl TerrainGpu {
                 });
                 (vertices, indices, caps.indices.len() as u32, pipeline)
             });
+        let rocks = match &desc.rocks {
+            Some(rocks) => super::rocks::RocksGpu::new(
+                device,
+                pack,
+                rocks,
+                &rock_tiles,
+                frame_layout,
+                &layout,
+                &shader,
+            )?,
+            None => None,
+        };
+        bytes += rocks.as_ref().map_or(0, |r| r.bytes);
 
         Ok(Self {
             lowest: lowest - 1.0,
@@ -1076,6 +1107,7 @@ impl TerrainGpu {
             shadow,
             floor,
             caps,
+            rocks,
             aux_group: floor_group,
             foundations,
             main_counts: [(0, 0); LODS],
@@ -1220,6 +1252,9 @@ impl TerrainGpu {
             pass.draw_indexed(0..*count, 0, 0..1);
             draws += 1;
         }
+        if let Some(rocks) = &self.rocks {
+            draws += rocks.draw_forward(pass, &self.bind_group);
+        }
         let f = &self.foundations;
         if f.main_count > 0 {
             pass.set_pipeline(&f.forward);
@@ -1259,6 +1294,9 @@ impl TerrainGpu {
             pass.set_bind_group(2, &f.shadow.1, &[]);
             pass.draw(0..foundations::VERTICES, 0..f.shadow_count);
             draws += 1;
+        }
+        if let Some(rocks) = &self.rocks {
+            draws += rocks.draw_shadow(pass);
         }
         draws
     }

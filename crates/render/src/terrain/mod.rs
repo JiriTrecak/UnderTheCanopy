@@ -12,6 +12,7 @@
 
 pub mod foundations;
 pub mod gpu;
+pub mod rocks;
 
 use crate::camera::CameraView;
 use glam::{Vec3, Vec4};
@@ -139,6 +140,8 @@ pub struct TerrainDesc {
     pub abyss: Option<TerrainAbyss>,
     /// The flat tops of the map's walls, drawn as the ground.
     pub caps: Option<WallCaps>,
+    /// The cliff kits' rock pieces along the map's walls ([`rocks`]).
+    pub rocks: Option<rocks::RockLayout>,
 }
 
 /// One vertex of the walls' tops (D125).
@@ -676,6 +679,7 @@ mod tests {
             overlay: None,
             abyss: None,
             caps: None,
+            rocks: None,
         }
     }
 

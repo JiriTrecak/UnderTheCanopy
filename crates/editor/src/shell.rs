@@ -1045,18 +1045,24 @@ impl Shell {
             .blocks
             .as_ref()
             .map(|b| {
-                let own = b
+                // A wall with a cliff kit goes by its kit's name.
+                let named = |kit: Option<&canopy_render::environment::KitLook>, wall: &str| {
+                    kit.map(|k| k.name.clone())
+                        .filter(|n| !n.is_empty())
+                        .unwrap_or_else(|| wall.to_owned())
+                };
+                let wall = b
                     .cliff
                     .as_ref()
                     .map(|c| c.name.clone())
                     .filter(|n| !n.is_empty())
                     .unwrap_or_else(|| "The biome's wall".into());
-                std::iter::once((0, own))
+                std::iter::once((0, named(b.kit.as_ref(), &wall)))
                     .chain(
                         b.walls
                             .iter()
                             .enumerate()
-                            .map(|(i, w)| (i as u8 + 1, w.name.clone())),
+                            .map(|(i, w)| (i as u8 + 1, named(w.kit.as_ref(), &w.name))),
                     )
                     .collect()
             })
