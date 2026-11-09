@@ -171,16 +171,24 @@ pub fn generate(map: &UtcMap, biome: &BiomeConfig) -> Option<Generated> {
         bytes: &out.authoring.terrain.heights.0,
         side: vertices,
     };
-    let base = Heights {
+    let levels = Heights {
         bytes: &base,
         side: vertices,
     };
-    let (cliffs, caps) = cliffs(
+    let (cliffs, caps, steep) = cliffs(
         &heights,
-        &base,
+        &levels,
         &cells,
         out.authoring.terrain.walls.as_ref(),
         recipe,
+    );
+    let terrain = &mut out.authoring.terrain;
+    behind_walls(
+        &mut terrain.heights,
+        &mut terrain.water_heights,
+        &base,
+        vertices,
+        &steep,
     );
     Some(Generated {
         map: out,
@@ -191,6 +199,54 @@ pub fn generate(map: &UtcMap, biome: &BiomeConfig) -> Option<Generated> {
         caps,
         surface,
     })
+}
+
+/// A cell a wall crosses (x, z in the terrain's grid) and the drop that made it a wall.
+type SteepCell = ((usize, usize), f32);
+
+/// The drop moves one cell inward behind every wall (the look only): each steep cell's
+/// high corners sink to its low corners' height, so the ground slopes down only in the
+/// cell behind, under the wall's top, and no triangle of the ground (whichever way its
+/// cell is split) reaches out past the cells' edge in front of the wall (D125). `levels`
+/// tells high corners from low ones; the drawn heights `heights` sink, and the water
+/// there stays under them (it lies behind the wall: no waterbed paint shows on its top).
+fn behind_walls(
+    heights: &mut Grid,
+    water: &mut Grid,
+    levels: &[u8],
+    side: usize,
+    steep: &[SteepCell],
+) {
+    let read = |b: &[u8], i: usize| {
+        f32::from_le_bytes([b[i * 4], b[i * 4 + 1], b[i * 4 + 2], b[i * 4 + 3]])
+    };
+    let mut sunk: Vec<f32> = (0..side * side).map(|i| read(&heights.0, i)).collect();
+    let drawn = sunk.clone();
+    for &((x, z), step) in steep {
+        let corners = [(x, z), (x + 1, z), (x + 1, z + 1), (x, z + 1)]
+            .map(|(cx, cz)| cz.min(side - 1) * side + cx.min(side - 1));
+        let lowest = corners
+            .iter()
+            .map(|&i| read(levels, i))
+            .fold(f32::MAX, f32::min);
+        let high = |i: usize| read(levels, i) >= lowest + step;
+        let floor = corners
+            .iter()
+            .filter(|&&i| !high(i))
+            .map(|&i| drawn[i])
+            .fold(f32::MIN, f32::max);
+        for &i in corners.iter().filter(|&&i| high(i)) {
+            sunk[i] = sunk[i].min(floor);
+        }
+    }
+    let mut wet: Vec<f32> = (0..side * side).map(|i| read(&water.0, i)).collect();
+    for i in 0..side * side {
+        if sunk[i] < drawn[i] {
+            wet[i] = wet[i].min(sunk[i] - 0.2);
+        }
+    }
+    *heights = Grid(sunk.iter().flat_map(|v| v.to_le_bytes()).collect());
+    *water = Grid(wet.iter().flat_map(|v| v.to_le_bytes()).collect());
 }
 
 /// The voids fall away (the look only: the simulation keeps the void's low ground): every
@@ -618,20 +674,53 @@ struct Segment {
     top: [f32; 2],
     bottom: [f32; 2],
     down: Vec2,
-    /// The way out at each end, shared with the segment joined there (mitred: longer
-    /// where the wall turns), so neighbouring stretches of wall meet without a notch.
-    downs: [Vec2; 2],
+    /// From each end to the wall's face and to the back of its top: on the cells' edge
+    /// (the low corners of the crossed cell edges) and [`BACK`] behind it, mitred with the
+    /// segment joined there so neighbouring walls meet in a corner.
+    faces: [Vec2; 2],
+    backs: [Vec2; 2],
+    /// The vertex cell (x, z, in the terrain's grid) the segment crosses, and the drop
+    /// that made it a wall there.
+    cell: (usize, usize),
+    step: f32,
 }
 
 impl Segment {
-    /// The way out `u` of the way from `a` to `b`.
-    fn down_at(&self, u: f32) -> Vec2 {
-        self.downs[0] + (self.downs[1] - self.downs[0]) * u
+    /// How far the cells' edge lies ahead of the segment, along its way down: half a
+    /// cell along an axis, half a cell's diagonal along a diagonal.
+    fn edge(&self) -> f32 {
+        0.5 * self.down.x.abs().max(self.down.y.abs())
+    }
+
+    /// The face's and the top's back edge's points `u` of the way from `a` to `b`.
+    fn face_at(&self, u: f32) -> Vec2 {
+        let at = self.a + (self.b - self.a) * u;
+        at + self.faces[0] + (self.faces[1] - self.faces[0]) * u
+    }
+
+    fn back_at(&self, u: f32) -> Vec2 {
+        let at = self.a + (self.b - self.a) * u;
+        at + self.backs[0] + (self.backs[1] - self.backs[0]) * u
     }
 }
 
-/// Shares the way out where segments meet: the mean of theirs, lengthened so the wall
-/// keeps its reach round the turn.
+/// How far behind the cells' edge a wall's top reaches: over the steep cell, the one
+/// behind it (the drop moves there, [`behind_walls`]) and the next, whose ground is still
+/// lit as leaning towards the drop, and a little more along a diagonal.
+const BACK: f32 = 3.4;
+
+/// Where the lines `p · n1 = o1` and `p · n2 = o2` meet: the corner of two walls' offset
+/// lines; along one line when they run (nearly) parallel.
+fn corner(n1: Vec2, o1: f32, n2: Vec2, o2: f32) -> Vec2 {
+    let det = n1.x * n2.y - n1.y * n2.x;
+    if det.abs() < 0.2 {
+        return n1 * o1;
+    }
+    let p = Vec2::new(o1 * n2.y - o2 * n1.y, n1.x * o2 - n2.x * o1) / det;
+    p.clamp_length_max(o1.abs().max(o2.abs()) * 2.5)
+}
+
+/// Each end's face and top offsets, mitred with the segment joined there.
 fn mitre(segments: &mut [Segment]) {
     use std::collections::BTreeMap;
     let key = |p: Vec2| ((p.x * 64.0).round() as i64, (p.y * 64.0).round() as i64);
@@ -642,18 +731,27 @@ fn mitre(segments: &mut [Segment]) {
     }
     for i in 0..segments.len() {
         let ends = [segments[i].a, segments[i].b];
+        let (own, edge) = (segments[i].down, segments[i].edge());
         for (e, p) in ends.into_iter().enumerate() {
-            let own = segments[i].down;
             let others = at.get(&key(p)).map_or(&[][..], |v| v.as_slice());
-            // A wall turning back on itself (a ramp's side leaving a cliff) keeps its own.
-            let sum = others
+            // The wall joined here: the other one at this end (a wall turning back on
+            // itself, a ramp's side leaving a cliff, keeps its own line).
+            let joined = others
                 .iter()
-                .map(|&j| segments[j].down)
-                .filter(|d| d.dot(own) > -0.1)
-                .fold(Vec2::ZERO, |a, d| a + d);
-            let mean = sum.normalize_or(own);
-            let cos = mean.dot(own).max(0.6);
-            segments[i].downs[e] = mean / cos;
+                .copied()
+                .find(|&j| j != i && segments[j].down.dot(own) > -0.1);
+            let (face, back) = match joined {
+                Some(j) => {
+                    let (n, o) = (segments[j].down, segments[j].edge());
+                    (
+                        corner(own, edge, n, o),
+                        corner(own, edge - BACK, n, o - BACK),
+                    )
+                }
+                None => (own * edge, own * (edge - BACK)),
+            };
+            segments[i].faces[e] = face;
+            segments[i].backs[e] = back;
         }
     }
 }
@@ -761,7 +859,10 @@ fn contours(heights: &Heights, base: &Heights, cells: &Cells, side: usize) -> Ve
                     top: [ta.0, tb.0],
                     bottom: [ta.1, tb.1],
                     down,
-                    downs: [down; 2],
+                    faces: [down * 0.5; 2],
+                    backs: [down * (0.5 - BACK); 2],
+                    cell: (x, z),
+                    step,
                 });
             }
         }
@@ -769,17 +870,13 @@ fn contours(heights: &Heights, base: &Heights, cells: &Cells, side: usize) -> Ve
     out
 }
 
-/// How far behind a wall's line its top reaches back (over the steep cell and the cell
-/// behind it, whose ground still leans towards the drop), and how far out its face stands:
-/// past the steep cell's foot and the half cell's diagonal a diagonal's staircase of cells
-/// reaches, so the terrain's own slope stays hidden. The same for every wall, so walls
-/// meeting at any angle mitre exactly.
-const BACK: f32 = -1.8;
-const OUT: f32 = 0.8;
+/// Where a wall's top reads its ground: this far behind the cells' edge, in the cell at
+/// the wall's top (which the steep cell is).
+const CAP_SAMPLE: f32 = 0.5;
 
-/// Where a wall's top reads its ground: at least this far behind its line, in the cell
-/// it stands under (the steep cell's own paint never shows on it).
-const CAP_SAMPLE: f32 = 1.0;
+/// How far a wall's top floats over the plateau's ground: just clear of it, with no step
+/// a contact shadow would outline.
+const LIFT: f32 = 0.01;
 
 /// One stretch of wall (D125, as StarCraft's cliffs): its face straight down from the
 /// plateau's height past its foot, lit a little darker towards the foot, and its top: a
@@ -795,21 +892,19 @@ fn wall(mesh: &mut MeshBuilder, caps: &mut WallCaps, s: &Segment) {
     for r in 0..rows {
         for c in 0..cols {
             let u = c as f32 / (cols - 1) as f32;
-            let at = s.a + (s.b - s.a) * u;
+            let face = s.face_at(u);
             let bottom = s.bottom[0] + (s.bottom[1] - s.bottom[0]) * u;
             let top = s.top[0] + (s.top[1] - s.top[0]) * u;
-            let down = s.down_at(u);
-            let (back, out) = (BACK, OUT);
             let f = r as f32 / (rows - 1) as f32;
-            let y = top + 0.03 + (bottom - 0.3 - top - 0.03) * f;
-            points.push(Vec3::new(at.x + down.x * out, y, at.y + down.y * out));
-            bands.push([(top + 0.03 - y) / (top - bottom).max(0.5), drop]);
+            let y = top + LIFT + (bottom - 0.3 - top - LIFT) * f;
+            points.push(Vec3::new(face.x, y, face.y));
+            bands.push([(top + LIFT - y) / (top - bottom).max(0.5), drop]);
             if r == 0 {
-                for d in [back, out] {
-                    let p = at + down * d;
-                    let sample = at + down * d.min(-CAP_SAMPLE);
+                let inward = s.down.normalize_or_zero() * CAP_SAMPLE;
+                let back = s.back_at(u);
+                for (p, sample) in [(back, back), (face, face - inward)] {
                     caps.vertices.push(CapVertex {
-                        position: [p.x, top + 0.03, p.y],
+                        position: [p.x, top + LIFT, p.y],
                         sample: sample.to_array(),
                     });
                 }
@@ -838,11 +933,11 @@ fn cliffs(
     cells: &Cells,
     painted: Option<&Grid>,
     recipe: &BlockLook,
-) -> (Vec<CliffMesh>, WallCaps) {
+) -> (Vec<CliffMesh>, WallCaps, Vec<SteepCell>) {
     let _span = tracing::info_span!("blocks_cliffs").entered();
     let mut caps = WallCaps::default();
     let Some(own) = recipe.cliff.as_ref() else {
-        return (Vec::new(), caps);
+        return (Vec::new(), caps, Vec::new());
     };
     let looks: Vec<&CliffLook> = std::iter::once(own).chain(&recipe.walls).collect();
     let mut meshes: Vec<MeshBuilder> = looks
@@ -855,7 +950,7 @@ fn cliffs(
     let painted = painted.filter(|g| g.0.len() == cells.span * cells.span);
     // The wall a segment takes: the one painted on the cell at its top.
     let look_of = |s: &Segment| {
-        let mid = (s.a + s.b) * 0.5 - s.down.normalize_or_zero() * (CAP_SAMPLE + 0.4);
+        let mid = s.face_at(0.5) - s.down.normalize_or_zero() * CAP_SAMPLE;
         let value = painted
             .zip(cells.at(mid.x, mid.y))
             .map_or(0, |(g, i)| g.0[i] as usize);
@@ -907,7 +1002,8 @@ fn cliffs(
             frost: look.frost,
         })
         .collect();
-    (meshes, caps)
+    let steep = segments.iter().map(|s| (s.cell, s.step)).collect();
+    (meshes, caps, steep)
 }
 
 #[cfg(test)]
@@ -973,7 +1069,7 @@ mod tests {
             water.vertex(18 * 4 + 2, 18 * 4 + 2) < rim - a.depth,
             "no water in a void"
         );
-        let (meshes, _) = cliffs(&heights, &heights, &cells, None, &recipe);
+        let (meshes, _, _) = cliffs(&heights, &heights, &cells, None, &recipe);
         let lowest = meshes[0]
             .vertices
             .iter()

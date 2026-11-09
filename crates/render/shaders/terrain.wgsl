@@ -660,12 +660,12 @@ fn vs_cap(@location(0) position: vec3f, @location(1) at: vec2f) -> CapOut {
 }
 
 // A wall's top is the ground behind it: its layers and paint read there, its textures
-// mapped where it lies, lit with the ground's normal there, so the plateau runs to the
-// wall's edge without a seam.
+// mapped where it lies, lit flat as the plateau is (the ground under it sinks towards the
+// drop, D125), so the plateau runs to the wall's edge without a seam.
 @fragment
 fn fs_cap(in: CapOut) -> SceneOut {
     let world = in.world;
-    let ground_normal = terrain_normal(in.at);
+    let ground_normal = vec3f(0.0, 1.0, 0.0);
     let dx = dpdx(world);
     let dy = dpdy(world);
     let g = ground_at(world, in.at, ground_normal, dx.xz, dy.xz, dx.y, dy.y);
