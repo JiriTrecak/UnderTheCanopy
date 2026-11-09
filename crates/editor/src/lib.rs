@@ -417,6 +417,16 @@ impl Editor {
         self.shell.select_placement(id);
     }
 
+    /// What the open map's Select holds: its placements' ids (captures).
+    pub fn map_selection(&mut self) -> Vec<String> {
+        self.shell.map_selection()
+    }
+
+    /// Where world point `point` shows in the open map's view, in points (captures).
+    pub fn map_screen_point(&mut self, point: [f32; 3]) -> Option<egui::Pos2> {
+        self.shell.map_screen_point(point)
+    }
+
     /// Shows Place's category and group by name (captures).
     pub fn set_place_group(&mut self, category: &str, group: &str) {
         self.shell.set_place_group(category, group);

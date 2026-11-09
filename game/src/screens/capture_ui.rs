@@ -425,6 +425,7 @@ pub(super) fn editor_ui(rig: &mut Rig, paths: &Paths) -> Result<()> {
     shell_flows(&mut ui, &scratch);
     map_flows(&mut ui);
     reference_flows(&mut ui, &scratch);
+    select_flows(&mut ui);
     light_flows(&mut ui);
     workbench_flows(&mut ui);
     atmosphere_flows(&mut ui);
@@ -1176,6 +1177,92 @@ fn reference_flows(ui: &mut Ui, scratch: &Path) {
     ui.click("Hide");
     ui.frames(2);
     ui.check(!ui.shows("Picture file"), "Hide closes the panel");
+    ui.click("Blocks");
+    ui.frames(6);
+}
+
+/// Select on Frozen Dream's generated world: a rock mass raised far over the ground,
+/// picked by a click on it (the ground the click's ray reaches lies far behind it), then
+/// nudged by the arrows (a block) and Shift and an arrow (a cell) with the camera kept
+/// still, the presses one undo step.
+fn select_flows(ui: &mut Ui) {
+    use egui::{Key, Modifiers, PointerButton};
+    use serde_json::json;
+    const SCENERY: &str = "maps/skirmish/frozen-dream.utcm/scenery.json";
+    ui.flow("select: a raised mass");
+    let placed = ui.editor.run_tool(
+        "edit",
+        json!({"label": "A raised mass", "commands": [{
+            "op": "insert", "document": SCENERY, "pointer": "/objects", "index": 0,
+            "value": {"id": "ui-mass", "asset": "scenery.charred-mass-shelf", "x": 130.0,
+                      "z": 126.0, "elevation": 30.0, "heightMode": "absolute"}
+        }]}),
+    );
+    ui.check(placed.is_ok(), "a mass is placed through the tools");
+    ui.click("Generated");
+    ui.settle();
+    ui.editor.set_map_camera([130.0, 120.0], 70.0, 0.0, 0.6);
+    ui.frames(20);
+    let mass = |ui: &mut Ui| -> Option<(f64, f64)> {
+        let doc = ui
+            .editor
+            .run_tool("read_document", json!({"document": SCENERY}))
+            .ok()?;
+        let o = doc["value"]["objects"]
+            .as_array()?
+            .iter()
+            .find(|o| o["id"] == "ui-mass")?
+            .clone();
+        Some((o["x"].as_f64()?, o["z"].as_f64()?))
+    };
+    // Just over its foot, 30 m up: the ray through there meets the ground far behind.
+    match ui.editor.map_screen_point([130.0, 31.0, 126.0]) {
+        Some(at) => {
+            ui.escape();
+            ui.click_at(at, PointerButton::Primary);
+            ui.frames(4);
+            let picked = ui.editor.map_selection() == ["ui-mass"];
+            ui.check(picked, "a click on a raised mass picks it");
+            let _ = ui.shoot("editor-ui-select-raised");
+        }
+        None => {
+            ui.check(false, "the mass is in view");
+        }
+    }
+
+    ui.flow("select: nudge");
+    let still = [100.0, 0.0, 100.0];
+    let before = ui.editor.map_screen_point(still);
+    ui.key(Key::ArrowRight, Modifiers::NONE);
+    ui.settle();
+    let at = mass(ui);
+    ui.check(
+        at == Some((134.0, 126.0)),
+        "an arrow nudges the selection a block across the view",
+    );
+    ui.key(Key::ArrowUp, Modifiers::SHIFT);
+    ui.settle();
+    let at = mass(ui);
+    ui.check(
+        at == Some((134.0, 125.0)),
+        "Shift and an arrow nudge it a cell away from the viewer",
+    );
+    ui.frames(4);
+    let after = ui.editor.map_screen_point(still);
+    ui.check(
+        after == before,
+        "the arrows leave the camera while something is selected",
+    );
+    ui.key(Key::Z, Modifiers::COMMAND);
+    ui.settle();
+    let at = mass(ui);
+    ui.check(
+        at == Some((130.0, 126.0)),
+        "one undo takes the nudges in a row back",
+    );
+    undo_all(ui, 3);
+    ui.check(unsaved(ui) == 0, "undo takes the mass away");
+    ui.escape();
     ui.click("Blocks");
     ui.frames(6);
 }
