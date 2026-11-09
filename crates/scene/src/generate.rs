@@ -2076,9 +2076,29 @@ fn face_strip(mesh: &mut MeshBuilder, heights: &Heights, s: &Segment, look: &Cli
             // Domed stones of their own depth, deep grooves between them; the lip and
             // the foot stand out less.
             if look.clean {
-                // A clean bank: the profile itself, lit a little darker towards its foot.
-                points.push(p);
-                open.push(1.0 - 0.25 * (r as f32 / (rows - 1) as f32));
+                // A clean, sheer wall (D125, as StarCraft's cliffs): a flat cap from the
+                // plateau over the drop's steep cell, then straight down past the foot, so
+                // the terrain's own slope stays hidden behind it. Lit a little darker
+                // towards its foot.
+                let f = r as f32 / (rows - 1) as f32;
+                // Along a diagonal the cells' staircase reaches half a cell's diagonal
+                // further: the cap and the wall reach past it.
+                let diagonal = smoothstep(
+                    0.25,
+                    0.7,
+                    2.0 * (down.x * down.y).abs() / down.length_squared().max(1e-6),
+                );
+                let (y, out) = if r == 0 {
+                    (top + 0.03, -0.6 - 0.3 * diagonal)
+                } else {
+                    let f = (r - 1) as f32 / (rows - 2) as f32;
+                    (
+                        top + 0.03 + (bottom - 0.3 - top - 0.03) * f,
+                        0.5 + 0.3 * diagonal,
+                    )
+                };
+                points.push(Vec3::new(at.x + down.x * out, y, at.y + down.y * out));
+                open.push(1.0 - 0.25 * f);
                 continue;
             }
             let (edge, id, centre) = stones_with_centre(p, look.stone, grain, seed);
