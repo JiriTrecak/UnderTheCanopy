@@ -522,9 +522,15 @@ pub struct Ambience {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct BlockLook {
-    /// The walls' texture: every wall's, but where a map paints one of `walls`.
+    /// The walls' texture: every wall's, but where a map paints one of `walls`. Where the
+    /// wall has a kit, only drops no piece fits (ramp sides, odd drops) keep the texture.
     pub cliff: Option<CliffLook>,
-    /// The other walls a map can paint cell by cell (`terrain/walls.grid`: n is `walls[n - 1]`).
+    /// The biome's own cliff kit: modelled rock pieces standing along every wall the map
+    /// leaves to the biome (`terrain/walls.grid` 0), `cliff` where nothing fits.
+    #[serde(default)]
+    pub kit: Option<KitLook>,
+    /// The other walls a map can paint cell by cell (`terrain/walls.grid`: n is `walls[n - 1]`),
+    /// each a texture and optionally a kit of its own.
     #[serde(default)]
     pub walls: Vec<CliffLook>,
     /// What a void block falls into (the [`AbyssLook`] default when absent).
@@ -574,6 +580,110 @@ pub struct CliffLook {
     /// How much of the biome's frost the walls take (1: all).
     #[serde(default = "one")]
     pub frost: f32,
+    /// A cliff kit standing along these walls where its pieces fit (for `blocks.walls`
+    /// entries; the biome's own wall takes `blocks.kit`).
+    #[serde(default)]
+    pub kit: Option<KitLook>,
+}
+
+/// A cliff kit (the Charred brief's piece contract): rock pieces the generator stands
+/// along every wall run that takes it, bent along the run and stretched to fit, in one
+/// rock material whose strata follow world height.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct KitLook {
+    /// Shown in the editor's Walls tool.
+    #[serde(default)]
+    pub name: String,
+    pub pieces: Vec<KitPieceLook>,
+    pub rock: RockLook,
+}
+
+/// What a kit piece is for: a straight stretch, a convex 90° corner (`outer`), a concave
+/// one (`inner`), or a 45° turn (`diagonal`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum KitRole {
+    Straight,
+    Outer,
+    Inner,
+    Diagonal,
+}
+
+/// One piece of a kit, with its variants. Model space: origin on the cells' edge at the
+/// wall's top, +X along the wall, +Z out over the drop, −Z the plateau. A straight piece
+/// spans x 0…`length`; a corner's two arms reach `length` along each edge from the
+/// origin (outer: from +X turning to −Z; inner: from +X turning to +Z); a diagonal's arms
+/// meet at the origin turning 45° (towards −Z when convex, +Z when concave: `concave`).
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct KitPieceLook {
+    pub role: KitRole,
+    /// Levels it drops (3 m each): 1 or 2. Taller drops stack pieces.
+    #[serde(default = "one_level")]
+    pub levels: u8,
+    /// Nominal length in metres (a corner's: each arm's).
+    pub length: f32,
+    /// Model asset ids, one per variant (chosen by a hash of where the piece stands, never
+    /// the same twice in a row).
+    pub models: Vec<String>,
+    /// Whether a straight piece may stand mirrored along the wall (its ends alike).
+    #[serde(default = "yes")]
+    pub mirrors: bool,
+    /// A diagonal piece's turn: false (convex) or true (concave).
+    #[serde(default)]
+    pub concave: bool,
+}
+
+fn yes() -> bool {
+    true
+}
+
+fn one_level() -> u8 {
+    1
+}
+
+/// A kit's rock: strata textures mapped by world height (bands follow world Y, so pieces
+/// read as one formation) and across the wall's horizontal, triplanar; up-facing surfaces
+/// near the wall's top take the ground's paint.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RockLook {
+    /// Pack texture entries: albedo (sRGB, roughness in alpha) and normal.
+    pub albedo: String,
+    #[serde(default)]
+    pub normal: Option<String>,
+    /// Metres of height one texture tile covers (its strata repeat this often).
+    pub band: f32,
+    /// Metres one texture tile covers along the wall.
+    pub tile: f32,
+    pub roughness: f32,
+    /// How far below the wall's top up-facing rock takes the ground's paint, metres.
+    #[serde(default = "default_paint_depth")]
+    pub paint_depth: f32,
+    /// How much of the biome's frost the rock takes (1: all).
+    #[serde(default)]
+    pub frost: f32,
+    /// Metres the lips sink at the most, wandering along every run, so no top line is
+    /// level.
+    #[serde(default = "default_lip_sink")]
+    pub lip_sink: f32,
+    /// Metres the lips bite back from the edge at the most (never out over the drop), so
+    /// no top line runs straight.
+    #[serde(default = "default_lip_bite")]
+    pub lip_bite: f32,
+}
+
+fn default_lip_bite() -> f32 {
+    0.55
+}
+
+fn default_lip_sink() -> f32 {
+    0.45
+}
+
+fn default_paint_depth() -> f32 {
+    0.8
 }
 
 /// A kind of grass: blades rooted in the ground's colour, turning to their own towards the

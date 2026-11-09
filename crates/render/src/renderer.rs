@@ -1613,7 +1613,8 @@ impl Renderer {
         } else {
             &self.cutaway_subjects
         };
-        let (cutaway, dressing) = (&mut self.cutaway, &mut self.dressing);
+        let (cutaway, dressing, terrain) =
+            (&mut self.cutaway, &mut self.dressing, &mut self.terrain);
         let shadows = self.shadows;
         let cutaway_changed = crate::encode::alongside(
             || cutaway.update(camera, subjects),
@@ -1621,11 +1622,21 @@ impl Renderer {
                 if let Some(dressing) = dressing {
                     dressing.prepare(shadows.then_some((&shadow_planes, &casters)));
                 }
+                if let Some(rocks) = terrain.as_mut().and_then(|t| t.rocks.as_mut()) {
+                    rocks.prepare(
+                        &camera.frustum(),
+                        shadows.then_some((&shadow_planes, &casters)),
+                    );
+                }
             },
         );
         if let Some(dressing) = &self.dressing {
             report.triangles.dressing = dressing.triangles;
             report.triangles.shadow += dressing.shadow_triangles;
+        }
+        if let Some(rocks) = self.terrain.as_ref().and_then(|t| t.rocks.as_ref()) {
+            report.triangles.dressing += rocks.triangles;
+            report.triangles.shadow += rocks.shadow_triangles;
         }
         if let Some(rows) = cutaway_changed {
             crate::cutaway::upload(queue, &self.cutaway_texture, &self.cutaway, rows);

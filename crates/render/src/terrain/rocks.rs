@@ -1,0 +1,870 @@
+//! Cliff kits (the Charred biome's walls): modelled rock pieces the generator stands along
+//! every wall run (`canopy_scene::kit`), drawn as the terrain's own rock. Render only.
+//!
+//! - **Layout**: what the generator decided, as data: the paths the pieces bend along (the
+//!   cells' edge at the wall's top, mitred where it turns), and each piece's model, place
+//!   on its path (or its rigid corner) and stacking.
+//! - **Baking**: each piece's model, from the pack, deformed onto its place as a spline
+//!   mesh (model x along the path's arc length, z along its mitred normal, y down from the
+//!   wall's top scaled to the drop), merged into one mesh per kit.
+//! - **Drawing**: in the terrain's shader (`fs_rock`), so up-facing rock near the wall's
+//!   top takes the ground's composite (`ground_at`, as the wall tops do) and the rest is
+//!   strata mapped by world height, triplanar across; culled in runs for the camera and
+//!   the sun's map like the walls ([`crate::dressing`]).
+
+use crate::dressing::{BRIDGE_INDICES, CliffRun, box_visible, runs_by};
+use crate::environment::RockLook;
+use crate::{shadow::CasterCull, targets};
+use anyhow::{Context, Result};
+use bytemuck::{Pod, Zeroable};
+use glam::{Mat3, Vec2, Vec3, Vec4};
+use std::collections::BTreeMap;
+use std::ops::Range;
+use std::sync::Arc;
+use wgpu::util::DeviceExt;
+
+/// How far behind the cells' edge rock reads the plateau's ground (as a wall's top does).
+const GROUND_SAMPLE: f32 = 0.5;
+
+/// A line pieces bend along: the cells' edge at a wall run's top.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct RockPath {
+    /// World x, z along the edge, in the run's direction (the drop on its right… +Z side).
+    pub points: Vec<Vec2>,
+    /// Per point: out over the drop, mitred: one metre out from the edge along each
+    /// segment's normal (`outward · normal = 1` for both segments a point joins).
+    pub outward: Vec<Vec2>,
+    /// Per point: the wall's top (the plateau's height) and its drop to the foot, metres.
+    pub top: Vec<f32>,
+    pub drop: Vec<f32>,
+}
+
+/// Where along its path, or at which corner, a piece stands.
+#[derive(Debug, Clone, PartialEq)]
+pub enum RockPlace {
+    /// Bent along path `path` from arc length `from` (model x = 0) to `to` (x = the
+    /// piece's length).
+    Bent { path: usize, from: f32, to: f32 },
+    /// Unbent, its origin at `origin` (x, z) with model +X along `along` (a unit vector),
+    /// its arms turning by `turn` radians (−π/2 an outer corner, π/2 an inner one); top
+    /// and drop as a path's.
+    Rigid {
+        origin: Vec2,
+        along: Vec2,
+        turn: f32,
+        top: f32,
+        drop: f32,
+    },
+}
+
+/// One placed piece.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RockPiece {
+    /// Pack model name.
+    pub model: String,
+    /// Its nominal length (model x of a straight piece's far end).
+    pub length: f32,
+    pub place: RockPlace,
+    /// Where the piece's y = 0 stands below the wall's top in its stack (0 for the top
+    /// piece, −6 for one under a two-level piece), in nominal metres.
+    pub offset: f32,
+    /// The stack's nominal drop (3 m a level): the wall's real drop over it scales y.
+    pub nominal: f32,
+    /// How this piece differs from its model, so no run reads as repeated modules.
+    pub vary: Vary,
+}
+
+/// One piece's variation from its model (seeded by where it stands).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Vary {
+    /// Mirrored along the wall (x → length − x).
+    pub mirror: bool,
+    /// Scale of the face's bulge out over the drop (z > 0).
+    pub depth: f32,
+    /// Metres the lip and face stand back from the edge (≤ 0: never out over the drop).
+    pub shift: f32,
+    /// Exponent on the share of the way down the face: below 1 the face's features rise,
+    /// above 1 they sink; the top and the foot stay.
+    pub height: f32,
+}
+
+impl Default for Vary {
+    fn default() -> Self {
+        Self {
+            mirror: false,
+            depth: 1.0,
+            shift: 0.0,
+            height: 1.0,
+        }
+    }
+}
+
+/// One kit's pieces on a map, in its rock material.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RockKit {
+    pub rock: RockLook,
+    pub paths: Vec<RockPath>,
+    pub pieces: Vec<RockPiece>,
+}
+
+/// Every kit's pieces on a map ([`super::TerrainDesc::rocks`]).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct RockLayout {
+    pub kits: Vec<RockKit>,
+}
+
+/// A piece's geometry in model space.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PieceModel {
+    pub positions: Vec<Vec3>,
+    pub normals: Vec<Vec3>,
+    /// Baked occlusion per vertex (the model's `COLOR_0` red), 1 open.
+    pub occlusion: Vec<f32>,
+    pub indices: Vec<u32>,
+}
+
+impl PieceModel {
+    /// The full mesh of pack model `name` (every section, level 0).
+    pub fn from_pack(pack: &canopy_assets::Pack, name: &str) -> Result<Self> {
+        let model = pack.model(name).with_context(|| name.to_owned())?;
+        let meta = &model.meta;
+        let (min, extent) = (
+            Vec3::from(meta.position_min),
+            Vec3::from(meta.position_extent),
+        );
+        let vertices = model.vertices();
+        let positions = vertices
+            .iter()
+            .map(|v| {
+                let q = Vec3::new(
+                    f32::from(v.position[0]),
+                    f32::from(v.position[1]),
+                    f32::from(v.position[2]),
+                ) / 65535.0;
+                min + q * extent
+            })
+            .collect();
+        let normals = vertices.iter().map(|v| octahedral(v.normal)).collect();
+        let occlusion = match model.colors() {
+            Some(colors) => colors.iter().map(|c| f32::from(c[0]) / 255.0).collect(),
+            None => vec![1.0; vertices.len()],
+        };
+        let source = model.indices();
+        let mut indices = Vec::with_capacity(source.len());
+        for section in &meta.sections {
+            for i in section.first_index..section.first_index + section.index_count {
+                indices.push(source.get(i as usize) + section.base_vertex);
+            }
+        }
+        Ok(Self {
+            positions,
+            normals,
+            occlusion,
+            indices,
+        })
+    }
+}
+
+/// A kit's model reference as a pack entry: an asset id names its first geometry.
+fn entry(model: &str) -> String {
+    if model.contains('/') {
+        model.to_owned()
+    } else {
+        format!("{model}/geometry.glb")
+    }
+}
+
+/// Decodes an octahedral snorm16 normal.
+fn octahedral(e: [i16; 2]) -> Vec3 {
+    let (x, y) = (f32::from(e[0]) / 32767.0, f32::from(e[1]) / 32767.0);
+    let z = 1.0 - x.abs() - y.abs();
+    let t = (-z).max(0.0);
+    let sign = |v: f32| if v >= 0.0 { 1.0 } else { -1.0 };
+    Vec3::new(x - t * sign(x), y - t * sign(y), z).normalize_or(Vec3::Y)
+}
+
+/// One vertex of a kit's baked rock.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Pod, Zeroable)]
+pub struct RockVertex {
+    pub position: [f32; 3],
+    pub normal: [f32; 3],
+    /// Where its ground is read (world x, z): over the plateau behind the wall's edge.
+    pub at: [f32; 2],
+    /// Metres below the wall's top.
+    pub below: f32,
+    /// Baked occlusion, 1 open.
+    pub occlusion: f32,
+}
+
+/// A kit's baked rock: triangles over `vertices`, piece after piece along each run.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct RockMesh {
+    pub vertices: Vec<RockVertex>,
+    pub indices: Vec<u32>,
+}
+
+/// A path's frame at an arc length: the point on the edge, the mitred outward vector, and
+/// the wall's top and drop there.
+struct Frame {
+    point: Vec2,
+    outward: Vec2,
+    top: f32,
+    drop: f32,
+}
+
+/// A path ready for evaluation: its arc lengths.
+struct Walk<'a> {
+    path: &'a RockPath,
+    arc: Vec<f32>,
+}
+
+impl<'a> Walk<'a> {
+    fn new(path: &'a RockPath) -> Self {
+        let mut arc = Vec::with_capacity(path.points.len());
+        let mut s = 0.0;
+        for (i, p) in path.points.iter().enumerate() {
+            if i > 0 {
+                s += (*p - path.points[i - 1]).length();
+            }
+            arc.push(s);
+        }
+        Self { path, arc }
+    }
+
+    /// The frame at arc length `s`, extended straight past either end.
+    fn at(&self, s: f32) -> Frame {
+        let p = self.path;
+        let n = p.points.len();
+        if n < 2 {
+            return Frame {
+                point: p.points.first().copied().unwrap_or_default(),
+                outward: Vec2::Y,
+                top: p.top.first().copied().unwrap_or_default(),
+                drop: p.drop.first().copied().unwrap_or_default(),
+            };
+        }
+        // The segment holding s: the first whose end lies past it (the last for beyond).
+        let i = self.arc[1..n - 1].partition_point(|&a| a <= s);
+        let (a, b) = (i, i + 1);
+        let length = (self.arc[b] - self.arc[a]).max(1e-4);
+        let u = (s - self.arc[a]) / length;
+        let clamped = u.clamp(0.0, 1.0);
+        Frame {
+            point: p.points[a] + (p.points[b] - p.points[a]) * u,
+            outward: p.outward[a] + (p.outward[b] - p.outward[a]) * clamped,
+            top: p.top[a] + (p.top[b] - p.top[a]) * clamped,
+            drop: p.drop[a] + (p.drop[b] - p.drop[a]) * clamped,
+        }
+    }
+}
+
+/// Where a model-space point (x, z) on a corner reads its ground: pushed behind both arms'
+/// edges by [`GROUND_SAMPLE`] where its corner is convex (the plateau is the meeting of
+/// both sides), behind the nearer one where it is concave.
+fn corner_ground(p: Vec2, turn: f32) -> Vec2 {
+    let first = Vec2::Y;
+    let second = Vec2::new(-turn.sin(), turn.cos());
+    let depth = |p: Vec2, n: Vec2| p.dot(n) + GROUND_SAMPLE;
+    if turn < 0.0 {
+        let mut p = p;
+        for n in [first, second] {
+            let d = depth(p, n);
+            if d > 0.0 {
+                p -= n * d;
+            }
+        }
+        p
+    } else {
+        let (d1, d2) = (depth(p, first), depth(p, second));
+        if d1 <= 0.0 || d2 <= 0.0 {
+            p
+        } else if d1 <= d2 {
+            p - first * d1
+        } else {
+            p - second * d2
+        }
+    }
+}
+
+/// Smooth value noise in 0…1 over world metres (deterministic: integer hashes only).
+fn noise(p: Vec2) -> f32 {
+    let cell = p.floor();
+    let f = p - cell;
+    let h = |x: f32, z: f32| {
+        let mut v = (x as i32 as u32)
+            .wrapping_mul(0x8da6_b343)
+            .wrapping_add((z as i32 as u32).wrapping_mul(0xd816_3841));
+        v ^= v >> 13;
+        v = v.wrapping_mul(0x5bd1_e995);
+        v ^= v >> 15;
+        (v & 0xffff) as f32 / 65535.0
+    };
+    let u = f * f * (Vec2::splat(3.0) - 2.0 * f);
+    let (a, b) = (h(cell.x, cell.y), h(cell.x + 1.0, cell.y));
+    let (c, d) = (h(cell.x, cell.y + 1.0), h(cell.x + 1.0, cell.y + 1.0));
+    let top = a + (b - a) * u.x;
+    let bottom = c + (d - c) * u.x;
+    top + (bottom - top) * u.y
+}
+
+/// How the lip breaks at world (x, z): how far it sinks and how far it bites back from
+/// the edge, metres up to `sink` and `bite`. Noise in two octaves each, so the top line
+/// wanders down and in along a run without a rhythm, and joins across pieces.
+fn lip_break(xz: Vec2, sink: f32, bite: f32) -> (f32, f32) {
+    let down = noise(xz / 2.7) * 0.6 + noise(xz / 0.8 + Vec2::splat(17.3)) * 0.4;
+    let back =
+        noise(xz / 3.3 + Vec2::splat(41.7)) * 0.55 + noise(xz / 1.1 + Vec2::splat(5.9)) * 0.45;
+    (
+        sink * smooth(0.3, 0.8, down),
+        bite * smooth(0.28, 0.82, back),
+    )
+}
+
+fn smooth(e0: f32, e1: f32, x: f32) -> f32 {
+    let t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// How the lip breaks over a kit: [`lip_break`]'s amounts.
+#[derive(Clone, Copy)]
+struct Lip {
+    sink: f32,
+    bite: f32,
+}
+
+/// A model point's place in the world, its ground point and the wall's top there: the
+/// piece's variation in model space (fading out towards a straight piece's ends, so
+/// neighbours meet exactly), the lip's break by world noise, then its place.
+fn place(piece: &RockPiece, walks: &[Walk], lip: Lip, p: Vec3) -> (Vec3, Vec2, f32) {
+    let v = &piece.vary;
+    let nominal = piece.nominal.max(0.5);
+    let x = if v.mirror { piece.length - p.x } else { p.x };
+    let ends = match piece.place {
+        RockPlace::Bent { .. } => smooth(0.0, 0.9, x.min(piece.length - x)),
+        RockPlace::Rigid { .. } => 0.0,
+    };
+    let mut z = p.z;
+    if z > 0.0 {
+        z *= 1.0 + (v.depth - 1.0) * ends;
+    }
+    z += v.shift * ends * smooth(-1.0, -0.3, z);
+    // Height: the face's features move up or down, the top and the foot stay.
+    let height = 1.0 + (v.height - 1.0) * ends;
+    let yy = piece.offset + p.y;
+    let t = -yy / nominal;
+    let warped = if t <= 0.0 {
+        t
+    } else if t <= 1.0 {
+        t.powf(height)
+    } else {
+        1.0 + (t - 1.0) * height
+    };
+    let yy = -warped * nominal;
+    // The lip breaks: near the top it bites back from the edge (along the nearer edge's
+    // normal on a corner) and sinks, by world noise at the nearest point of the edge.
+    let near_top = 1.0 - smooth(0.0, 1.8, -yy);
+    let bitten = |depth: f32, bite: f32| bite * smooth(-1.7, 0.0, depth) * near_top;
+    let (xz, ground, top, drop, z, sink) = match &piece.place {
+        RockPlace::Bent { path, from, to } => {
+            let scale = (to - from) / piece.length.max(0.1);
+            let f = walks[*path].at(from + x * scale);
+            let (sink, bite) = lip_break(f.point, lip.sink, lip.bite);
+            let z = z - bitten(z, bite);
+            (
+                f.point + f.outward * z,
+                f.point + f.outward * z.min(-GROUND_SAMPLE),
+                f.top,
+                f.drop,
+                z,
+                sink,
+            )
+        }
+        RockPlace::Rigid {
+            origin,
+            along,
+            turn,
+            top,
+            drop,
+        } => {
+            let out = Vec2::new(-along.y, along.x);
+            let at = |l: Vec2| *origin + *along * l.x + out * l.y;
+            let local = Vec2::new(x, z);
+            // The nearer of the corner's two edges (the incoming one along −X, the
+            // outgoing one turned by `turn`): its point and normal, so the lip meets the
+            // straight pieces' at the arms' ends.
+            let second = Vec2::new(turn.cos(), turn.sin());
+            let on_first = Vec2::new(x.min(0.0), 0.0);
+            let on_second = second * local.dot(second).max(0.0);
+            let (edge, normal) =
+                if (local - on_first).length_squared() <= (local - on_second).length_squared() {
+                    (on_first, Vec2::Y)
+                } else {
+                    (on_second, Vec2::new(-second.y, second.x))
+                };
+            let (sink, bite) = lip_break(at(edge), lip.sink, lip.bite);
+            let depth = (local - edge).dot(normal);
+            let local = local - normal * bitten(depth, bite);
+            let g = corner_ground(local, *turn);
+            (at(local), at(g), *top, *drop, depth, sink)
+        }
+    };
+    // Never squashed much: where the drop gives out (a ramp's side) the foot sinks.
+    let k = (drop / nominal).max(0.75);
+    let mut y = if yy < 0.0 { top + yy * k } else { top + yy };
+    y -= sink * smooth(-0.5, 0.05, z) * near_top;
+    (Vec3::new(xz.x, y, xz.y), ground, top)
+}
+
+/// Bakes `kit`'s pieces: each model from `models` (none: the piece is left out and the
+/// caller warned) deformed onto its place, one mesh in piece order. Normals follow the
+/// deformation (its Jacobian by central differences).
+pub fn bake(kit: &RockKit, models: &mut impl FnMut(&str) -> Option<Arc<PieceModel>>) -> RockMesh {
+    let _span = tracing::info_span!("rocks_bake", pieces = kit.pieces.len()).entered();
+    let walks: Vec<Walk> = kit.paths.iter().map(Walk::new).collect();
+    let lip = Lip {
+        sink: kit.rock.lip_sink,
+        bite: kit.rock.lip_bite,
+    };
+    let mut out = RockMesh::default();
+    const E: f32 = 0.02;
+    for piece in &kit.pieces {
+        let Some(model) = models(&piece.model) else {
+            continue;
+        };
+        let base = out.vertices.len() as u32;
+        for ((&p, &n), &occlusion) in model
+            .positions
+            .iter()
+            .zip(&model.normals)
+            .zip(&model.occlusion)
+        {
+            let (world, ground, top) = place(piece, &walks, lip, p);
+            let d = |axis: Vec3| {
+                (place(piece, &walks, lip, p + axis * E).0
+                    - place(piece, &walks, lip, p - axis * E).0)
+                    / (2.0 * E)
+            };
+            let jacobian = Mat3::from_cols(d(Vec3::X), d(Vec3::Y), d(Vec3::Z));
+            let normal = if jacobian.determinant().abs() > 1e-6 {
+                (jacobian.inverse().transpose() * n).normalize_or(n)
+            } else {
+                n
+            };
+            out.vertices.push(RockVertex {
+                position: world.to_array(),
+                normal: normal.to_array(),
+                at: ground.to_array(),
+                below: top - world.y,
+                occlusion,
+            });
+        }
+        if piece.vary.mirror {
+            for t in model.indices.chunks_exact(3) {
+                out.indices.extend([base + t[0], base + t[2], base + t[1]]);
+            }
+        } else {
+            out.indices.extend(model.indices.iter().map(|&i| base + i));
+        }
+    }
+    weld(&mut out);
+    out
+}
+
+/// Neighbouring pieces meet at the same points: their normals there become one, so no
+/// shading line marks the seam.
+fn weld(mesh: &mut RockMesh) {
+    let key = |p: [f32; 3]| p.map(|c| (c * 200.0).round() as i64);
+    let mut sums: BTreeMap<[i64; 3], (Vec3, u32)> = BTreeMap::new();
+    for v in &mesh.vertices {
+        let e = sums.entry(key(v.position)).or_insert((Vec3::ZERO, 0));
+        e.0 += Vec3::from(v.normal);
+        e.1 += 1;
+    }
+    for v in &mut mesh.vertices {
+        if let Some(&(sum, count)) = sums.get(&key(v.position))
+            && count > 1
+        {
+            v.normal = sum.normalize_or(Vec3::from(v.normal)).to_array();
+        }
+    }
+}
+
+#[repr(C)]
+#[derive(Debug, Clone, Copy, Pod, Zeroable)]
+struct RockUniform {
+    /// 1 / tile, 1 / band, roughness, paint depth.
+    params: [f32; 4],
+    /// The strata's albedo and normal layers in the terrain's tile arrays (none: no
+    /// normal), the frost share's bits, 0.
+    tiles: [u32; 4],
+}
+
+struct GpuRockKit {
+    vertices: wgpu::Buffer,
+    indices: wgpu::Buffer,
+    group: wgpu::BindGroup,
+    runs: Vec<CliffRun>,
+    /// The index ranges the frame draws for the camera and into the sun's map.
+    main: Vec<Range<u32>>,
+    shadow: Vec<Range<u32>>,
+}
+
+/// The kits' rock on the GPU.
+pub struct RocksGpu {
+    kits: Vec<GpuRockKit>,
+    forward: wgpu::RenderPipeline,
+    shadow: wgpu::RenderPipeline,
+    pub bytes: u64,
+    /// Triangles the latest frame draws for the camera and into the sun's map.
+    pub triangles: u64,
+    pub shadow_triangles: u64,
+}
+
+/// Merges the runs `keep` admits into draw ranges, bridging short gaps.
+fn ranges(runs: &[CliffRun], out: &mut Vec<Range<u32>>, keep: impl Fn(&CliffRun) -> bool) {
+    out.clear();
+    for run in runs.iter().filter(|r| keep(r)) {
+        match out.last_mut() {
+            Some(last) if run.indices.start - last.end <= BRIDGE_INDICES => {
+                last.end = run.indices.end
+            }
+            _ => out.push(run.indices.clone()),
+        }
+    }
+}
+
+impl RocksGpu {
+    /// Bakes and uploads `layout`; `tiles` are each kit's albedo and normal layers in the
+    /// terrain's tile arrays, `terrain_layout` and `shader` the terrain's.
+    pub fn new(
+        device: &wgpu::Device,
+        pack: &canopy_assets::Pack,
+        layout: &RockLayout,
+        tiles: &[[u32; 2]],
+        frame_layout: &wgpu::BindGroupLayout,
+        terrain_layout: &wgpu::BindGroupLayout,
+        shader: &wgpu::ShaderModule,
+    ) -> Result<Option<Self>> {
+        if layout.kits.iter().all(|k| k.pieces.is_empty()) {
+            return Ok(None);
+        }
+        let _span = tracing::info_span!("rocks_upload").entered();
+        let mut cache: BTreeMap<String, Option<Arc<PieceModel>>> = BTreeMap::new();
+        let mut models = |name: &str| -> Option<Arc<PieceModel>> {
+            cache
+                .entry(name.to_owned())
+                .or_insert_with(|| match PieceModel::from_pack(pack, &entry(name)) {
+                    Ok(m) => Some(Arc::new(m)),
+                    Err(e) => {
+                        tracing::warn!(model = name, error = %e, "cliff kit piece not shown");
+                        None
+                    }
+                })
+                .clone()
+        };
+        let rock_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("rock"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 2,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            }],
+        });
+        let mut bytes = 0;
+        let mut kits = Vec::new();
+        for (kit, tile) in layout.kits.iter().zip(tiles) {
+            let mesh = bake(kit, &mut models);
+            if mesh.indices.is_empty() {
+                continue;
+            }
+            let rock = &kit.rock;
+            let uniform = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("rock"),
+                contents: bytemuck::bytes_of(&RockUniform {
+                    params: [
+                        1.0 / rock.tile.max(0.1),
+                        1.0 / rock.band.max(0.1),
+                        rock.roughness,
+                        rock.paint_depth,
+                    ],
+                    tiles: [tile[0], tile[1], rock.frost.to_bits(), 0],
+                }),
+                usage: wgpu::BufferUsages::UNIFORM,
+            });
+            let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("rock"),
+                layout: &rock_layout,
+                entries: &[wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: uniform.as_entire_binding(),
+                }],
+            });
+            let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("rock"),
+                contents: bytemuck::cast_slice(&mesh.vertices),
+                usage: wgpu::BufferUsages::VERTEX,
+            });
+            let indices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("rock indices"),
+                contents: bytemuck::cast_slice(&mesh.indices),
+                usage: wgpu::BufferUsages::INDEX,
+            });
+            bytes += vertices.size() + indices.size();
+            let runs = runs_by(
+                |i| Vec3::from(mesh.vertices[i as usize].position),
+                &mesh.indices,
+            );
+            kits.push(GpuRockKit {
+                vertices,
+                indices,
+                group,
+                runs,
+                main: Vec::new(),
+                shadow: Vec::new(),
+            });
+        }
+        if kits.is_empty() {
+            return Ok(None);
+        }
+        let attributes = wgpu::vertex_attr_array![
+            0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 3 => Float32, 4 => Float32
+        ];
+        let buffers = [Some(wgpu::VertexBufferLayout {
+            array_stride: std::mem::size_of::<RockVertex>() as u64,
+            step_mode: wgpu::VertexStepMode::Vertex,
+            attributes: &attributes,
+        })];
+        let forward_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("rock"),
+            bind_group_layouts: &[Some(frame_layout), Some(terrain_layout), Some(&rock_layout)],
+            immediate_size: 0,
+        });
+        let forward = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("rock"),
+            layout: Some(&forward_layout),
+            vertex: wgpu::VertexState {
+                module: shader,
+                entry_point: Some("vs_rock"),
+                compilation_options: Default::default(),
+                buffers: &buffers,
+            },
+            primitive: wgpu::PrimitiveState {
+                cull_mode: Some(wgpu::Face::Back),
+                ..Default::default()
+            },
+            depth_stencil: Some(targets::scene_depth(true)),
+            multisample: targets::scene_multisample(false),
+            fragment: Some(wgpu::FragmentState {
+                module: shader,
+                entry_point: Some("fs_rock"),
+                compilation_options: Default::default(),
+                targets: &targets::forward_targets(None, true),
+            }),
+            multiview_mask: None,
+            cache: None,
+        });
+        let shadow_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("rock shadow"),
+            bind_group_layouts: &[Some(frame_layout)],
+            immediate_size: 0,
+        });
+        let shadow = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("rock shadow"),
+            layout: Some(&shadow_layout),
+            vertex: wgpu::VertexState {
+                module: shader,
+                entry_point: Some("vs_rock_shadow"),
+                compilation_options: Default::default(),
+                buffers: &buffers,
+            },
+            primitive: wgpu::PrimitiveState::default(),
+            depth_stencil: Some(targets::shadow_depth()),
+            multisample: wgpu::MultisampleState::default(),
+            fragment: None,
+            multiview_mask: None,
+            cache: None,
+        });
+        Ok(Some(Self {
+            kits,
+            forward,
+            shadow,
+            bytes,
+            triangles: 0,
+            shadow_triangles: 0,
+        }))
+    }
+
+    /// Chooses the runs the frame draws: those in the camera's view (`view`, its frustum
+    /// planes), and with `sun` those whose shadow can fall into it.
+    pub fn prepare(&mut self, view: &[Vec4; 6], sun: Option<(&[Vec4; 6], &CasterCull)>) {
+        let _span = tracing::trace_span!("rocks_prepare").entered();
+        let count = |r: &[Range<u32>]| r.iter().map(|r| u64::from(r.len() as u32 / 3)).sum::<u64>();
+        self.triangles = 0;
+        self.shadow_triangles = 0;
+        for kit in &mut self.kits {
+            ranges(&kit.runs, &mut kit.main, |r| box_visible(view, r.lo, r.hi));
+            match sun {
+                Some((planes, casters)) => ranges(&kit.runs, &mut kit.shadow, |r| {
+                    let centre = (r.lo + r.hi) * 0.5;
+                    box_visible(planes, r.lo, r.hi)
+                        && casters.casts_into_view(centre.extend((r.hi - centre).length()))
+                }),
+                None => kit.shadow.clear(),
+            }
+            self.triangles += count(&kit.main);
+            self.shadow_triangles += count(&kit.shadow);
+        }
+    }
+
+    /// The rock in the camera's view; `terrain` is the terrain's bind group. The draw count.
+    pub fn draw_forward<'a>(
+        &'a self,
+        pass: &mut wgpu::RenderPass<'a>,
+        terrain: &'a wgpu::BindGroup,
+    ) -> u32 {
+        let mut draws = 0;
+        for kit in self.kits.iter().filter(|k| !k.main.is_empty()) {
+            if draws == 0 {
+                pass.set_pipeline(&self.forward);
+                pass.set_bind_group(1, terrain, &[]);
+            }
+            pass.set_bind_group(2, &kit.group, &[]);
+            pass.set_vertex_buffer(0, kit.vertices.slice(..));
+            pass.set_index_buffer(kit.indices.slice(..), wgpu::IndexFormat::Uint32);
+            for range in &kit.main {
+                pass.draw_indexed(range.clone(), 0, 0..1);
+                draws += 1;
+            }
+        }
+        draws
+    }
+
+    /// The rock whose shadow can reach the view, into the sun's map.
+    pub fn draw_shadow<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) -> u32 {
+        let mut draws = 0;
+        for kit in self.kits.iter().filter(|k| !k.shadow.is_empty()) {
+            if draws == 0 {
+                pass.set_pipeline(&self.shadow);
+            }
+            pass.set_vertex_buffer(0, kit.vertices.slice(..));
+            pass.set_index_buffer(kit.indices.slice(..), wgpu::IndexFormat::Uint32);
+            for range in &kit.shadow {
+                pass.draw_indexed(range.clone(), 0, 0..1);
+                draws += 1;
+            }
+        }
+        draws
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A unit quad facing +Z at the wall's face, from the top down one level, over x 0…4.
+    fn slab() -> PieceModel {
+        let positions = vec![
+            Vec3::new(0.0, 0.0, 0.0),
+            Vec3::new(4.0, 0.0, 0.0),
+            Vec3::new(0.0, -3.0, 0.0),
+            Vec3::new(4.0, -3.0, 0.0),
+            Vec3::new(2.0, 0.0, -2.0),
+        ];
+        PieceModel {
+            normals: vec![Vec3::Z; positions.len()],
+            occlusion: vec![1.0; positions.len()],
+            positions,
+            indices: vec![0, 2, 1, 1, 2, 3],
+        }
+    }
+
+    fn rock() -> RockLook {
+        RockLook {
+            albedo: "a".into(),
+            normal: None,
+            band: 3.0,
+            tile: 4.0,
+            roughness: 0.8,
+            paint_depth: 0.8,
+            frost: 0.0,
+            lip_sink: 0.0,
+            lip_bite: 0.0,
+        }
+    }
+
+    /// A straight path bends a piece onto it: x along the path, scaled to fit, z out over
+    /// the drop, y down by the real drop.
+    #[test]
+    fn pieces_bend_along_their_path_and_scale_to_the_drop() {
+        let path = RockPath {
+            points: vec![Vec2::new(10.0, 5.0), Vec2::new(10.0, 15.0)],
+            // Running +Z, the drop lies on −X.
+            outward: vec![Vec2::new(-1.0, 0.0); 2],
+            top: vec![6.0; 2],
+            drop: vec![3.3; 2],
+        };
+        let kit = RockKit {
+            rock: rock(),
+            paths: vec![path],
+            pieces: vec![RockPiece {
+                model: "slab".into(),
+                length: 4.0,
+                place: RockPlace::Bent {
+                    path: 0,
+                    from: 1.0,
+                    to: 5.6,
+                },
+                offset: 0.0,
+                nominal: 3.0,
+                vary: Vary::default(),
+            }],
+        };
+        let model = Arc::new(slab());
+        let mesh = bake(&kit, &mut |_| Some(model.clone()));
+        let p = |i: usize| Vec3::from(mesh.vertices[i].position);
+        assert!((p(0) - Vec3::new(10.0, 6.0, 6.0)).length() < 1e-4);
+        assert!(
+            (p(1) - Vec3::new(10.0, 6.0, 10.6)).length() < 1e-4,
+            "{}",
+            p(1)
+        );
+        assert!((p(3).y - (6.0 - 3.3)).abs() < 1e-4, "y scales by the drop");
+        assert!(
+            (p(4) - Vec3::new(12.0, 6.0, 8.3)).length() < 1e-4,
+            "−z is the plateau"
+        );
+        let n = Vec3::from(mesh.vertices[0].normal);
+        assert!(
+            (n - Vec3::NEG_X).length() < 1e-4,
+            "the face faces the drop: {n}"
+        );
+        let at = Vec2::from(mesh.vertices[0].at);
+        assert!(
+            (at - Vec2::new(10.5, 6.0)).length() < 1e-4,
+            "ground read behind the edge"
+        );
+        assert_eq!(mesh.indices.len(), 6);
+    }
+
+    /// A corner's ground is read inside the plateau: both sides of an outer corner, the
+    /// nearer side of an inner one.
+    #[test]
+    fn corners_read_their_ground_on_the_plateau() {
+        use std::f32::consts::FRAC_PI_2;
+        let outer = corner_ground(Vec2::new(-0.1, 0.2), -FRAC_PI_2);
+        assert!(outer.x <= -GROUND_SAMPLE + 1e-5 && outer.y <= -GROUND_SAMPLE + 1e-5);
+        let inner = corner_ground(Vec2::new(-1.5, 0.2), FRAC_PI_2);
+        assert!(
+            (inner - Vec2::new(-1.5, -GROUND_SAMPLE)).length() < 1e-5,
+            "{inner}"
+        );
+        let behind = corner_ground(Vec2::new(-1.5, -1.0), FRAC_PI_2);
+        assert_eq!(behind, Vec2::new(-1.5, -1.0));
+    }
+}

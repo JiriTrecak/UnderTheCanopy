@@ -505,6 +505,7 @@ pub(crate) mod tests_support {
             overlay: None,
             abyss: None,
             caps: None,
+            rocks: None,
             grass: None,
         }
     }

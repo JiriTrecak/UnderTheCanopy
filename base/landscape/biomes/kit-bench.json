@@ -1,0 +1,131 @@
+{
+  "base": "forest-floor",
+  "name": "Kit bench",
+  "description": "Test biome: the forest floor with the placeholder cliff kit along its walls.",
+  "blocks": {
+    "kit": {
+      "name": "Placeholder rock",
+      "pieces": [
+        {
+          "role": "straight",
+          "levels": 1,
+          "length": 4,
+          "models": [
+            "asset.models.environment.kit-placeholder-straight-1a"
+          ]
+        },
+        {
+          "role": "straight",
+          "levels": 1,
+          "length": 4,
+          "models": [
+            "asset.models.environment.kit-placeholder-straight-1b"
+          ]
+        },
+        {
+          "role": "straight",
+          "levels": 1,
+          "length": 4,
+          "models": [
+            "asset.models.environment.kit-placeholder-straight-1c"
+          ]
+        },
+        {
+          "role": "straight",
+          "levels": 1,
+          "length": 3,
+          "models": [
+            "asset.models.environment.kit-placeholder-straight-1d"
+          ]
+        },
+        {
+          "role": "straight",
+          "levels": 1,
+          "length": 5,
+          "models": [
+            "asset.models.environment.kit-placeholder-straight-1e"
+          ]
+        },
+        {
+          "role": "outer",
+          "levels": 1,
+          "length": 3,
+          "models": [
+            "asset.models.environment.kit-placeholder-outer-1"
+          ]
+        },
+        {
+          "role": "inner",
+          "levels": 1,
+          "length": 2,
+          "models": [
+            "asset.models.environment.kit-placeholder-inner-1"
+          ]
+        },
+        {
+          "role": "straight",
+          "levels": 2,
+          "length": 4,
+          "models": [
+            "asset.models.environment.kit-placeholder-straight-2a"
+          ]
+        },
+        {
+          "role": "straight",
+          "levels": 2,
+          "length": 4,
+          "models": [
+            "asset.models.environment.kit-placeholder-straight-2b"
+          ]
+        },
+        {
+          "role": "straight",
+          "levels": 2,
+          "length": 4,
+          "models": [
+            "asset.models.environment.kit-placeholder-straight-2c"
+          ]
+        },
+        {
+          "role": "straight",
+          "levels": 2,
+          "length": 3,
+          "models": [
+            "asset.models.environment.kit-placeholder-straight-2d"
+          ]
+        },
+        {
+          "role": "straight",
+          "levels": 2,
+          "length": 5,
+          "models": [
+            "asset.models.environment.kit-placeholder-straight-2e"
+          ]
+        },
+        {
+          "role": "outer",
+          "levels": 2,
+          "length": 3,
+          "models": [
+            "asset.models.environment.kit-placeholder-outer-2"
+          ]
+        },
+        {
+          "role": "inner",
+          "levels": 2,
+          "length": 2,
+          "models": [
+            "asset.models.environment.kit-placeholder-inner-2"
+          ]
+        }
+      ],
+      "rock": {
+        "albedo": "asset.terrain.rock-strata-placeholder/data.bin",
+        "normal": "asset.terrain.rock-strata-placeholder-normal/data.bin",
+        "band": 6.0,
+        "tile": 6.0,
+        "roughness": 0.85
+      }
+    }
+  }
+}

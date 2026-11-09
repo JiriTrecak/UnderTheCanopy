@@ -1,0 +1,27 @@
+{
+  "id": "asset.models.environment.kit-placeholder-inner-2",
+  "name": "Placeholder cliff kit · inner corner 2 level",
+  "kind": "prop",
+  "tags": [
+    "placeholder",
+    "cliff-kit"
+  ],
+  "resources": [
+    {
+      "role": "geometry",
+      "index": 1,
+      "format": "glb"
+    }
+  ],
+  "transform": {
+    "scale": 1,
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "up": "Y",
+    "forward": "+Z"
+  },
+  "license": "Procedural placeholder for Under the Canopy (tools/terrain/kit_placeholder.py)."
+}

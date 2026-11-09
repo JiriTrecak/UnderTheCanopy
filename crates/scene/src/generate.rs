@@ -16,8 +16,11 @@ use canopy_content::map::blocks::{BLOCK, BlockKind, Blocks, LEVEL_HEIGHT};
 use canopy_content::map::{MAP_HALO, PaintLayer, UtcMap, grid::Grid};
 use canopy_render::dressing::{CliffMesh, CliffVertex, DressingDesc};
 use canopy_render::environment::{BiomeConfig, BlockLook, CliffLook};
+use canopy_render::terrain::rocks::RockLayout;
 use canopy_render::terrain::{CapVertex, WallCaps};
 use glam::{Vec2, Vec3};
+
+mod kit;
 
 /// What the generator made: the map with its ground and the walls the renderer draws.
 pub struct Generated {
@@ -25,6 +28,8 @@ pub struct Generated {
     pub dressing: DressingDesc,
     /// The walls' tops, drawn as the ground ([`canopy_render::terrain::TerrainDesc::caps`]).
     pub caps: WallCaps,
+    /// The cliff kits' pieces along the walls ([`canopy_render::terrain::TerrainDesc::rocks`]).
+    pub rocks: Option<RockLayout>,
     /// The sculpted ground's offset per vertex (D122, centimetres) the ground was raised
     /// by, when the map has a shape: what units and scenery stand on too.
     pub surface: Option<Vec<i16>>,
@@ -185,7 +190,7 @@ pub fn generate(map: &UtcMap, biome: &BiomeConfig) -> Option<Generated> {
         .chunks_exact(4)
         .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
         .collect();
-    let (cliffs, caps, steep) = cliffs(
+    let (cliffs, caps, steep, rocks) = cliffs(
         &heights,
         &levels,
         &cells,
@@ -207,6 +212,7 @@ pub fn generate(map: &UtcMap, biome: &BiomeConfig) -> Option<Generated> {
             decals: Vec::new(),
         },
         caps,
+        rocks,
         surface,
         standing,
     })
@@ -768,6 +774,9 @@ struct Segment {
     /// segment joined there so neighbouring walls meet in a corner.
     faces: [Vec2; 2],
     backs: [Vec2; 2],
+    /// From each end to where the top's front stops when kit pieces stand there: [`LIP`]
+    /// behind the face, so the pieces' lips show.
+    fronts: [Vec2; 2],
     /// The vertex cell (x, z, in the terrain's grid) the segment crosses, and the drop
     /// that made it a wall there.
     cell: (usize, usize),
@@ -791,12 +800,22 @@ impl Segment {
         let at = self.a + (self.b - self.a) * u;
         at + self.backs[0] + (self.backs[1] - self.backs[0]) * u
     }
+
+    fn front_at(&self, u: f32) -> Vec2 {
+        let at = self.a + (self.b - self.a) * u;
+        at + self.fronts[0] + (self.fronts[1] - self.fronts[0]) * u
+    }
 }
 
 /// How far behind the cells' edge a wall's top reaches: over the steep cell, the one
 /// behind it (the drop moves there, [`behind_walls`]) and the next, whose ground is still
 /// lit as leaning towards the drop, and a little more along a diagonal.
 const BACK: f32 = 3.4;
+
+/// Where kit pieces stand, how far behind the cells' edge a wall's top stops: past where
+/// their lips round over and bite back (the piece contract, `RockLook::lip_bite`), over
+/// their flat tops, so the lips' broken outline shows.
+const LIP: f32 = 1.3;
 
 /// Where the lines `p · n1 = o1` and `p · n2 = o2` meet: the corner of two walls' offset
 /// lines; along one line when they run (nearly) parallel.
@@ -829,18 +848,20 @@ fn mitre(segments: &mut [Segment]) {
                 .iter()
                 .copied()
                 .find(|&j| j != i && segments[j].down.dot(own) > -0.1);
-            let (face, back) = match joined {
+            let (face, back, front) = match joined {
                 Some(j) => {
                     let (n, o) = (segments[j].down, segments[j].edge());
                     (
                         corner(own, edge, n, o),
                         corner(own, edge - BACK, n, o - BACK),
+                        corner(own, edge - LIP, n, o - LIP),
                     )
                 }
-                None => (own * edge, own * (edge - BACK)),
+                None => (own * edge, own * (edge - BACK), own * (edge - LIP)),
             };
             segments[i].faces[e] = face;
             segments[i].backs[e] = back;
+            segments[i].fronts[e] = front;
         }
     }
 }
@@ -950,6 +971,7 @@ fn contours(heights: &Heights, base: &Heights, cells: &Cells, side: usize) -> Ve
                     down,
                     faces: [down * 0.5; 2],
                     backs: [down * (0.5 - BACK); 2],
+                    fronts: [down * (0.5 - LIP); 2],
                     cell: (x, z),
                     step,
                 });
@@ -969,8 +991,9 @@ const LIFT: f32 = 0.01;
 
 /// One stretch of wall (D125, as StarCraft's cliffs): its face straight down from the
 /// plateau's height past its foot, lit a little darker towards the foot, and its top: a
-/// flat strip of the plateau's ground reaching back over the drop's steep cell.
-fn wall(mesh: &mut MeshBuilder, caps: &mut WallCaps, s: &Segment) {
+/// flat strip of the plateau's ground reaching back over the drop's steep cell. Where
+/// kit pieces stand (`mesh` none) only the top, stopping short of their lips.
+fn wall(mesh: Option<&mut MeshBuilder>, caps: &mut WallCaps, s: &Segment) {
     let length = (s.b - s.a).length();
     let cols = ((length / 0.33).ceil() as usize).max(1) + 1;
     let drop = (s.top[0] - s.bottom[0]).max(0.5);
@@ -991,7 +1014,8 @@ fn wall(mesh: &mut MeshBuilder, caps: &mut WallCaps, s: &Segment) {
             if r == 0 {
                 let inward = s.down.normalize_or_zero() * CAP_SAMPLE;
                 let back = s.back_at(u);
-                for (p, sample) in [(back, back), (face, face - inward)] {
+                let front = if mesh.is_some() { face } else { s.front_at(u) };
+                for (p, sample) in [(back, back), (front, face - inward)] {
                     caps.vertices.push(CapVertex {
                         position: [p.x, top + LIFT, p.y],
                         sample: sample.to_array(),
@@ -1005,6 +1029,9 @@ fn wall(mesh: &mut MeshBuilder, caps: &mut WallCaps, s: &Segment) {
         caps.indices
             .extend_from_slice(&[i, j, i + 1, i + 1, j, j + 1]);
     }
+    let Some(mesh) = mesh else {
+        return;
+    };
     let base = mesh.vertices.len();
     mesh.grid(&points, rows, cols);
     for (k, (v, band)) in mesh.vertices[base..].iter_mut().zip(bands).enumerate() {
@@ -1022,11 +1049,11 @@ fn cliffs(
     cells: &Cells,
     painted: Option<&Grid>,
     recipe: &BlockLook,
-) -> (Vec<CliffMesh>, WallCaps, Vec<SteepCell>) {
+) -> (Vec<CliffMesh>, WallCaps, Vec<SteepCell>, Option<RockLayout>) {
     let _span = tracing::info_span!("blocks_cliffs").entered();
     let mut caps = WallCaps::default();
     let Some(own) = recipe.cliff.as_ref() else {
-        return (Vec::new(), caps, Vec::new());
+        return (Vec::new(), caps, Vec::new(), None);
     };
     let looks: Vec<&CliffLook> = std::iter::once(own).chain(&recipe.walls).collect();
     let mut meshes: Vec<MeshBuilder> = looks
@@ -1058,11 +1085,40 @@ fn cliffs(
             })
         })
     };
-    for s in &segments {
+    // The kit each segment's wall has, where it can stand (not falling into a void).
+    let kit_looks: Vec<Option<&canopy_render::environment::KitLook>> =
+        std::iter::once(recipe.kit.as_ref())
+            .chain(recipe.walls.iter().map(|w| w.kit.as_ref()))
+            .collect();
+    let mut kits = Vec::new();
+    let mut kit_index = vec![None; kit_looks.len()];
+    for (look, k) in kit_looks.iter().enumerate() {
+        if let Some(k) = k {
+            kit_index[look] = Some(kits.len());
+            kits.push(*k);
+        }
+    }
+    let looks_of: Vec<usize> = segments.iter().map(&look_of).collect();
+    let placed = (!kits.is_empty()).then(|| {
+        kit::place(&kit::Input {
+            segments: &segments,
+            kit_of: segments
+                .iter()
+                .zip(&looks_of)
+                .map(|(s, &look)| kit_index[look].filter(|_| !into_void(s)))
+                .collect(),
+            kits,
+        })
+    });
+    for (i, s) in segments.iter().enumerate() {
         if (s.b - s.a).length() < 0.05 {
             continue;
         }
-        let mesh = &mut meshes[look_of(s)];
+        if placed.as_ref().is_some_and(|p| p.covered[i]) {
+            wall(None, &mut caps, s);
+            continue;
+        }
+        let mesh = &mut meshes[looks_of[i]];
         if into_void(s) {
             let reach = recipe.abyss.fade + 1.0;
             let shallow = Segment {
@@ -1072,9 +1128,9 @@ fn cliffs(
                 ],
                 ..s.clone()
             };
-            wall(mesh, &mut caps, &shallow);
+            wall(Some(mesh), &mut caps, &shallow);
         } else {
-            wall(mesh, &mut caps, s);
+            wall(Some(mesh), &mut caps, s);
         }
     }
     let meshes = meshes
@@ -1092,7 +1148,8 @@ fn cliffs(
         })
         .collect();
     let steep = segments.iter().map(|s| (s.cell, s.step)).collect();
-    (meshes, caps, steep)
+    let rocks = placed.map(|p| p.layout).filter(|l| !l.kits.is_empty());
+    (meshes, caps, steep, rocks)
 }
 
 #[cfg(test)]
@@ -1177,7 +1234,7 @@ mod tests {
             water.vertex(18 * 4 + 2, 18 * 4 + 2) < rim - a.depth,
             "no water in a void"
         );
-        let (meshes, _, _) = cliffs(&heights, &heights, &cells, None, &recipe);
+        let (meshes, _, _, _) = cliffs(&heights, &heights, &cells, None, &recipe);
         let lowest = meshes[0]
             .vertices
             .iter()

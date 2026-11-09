@@ -12,6 +12,7 @@
 
 pub mod foundations;
 pub mod gpu;
+pub mod rocks;
 pub mod grass;
 
 use crate::camera::CameraView;
@@ -143,6 +144,8 @@ pub struct TerrainDesc {
     pub abyss: Option<TerrainAbyss>,
     /// The flat tops of the map's walls, drawn as the ground.
     pub caps: Option<WallCaps>,
+    /// The cliff kits' rock pieces along the map's walls ([`rocks`]).
+    pub rocks: Option<rocks::RockLayout>,
     /// The map's grass, when it paints any.
     pub grass: Option<grass::GrassDesc>,
 }
@@ -696,6 +699,7 @@ mod tests {
             overlay: None,
             abyss: None,
             caps: None,
+            rocks: None,
             grass: None,
         }
     }

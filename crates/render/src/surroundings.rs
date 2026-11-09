@@ -1177,6 +1177,7 @@ mod tests {
             overlay: None,
             abyss: None,
             caps: None,
+            rocks: None,
             grass: None,
         };
         let desc = ForestDesc {

@@ -729,6 +729,129 @@ fn fs_cap(in: CapOut) -> SceneOut {
     return scene_out(vec4f(color, 1.0), world);
 }
 
+// --- Cliff kit rock (`terrain/rocks.rs`) ----------------------------------------------
+
+struct RockInfo {
+    // 1 / tile, 1 / band, roughness, paint depth
+    params: vec4f,
+    // the strata's albedo and normal layers in the tile arrays (NONE: no normal), the
+    // frost share's bits, 0
+    tiles: vec4u,
+}
+
+@group(2) @binding(2) var<uniform> rock: RockInfo;
+
+struct RockOut {
+    @builtin(position) clip: vec4f,
+    @location(0) world: vec3f,
+    @location(1) normal: vec3f,
+    @location(2) at: vec2f,
+    @location(3) below: f32,
+    @location(4) occlusion: f32,
+}
+
+@vertex
+fn vs_rock(
+    @location(0) position: vec3f,
+    @location(1) normal: vec3f,
+    @location(2) at: vec2f,
+    @location(3) below: f32,
+    @location(4) occlusion: f32,
+) -> RockOut {
+    var out: RockOut;
+    out.world = position;
+    out.normal = normal;
+    out.at = at;
+    out.below = below;
+    out.occlusion = occlusion;
+    out.clip = frame.view_proj * vec4f(position, 1.0);
+    return out;
+}
+
+@vertex
+fn vs_rock_shadow(
+    @location(0) position: vec3f,
+    @location(1) normal: vec3f,
+    @location(2) at: vec2f,
+    @location(3) below: f32,
+    @location(4) occlusion: f32,
+) -> @builtin(position) vec4f {
+    return frame.view_proj * vec4f(position, 1.0);
+}
+
+// A cliff kit's rock: strata by world height (one band image every `band` metres, so every
+// piece reads as one formation), across on the vertical planes it faces most and from
+// above on its tops; up-facing rock near the wall's top is the plateau's ground, read
+// behind the edge as a wall's top is (`fs_cap`), so the paint runs onto the lip.
+@fragment
+fn fs_rock(in: RockOut) -> SceneOut {
+    let world = in.world;
+    let geo = normalize(in.normal);
+    let dx = dpdx(world);
+    let dy = dpdy(world);
+    let side = select(vec2f(-1.0), vec2f(1.0), geo.xz >= vec2f(0.0));
+    let blend_x = smoothstep(0.3, 0.7, abs(geo.x) / max(abs(geo.x) + abs(geo.z), 0.0001));
+    let blend_y = smoothstep(0.55, 0.9, abs(geo.y));
+    let across = rock.params.x;
+    let v = -world.y * rock.params.y;
+    let uv_x = vec2f(-world.z * side.x * across, v);
+    let uv_z = vec2f(world.x * side.y * across, v);
+    let uv_y = world.xz * across;
+    let ax = rock.tiles.x;
+    let a_x = sample_tile(ax, 0u, uv_x, dpdx(uv_x), dpdy(uv_x));
+    let a_z = sample_tile(ax, 0u, uv_z, dpdx(uv_z), dpdy(uv_z));
+    let a_y = sample_tile(ax, 0u, uv_y, dpdx(uv_y), dpdy(uv_y));
+    var n_x = vec3f(0.0, 0.0, 1.0);
+    var n_z = vec3f(0.0, 0.0, 1.0);
+    if (rock.tiles.y != NONE) {
+        n_x = sample_tile(rock.tiles.y, 1u, uv_x, dpdx(uv_x), dpdy(uv_x)).xyz * 2.0 - 1.0;
+        n_z = sample_tile(rock.tiles.y, 1u, uv_z, dpdx(uv_z), dpdy(uv_z)).xyz * 2.0 - 1.0;
+    }
+    var albedo = mix(mix(a_z, a_x, blend_x), a_y, blend_y).rgb;
+    // The images' across and up on each plane, added to the model's own normal.
+    let on_x = vec3f(0.0, n_x.y, -n_x.x * side.x);
+    let on_z = vec3f(n_z.x * side.y, n_z.y, 0.0);
+    var n = normalize(geo + mix(on_z, on_x, blend_x) * (1.0 - blend_y));
+    // High and low read apart: the rock darkens down the drop, lit at the top.
+    let fall = mix(1.0, 0.62, smoothstep(0.6, 6.0, in.below));
+    albedo = frosted(albedo, n, world, frost_amount() * bitcast<f32>(rock.tiles.z)) * mix(0.45, 1.0, in.occlusion) * fall;
+    var surface: Surface;
+    surface.position = world;
+    surface.normal = n;
+    surface.albedo = albedo;
+    surface.roughness = rock.params.z;
+    surface.metalness = 0.0;
+    surface.occlusion = in.occlusion;
+    surface.backside = 0.0;
+    surface.specular = 1.0;
+    surface.model = LIGHT_STANDARD;
+    // The plateau's ground on its up-facing rock near the top.
+    // Its edge frays with noise, so the paint ends in an irregular line, not a band.
+    let depth = max(rock.params.w, 0.01);
+    let fray = noise2(world.xz * 1.7) - 0.5;
+    let fray_fine = noise2(world.xz * 5.3 + vec2f(3.1, 7.7)) - 0.5;
+    let reach = depth * (1.0 + 0.9 * fray + 0.35 * fray_fine);
+    let paint = smoothstep(0.2, 0.6, geo.y + 0.3 * fray_fine) * (1.0 - smoothstep(reach * 0.6, reach, in.below));
+    if (paint > 0.0) {
+        let up = vec3f(0.0, 1.0, 0.0);
+        let g = ground_at(world, in.at, up, dx.xz, dy.xz, dx.y, dy.y);
+        let tangent = 2.0 * (g.nh.rgb - 0.50196) * vec3f(1.0, 1.0, 0.55);
+        let ground_normal = normalize(ground_basis(up) * tangent);
+        // Tilted with the rock where it rounds over the lip.
+        let tilted = normalize(ground_normal + (geo - up));
+        surface.albedo = mix(surface.albedo, g.ar.rgb, paint);
+        surface.normal = normalize(mix(surface.normal, tilted, paint));
+        surface.roughness = mix(surface.roughness, g.ar.a, paint);
+        surface.metalness = g.om.y * paint;
+        surface.occlusion = mix(surface.occlusion, g.om.x, paint);
+        surface.specular = mix(1.0, 1.0 - g.painted, paint);
+        if (paint > 0.5) {
+            surface.model = LIGHT_GROUND;
+        }
+    }
+    let view = normalize(frame.eye.xyz - world);
+    let color = surface_light(surface, view, in.clip.xy);
+    return scene_out(vec4f(color, 1.0), world);
 // --- The ground's colour from above (grass roots, `terrain/grass.rs`) -----------------
 
 struct BakeOut {

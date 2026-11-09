@@ -602,6 +602,7 @@ pub fn build(
     let terrain = TerrainDesc {
         abyss,
         caps: None,
+        rocks: None,
         grass: None,
         span,
         origin,

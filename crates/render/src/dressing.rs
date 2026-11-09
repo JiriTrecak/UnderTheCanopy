@@ -27,7 +27,7 @@ const RUN_TRIANGLES: usize = 1024;
 /// Culled triangles the sun's map draws anyway to join two kept runs into one draw: a
 /// few more triangles cost less than a draw each (a superset of the kept casters, so the
 /// depth map is the same).
-const BRIDGE_INDICES: u32 = 4096 * 3;
+pub(crate) const BRIDGE_INDICES: u32 = 4096 * 3;
 
 /// One vertex of the cliff mesh.
 #[repr(C)]
@@ -122,16 +122,21 @@ struct GpuCliff {
 
 /// Consecutive triangles of a cliff mesh: their bounds and indices.
 #[derive(Debug, Clone, PartialEq)]
-struct CliffRun {
-    lo: Vec3,
-    hi: Vec3,
-    indices: Range<u32>,
+pub(crate) struct CliffRun {
+    pub lo: Vec3,
+    pub hi: Vec3,
+    pub indices: Range<u32>,
 }
 
 /// The index list cut into runs of consecutive triangles (the generator emits them along
 /// each contour and rock by rock): a run ends before a triangle that would spread it wider
 /// than [`RUN_SPAN`] over the ground, or at [`RUN_TRIANGLES`].
 fn runs(vertices: &[CliffVertex], indices: &[u32]) -> Vec<CliffRun> {
+    runs_by(|i| Vec3::from(vertices[i as usize].position), indices)
+}
+
+/// [`runs`] over any vertex type: `position` of vertex `i`.
+pub(crate) fn runs_by(position: impl Fn(u32) -> Vec3, indices: &[u32]) -> Vec<CliffRun> {
     let mut out = Vec::new();
     let empty = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
     let (mut lo, mut hi) = empty;
@@ -139,7 +144,7 @@ fn runs(vertices: &[CliffVertex], indices: &[u32]) -> Vec<CliffRun> {
     for (t, triangle) in indices.chunks_exact(3).enumerate() {
         let (mut tlo, mut thi) = empty;
         for &i in triangle {
-            let p = Vec3::from(vertices[i as usize].position);
+            let p = position(i);
             tlo = tlo.min(p);
             thi = thi.max(p);
         }
@@ -170,7 +175,7 @@ fn runs(vertices: &[CliffVertex], indices: &[u32]) -> Vec<CliffRun> {
 
 /// Whether a box touches every plane's inner side (n·p + d ≥ 0): it is outside a plane
 /// only when its corner farthest along the normal is.
-fn box_visible(planes: &[Vec4], lo: Vec3, hi: Vec3) -> bool {
+pub(crate) fn box_visible(planes: &[Vec4], lo: Vec3, hi: Vec3) -> bool {
     planes.iter().all(|p| {
         let n = p.truncate();
         let corner = Vec3::select(n.cmpge(Vec3::ZERO), hi, lo);
