@@ -15,6 +15,7 @@ pub mod lights;
 pub mod mesh;
 mod minimap;
 pub mod palette;
+pub mod reference;
 pub mod sculpt;
 pub mod settings;
 mod strip;
@@ -436,6 +437,8 @@ pub struct State {
     pub open_picker: bool,
     /// The view looks through this saved camera; the editor's own camera to return to.
     pub looking: Option<(String, crate::map::Camera)>,
+    /// A reference picture over the view, and the view presets (I).
+    pub reference: reference::Reference,
     /// The light layer (M7): shown, what it has selected, its budget overlay.
     pub lights: lights::State,
 }
@@ -509,6 +512,7 @@ impl Default for State {
             open_picker: false,
             looking: None,
             lights: lights::State::default(),
+            reference: reference::Reference::default(),
         }
     }
 }
@@ -2217,14 +2221,19 @@ pub fn show(
     let full = ui.available_rect_before_wrap();
     let response = ui.allocate_rect(full, Sense::click_and_drag());
     ui.painter_at(full).rect_filled(full, 0, RAISED);
+    session.blocks.reference.restore(&session.root);
+    // With a reference picture shown, the view takes the picture's shape (each pane of
+    // the split view does), so the picture covers exactly what is rendered.
+    let aspect = session.blocks.reference.aspect();
+    let letterbox = |r: Rect| reference::letterbox(r, aspect);
     // The split view: the blocks on the left, the generated world on the right; the pane
     // under the pointer is the one worked in (kept through a drag).
     let split = session.blocks.view == View::Split;
     let panes = split.then(|| {
         let middle = full.center().x;
         (
-            Rect::from_min_max(full.min, pos2(middle - 1.0, full.max.y)),
-            Rect::from_min_max(pos2(middle + 1.0, full.min.y), full.max),
+            letterbox(Rect::from_min_max(full.min, pos2(middle - 1.0, full.max.y))),
+            letterbox(Rect::from_min_max(pos2(middle + 1.0, full.min.y), full.max)),
         )
     });
     if let Some((_, right)) = panes
@@ -2242,7 +2251,7 @@ pub fn show(
                 left
             }
         }
-        None => full,
+        None => letterbox(full),
     };
     let painter = ui.painter_at(rect);
     let Some(map) = session.map.as_ref() else {
@@ -2295,6 +2304,7 @@ pub fn show(
                 painter.image(texture, rect, uv, Color32::WHITE);
             }
             out.size = Some(pixels(rect));
+            session.blocks.reference.pixels = pixels(rect);
         }
     }
     let map_size = map.size;
@@ -2339,6 +2349,9 @@ pub fn show(
             })
         } else if input.key_pressed(egui::Key::X) {
             session.blocks.fine = !session.blocks.fine;
+            None
+        } else if input.key_pressed(reference::KEY) {
+            session.blocks.reference.toggle(&session.root);
             None
         } else if input.key_pressed(egui::Key::M) {
             let mut panels = Panels::get(ui.ctx());
@@ -3378,6 +3391,7 @@ pub fn show(
     }
     out.edits.extend(strip::show(ui.ctx(), session, full, docs));
     strip::view_bar(ui.ctx(), session, full);
+    reference::panel(ui.ctx(), session, full);
     minimap::show(ui.ctx(), session, full, rect, view_projection, eye);
     if let Some(op) = live
         && session.blocks.drag.is_some()

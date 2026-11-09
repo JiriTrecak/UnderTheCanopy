@@ -12,7 +12,8 @@
       "Skirmish map: Wood grave.",
       "Map editor: paint each wall's look with the new Walls brush.",
       "Charred: a red desert canyon biome with sandstone walls, olive grass and a deep canyon river, shown on the new Canyon Bench map.",
-      "Grass: maps can grow fields of 3D grass that sway in the wind, painted with the editor's new Grass brush."
+      "Grass: maps can grow fields of 3D grass that sway in the wind, painted with the editor's new Grass brush.",
+      "Map editor: a reference picture over the view (normal, difference or outlines; I toggles), and the camera as shot arguments to copy or paste."
     ],
     "improved": [
       "Big battles run steadier: the simulation and falling bodies get priority, and settled bodies cost nothing",

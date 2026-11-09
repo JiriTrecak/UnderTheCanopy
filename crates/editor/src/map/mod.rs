@@ -339,6 +339,10 @@ pub struct Camera {
     pub distance: f32,
     pub yaw: f32,
     pub pitch: f32,
+    /// The game's lens (`canopy shot --fov`: vertical degrees at 16:9, widened on narrower
+    /// views as the game's camera is), when a view preset set one; `None` keeps the
+    /// editor's own field of view ([`view::FOV`] at every aspect).
+    pub lens: Option<f32>,
 }
 
 impl Camera {
@@ -348,7 +352,23 @@ impl Camera {
             distance: size as f32 * 0.55,
             yaw: 0.0,
             pitch: 0.95,
+            lens: None,
         }
+    }
+
+    /// The vertical field of view for a view of `aspect`, radians: the editor's own, or
+    /// the game's lens as `canopy_render::camera::RtsCamera::fov_y` widens and limits it.
+    pub fn fov_y(&self, aspect: f32) -> f32 {
+        let Some(degrees) = self.lens else {
+            return view::FOV;
+        };
+        let half = (degrees.to_radians() / 2.0).tan();
+        let game = canopy_render::camera::GAME_ASPECT;
+        let widened = 2.0 * (half * (game / aspect.max(0.1)).max(1.0)).atan();
+        let limit = 75.0f32
+            .min(self.pitch.to_degrees() * 2.0 - 10.0)
+            .to_radians();
+        widened.min(limit)
     }
 
     /// Eye and target in the world, the target on the ground below the focus.

@@ -33,7 +33,13 @@ pub fn matrices(camera: &Camera, ground: f32, aspect: f32) -> (Vec3, Vec3, Mat4)
     let distance = camera.distance.max(1.0);
     let view = Mat4::look_at_rh(eye, target, Vec3::Y);
     // A forward projection for picking (the renderer's own is reverse-Z; same frustum).
-    let projection = Mat4::perspective_rh(FOV, aspect.max(0.1), distance * 0.02, distance * 6.0);
+    let aspect = aspect.max(0.1);
+    let projection = Mat4::perspective_rh(
+        camera.fov_y(aspect),
+        aspect,
+        distance * 0.02,
+        distance * 6.0,
+    );
     (eye, target, projection * view)
 }
 

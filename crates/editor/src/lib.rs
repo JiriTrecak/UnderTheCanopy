@@ -26,6 +26,7 @@ mod map;
 mod mcp;
 pub mod node_previews;
 mod overview;
+mod reference_overlay;
 mod references;
 mod sandbox;
 mod shell;

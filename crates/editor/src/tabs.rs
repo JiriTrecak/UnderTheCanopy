@@ -234,6 +234,8 @@ pub struct Viewer<'a> {
     pub map_list: &'a [(String, String)],
     pub pane_textures: &'a [egui::TextureId],
     pub readback: Option<&'a crate::stage::Readback>,
+    /// The user folder (the reference overlay remembers each map's there).
+    pub user: Option<&'a std::path::Path>,
 }
 
 impl TabViewer for Viewer<'_> {
@@ -338,6 +340,9 @@ impl TabViewer for Viewer<'_> {
                     .entry(root.clone())
                     .or_insert_with(|| crate::map::Session::new(&root));
                 session.mission = mission;
+                if session.blocks.reference.user.is_none() {
+                    session.blocks.reference.user = self.user.map(std::path::Path::to_path_buf);
+                }
                 let out = crate::world::show(
                     ui,
                     session,
