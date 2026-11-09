@@ -273,14 +273,21 @@ impl WorldUploader {
         // The world's model textures, one resident copy each for statics and live models.
         let textures = std::sync::Arc::new(crate::material::TextureTable::default());
         let shade = match &world.terrain {
-            Some(desc) => crate::shade::ShadeGpu::new(
-                device,
-                queue,
-                desc.origin,
-                desc.vertices(),
-                desc.shade.as_deref(),
-                desc.abyss.as_ref(),
-            ),
+            Some(desc) => {
+                // The water as a medium every surface under it is seen through.
+                let water = world.water.as_ref().filter(|w| w.validate(desc).is_ok());
+                let medium = water.and_then(|w| crate::water::medium::WaterMedium::new(desc, w));
+                crate::shade::ShadeGpu::new(
+                    device,
+                    queue,
+                    desc.origin,
+                    desc.vertices(),
+                    desc.shade.as_deref(),
+                    desc.abyss.as_ref(),
+                    medium.as_ref(),
+                    water.map_or(&[], |w| &w.profiles[..]),
+                )
+            }
             None => crate::shade::ShadeGpu::none(device, queue),
         };
         type Ground = (
@@ -305,6 +312,7 @@ impl WorldUploader {
                         water,
                         &world.water_textures,
                         layout,
+                        &shade.water_profiles,
                     )?,
                     None => None,
                 };
@@ -580,6 +588,14 @@ impl FrameBindings {
                 wgpu::BindGroupEntry {
                     binding: 10,
                     resource: wgpu::BindingResource::TextureView(&self.shade.abyss_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 11,
+                    resource: wgpu::BindingResource::TextureView(&self.shade.water_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 12,
+                    resource: self.shade.water_profiles.as_entire_binding(),
                 },
             ],
         })
@@ -1613,6 +1629,7 @@ impl Renderer {
                 lighting.fog
             },
             abyss: self.bindings.shade.abyss,
+            water: self.bindings.shade.water,
         });
         queue.write_buffer(&self.frame_buffer, 0, bytemuck::bytes_of(&uniform));
         queue.write_buffer(

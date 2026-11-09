@@ -1,14 +1,14 @@
-// Stylised water (renderer §4.6): the map's water surface per vertex with depth-scaled
-// swells, a body colour from the water column (absorption, shallow and deep colours of
-// the cell's profile), caustics on the bed, the old reflection cube and sun glints,
-// shoreline, crest and flow foam, and the unit wakes from the ripple field.
-//
-// Drawn in the forward pass after every opaque surface, depth-tested, without depth
-// writes, in two draws over the same fragments and no copy of the scene: `fs_absorb`
-// multiplies the bed by the hue of the water column's absorption (luminance 1), then
-// `fs_main` blends the surface over it with premultiplied alpha, whose alpha carries
-// everything else that dims the bed. Together: bed · absorption · dimming + surface,
-// the old water's per-channel transmittance exactly.
+// Water (renderer §4.6, D126): the surface of the map's water. What lies under it, the
+// bed, walls standing into it, wading units, is seen through it by `scene_out`
+// (frame.wgsl), which darkens every opaque surface under the level along the view
+// towards the water's body colour: the water's real depth, behind the surface. This
+// shader draws only what the surface adds over it, blended with premultiplied alpha:
+// the reflection (the profile's sky with drifting clouds, or the shared woodland cube,
+// and the banks and walls standing over the water, found by marching the reflected ray
+// against the distance to the banks), weighted by Fresnel and roughened by small waves
+// (a baked wave-slope texture, carried along the current by a flow map), the sun's
+// highlight and glints, caustics on the bed, foam, the unit wakes from the ripple field,
+// and frozen water's ice.
 
 struct WaterInfo {
     // origin (world x/z of vertex 0), cells per side, vertices per side, 0
@@ -19,35 +19,20 @@ struct WaterInfo {
     ambient: vec4f,
 }
 
-struct Profile {
-    // rgb shallow colour (linear), a clarity
-    shallow: vec4f,
-    // rgb deep colour, a reflection strength
-    deep: vec4f,
-    // ripple scale, ripple strength, caustic strength, foam strength
-    effects: vec4f,
-    // cloud strength, flow speed, glint, 0
-    extra: vec4f,
-    // swell height, length, speed, depth end
-    swell: vec4f,
-    // depth start, shallow strength, shore width, crest strength
-    shore: vec4f,
-    // frozen water: shelf width (m), floes, cracks, 0 (none when the width is 0)
-    ice: vec4f,
-    // rgb the ice's colour (linear)
-    ice_color: vec4f,
-}
-
 @group(1) @binding(0) var levels: texture_2d<f32>;
+// Per vertex: water above the bed, the distance to the nearest bank (metres), its height.
 @group(1) @binding(1) var depths: texture_2d<f32>;
 @group(1) @binding(2) var flow_map: texture_2d<f32>;
 @group(1) @binding(3) var hash_map: texture_2d<f32>;
 @group(1) @binding(4) var caustics: texture_2d<f32>;
 @group(1) @binding(5) var ripple_field: texture_2d<f32>;
 @group(1) @binding(6) var reflection: texture_cube<f32>;
-@group(1) @binding(7) var<storage, read> profiles: array<Profile>;
+// The same table as `water_profiles` (frame.wgsl), which the vertex stage cannot see.
+@group(1) @binding(7) var<storage, read> profiles: array<WaterProfile>;
 @group(1) @binding(8) var<uniform> water: WaterInfo;
 @group(1) @binding(9) var clamp_linear: sampler;
+// Small waves: a tiling field of surface slopes (rg), mipmapped.
+@group(1) @binding(10) var wave_slopes: texture_2d<f32>;
 
 const TAU: f32 = 6.2831853;
 
@@ -65,16 +50,24 @@ fn water_noise(p: vec2f) -> f32 {
     return textureSampleLevel(hash_map, repeat_sampler, (i + u + 0.5) / 256.0, 0.0).r;
 }
 
-// Water above the bed at a world position (bilinear; negative where dry).
-fn depth_at(p: vec2f) -> f32 {
+fn depth_texel(p: vec2f) -> vec4f {
     let uv = (p - water.grid.x + 0.5) / water.grid.z;
-    return textureSampleLevel(depths, clamp_linear, uv, 0.0).r;
+    return textureSampleLevel(depths, clamp_linear, uv, 0.0);
 }
 
-// Distance to dry ground at a world position (metres, at most 64).
+// Water above the bed at a world position (bilinear; negative where dry).
+fn depth_at(p: vec2f) -> f32 {
+    return depth_texel(p).r;
+}
+
+// The nearest bank: x the distance to it (metres, at most 64), y its height.
+fn bank_at(p: vec2f) -> vec2f {
+    return depth_texel(p).gb;
+}
+
+// Distance to the nearest bank at a world position (metres, at most 64).
 fn shore_at(p: vec2f) -> f32 {
-    let uv = (p - water.grid.x + 0.5) / water.grid.z;
-    return textureSampleLevel(depths, clamp_linear, uv, 0.0).g;
+    return bank_at(p).x;
 }
 
 // Cells of a cracked sheet: the distance to the nearest of a cell's points (x), to the
@@ -107,27 +100,27 @@ fn flow_at(p: vec2f) -> vec4f {
     return textureSampleLevel(flow_map, clamp_linear, (p - water.grid.x) / water.grid.y, 0.0);
 }
 
-fn profile_at(p: vec2f) -> Profile {
+fn profile_at(p: vec2f) -> WaterProfile {
     let last = i32(water.grid.y) - 1;
     let cell = clamp(vec2i(floor(p - water.grid.x)), vec2i(0), vec2i(last));
     let index = u32(textureLoad(flow_map, cell, 0).a * 255.0 + 0.5);
     return profiles[min(index, arrayLength(&profiles) - 1u)];
 }
 
-fn openness(depth: f32, pr: Profile) -> f32 {
+fn openness(depth: f32, pr: WaterProfile) -> f32 {
     return smoothstep(pr.shore.x, pr.swell.w, depth);
 }
 
 // Swell amplitude: scales with depth without changing phase; never exposes a shallow
 // bed with a trough or moves the dry coastline.
-fn swell_amplitude(depth: f32, pr: Profile) -> f32 {
+fn swell_amplitude(depth: f32, pr: WaterProfile) -> f32 {
     let open = openness(depth, pr);
     return min(max(depth, 0.0) * 0.18, pr.swell.x * mix(pr.shore.y, 1.0, open)) * smoothstep(0.0, 0.16, depth);
 }
 
 // One world-space wave field, bent and varied in broad moving patches, advected by
 // the flow ([`swell_layer`] is one undrifted layer). Bounded by 1.
-fn swell_field(world: vec2f, flow: vec2f, pr: Profile) -> f32 {
+fn swell_field(world: vec2f, flow: vec2f, pr: WaterProfile) -> f32 {
     // Still water needs one layer; a current carries two phases that cross-fade as each
     // resets, so the waves run downstream forever without shearing at bends.
     if (dot(flow, flow) < 0.0004) {
@@ -142,7 +135,7 @@ fn swell_field(world: vec2f, flow: vec2f, pr: Profile) -> f32 {
     return a * w + b * (1.0 - w);
 }
 
-fn swell_layer(world: vec2f, pr: Profile) -> f32 {
+fn swell_layer(world: vec2f, pr: WaterProfile) -> f32 {
     let t = water_time();
     let p = world * (TAU / pr.swell.y);
     let tt = t * pr.swell.z;
@@ -185,20 +178,6 @@ fn vs_main(@builtin(vertex_index) vid: u32) -> VsOut {
 
 // --- Fragment -----------------------------------------------------------------------
 
-// One filtered compare in the sun's map (the old water read one VSM sample); the water
-// softens it further.
-fn water_shadow(world: vec3f) -> f32 {
-    if (frame.sun_direction.w < 0.5) {
-        return 1.0;
-    }
-    let clip = frame.shadow_matrix * vec4f(world, 1.0);
-    let uv = clip.xy * vec2f(0.5, -0.5) + 0.5;
-    if (any(uv < vec2f(0.0)) || any(uv > vec2f(1.0)) || clip.z >= 1.0) {
-        return 1.0;
-    }
-    return textureSampleCompareLevel(shadow_map, shadow_sampler, uv, clip.z - frame.shadow.w);
-}
-
 // Rounded foam islands from a moving cell pattern (distance to the nearest point).
 fn foam_cells(p: vec2f) -> f32 {
     let cell = floor(p);
@@ -215,68 +194,134 @@ fn foam_cells(p: vec2f) -> f32 {
     return nearest;
 }
 
-// The current's streaks at `p`: long ridges of value noise along the flow, carried
-// downstream in two phases that cross-fade as each resets, so a bend never smears them
-// (a flow map). 0–1 around 0.5; `along` is the flow's unit direction.
-fn current_streaks(p: vec2f, flow: vec2f, along: vec2f, speed: f32) -> f32 {
+// The current's runs at `p`: patches of value noise carried downstream in two phases
+// that cross-fade as each resets, so a bend never smears them (a flow map). 0–1 around
+// 0.5. (Noise stretched along the flow in a frame turning with it drew contour lines
+// wherever the current bent, so the patches are round.)
+fn current_streaks(p: vec2f, flow: vec2f, speed: f32) -> f32 {
     let t = water_time();
     let cycle = 3.0;
     let phase = fract(t / cycle);
-    let across = vec2f(-along.y, along.x);
     var total = 0.0;
     for (var k = 0; k < 2; k++) {
         let ph = fract(phase + f32(k) * 0.5);
-        let q = p - flow * speed * ph * cycle;
-        let local = vec2f(dot(q, along) * 0.16, dot(q, across) * 0.75) + f32(k) * vec2f(37.0, 11.0);
-        let v = water_noise(local) * 0.7 + water_noise(local * vec2f(1.7, 1.9) + 5.0) * 0.3;
+        let q = (p - flow * speed * ph * cycle) * 0.12 + f32(k) * vec2f(37.0, 11.0);
+        let v = water_noise(q) * 0.7 + water_noise(q * 2.1 + 5.0) * 0.3;
         total += v * (1.0 - abs(ph * 2.0 - 1.0));
     }
     return total;
 }
 
-// What the water column does to the bed's colour: the shallow colour's tint and the
-// per-channel absorption.
-fn absorption(column: f32, pr: Profile) -> vec3f {
+// Small waves' slopes at `p`: two scales of the wave field at an angle, drifting slowly
+// on still water and carried downstream along a current (two phases cross-fading, as the
+// swells). `gx`, `gy`: the screen derivatives of `p`, for the texture's mips.
+fn small_waves(p: vec2f, gx: vec2f, gy: vec2f, flow: vec2f, pr: WaterProfile) -> vec2f {
+    let t = water_time();
+    let tile = 1.2 / max(pr.effects.x, 0.02);
+    let s1 = 1.0 / tile;
+    let s2 = 1.0 / (tile * 0.47);
+    // The second scale turned by about 35°.
+    let turn = mat2x2f(0.82, 0.57, -0.57, 0.82);
+    var cycle = 4.0;
+    var w = vec2f(1.0, 0.0);
+    var offsets = array<vec2f, 2>(vec2f(0.0), vec2f(0.0));
+    let moving = dot(flow, flow) > 0.0004;
+    if (moving) {
+        let speed = 0.6 + pr.extra.y * 1.4;
+        let phase = fract(t / cycle);
+        let other = fract(phase + 0.5);
+        offsets[0] = flow * speed * phase * cycle;
+        offsets[1] = flow * speed * other * cycle + vec2f(0.37, 0.71) * tile;
+        let a = 1.0 - abs(phase * 2.0 - 1.0);
+        w = vec2f(a, 1.0 - a);
+    }
+    let drift1 = vec2f(t * 0.11, t * 0.07);
+    let drift2 = vec2f(-t * 0.05, t * 0.13);
+    var slope = vec2f(0.0);
+    for (var k = 0; k < 2; k++) {
+        if (w[k] <= 0.0) {
+            continue;
+        }
+        let q = p - offsets[k];
+        let a = textureSampleGrad(wave_slopes, repeat_sampler, (q + drift1) * s1, gx * s1, gy * s1).rg;
+        let uv2 = (turn * q + drift2) * s2;
+        let b = textureSampleGrad(wave_slopes, repeat_sampler, uv2, turn * gx * s2, turn * gy * s2).rg;
+        // Back from the turned frame: its slopes turn by the inverse.
+        slope += (a + transpose(turn) * b * 0.65) * w[k];
+    }
+    return slope * pr.effects.y * 1.5;
+}
+
+// The sky the water reflects in direction `dir` (up), from the point `p`: the profile's
+// own sky, a gradient with clouds drifting on a plane high over the map, or the shared
+// woodland cube.
+fn sky_seen(dir: vec3f, p: vec2f, pr: WaterProfile, light: vec3f) -> vec3f {
+    if (pr.sky_horizon.w < 0.5) {
+        let cube = textureSampleLevel(reflection, clamp_linear, dir, 0.0).rgb;
+        return cube / (1.0 + cube) * light * 0.45;
+    }
+    let t = water_time();
+    let up = clamp(dir.y, 0.0, 1.0);
+    var sky = mix(pr.sky_horizon.rgb, pr.sky_zenith.rgb, sqrt(up));
+    // Where the reflected ray meets the clouds' plane, 80 m up; drifting with the wind.
+    let cover = pr.sky_zenith.a;
+    if (cover > 0.0) {
+        let at = (p + dir.xz * (80.0 / max(up, 0.08))) / 46.0 + vec2f(t * 0.012, t * 0.007);
+        let n = water_noise(at) * 0.65 + water_noise(at * 2.1 + 11.0) * 0.35;
+        let cloud = smoothstep(1.0 - cover - 0.05, 1.0 - cover + 0.4, n) * smoothstep(0.02, 0.2, up);
+        let lit = mix(pr.sky_horizon.rgb, vec3f(1.0), 0.55) * 1.2;
+        sky = mix(sky, lit, cloud);
+    }
+    return sky * light;
+}
+
+// How much of the reflected ray from `p` (at the water level `level`) the banks and
+// walls standing over the water catch (x, 0–1), and how far it ran (y, metres): the ray
+// marches over the distance to the nearest bank, which is safe to step by, and at a
+// bank meets the ground or wall top there.
+fn banks_seen(p: vec2f, level: f32, dir: vec3f) -> vec2f {
+    let across = length(dir.xz);
+    if (across < 0.002) {
+        return vec2f(0.0);
+    }
+    let along = dir.xz / across;
+    let rise = dir.y / across;
+    var s = 0.0;
+    for (var k = 0; k < 10; k++) {
+        let b = bank_at(p + along * s);
+        let d = b.x;
+        let y = rise * s;
+        if (d < 0.3) {
+            let soft = 0.2 + s * 0.05;
+            return vec2f(smoothstep(-soft, soft, b.y - level - y), s);
+        }
+        // Higher than any bank around: the sky.
+        if (y > 40.0) {
+            break;
+        }
+        s += max(d - 0.1, 0.3);
+    }
+    return vec2f(0.0, s);
+}
+
+fn absorption(column: f32, pr: WaterProfile) -> vec3f {
     let clarity = max(0.2, pr.shallow.a);
-    let transmittance = exp(-column / clarity * vec3f(1.7, 0.9, 0.65));
-    let tint = pr.shallow.rgb / max(max(pr.shallow.r, pr.shallow.g), max(pr.shallow.b, 0.001));
-    return mix(vec3f(1.0), tint, smoothstep(0.0, 0.35, column) * 0.32) * transmittance;
+    return exp(-column / clarity * vec3f(1.7, 0.9, 0.65));
 }
 
 fn luminance(c: vec3f) -> f32 {
     return dot(c, vec3f(0.2126, 0.7152, 0.0722));
 }
 
-// First draw: multiplies the bed by the absorption's hue.
-@fragment
-fn fs_absorb(in: VsOut) -> SceneOut {
-    let p = in.world.xz;
-    let depth = max(depth_at(p), 0.0);
-    let column = in.world.y - (in.level - depth);
-    if (column < 0.005) {
-        discard;
-    }
-    let bed = absorption(column, profile_at(p));
-    var out: SceneOut;
-    out.color = vec4f(bed / max(luminance(bed), 0.0001), 1.0);
-    // The bed is seen through the world fog at the surface too: the fog's share of it
-    // is not the water's to tint.
-    let keep = world_fog(in.world).a;
-    if (keep < 1.0) {
-        out.color = vec4f(mix(vec3f(1.0), out.color.rgb, keep), 1.0);
-    }
-    out.depth = vec2f(0.0);
-    return out;
-}
-
 @fragment
 fn fs_main(in: VsOut) -> SceneOut {
     let p = in.world.xz;
     let t = water_time();
-    let pixel = max(length(dpdx(p)), length(dpdy(p)));
+    let gx = dpdx(p);
+    let gy = dpdy(p);
+    let pixel = max(length(gx), length(gy));
     let depth = max(depth_at(p), 0.0);
-    let bed = in.level - depth;
-    let column = in.world.y - bed;
+    let column = in.world.y - (in.level - depth);
 
     let pr = profile_at(p);
     let flow = flow_at(p);
@@ -287,7 +332,7 @@ fn fs_main(in: VsOut) -> SceneOut {
     let along = flow_dir / max(current, 0.0001);
     var run = 0.5;
     if (current > 0.02) {
-        run = current_streaks(p, flow_dir, along, 1.0 + pr.extra.y * 2.0);
+        run = current_streaks(p, flow_dir, 1.0 + pr.extra.y * 2.0);
     }
 
     // Swell normal by forward differences of the displaced height; the amplitude is
@@ -298,9 +343,8 @@ fn fs_main(in: VsOut) -> SceneOut {
     let hx = swell_field(p + vec2f(e, 0.0), flow_dir, pr) * swell_amplitude(depth_at(p + vec2f(e, 0.0)), pr);
     let hz = swell_field(p + vec2f(0.0, e), flow_dir, pr) * swell_amplitude(depth_at(p + vec2f(0.0, e)), pr);
     var slope = (vec2f(hx, hz) - h0 * amplitude) / e;
-    let fine = pr.effects.y * mix(0.3, 0.65, open) * (1.0 - smoothstep(0.15, 0.75, pixel)) * smoothstep(0.0, 0.2, depth);
-    let rq = p * pr.effects.x * 5.0 + vec2f(t * 0.14, -t * 0.09);
-    slope += vec2f(cos(rq.x + sin(rq.y)), cos(rq.y * 0.87 + sin(rq.x))) * fine;
+    // Small waves, calmer in the shallows.
+    slope += small_waves(p, gx, gy, flow_dir, pr) * mix(0.45, 1.0, open) * smoothstep(0.0, 0.2, depth);
     slope += vec2f(-along.y, along.x) * (run - 0.5) * 0.08 * current * smoothstep(0.0, 0.3, depth)
         * (1.0 - smoothstep(0.3, 0.9, pixel));
     let crest = smoothstep(0.48, 0.88, h0) * open * smoothstep(0.005, 0.12, amplitude);
@@ -332,65 +376,80 @@ fn fs_main(in: VsOut) -> SceneOut {
         discard;
     }
 
-    // Light: the old water's sun and ambient terms, normalised for the body colour.
+    // Light: the old water's sun and ambient terms, normalised to the sunlit water.
     let sun_dir = frame.sun_direction.xyz;
     let direct = frame.sun.rgb / PI;
-    let shadow = water_shadow(in.world);
+    let shadow = sun_shadow_at(in.world);
     let ambient = water.ambient.rgb * 0.6;
     let light = direct * max(sun_dir.y, 0.0) * mix(0.38, 1.0, shadow) + ambient;
     let full_sun = direct * max(sun_dir.y, 0.0) + ambient;
-    let body_light = light / max(dot(full_sun, vec3f(0.2126, 0.7152, 0.0722)), 0.001);
+    let body_light = light / max(luminance(full_sun), 0.001);
     let canopy = canopy_light(in.world);
 
-    let clarity = max(0.2, pr.shallow.a);
-    let transmittance = exp(-column / clarity * vec3f(1.7, 0.9, 0.65));
-    let absorbed = absorption(column, pr);
-    // Caustics on the bed, faded at the shore and with depth.
+    // What lies under the surface is already seen through the water (`scene_out`); the
+    // surface keeps `m` of it and adds `a`. Caustics light the bed, faded at the shore
+    // and with depth, seen through the column above it.
+    let through = absorption(column, pr);
     let cuv = vec2f(p.x, p.y) * 0.075;
     let ca = textureSampleLevel(caustics, repeat_sampler, cuv + vec2f(t * 0.006, 0.0), 0.0).r;
     let cb = textureSampleLevel(caustics, repeat_sampler, cuv * 0.83 - vec2f(0.0, t * 0.005), 0.0).r;
     let caustic_fade = smoothstep(0.08, 0.5, column) * exp(-column * 0.7);
-    let caustic = ca * cb * pr.effects.z * 0.12 * light * caustic_fade * shadow;
-    let body = mix(pr.shallow.rgb, pr.deep.rgb, 1.0 - exp(-column / (clarity * 1.5))) * body_light;
-
-    // colour = bed · bed_tint · m + a: the absorption (first draw, its hue; here its
-    // luminance), the scalar dimming `m` and what the water adds `a`.
-    var m = luminance(absorbed);
-    var a = caustic * absorbed + body * (1.0 - transmittance);
+    var m = 1.0;
+    var a = ca * cb * pr.effects.z * 0.12 * light * caustic_fade * shadow * through;
     // Small ripples catch light even in transparent shallows; broad swells shade deep
-    // water in rounded bands.
+    // water in rounded bands (relative to flat water, which they leave as it is).
     let ripple_light = clamp(1.0 + dot(ripple, normalize(sun_dir.xz + vec2f(0.001))) * 5.0, 0.7, 1.3);
     let ndl = max(dot(normal, sun_dir), 0.0);
-    let bands = mix(1.0, 0.68 + ndl * 0.55, smoothstep(0.4, 2.0, column));
+    let bands = mix(1.0, 1.0 + (ndl - max(sun_dir.y, 0.0)) * 0.55, smoothstep(0.4, 2.0, column));
     m *= ripple_light * bands;
     a *= ripple_light * bands;
 
-    // Reflections of the old woodland sky, bounded so the lake never turns milky.
+    // Reflections: the sky, and the banks and walls over the water where the reflected
+    // ray meets them, weighted by Fresnel.
     let to_eye = normalize(frame.eye.xyz - in.world);
-    var reflected = textureSampleLevel(reflection, clamp_linear, reflect(-to_eye, normal), 0.0).rgb;
-    reflected = reflected / (1.0 + reflected) * body_light * 0.45;
+    var dir = reflect(-to_eye, normal);
+    dir.y = max(dir.y, 0.02);
+    dir = normalize(dir);
+    let sky_light = body_light * mix(0.75, 1.0, shadow);
+    var reflected = sky_seen(dir, p, pr, sky_light);
+    let walls = banks_seen(p, in.level, dir);
+    if (walls.x > 0.0) {
+        let face = -normalize(vec3f(dir.x, 0.0, dir.z) + vec3f(0.0001, 0.0, 0.0));
+        let wall_light = body_light * (0.55 + 0.7 * max(dot(face, sun_dir), 0.0));
+        reflected = mix(reflected, pr.bank.rgb * wall_light, walls.x);
+    }
+    // Walls standing over the water shut out the sky near them: the water darkens
+    // towards a wall's foot, by how much of the sky the wall hides (its height over the
+    // distance), its reflection with it.
+    let near = bank_at(p);
+    let rise = max(near.y - in.level, 0.0);
+    let hidden = rise / (rise + near.x * 1.6 + 0.4) * smoothstep(0.3, 1.5, rise);
+    let walled = 1.0 - 0.75 * hidden;
+    m *= walled;
+    a *= walled;
+    reflected *= mix(1.0, walled, 0.6);
     let fresnel = 0.035 + 0.965 * pow(1.0 - clamp(dot(normal, to_eye), 0.0, 1.0), 5.0);
     let r = clamp((fresnel + 0.045 * open) * pr.deep.a, 0.0, 0.7);
     m *= 1.0 - r;
     a = a * (1.0 - r) + reflected * r;
     // The current's sheen: pale runs of reflected sky along its streaks.
-    let sheen = smoothstep(0.56, 0.82, run) * current * smoothstep(0.05, 0.4, column);
-    a += vec3f(0.62, 0.78, 0.84) * luminance(body_light) * sheen * 0.08 * (0.4 + 0.6 * shadow);
+    let sheen = smoothstep(0.5, 0.9, run) * current * smoothstep(0.05, 0.4, column);
+    a += vec3f(0.62, 0.78, 0.84) * luminance(body_light) * sheen * 0.02 * (0.4 + 0.6 * shadow);
+    // The sun mirrored in the small waves: a tight highlight and a broader sheen.
     let half_light = normalize(to_eye + sun_dir);
-    let highlight = pow(max(dot(normal, half_light), 0.0), 120.0);
-    a += vec3f(0.65, 0.86, 0.94) * body_light * highlight * pr.deep.a * 0.10 * shadow;
+    let nh = max(dot(normal, half_light), 0.0);
+    let highlight = pow(nh, 160.0) * 0.05 + pow(nh, 24.0) * 0.01;
+    a += vec3f(0.65, 0.86, 0.94) * body_light * highlight * pr.deep.a * shadow;
     // Sun glitter: sparse points on the ripples that flare and fade, a stylised stand-in
     // for the sun mirrored in moving water that a top-down camera never sees.
     if (pr.extra.z > 0.0) {
-        // Stretched along the current (or a fixed axis on still water) into short streaks.
-        let along = normalize(flow_dir + vec2f(0.0001, 0.0));
-        let q = vec2f(dot(p, along) * 0.9, dot(p, vec2f(-along.y, along.x)) * 4.5);
-        let gp = q + slope * 3.0 - vec2f(t * 0.6, 0.0);
+        // Points carried along the current, nudged by the waves' slopes.
+        let gp = (p - flow_dir * t * (0.6 + pr.extra.y)) * vec2f(2.2, 2.6) + slope * 3.0;
         let flare = water_noise(gp + vec2f(t * 0.9, -t * 0.6)) * water_noise(gp * 1.7 - vec2f(t * 0.5, t * 0.8));
         // Broad drifting streaks gate the sparkles, so they gather in runs, not a sheet.
         let runs = smoothstep(0.55, 0.8, water_noise(p * vec2f(0.18, 0.18) + slope * 2.0 - flow_dir * t * 0.15));
         let glitter = smoothstep(0.5, 0.7, flare) * runs * smoothstep(0.02, 0.12, column) * (1.0 - smoothstep(0.3, 0.8, pixel));
-        a += vec3f(0.85, 0.93, 1.0) * glitter * pr.extra.z * shadow * dot(body_light, vec3f(0.2126, 0.7152, 0.0722));
+        a += vec3f(0.85, 0.93, 1.0) * glitter * pr.extra.z * shadow * luminance(body_light);
     }
 
     // Foam: broken islands along banks, streaks on swell crests, and flow foam.
@@ -407,7 +466,7 @@ fn fs_main(in: VsOut) -> SceneOut {
     let streaks = smoothstep(0.36, 0.65, water_noise(crest_uv));
     let crest_foam = crest * pr.shore.w * smoothstep(0.3, 0.64, noise) * streaks;
     let foam = clamp(shore_foam + crest_foam + flow.b * islands * pr.effects.w * 0.35, 0.0, 0.85);
-    let foam_color = vec3f(0.76, 0.86, 0.84) * dot(body_light, vec3f(0.2126, 0.7152, 0.0722));
+    let foam_color = vec3f(0.76, 0.86, 0.84) * luminance(body_light);
     m *= 1.0 - foam;
     a = a * (1.0 - foam) + foam_color * foam;
 
@@ -440,7 +499,7 @@ fn fs_main(in: VsOut) -> SceneOut {
         let ice = max(shelf, floe);
         // Open water is lighter and colder near the ice, darkest far out.
         let far_out = smoothstep(reach, reach + 26.0, shore);
-        a += pr.shallow.rgb * body_light * (1.0 - far_out) * 0.22 * m;
+        a += pr.shallow.rgb * body_light * (1.0 - far_out) * 0.22 * luminance(through) * m;
         if (ice > 0.0) {
             // Cracks between the plates of the shelf, and fine frost over everything.
             let crack_cells = ice_cells(p * 0.45);

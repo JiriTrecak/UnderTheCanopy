@@ -2,9 +2,9 @@
 //! vertex-pulled from level and depth textures), the ripple field and the caustics.
 
 use super::{
-    WaterDesc, WaterMesh, f16_bits, hash_lattice, profile_rows,
+    WAVES_SIZE, WaterDesc, WaterMesh, f16_bits, hash_lattice,
     ripples::{self, RingInstance, Ripples},
-    vertex_fields,
+    vertex_fields, wave_slopes,
 };
 use crate::{
     camera::CameraView,
@@ -67,7 +67,6 @@ pub struct WaterGpu {
     mesh: WaterMesh,
     origin: f32,
     index_buffer: wgpu::Buffer,
-    absorb: wgpu::RenderPipeline,
     pipeline: wgpu::RenderPipeline,
     group: wgpu::BindGroup,
     info: wgpu::Buffer,
@@ -249,7 +248,8 @@ fn reflection_cube(
 }
 
 impl WaterGpu {
-    /// Uploads the water of `terrain`; `None` when nothing is wet.
+    /// Uploads the water of `terrain`; `None` when nothing is wet. `profiles` is the
+    /// profile table the frame's group holds too ([`crate::shade::ShadeGpu`]).
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         device: &wgpu::Device,
@@ -260,6 +260,7 @@ impl WaterGpu {
         water: &WaterDesc,
         textures: &WaterTextures,
         frame_layout: &wgpu::BindGroupLayout,
+        profiles: &wgpu::Buffer,
     ) -> Result<Option<Self>> {
         let _span = tracing::info_span!("water_upload").entered();
         water.validate(terrain).map_err(anyhow::Error::msg)?;
@@ -287,19 +288,19 @@ impl WaterGpu {
             n * 4,
             [n, n],
         );
-        // Depth and distance to the shore, together.
-        let shore = crate::water::shore_distance(&depths, n);
+        // Depth, the distance to the nearest bank and its height, together.
+        let banks = super::medium::banks(terrain);
         let depth_bits: Vec<u16> = depths
             .iter()
-            .zip(&shore)
-            .flat_map(|(&d, &s)| [f16_bits(d), f16_bits(s)])
+            .zip(&banks)
+            .flat_map(|(&d, b)| [f16_bits(d), f16_bits(b[0]), f16_bits(b[1]), 0])
             .collect();
-        // Rows of 2-byte texels must be a multiple of 256 bytes for buffer copies, not for
+        // Rows of 8-byte texels must be a multiple of 256 bytes for buffer copies, not for
         // `write_texture`, so the grid uploads as is.
         let depth_texture = texture_2d(
             device,
             "water depth",
-            wgpu::TextureFormat::Rg16Float,
+            wgpu::TextureFormat::Rgba16Float,
             [n, n],
             usage,
         );
@@ -307,7 +308,7 @@ impl WaterGpu {
             queue,
             &depth_texture,
             bytemuck::cast_slice(&depth_bits),
-            n * 4,
+            n * 8,
             [n, n],
         );
         let flow_texture = texture_2d(
@@ -332,7 +333,46 @@ impl WaterGpu {
             usage,
         );
         write_2d(queue, &hash_texture, &hash_lattice(), 512, [256, 256]);
-        bytes += u64::from(n * n) * 8 + u64::from(span * span) * 4 + 256 * 256 * 2;
+        bytes += u64::from(n * n) * 12 + u64::from(span * span) * 4 + 256 * 256 * 2;
+        // The small waves' slopes, every mip.
+        let waves = wave_slopes();
+        let wave_texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("water waves"),
+            size: wgpu::Extent3d {
+                width: WAVES_SIZE,
+                height: WAVES_SIZE,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: waves.len() as u32,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rg8Snorm,
+            usage,
+            view_formats: &[],
+        });
+        for (level, texels) in waves.iter().enumerate() {
+            let side = (WAVES_SIZE >> level).max(1);
+            queue.write_texture(
+                wgpu::TexelCopyTextureInfo {
+                    texture: &wave_texture,
+                    mip_level: level as u32,
+                    origin: wgpu::Origin3d::ZERO,
+                    aspect: wgpu::TextureAspect::All,
+                },
+                bytemuck::cast_slice(texels),
+                wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(side * 2),
+                    rows_per_image: Some(side),
+                },
+                wgpu::Extent3d {
+                    width: side,
+                    height: side,
+                    depth_or_array_layers: 1,
+                },
+            );
+            bytes += u64::from(side * side) * 2;
+        }
 
         let (reflection, cube_bytes) =
             reflection_cube(device, queue, pack, textures.reflection.as_ref())?;
@@ -351,12 +391,6 @@ impl WaterGpu {
                 [128, 128, 0, 255],
             ),
         };
-        let rows: Vec<[[f32; 4]; 8]> = water.profiles.iter().map(profile_rows).collect();
-        let profiles = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("water profiles"),
-            contents: bytemuck::cast_slice(&rows),
-            usage: wgpu::BufferUsages::STORAGE,
-        });
         let info = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("water info"),
             size: std::mem::size_of::<WaterInfo>() as u64,
@@ -421,6 +455,7 @@ impl WaterGpu {
                     vf,
                     wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
                 ),
+                entry(10, frag, tex(FILTERABLE, D2)),
             ],
         });
         let view = |t: &wgpu::Texture| t.create_view(&Default::default());
@@ -429,6 +464,7 @@ impl WaterGpu {
             view(&depth_texture),
             view(&flow_texture),
             view(&hash_texture),
+            view(&wave_texture),
         ];
         let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("water"),
@@ -474,6 +510,10 @@ impl WaterGpu {
                     binding: 9,
                     resource: wgpu::BindingResource::Sampler(&clamp_linear),
                 },
+                wgpu::BindGroupEntry {
+                    binding: 10,
+                    resource: wgpu::BindingResource::TextureView(&views[4]),
+                },
             ],
         });
         let module = crate::shader::module(
@@ -492,16 +532,8 @@ impl WaterGpu {
             dst_factor: wgpu::BlendFactor::One,
             operation: wgpu::BlendOperation::Add,
         };
-        // First draw: the bed times the absorption's hue.
-        let multiply = wgpu::BlendState {
-            color: wgpu::BlendComponent {
-                src_factor: wgpu::BlendFactor::Zero,
-                dst_factor: wgpu::BlendFactor::Src,
-                operation: wgpu::BlendOperation::Add,
-            },
-            alpha: keep_alpha,
-        };
-        // Second draw: premultiplied surface over the dimmed bed.
+        // The premultiplied surface over what lies under it, already seen through the
+        // water (`scene_out`).
         let over = wgpu::BlendState {
             color: wgpu::BlendComponent {
                 src_factor: wgpu::BlendFactor::One,
@@ -533,7 +565,6 @@ impl WaterGpu {
                 cache: None,
             })
         };
-        let absorb = surface("fs_absorb", multiply, false);
         // The surface writes its depth: post effects see the water, not the bed.
         let pipeline = surface("fs_main", over, true);
 
@@ -643,7 +674,6 @@ impl WaterGpu {
             origin: terrain.origin,
             mesh,
             index_buffer,
-            absorb,
             pipeline,
             group,
             info,
@@ -797,17 +827,16 @@ impl WaterGpu {
         1
     }
 
-    /// The water surface, after every opaque surface of the forward pass: the
-    /// absorption over the bed, then the surface.
-    /// Triangles of the latest prepared frame (both draws).
+    /// Triangles of the latest prepared frame.
     pub fn triangles(&self) -> u64 {
-        2 * self
-            .draws
+        self.draws
             .iter()
             .map(|&(_, n)| u64::from(n / 3))
             .sum::<u64>()
     }
 
+    /// The water surface, after every opaque surface of the forward pass (which saw what
+    /// lies under it through the water already).
     pub fn draw<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>, frame: &'a wgpu::BindGroup) -> u32 {
         if self.draws.is_empty() {
             return 0;
@@ -815,13 +844,11 @@ impl WaterGpu {
         pass.set_bind_group(0, frame, &[]);
         pass.set_bind_group(1, &self.group, &[]);
         pass.set_index_buffer(self.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
-        for pipeline in [&self.absorb, &self.pipeline] {
-            pass.set_pipeline(pipeline);
-            for &(start, count) in &self.draws {
-                pass.draw_indexed(start..start + count, 0, 0..1);
-            }
+        pass.set_pipeline(&self.pipeline);
+        for &(start, count) in &self.draws {
+            pass.draw_indexed(start..start + count, 0, 0..1);
         }
-        2 * self.draws.len() as u32
+        self.draws.len() as u32
     }
 }
 

@@ -108,6 +108,25 @@ pub struct WaterProfile {
     pub waves: Option<WaterWaves>,
     /// Frozen water: an ice shelf along the shore and floes drifting near it.
     pub ice: Option<WaterIce>,
+    /// The sky the water reflects; without one it reflects the shared woodland sky.
+    pub sky: Option<WaterSky>,
+    /// `#rrggbb`: the colour banks and walls show in the water's reflection (a dark
+    /// earth by default).
+    pub bank_color: Option<String>,
+}
+
+/// The sky a water reflects: a gradient from its horizon to its zenith with drifting
+/// clouds, lit by the hour's daylight.
+#[skip_serializing_none]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct WaterSky {
+    /// `#rrggbb`: the sky straight up.
+    pub zenith: String,
+    /// `#rrggbb`: the sky at the horizon.
+    pub horizon: String,
+    /// How cloudy (0 clear, 1 overcast).
+    pub clouds: f64,
 }
 
 /// The ice of frozen water.
