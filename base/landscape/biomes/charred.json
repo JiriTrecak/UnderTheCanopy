@@ -1,0 +1,74 @@
+{
+  "base": "underleaf",
+  "name": "Charred",
+  "description": "A red desert canyon: fine red sand, olive grass stains towards the rims, sandstone walls, dark wet ground by deep water.",
+  "atmosphere": "atmosphere.charred",
+  "terrain": {
+    "soil": {
+      "albedo": "asset.terrain.charred-sand",
+      "normal": "asset.terrain.charred-sand-normal",
+      "tiling": 1.6,
+      "blend": -1
+    },
+    "grass": {
+      "albedo": "asset.terrain.charred-grass",
+      "normal": "asset.terrain.charred-grass-normal",
+      "tiling": 2.4,
+      "blend": 0.3,
+      "breakup": 0,
+      "tint": "#c4c48c"
+    },
+    "dirt": {
+      "albedo": "asset.terrain.charred-rim-rock",
+      "normal": "asset.terrain.charred-rim-rock-normal",
+      "tiling": 1.8,
+      "blend": 0.35,
+      "breakup": 0
+    },
+    "waterbed": {
+      "albedo": "asset.terrain.charred-wet-soil",
+      "normal": "asset.terrain.charred-wet-soil-normal",
+      "tiling": 2.0,
+      "blend": 0.3,
+      "breakup": 0
+    },
+    "stones": {
+      "albedo": "asset.terrain.charred-rim-rock",
+      "normal": "asset.terrain.charred-rim-rock-normal",
+      "tiling": 1.8,
+      "blend": 0.35
+    },
+    "rock": {
+      "albedo": "asset.terrain.charred-rim-rock",
+      "normal": "asset.terrain.charred-rim-rock-normal",
+      "tiling": 1.8,
+      "blend": 0.35
+    },
+    "extra": []
+  },
+  "water": "water.charred-canyon",
+  "surroundings": {
+    "floorTexture": "asset.terrain.charred-sand",
+    "floorColor": "#9a5a42",
+    "forest": null
+  },
+  "groundCover": {
+    "radius": 0,
+    "strength": 0
+  },
+  "motes": {
+    "dust": 260,
+    "dustBrightness": 0.9,
+    "leaves": 0
+  },
+  "blocks": {
+    "cliff": {
+      "name": "Sandstone strata",
+      "albedo": "asset.terrain.wall-charred-strata/data.bin",
+      "normal": "asset.terrain.wall-charred-strata-normal/data.bin",
+      "tile": 3.0,
+      "roughness": 0.85,
+      "frost": 0
+    }
+  }
+}
