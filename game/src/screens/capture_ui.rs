@@ -739,7 +739,7 @@ fn undo_all(ui: &mut Ui, n: usize) {
 /// daylight, a mood selected and moved on the timeline, a derived atmosphere; and the map
 /// panel's atmosphere picker.
 fn atmosphere_flows(ui: &mut Ui) {
-    use egui::PointerButton;
+    use egui::{PointerButton, pos2};
     ui.flow("atmosphere picker");
     ui.editor.select(canopy_editor::Kind::Maps);
     ui.editor.open_first(1);
@@ -802,6 +802,30 @@ fn atmosphere_flows(ui: &mut Ui) {
         ui.check(ui.shows("variant"), "a derived atmosphere opens");
     }
     undo_all(ui, 12);
+    // The ground brush (D125): a stroke paints cells, as one undo step.
+    ui.flow("ground brush");
+    ui.editor.select(canopy_editor::Kind::Maps);
+    ui.editor.open_first(1);
+    ui.settle();
+    ui.frames(10);
+    ui.key(egui::Key::D, egui::Modifiers::NONE);
+    ui.check(
+        ui.shows("Shift paints the base"),
+        "D picks the ground brush",
+    );
+    let before = unsaved(ui);
+    let (w, h) = (
+        ui.rig.size[0] as f32 / ui.rig.scale,
+        ui.rig.size[1] as f32 / ui.rig.scale,
+    );
+    ui.drag(
+        pos2(w * 0.42, h * 0.5),
+        pos2(w * 0.55, h * 0.52),
+        PointerButton::Primary,
+    );
+    ui.settle();
+    ui.check(unsaved(ui) > before, "painting the ground is an edit");
+    undo_all(ui, 4);
 }
 
 /// The block editor: its tools by click and key, the views, placing, selecting and

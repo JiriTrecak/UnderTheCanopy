@@ -372,8 +372,17 @@ pub fn generate(map: &UtcMap, biome: &BiomeConfig) -> Option<Generated> {
         bytes: &base,
         side: vertices,
     };
-    let objects = scatter(&cells, recipe, &Dressing::of(map, seed), seed);
-    let decals = decals(&cells, &heights, &base, recipe, seed);
+    // A hand-dressed map (D125) gets no scattered scenery and no decals.
+    let objects = if recipe.manual {
+        Vec::new()
+    } else {
+        scatter(&cells, recipe, &Dressing::of(map, seed), seed)
+    };
+    let decals = if recipe.manual {
+        Vec::new()
+    } else {
+        decals(&cells, &heights, &base, recipe, seed)
+    };
     let water = Heights {
         bytes: &out.authoring.terrain.water_heights.0,
         side: vertices,
@@ -1101,6 +1110,63 @@ fn ground(map: &mut UtcMap, cells: &Cells, recipe: &BlockLook, biome: &BiomeConf
         });
     }
     terrain.paint = paint;
+    // Hand-dressed (D125): no cover, shade or generated paint; the ground is the map's own,
+    // painted cell by cell.
+    if recipe.manual {
+        terrain.grass = floats(std::iter::repeat_n(0.0, side * side));
+        terrain.shade = None;
+        terrain.paint = cell_paint(terrain.ground.as_ref(), biome, span, side);
+    }
+}
+
+/// The ground painted cell by cell (`terrain/ground.grid`) as the layers' weights per
+/// vertex: each vertex takes the share of the four cells around it that hold a layer, and
+/// the layer's own sharpness shapes the blend between cells by its texture's height.
+/// Cells holding 0 (or nothing painted) show the biome's base ground.
+fn cell_paint(
+    ground: Option<&Grid>,
+    biome: &BiomeConfig,
+    span: usize,
+    side: usize,
+) -> Vec<PaintLayer> {
+    let Some(ground) = ground.filter(|g| g.0.len() == span * span) else {
+        return Vec::new();
+    };
+    let layers = biome.terrain.ordered();
+    let cell = |x: usize, z: usize| ground.0[z.min(span - 1) * span + x.min(span - 1)];
+    let mut out = Vec::new();
+    // One weight layer per painted layer, once per material.
+    let mut seen: Vec<&str> = Vec::new();
+    for (index, layer) in layers.iter().enumerate().skip(1) {
+        if seen.contains(&layer.albedo.as_str()) || !ground.0.contains(&(index as u8)) {
+            continue;
+        }
+        seen.push(&layer.albedo);
+        let same = |v: u8| {
+            v as usize == index
+                || layers
+                    .get(v as usize)
+                    .is_some_and(|l| v != 0 && l.albedo == layer.albedo)
+        };
+        let mut weights = Vec::with_capacity(side * side);
+        for vz in 0..side {
+            for vx in 0..side {
+                let (x0, z0) = (vx.saturating_sub(1), vz.saturating_sub(1));
+                let (x1, z1) = (vx.min(span - 1), vz.min(span - 1));
+                let n = [(x0, z0), (x1, z0), (x0, z1), (x1, z1)]
+                    .iter()
+                    .filter(|&&(x, z)| same(cell(x, z)))
+                    .count();
+                weights.push(n as f32 / 4.0);
+            }
+        }
+        out.push(PaintLayer {
+            material: layer.albedo.clone(),
+            weights: floats(weights.into_iter()),
+            variants: None,
+        });
+    }
+    out
 }
 
 /// Candidate points `spacing` apart, jittered, over the map and its halo.
@@ -2009,6 +2075,12 @@ fn face_strip(mesh: &mut MeshBuilder, heights: &Heights, s: &Segment, look: &Cli
             let p = Vec3::new(px, y, pz);
             // Domed stones of their own depth, deep grooves between them; the lip and
             // the foot stand out less.
+            if look.clean {
+                // A clean bank: the profile itself, lit a little darker towards its foot.
+                points.push(p);
+                open.push(1.0 - 0.25 * (r as f32 / (rows - 1) as f32));
+                continue;
+            }
             let (edge, id, centre) = stones_with_centre(p, look.stone, grain, seed);
             let face = if r == 0 || r == rows - 1 { 0.35 } else { 1.0 };
             let dome = 1.0 - 0.55 * (centre * centre).min(1.0);
@@ -2359,8 +2431,9 @@ fn cliffs(
             );
         }
     }
-    // Rubble on ramps, a few stones along cliff tops, boulders heaped on closed rock.
-    let span = cells.span;
+    // Rubble on ramps, a few stones along cliff tops, boulders heaped on closed rock; none
+    // on a hand-dressed map (D125).
+    let span = if recipe.manual { 0 } else { cells.span };
     let halo = MAP_HALO as f32;
     let b = BLOCK as i32;
     for cz in 0..span {

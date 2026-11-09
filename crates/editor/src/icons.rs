@@ -57,6 +57,8 @@ pub enum Icon {
     Lab,
     // Atmospheres (D124): a sun over the horizon.
     Atmosphere,
+    // The ground brush (D125): soil in layers.
+    Ground,
     // Campaign outlines (D110): the early access line, the tabletop's eraser and springs.
     Lock,
     Eraser,
@@ -492,6 +494,29 @@ fn parts(icon: Icon) -> Vec<Part> {
             }
             parts
         }
+        Icon::Ground => vec![
+            Open(vec![
+                [3.0, 9.0],
+                [7.0, 7.5],
+                [12.0, 9.0],
+                [17.0, 7.5],
+                [21.0, 9.0],
+            ]),
+            Open(vec![
+                [3.0, 14.0],
+                [7.0, 12.5],
+                [12.0, 14.0],
+                [17.0, 12.5],
+                [21.0, 14.0],
+            ]),
+            Open(vec![
+                [3.0, 19.0],
+                [7.0, 17.5],
+                [12.0, 19.0],
+                [17.0, 17.5],
+                [21.0, 19.0],
+            ]),
+        ],
         Icon::Lab => vec![
             Open(vec![[9.0, 3.0], [15.0, 3.0]]),
             Closed(vec![

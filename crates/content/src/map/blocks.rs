@@ -556,6 +556,7 @@ impl Blocks {
             overlay: None,
             blocks: None,
             block_paint: None,
+            ground: None,
             shape: None,
         };
         self.apply(&mut terrain);
@@ -955,6 +956,7 @@ mod tests {
             overlay: None,
             blocks: None,
             block_paint: None,
+            ground: None,
             shape: None,
         }
     }

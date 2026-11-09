@@ -1,0 +1,68 @@
+{
+  "base": "underleaf",
+  "name": "Forest floor",
+  "description": "Hand-dressed forest soil: painted cell by cell, clean banks, everything else placed.",
+  "terrain": {
+    "soil": {
+      "albedo": "asset.terrain.forest-soil-light",
+      "normal": "asset.terrain.forest-soil-light-normal",
+      "tiling": 0.25,
+      "blend": -1
+    },
+    "grass": {
+      "albedo": "asset.terrain.forest-soil-dark",
+      "normal": "asset.terrain.forest-soil-dark-normal",
+      "tiling": 0.25,
+      "blend": 0.3,
+      "breakup": 0,
+      "edge": 0
+    },
+    "dirt": {
+      "albedo": "asset.terrain.forest-soil-grey",
+      "normal": "asset.terrain.forest-soil-grey-normal",
+      "tiling": 0.25,
+      "blend": 0.3,
+      "breakup": 0,
+      "edge": 0
+    },
+    "stones": {
+      "albedo": "asset.terrain.forest-soil-grey",
+      "normal": "asset.terrain.forest-soil-grey-normal",
+      "tiling": 0.25,
+      "blend": 0.3
+    },
+    "extra": []
+  },
+  "groundCover": {
+    "radius": 0,
+    "strength": 0
+  },
+  "blocks": {
+    "manual": true,
+    "frameRise": 0,
+    "frameCover": 0,
+    "frameShade": 0,
+    "faces": [],
+    "levels": [],
+    "patches": [],
+    "decals": [],
+    "scatter": [],
+    "cliff": {
+      "albedo": "asset.terrain.debug-cliff/data.bin",
+      "normal": "asset.terrain.debug-cliff-normal/data.bin",
+      "tile": 3.0,
+      "roughness": 0.9,
+      "clean": true,
+      "relief": 0,
+      "slope": 0.35,
+      "wander": 0,
+      "overhang": 0,
+      "rubble": 0,
+      "rampRubble": 0,
+      "topRubble": 0,
+      "roots": null,
+      "spikes": null,
+      "crown": null
+    }
+  }
+}

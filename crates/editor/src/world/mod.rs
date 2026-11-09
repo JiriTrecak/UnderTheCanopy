@@ -61,10 +61,12 @@ pub enum BlockTool {
     Shape,
     /// The light layer (M7): picks placed lights and the sun to edit them.
     Lights,
+    /// The ground painted cell by cell (D125): the biome's soils (Shift: its base).
+    Ground,
 }
 
 impl BlockTool {
-    const ALL: [BlockTool; 12] = [
+    const ALL: [BlockTool; 13] = [
         BlockTool::Shape,
         BlockTool::Raise,
         BlockTool::Level,
@@ -77,6 +79,7 @@ impl BlockTool {
         BlockTool::Round,
         BlockTool::Select,
         BlockTool::Lights,
+        BlockTool::Ground,
     ];
 
     pub fn named(name: &str) -> Option<Self> {
@@ -99,7 +102,13 @@ impl BlockTool {
             BlockTool::Select => "Select",
             BlockTool::Shape => "Shape",
             BlockTool::Lights => "Lights",
+            BlockTool::Ground => "Ground",
         }
+    }
+
+    /// Whether it paints cell by cell (a radius in cells, outlines filled cell by cell).
+    pub fn cellwise(self) -> bool {
+        matches!(self, BlockTool::Cells | BlockTool::Ground)
     }
 
     fn key(self) -> egui::Key {
@@ -116,6 +125,7 @@ impl BlockTool {
             BlockTool::Select => egui::Key::S,
             BlockTool::Shape => egui::Key::K,
             BlockTool::Lights => egui::Key::L,
+            BlockTool::Ground => egui::Key::D,
         }
     }
 
@@ -149,13 +159,16 @@ impl BlockTool {
             BlockTool::Lights => {
                 "Click a light or the sun to edit it, drag a box round several (Shift adds); Shift L shows the lights with every tool"
             }
+            BlockTool::Ground => {
+                "Paint the ground cell by cell with the chosen soil (Shift: the base soil)"
+            }
         }
     }
 
     /// Whether the tool works along a stroke rather than a box.
     fn strokes(self, brush: bool) -> bool {
         match self {
-            BlockTool::Ramp | BlockTool::Cells | BlockTool::Shape => true,
+            BlockTool::Ramp | BlockTool::Cells | BlockTool::Ground | BlockTool::Shape => true,
             BlockTool::Cut | BlockTool::Place | BlockTool::Select | BlockTool::Lights => false,
             _ => brush,
         }
@@ -336,6 +349,9 @@ pub struct State {
     /// The kind Paint and Cells lay down.
     pub kind: BlockKind,
     pub cell_kind: BlockKind,
+    /// The soil Ground paints, and the soils the map's biome offers: (value, name).
+    pub ground: u8,
+    pub grounds: Vec<(u8, String)>,
     /// The face Face gives.
     pub style: u8,
     /// Block tools follow a brush stroke instead of a box (B).
@@ -434,6 +450,8 @@ impl Default for State {
         Self {
             tool: BlockTool::default(),
             kind: BlockKind::default(),
+            ground: 1,
+            grounds: Vec::new(),
             cell_kind: BlockKind::Ice,
             style: 1,
             brush: false,
@@ -644,6 +662,8 @@ pub struct BlockOp {
     pub style: u8,
     /// Shape: its brush.
     pub sculpt: Option<sculpt::Sculpt>,
+    /// Ground: the soil painted (0 the base, n the biome's ground layer n).
+    pub ground: u8,
 }
 
 impl BlockOp {
@@ -663,6 +683,7 @@ impl BlockOp {
             fill: false,
             style: 0,
             sculpt: None,
+            ground: 0,
         }
     }
 }
@@ -709,7 +730,7 @@ fn centre(x: i32, z: i32) -> Vec2 {
 /// The columns an op works on: its box, or those within its brush of its stroke.
 pub fn footprint(blocks: &Blocks, op: &BlockOp) -> Vec<(i32, i32)> {
     // An outline filled: every column whose centre is inside it.
-    if op.fill && op.path.len() >= 3 && op.tool != BlockTool::Cells {
+    if op.fill && op.path.len() >= 3 && !op.tool.cellwise() {
         let (lo, hi) = op.path.iter().fold(
             (Vec2::splat(f32::MAX), Vec2::splat(f32::MIN)),
             |(lo, hi), p| (lo.min(Vec2::from_array(*p)), hi.max(Vec2::from_array(*p))),
@@ -778,6 +799,9 @@ fn cell_footprint(blocks: &Blocks, op: &BlockOp) -> Vec<(i32, i32)> {
 
 /// The step `op` makes of the session's blocks (none when nothing changes).
 pub fn apply(session: &mut Session, op: &BlockOp) -> Option<crate::tabs::Edit> {
+    if op.tool == BlockTool::Ground {
+        return paint_ground(session, op);
+    }
     let blocks = blocks_of(session)?;
     let start = blocks.at(op.from.0, op.from.1);
     let reverse = op.reverse;
@@ -792,7 +816,9 @@ pub fn apply(session: &mut Session, op: &BlockOp) -> Option<crate::tabs::Edit> {
         BlockTool::Cells if reverse => "Clear painted cells",
         BlockTool::Cells => "Paint cells",
         BlockTool::Face => "Cliff face",
-        BlockTool::Place | BlockTool::Select | BlockTool::Lights => return None,
+        BlockTool::Place | BlockTool::Select | BlockTool::Lights | BlockTool::Ground => {
+            return None;
+        }
         BlockTool::Round if reverse => "Uncut corners",
         BlockTool::Round => "Round corners",
         BlockTool::Shape => match op.sculpt.as_ref().map(|s| s.brush) {
@@ -811,6 +837,64 @@ pub fn apply(session: &mut Session, op: &BlockOp) -> Option<crate::tabs::Edit> {
         let twin = (symmetry != Symmetry::None).then(|| symmetry.op(op, size, blocks.side as i32));
         change_mirrored(blocks, op, start, twin.as_ref(), symmetry);
     })
+}
+
+/// The ground painted cell by cell (D125) along `op`'s stroke (and its mirror's), as one
+/// undo step writing `terrain/ground.grid`.
+fn paint_ground(session: &mut Session, op: &BlockOp) -> Option<crate::tabs::Edit> {
+    let blocks = blocks_of(session)?;
+    let size = session.map.as_ref().map_or(0, |m| m.size);
+    let symmetry = session.blocks.symmetry;
+    let mut cells = cell_footprint(&blocks, op);
+    if symmetry != Symmetry::None {
+        cells.extend(cell_footprint(
+            &blocks,
+            &symmetry.op(op, size, blocks.side as i32),
+        ));
+    }
+    let root = session.root.clone();
+    let map = session.map.as_mut()?;
+    let terrain = &mut map.authoring.terrain;
+    let span = terrain.span() as usize;
+    let value = if op.reverse { 0 } else { op.ground };
+    let ground = terrain
+        .ground
+        .get_or_insert_with(|| canopy_content::map::grid::Grid(vec![0; span * span]));
+    if ground.0.len() != span * span {
+        ground.0 = vec![0; span * span];
+    }
+    let mut changed = false;
+    for (x, z) in cells {
+        let i = z as usize * span + x as usize;
+        if let Some(c) = ground.0.get_mut(i)
+            && *c != value
+        {
+            *c = value;
+            changed = true;
+        }
+    }
+    if !changed {
+        return None;
+    }
+    let bytes = ground.0.clone();
+    session.own = true;
+    session.stale = true;
+    let label = if op.reverse {
+        "Ground back to the base"
+    } else {
+        "Paint the ground"
+    };
+    Some(step(
+        session,
+        label,
+        vec![Command::Grid {
+            document: format!("{root}/terrain/ground.grid"),
+            element: Sample::U8,
+            width: span as u32,
+            height: span as u32,
+            bytes,
+        }],
+    ))
 }
 
 /// `op`, then its mirror `twin`: a column both reach is raised or lowered once (a plateau
@@ -940,7 +1024,11 @@ fn change(blocks: &mut Blocks, op: &BlockOp, start: Block) {
                 }
             }
         }
-        BlockTool::Place | BlockTool::Select | BlockTool::Shape | BlockTool::Lights => {}
+        BlockTool::Place
+        | BlockTool::Select
+        | BlockTool::Shape
+        | BlockTool::Lights
+        | BlockTool::Ground => {}
         BlockTool::Round => round(blocks, &columns, reverse),
     }
 }
@@ -2300,7 +2388,7 @@ pub fn show(
             - i32::from(input.key_pressed(egui::Key::OpenBracket));
         if grow != 0 {
             let state = &mut session.blocks;
-            if state.tool == BlockTool::Cells {
+            if state.tool.cellwise() {
                 state.cell_radius = (state.cell_radius as i32 + grow).clamp(1, 16) as u8;
             } else if state.tool == BlockTool::Shape {
                 state.shape_radius = (state.shape_radius + grow as f32 * 0.5).clamp(0.5, 16.0);
@@ -2382,7 +2470,7 @@ pub fn show(
     let state = &session.blocks;
     let strokes = state.tool.strokes(state.brush || state.lasso);
     let radius = match state.tool {
-        BlockTool::Cells => state.cell_radius as f32,
+        BlockTool::Cells | BlockTool::Ground => state.cell_radius as f32,
         BlockTool::Shape => state.shape_radius,
         _ => state.radius as f32,
     };
@@ -2439,7 +2527,7 @@ pub fn show(
             }
             return;
         }
-        if op.tool == BlockTool::Cells {
+        if op.tool.cellwise() {
             return;
         }
         for (x, z) in footprint(&blocks, op) {
@@ -2458,6 +2546,7 @@ pub fn show(
         } else {
             state.kind
         },
+        ground: state.ground,
         point: column.map(|(_, p)| [p.x, p.z]),
         brush: state.brush || state.lasso,
         fill: state.lasso
@@ -2536,7 +2625,7 @@ pub fn show(
                     reason(&painter, at, why);
                 }
             }
-            if op.tool == BlockTool::Cells {
+            if op.tool.cellwise() {
                 for q in &op.path {
                     let y = crate::map::tools::ground_at(map, q[0], q[1]);
                     ring(
@@ -2568,7 +2657,9 @@ pub fn show(
         }
         (None, Some((c, p))) => match state.tool {
             BlockTool::Lights => {}
-            BlockTool::Cells => ring(p, radius.max(0.5), Color32::from_white_alpha(200)),
+            BlockTool::Cells | BlockTool::Ground => {
+                ring(p, radius.max(0.5), Color32::from_white_alpha(200))
+            }
             // Place shows where it will land and what it puts down (its ghost), red with
             // the reason where it may not stand.
             BlockTool::Place => {
@@ -2815,7 +2906,7 @@ pub fn show(
     {
         let twin = symmetry.op(o, map_size, side);
         let faint = Color32::from_rgba_unmultiplied(255, 214, 120, 110);
-        if twin.tool == BlockTool::Cells {
+        if twin.tool.cellwise() {
             for q in &twin.path {
                 let y = crate::map::tools::ground_at(map, q[0], q[1]);
                 ring(Vec3::new(q[0], y, q[1]), radius.max(0.5), faint);

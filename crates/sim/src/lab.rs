@@ -106,6 +106,7 @@ pub fn map(lab: &Lab) -> UtcMap {
                 overlay: None,
                 blocks: None,
                 block_paint: None,
+                ground: None,
                 shape: None,
             },
             version: Version,

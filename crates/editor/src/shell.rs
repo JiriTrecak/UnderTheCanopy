@@ -1021,6 +1021,30 @@ impl Shell {
             .as_ref()
             .map(|b| b.faces.iter().map(|f| f.name.clone()).collect())
             .unwrap_or_default();
+        // The soils Ground paints (D125): the biome's ground layers, once each, by their
+        // texture's name (the water's bed is the water's).
+        session.blocks.grounds = {
+            let layers = resources.looks[&key].biome.terrain.ordered();
+            let mut out: Vec<(u8, String)> = Vec::new();
+            let mut seen: Vec<&str> = Vec::new();
+            for (i, layer) in layers.iter().enumerate() {
+                if i == 3 || seen.contains(&layer.albedo.as_str()) {
+                    continue;
+                }
+                seen.push(&layer.albedo);
+                let name = layer
+                    .albedo
+                    .trim_start_matches("asset.terrain.")
+                    .replace('-', " ");
+                let mut name = name.chars();
+                let name = name
+                    .next()
+                    .map(|c| c.to_uppercase().chain(name).collect())
+                    .unwrap_or_default();
+                out.push((i as u8, name));
+            }
+            out
+        };
         if session.blocks.palette.biome != biome {
             session.blocks.palette = crate::world::palette::Palette::new(
                 &biome,

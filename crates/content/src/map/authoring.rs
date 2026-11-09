@@ -193,6 +193,13 @@ pub struct TerrainData {
     /// (`terrain/block-paint.grid`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub block_paint: Option<Grid>,
+    /// The ground painted cell by cell, `u8` per cell (halo included): 0 is the biome's
+    /// base ground, n its ground layer n (its `terrain` layers in order: soil, grass, dirt,
+    /// waterbed, stones, rock, then the extras), blended between cells by each layer's
+    /// sharpness (D125). Read by biomes whose block recipe is `manual`. Optional
+    /// (`terrain/ground.grid`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ground: Option<Grid>,
     /// The sculpted ground (D122): `i16` centimetres per block corner (`(columns + 1)²`,
     /// halo included) over the column's level, so hills, slopes and hollows shape the
     /// ground within a level ([`super::shape`]). Optional (`terrain/shape.grid`); absent
@@ -478,6 +485,9 @@ impl TerrainData {
             .map(|g| g.exactly(self.cell_count()))
         {
             errors.push(grid_error("blockPaint", message));
+        }
+        if let Some(Err(message)) = self.ground.as_ref().map(|g| g.exactly(self.cell_count())) {
+            errors.push(grid_error("ground", message));
         }
         if let Some(shape) = &self.shape {
             for message in super::shape::check(self, shape) {

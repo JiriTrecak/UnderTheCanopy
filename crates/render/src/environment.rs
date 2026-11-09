@@ -520,6 +520,11 @@ pub struct BlockLook {
     /// The generator's seed, mixed with each map's.
     #[serde(default)]
     pub seed: u32,
+    /// Hand-dressed (D125): the generator paints, scatters, decorates and strews nothing.
+    /// The ground is the map's per-cell paint (`terrain/ground.grid`), cliffs fall as the
+    /// recipe's banks, and water keeps its shores; everything else is placed by hand.
+    #[serde(default)]
+    pub manual: bool,
     /// Painted on ice blocks.
     pub ice: Option<String>,
     /// Painted on ramps and along cliff tops and feet.
@@ -670,6 +675,10 @@ pub struct CliffLook {
     /// Metres one texture tile covers.
     pub tile: f32,
     pub roughness: f32,
+    /// A clean bank (D125): one smooth surface from lip to foot carrying the texture,
+    /// with no stones, grooves or relief of its own; props dress it by hand.
+    #[serde(default)]
+    pub clean: bool,
     /// Size of the stone blocks the face is broken into (metres).
     pub stone: f32,
     /// How the stones stretch along the face, up it and out of it (1 each: round; a
