@@ -298,7 +298,7 @@ fn banks_seen(p: vec2f, level: f32, dir: vec3f) -> vec2f {
         let d = b.x;
         let y = rise * s;
         if (d < 0.3) {
-            let soft = 0.2 + s * 0.05;
+            let soft = 0.5 + s * 0.15;
             return vec2f(smoothstep(-soft, soft, b.y - level - y), s);
         }
         // Higher than any bank around: the sky.
@@ -327,7 +327,7 @@ fn mirror_seen(p: vec2f, level: f32, dir: vec3f, run: f32) -> vec4f {
     let inside = all(uv > vec2f(0.002)) && all(uv < vec2f(0.998));
     let seen_depth = textureSampleLevel(mirror, clamp_linear, uv, 0.0).a;
     let tolerance = 0.8 + clip.w * 0.03;
-    let there = 1.0 - smoothstep(tolerance * 0.5, tolerance, abs(seen_depth - clip.w));
+    let there = 1.0 - smoothstep(tolerance * 0.4, tolerance * 1.6, abs(seen_depth - clip.w));
     // The ray's length: crisp at the waterline, a level blurrier each doubling.
     let length_run = run / across;
     let lod = clamp(log2(1.0 + length_run * 0.7), 0.0, water.mirror.y);
@@ -410,7 +410,7 @@ fn fs_main(in: VsOut) -> SceneOut {
     // Light: the old water's sun and ambient terms, normalised to the sunlit water.
     let sun_dir = frame.sun_direction.xyz;
     let direct = frame.sun.rgb / PI;
-    let shadow = sun_shadow_at(in.world);
+    let shadow = soft_sun_shadow_at(in.world);
     let ambient = water.ambient.rgb * 0.6;
     let light = direct * max(sun_dir.y, 0.0) * mix(0.38, 1.0, shadow) + ambient;
     let full_sun = direct * max(sun_dir.y, 0.0) + ambient;
@@ -449,7 +449,7 @@ fn fs_main(in: VsOut) -> SceneOut {
     let rise = max(near.y - in.level, 0.0);
     let hidden = rise / (rise + near.x * 3.0 + 0.5) * smoothstep(0.3, 1.5, rise);
     let walled = 1.0 - 0.6 * hidden;
-    m *= walled;
+    m *= mix(1.0, walled, 0.35);
     a *= walled;
     var reflected = sky_seen(dir, p, pr, sky_light) * mix(1.0, walled, 0.6);
     let walls = banks_seen(p, in.level, dir);
@@ -560,5 +560,8 @@ fn fs_main(in: VsOut) -> SceneOut {
         }
     }
 
-    return scene_out_premultiplied(vec4f(a, 1.0 - m), in.world);
+    // The surface fades in from where the ground meets it, so a bank at the water's
+    // level has a soft waterline, not the cells' outline.
+    let edge_fade = smoothstep(0.0, 0.15, column);
+    return scene_out_premultiplied(vec4f(a * edge_fade, 1.0 - mix(1.0, m, edge_fade)), in.world);
 }

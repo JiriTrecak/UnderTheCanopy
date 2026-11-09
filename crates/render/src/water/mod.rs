@@ -263,12 +263,21 @@ pub struct WaterMesh {
 
 impl WaterMesh {
     /// Cells the old water drew: wet at the centre (bilinear ground and water) or at any
-    /// corner.
+    /// corner, over the terrain's own water heights.
     pub fn build(terrain: &TerrainDesc) -> Self {
+        Self::build_on(terrain, &terrain.water)
+    }
+
+    /// The cells to draw over the surface `levels` (per vertex; [`medium::NO_WATER`]
+    /// where there is none): wet at the centre or at a corner, and with a level at every
+    /// corner, so a cell's surface lies flat on the water's plane and never dives to a
+    /// dry vertex's height (the glass sheets once seen along banks and walls).
+    pub fn build_on(terrain: &TerrainDesc, levels: &[f32]) -> Self {
         let span = terrain.span as usize;
         let w = span + 1;
         let chunks = terrain.span / CHUNK;
-        let wet_vertex = |i: usize| terrain.heights[i] <= terrain.water[i] + WET_MARGIN;
+        let wet_vertex = |i: usize| terrain.heights[i] <= levels[i] + WET_MARGIN;
+        let has_level = |i: usize| levels[i] > medium::NO_WATER * 0.5;
         let mut mesh = Self {
             chunks,
             ..Default::default()
@@ -283,16 +292,18 @@ impl WaterMesh {
                         let corners = [a, a + 1, a + w, a + w + 1];
                         let centre_ground =
                             corners.iter().map(|&i| terrain.heights[i]).sum::<f32>() / 4.0;
-                        let centre_water =
-                            corners.iter().map(|&i| terrain.water[i]).sum::<f32>() / 4.0;
+                        if !corners.iter().all(|&i| has_level(i)) {
+                            continue;
+                        }
+                        let centre_water = corners.iter().map(|&i| levels[i]).sum::<f32>() / 4.0;
                         let wet = centre_ground <= centre_water + WET_MARGIN
                             || corners.iter().any(|&i| wet_vertex(i));
                         if !wet {
                             continue;
                         }
                         for &i in &corners {
-                            range[0] = range[0].min(terrain.water[i]);
-                            range[1] = range[1].max(terrain.water[i]);
+                            range[0] = range[0].min(levels[i]);
+                            range[1] = range[1].max(levels[i]);
                         }
                         let [a, b, c, d] = corners.map(|i| i as u32);
                         mesh.indices.extend_from_slice(&[a, c, b, b, c, d]);
@@ -326,15 +337,23 @@ impl WaterMesh {
     }
 }
 
-/// Per-vertex water level and depth above the bed (negative where dry).
-pub fn vertex_fields(terrain: &TerrainDesc) -> (Vec<f32>, Vec<f32>) {
-    let depth = terrain
-        .water
+/// Per-vertex surface level and depth above the bed (negative where dry): the water's
+/// plane from `medium`, reaching under the banks and walls round it, else the terrain's
+/// own water height.
+pub fn vertex_fields(
+    terrain: &TerrainDesc,
+    medium: Option<&medium::WaterMedium>,
+) -> (Vec<f32>, Vec<f32>) {
+    let levels: Vec<f32> = match medium {
+        Some(m) => m.texels.iter().map(|t| t[0]).collect(),
+        None => terrain.water.clone(),
+    };
+    let depth = levels
         .iter()
         .zip(&terrain.heights)
         .map(|(w, h)| w - h)
         .collect();
-    (terrain.water.clone(), depth)
+    (levels, depth)
 }
 
 /// Texels per side of the small waves' slope field.

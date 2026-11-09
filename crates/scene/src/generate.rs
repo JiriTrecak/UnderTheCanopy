@@ -536,6 +536,11 @@ fn ground(map: &mut UtcMap, cells: &Cells, biome: &BiomeConfig) {
                 }
             }
         }
+        // Only under ground clearly above the level, which hides it: over ground at or
+        // near the level a raised vertex lifted whole cells of surface over the bank in
+        // cell steps. The renderer lays its surface on the water's plane from the wet
+        // vertices anyway (`canopy_render::water::medium`); there the ground's own
+        // meeting with that plane is the waterline.
         for _ in 0..2 {
             let prev = water.clone();
             for i in (0..n).filter(|&i| !wet[i]) {
@@ -544,6 +549,7 @@ fn ground(map: &mut UtcMap, cells: &Cells, biome: &BiomeConfig) {
                     .map(|j| prev[j])
                     .reduce(f32::max)
                     && level > water[i]
+                    && ground[i] > level + 0.3
                 {
                     water[i] = level;
                 }

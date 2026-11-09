@@ -267,7 +267,11 @@ impl WaterGpu {
     ) -> Result<Option<Self>> {
         let _span = tracing::info_span!("water_upload").entered();
         water.validate(terrain).map_err(anyhow::Error::msg)?;
-        let mesh = WaterMesh::build(terrain);
+        // The surface lies on the water's plane, reaching in under banks and walls (the
+        // medium's levels), never down to a dry vertex's own water height.
+        let medium = super::medium::WaterMedium::new(terrain, water);
+        let (levels, depths) = vertex_fields(terrain, medium.as_ref());
+        let mesh = WaterMesh::build_on(terrain, &levels);
         if mesh.indices.is_empty() {
             return Ok(None);
         }
@@ -275,8 +279,6 @@ impl WaterGpu {
         let usage = wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST;
         let n = terrain.vertices();
         let span = terrain.span;
-
-        let (levels, depths) = vertex_fields(terrain);
         let level_texture = texture_2d(
             device,
             "water levels",
