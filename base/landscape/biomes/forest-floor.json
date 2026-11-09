@@ -38,31 +38,11 @@
     "strength": 0
   },
   "blocks": {
-    "manual": true,
-    "frameRise": 0,
-    "frameCover": 0,
-    "frameShade": 0,
-    "faces": [],
-    "levels": [],
-    "patches": [],
-    "decals": [],
-    "scatter": [],
     "cliff": {
       "albedo": "asset.terrain.debug-cliff/data.bin",
       "normal": "asset.terrain.debug-cliff-normal/data.bin",
       "tile": 3.0,
-      "roughness": 0.9,
-      "clean": true,
-      "relief": 0,
-      "slope": 0.35,
-      "wander": 0,
-      "overhang": 0,
-      "rubble": 0,
-      "rampRubble": 0,
-      "topRubble": 0,
-      "roots": null,
-      "spikes": null,
-      "crown": null
+      "roughness": 0.9
     }
   }
 }

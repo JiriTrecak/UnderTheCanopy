@@ -216,7 +216,6 @@ pub fn load(paths: &Paths, spec: &MatchSpec<'_>) -> Result<(Loaded, Match)> {
                 grade: None,
             },
             decals: None,
-            scatter: None,
             water: None,
         });
         landscape.environment.weather = Some(canopy_content::map::WeatherConditions { kind });

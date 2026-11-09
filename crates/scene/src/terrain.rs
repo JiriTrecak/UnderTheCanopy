@@ -7,7 +7,8 @@
 //! - every non-cliff paint erases what lies under it by its weight (grass, dirt, stones,
 //!   rock, waterbed and the other atlas grounds), cliffs only compete with cliffs;
 //! - grass fades out within 0.2 above the water, the waterbed starts 0.1 above the
-//!   water and is full 0.1 below, rock follows the rock coverage or a slope over 0.7;
+//!   water and is full 0.1 below, rock follows the rock coverage (a slope
+//!   paints nothing: drops are walls, D125);
 //! - atlas cells get a corner code from the weights at their four corners, and the
 //!   lowest material of a cell the atlas grounds cover completely draws a full tile.
 
@@ -82,14 +83,10 @@ pub fn vertex_weights(
     let n = w * w;
     let mut masks = vec![vec![0u8; n]; FIXED + extras + cliffs.len()];
     let mut extra = vec![0f32; extras];
-    let height = |x: i64, z: i64| {
-        g.heights[(z.clamp(0, w as i64 - 1) as usize) * w + x.clamp(0, w as i64 - 1) as usize]
-    };
     let mut custom = vec![0f32; cliffs.len()];
     // One vertex index addresses every grid and mask.
     #[allow(clippy::needless_range_loop)]
     for i in 0..n {
-        let (x, z) = ((i % w) as i64, (i / w) as i64);
         let mut grass = g.grass[i];
         let mut rock = g.rock[i];
         let (mut road, mut stones, mut bed) = (0.0f32, 0.0f32, 0.0f32);
@@ -132,14 +129,12 @@ pub fn vertex_weights(
         }
         let ground = g.heights[i];
         let water = g.water[i];
-        let slope = ((height(x + 1, z) - height(x - 1, z)) * 0.5)
-            .hypot((height(x, z + 1) - height(x, z - 1)) * 0.5);
         masks[SOIL][i] = 255;
         masks[GRASS][i] = round_u8(grass * ((ground - water) / 0.2).clamp(0.0, 1.0));
         masks[DIRT][i] = round_u8(road);
         masks[WATERBED][i] = round_u8(((water - ground + 0.1) * 5.0).max(bed).clamp(0.0, 1.0));
         masks[STONES][i] = round_u8(stones);
-        masks[ROCK][i] = round_u8(rock.max((slope - 0.7).clamp(0.0, 1.0)));
+        masks[ROCK][i] = round_u8(rock);
         for (e, value) in extra.iter().enumerate() {
             masks[FIXED + e][i] = round_u8(*value);
         }
@@ -615,7 +610,7 @@ mod tests {
     }
 
     #[test]
-    fn water_slopes_and_coverage_drive_the_built_in_layers() {
+    fn water_and_coverage_drive_the_built_in_layers() {
         let heights: Vec<f32> = (0..W * W).map(|i| (i % W) as f32 * 1.5).collect();
         let water = vec![2.0; W * W];
         let grass = vec![1.0; W * W];
@@ -633,8 +628,8 @@ mod tests {
         assert_eq!(masks[GRASS][W * 4], 0);
         assert_eq!(masks[GRASS][W * 4 + 4], 255);
         assert_eq!(masks[WATERBED][W * 4 + 4], 0);
-        // A gradient of 1.5 is past the rock threshold (0.7 → full at 1.7).
-        assert_eq!(masks[ROCK][W * 4 + 4], round_u8(0.8));
+        // A slope paints no rock (D125): drops are walls.
+        assert_eq!(masks[ROCK][W * 4 + 4], 0);
     }
 
     #[test]

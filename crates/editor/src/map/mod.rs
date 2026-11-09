@@ -157,16 +157,10 @@ pub fn build(
         |id| scenery.get(id).map(|p| p.model.clone()),
         &mut sockets,
     );
-    let generated_objects = generated
-        .as_ref()
-        .map(|g| g.objects.as_slice())
-        .unwrap_or(&[]);
-    let authored = map.authoring.objects.len();
     for (k, object) in map
         .authoring
         .objects
         .iter()
-        .chain(generated_objects)
         .enumerate()
         .filter(|(_, o)| o.visible && blockout.is_none())
     {
@@ -189,18 +183,15 @@ pub fn build(
             ),
             Vec3::new(object.x as f32, y as f32, object.z as f32),
         );
-        // Only the map's own placements light (the biome's scatter does not, D118).
-        if k < authored
-            && let Some(light) = canopy_scene::statics::scenery_light(
-                prototype.light.as_ref(),
-                entries.get(id.as_str()).copied(),
-                Some(object),
-                &prototype.model,
-                &transform,
-                canopy_scene::statics::seed_of(&object.id, k as u32),
-                &mut sockets,
-            )
-        {
+        if let Some(light) = canopy_scene::statics::scenery_light(
+            prototype.light.as_ref(),
+            entries.get(id.as_str()).copied(),
+            Some(object),
+            &prototype.model,
+            &transform,
+            canopy_scene::statics::seed_of(&object.id, k as u32),
+            &mut sockets,
+        ) {
             point_lights.push(light);
         }
         statics.push(StaticInstance {

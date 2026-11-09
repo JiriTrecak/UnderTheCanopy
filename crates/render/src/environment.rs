@@ -511,63 +511,15 @@ pub struct Ambience {
     pub night: Option<String>,
 }
 
-/// What the generator makes of a map's blocks in this biome: ground paint, the generated
-/// cliffs, decals and scattered scenery. Every id is data: terrain-material assets for
-/// paint, pack texture entries for the cliff and decals, scenery ids for props.
+/// How a map's blocks look in this biome (D80, D125): every drop between levels is a
+/// sheer wall from its top to its foot in the biome's wall texture, and voids fall into
+/// the abyss. Nothing else is generated: the ground is the map's own paint, cell by cell
+/// (`terrain/ground.grid`), and everything on it is placed by hand.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct BlockLook {
-    /// The generator's seed, mixed with each map's.
-    #[serde(default)]
-    pub seed: u32,
-    /// Hand-dressed (D125): the generator paints, scatters, decorates and strews nothing.
-    /// The ground is the map's per-cell paint (`terrain/ground.grid`), cliffs fall as the
-    /// recipe's banks, and water keeps its shores; everything else is placed by hand.
-    #[serde(default)]
-    pub manual: bool,
-    /// Painted on ice blocks.
-    pub ice: Option<String>,
-    /// Painted on ramps and along cliff tops and feet.
-    pub rubble: Option<String>,
-    /// How far rubble spills out over the ground from a ramp's foot (metres).
-    #[serde(default)]
-    pub ramp_spill: f32,
-    /// How much rubble lies along cliff tops and feet (0–1).
-    #[serde(default = "one")]
-    pub edge_rubble: f32,
-    /// How far down a ramp its rubble begins (0: at its top, 1: only at its foot).
-    #[serde(default = "ramp_rubble")]
-    pub ramp_rubble: f32,
-    /// Ground of its own on whole levels (a main's paving, a middle level's moss),
-    /// blended down ramps by their height.
-    #[serde(default)]
-    pub levels: Vec<LevelGround>,
-    /// Soft patches of other grounds over walkable ground, after the levels' own.
-    #[serde(default)]
-    pub patches: Vec<GroundPatch>,
-    /// Closed ground's cover in the biome's grass layer (0 none, 1 full).
-    #[serde(default = "one")]
-    pub frame_cover: f32,
-    /// Frame shade (0–1) deep in closed ground.
-    #[serde(default)]
-    pub frame_shade: f32,
-    /// How high closed ground mounds up inside its edge (metres; the look only: nothing
-    /// walks there).
-    #[serde(default)]
-    pub frame_rise: f32,
-    /// The cliffs blocks of face style 0 fall as.
+    /// The walls' texture.
     pub cliff: Option<CliffLook>,
-    /// The other faces a map's blocks can choose for their cliffs (style 1 onwards).
-    #[serde(default)]
-    pub faces: Vec<Face>,
-    /// A low crusted rim where walkable ground meets ice at its level.
-    pub shore: Option<Shore>,
-    /// Flat cut-outs pressed onto the ground.
-    #[serde(default)]
-    pub decals: Vec<DecalScatter>,
-    /// Scenery scattered by zone.
-    #[serde(default)]
-    pub scatter: Vec<Scatter>,
     /// What a void block falls into (the [`AbyssLook`] default when absent).
     #[serde(default)]
     pub abyss: AbyssLook,
@@ -585,9 +537,6 @@ pub struct AbyssLook {
     pub fade: f32,
     /// Metres from the rim down to the void's floor; at least `fade` (up to 64).
     pub depth: f32,
-    /// Horizontal run of a ledge's face per metre of drop into the void (0: sheer); the
-    /// biome's cliffs take their own `slope` elsewhere.
-    pub slope: f32,
 }
 
 impl Default for AbyssLook {
@@ -598,74 +547,11 @@ impl Default for AbyssLook {
             color: Hex([4, 5, 10]),
             fade: 16.0,
             depth: 28.0,
-            slope: 0.25,
         }
     }
 }
 
-/// The ground painted on one level.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct LevelGround {
-    pub level: u8,
-    /// A terrain material.
-    pub material: String,
-}
-
-/// Soft patches of a ground over walkable ground (never closed ground): large, calm
-/// variation such as moss in drifts or leaf duff along the frame.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct GroundPatch {
-    /// A terrain material.
-    pub material: String,
-    /// Metres across a typical patch.
-    pub scale: f32,
-    /// Share of the ground the patches cover (0–1).
-    pub cover: f32,
-    /// How soft a patch's edge is (0.05 crisp to 0.4 a long fade).
-    #[serde(default = "patch_softness")]
-    pub softness: f32,
-    /// The patch at its fullest (0–1).
-    #[serde(default = "one")]
-    pub strength: f32,
-    /// Only on these levels (blended down ramps); every level when empty.
-    #[serde(default)]
-    pub levels: Vec<u8>,
-    /// Also a band this many metres wide along closed ground, fading out across it.
-    #[serde(default)]
-    pub edge: f32,
-}
-
-fn patch_softness() -> f32 {
-    0.15
-}
-
-/// A cliff face a map's blocks can choose (their face style).
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Face {
-    /// Shown in the editor.
-    pub name: String,
-    pub cliff: CliffLook,
-}
-
-/// The shore's rim: a low bank of crust and stones along the ice, in the cliff's material.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Shore {
-    /// Metres it stands above the ground.
-    pub height: f32,
-    /// Metres across.
-    pub width: f32,
-    /// Size of its stones (metres).
-    pub stone: f32,
-    /// Loose stones per metre along it.
-    #[serde(default)]
-    pub rubble: f32,
-}
-
-/// The generated cliff faces and rubble.
+/// The walls' texture.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct CliffLook {
@@ -675,204 +561,9 @@ pub struct CliffLook {
     /// Metres one texture tile covers.
     pub tile: f32,
     pub roughness: f32,
-    /// A clean bank (D125): one smooth surface from lip to foot carrying the texture,
-    /// with no stones, grooves or relief of its own; props dress it by hand.
-    #[serde(default)]
-    pub clean: bool,
-    /// Size of the stone blocks the face is broken into (metres).
-    pub stone: f32,
-    /// How the stones stretch along the face, up it and out of it (1 each: round; a
-    /// small middle value lays them out flat, as roots or strata).
-    #[serde(default = "grain")]
-    pub grain: [f32; 3],
-    /// How much the face hangs out over its foot at the top (0: none).
-    #[serde(default)]
-    pub overhang: f32,
-    /// How far the face wanders in and out along its length (metres), so a cliff drawn
-    /// in straight blocks runs as an organic line.
-    #[serde(default)]
-    pub wander: f32,
-    /// How much of the biome's frost the face takes (1: all).
+    /// How much of the biome's frost the walls take (1: all).
     #[serde(default = "one")]
     pub frost: f32,
-    /// How light the boulders heaped on rock blocks are (1: as loose stones).
-    #[serde(default = "one")]
-    pub boulder_shade: f32,
-    /// Stones along the top of the cliff, per cell of its edge.
-    #[serde(default = "top_rubble")]
-    pub top_rubble: f32,
-    /// Rubble on ramps: the smallest and largest stone (metres).
-    #[serde(default = "ramp_stones")]
-    pub ramp_stones: [f32; 2],
-    /// How far stones stand out of the face (metres).
-    pub relief: f32,
-    /// Horizontal run of the face per metre of drop (0.85: about 50°).
-    #[serde(default = "talus")]
-    pub slope: f32,
-    /// Rubble stones per metre of cliff at its foot, and on each ramp column.
-    #[serde(default)]
-    pub rubble: f32,
-    #[serde(default)]
-    pub ramp_rubble: u32,
-    /// Frosted spikes in tufts out of closed ground, in the cliff's material.
-    pub spikes: Option<Spikes>,
-    /// Roots that wind across the face and spill out over its foot, in its material.
-    pub roots: Option<Roots>,
-    /// A crust of frost along the face's top, behind its lip, in the biome's cliff
-    /// material.
-    pub crown: Option<Shore>,
-}
-
-/// Roots across a face.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Roots {
-    /// Roots per metre of face.
-    pub density: f32,
-    /// Thickness at the root's start (metres, radius), and its length.
-    pub radius: [f32; 2],
-    pub length: [f32; 2],
-    /// Their bark: pack texture entries, metres per tile, and the share of frost.
-    pub albedo: String,
-    pub normal: Option<String>,
-    pub tile: f32,
-    #[serde(default = "one")]
-    pub frost: f32,
-}
-
-/// Tufts of spikes (frozen stalks, ice) in closed ground, or along a face's top.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Spikes {
-    /// Where they grow: the frame's edge, or for a face, the ground at its top.
-    #[serde(default = "frame_edge")]
-    pub zone: Zone,
-    /// Tufts tried per 100 m² (about half grow).
-    pub density: f32,
-    /// Height range (metres) and width at the base.
-    pub height: [f32; 2],
-    pub width: f32,
-}
-
-/// Where on the blocks something goes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum Zone {
-    /// Closed ground, away from its edge.
-    Frame,
-    /// Closed ground near walkable ground.
-    FrameEdge,
-    /// Closed ground right at its edge (within a metre and a half).
-    Rim,
-    /// Walkable ground near closed ground.
-    GroundEdge,
-    /// Open walkable ground.
-    Ground,
-    /// Ground at a cliff's top.
-    CliffTop,
-    /// Ground at a cliff's foot.
-    CliffFoot,
-    Ramp,
-    Ice,
-    /// Ice near its shore.
-    IceEdge,
-}
-
-/// Decals of one atlas scattered over a zone.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct DecalScatter {
-    pub zone: Zone,
-    /// Pack texture entry of the atlas (RGBA, cells × cells cut-outs).
-    pub atlas: String,
-    pub cells: u32,
-    /// How many of the atlas's cells are used (from the first).
-    pub count: u32,
-    /// Per 100 m².
-    pub density: f32,
-    /// Size range (metres).
-    pub size: [f32; 2],
-    /// Linear tint multiplier.
-    #[serde(default = "no_tint")]
-    pub tint: [f32; 3],
-    /// 0–1: how much ice covers them (faded towards the ice).
-    #[serde(default)]
-    pub under: f32,
-    /// 0–1: how much they gather in clumps instead of spreading evenly.
-    #[serde(default)]
-    pub clump: f32,
-    /// Only where the blocks chose this face style (cliff tops and feet of that face).
-    pub face: Option<u8>,
-    /// How much rime lies on them (0–1; their sheets carry their own frost).
-    #[serde(default)]
-    pub frost: f32,
-    /// Only this many cells (nearest and farthest) out from a cliff's foot, below it:
-    /// beyond a long face's talus, say.
-    pub within: Option<[f32; 2]>,
-}
-
-fn talus() -> f32 {
-    0.85
-}
-
-fn top_rubble() -> f32 {
-    0.3
-}
-
-fn ramp_rubble() -> f32 {
-    0.35
-}
-
-fn ramp_stones() -> [f32; 2] {
-    [0.35, 1.1]
-}
-
-fn grain() -> [f32; 3] {
-    [1.0, 1.0 / 1.6, 1.0]
-}
-
-fn frame_edge() -> Zone {
-    Zone::FrameEdge
-}
-
-fn no_tint() -> [f32; 3] {
-    [1.0; 3]
-}
-
-/// Scenery scattered over a zone.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Scatter {
-    pub zone: Zone,
-    /// Scenery ids, picked at random.
-    pub pieces: Vec<String>,
-    /// Per 100 m².
-    pub density: f32,
-    pub scale: [f32; 2],
-    /// Metres up or down from the ground.
-    #[serde(default)]
-    pub elevation: f32,
-    /// At most this many on a map.
-    pub max: Option<u32>,
-    /// Turned to face out of closed ground (a model's front is −z), and moved this many
-    /// metres out over the edge: plants and roots that hang over the rim.
-    #[serde(default)]
-    pub reach: Option<f32>,
-    /// Only where the blocks chose this face style.
-    pub face: Option<u8>,
-    /// 0–1: how much they gather in clumps instead of spreading evenly.
-    #[serde(default)]
-    pub clump: f32,
-    /// Metres across a group: neighbours within one share a piece, so the frame grows in
-    /// stands of one species rather than a mix (0: each piece picked on its own).
-    #[serde(default)]
-    pub groups: f32,
-    /// Only this many cells into closed ground (nearest, farthest).
-    pub depth: Option<[f32; 2]>,
-    /// 0–1: how much the scale follows the depth into closed ground (small near its
-    /// edge, large deep in) instead of being random; needs `depth`.
-    #[serde(default)]
-    pub grow: f32,
 }
 
 /// A biome's ambient motes.
@@ -1495,7 +1186,6 @@ impl BiomeConfig {
             let a = &blocks.abyss;
             range("blocks.abyss.fade", a.fade, 0.5, 32.0)?;
             range("blocks.abyss.depth", a.depth, a.fade, 64.0)?;
-            range("blocks.abyss.slope", a.slope, 0.0, 2.0)?;
         }
         let b = &self.bloom;
         range("bloom.strength", b.strength, 0.0, 2.0)?;

@@ -46,8 +46,6 @@ pub enum BlockTool {
     Cut,
     /// Kinds painted cell by cell (Shift: back to the block's own).
     Cells,
-    /// The face the cliffs under the blocks take (Shift: the biome's own).
-    Face,
     /// Starts, amber sites and creep camps, clicked where they go.
     Place,
     /// The corners of the blocks under the brush where a plateau's edge turns, cut at
@@ -66,7 +64,7 @@ pub enum BlockTool {
 }
 
 impl BlockTool {
-    const ALL: [BlockTool; 13] = [
+    const ALL: [BlockTool; 12] = [
         BlockTool::Shape,
         BlockTool::Raise,
         BlockTool::Level,
@@ -74,7 +72,6 @@ impl BlockTool {
         BlockTool::Ramp,
         BlockTool::Cut,
         BlockTool::Cells,
-        BlockTool::Face,
         BlockTool::Place,
         BlockTool::Round,
         BlockTool::Select,
@@ -96,7 +93,6 @@ impl BlockTool {
             BlockTool::Ramp => "Ramp",
             BlockTool::Cut => "Cut",
             BlockTool::Cells => "Cells",
-            BlockTool::Face => "Face",
             BlockTool::Place => "Place",
             BlockTool::Round => "Round",
             BlockTool::Select => "Select",
@@ -119,7 +115,6 @@ impl BlockTool {
             BlockTool::Ramp => egui::Key::R,
             BlockTool::Cut => egui::Key::T,
             BlockTool::Cells => egui::Key::C,
-            BlockTool::Face => egui::Key::F,
             BlockTool::Place => egui::Key::P,
             BlockTool::Round => egui::Key::O,
             BlockTool::Select => egui::Key::S,
@@ -140,9 +135,6 @@ impl BlockTool {
             BlockTool::Cut => "Click near a block's corner to cut it diagonally (again removes)",
             BlockTool::Cells => {
                 "Paint kinds cell by cell, for outlines at any angle (Shift clears)"
-            }
-            BlockTool::Face => {
-                "Drag over the blocks above a cliff to choose its face (Shift: the biome's)"
             }
             BlockTool::Place => {
                 "Click to place what the picker holds: a building, unit, camp, start, resource node or scenery"
@@ -352,8 +344,6 @@ pub struct State {
     /// The soil Ground paints, and the soils the map's biome offers: (value, name).
     pub ground: u8,
     pub grounds: Vec<(u8, String)>,
-    /// The face Face gives.
-    pub style: u8,
     /// Block tools follow a brush stroke instead of a box (B).
     pub brush: bool,
     /// Block tools and Cells fill the loop a drag draws (B again).
@@ -375,8 +365,6 @@ pub struct State {
     /// In the split view, whether the pointer works in the right pane (the generated
     /// world); kept through a drag.
     pub right_pane: bool,
-    /// The names of the biome's faces (face style 1 onwards).
-    pub faces: Vec<String>,
     pub placing: Placing,
     /// Who placed units and buildings belong to: 0 no one, else that player.
     pub owner: u8,
@@ -453,7 +441,6 @@ impl Default for State {
             ground: 1,
             grounds: Vec::new(),
             cell_kind: BlockKind::Ice,
-            style: 1,
             brush: false,
             lasso: false,
             radius: 1,
@@ -465,7 +452,6 @@ impl Default for State {
             view: View::Blocks,
             before: View::Blocks,
             right_pane: false,
-            faces: Vec::new(),
             placing: Placing::default(),
             owner: 1,
             fine: false,
@@ -658,8 +644,6 @@ pub struct BlockOp {
     pub radius: f32,
     /// Cells: fill the polygon `path` instead of painting along it.
     pub fill: bool,
-    /// Face: the face style.
-    pub style: u8,
     /// Shape: its brush.
     pub sculpt: Option<sculpt::Sculpt>,
     /// Ground: the soil painted (0 the base, n the biome's ground layer n).
@@ -681,7 +665,6 @@ impl BlockOp {
             brush: false,
             radius: 1.0,
             fill: false,
-            style: 0,
             sculpt: None,
             ground: 0,
         }
@@ -815,7 +798,6 @@ pub fn apply(session: &mut Session, op: &BlockOp) -> Option<crate::tabs::Edit> {
         BlockTool::Cut => "Cut a block",
         BlockTool::Cells if reverse => "Clear painted cells",
         BlockTool::Cells => "Paint cells",
-        BlockTool::Face => "Cliff face",
         BlockTool::Place | BlockTool::Select | BlockTool::Lights | BlockTool::Ground => {
             return None;
         }
@@ -1014,14 +996,6 @@ fn change(blocks: &mut Blocks, op: &BlockOp, start: Block) {
                 let own = blocks.at(cx / b, cz / b).kind;
                 let kind = (!reverse && op.kind != own).then_some(op.kind);
                 blocks.paint_cell(cx, cz, kind);
-            }
-        }
-        BlockTool::Face => {
-            for &(x, z) in &columns {
-                if let Some(mut b) = blocks.get(x, z) {
-                    b.style = if reverse { 0 } else { op.style };
-                    blocks.set(x, z, b);
-                }
             }
         }
         BlockTool::Place
@@ -2559,7 +2533,6 @@ pub fn show(
                     | BlockTool::Shape
             ),
         radius,
-        style: state.style,
         sculpt: (state.tool == BlockTool::Shape).then(|| {
             let mut s = state.sculpt.clone();
             if shift && s.brush == sculpt::Brush::Raise {
@@ -3173,15 +3146,6 @@ pub fn show(
                 "north-east",
             ];
             text += &format!("  ·  falls {}", NAMES[(b.ramp - 1) as usize]);
-        }
-        if b.style > 0 {
-            let name = session
-                .blocks
-                .faces
-                .get(b.style as usize - 1)
-                .cloned()
-                .unwrap_or_else(|| format!("face {}", b.style));
-            text += &format!("  ·  {name}");
         }
         painter.text(
             rect.left_top() + egui::vec2(12.0, 12.0),

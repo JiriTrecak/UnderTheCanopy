@@ -1,6 +1,6 @@
 //! The block editor's tool strip: a floating, bordered bar of tool icons at the foot of
 //! the view, and above it a second strip with the chosen tool's settings (its brush, the
-//! kinds and faces it lays down, what Place puts down, what Select holds). Kinds, faces and
+//! kinds it lays down, what Place puts down, what Select holds). Kinds and
 //! placements are pickers: a button with the current choice's picture, opening a grid of
 //! every choice's picture above it.
 
@@ -30,7 +30,7 @@ const GROUPS: [&[BlockTool]; 5] = [
         BlockTool::Round,
     ],
     &[BlockTool::Shape],
-    &[BlockTool::Ground, BlockTool::Cells, BlockTool::Face],
+    &[BlockTool::Ground, BlockTool::Cells],
     &[BlockTool::Lights],
 ];
 
@@ -42,7 +42,6 @@ fn icon(tool: BlockTool) -> Icon {
         BlockTool::Ramp => Icon::Ramp,
         BlockTool::Cut => Icon::Cut,
         BlockTool::Cells => Icon::Cells,
-        BlockTool::Face => Icon::Face,
         BlockTool::Place => Icon::Place,
         BlockTool::Round => Icon::Round,
         BlockTool::Select => Icon::Select,
@@ -180,9 +179,6 @@ fn picture(ui: &Ui, palette: &mut Palette, rect: Rect, choice: Choice) {
                     );
                 }
             }
-        }
-        Choice::Face(_) => {
-            painter.rect_filled(rect, radius, RAISED);
         }
     }
     painter.rect_stroke(
@@ -710,31 +706,6 @@ fn settings(
             state.ground = chosen;
             divider(ui);
             note(ui, "Shift paints the base");
-        }
-        BlockTool::Face => {
-            shape(ui, session, false);
-            divider(ui);
-            let state = &mut session.blocks;
-            let picks: Vec<Pick> = std::iter::once("The biome's cliff".to_string())
-                .chain(state.faces.iter().cloned())
-                .enumerate()
-                .map(|(n, name)| Pick {
-                    choice: Choice::Face(n as u8),
-                    name,
-                    key: None,
-                })
-                .collect();
-            if let Some(Choice::Face(style)) = picker(
-                ui,
-                &mut state.palette,
-                "face",
-                "The face the cliffs below the blocks take",
-                open,
-                Choice::Face(state.style),
-                &picks,
-            ) {
-                state.style = style;
-            }
         }
         BlockTool::Ramp => {
             let mut r = session.blocks.radius;

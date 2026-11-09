@@ -76,7 +76,7 @@ Every document also has **Form** (from its schema) and **JSON** (its text) in th
 
 - **`create_map`** takes `{id, name, size, biome, folder}`. A map is a multiple of 32 cells from 128 to 2048.
 - **`map_blocks`** edits the blocks over a box (`from` and `to`), along a line (`points` with `radius`), or inside an outline (`points` with `fill`). Coordinates are **world cells `[x, z]`**, and a block is 4 × 4 cells.
-  - **Shaping:** `raise`, `lower`, `level` (with `level`, 0–15: sixteen levels of 3 m, flat ground at 1), `paint` (`kind`), `face` and `unface` (`style`).
+  - **Shaping:** `raise`, `lower`, `level` (with `level`, 0–15: sixteen levels of 3 m, flat ground at 1), `paint` (`kind`).
   - **Kinds** (`paint`, `cells`, `fill`): `ground`, `wall` (forest floor), `rock`, `shallow`, `deep`, `ice`, `void`, or `none` to clear painted cells. A **void** is a bottomless chasm: nothing walks or builds there, no ground is drawn, and the ledges round it fall into the biome's abyss; its level does not matter. In the block editor the kinds are on keys 1–8 (void is 8).
   - **Ramps:** `ramp` and `unramp` go from the top (`from`) to the foot (`to`).
   - **Cuts:** `cut` and `uncut` work on the block at `to`; `corner` picks which corner.

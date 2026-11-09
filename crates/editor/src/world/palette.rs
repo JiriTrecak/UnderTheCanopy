@@ -12,8 +12,6 @@ use std::sync::Arc;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Choice {
     Kind(BlockKind),
-    /// A face style (0: the biome's own cliff).
-    Face(u8),
 }
 
 /// Pictures smaller than this are taken from a larger mip.
@@ -41,7 +39,7 @@ impl std::fmt::Debug for Palette {
 }
 
 impl Palette {
-    /// The pictures of `biome`'s ground and faces and of what maps place.
+    /// The pictures of `biome`'s ground and of what maps place.
     pub fn new(biome: &str, pack: &Arc<Pack>, look: &canopy_scene::Look) -> Self {
         let mut images = Vec::new();
         let mut add = |choice: Choice, entry: Option<String>, opaque: bool| {
@@ -50,7 +48,6 @@ impl Palette {
             }
         };
         let terrain = &look.biome.terrain;
-        let blocks = look.biome.blocks.as_ref();
         let tile = |asset: &str| Some(format!("{asset}/data.bin"));
         add(
             Choice::Kind(BlockKind::Ground),
@@ -67,25 +64,6 @@ impl Palette {
             tile(&terrain.rock.albedo),
             true,
         );
-        add(
-            Choice::Kind(BlockKind::Ice),
-            blocks.and_then(|b| b.ice.as_deref()).and_then(tile),
-            true,
-        );
-        if let Some(blocks) = blocks {
-            add(
-                Choice::Face(0),
-                blocks.cliff.as_ref().map(|c| c.albedo.clone()),
-                true,
-            );
-            for (n, face) in blocks.faces.iter().enumerate() {
-                add(
-                    Choice::Face(n as u8 + 1),
-                    Some(face.cliff.albedo.clone()),
-                    true,
-                );
-            }
-        }
         Self {
             biome: biome.to_string(),
             images,

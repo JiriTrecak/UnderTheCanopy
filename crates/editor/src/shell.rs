@@ -1015,12 +1015,6 @@ impl Shell {
             }
         }
         let started = Instant::now();
-        session.blocks.faces = resources.looks[&key]
-            .biome
-            .blocks
-            .as_ref()
-            .map(|b| b.faces.iter().map(|f| f.name.clone()).collect())
-            .unwrap_or_default();
         // The soils Ground paints (D125): the biome's ground layers, once each, by their
         // texture's name (the water's bed is the water's).
         session.blocks.grounds = {

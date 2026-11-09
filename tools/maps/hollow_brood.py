@@ -43,37 +43,8 @@ HOUR = 18.5
 # Dusk turning to night: a 240-minute day passes six minutes of the clock a minute, so
 # the mission starts at 18:30 and reaches 21:00 after about 25 minutes of play.
 DAY_MINUTES = 240
-# The Hollow's frame withers (landscape.scatter over the biome's giants): round the basin
-# the healthy towers, ferns and greens give way to withered and bleached mushrooms, dead
-# ferns and withered ground, while the leaves, cones and stones of the litter stay.
-HOLLOW = {'x': 306, 'y': 68, 'radius': 84}
-LUSH = ['scenery.giants-porcini', 'scenery.giants-morel', 'scenery.giants-clover',
-        'scenery.giants-sorrel', 'scenery.giants-fiddleheads', 'scenery.giants-fern-frond',
-        'scenery.giants-harts-tongue', 'scenery.giants-grass', 'scenery.giants-bracken',
-        'scenery.giants-fern-crown', 'scenery.giants-parasol', 'scenery.giants-bilberries',
-        'scenery.giants-buttons', 'scenery.giants-moss', 'scenery.giants-mossy-stone']
-WITHERED = [
-    # Rim: toppled caps and dead fern at the edge of play, withered ground pressed flat.
-    {'zone': 'frameEdge', 'pieces': ['scenery.hollow-toppled-mushrooms', 'scenery.hollow-withered-fern',
-                                     'scenery.hollow-withered-fern-tall'],
-     'density': 1.4, 'scale': [1.8, 3.4], 'groups': 14, 'clump': 0.5},
-    {'zone': 'frameEdge', 'pieces': ['scenery.underleaf-patch-withered-a', 'scenery.underleaf-patch-withered-b'],
-     'density': 0.25, 'scale': [0.8, 1.2]},
-    # Mid: dead fern stands, taller inwards.
-    {'zone': 'frame', 'pieces': ['scenery.hollow-withered-fern', 'scenery.hollow-withered-fern-tall'],
-     'density': 0.5, 'scale': [3.5, 8.0], 'groups': 20, 'clump': 0.5, 'depth': [4, 18], 'grow': 0.8},
-    # Towers: withered and bleached mushrooms in clusters of one kind.
-    {'zone': 'frame', 'pieces': ['scenery.giants-withered'],
-     'density': 0.3, 'scale': [1.2, 2.6], 'groups': 22, 'clump': 0.7, 'depth': [8, 34], 'grow': 0.8},
-    {'zone': 'frame', 'pieces': ['scenery.hollow-bleached-mushrooms', 'scenery.hollow-toppled-mushrooms'],
-     'density': 0.09, 'scale': [6.0, 12.0], 'groups': 22, 'clump': 0.6, 'depth': [10, 30], 'grow': 0.8},
-    # Giants: dead caps leaning in from beyond the rect.
-    {'zone': 'frame', 'pieces': ['scenery.giants-withered'],
-     'density': 0.03, 'scale': [2.8, 4.5], 'groups': 50, 'clump': 0.3, 'depth': [24, 200], 'grow': 0.5},
-]
 LANDSCAPE = {
     'environment': {'hour': HOUR, 'playing': True, 'weather': {'kind': 'clear'}, 'dayMinutes': DAY_MINUTES},
-    'scatter': [{'area': HOLLOW, 'fade': 16, 'remove': LUSH, 'layers': WITHERED}],
 }
 
 

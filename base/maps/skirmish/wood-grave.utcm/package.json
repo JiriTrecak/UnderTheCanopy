@@ -1,0 +1,10 @@
+{
+  "format": 1,
+  "id": "wood-grave",
+  "kind": "map",
+  "name": "Wood grave",
+  "version": "1.0.0",
+  "dependencies": {
+    "base": ">=0.4.1"
+  }
+}

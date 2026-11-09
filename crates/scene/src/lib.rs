@@ -429,10 +429,9 @@ pub fn build(
         .collect();
     let colors = player_colors(&look.players, map);
     let mut sockets = socket_finder(pack);
-    let mut scene = statics::build(world, content, map, &scenery, &surface, &mut sockets);
+    let scene = statics::build(world, content, map, &scenery, &surface, &mut sockets);
     let mut dressing = None;
     if let Some(generated) = generated {
-        scene.instances.extend(generated.instances(&scenery));
         dressing = Some(generated.dressing);
     }
     for m in &scene.missing {

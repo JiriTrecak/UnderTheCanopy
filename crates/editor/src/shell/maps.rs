@@ -354,13 +354,11 @@ impl Shell {
                 "uncut" => (BlockTool::Cut, true),
                 "cells" | "fill" => (BlockTool::Cells, clear),
                 "uncells" => (BlockTool::Cells, true),
-                "face" => (BlockTool::Face, false),
-                "unface" => (BlockTool::Face, true),
                 "round" => (BlockTool::Round, false),
                 "unround" => (BlockTool::Round, true),
                 other => {
                     return Err(format!(
-                        "No op {other}: flat, raise, lower, level, paint, face, unface, ramp, unramp, cut, uncut, cells, uncells, fill, round, unround"
+                        "No op {other}: flat, raise, lower, level, paint, ramp, unramp, cut, uncut, cells, uncells, fill, round, unround"
                     ));
                 }
             };
@@ -383,7 +381,6 @@ impl Shell {
                     path,
                     radius: args.radius.unwrap_or(1.0),
                     fill: op == "fill" || args.fill.unwrap_or(false),
-                    style: args.style.unwrap_or(1),
                     ..BlockOp::new(tool, column(from), column(to))
                 },
             )

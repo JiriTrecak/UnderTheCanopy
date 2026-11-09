@@ -279,9 +279,9 @@ pub struct MapBlocksArgs {
     /// The map: its id or its package path.
     pub map: String,
     /// What the block editor's tools do (D80): `flat` (starts the map again as level-1
-    /// ground), raise, lower, level, paint, face,
-    /// unface, ramp, unramp, cut, uncut, cells, uncells, fill, round, unround.
-    /// - raise, lower, level, paint, face, unface: the blocks of the box `from`–`to`, or
+    /// ground), raise, lower, level, paint, ramp,
+    /// unramp, cut, uncut, cells, uncells, fill, round, unround.
+    /// - raise, lower, level, paint: the blocks of the box `from`–`to`, or
     ///   with `points`, those within `radius` blocks of that line.
     /// - ramp: from its top (`from`) to its foot (`to`), `radius` blocks to each side
     ///   (default 1); it falls one level that way. A diagonal ramp's teeth are cut.
@@ -295,7 +295,7 @@ pub struct MapBlocksArgs {
     pub to: Option<[f32; 2]>,
     /// A line or outline in world cells (x, z).
     pub points: Option<Vec<[f32; 2]>>,
-    /// raise, lower, level, paint, face, round: the blocks inside the outline `points`
+    /// raise, lower, level, paint, round: the blocks inside the outline `points`
     /// instead of along it.
     pub fill: Option<bool>,
     /// Brush radius: blocks for block ops, cells for cells.
@@ -305,8 +305,6 @@ pub struct MapBlocksArgs {
     /// paint, cells, fill: ground, wall (forest floor), rock, shallow, deep, ice, void (a
     /// bottomless chasm: nothing walks, builds or is drawn there) or none.
     pub kind: Option<String>,
-    /// face: the biome's face style (1 onwards; 0 is the biome's cliff).
-    pub style: Option<u8>,
     /// cut: the corner of the block at `to` nearest this world point is cut away.
     pub corner: Option<[f32; 2]>,
     /// Makes this and later edits in the mirror too, as the editor's Symmetry does:
