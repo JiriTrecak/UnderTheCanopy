@@ -231,6 +231,7 @@ pub fn biome_document(sources: &Sources, biome: &str) -> Result<Value, ConfigErr
         file: first.display().to_string(),
         message,
     };
+    let mut folders = vec![first.parent().map(Path::to_path_buf).unwrap_or_default()];
     let mut chain = vec![read::<Value>(&first)?];
     while let Some(base) = chain
         .last_mut()
@@ -246,13 +247,65 @@ pub fn biome_document(sources: &Sources, biome: &str) -> Result<Value, ConfigErr
                 "more than {MAX_BIOME_BASES} bases (a cycle?) at {id}"
             )));
         }
-        chain.push(read(&file(&id)?)?);
+        let path = file(&id)?;
+        folders.push(path.parent().map(Path::to_path_buf).unwrap_or_default());
+        chain.push(read(&path)?);
     }
     let mut document = chain.pop().unwrap_or_default();
     while let Some(top) = chain.pop() {
         merge(&mut document, top);
     }
+    // Kit manifests sit beside the biomes (`landscape/kits/`) of the biomes in the chain.
+    let kit_folders: Vec<PathBuf> = folders
+        .iter()
+        .filter_map(|f| f.parent().map(|p| p.join(KITS_FOLDER)))
+        .collect();
+    resolve_kits(&mut document, &kit_folders).map_err(error)?;
     Ok(document)
+}
+
+/// The folder beside `biomes/` that holds cliff kit manifests.
+const KITS_FOLDER: &str = "kits";
+
+/// Gives every kit of a biome's walls (`blocks.kit`, `blocks.walls[n].kit`) that names a
+/// `manifest` and lists no pieces its manifest's pieces.
+fn resolve_kits(document: &mut Value, folders: &[PathBuf]) -> Result<(), String> {
+    let Some(blocks) = document.get_mut("blocks") else {
+        return Ok(());
+    };
+    if let Some(kit) = blocks.get_mut("kit") {
+        resolve_kit(kit, folders)?;
+    }
+    if let Some(Value::Array(walls)) = blocks.get_mut("walls") {
+        for kit in walls.iter_mut().filter_map(|w| w.get_mut("kit")) {
+            resolve_kit(kit, folders)?;
+        }
+    }
+    Ok(())
+}
+
+fn resolve_kit(kit: &mut Value, folders: &[PathBuf]) -> Result<(), String> {
+    let Some(id) = kit.get("manifest").and_then(Value::as_str) else {
+        return Ok(());
+    };
+    if kit
+        .get("pieces")
+        .and_then(Value::as_array)
+        .is_some_and(|a| !a.is_empty())
+    {
+        return Ok(());
+    }
+    let file = folders
+        .iter()
+        .map(|f| f.join(format!("{id}.json")))
+        .find(|p| p.is_file())
+        .ok_or_else(|| format!("no cliff kit manifest {id:?} in landscape/kits"))?;
+    let manifest: Value = read(&file).map_err(|e| e.message)?;
+    kit["pieces"] = manifest
+        .get("pieces")
+        .cloned()
+        .ok_or_else(|| format!("{}: no pieces", file.display()))?;
+    Ok(())
 }
 
 /// An atmosphere's document with the atmospheres it derives from (`"base": "<id>"`,
