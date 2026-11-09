@@ -118,8 +118,9 @@ pub struct RockLayout {
 pub struct PieceModel {
     pub positions: Vec<Vec3>,
     pub normals: Vec<Vec3>,
-    /// Baked occlusion per vertex (the model's `COLOR_0` red), 1 open.
-    pub occlusion: Vec<f32>,
+    /// The piece's own look per vertex (`COLOR_0`, linear): its albedo × baked occlusion,
+    /// which modulates the strata; white without.
+    pub colors: Vec<Vec3>,
     pub indices: Vec<u32>,
 }
 
@@ -145,9 +146,12 @@ impl PieceModel {
             })
             .collect();
         let normals = vertices.iter().map(|v| octahedral(v.normal)).collect();
-        let occlusion = match model.colors() {
-            Some(colors) => colors.iter().map(|c| f32::from(c[0]) / 255.0).collect(),
-            None => vec![1.0; vertices.len()],
+        let colors = match model.colors() {
+            Some(colors) => colors
+                .iter()
+                .map(|c| Vec3::new(linear(c[0]), linear(c[1]), linear(c[2])))
+                .collect(),
+            None => vec![Vec3::ONE; vertices.len()],
         };
         let source = model.indices();
         let mut indices = Vec::with_capacity(source.len());
@@ -159,9 +163,19 @@ impl PieceModel {
         Ok(Self {
             positions,
             normals,
-            occlusion,
+            colors,
             indices,
         })
+    }
+}
+
+/// A display value (sRGB, 0–255) in linear light.
+fn linear(c: u8) -> f32 {
+    let c = f32::from(c) / 255.0;
+    if c <= 0.04045 {
+        c / 12.92
+    } else {
+        ((c + 0.055) / 1.055).powf(2.4)
     }
 }
 
@@ -193,8 +207,10 @@ pub struct RockVertex {
     pub at: [f32; 2],
     /// Metres below the wall's top.
     pub below: f32,
-    /// Baked occlusion, 1 open.
+    /// How open the surface is (its hollows darker), 1 open.
     pub occlusion: f32,
+    /// The piece's own albedo × occlusion over the kit's mean (1: the strata as they are).
+    pub tint: [f32; 3],
 }
 
 /// A kit's baked rock: triangles over `vertices`, piece after piece along each run.
@@ -433,11 +449,11 @@ pub fn bake(kit: &RockKit, models: &mut impl FnMut(&str) -> Option<Arc<PieceMode
             continue;
         };
         let base = out.vertices.len() as u32;
-        for ((&p, &n), &occlusion) in model
+        for ((&p, &n), &color) in model
             .positions
             .iter()
             .zip(&model.normals)
-            .zip(&model.occlusion)
+            .zip(&model.colors)
         {
             let (world, ground, top) = place(piece, &walks, lip, p);
             let d = |axis: Vec3| {
@@ -456,7 +472,8 @@ pub fn bake(kit: &RockKit, models: &mut impl FnMut(&str) -> Option<Arc<PieceMode
                 normal: normal.to_array(),
                 at: ground.to_array(),
                 below: top - world.y,
-                occlusion,
+                occlusion: 1.0,
+                tint: color.to_array(),
             });
         }
         if piece.vary.mirror {
@@ -468,25 +485,90 @@ pub fn bake(kit: &RockKit, models: &mut impl FnMut(&str) -> Option<Arc<PieceMode
         }
     }
     weld(&mut out);
+    // The pieces' own colour modulates the strata around their mean, so the strata keep
+    // the kit's colour and the pieces add their hollows, stains and lit faces.
+    if !out.vertices.is_empty() {
+        let sum = out
+            .vertices
+            .iter()
+            .fold(Vec3::ZERO, |s, v| s + Vec3::from(v.tint));
+        let mean = (sum / out.vertices.len() as f32).max(Vec3::splat(0.02));
+        for v in &mut out.vertices {
+            v.tint = (Vec3::from(v.tint) / mean)
+                .clamp(Vec3::splat(0.25), Vec3::splat(1.8))
+                .to_array();
+        }
+    }
     out
 }
 
-/// Neighbouring pieces meet at the same points: their normals there become one, so no
-/// shading line marks the seam.
+/// Shading for bulk, not facets: vertices at one point (a piece's UV seams, neighbouring
+/// pieces' ends) become one, normals are smoothed over their neighbours (low-poly rock
+/// reads as rounded masses, and no seam shows), and hollows darken by how far they sink
+/// below their neighbours (crevices dark, bulges open).
 fn weld(mesh: &mut RockMesh) {
+    let _span = tracing::info_span!("rocks_weld", vertices = mesh.vertices.len()).entered();
     let key = |p: [f32; 3]| p.map(|c| (c * 200.0).round() as i64);
-    let mut sums: BTreeMap<[i64; 3], (Vec3, u32)> = BTreeMap::new();
-    for v in &mesh.vertices {
-        let e = sums.entry(key(v.position)).or_insert((Vec3::ZERO, 0));
-        e.0 += Vec3::from(v.normal);
-        e.1 += 1;
+    // One point per position.
+    let mut points: BTreeMap<[i64; 3], u32> = BTreeMap::new();
+    let point: Vec<u32> = mesh
+        .vertices
+        .iter()
+        .map(|v| {
+            let next = points.len() as u32;
+            *points.entry(key(v.position)).or_insert(next)
+        })
+        .collect();
+    let n = points.len();
+    let mut position = vec![Vec3::ZERO; n];
+    let mut normal = vec![Vec3::ZERO; n];
+    for (v, &p) in mesh.vertices.iter().zip(&point) {
+        position[p as usize] = Vec3::from(v.position);
+        normal[p as usize] += Vec3::from(v.normal);
     }
-    for v in &mut mesh.vertices {
-        if let Some(&(sum, count)) = sums.get(&key(v.position))
-            && count > 1
-        {
-            v.normal = sum.normalize_or(Vec3::from(v.normal)).to_array();
+    // Neighbours along the triangles' edges (sorted, so the result never depends on order).
+    let mut edges: Vec<(u32, u32)> = Vec::with_capacity(mesh.indices.len() * 2);
+    for t in mesh.indices.chunks_exact(3) {
+        let [a, b, c] = [t[0], t[1], t[2]].map(|i| point[i as usize]);
+        for (x, y) in [(a, b), (b, c), (c, a)] {
+            if x != y {
+                edges.push((x, y));
+                edges.push((y, x));
+            }
         }
+    }
+    edges.sort_unstable();
+    edges.dedup();
+    let mut normal: Vec<Vec3> = normal.iter().map(|v| v.normalize_or(Vec3::Y)).collect();
+    for _ in 0..2 {
+        let mut next = normal.clone();
+        for &(a, b) in &edges {
+            next[a as usize] += normal[b as usize] * 0.5;
+        }
+        normal = next.iter().map(|v| v.normalize_or(Vec3::Y)).collect();
+    }
+    // Cavity: how far the neighbours' centre stands out along the normal, per edge length.
+    let mut centre = vec![(Vec3::ZERO, 0u32, 0.0f32); n];
+    for &(a, b) in &edges {
+        let c = &mut centre[a as usize];
+        c.0 += position[b as usize];
+        c.1 += 1;
+        c.2 += (position[b as usize] - position[a as usize]).length();
+    }
+    let cavity: Vec<f32> = (0..n)
+        .map(|i| {
+            let (sum, count, length) = centre[i];
+            if count == 0 {
+                return 1.0;
+            }
+            let mean = sum / count as f32;
+            let depth = (mean - position[i]).dot(normal[i]) / (length / count as f32).max(1e-3);
+            (1.0 - depth.max(0.0) * 1.6).clamp(0.35, 1.0)
+        })
+        .collect();
+    for (v, &p) in mesh.vertices.iter_mut().zip(&point) {
+        v.normal = normal[p as usize].to_array();
+        v.occlusion *= cavity[p as usize];
     }
 }
 
@@ -633,7 +715,8 @@ impl RocksGpu {
             return Ok(None);
         }
         let attributes = wgpu::vertex_attr_array![
-            0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 3 => Float32, 4 => Float32
+            0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 3 => Float32, 4 => Float32,
+            5 => Float32x3
         ];
         let buffers = [Some(wgpu::VertexBufferLayout {
             array_stride: std::mem::size_of::<RockVertex>() as u64,
@@ -778,7 +861,7 @@ mod tests {
         ];
         PieceModel {
             normals: vec![Vec3::Z; positions.len()],
-            occlusion: vec![1.0; positions.len()],
+            colors: vec![Vec3::ONE; positions.len()],
             positions,
             indices: vec![0, 2, 1, 1, 2, 3],
         }

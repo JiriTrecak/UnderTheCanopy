@@ -904,7 +904,7 @@ mod tests {
         }
         PieceModel {
             normals: vec![Vec3::Z; positions.len()],
-            occlusion: vec![1.0; positions.len()],
+            colors: vec![Vec3::ONE; positions.len()],
             positions,
             indices,
         }
