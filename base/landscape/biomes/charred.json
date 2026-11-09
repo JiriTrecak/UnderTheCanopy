@@ -9,7 +9,7 @@
       "normal": "asset.terrain.charred-sand-normal",
       "tiling": 1.6,
       "blend": -1,
-      "tint": "#d6f0b6"
+      "tint": "#d6d6b6"
     },
     "grass": {
       "albedo": "asset.terrain.charred-grass",
@@ -52,7 +52,7 @@
   "water": "water.charred-canyon",
   "surroundings": {
     "floorTexture": "asset.terrain.charred-sand",
-    "floorColor": "#9a5a42",
+    "floorColor": "#9a4d42",
     "forest": null
   },
   "groundCover": {
