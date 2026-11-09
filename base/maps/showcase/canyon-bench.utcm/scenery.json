@@ -3,58 +3,79 @@
     {
       "id": "mass.0",
       "asset": "scenery.charred-mass-shelf",
-      "x": 78.4,
-      "z": 83.53,
-      "yaw": 3.1416,
-      "scale": 1.3
+      "x": 77.6,
+      "z": 86.11,
+      "elevation": 5.6,
+      "heightMode": "absolute",
+      "yaw": 0.0,
+      "scale": 1.3,
+      "tint": "#b89ca4"
     },
     {
       "id": "mass.1",
       "asset": "scenery.charred-mass-pair",
-      "x": 67.2,
-      "z": 79.66,
-      "yaw": 2.618,
-      "scale": 1.1
+      "x": 71.2,
+      "z": 89.55,
+      "elevation": 5.6,
+      "heightMode": "absolute",
+      "yaw": 2.0944,
+      "scale": 1.1,
+      "tint": "#b89ca4"
     },
     {
       "id": "mass.2",
       "asset": "scenery.charred-mass-lobes",
-      "x": 74.4,
-      "z": 98.15,
+      "x": 76.8,
+      "z": 99.01,
+      "elevation": 5.6,
+      "heightMode": "absolute",
       "yaw": 2.0071,
-      "scale": 1.4
+      "scale": 1.4,
+      "tint": "#b89ca4"
     },
     {
       "id": "mass.3",
       "asset": "scenery.charred-mass-knob",
-      "x": 165.25,
+      "x": 171.5,
       "z": 185.25,
+      "elevation": 11.6,
+      "heightMode": "absolute",
       "yaw": 0.0,
-      "scale": 1.2
+      "scale": 1.2,
+      "tint": "#b89ca4"
     },
     {
       "id": "mass.4",
       "asset": "scenery.charred-mass-shelf",
       "x": 179.0,
-      "z": 177.75,
+      "z": 179.0,
+      "elevation": 11.6,
+      "heightMode": "absolute",
       "yaw": 0.0,
-      "scale": 1.5
+      "scale": 1.5,
+      "tint": "#b89ca4"
     },
     {
       "id": "mass.5",
       "asset": "scenery.charred-mass-lobes",
-      "x": 155.25,
-      "z": 186.5,
+      "x": 159.0,
+      "z": 187.75,
+      "elevation": 11.6,
+      "heightMode": "absolute",
       "yaw": 0.3491,
-      "scale": 1.4
+      "scale": 1.4,
+      "tint": "#b89ca4"
     },
     {
       "id": "mass.6",
       "asset": "scenery.charred-mass-slab",
-      "x": 195.25,
-      "z": 194.0,
+      "x": 192.75,
+      "z": 195.25,
+      "elevation": 5.6,
+      "heightMode": "absolute",
       "yaw": 4.7124,
-      "scale": 1.0
+      "scale": 1.0,
+      "tint": "#b89ca4"
     }
   ]
 }
