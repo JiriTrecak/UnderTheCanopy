@@ -2,9 +2,9 @@
   "id": "water.charred-canyon",
   "name": "Canyon river",
   "water": {
-    "shallowColor": "#23707a",
-    "deepColor": "#103a48",
-    "clarity": 1.2,
+    "shallowColor": "#3e7096",
+    "deepColor": "#1a3a62",
+    "clarity": 0.7,
     "rippleScale": 0.05,
     "rippleStrength": 0.022,
     "foamStrength": 0.0,
@@ -24,8 +24,8 @@
       "crestStrength": 0.0
     },
     "sky": {
-      "zenith": "#3d6c84",
-      "horizon": "#7e9cac",
+      "zenith": "#465490",
+      "horizon": "#98a0d0",
       "clouds": 0.42
     },
     "bankColor": "#1c100c"
