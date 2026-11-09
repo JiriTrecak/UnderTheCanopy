@@ -217,6 +217,8 @@ pub struct WorldUploader {
     queue: wgpu::Queue,
     features: crate::device::GpuFeatures,
     frame_layout: wgpu::BindGroupLayout,
+    /// The water's mirror group layout ([`crate::water::mirror`]).
+    mirror_layout: wgpu::BindGroupLayout,
     kept: crate::kept::Kept,
     effects: EffectsLoader,
 }
@@ -313,6 +315,7 @@ impl WorldUploader {
                         &world.water_textures,
                         layout,
                         &shade.water_profiles,
+                        &self.mirror_layout,
                     )?,
                     None => None,
                 };
@@ -604,6 +607,10 @@ impl FrameBindings {
 
 pub struct Renderer {
     graph: FrameGraph,
+    /// The water's mirror of the last frame ([`crate::water::mirror`]) and that frame's
+    /// view-projection, once the mirror holds a frame of this world at this size.
+    mirror: crate::water::mirror::Mirror,
+    mirrored: Option<glam::Mat4>,
     frame_layout: wgpu::BindGroupLayout,
     frame_buffer: wgpu::Buffer,
     shadow_frame_buffer: wgpu::Buffer,
@@ -805,8 +812,11 @@ impl Renderer {
         let mut effects = EffectsGpu::new(device, queue, gpu.features, &frame_layout);
         effects.bind_depth(device, &targets.linear_resolved, &targets.scene_copy);
         let world_ui = WorldUiGpu::new(device, queue, &frame_layout);
+        let mirror = crate::water::mirror::Mirror::new(device, &targets);
         let mut renderer = Self {
             graph,
+            mirror,
+            mirrored: None,
             frame_layout,
             frame_buffer,
             shadow_frame_buffer,
@@ -926,6 +936,8 @@ impl Renderer {
         let scene = quality.scene_size(self.output_size);
         if scene != self.targets.size {
             self.targets = Targets::new(&gpu.device, scene);
+            self.mirror.bind(&gpu.device, &self.targets);
+            self.mirrored = None;
             self.effects.bind_depth(
                 &gpu.device,
                 &self.targets.linear_resolved,
@@ -1004,6 +1016,7 @@ impl Renderer {
             queue: gpu.queue.clone(),
             features: gpu.features,
             frame_layout: self.frame_layout.clone(),
+            mirror_layout: self.mirror.layout.clone(),
             kept: gpu.kept.clone(),
             effects: self.effects_loader(gpu),
         }
@@ -1027,6 +1040,7 @@ impl Renderer {
         let _span = tracing::info_span!("install_world").entered();
         self.drop_world();
         self.ripples.clear();
+        self.mirrored = None;
         self.bindings.shade = upload.shade;
         self.rebind_frame(gpu);
         self.terrain = upload.terrain;
@@ -1403,6 +1417,8 @@ impl Renderer {
         }
         self.output_size = size;
         self.targets = Targets::new(&gpu.device, self.quality.scene_size(size));
+        self.mirror.bind(&gpu.device, &self.targets);
+        self.mirrored = None;
         self.effects.bind_depth(
             &gpu.device,
             &self.targets.linear_resolved,
@@ -1761,6 +1777,7 @@ impl Renderer {
                 seconds,
                 &self.ripples,
                 lighting.daylight_ambient,
+                self.mirrored,
             );
             report.triangles.water = water.triangles();
         }
@@ -1825,6 +1842,8 @@ impl Renderer {
         // The world UI overlay drawn in the final pass (the output stored once, not loaded
         // and stored again).
         let mut overlaid = false;
+        // The water's mirror took this frame (the next frame's water reads it).
+        let mut mirror_written = false;
         for (index, pass) in self.graph.passes().iter().enumerate() {
             // The frame is recorded into five encoders of similar cost, finished in
             // parallel ([`crate::encode`]): the uploads' copies and the culling, the
@@ -2012,8 +2031,8 @@ impl Renderer {
                     if let Some(forest) = &self.forest {
                         report.draws += forest.draw(&mut rp, &self.frame_group);
                     }
-                    if let Some(water) = &self.water {
-                        report.draws += water.draw(&mut rp, &self.frame_group);
+                    if let (Some(water), Some(mirror)) = (&self.water, self.mirror.group()) {
+                        report.draws += water.draw(&mut rp, &self.frame_group, mirror);
                     }
                     if let Some(statics) = &self.statics {
                         report.draws += statics.draw_transparent(&mut rp, &self.frame_group);
@@ -2058,6 +2077,11 @@ impl Renderer {
                             multiview_mask: None,
                         });
                         report.draws += self.effects.draw(&mut rp, &self.frame_group);
+                    }
+                    // The finished scene for the next frame's water reflections.
+                    if self.water.is_some() && !self.baking {
+                        report.draws += self.mirror.encode(&mut encoder);
+                        mirror_written = true;
                     }
                 }
                 (passes::CONTACT, PassKind::Render) => {
@@ -2168,6 +2192,9 @@ impl Renderer {
                     .isolated_ms
                     .push(submitted.elapsed().as_secs_f32() * 1000.0);
             }
+        }
+        if mirror_written {
+            self.mirrored = Some(camera.view_projection);
         }
         if let Some(timer) = &self.timer {
             timer.resolve(&mut encoder);

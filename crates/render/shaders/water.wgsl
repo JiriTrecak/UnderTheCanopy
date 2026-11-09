@@ -17,6 +17,10 @@ struct WaterInfo {
     ripples: vec4f,
     // rgb: the daylight's ambient irradiance (unscaled by the biome)
     ambient: vec4f,
+    // The view-projection of the frame the mirror holds (water/mirror.rs)
+    mirrored: mat4x4f,
+    // x: 1 when the mirror holds a frame, y: its last level
+    mirror: vec4f,
 }
 
 @group(1) @binding(0) var levels: texture_2d<f32>;
@@ -33,6 +37,8 @@ struct WaterInfo {
 @group(1) @binding(9) var clamp_linear: sampler;
 // Small waves: a tiling field of surface slopes (rg), mipmapped.
 @group(1) @binding(10) var wave_slopes: texture_2d<f32>;
+// The last frame at half size and smaller, its view depth in alpha (water/mirror.rs).
+@group(2) @binding(0) var mirror: texture_2d<f32>;
 
 const TAU: f32 = 6.2831853;
 
@@ -304,6 +310,31 @@ fn banks_seen(p: vec2f, level: f32, dir: vec3f) -> vec2f {
     return vec2f(0.0, s);
 }
 
+// The wall a reflected ray from `p` met after `run` metres along the ground, as the last
+// frame saw it (rgb, a 1 where the mirror shows that very point, 0 where it was hidden
+// or off screen): read from the mirror level its travel blurs it to.
+fn mirror_seen(p: vec2f, level: f32, dir: vec3f, run: f32) -> vec4f {
+    if (water.mirror.x < 0.5) {
+        return vec4f(0.0);
+    }
+    let across = max(length(dir.xz), 0.002);
+    let hit = vec3f(p.x, level, p.y) + dir * (run / across);
+    let clip = water.mirrored * vec4f(hit, 1.0);
+    if (clip.w <= 0.01) {
+        return vec4f(0.0);
+    }
+    let uv = clip.xy / clip.w * vec2f(0.5, -0.5) + 0.5;
+    let inside = all(uv > vec2f(0.002)) && all(uv < vec2f(0.998));
+    let seen_depth = textureSampleLevel(mirror, clamp_linear, uv, 0.0).a;
+    let tolerance = 0.8 + clip.w * 0.03;
+    let there = 1.0 - smoothstep(tolerance * 0.5, tolerance, abs(seen_depth - clip.w));
+    // The ray's length: crisp at the waterline, a level blurrier each doubling.
+    let length_run = run / across;
+    let lod = clamp(log2(1.0 + length_run * 0.7), 0.0, water.mirror.y);
+    let color = textureSampleLevel(mirror, clamp_linear, uv, lod).rgb;
+    return vec4f(color, there * select(0.0, 1.0, inside));
+}
+
 fn absorption(column: f32, pr: WaterProfile) -> vec3f {
     let clarity = max(0.2, pr.shallow.a);
     return exp(-column / clarity * vec3f(1.7, 0.9, 0.65));
@@ -411,23 +442,27 @@ fn fs_main(in: VsOut) -> SceneOut {
     dir.y = max(dir.y, 0.02);
     dir = normalize(dir);
     let sky_light = body_light * mix(0.75, 1.0, shadow);
-    var reflected = sky_seen(dir, p, pr, sky_light);
-    let walls = banks_seen(p, in.level, dir);
-    if (walls.x > 0.0) {
-        let face = -normalize(vec3f(dir.x, 0.0, dir.z) + vec3f(0.0001, 0.0, 0.0));
-        let wall_light = body_light * (0.55 + 0.7 * max(dot(face, sun_dir), 0.0));
-        reflected = mix(reflected, pr.bank.rgb * wall_light, walls.x);
-    }
     // Walls standing over the water shut out the sky near them: the water darkens
     // towards a wall's foot, by how much of the sky the wall hides (its height over the
-    // distance), its reflection with it.
+    // distance), and the sky in it with it.
     let near = bank_at(p);
     let rise = max(near.y - in.level, 0.0);
-    let hidden = rise / (rise + near.x * 1.6 + 0.4) * smoothstep(0.3, 1.5, rise);
-    let walled = 1.0 - 0.75 * hidden;
+    let hidden = rise / (rise + near.x * 3.0 + 0.5) * smoothstep(0.3, 1.5, rise);
+    let walled = 1.0 - 0.6 * hidden;
     m *= walled;
     a *= walled;
-    reflected *= mix(1.0, walled, 0.6);
+    var reflected = sky_seen(dir, p, pr, sky_light) * mix(1.0, walled, 0.6);
+    let walls = banks_seen(p, in.level, dir);
+    if (walls.x > 0.0) {
+        // The wall where the ray met it, in its own colour from the last frame's mirror,
+        // sharp where the ray ran short and blurrier the farther it ran; the profile's
+        // bank colour where the mirror did not see that point.
+        let face = -normalize(vec3f(dir.x, 0.0, dir.z) + vec3f(0.0001, 0.0, 0.0));
+        var wall = pr.bank.rgb * body_light * (0.55 + 0.7 * max(dot(face, sun_dir), 0.0));
+        let seen = mirror_seen(p, in.level, dir, walls.y);
+        wall = mix(wall, seen.rgb, seen.a);
+        reflected = mix(reflected, wall, walls.x);
+    }
     let fresnel = 0.035 + 0.965 * pow(1.0 - clamp(dot(normal, to_eye), 0.0, 1.0), 5.0);
     let r = clamp((fresnel + 0.045 * open) * pr.deep.a, 0.0, 0.7);
     m *= 1.0 - r;
