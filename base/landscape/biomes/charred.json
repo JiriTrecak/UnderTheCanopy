@@ -72,6 +72,17 @@
       "tile": 3.0,
       "roughness": 0.85,
       "frost": 0
+    },
+    "kit": {
+      "name": "Sandstone ledges",
+      "manifest": "charred",
+      "rock": {
+        "albedo": "asset.terrain.charred-strata/data.bin",
+        "normal": "asset.terrain.charred-strata-normal/data.bin",
+        "band": 3.0,
+        "tile": 3.0,
+        "roughness": 0.85
+      }
     }
   },
   "grass": [

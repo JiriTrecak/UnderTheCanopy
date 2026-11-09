@@ -24,7 +24,8 @@ use std::f32::consts::{FRAC_PI_2, FRAC_PI_4};
 
 /// Metres a level drops.
 const LEVEL: f32 = canopy_content::map::blocks::LEVEL_HEIGHT;
-/// How far a drop may lie from whole levels and still take pieces (their height scales).
+/// How far short of whole levels a drop may fall and still take that many (their height
+/// scales).
 const DROP_SLACK: f32 = 0.75;
 /// The lowest drop that still takes pieces (a ramp's side near its foot); lower ones keep
 /// the clean wall's low step.
@@ -251,15 +252,15 @@ impl Line {
 }
 
 /// The layers of a drop from the top: levels per piece, two-level pieces first where the
-/// kit has them. None when the drop is no whole number of levels.
+/// kit has them. None for a low step.
 fn layers(drop: f32, has_two: bool) -> Option<Vec<u8>> {
-    let levels = (drop / LEVEL).round().max(1.0);
-    // Lower drops (a ramp's sides as they fall) take one level's pieces, their feet
-    // sunk in the ground below, down to where only a low step is left.
-    let low = levels == 1.0 && (LOW_DROP..LEVEL).contains(&drop);
-    if !low && (drop - levels * LEVEL).abs() > DROP_SLACK {
+    // As many levels as the drop holds (a little short still counts); the pieces' height
+    // scales to the rest, so a wall into deep water reaches its bed and a lower drop (a
+    // ramp's side as it falls) sinks its feet, down to where only a low step is left.
+    if drop < LOW_DROP {
         return None;
     }
+    let levels = ((drop + DROP_SLACK) / LEVEL).floor().max(1.0);
     let mut left = levels as u8;
     let mut out = Vec::new();
     while left > 0 {
@@ -300,8 +301,8 @@ fn pieces(kit: &KitLook, role: KitRole, levels: u8, concave: bool) -> Vec<&KitPi
         .filter(|p| {
             p.role == role
                 && p.levels == levels
-                && !p.models.is_empty()
-                && (role != KitRole::Diagonal || p.concave == concave)
+                && p.variants().next().is_some()
+                && (role != KitRole::Diagonal || p.concave() == concave)
         })
         .collect()
 }
@@ -321,7 +322,7 @@ fn choose<'a>(
     ]);
     let all: Vec<(&KitPieceLook, &str)> = options
         .iter()
-        .flat_map(|p| p.models.iter().map(move |m| (*p, m.as_str())))
+        .flat_map(|p| p.variants().map(move |m| (*p, m)))
         .collect();
     let fresh: Vec<(&KitPieceLook, &str)> = all
         .iter()
@@ -375,7 +376,7 @@ fn rigid(
             return None;
         }
         let (piece, model) = choose(&options, origin, layer as i64, None);
-        arm = arm.max(piece.length);
+        arm = arm.max(piece.length * 0.5);
         out.push(RockPiece {
             model: model.to_owned(),
             length: piece.length,
@@ -849,7 +850,7 @@ mod tests {
             }
             for role in ["outer", "inner"] {
                 pieces.push(serde_json::json!({
-                    "role": role, "levels": levels, "length": 2.0,
+                    "role": role, "levels": levels, "length": 4.0,
                     "models": [format!("{role}-{levels}")]
                 }));
             }

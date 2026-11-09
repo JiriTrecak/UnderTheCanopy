@@ -595,6 +595,11 @@ pub struct KitLook {
     /// Shown in the editor's Walls tool.
     #[serde(default)]
     pub name: String,
+    /// A kit manifest (`landscape/kits/<id>.json`, `{"kit": id, "pieces": […]}`) whose
+    /// pieces the kit takes when it lists none itself (resolved as the biome loads).
+    #[serde(default)]
+    pub manifest: Option<String>,
+    #[serde(default)]
     pub pieces: Vec<KitPieceLook>,
     pub rock: RockLook,
 }
@@ -612,9 +617,9 @@ pub enum KitRole {
 
 /// One piece of a kit, with its variants. Model space: origin on the cells' edge at the
 /// wall's top, +X along the wall, +Z out over the drop, −Z the plateau. A straight piece
-/// spans x 0…`length`; a corner's two arms reach `length` along each edge from the
-/// origin (outer: from +X turning to −Z; inner: from +X turning to +Z); a diagonal's arms
-/// meet at the origin turning 45° (towards −Z when convex, +Z when concave: `concave`).
+/// spans x 0…`length`; a corner's two arms, `length` together, meet at the origin (outer:
+/// x −2…0 facing +Z, then z 0…−2 facing +X; inner: then z 0…+2 facing −X); a diagonal's
+/// turn by 45° (towards −Z for an outer `turn`, +Z for an inner one).
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct KitPieceLook {
@@ -622,17 +627,40 @@ pub struct KitPieceLook {
     /// Levels it drops (3 m each): 1 or 2. Taller drops stack pieces.
     #[serde(default = "one_level")]
     pub levels: u8,
-    /// Nominal length in metres (a corner's: each arm's).
+    /// Nominal length in metres (a corner's or diagonal's: both arms together).
     pub length: f32,
-    /// Model asset ids, one per variant (chosen by a hash of where the piece stands, never
-    /// the same twice in a row).
+    /// The model asset id (a kit manifest's form), and more variants in `models` (chosen
+    /// by a hash of where the piece stands, never the same twice in a row).
+    #[serde(default)]
+    pub model: Option<String>,
+    #[serde(default)]
     pub models: Vec<String>,
     /// Whether a straight piece may stand mirrored along the wall (its ends alike).
     #[serde(default = "yes")]
     pub mirrors: bool,
-    /// A diagonal piece's turn: false (convex) or true (concave).
+    /// A diagonal piece's turn.
     #[serde(default)]
-    pub concave: bool,
+    pub turn: Option<KitTurn>,
+}
+
+impl KitPieceLook {
+    /// Every model of the piece: `model`, then `models`.
+    pub fn variants(&self) -> impl Iterator<Item = &str> {
+        self.model.iter().chain(&self.models).map(String::as_str)
+    }
+
+    /// Whether a diagonal turns inward (concave).
+    pub fn concave(&self) -> bool {
+        self.turn == Some(KitTurn::Inner)
+    }
+}
+
+/// Which way a diagonal piece turns: towards the plateau (`outer`, convex) or away.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum KitTurn {
+    Outer,
+    Inner,
 }
 
 fn yes() -> bool {

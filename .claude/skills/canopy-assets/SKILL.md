@@ -307,21 +307,17 @@ A biome's walls can be modelled rock instead of a texture (the Charred brief): `
 "blocks": {
   "cliff": {"albedo": "…/data.bin", "tile": 3, "roughness": 0.85},
   "kit": {
-    "name": "Sandstone",
-    "pieces": [
-      {"role": "straight", "levels": 1, "length": 4, "models": ["asset.models.environment.charred-edge-1a", "…-1b"]},
-      {"role": "straight", "levels": 1, "length": 3, "models": ["…"], "mirrors": false},
-      {"role": "outer", "levels": 1, "length": 2, "models": ["…"]},
-      {"role": "inner", "levels": 2, "length": 2, "models": ["…"]},
-      {"role": "diagonal", "levels": 1, "length": 2, "concave": false, "models": ["…"]}
-    ],
-    "rock": {"albedo": "asset.terrain.rock-strata/data.bin", "normal": "asset.terrain.rock-strata-normal/data.bin",
-             "band": 6, "tile": 6, "roughness": 0.85, "paintDepth": 0.8, "lipSink": 0.3}
+    "name": "Sandstone ledges",
+    "manifest": "charred",
+    "rock": {"albedo": "asset.terrain.charred-strata/data.bin", "normal": "asset.terrain.charred-strata-normal/data.bin",
+             "band": 3, "tile": 3, "roughness": 0.85, "paintDepth": 0.8, "lipSink": 0.45, "lipBite": 0.55}
   }
 }
 ```
 
-- **Piece contract**: origin on the cells' edge at the wall's top, +X along the wall, +Z out over the drop; the top flat at y = 0 back to z = −2, the lip rounding over from z ≈ −0.3, the face down to y = −3 (`levels` 1) or −6 (2) and 0.3 m more, out to z ≤ 0.6 only below y = −0.8. A straight piece spans x 0…`length`; an `outer` corner turns from +X to −Z and an `inner` one from +X to +Z, each arm `length` from the origin; a `diagonal` turns 45° (toward −Z, or +Z when `concave`). Ends of a family share one profile. COLOR_0's red is baked occlusion. Placeholders: `tools/terrain/kit_placeholder.py` (biome `kit-bench`; `tools/maps/kit_bench.py` builds a local test map of every outline, not shipped).
+`manifest` names `landscape/kits/<id>.json` (`{"kit": id, "pieces": [{"model", "role", "turn"?, "levels", "length"}]}`, written by the kit's fitter, `tools/terrain/cliff_kit.py`), whose pieces the kit takes when it lists none itself; a kit may also list `pieces` inline (`model` and/or more variants in `models`, `mirrors` (default true), `turn` for diagonals).
+
+- **Piece contract**: origin on the cells' edge at the wall's top, +X along the wall, +Z out over the drop; the top flat at y = 0 back to z = −2, the lip rounding over from z ≈ −0.3, the face down to y = −3 (`levels` 1) or −6 (2) and 0.3 m more, out to z ≤ 0.6 only below y = −0.8. A straight piece spans x 0…`length`; a corner's two arms, `length` together, meet at the origin: `outer` x −2…0 facing +Z then z 0…−2 facing +X, `inner` then z 0…+2 facing −X; a `diagonal` turns 45° after its first arm (toward −Z for `turn: outer`, +Z for `inner`). Ends of a family share one profile. COLOR_0's red is baked occlusion. Placeholders: `tools/terrain/kit_placeholder.py` (biome `kit-bench`; `tools/maps/kit_bench.py` builds a local test map of every outline, not shipped).
 - **Placement** (`canopy_scene::generate::kit`, render only, a pure function of map and biome): runs of wall chained along one look; a 90° turn (sharp, or a convex corner's chamfer) takes a corner stack at the sharp corner of the cells' edge, a 45° turn a diagonal where the kit has one (bent through otherwise), sharper turns break the run; between them straight pieces of mixed lengths in a hashed order, each stretched differently within ±15 %, bent along the run (x along its length, z along the mitred normal), one- or two-level by the drop and stacked for more; parts too short overlap their neighbours. Every piece varies by a hash of where it stands: never the same model twice in a row, mirrored (`mirrors`, default true for straights), face depth and height, a step back from the edge (never out); the lip sinks by world noise up to `lipSink` m, so no top line is level. Corners take the deepest drop round them (a T sinks the taller piece's foot into the higher ground). Wall tops stop `0.3` m behind the edge where pieces stand, so their lips show.
 - **Rock material** (`fs_rock` in `terrain.wgsl`): the strata image every `band` metres of world height (pieces read as one formation) and `tile` metres across, triplanar; darker down the drop; up-facing rock within about `paintDepth` of the top is the plateau's ground (its paint, read behind the edge as wall tops are), its edge frayed by noise.
 

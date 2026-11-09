@@ -49,7 +49,7 @@
         {
           "role": "outer",
           "levels": 1,
-          "length": 3,
+          "length": 6,
           "models": [
             "asset.models.environment.kit-placeholder-outer-1"
           ]
@@ -57,7 +57,7 @@
         {
           "role": "inner",
           "levels": 1,
-          "length": 2,
+          "length": 4,
           "models": [
             "asset.models.environment.kit-placeholder-inner-1"
           ]
@@ -105,7 +105,7 @@
         {
           "role": "outer",
           "levels": 2,
-          "length": 3,
+          "length": 6,
           "models": [
             "asset.models.environment.kit-placeholder-outer-2"
           ]
@@ -113,7 +113,7 @@
         {
           "role": "inner",
           "levels": 2,
-          "length": 2,
+          "length": 4,
           "models": [
             "asset.models.environment.kit-placeholder-inner-2"
           ]
