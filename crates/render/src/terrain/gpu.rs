@@ -127,6 +127,35 @@ impl ChunkRecord {
 }
 
 /// Index ranges of the chunk grid at each level.
+/// Why pack texture `name` cannot be a layer of the tile array `first` began (every layer
+/// of an array has one size, format and mip count), or none when it can.
+fn tile_misfit(pack: &canopy_assets::Pack, first: &str, name: &str) -> Option<String> {
+    let texture = match pack.texture(name) {
+        Ok(t) => t,
+        Err(e) => return Some(format!("{name}: {e}")),
+    };
+    let array = pack.texture(first).ok()?;
+    let (m, a) = (&texture.meta, &array.meta);
+    let fits = m.width == a.width
+        && m.height == a.height
+        && m.mips.len() == a.mips.len()
+        && m.format == a.format
+        && m.dimension == canopy_assets::TextureDimension::D2;
+    (!fits).then(|| {
+        format!(
+            "{name} is {:?} {}×{} with {} mips; the terrain's tiles are {:?} {}×{} with {}",
+            m.format,
+            m.width,
+            m.height,
+            m.mips.len(),
+            a.format,
+            a.width,
+            a.height,
+            a.mips.len()
+        )
+    })
+}
+
 fn lod_indices() -> (Vec<u32>, [(u32, u32); LODS]) {
     let mut indices = Vec::new();
     let mut ranges = [(0, 0); LODS];
@@ -506,6 +535,50 @@ impl TerrainGpu {
                 ]
             })
             .collect();
+        // Their pieces' baked textures are further layers of the arrays: a piece whose
+        // images do not fit them (another size, or no room) is drawn without, from its
+        // vertex colour.
+        let mut rock_models = desc
+            .rocks
+            .as_ref()
+            .map(|r| super::rocks::models(pack, r))
+            .unwrap_or_default();
+        for (name, model) in &mut rock_models {
+            let Some(t) = &mut model.textures else {
+                continue;
+            };
+            let wanted = [
+                (&albedo_names, Some(&t.albedo)),
+                (&normal_names, t.normal.as_ref()),
+                (&occlusion_names, t.surface.as_ref()),
+            ];
+            let misfit = wanted.iter().find_map(|(names, texture)| {
+                let texture = (*texture)?;
+                (!names.contains(texture)).then_some(())?;
+                if names.len() >= super::rocks::MAX_TILE_LAYERS {
+                    return Some(format!("{texture}: the tile array is full"));
+                }
+                tile_misfit(pack, names.first()?, texture)
+            });
+            if let Some(why) = misfit {
+                tracing::warn!(
+                    model = name,
+                    why,
+                    "cliff kit piece drawn without its textures"
+                );
+                model.textures = None;
+                continue;
+            }
+            t.layers = [
+                index_of(&mut albedo_names, &t.albedo),
+                t.normal
+                    .as_deref()
+                    .map_or(0, |n| index_of(&mut normal_names, n)),
+                t.surface
+                    .as_deref()
+                    .map_or(0, |n| index_of(&mut occlusion_names, n)),
+            ];
+        }
         let array = |label: &str, names: &[String]| -> Result<wgpu::Texture> {
             if names.is_empty() {
                 return Ok(texture::solid(
@@ -1088,7 +1161,7 @@ impl TerrainGpu {
         let rocks = match &desc.rocks {
             Some(rocks) => super::rocks::RocksGpu::new(
                 device,
-                pack,
+                rock_models,
                 rocks,
                 &rock_tiles,
                 frame_layout,

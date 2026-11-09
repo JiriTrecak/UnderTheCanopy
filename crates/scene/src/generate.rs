@@ -246,6 +246,9 @@ pub struct Lip {
     pub b: Vec2,
     pub down: Vec2,
     pub reach: f32,
+    /// On a tail (where a wall's drop gives out): no wall's top lies over the ground
+    /// behind it.
+    pub tail: bool,
 }
 
 impl Lip {
@@ -290,12 +293,18 @@ type Walls = (
     Vec<Lip>,
 );
 
-/// Under kit pieces whose plates reach in past their lips, the drawn ground sinks a few
-/// centimetres (the look only), so it never shows through a plate.
+/// Under kit pieces whose plates reach in past their lips, and under a tail's pieces (no
+/// wall's top covers the ground there), the drawn ground sinks a few centimetres (the
+/// look only), so it never shows through the rock.
 fn under_plates(heights: &mut Grid, lips: &[Lip], side: usize) {
     let mut sunk = std::collections::BTreeSet::new();
-    for lip in lips.iter().filter(|l| l.reach > LIP) {
-        sunk.extend(lip.vertices(lip.reach + 1.0, side));
+    for lip in lips.iter().filter(|l| l.reach > LIP || l.tail) {
+        let depth = if lip.reach > LIP {
+            lip.reach + 1.0
+        } else {
+            lip.reach
+        };
+        sunk.extend(lip.vertices(depth, side));
     }
     for i in sunk {
         let at = i * 4;
@@ -878,6 +887,12 @@ struct Segment {
     /// that made it a wall there.
     cell: (usize, usize),
     step: f32,
+    /// A wall ending against a higher one in its cell (a T): its end there is no open
+    /// end.
+    stem: bool,
+    /// Part of a tail ([`tails`]): no drop of the levels made it, so nothing sinks behind
+    /// it and no clean wall or top is drawn for it.
+    tail: bool,
 }
 
 impl Segment {
@@ -1004,7 +1019,7 @@ fn contours(heights: &Heights, base: &Heights, cells: &Cells, side: usize) -> Ve
                 let (high, low) = if h[i] >= h[j] { (i, j) } else { (j, i) };
                 (h[high] + lift[high], h[low] + lift[low])
             };
-            let near_ramp = ramp(x, z) || ramp(x + 1, z + 1);
+            let near_ramp = ramp(x, z) || ramp(x + 1, z) || ramp(x + 1, z + 1) || ramp(x, z + 1);
             let step = if near_ramp { RAMP_STEP } else { STEP };
             if hi - lo < step {
                 continue;
@@ -1025,6 +1040,7 @@ fn contours(heights: &Heights, base: &Heights, cells: &Cells, side: usize) -> Ve
             // Each wall a pair of crossings. Where three heights meet in one cell (a cliff
             // above both ground and water), the wall from the highest runs on through it
             // and the lower one's wall ends against it, a T, so neither breaks off.
+            let stemmed = crossed.len() == 3;
             let pairs: Vec<[(Vec2, (f32, f32)); 2]> = match crossed.len() {
                 2 | 4 => crossed
                     .chunks_exact(2)
@@ -1042,7 +1058,7 @@ fn contours(heights: &Heights, base: &Heights, cells: &Cells, side: usize) -> Ve
                 }
                 _ => Vec::new(),
             };
-            for [(pa, la), (pb, lb)] in pairs {
+            for (pair, [(pa, la), (pb, lb)]) in pairs.into_iter().enumerate() {
                 let (mut a, mut b) = (pa - Vec2::splat(halo), pb - Vec2::splat(halo));
                 let (mut ta, mut tb) = (la, lb);
                 // The way down: across the segment, to whichever side is lower (a cell's
@@ -1075,11 +1091,96 @@ fn contours(heights: &Heights, base: &Heights, cells: &Cells, side: usize) -> Ve
                     fronts: [down * (0.5 - LIP); 2],
                     cell: (x, z),
                     step,
+                    stem: stemmed && pair == 1,
+                    tail: false,
                 });
             }
         }
     }
     out
+}
+
+/// How low a drop a tail follows before it ends.
+const TAIL_END: f32 = 0.25;
+/// How far under the ground a tail's top has sunk where its drop is gone, so its last
+/// piece dives into the ground instead of ending in a step.
+const TAIL_SINK: f32 = 0.45;
+/// The longest tail, metres.
+const TAIL_REACH: usize = 12;
+
+/// Tails: where a kit wall (`kit` per segment) ends because its drop gives out (a ramp's
+/// side at its foot, a cliff meeting a slope, D128), it runs on along its line while the
+/// ground still drops across it, so its pieces sink into the rising ground and the cliff
+/// dies into the hill instead of ending in a cut. A tail's segments follow the surface
+/// (`heights`), their tops sinking under it as the drop goes; they sink nothing behind
+/// them and take their wall's look (`looks`).
+fn tails(segments: &mut Vec<Segment>, looks: &mut Vec<usize>, kit: &[bool], heights: &Heights) {
+    use std::collections::BTreeMap;
+    let key = |p: Vec2| ((p.x * 64.0).round() as i64, (p.y * 64.0).round() as i64);
+    let mut touching: BTreeMap<(i64, i64), u32> = BTreeMap::new();
+    for s in segments.iter() {
+        *touching.entry(key(s.a)).or_default() += 1;
+        *touching.entry(key(s.b)).or_default() += 1;
+    }
+    for i in 0..kit.len() {
+        if !kit[i] || segments[i].stem {
+            continue;
+        }
+        let s = segments[i].clone();
+        let dir = (s.b - s.a).normalize_or_zero();
+        if dir == Vec2::ZERO {
+            continue;
+        }
+        let offset = s.down * s.edge();
+        for (e, way) in [(1usize, dir), (0, -dir)] {
+            let end = if e == 1 { s.b } else { s.a };
+            if touching.get(&key(end)).copied().unwrap_or(0) != 1 {
+                continue;
+            }
+            // Where the tail has come to: the point, its top and foot, and the ground's
+            // own drop there.
+            let open = s.top[e] - s.bottom[e];
+            let mut from = (end, s.top[e], s.bottom[e], open);
+            for step in 0..TAIL_REACH {
+                let to = from.0 + way;
+                let (high, low) = (to - s.down * 0.5, to + s.down * 0.5);
+                let ground = heights.at(high.x, high.y);
+                let bottom = heights.at(low.x, low.y).min(ground);
+                let drop = ground - bottom;
+                // Only where the drop gives out: it shrinks at once, and never grows.
+                let shrinks = if step == 0 {
+                    drop < from.3 - 0.1
+                } else {
+                    drop <= from.3 + 0.05
+                };
+                if from.3 < TAIL_END || from.1 <= from.2 || !shrinks {
+                    break;
+                }
+                let sunk = TAIL_SINK * (1.0 - drop / open.max(0.1)).clamp(0.0, 1.0);
+                let next = (to, ground - sunk, bottom, drop);
+                let ends = if e == 1 { [from, next] } else { [next, from] };
+                segments.push(Segment {
+                    a: ends[0].0,
+                    b: ends[1].0,
+                    top: [ends[0].1, ends[1].1],
+                    bottom: [ends[0].2, ends[1].2],
+                    down: s.down,
+                    faces: [offset; 2],
+                    backs: [offset - s.down * BACK; 2],
+                    fronts: [offset - s.down * LIP; 2],
+                    cell: s.cell,
+                    step: s.step,
+                    stem: false,
+                    tail: true,
+                });
+                looks.push(looks[i]);
+                if touching.contains_key(&key(to)) {
+                    break;
+                }
+                from = next;
+            }
+        }
+    }
 }
 
 /// Where a wall's top reads its ground: this far behind the cells' edge, in the cell at
@@ -1115,8 +1216,15 @@ fn wall(mesh: Option<&mut MeshBuilder>, caps: &mut WallCaps, s: &Segment) {
             if r == 0 {
                 let inward = s.down.normalize_or_zero() * CAP_SAMPLE;
                 let back = s.back_at(u);
-                let front = if mesh.is_some() { face } else { s.front_at(u) };
-                for (p, sample) in [(back, back), (front, face - inward)] {
+                // A clean wall's top runs to the face and reads its ground just behind
+                // it; one stopping short of kit pieces reads where it lies, as their own
+                // tops do, so the ground's paint runs on across its front edge.
+                let (front, sample) = if mesh.is_some() {
+                    (face, face - inward)
+                } else {
+                    (s.front_at(u), s.front_at(u))
+                };
+                for (p, sample) in [(back, back), (front, sample)] {
                     caps.vertices.push(CapVertex {
                         position: [p.x, top + LIFT, p.y],
                         sample: sample.to_array(),
@@ -1200,7 +1308,23 @@ fn cliffs(
             kits.push(*k);
         }
     }
-    let looks_of: Vec<usize> = segments.iter().map(&look_of).collect();
+    let mut looks_of: Vec<usize> = segments.iter().map(&look_of).collect();
+    // The kit walls run on where their drop gives out, and round their 45° turns.
+    let stands: Vec<bool> = segments
+        .iter()
+        .zip(&looks_of)
+        .map(|(s, &look)| kit_index[look].is_some() && !into_void(s))
+        .collect();
+    if !kits.is_empty() {
+        tails(&mut segments, &mut looks_of, &stands, heights);
+    }
+    let kit_of: Vec<Option<usize>> = segments
+        .iter()
+        .zip(&looks_of)
+        .enumerate()
+        .map(|(i, (s, &look))| kit_index[look].filter(|_| s.tail || stands[i]))
+        .collect();
+    kit::round(&mut segments, &kit_of);
     // How far each look's pieces' plates reach in (the deepest of its pieces').
     let plates: Vec<Option<f32>> = kit_looks
         .iter()
@@ -1216,11 +1340,7 @@ fn cliffs(
     let placed = (!kits.is_empty()).then(|| {
         kit::place(&kit::Input {
             segments: &segments,
-            kit_of: segments
-                .iter()
-                .zip(&looks_of)
-                .map(|(s, &look)| kit_index[look].filter(|_| !into_void(s)))
-                .collect(),
+            kit_of,
             kits,
         })
     });
@@ -1236,13 +1356,20 @@ fn cliffs(
                 b: s.face_at(1.0),
                 down: s.down.normalize_or_zero(),
                 reach,
+                tail: s.tail,
             });
+            if s.tail {
+                continue;
+            }
             let k = reach / LIP;
             let mut cut = s.clone();
             for e in 0..2 {
                 cut.fronts[e] = s.faces[e] + (s.fronts[e] - s.faces[e]) * k;
             }
             wall(None, &mut caps, &cut);
+            continue;
+        }
+        if s.tail {
             continue;
         }
         let mesh = &mut meshes[looks_of[i]];
@@ -1274,7 +1401,11 @@ fn cliffs(
             frost: look.frost,
         })
         .collect();
-    let steep = segments.iter().map(|s| (s.cell, s.step)).collect();
+    let steep = segments
+        .iter()
+        .filter(|s| !s.tail)
+        .map(|s| (s.cell, s.step))
+        .collect();
     let rocks = placed.map(|p| p.layout).filter(|l| !l.kits.is_empty());
     (meshes, caps, steep, rocks, lips)
 }
