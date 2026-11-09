@@ -281,6 +281,76 @@ pub fn abyss(
     })
 }
 
+/// The grass `map` paints cell by cell (`terrain/grass-cover.grid`, D127) in its biome's
+/// kinds, standing on `standing` (the ground before the walls sink behind them; the map's
+/// own heights when absent): flat at a cell's highest corner where its ground sank (a
+/// wall's top covers it), none where water stands. None when nothing grows.
+pub fn grass(
+    map: &UtcMap,
+    standing: Option<&[f32]>,
+    biome: &BiomeConfig,
+) -> Option<canopy_render::terrain::grass::GrassDesc> {
+    use canopy_render::terrain::grass::{FLAT, KIND_MASK};
+    let data = &map.authoring.terrain;
+    let cover = data.grass_cover.as_ref()?;
+    let span = data.span() as usize;
+    let side = span + 1;
+    let kinds = biome.grass.len();
+    if kinds == 0 || cover.0.len() != span * span {
+        return None;
+    }
+    let read = |bytes: &[u8]| -> Option<Vec<f32>> {
+        (bytes.len() == side * side * 4).then(|| {
+            bytes
+                .chunks_exact(4)
+                .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+                .collect()
+        })
+    };
+    let drawn = read(&data.heights.0)?;
+    let water = read(&data.water_heights.0)?;
+    let heights = standing
+        .filter(|s| s.len() == side * side)
+        .map_or_else(|| drawn.clone(), <[f32]>::to_vec);
+    let corners = |i: usize| {
+        let (x, z) = (i % span, i / span);
+        [(x, z), (x + 1, z), (x, z + 1), (x + 1, z + 1)].map(|(x, z)| z * side + x)
+    };
+    let wet = |i: usize| corners(i).iter().any(|&c| water[c] > heights[c] + 0.02);
+    let painted: Vec<u8> = (0..span * span)
+        .map(|i| {
+            let kind = cover.0[i] & KIND_MASK;
+            if kind == 0 || usize::from(kind) > kinds || wet(i) {
+                0
+            } else {
+                kind
+            }
+        })
+        .collect();
+    if painted.iter().all(|&k| k == 0) {
+        return None;
+    }
+    // Grass fades over a few metres round what is painted (its share per vertex), and
+    // the cells it fades into grow the nearest painted kind.
+    let (mut cells, weight) = canopy_render::terrain::grass::fade(&painted, span);
+    for (i, cell) in cells.iter_mut().enumerate() {
+        if *cell == 0 {
+            continue;
+        }
+        if wet(i) {
+            *cell = 0;
+        } else if corners(i).iter().any(|&c| drawn[c] < heights[c] - 0.01) {
+            *cell |= FLAT;
+        }
+    }
+    Some(canopy_render::terrain::grass::GrassDesc {
+        cells,
+        weight,
+        heights,
+        kinds: biome.grass.clone(),
+    })
+}
+
 /// Builds the render terrain and its water: slot 0 is the biome's water profile, slots
 /// 1… the map's own (`waterProfiles`), cells keep their committed flow (old
 /// `waterSurface`).
@@ -531,6 +601,7 @@ pub fn build(
     let terrain = TerrainDesc {
         abyss,
         caps: None,
+        grass: None,
         span,
         origin,
         heights: decoded.heights,

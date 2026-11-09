@@ -27,8 +27,8 @@
 use crate::{
     environment::{
         Ambience, Atmosphere, BiomeConfig, BiomeLight, BlockLook, Bloom, Canopy, ConfigError,
-        Contact, ForestConfig, Grade, GroundCover, Hex, LightingConfig, Motes, Surroundings,
-        TerrainLayers, read,
+        Contact, ForestConfig, Grade, GrassKind, GroundCover, Hex, LightingConfig, Motes,
+        Surroundings, TerrainLayers, read,
     },
     world_fog::Fog,
 };
@@ -61,6 +61,8 @@ pub struct BiomeFile {
     pub motes: Option<Motes>,
     #[serde(default)]
     pub blocks: Option<BlockLook>,
+    #[serde(default)]
+    pub grass: Vec<GrassKind>,
     #[serde(default)]
     pub ambience: Option<Ambience>,
 }
@@ -137,6 +139,7 @@ pub fn compose(biome: BiomeFile, atmosphere: AtmosphereConfig) -> BiomeConfig {
         ground_cover: biome.ground_cover,
         motes: biome.motes,
         blocks: biome.blocks,
+        grass: biome.grass,
         ambience: biome.ambience,
         fog: atmosphere.fog,
         atmosphere_id: atmosphere.id,

@@ -218,7 +218,7 @@ What exists, in `crates/render` (`canopy-render`), `crates/scene` (`canopy-scene
 
   | Pass | Kind | Reads | Writes | When |
   |---|---|---|---|---|
-  | `cull` | compute | — | visible statics (camera and sun lists, indirect counts) | always |
+  | `cull` | compute | — | visible statics (camera and sun lists, indirect counts), the grass blades in view (D127) | always |
   | `skin` | compute | — | joint palettes of the visible live models | always |
   | `shadow` | render | visible statics, palettes | sun shadow map (2048², depth) | always |
   | `ripples` | render | — | ripple field (768² RGBA16F, 160 m around the focus) | the world has water |
@@ -343,6 +343,10 @@ The third same-picture pass (2026-11-07, after effect graphs and ragdolls): a bl
 ### Building foundations (D44)
 
 Buildings stand at their centre's ground height; `terrain/foundations.rs` keeps them from floating. The game passes the presentation's footprints each frame (`canopy_scene::live::foundations` → `Renderer::set_foundations`; an equal list costs a comparison). The terrain owns the drawing: a pad (rounded corners) and a mound per footprint, vertex-pulled from the height texture (`vs_foundation`, 80 spokes × 8 bands + the pad's fan = 4,080 vertices), smoothstep-profiled into the ground with normals turning into the terrain's at the toe, and shaded by `ground_at` — the terrain's own layer composite at that place, nothing added — in one instanced forward draw and one shadow draw for the footprints in view (CPU-culled). Buried where the ground is level or higher. The world UI drapes its ground marks over mounds through `canopy_scene::live::FoundationGround` (the mound height on the CPU, `Foundation::surface`). `canopy shot` prints the count.
+
+### Grass (D127)
+
+A map's grass (`terrain/grass-cover.grid`, the biome's `grass` kinds) is part of the terrain (`terrain/grass.rs`). At load the terrain bakes its own layer composite from above into a ground-colour texture (`fs_bake` in `terrain.wgsl`, at most 4 texels a metre and 4096² — the roots' colour, one source of truth with the ground) and uploads the grass's cells (kind and a flat flag for wall tops), its share per vertex (`fade`: full inside, smooth over 1.5 m in and 2.5 m out of a painted area) and the ground it stands on (the heights before the walls sink). Each frame `GrassGpu::prepare` lists the 8 × 8-cell patches holding grass in the camera's frustum and reach; in the `cull` compute pass `grass_cull.wgsl` places one workgroup per patch, one thread per cell: tufts at hashed places (1–8 blades fanning from one root by the kind's `clump`), kept by the share, the kind (read a little away, through two noise wanders and a jitter) and soft density patches, thinned with distance by pixels per metre (last candidates first), culled per blade, appended with their root colour to a list of at most 2²⁰ blades (32 bytes each); a one-thread dispatch clamps the indirect count. The forward pass draws them right after the terrain in one `draw_indirect` of seven-vertex strips (`grass.wgsl`): curved by lean and wind (gusts rolling across the field, a flutter per blade), tapering, at least 0.7 px wide, lit with the ground's model and its normal mostly the ground's, taking the sun's PCF shadow. No alpha, no shadow casting. `canopy shot` reports the patches in view (`FrameReport::grass_patches`).
 
 ### Not yet (later M3 steps)
 

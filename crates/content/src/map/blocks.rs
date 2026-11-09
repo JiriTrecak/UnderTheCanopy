@@ -558,6 +558,7 @@ impl Blocks {
             block_paint: None,
             ground: None,
             walls: None,
+            grass_cover: None,
             shape: None,
         };
         self.apply(&mut terrain);
@@ -959,6 +960,7 @@ mod tests {
             block_paint: None,
             ground: None,
             walls: None,
+            grass_cover: None,
             shape: None,
         }
     }

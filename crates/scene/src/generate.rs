@@ -28,6 +28,8 @@ pub struct Generated {
     /// The sculpted ground's offset per vertex (D122, centimetres) the ground was raised
     /// by, when the map has a shape: what units and scenery stand on too.
     pub surface: Option<Vec<i16>>,
+    /// The ground per vertex before the walls sink behind them: what grass stands on.
+    pub standing: Vec<f32>,
 }
 
 fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {
@@ -175,6 +177,14 @@ pub fn generate(map: &UtcMap, biome: &BiomeConfig) -> Option<Generated> {
         bytes: &base,
         side: vertices,
     };
+    let standing: Vec<f32> = out
+        .authoring
+        .terrain
+        .heights
+        .0
+        .chunks_exact(4)
+        .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+        .collect();
     let (cliffs, caps, steep) = cliffs(
         &heights,
         &levels,
@@ -198,6 +208,7 @@ pub fn generate(map: &UtcMap, biome: &BiomeConfig) -> Option<Generated> {
         },
         caps,
         surface,
+        standing,
     })
 }
 

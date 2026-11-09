@@ -16,7 +16,11 @@ It creates the map, so remove `base/maps/showcase/canyon-bench.utcm` first to re
 
     python3 tools/maps/canyon_bench.py shots [--out target/shots] [--only a]
 
-captures the bench from the reference views (VIEWS below) with `just shot`."""
+captures the bench from the reference views (VIEWS below) with `just shot`, and
+
+    python3 tools/maps/canyon_bench.py grass
+
+repaints only its grass (`terrain/grass-cover.grid`, D127) from the committed ground."""
 import base64, math, os, struct, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'terrain'))
@@ -123,8 +127,9 @@ def fbm(x, z, scale, seed):
 SAND, GRASS, RIM, WET = 0, 1, 2, 3
 
 
-def paint(heights, water, span):
-    """The ground grid from the levels the blocks made."""
+def rims(heights, water, span):
+    """Each cell's level, whether it is wet, and its distance (cells) from the nearest rim
+    of its own level."""
     side = span + 1
 
     def corner(vx, vz):
@@ -162,6 +167,12 @@ def paint(heights, water, span):
                     x, z = cx + dx, cz + dz
                     if 0 <= x < span and 0 <= z < span and level[z * span + x] == level[i]:
                         dist[i] = min(dist[i], dist[z * span + x] + w)
+    return level, wet, dist
+
+
+def paint(heights, water, span):
+    """The ground grid from the levels the blocks made."""
+    level, wet, dist = rims(heights, water, span)
     out = bytearray(span * span)
     for cz in range(span):
         for cx in range(span):
@@ -183,6 +194,46 @@ def paint(heights, water, span):
             if d <= 1.5 + 2.5 * fbm(x, z, 5, 41) and fbm(x, z, 9, 53) > 0.45:
                 out[i] = RIM
     return out
+
+
+# The biome's grass kinds (`grass` in charred.json, from 1).
+RIM_GRASS, SHORT_GRASS, TALL_TUFTS, RIM_MEADOW = 1, 2, 3, 4
+
+
+def grass(heights, water, ground, span):
+    """The grass grid (`terrain/grass-cover.grid`) over the olive stains: dense rim grass
+    with tall tufts thickening towards the rim, short grass further back, fading (by the
+    renderer) into the sand."""
+    level, wet, dist = rims(heights, water, span)
+    out = bytearray(span * span)
+    for cz in range(span):
+        for cx in range(span):
+            i = cz * span + cx
+            if ground[i] != GRASS or wet[i] or level[i] <= 1:
+                continue
+            x, z = cx - HALO + 0.5, cz - HALO + 0.5
+            d = dist[i]
+            if d < 2.5 + 3 * fbm(x, z, 6, 61):
+                out[i] = RIM_MEADOW
+            elif d < 5 + 6 * fbm(x, z, 11, 67):
+                out[i] = RIM_GRASS
+            else:
+                out[i] = SHORT_GRASS
+    return out
+
+
+def write_grass():
+    """Writes the bench's grass from its committed ground (no editor needed)."""
+    import grids
+    terrain = os.path.join(PACKAGE, 'terrain')
+    _, side, _, raw = grids.read(os.path.join(terrain, 'heights.grid'))
+    heights = struct.unpack(f'<{side * side}f', raw)
+    _, _, _, raw = grids.read(os.path.join(terrain, 'water-heights.grid'))
+    water = struct.unpack(f'<{side * side}f', raw)
+    _, span, _, ground = grids.read(os.path.join(terrain, 'ground.grid'))
+    out = grass(heights, water, ground, span)
+    grids.write(os.path.join(terrain, 'grass-cover.grid'), 2, span, span, bytes(out))
+    print('grass on', sum(1 for v in out if v), 'cells')
 
 
 def author():
@@ -250,6 +301,11 @@ def author():
         {'op': 'grid', 'document': f'maps/showcase/{M}.utcm/terrain/ground.grid', 'element': 'u8',
          'width': span, 'height': span, 'bytes': base64.b64encode(bytes(ground)).decode()},
     ])
+    cover = grass(heights, water, ground, span)
+    c.call('edit', label='Paint grass', commands=[
+        {'op': 'grid', 'document': f'maps/showcase/{M}.utcm/terrain/grass-cover.grid', 'element': 'u8',
+         'width': span, 'height': span, 'bytes': base64.b64encode(bytes(cover)).decode()},
+    ])
     print(c.call('map_info', map=M))
     print(c.call('problems'))
     print(c.call('save', force=True))
@@ -258,5 +314,7 @@ def author():
 if __name__ == '__main__':
     if sys.argv[1:2] == ['shots']:
         shots(sys.argv[2:])
+    elif sys.argv[1:2] == ['grass']:
+        write_grass()
     else:
         author()

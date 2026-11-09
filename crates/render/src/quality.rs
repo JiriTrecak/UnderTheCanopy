@@ -75,6 +75,8 @@ pub struct Quality {
     /// Most pieces of scenery playing their looping effects at once (D118): of those on
     /// screen, the nearest to the eye.
     pub scenery_effects: u32,
+    /// Share of the grass's blades drawn (0 none, 1 all; D127).
+    pub grass: f32,
 }
 
 /// Room for scenery lights in the frame's light buffer: what the marks' and the effects'
@@ -103,6 +105,7 @@ impl Default for Quality {
             max_scene_pixels: 0,
             scenery_lights: MAX_SCENERY_LIGHTS,
             scenery_effects: MAX_SCENERY_EFFECTS,
+            grass: 1.0,
         }
     }
 }
@@ -179,6 +182,7 @@ impl Preset {
                 haze: HazeQuality::Off,
                 lod_pixels: 3.0,
                 shadow_map: 1024,
+                grass: 0.5,
                 ..high
             },
         }

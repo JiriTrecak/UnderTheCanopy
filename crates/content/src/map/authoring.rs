@@ -204,6 +204,11 @@ pub struct TerrainData {
     /// (D125). Optional (`terrain/walls.grid`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub walls: Option<Grid>,
+    /// Grass painted cell by cell, `u8` per cell (halo included): 0 none, n the biome's
+    /// grass kind n (its `grass` list, from 1). Render only: drawn as blades, never seen
+    /// by the simulation. Optional (`terrain/grass-cover.grid`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grass_cover: Option<Grid>,
     /// The sculpted ground (D122): `i16` centimetres per block corner (`(columns + 1)²`,
     /// halo included) over the column's level, so hills, slopes and hollows shape the
     /// ground within a level ([`super::shape`]). Optional (`terrain/shape.grid`); absent
@@ -495,6 +500,13 @@ impl TerrainData {
         }
         if let Some(Err(message)) = self.walls.as_ref().map(|g| g.exactly(self.cell_count())) {
             errors.push(grid_error("walls", message));
+        }
+        if let Some(Err(message)) = self
+            .grass_cover
+            .as_ref()
+            .map(|g| g.exactly(self.cell_count()))
+        {
+            errors.push(grid_error("grassCover", message));
         }
         if let Some(shape) = &self.shape {
             for message in super::shape::check(self, shape) {
