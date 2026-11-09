@@ -87,7 +87,7 @@ fn vs_blade(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> B
     let ground = unpack4x8unorm(b.color).rgb;
     let root_color = ground * ground;
     var albedo = mix(root_color, kind.color.rgb, smoothstep(0.0, max(kind.color.w, 0.01), t));
-    albedo = mix(albedo, kind.tip.rgb, smoothstep(0.35, 1.0, t)) * brightness;
+    albedo = mix(albedo, kind.tip.rgb, smoothstep(0.5, 1.0, t)) * brightness;
 
     var out: BladeOut;
     out.world = world;
