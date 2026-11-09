@@ -11,8 +11,8 @@
       },
       "owner": "none",
       "position": {
-        "x": 181.5,
-        "y": 49.5
+        "x": 65.5,
+        "y": 213.5
       },
       "rotation": 0.0,
       "appearance": {
@@ -28,8 +28,8 @@
       },
       "owner": "none",
       "position": {
-        "x": 185.5,
-        "y": 57.5
+        "x": 61.5,
+        "y": 205.5
       },
       "rotation": 0.0,
       "appearance": {
@@ -45,8 +45,8 @@
       },
       "owner": "none",
       "position": {
-        "x": 189.5,
-        "y": 61.5
+        "x": 57.5,
+        "y": 201.5
       },
       "rotation": 0.0,
       "appearance": {
@@ -62,8 +62,8 @@
       },
       "owner": "none",
       "position": {
-        "x": 193.5,
-        "y": 65.5
+        "x": 53.5,
+        "y": 197.5
       },
       "rotation": 0.0,
       "appearance": {
@@ -79,8 +79,8 @@
       },
       "owner": "none",
       "position": {
-        "x": 201.5,
-        "y": 69.5
+        "x": 45.5,
+        "y": 193.5
       },
       "rotation": 0.0,
       "appearance": {
@@ -96,8 +96,8 @@
       },
       "owner": "none",
       "position": {
-        "x": 197.5,
-        "y": 189.5
+        "x": 193.5,
+        "y": 49.5
       },
       "rotation": 0.0,
       "appearance": {
@@ -113,8 +113,8 @@
       },
       "owner": "none",
       "position": {
-        "x": 193.5,
-        "y": 189.5
+        "x": 197.5,
+        "y": 57.5
       },
       "rotation": 0.0,
       "appearance": {
@@ -130,8 +130,8 @@
       },
       "owner": "none",
       "position": {
-        "x": 189.5,
-        "y": 193.5
+        "x": 201.5,
+        "y": 61.5
       },
       "rotation": 0.0,
       "appearance": {
@@ -147,8 +147,8 @@
       },
       "owner": "none",
       "position": {
-        "x": 185.5,
-        "y": 197.5
+        "x": 205.5,
+        "y": 65.5
       },
       "rotation": 0.0,
       "appearance": {
@@ -164,8 +164,8 @@
       },
       "owner": "none",
       "position": {
-        "x": 185.5,
-        "y": 201.5
+        "x": 213.5,
+        "y": 69.5
       },
       "rotation": 0.0,
       "appearance": {
@@ -178,16 +178,17 @@
       "mainFort": "start.player.1/main-fort",
       "player": 1,
       "setup": "setup.ants",
-      "x": 205.5,
-      "z": 41.5
+      "x": 37.5,
+      "z": 221.5,
+      "rotation": 90
     },
     {
       "mainFort": "start.player.2/main-fort",
       "player": 2,
       "setup": "setup.ants",
-      "x": 205.5,
-      "z": 213.5,
-      "rotation": 180
+      "x": 221.5,
+      "z": 45.5,
+      "rotation": 270
     }
   ],
   "size": 256,

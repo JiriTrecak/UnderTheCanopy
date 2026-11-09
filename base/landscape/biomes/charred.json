@@ -8,29 +8,32 @@
       "albedo": "asset.terrain.charred-sand",
       "normal": "asset.terrain.charred-sand-normal",
       "tiling": 1.6,
-      "blend": -1
+      "blend": -1,
+      "tint": "#e8cfcc"
     },
     "grass": {
       "albedo": "asset.terrain.charred-grass",
       "normal": "asset.terrain.charred-grass-normal",
       "tiling": 2.4,
-      "blend": 0.3,
-      "breakup": 0,
-      "tint": "#c4c48c"
+      "blend": 1.0,
+      "breakup": 0.6,
+      "tint": "#c4c48c",
+      "fade": 4.0
     },
     "dirt": {
       "albedo": "asset.terrain.charred-rim-rock",
       "normal": "asset.terrain.charred-rim-rock-normal",
       "tiling": 1.8,
-      "blend": 0.35,
-      "breakup": 0
+      "blend": 0.4,
+      "breakup": 0.6,
+      "fade": 1.0
     },
     "waterbed": {
       "albedo": "asset.terrain.charred-wet-soil",
       "normal": "asset.terrain.charred-wet-soil-normal",
       "tiling": 2.0,
       "blend": 0.3,
-      "breakup": 0
+      "breakup": 0.5
     },
     "stones": {
       "albedo": "asset.terrain.charred-rim-rock",

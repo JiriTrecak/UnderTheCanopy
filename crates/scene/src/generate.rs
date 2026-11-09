@@ -618,6 +618,10 @@ fn cell_paint(
                 weights.push(n as f32 / 4.0);
             }
         }
+        if layer.fade > 0.0 {
+            let painted: Vec<bool> = (0..span * span).map(|i| same(ground.0[i])).collect();
+            weights = faded(&painted, span, layer.fade, index as u32);
+        }
         out.push(PaintLayer {
             material: layer.albedo.clone(),
             weights: floats(weights.into_iter()),
@@ -625,6 +629,80 @@ fn cell_paint(
         });
     }
     out
+}
+
+/// A painted layer's weights per vertex with a soft edge (the layer's `fade`, metres):
+/// full on every vertex touching a painted cell, falling off with the distance to the
+/// nearest one as a smoothstep of `1 − d / width`, the width wandering between half and one and a half
+/// times `fade` with large, gentle world noise (about 12 m across, seeded by the layer),
+/// so the edge fades over a few metres to a faint trace and never follows the cells.
+/// Integer hashing and plain arithmetic only: the same weights on every machine.
+fn faded(painted: &[bool], span: usize, fade: f32, seed: u32) -> Vec<f32> {
+    let side = span + 1;
+    let reach = (fade * 1.5).ceil() as usize + 1;
+    // Painted cells counted over every rectangle (a summed-area table), so vertices with
+    // nothing painted within reach are skipped at once.
+    let mut sums = vec![0u32; side * side];
+    for z in 0..span {
+        for x in 0..span {
+            sums[(z + 1) * side + x + 1] = u32::from(painted[z * span + x])
+                + sums[z * side + x + 1]
+                + sums[(z + 1) * side + x]
+                - sums[z * side + x];
+        }
+    }
+    let count = |x0: usize, z0: usize, x1: usize, z1: usize| {
+        sums[z1 * side + x1] + sums[z0 * side + x0] - sums[z0 * side + x1] - sums[z1 * side + x0]
+    };
+    let mut out = vec![0.0f32; side * side];
+    for vz in 0..side {
+        for vx in 0..side {
+            // Cells within reach of the vertex (cell c spans vertices c to c + 1).
+            let (x0, z0) = (vx.saturating_sub(reach), vz.saturating_sub(reach));
+            let (x1, z1) = ((vx + reach).min(span), (vz + reach).min(span));
+            if count(x0, z0, x1, z1) == 0 {
+                continue;
+            }
+            let mut nearest = f32::MAX;
+            for cz in z0..z1 {
+                for cx in x0..x1 {
+                    if !painted[cz * span + cx] {
+                        continue;
+                    }
+                    let dx = (cx as f32 - vx as f32)
+                        .max(vx as f32 - (cx + 1) as f32)
+                        .max(0.0);
+                    let dz = (cz as f32 - vz as f32)
+                        .max(vz as f32 - (cz + 1) as f32)
+                        .max(0.0);
+                    nearest = nearest.min(dx * dx + dz * dz);
+                }
+            }
+            let d = nearest.sqrt();
+            let width = fade * (0.5 + value_noise(vx as f32 / 12.0, vz as f32 / 12.0, seed));
+            let t = (1.0 - d / width).clamp(0.0, 1.0);
+            out[vz * side + vx] = t * t * (3.0 - 2.0 * t);
+        }
+    }
+    out
+}
+
+/// Smooth value noise, 0–1, on a unit lattice (integer hash, smoothstep between).
+fn value_noise(x: f32, z: f32, seed: u32) -> f32 {
+    let hash = |ix: i32, iz: i32| {
+        let mut h = (ix as u32)
+            .wrapping_mul(374_761_393)
+            .wrapping_add((iz as u32).wrapping_mul(668_265_263))
+            .wrapping_add(seed.wrapping_mul(2_246_822_519));
+        h = (h ^ (h >> 13)).wrapping_mul(1_274_126_177);
+        ((h ^ (h >> 16)) & 0xffff) as f32 / 65535.0
+    };
+    let (ix, iz) = (x.floor() as i32, z.floor() as i32);
+    let (fx, fz) = (x - ix as f32, z - iz as f32);
+    let (sx, sz) = (fx * fx * (3.0 - 2.0 * fx), fz * fz * (3.0 - 2.0 * fz));
+    let top = hash(ix, iz) + (hash(ix + 1, iz) - hash(ix, iz)) * sx;
+    let bottom = hash(ix, iz + 1) + (hash(ix + 1, iz + 1) - hash(ix, iz + 1)) * sx;
+    top + (bottom - top) * sz
 }
 
 struct MeshBuilder {
@@ -1017,6 +1095,25 @@ mod tests {
         assert_eq!(d[0], 0.0);
         assert_eq!(d[1], 1.0);
         assert!((d[span + 1] - std::f32::consts::SQRT_2).abs() < 1e-5);
+    }
+
+    /// A painted cell's weight is full at its corners and fades out with distance,
+    /// reaching nothing within one and a half times its fade.
+    #[test]
+    fn faded_paint_falls_off_with_distance_from_its_cells() {
+        let span = 24;
+        let side = span + 1;
+        let painted: Vec<bool> = (0..span * span).map(|i| i == 12 * span + 12).collect();
+        let fade = 4.0;
+        let w = faded(&painted, span, fade, 1);
+        for corner in [(12, 12), (13, 12), (12, 13), (13, 13)] {
+            assert_eq!(w[corner.1 * side + corner.0], 1.0);
+        }
+        let along: Vec<f32> = (13..side).map(|x| w[12 * side + x]).collect();
+        assert!(along.windows(2).all(|p| p[1] <= p[0]), "{along:?}");
+        assert!(along[1] > 0.0 && along[1] < 1.0);
+        assert_eq!(w[12 * side + 13 + 7], 0.0);
+        assert_eq!(w, faded(&painted, span, fade, 1));
     }
 
     /// A void in a plateau: its floor sinks to the abyss's depth under the rim, and the

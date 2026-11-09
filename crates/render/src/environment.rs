@@ -964,9 +964,18 @@ pub struct GroundLayer {
     /// Darkens the layer towards its fringe, 0–1.
     #[serde(default)]
     pub edge: f32,
-    /// Noise that frays the coverage into patches, 0–1.
+    /// How far the painted edge wanders, 0–1: at 1 the line between painted cells
+    /// meanders and frays by up to about a cell (world-space noise, `edge_warp` in
+    /// `terrain.wgsl`), so cell paint never reads as a staircase; 0 keeps it on the cells.
     #[serde(default)]
     pub breakup: f32,
+    /// How far the paint fades out past the cells painted with it, in metres (D125's
+    /// soft edges): the layer's weight falls off with distance from its cells, its width
+    /// wandering with large world noise; below about 40 % weight the layer (its whole
+    /// texture) mixes in linearly, above it the height blend takes over. 0 keeps the paint
+    /// to its cells.
+    #[serde(default)]
+    pub fade: f32,
     #[serde(default = "white")]
     pub tint: Hex,
 }
@@ -1145,6 +1154,7 @@ impl BiomeConfig {
             range(&format!("terrain.{name}.blend"), layer.blend, -4.0, 4.0)?;
             range(&format!("terrain.{name}.edge"), layer.edge, 0.0, 1.0)?;
             range(&format!("terrain.{name}.breakup"), layer.breakup, 0.0, 1.0)?;
+            range(&format!("terrain.{name}.fade"), layer.fade, 0.0, 8.0)?;
             if layer.albedo.is_empty() || layer.normal.is_empty() {
                 return Err(format!("terrain.{name} needs albedo and normal assets"));
             }
@@ -1632,6 +1642,7 @@ mod tests {
             blend: 0.5,
             edge: 0.0,
             breakup: 0.0,
+            fade: 0.0,
             tint: white(),
         }
     }

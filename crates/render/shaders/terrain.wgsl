@@ -19,6 +19,8 @@ struct Layer {
     params: vec4f,
     // rgb tint, a: painted
     tint: vec4f,
+    // tiled: fade (metres, the mask carries it), 0, 0, 0
+    soft: vec4f,
     corners: array<vec4u, 4>,
 }
 
@@ -165,8 +167,24 @@ fn noise2(p: vec2f) -> f32 {
     return value_noise(p) * 0.65 + value_noise(p * 2.03 + vec2f(5.2, 1.3)) * 0.35;
 }
 
-fn breakup_weight(w: f32, world: vec2f, amount: f32) -> f32 {
-    return clamp(w + amount * (noise2(world * 0.11) - 0.5) * 0.9 * smoothstep(0.0, 0.6, w), 0.0, 1.0);
+// How far a painted edge wanders (D125, a layer's `breakup`): the paint is read at a place
+// moved by world-space noise in three octaves (about 3 m, 1.1 m and 0.4 m across), so the
+// line between painted cells meanders and frays instead of stepping cell by cell. One
+// field for every layer, so neighbouring paints keep meeting; at most `EDGE_REACH` metres
+// at a breakup of 1, which the cells' layer lists cover (`select_layers`).
+const EDGE_REACH: f32 = 0.95;
+
+fn edge_warp(p: vec2f) -> vec2f {
+    let a = vec2f(value_noise(p * 0.33), value_noise(p * 0.33 + vec2f(31.7, 47.1))) - 0.5;
+    let b = vec2f(value_noise(p * 0.9 + vec2f(7.3, 2.9)), value_noise(p * 0.9 + vec2f(13.1, 71.3))) - 0.5;
+    let c = vec2f(value_noise(p * 2.5 + vec2f(3.7, 9.1)), value_noise(p * 2.5 + vec2f(57.3, 5.9))) - 0.5;
+    return clamp((a * 1.1 + b * 0.6 + c * 0.3) * 1.6, vec2f(-1.0), vec2f(1.0)) * EDGE_REACH;
+}
+
+// Fine specks (about 0.5 m and 0.2 m across), −0.5 to 0.5, that fray a painted edge's
+// transition so it thins out like sparse grass rather than fading as a gradient.
+fn edge_fray(p: vec2f) -> f32 {
+    return value_noise(p * 2.1 + vec2f(11.3, 3.1)) * 0.6 + value_noise(p * 5.3 + vec2f(1.9, 23.7)) * 0.4 - 0.5;
 }
 
 fn density(w: f32, height: f32, blend: f32) -> f32 {
@@ -281,6 +299,10 @@ fn ground_at(
     let span = u32(terrain.grid.y);
     let cell = vec2u(clamp(floor(at - origin - terrain.cells.w), vec2f(0.0), vec2f(f32(span - 1u))));
     let slots = textureLoad(selection, cell, 0);
+    // Where a layer with breakup reads its paint (computed once, on first need).
+    var warp = vec2f(0.0);
+    var fray = 0.0;
+    var warped = false;
 
     var g: Ground;
     g.ar = vec4f(0.5, 0.5, 0.5, 1.0);
@@ -300,12 +322,30 @@ fn ground_at(
         // nothing, so its tiles are not read.
         let covers = kind == KIND_BASE || (kind == KIND_TILED && floor_slot);
         var weight0 = 1.0;
+        // The weight as painted (and faded), before the fray: a fading layer mixes in by it.
+        var plain = 1.0;
         if (!covers) {
-            weight0 = textureSampleLevel(masks, clamp_sampler, mask_uv, id, 0.0).r;
+            var uv = mask_uv;
+            if (kind == KIND_TILED && layer.params.w > 0.0) {
+                if (!warped) {
+                    warp = edge_warp(at);
+                    fray = edge_fray(at);
+                    warped = true;
+                }
+                let amount = min(layer.params.w, 1.0);
+                uv = mask_uv + warp * amount / vertices;
+                // Through the transition the paint thins out in specks, not as a gradient.
+                let w = textureSampleLevel(masks, clamp_sampler, uv, id, 0.0).r;
+                plain = w;
+                weight0 = clamp(w + fray * amount * w * (1.0 - w) * 4.0, 0.0, 1.0);
+            } else {
+                weight0 = textureSampleLevel(masks, clamp_sampler, uv, id, 0.0).r;
+                plain = weight0;
+            }
         }
 
         if (kind == KIND_BASE || kind == KIND_TILED) {
-            if (!covers && weight0 <= 0.0) {
+            if (!covers && max(weight0, plain) <= 0.0) {
                 continue;
             }
             let scale = layer.params.x * 0.08;
@@ -323,10 +363,7 @@ fn ground_at(
             let blend = layer.params.y;
             let edge = layer.params.z;
             let breakup = layer.params.w;
-            var weight = weight0;
-            if (breakup > 0.0) {
-                weight = breakup_weight(weight, xz, breakup);
-            }
+            let weight = weight0;
             lar = vec4f(lar.rgb * mix(1.0, clamp((weight - 0.25) / 0.75, 0.0, 1.0), edge), lar.a);
             var k: f32;
             if (blend >= 0.0) {
@@ -336,6 +373,13 @@ fn ground_at(
             }
             if (breakup > 0.0) {
                 k = density(weight, lnh.a, blend);
+            }
+            if (layer.soft.x > 0.0) {
+                // A fading layer (D125 soft edges): where it is faint the whole layer, its
+                // texture and relief, lies over what is under it at its weight, so its
+                // pattern stays readable however faint; from about 40 % the height blend
+                // takes over, breaking the dense middle up along the texture's height.
+                k = mix(plain, k, smoothstep(0.4, 0.75, plain));
             }
             g.ar = mix(g.ar, lar, k);
             g.nh = mix(g.nh, vec4f(lnh.rgb, select(0.5, lnh.a, blend >= 0.0)), k);

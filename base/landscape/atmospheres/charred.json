@@ -76,19 +76,19 @@
         },
         "ambient": {
           "rgb": [
-            220,
-            196,
-            200
+            170,
+            176,
+            196
           ],
-          "multiplier": 6.4
+          "multiplier": 5.0
         },
         "sky": {
           "rgb": [
-            220,
-            196,
-            200
+            170,
+            176,
+            196
           ],
-          "multiplier": 3.2
+          "multiplier": 2.5
         }
       },
       {
@@ -96,26 +96,26 @@
         "sun": {
           "rgb": [
             255,
-            204,
-            156
+            214,
+            170
           ],
-          "multiplier": 8.2
+          "multiplier": 10.0
         },
         "ambient": {
           "rgb": [
-            168,
-            128,
-            170
+            130,
+            140,
+            165
           ],
-          "multiplier": 4.6
+          "multiplier": 3.4
         },
         "sky": {
           "rgb": [
-            168,
-            128,
-            170
+            130,
+            140,
+            165
           ],
-          "multiplier": 2.3
+          "multiplier": 1.7
         }
       },
       {
@@ -176,12 +176,12 @@
     ]
   },
   "grade": {
-    "contrast": 1.12,
-    "saturation": 0.88,
-    "shadowTint": "#3a2440",
-    "highlightTint": "#ffe6c8",
-    "splitStrength": 0.2,
-    "exposure": 0.68
+    "contrast": 1.08,
+    "saturation": 0.78,
+    "shadowTint": "#2a3038",
+    "highlightTint": "#fff0dc",
+    "splitStrength": 0.12,
+    "exposure": 0.9
   },
   "fog": {
     "distance": {

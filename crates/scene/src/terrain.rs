@@ -415,6 +415,7 @@ pub fn build(
                 blend: layer.blend,
                 edge: layer.edge,
                 breakup: layer.breakup,
+                fade: layer.fade,
             }
         };
         layers.push(TerrainLayer {

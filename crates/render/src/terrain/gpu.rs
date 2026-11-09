@@ -27,6 +27,8 @@ struct LayerUniform {
     kind: [u32; 4],
     params: [f32; 4],
     tint: [f32; 4],
+    /// tiled: fade (metres), 0, 0, 0
+    soft: [f32; 4],
     corners: [[u32; 4]; 4],
 }
 
@@ -419,6 +421,10 @@ impl TerrainGpu {
         let mut layer_uniforms = [LayerUniform::zeroed(); MAX_LAYERS];
         let mut atlas_slot = 0u32;
         for (i, layer) in desc.layers.iter().enumerate() {
+            let soft = match &layer.kind {
+                LayerKind::Tiled { fade, .. } => [*fade, 0.0, 0.0, 0.0],
+                _ => [0.0; 4],
+            };
             let (kind, params, corners) = match &layer.kind {
                 LayerKind::Base { tiling } => (KIND_BASE, [*tiling, -1.0, 0.0, 0.0], [0u8; 16]),
                 LayerKind::Tiled {
@@ -426,6 +432,7 @@ impl TerrainGpu {
                     blend,
                     edge,
                     breakup,
+                    ..
                 } => (KIND_TILED, [*tiling, *blend, *edge, *breakup], [0; 16]),
                 LayerKind::Atlas {
                     columns,
@@ -475,6 +482,7 @@ impl TerrainGpu {
                     layer.tint[2],
                     if layer.painted { 1.0 } else { 0.0 },
                 ],
+                soft,
                 corners: packed,
             };
         }

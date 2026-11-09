@@ -23,7 +23,8 @@
       "Cleaner, crisper lighting: highlights no longer bloom and shadows stay true.",
       "Shadows stay neutral and crisp instead of tinting blue.",
       "Cliffs are clean, sheer walls on every map, down into water too.",
-      "Cliffs drop straight from the ground above them, with new mossy sandstone, root bank and stone walls."
+      "Cliffs drop straight from the ground above them, with new mossy sandstone, root bank and stone walls.",
+      "Painted ground fades softly into its neighbours over a few metres instead of stopping at the cell edge."
     ],
     "fixed": [
       "Changing a map's weather or time of day in the editor no longer resets its atmosphere.",

@@ -1,13 +1,21 @@
 """Authors Canyon Bench, the bench of the Charred biome's cliffs (D125), through the editor's
-MCP tools: a red sand plateau at level 3 cut by a canyon two levels deep (to level 1) with a
-river at its bottom, one bend, a narrow stretch, and on the east side a level-2 shelf along
-the bend, so one- and two-level walls meet where it starts and ends. Ramps lead from the
-east plateau down to the shelf and from the shelf to the canyon floor; both starts stand on
-the east plateau, out of the way.
+MCP tools. It holds the two reference compositions (`../UnderTheCanopy-refs/charred/`), each
+laid out in the frame of its capture view (VIEWS) so the shot lines up with the picture:
+
+- **A, the canyon's end** (target-a, north-west): a level-2 plateau on the left whose wall
+  falls two levels into deep water (level 0); the water runs top to bottom with a bend and
+  ends at the top under level-2 ground; on the right a level-1 bank, one level over the
+  water, whose ground rises into a sculpted hill towards the top right (D122, no cliff).
+- **B, between the two** (target-b, south-east): the camera on a level-2 rim looking north
+  across a gap: water at the top of the frame under a big level-4 wall on the far side
+  (upper left), a level-2 rim on the right whose wall falls into a channel coming towards
+  the camera.
+
+Everything else is a level-2 plateau; both starts stand on it, out of the views.
 
 The ground is painted cell by cell (`terrain/ground.grid`) from the blocks the server made:
-sand everywhere, olive grass stains in a wandering band back from every rim, rim rock along
-the rims in patches, dark wet soil on the canyon floor and under the water.
+sand everywhere, olive grass in a wandering band back from every rim (the level-1 bank
+grassy but for its hill), rim rock along the rims in patches, dark wet soil under the water.
 
     CANOPY_MCP_PORT=<free port> just mcp      # a headless editor (or ./target/release/canopy mcp --data "$PWD")
     CANOPY_MCP_PORT=<port> python3 tools/maps/canyon_bench.py
@@ -16,7 +24,7 @@ It creates the map, so remove `base/maps/showcase/canyon-bench.utcm` first to re
 
     python3 tools/maps/canyon_bench.py shots [--out target/shots] [--only a]
 
-captures the bench from the reference views (VIEWS below) with `just shot`."""
+captures the bench from the reference views (VIEWS below)."""
 import base64, math, os, struct, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'terrain'))
@@ -29,25 +37,50 @@ HALO = 16
 PACKAGE = os.path.join(ROOT, 'base', 'maps', 'showcase', f'{M}.utcm')
 
 # The capture views matching the references (`canopy shot`): focus x, z (cells), zoom (1 =
-# the game's default distance), yaw (degrees, 0 looks north), pitch (degrees below the
-# horizon), hour and, where it differs from the game's 34.3, the vertical field of view
-# (narrower frames closer than the camera's nearest zoom).
+# the game's default distance; 0.515 is its nearest), yaw (degrees, 0 looks north, 90
+# west), pitch (degrees below the horizon) and hour.
 VIEWS = {
-    # target-a: the canyon from high above, the river's bend, grass on the west rim.
-    'a': {'camera': (116, 124, 0.515, 0), 'pitch': 76, 'hour': 16.5, 'fov': 22},
-    # target-b: lower, from the west rim looking east across the water at the shelf, where
-    # one- and two-level walls meet (yaw −90 looks east).
-    'b': {'camera': (108, 152, 0.52, -90), 'pitch': 50, 'hour': 16.5},
+    'a': {'camera': (80, 96, 0.515, 0), 'pitch': 72, 'hour': 16.5, 'size': '1586x1708'},
+    'b': {'camera': (184, 204, 0.515, 0), 'pitch': 46, 'hour': 16.5, 'size': '2000x1704'},
 }
 
-# The canyon's middle line (world cells), north to south, with one bend.
-LINE = [[150, -24], [150, 80], [142, 100], [120, 122], [104, 144], [104, 280]]
-# Its half width in blocks; narrower between NARROW's z.
-WIDTH, NARROW, NARROW_WIDTH = 2.4, (186, 222), 1.1
-# The shallow ford's z (the rest of the river is deep).
-FORD = (148, 232)
-# The shelf (level 2) beside the bend, east of the canyon (the canyon cuts its west side).
-SHELF = [[138, 82], [174, 82], [174, 132], [142, 186], [98, 186], [98, 140], [128, 110]]
+# View A's frame on the ground: centre and size in cells (about what zoom 0.515 shows at its
+# pitch), so the layout is written in the reference picture's own coordinates (0–1 across,
+# 0–1 down; north is up).
+A_CENTRE, A_SIZE = (80.0, 96.0), (64.0, 69.0)
+
+
+def fa(u, v):
+    return [A_CENTRE[0] + (u - 0.5) * A_SIZE[0], A_CENTRE[1] + (v - 0.5) * A_SIZE[1]]
+
+
+# A: the water (level 0, deep), from its end at the top under the level-2 ground down past
+# the frame's bottom, widening to the right, then on south-east out of the view.
+A_WATER = [fa(*p) for p in [
+    (0.27, 0.30), (0.35, 0.27), (0.50, 0.28), (0.56, 0.33), (0.58, 0.45), (0.60, 0.56),
+    (0.62, 0.64), (0.72, 0.70), (0.86, 0.75), (1.02, 0.80), (1.15, 0.86), (1.22, 1.02),
+    (1.15, 1.20), (0.90, 1.24), (0.62, 1.12), (0.56, 0.95), (0.53, 0.80), (0.48, 0.66),
+    (0.42, 0.54), (0.32, 0.44)]]
+# A: the level-1 bank on the right, from the water to past the frame's right edge; its
+# ground rises into the hill towards the top right.
+A_BANK = [fa(*p) for p in [
+    (0.56, 0.31), (0.62, 0.20), (0.68, -0.05), (0.72, -0.45), (1.40, -0.45), (1.40, 0.82), (1.02, 0.80),
+    (0.86, 0.75), (0.72, 0.70), (0.62, 0.64), (0.60, 0.56), (0.58, 0.45)]]
+A_HILL = [fa(0.80, 0.08), fa(1.05, 0.20), fa(1.20, 0.40)]
+
+# B, laid out in cells round its focus (B_CENTRE): the far wall (level 4) upper left, the
+# pool under it, the channel coming towards the camera between the near rim (left) and
+# the right rim.
+B_CENTRE = (184.0, 204.0)
+
+
+def fb(dx, dz):
+    return [B_CENTRE[0] + dx, B_CENTRE[1] + dz]
+
+
+B_WALL = [fb(*p) for p in [(-56, -72), (-2, -72), (-2, -40), (-16, -38), (-16, -26), (-56, -24)]]
+B_WATER = [fb(*p) for p in [(-16, -38), (12, -40), (13, -12), (12, 30), (5, 30), (5, -8),
+                            (-4, -10), (-16, -12)]]
 
 
 def shots(argv):
@@ -55,7 +88,7 @@ def shots(argv):
     p = argparse.ArgumentParser()
     p.add_argument('--out', default=os.path.join(ROOT, 'target', 'shots'))
     p.add_argument('--only')
-    p.add_argument('--size', default='1600x1600')
+    p.add_argument('--size')
     p.add_argument('extra', nargs='*')
     a = p.parse_args(argv)
     os.makedirs(a.out, exist_ok=True)
@@ -69,32 +102,13 @@ def shots(argv):
         out = os.path.join(a.out, f'canyon-{name}.png')
         cmd = [os.path.join(release, 'canopy'), 'shot', '--data', ROOT, '--map', M,
                '--camera', ','.join(str(x) for x in v['camera']),
-               '--pitch', str(v['pitch']), '--hour', str(v['hour']), '--size', a.size, '--out', out]
+               '--pitch', str(v['pitch']), '--hour', str(v['hour']),
+               '--size', a.size or v['size'], '--out', out]
         if 'fov' in v:
             cmd += ['--fov', str(v['fov'])]
         cmd += a.extra
         print(' '.join(cmd))
         subprocess.run(cmd, cwd=ROOT, check=True)
-
-
-def line_between(points, z0, z1):
-    """The part of the polyline between z0 and z1 (it runs north to south)."""
-    out = []
-    for (ax, az), (bx, bz) in zip(points, points[1:]):
-        for t in [i / 16 for i in range(17)]:
-            x, z = ax + (bx - ax) * t, az + (bz - az) * t
-            if z0 <= z <= z1:
-                out.append([x, z])
-    return out
-
-
-def distance_to_line(x, z, points):
-    best = 1e9
-    for (ax, az), (bx, bz) in zip(points, points[1:]):
-        dx, dz = bx - ax, bz - az
-        t = max(0.0, min(1.0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)))
-        best = min(best, math.hypot(x - ax - t * dx, z - az - t * dz))
-    return best
 
 
 def hash2(ix, iz, seed):
@@ -167,15 +181,20 @@ def paint(heights, water, span):
         for cx in range(span):
             i = cz * span + cx
             x, z = cx - HALO + 0.5, cz - HALO + 0.5
-            if level[i] <= 1 or wet[i]:
+            if level[i] == 0 or wet[i]:
                 out[i] = WET
                 continue
             d = dist[i]
+            if level[i] == 1:
+                # The low bank: grassy along its edge, sand up its hill.
+                if d < 9 + 8 * fbm(x, z, 18, 61) and fbm(x, z, 6, 67) > 0.22:
+                    out[i] = GRASS
+                continue
             # Grass: a band back from the rim whose depth wanders (6 to 18 cells), broken
             # into stains, plus a few stains out on the open sand.
-            reach = 6 + 12 * fbm(x, z, 26, 3)
+            reach = 12 + 16 * fbm(x, z, 26, 3)
             stain = fbm(x, z, 7, 11)
-            if d < reach and stain > 0.2 + 0.5 * (d / max(reach, 1)):
+            if d < reach and stain > 0.12 + 0.55 * (d / max(reach, 1)):
                 out[i] = GRASS
             elif fbm(x, z, 8, 29) > 0.8:
                 out[i] = GRASS
@@ -214,27 +233,22 @@ def author():
          'value': {'environment': {'hour': 16.5, 'playing': False}}},
     ])
     blocks('flat')
-    blocks('level', from_=[-15.9, -15.9], to=[SIZE + 15.9, SIZE + 15.9], level=3)
-    # The shelf, then the canyon through it.
-    blocks('level', points=SHELF, fill=True, level=2)
-    blocks('level', points=line_between(LINE, -100, NARROW[0]), radius=WIDTH, level=1)
-    blocks('level', points=line_between(LINE, NARROW[1], 400), radius=WIDTH, level=1)
-    blocks('level', points=line_between(LINE, NARROW[0] - 8, NARROW[1] + 8), radius=NARROW_WIDTH, level=1)
-    # The river fills the canyon's floor wall to wall, so every bank is a wall: deep,
-    # but for a shallow ford from the bend through the narrow stretch, where the shelf's
-    # ramp comes down. Painted by blocks, so deep and shallow meet in straight lines.
-    for z0, z1, radius in ((-100, NARROW[0], WIDTH), (NARROW[1], 400, WIDTH),
-                           (NARROW[0] - 8, NARROW[1] + 8, NARROW_WIDTH)):
-        blocks('paint', points=line_between(LINE, z0, z1), radius=radius, kind='deep')
-    for z0, z1, radius in ((FORD[0], NARROW[0], WIDTH), (NARROW[0] - 8, FORD[1], NARROW_WIDTH)):
-        blocks('paint', points=line_between(LINE, z0, z1), radius=radius, kind='shallow')
-    # Ramps: the east plateau down to the shelf, the shelf down into the river's ford.
-    blocks('ramp', from_=[176, 106], to=[170, 106], radius=1.6, level=3)
-    blocks('ramp', from_=[119, 166], to=[113, 166], radius=1.6, level=2)
+    blocks('level', from_=[-15.9, -15.9], to=[SIZE + 15.9, SIZE + 15.9], level=2)
+    # A: the low bank, then the water through everything.
+    blocks('level', points=A_BANK, fill=True, level=1)
+    blocks('level', points=A_WATER, fill=True, level=0)
+    blocks('paint', points=A_WATER, fill=True, kind='deep')
+    # B: the far wall, then the pool and its channel.
+    blocks('level', points=B_WALL, fill=True, level=4)
+    blocks('level', points=B_WATER, fill=True, level=0)
+    blocks('paint', points=B_WATER, fill=True, kind='deep')
     blocks('round', from_=[-15.9, -15.9], to=[SIZE + 15.9, SIZE + 15.9])
+    # A's hill: the bank's ground rises about five metres towards the top right.
+    c.call('map_shape', map=M, op='raise', points=A_HILL, radius=5, amount=500, falloff=1.0)
+    c.call('map_shape', map=M, op='smooth', points=A_HILL, radius=6, strength=0.6)
 
-    print(c.call('map_place', map=M, kind='start', x=206.5, z=42.5))
-    print(c.call('map_place', map=M, kind='start', x=206.5, z=214.5))
+    print(c.call('map_place', map=M, kind='start', x=38.5, z=222.5))
+    print(c.call('map_place', map=M, kind='start', x=222.5, z=46.5))
     print(c.call('problems'))
     print(c.call('save', force=True))
 

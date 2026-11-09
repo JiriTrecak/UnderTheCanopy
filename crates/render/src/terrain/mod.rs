@@ -38,6 +38,9 @@ pub enum LayerKind {
         blend: f32,
         edge: f32,
         breakup: f32,
+        /// Metres the paint fades out past its cells (its mask carries the fade); the
+        /// shader mixes such a layer linearly where it is faint.
+        fade: f32,
     },
     /// Corner tiles of an atlas per texture cell; `corners[mask]` is the tile for a
     /// corner mask (NW 1, NE 2, SW 4, SE 8).
@@ -339,6 +342,20 @@ pub fn select_layers(desc: &TerrainDesc) -> (Vec<[u8; MAX_CELL_LAYERS]>, usize) 
             let (z0, z1) = reach(z);
             candidates.clear();
             for (index, layer) in desc.layers.iter().enumerate().rev() {
+                // A layer whose edge wanders (`breakup`) reads its paint up to a cell
+                // away (the shader's `EDGE_REACH`), so its weights reach a vertex further.
+                let wanders =
+                    matches!(layer.kind, LayerKind::Tiled { breakup, .. } if breakup > 0.0);
+                let (x0, x1, z0, z1) = if wanders {
+                    (
+                        x0.saturating_sub(1),
+                        (x1 + 1).min(w - 1),
+                        z0.saturating_sub(1),
+                        (z1 + 1).min(w - 1),
+                    )
+                } else {
+                    (x0, x1, z0, z1)
+                };
                 let mut weight = 0u8;
                 for vz in z0..=z1 {
                     for vx in x0..=x1 {
@@ -686,6 +703,7 @@ mod tests {
                 blend: 0.5,
                 edge: 0.0,
                 breakup: 0.0,
+                fade: 0.0,
             },
             mask: (0..n).map(weight).collect(),
             ..flat(32).layers[0].clone()
