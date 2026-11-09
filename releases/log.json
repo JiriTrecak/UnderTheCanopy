@@ -10,7 +10,8 @@
       "Map editor light layer: see every placed light and its reach, edit many at once, turn the sun, and spot views with too many lights.",
       "Map editor: paint the ground cell by cell with the new Ground brush.",
       "Skirmish map: Wood grave.",
-      "Map editor: paint each wall's look with the new Walls brush."
+      "Map editor: paint each wall's look with the new Walls brush.",
+      "Charred: a red desert canyon biome with sandstone walls, olive grass and a deep canyon river, shown on the new Canyon Bench map."
     ],
     "improved": [
       "Big battles run steadier: the simulation and falling bodies get priority, and settled bodies cost nothing",
