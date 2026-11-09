@@ -201,7 +201,7 @@ fn place(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_id) loca
         // Thinner and shorter as its share fades towards an edge, unevenly, and in big
         // soft patches across a field.
         let fringe = clamp(share(read_at) + (value_noise(at * 0.9 + vec2f(7.7, 3.3)) - 0.5) * 0.3, 0.0, 1.0);
-        let patchy = mix(0.35, 1.0, smoothstep(0.2, 0.75, value_noise(at * 0.16 + vec2f(23.0, 71.0))));
+        let patchy = mix(0.55, 1.0, smoothstep(0.2, 0.75, value_noise(at * 0.16 + vec2f(23.0, 71.0))));
         if (fringe_roll > fringe * patchy * 1.15) {
             continue;
         }

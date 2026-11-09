@@ -852,6 +852,8 @@ fn fs_rock(in: RockOut) -> SceneOut {
     let view = normalize(frame.eye.xyz - world);
     let color = surface_light(surface, view, in.clip.xy);
     return scene_out(vec4f(color, 1.0), world);
+}
+
 // --- The ground's colour from above (grass roots, `terrain/grass.rs`) -----------------
 
 struct BakeOut {
