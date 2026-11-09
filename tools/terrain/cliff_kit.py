@@ -4,6 +4,10 @@ Blender, headless:
     /Applications/Blender.app/Contents/MacOS/Blender -b -P tools/terrain/cliff_kit.py -- \\
         fit tools/terrain/charred_kit.json <glb folder> [<piece name> ...]
     /Applications/Blender.app/Contents/MacOS/Blender -b -P tools/terrain/cliff_kit.py -- \\
+        recolour tools/terrain/charred_kit.json [<piece name> ...]
+    /Applications/Blender.app/Contents/MacOS/Blender -b -P tools/terrain/cliff_kit.py -- \\
+        layout <out.png> tools/terrain/charred_layout_1l.json [--strata <albedo.png>] [--top]
+    /Applications/Blender.app/Contents/MacOS/Blender -b -P tools/terrain/cliff_kit.py -- \\
         preview <out.png> [--strata <albedo.png>] [--top] <glb> [<glb> ...]
 
 The contract, in the game's frame (Y up, metres; Blender's is X, −Z, Y): the origin is on the
@@ -30,9 +34,13 @@ then 2 m along the turned direction).
    along the inside of all its pieces' faces), so any piece joins any other;
 5. cuts the far ends and the back on their planes and closes the cuts;
 6. bends the `diagonal` pieces from their `from` straight piece;
-7. shrinks the textures, bakes occlusion, and writes `<out>/<prefix><name>/` (geometry.glb,
+7. shrinks the textures, bakes occlusion, bakes COLOR_0 (albedo × occlusion, display values,
+   per corner; the rock pass can't sample each piece's textures), and writes `<out>/<prefix><name>/` (geometry.glb,
    source.blend, asset.json) and the kit manifest (`manifest`, base/landscape/kits/<kit>.json: an
    asset folder may hold only element folders).
+
+`recolour <spec> [names]` bakes COLOR_0 into the pieces already written, from their
+source.blend, without the Tripo exports.
 
 `preview` renders the GLBs side by side on the neutral zinc stage (AGENTS.md), optionally
 shaded by a strata albedo mapped by world height (3 m a repeat), from the RTS angle or from
@@ -435,6 +443,100 @@ def bend(obj, turn):
 
 # --- output ------------------------------------------------------------------------------------
 
+def to_display(c):
+    return np.where(c <= 0.0031308, c * 12.92, 1.055 * np.power(np.clip(c, 0.0, None), 1 / 2.4) - 0.055)
+
+
+def sample(img, uv):
+    """Bilinear, wrapping samples of `img` at loop UVs, in the image's stored values (an
+    8-bit image's are its sRGB bytes; a float image's are linear and come back display-encoded
+    when the image is colour, not data)."""
+    px = materials.read(img)
+    h, w = px.shape[:2]
+    x = np.mod(uv[:, 0], 1.0) * w - 0.5
+    y = np.mod(uv[:, 1], 1.0) * h - 0.5
+    x0, y0 = np.floor(x).astype(np.int64), np.floor(y).astype(np.int64)
+    fx, fy = (x - x0)[:, None], (y - y0)[:, None]
+    x0, y0 = x0 % w, y0 % h
+    x1, y1 = (x0 + 1) % w, (y0 + 1) % h
+    out = (px[y0, x0] * (1 - fx) * (1 - fy) + px[y0, x1] * fx * (1 - fy)
+           + px[y1, x0] * (1 - fx) * fy + px[y1, x1] * fx * fy)
+    if img.is_float and img.colorspace_settings.name not in ('Non-Color', 'Raw', 'Linear Rec.709 (Non-Color)'):
+        out[:, :3] = to_display(out[:, :3])
+    return out
+
+
+def bake_vertex_colour(obj):
+    """COLOR_0 for the renderer's rock pass, which can't sample each piece's own textures
+    (WebGPU's texture limit): the piece's albedo times its baked occlusion, in display (sRGB)
+    values, sampled at every corner's UV, at the fitted mesh's own density. Stored as a float
+    colour attribute, which the glTF exporter writes as it is."""
+    me = obj.data
+    uv_layer = me.uv_layers.active
+    if uv_layer is None:
+        return
+    n = len(me.loops)
+    uv = np.empty(n * 2, np.float32)
+    uv_layer.data.foreach_get('uv', uv)
+    uv = uv.reshape(-1, 2)
+    loop_mat = np.empty(n, np.int64)
+    poly_mat = np.empty(len(me.polygons), np.int64)
+    me.polygons.foreach_get('material_index', poly_mat)
+    starts = np.empty(len(me.polygons), np.int64)
+    counts = np.empty(len(me.polygons), np.int64)
+    me.polygons.foreach_get('loop_start', starts)
+    me.polygons.foreach_get('loop_total', counts)
+    loop_mat = np.repeat(poly_mat, counts)
+    rgb = np.ones((n, 3), np.float32)
+    for i, mat in enumerate(me.materials):
+        sel = loop_mat == i
+        if mat is None or not mat.use_nodes or not sel.any():
+            continue
+        base = materials._base_image(mat)
+        if base is not None:
+            rgb[sel] = sample(base, uv[sel])[:, :3]
+        if materials.has_occlusion(mat):
+            node, factor, channel = materials._trace(materials._gltf_output(mat).inputs['Occlusion'])
+            if node is not None and node.image is not None:
+                ao = sample(node.image, uv[sel])[:, 0]
+                rgb[sel] *= np.clip(ao, 0.0, 1.0)[:, None]
+    for a in [a for a in me.color_attributes if a.name == 'COLOR_0']:
+        me.color_attributes.remove(a)
+    attr = me.color_attributes.new('COLOR_0', 'FLOAT_COLOR', 'CORNER')
+    rgba = np.concatenate([np.clip(rgb, 0.0, 1.0), np.ones((n, 1), np.float32)], axis=1)
+    attr.data.foreach_set('color', rgba.ravel())
+    me.color_attributes.active_color = attr
+    me.color_attributes.render_color_index = me.color_attributes.find('COLOR_0')
+    print('vertex colour: mean %s' % np.round(rgb.mean(axis=0), 3).tolist())
+
+
+def save_and_export(folder):
+    os.makedirs(folder, exist_ok=True)
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(folder, 'source.blend'))
+    if os.path.exists(os.path.join(folder, 'source.blend1')):
+        os.remove(os.path.join(folder, 'source.blend1'))
+    bpy.ops.export_scene.gltf(filepath=os.path.join(folder, 'geometry.glb'), export_format='GLB',
+                              export_yup=True, export_apply=True, export_image_format='JPEG',
+                              export_jpeg_quality=90, export_vertex_color='ACTIVE')
+
+
+def run_recolour(spec_path, only):
+    """Bakes COLOR_0 into the pieces already in the repository from their source.blend (the
+    fitted mesh, its textures and baked occlusion) and exports them again, geometry unchanged:
+    for when the Tripo exports `fit` starts from are gone (AGENTS.md, Disk)."""
+    spec = json.load(open(spec_path))
+    out = os.path.join(ROOT, spec['out'])
+    for item in spec['pieces']:
+        if only and item['name'] not in only:
+            continue
+        folder = os.path.join(out, spec.get('prefix', '') + item['name'])
+        bpy.ops.wm.open_mainfile(filepath=os.path.join(folder, 'source.blend'))
+        obj = next(o for o in bpy.context.scene.objects if o.type == 'MESH')
+        bake_vertex_colour(obj)
+        save_and_export(folder)
+        print('recoloured', item['name'])
+
+
 def finish(obj, folder, asset_id, title, texture, tags, license_):
     for p in obj.data.polygons:
         p.use_smooth = p.use_smooth  # keep Tripo's shading; cut caps were made flat
@@ -446,13 +548,8 @@ def finish(obj, folder, asset_id, title, texture, tags, license_):
                 node.image.scale(texture, texture)
                 node.image.pack()
     materials.bake_occlusion()
-    os.makedirs(folder, exist_ok=True)
-    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(folder, 'source.blend'))
-    if os.path.exists(os.path.join(folder, 'source.blend1')):
-        os.remove(os.path.join(folder, 'source.blend1'))
-    bpy.ops.export_scene.gltf(filepath=os.path.join(folder, 'geometry.glb'), export_format='GLB',
-                              export_yup=True, export_apply=True, export_image_format='JPEG',
-                              export_jpeg_quality=90)
+    bake_vertex_colour(obj)
+    save_and_export(folder)
     asset = {
         'id': asset_id, 'name': title, 'kind': 'prop', 'tags': tags,
         'resources': [{'role': 'geometry', 'index': 1, 'format': 'glb'},
@@ -586,12 +683,47 @@ def strata_material(path):
     return apply
 
 
-def run_preview(out, paths, strata=None, top=False, run=False):
+def glb_colour(path):
+    """COLOR_0 of a GLB's first primitive as float RGB rows, read from the file itself (Blender's
+    importer leaves colours that no material uses behind), or None."""
+    import struct
+    data = open(path, 'rb').read()
+    size = struct.unpack_from('<I', data, 12)[0]
+    doc = json.loads(data[20:20 + size])
+    attrs = doc['meshes'][0]['primitives'][0]['attributes']
+    if 'COLOR_0' not in attrs:
+        return None
+    acc = doc['accessors'][attrs['COLOR_0']]
+    view = doc['bufferViews'][acc['bufferView']]
+    kind = {5126: np.float32, 5123: np.uint16, 5121: np.uint8}[acc['componentType']]
+    width = {'VEC3': 3, 'VEC4': 4}[acc['type']]
+    start = 20 + size + 8 + view.get('byteOffset', 0) + acc.get('byteOffset', 0)
+    rows = np.frombuffer(data, kind, acc['count'] * width, start).reshape(-1, width).astype(np.float32)
+    if acc.get('normalized'):
+        rows /= np.iinfo(kind).max
+    return rows[:, :3]
+
+
+def vertex_colour_material(mat):
+    """Shows COLOR_0 alone (its display values decoded to light), as the rock pass reads it."""
+    nt = mat.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
+    attr = nt.nodes.new('ShaderNodeVertexColor')
+    attr.layer_name = 'COLOR_0'
+    gamma = nt.nodes.new('ShaderNodeGamma')
+    gamma.inputs['Gamma'].default_value = 2.2
+    nt.links.new(attr.outputs['Color'], gamma.inputs['Color'])
+    nt.links.new(gamma.outputs['Color'], bsdf.inputs['Base Color'])
+    if bsdf.inputs['Normal'].links:
+        nt.links.remove(bsdf.inputs['Normal'].links[0])
+
+
+def run_preview(out, paths, strata=None, top=False, run=False, vcol=False):
     """`run`: the pieces end to end along +X on their own origins (a wall run of straight
-    pieces), instead of side by side with a gap."""
+    pieces), instead of side by side with a gap. `vcol`: shaded by COLOR_0 only."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
-    apply = strata_material(strata) if strata else None
+    apply = strata_material(strata) if strata else (vertex_colour_material if vcol else None)
     x = 0.0
     for p in paths:
         before = set(bpy.data.objects)
@@ -603,6 +735,12 @@ def run_preview(out, paths, strata=None, top=False, run=False):
         roots = [o for o in new if o.parent is None]
         for o in roots:
             o.location.x += x if run else x - lo
+        if vcol:
+            rows = glb_colour(p)
+            for o in meshes:
+                if rows is not None and len(o.data.vertices) == len(rows):
+                    a = o.data.color_attributes.new('COLOR_0', 'FLOAT_COLOR', 'POINT')
+                    a.data.foreach_set('color', np.concatenate([rows, np.ones((len(rows), 1), np.float32)], 1).ravel())
         if apply:
             for o in meshes:
                 for m in o.data.materials:
@@ -709,6 +847,8 @@ def main():
     argv = sys.argv[sys.argv.index('--') + 1:]
     if argv[0] == 'fit':
         run_fit(argv[1], argv[2], set(argv[3:]))
+    elif argv[0] == 'recolour':
+        run_recolour(argv[1], set(argv[2:]))
     elif argv[0] == 'layout':
         args = argv[3:]
         strata = None
@@ -729,7 +869,10 @@ def main():
         run = '--run' in args
         if run:
             args.remove('--run')
-        run_preview(argv[1], args, strata, top, run)
+        vcol = '--vcol' in args
+        if vcol:
+            args.remove('--vcol')
+        run_preview(argv[1], args, strata, top, run, vcol)
 
 
 main()
