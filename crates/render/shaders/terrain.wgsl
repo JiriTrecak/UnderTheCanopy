@@ -704,14 +704,19 @@ fn vs_cap(@location(0) position: vec3f, @location(1) at: vec2f) -> CapOut {
 }
 
 // A wall's top is the ground behind it: its layers and paint read there, its textures
-// mapped where it lies, lit flat as the plateau is (the ground under it sinks towards the
-// drop, D125), so the plateau runs to the wall's edge without a seam.
+// mapped where it lies, lit as the top itself lies (flat on a plateau, where the ground
+// under it sinks towards the drop, D125; pitched along a ramp's side), so the ground runs
+// to the wall's edge without a seam.
 @fragment
 fn fs_cap(in: CapOut) -> SceneOut {
     let world = in.world;
-    let ground_normal = vec3f(0.0, 1.0, 0.0);
     let dx = dpdx(world);
     let dy = dpdy(world);
+    let across = cross(dx, dy);
+    var ground_normal = vec3f(0.0, 1.0, 0.0);
+    if dot(across, across) > 0.0 {
+        ground_normal = normalize(across * sign(across.y + 1e-12));
+    }
     let g = ground_at(world, in.at, ground_normal, dx.xz, dy.xz, dx.y, dy.y);
     let tangent = 2.0 * (g.nh.rgb - 0.50196) * vec3f(1.0, 1.0, 0.55);
     var surface: Surface;
@@ -741,6 +746,9 @@ struct RockInfo {
 
 @group(2) @binding(2) var<uniform> rock: RockInfo;
 
+// The most of the plateau's ground a plate's back takes: dust, never a cover.
+const PLATE_DUST: f32 = 0.45;
+
 struct RockOut {
     @builtin(position) clip: vec4f,
     @location(0) world: vec3f,
@@ -749,7 +757,18 @@ struct RockOut {
     @location(3) below: f32,
     @location(4) occlusion: f32,
     @location(5) tint: vec3f,
+    @location(6) uv: vec2f,
+    @location(7) rough: f32,
+    @location(8) dust: f32,
+    @location(9) @interpolate(flat) layers: u32,
 }
+
+// What a rock vertex's `layers` says beside its three tile layers (`terrain/rocks.rs`).
+const ROCK_TEXTURED: u32 = 0x1000000u;
+const ROCK_NORMAL: u32 = 0x2000000u;
+const ROCK_OCCLUSION: u32 = 0x4000000u;
+const ROCK_ROUGHNESS: u32 = 0x8000000u;
+const ROCK_PLATE: u32 = 0x10000000u;
 
 @vertex
 fn vs_rock(
@@ -759,6 +778,10 @@ fn vs_rock(
     @location(3) below: f32,
     @location(4) occlusion: f32,
     @location(5) tint: vec3f,
+    @location(6) uv: vec2f,
+    @location(7) rough: f32,
+    @location(8) dust: f32,
+    @location(9) layers: u32,
 ) -> RockOut {
     var out: RockOut;
     out.world = position;
@@ -767,6 +790,10 @@ fn vs_rock(
     out.below = below;
     out.occlusion = occlusion;
     out.tint = tint;
+    out.uv = uv;
+    out.rough = rough;
+    out.dust = dust;
+    out.layers = layers;
     out.clip = frame.view_proj * vec4f(position, 1.0);
     return out;
 }
@@ -782,77 +809,126 @@ fn vs_rock_shadow(
     return frame.view_proj * vec4f(position, 1.0);
 }
 
-// A cliff kit's rock: strata by world height (one band image every `band` metres, so every
-// piece reads as one formation), across on the vertical planes it faces most and from
-// above on its tops; up-facing rock near the wall's top is the plateau's ground, read
-// behind the edge as a wall's top is (`fs_cap`), so the paint runs onto the lip.
+// A cliff kit's rock. A piece with baked textures is shaded from them as scenery rock is
+// (`lib/material.wgsl`): base colour, normal map in the frame its coordinates span, the
+// occlusion and roughness image. A piece without is its own colour with the kit's rock
+// texture as grain, mapped by world height and triplanar across. Either way rock near the
+// wall's top takes the plateau's ground, read behind the edge as a wall's top is
+// (`fs_cap`): its paint over the lip of a piece whose top is ground, a faint dusting on
+// the back of a plate.
 @fragment
 fn fs_rock(in: RockOut, @builtin(front_facing) front: bool) -> SceneOut {
     let world = in.world;
     // An open shell's inside, seen through its open edge, shades as the side facing us.
     let geo = select(-1.0, 1.0, front) * normalize(in.normal);
+    // Every derivative up here: which path a piece takes is not uniform over the screen.
     let dx = dpdx(world);
     let dy = dpdy(world);
-    let side = select(vec2f(-1.0), vec2f(1.0), geo.xz >= vec2f(0.0));
-    let blend_x = smoothstep(0.3, 0.7, abs(geo.x) / max(abs(geo.x) + abs(geo.z), 0.0001));
-    let blend_y = smoothstep(0.55, 0.9, abs(geo.y));
-    let across = rock.params.x;
-    let v = -world.y * rock.params.y;
-    let uv_x = vec2f(-world.z * side.x * across, v);
-    let uv_z = vec2f(world.x * side.y * across, v);
-    let uv_y = world.xz * across;
-    let ax = rock.tiles.x;
-    let a_x = sample_tile(ax, 0u, uv_x, dpdx(uv_x), dpdy(uv_x));
-    let a_z = sample_tile(ax, 0u, uv_z, dpdx(uv_z), dpdy(uv_z));
-    let a_y = sample_tile(ax, 0u, uv_y, dpdx(uv_y), dpdy(uv_y));
-    var n_x = vec3f(0.0, 0.0, 1.0);
-    var n_z = vec3f(0.0, 0.0, 1.0);
-    if (rock.tiles.y != NONE) {
-        n_x = sample_tile(rock.tiles.y, 1u, uv_x, dpdx(uv_x), dpdy(uv_x)).xyz * 2.0 - 1.0;
-        n_z = sample_tile(rock.tiles.y, 1u, uv_z, dpdx(uv_z), dpdy(uv_z)).xyz * 2.0 - 1.0;
-    }
-    // The rock is the pieces' own colour (albedo × baked occlusion, COLOR_0): shape and
-    // shadow carry it. The rock texture adds only a fine, low-contrast grain around its
-    // mean, and the height a faint, wide drift of colour; no bands. Pieces without
-    // colour take the texture as it is.
-    let texture = mix(mix(a_z, a_x, blend_x), a_y, blend_y).rgb;
-    var albedo = texture;
-    if (rock.tiles.w == 1u) {
-        let mean = sample_tile(ax, 0u, uv_z, vec2f(64.0), vec2f(64.0)).rgb;
-        let grain = dot(texture, vec3f(0.2126, 0.7152, 0.0722)) / max(dot(mean, vec3f(0.2126, 0.7152, 0.0722)), 0.01);
-        let drift = 1.0 + 0.05 * sin(world.y * 0.35 + noise2(world.xz * 0.05) * 3.0);
-        albedo = in.tint * mix(1.0, clamp(grain, 0.5, 1.6), 0.22) * drift;
-    }
-    // The images' across and up on each plane, added to the model's own normal.
-    let on_x = vec3f(0.0, n_x.y, -n_x.x * side.x);
-    let on_z = vec3f(n_z.x * side.y, n_z.y, 0.0);
-    // Faint: the rock's grain, not its texture's bands.
-    var n = normalize(geo + mix(on_z, on_x, blend_x) * (1.0 - blend_y) * select(0.5, 0.15, rock.tiles.w == 1u));
-    // High and low read apart: the rock darkens down the drop, lit at the top.
-    // Ledges facing up catch the light: warmer and brighter than the faces under them.
-    let fall = mix(1.0, 0.72, smoothstep(0.6, 8.0, in.below)) * mix(1.0, 1.25, smoothstep(0.35, 0.8, geo.y));
+    let uv_dx = dpdx(in.uv);
+    let uv_dy = dpdy(in.uv);
     // An inside is a hollow: dark, as a crevice would be.
     let inside = select(0.35, 1.0, front);
-    albedo = frosted(albedo, n, world, frost_amount() * bitcast<f32>(rock.tiles.z)) * mix(0.45, 1.0, in.occlusion) * fall * inside;
+    let frost = frost_amount() * bitcast<f32>(rock.tiles.z);
     var surface: Surface;
     surface.position = world;
-    surface.normal = n;
-    surface.albedo = albedo;
-    surface.roughness = rock.params.z;
+    surface.roughness = in.rough;
     surface.metalness = 0.0;
-    surface.occlusion = in.occlusion * inside;
     surface.backside = 0.0;
     surface.specular = 1.0;
     surface.model = LIGHT_STANDARD;
+    if ((in.layers & ROCK_TEXTURED) != 0u) {
+        let texel = textureSampleGrad(albedo_tiles, tile_sampler, in.uv, in.layers & 0xffu, uv_dx, uv_dy).rgb;
+        var n = geo;
+        if ((in.layers & ROCK_NORMAL) != 0u) {
+            let normal_map = textureSampleGrad(normal_tiles, tile_sampler, in.uv, (in.layers >> 8u) & 0xffu, uv_dx, uv_dy).xyz * 2.0 - 1.0;
+            // The cotangent frame of `shade_material`: red along −t, green along b.
+            let dp2perp = cross(dy, geo);
+            let dp1perp = cross(geo, dx);
+            let t = dp2perp * uv_dx.x + dp1perp * uv_dy.x;
+            let b = dp2perp * uv_dx.y + dp1perp * uv_dy.y;
+            let inv = inverseSqrt(max(max(dot(t, t), dot(b, b)), 1e-12));
+            n = normalize(mat3x3f(-t * inv, b * inv, geo) * normal_map);
+        }
+        var occlusion = 1.0;
+        if ((in.layers & (ROCK_OCCLUSION | ROCK_ROUGHNESS)) != 0u) {
+            let orm = textureSampleGrad(occlusion_tiles, tile_sampler, in.uv, (in.layers >> 16u) & 0xffu, uv_dx, uv_dy);
+            if ((in.layers & ROCK_OCCLUSION) != 0u) {
+                occlusion = orm.r;
+            }
+            if ((in.layers & ROCK_ROUGHNESS) != 0u) {
+                surface.roughness = in.rough * orm.g;
+            }
+        }
+        surface.normal = n;
+        surface.albedo = frosted(in.tint * texel, n, world, frost) * inside;
+        surface.occlusion = occlusion * inside;
+    } else {
+        let side = select(vec2f(-1.0), vec2f(1.0), geo.xz >= vec2f(0.0));
+        let blend_x = smoothstep(0.3, 0.7, abs(geo.x) / max(abs(geo.x) + abs(geo.z), 0.0001));
+        let blend_y = smoothstep(0.55, 0.9, abs(geo.y));
+        let across = rock.params.x;
+        let band = rock.params.y;
+        let uv_x = vec2f(-world.z * side.x * across, -world.y * band);
+        let uv_z = vec2f(world.x * side.y * across, -world.y * band);
+        let uv_y = world.xz * across;
+        let dx_x = vec2f(-dx.z * side.x * across, -dx.y * band);
+        let dy_x = vec2f(-dy.z * side.x * across, -dy.y * band);
+        let dx_z = vec2f(dx.x * side.y * across, -dx.y * band);
+        let dy_z = vec2f(dy.x * side.y * across, -dy.y * band);
+        let ax = rock.tiles.x;
+        let a_x = sample_tile(ax, 0u, uv_x, dx_x, dy_x);
+        let a_z = sample_tile(ax, 0u, uv_z, dx_z, dy_z);
+        let a_y = sample_tile(ax, 0u, uv_y, dx.xz * across, dy.xz * across);
+        var n_x = vec3f(0.0, 0.0, 1.0);
+        var n_z = vec3f(0.0, 0.0, 1.0);
+        if (rock.tiles.y != NONE) {
+            n_x = sample_tile(rock.tiles.y, 1u, uv_x, dx_x, dy_x).xyz * 2.0 - 1.0;
+            n_z = sample_tile(rock.tiles.y, 1u, uv_z, dx_z, dy_z).xyz * 2.0 - 1.0;
+        }
+        // The rock is the pieces' own colour (albedo × baked occlusion, COLOR_0): shape
+        // and shadow carry it. The rock texture adds only a fine, low-contrast grain
+        // around its mean, and the height a faint, wide drift of colour; no bands. Pieces
+        // without colour take the texture as it is.
+        let texture = mix(mix(a_z, a_x, blend_x), a_y, blend_y).rgb;
+        var albedo = texture;
+        if (rock.tiles.w == 1u) {
+            let mean = sample_tile(ax, 0u, uv_z, vec2f(64.0), vec2f(64.0)).rgb;
+            let grain = dot(texture, vec3f(0.2126, 0.7152, 0.0722)) / max(dot(mean, vec3f(0.2126, 0.7152, 0.0722)), 0.01);
+            let drift = 1.0 + 0.05 * sin(world.y * 0.35 + noise2(world.xz * 0.05) * 3.0);
+            albedo = in.tint * mix(1.0, clamp(grain, 0.5, 1.6), 0.22) * drift;
+        }
+        // The images' across and up on each plane, added to the model's own normal.
+        let on_x = vec3f(0.0, n_x.y, -n_x.x * side.x);
+        let on_z = vec3f(n_z.x * side.y, n_z.y, 0.0);
+        // Faint: the rock's grain, not its texture's bands.
+        let n = normalize(geo + mix(on_z, on_x, blend_x) * (1.0 - blend_y) * select(0.5, 0.15, rock.tiles.w == 1u));
+        // High and low read apart: the rock darkens down the drop, lit at the top.
+        // Ledges facing up catch the light: warmer and brighter than the faces under them.
+        let fall = mix(1.0, 0.72, smoothstep(0.6, 8.0, in.below)) * mix(1.0, 1.25, smoothstep(0.35, 0.8, geo.y));
+        surface.normal = n;
+        surface.albedo = frosted(albedo, n, world, frost) * mix(0.45, 1.0, in.occlusion) * fall * inside;
+        surface.occlusion = in.occlusion * inside;
+    }
     // The plateau's ground on its up-facing rock near the top.
     // Its edge frays with noise, so the paint ends in an irregular line, not a band.
-    let depth = max(rock.params.w, 0.01);
     let fray = noise2(world.xz * 1.7) - 0.5;
     let fray_fine = noise2(world.xz * 5.3 + vec2f(3.1, 7.7)) - 0.5;
-    let reach = depth * (1.0 + 0.9 * fray + 0.35 * fray_fine);
-    // A plate standing proud of the plateau is rock: the sand thins onto it.
-    let proud = smoothstep(0.02, 0.14, -in.below + 0.06 * fray);
-    let paint = smoothstep(0.2, 0.6, geo.y + 0.3 * fray_fine) * (1.0 - smoothstep(reach * 0.6, reach, in.below)) * (1.0 - proud);
+    let facing_up = smoothstep(0.2, 0.6, geo.y + 0.3 * fray_fine);
+    var paint = 0.0;
+    if ((in.layers & ROCK_PLATE) != 0u) {
+        // A plate is rock to its back, where the ground ends on it as dust: thin, held
+        // by its hollows and cracks and shed by whatever stands higher.
+        let reach = clamp(in.dust * (1.0 + 1.2 * fray) + 0.5 * fray_fine * in.dust, 0.0, 1.0);
+        let settled = 1.0 - smoothstep(0.0, 0.16, -in.below + 0.05 * fray);
+        let cracks = 1.0 - surface.occlusion;
+        paint = PLATE_DUST * reach * facing_up * clamp(0.35 + 0.65 * settled + cracks, 0.0, 1.0);
+    } else {
+        let depth = max(rock.params.w, 0.01);
+        let reach = depth * (1.0 + 0.9 * fray + 0.35 * fray_fine);
+        // A top standing proud of the plateau is rock: the sand thins onto it.
+        let proud = smoothstep(0.02, 0.14, -in.below + 0.06 * fray);
+        paint = facing_up * (1.0 - smoothstep(reach * 0.6, reach, in.below)) * (1.0 - proud);
+    }
     if (paint > 0.0) {
         let up = vec3f(0.0, 1.0, 0.0);
         let g = ground_at(world, in.at, up, dx.xz, dy.xz, dx.y, dy.y);

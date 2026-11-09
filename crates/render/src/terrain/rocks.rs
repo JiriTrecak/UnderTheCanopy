@@ -7,10 +7,14 @@
 //! - **Baking**: each piece's model, from the pack, deformed onto its place as a spline
 //!   mesh (model x along the path's arc length, z along its mitred normal, y down from the
 //!   wall's top scaled to the drop), merged into one mesh per kit.
-//! - **Drawing**: in the terrain's shader (`fs_rock`), so up-facing rock near the wall's
-//!   top takes the ground's composite (`ground_at`, as the wall tops do) and the rest is
-//!   strata mapped by world height, triplanar across; culled in runs for the camera and
-//!   the sun's map like the walls ([`crate::dressing`]).
+//! - **Drawing**: in the terrain's shader (`fs_rock`), so rock near the wall's top takes
+//!   the ground's composite (`ground_at`, as the wall tops do); culled in runs for the
+//!   camera and the sun's map like the walls ([`crate::dressing`]).
+//! - **Material**: a piece with baked textures (albedo, normal, occlusion and roughness,
+//!   as scenery rock carries them) is shaded from them exactly as scenery is, so kit and
+//!   masses read as one stone. The textures are layers of the terrain's tile arrays (the
+//!   shader stage has no texture bindings to spare), so they must have the tiles' size.
+//!   A piece without them is its vertex colour with the kit's rock texture as grain.
 
 use crate::dressing::{BRIDGE_INDICES, CliffRun, box_visible, runs_by};
 use crate::environment::RockLook;
@@ -70,6 +74,9 @@ pub struct RockPiece {
     pub offset: f32,
     /// The stack's nominal drop (3 m a level): the wall's real drop over it scales y.
     pub nominal: f32,
+    /// Metres its top runs back from the edge as rock the ground stops at (a plate); 0
+    /// for a piece whose top is the plateau's ground.
+    pub plate: f32,
     /// How this piece differs from its model, so no run reads as repeated modules.
     pub vary: Vary,
 }
@@ -132,7 +139,62 @@ pub struct PieceModel {
     /// The piece's own look per vertex (`COLOR_0`, linear): its albedo × baked occlusion,
     /// which modulates the strata; white without.
     pub colors: Vec<Vec3>,
+    /// `TEXCOORD_0` per vertex (none: no textures).
+    pub uvs: Vec<Vec2>,
     pub indices: Vec<u32>,
+    /// Its baked textures, when its material has a base colour image.
+    pub textures: Option<PieceTextures>,
+}
+
+/// A piece's baked material: pack texture entries, and where they landed in the terrain's
+/// tile arrays.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PieceTextures {
+    /// Base colour (sRGB).
+    pub albedo: String,
+    /// Tangent-space normal map (glTF's: green up the image).
+    pub normal: Option<String>,
+    /// The occlusion and roughness image (glTF's layout: r occlusion, g roughness).
+    pub surface: Option<String>,
+    /// Which of `surface`'s channels the material reads.
+    pub occlusion: bool,
+    pub rough: bool,
+    /// The material's linear base colour and roughness factors.
+    pub color: Vec3,
+    pub roughness: f32,
+    /// Layers in the terrain's albedo, normal and occlusion arrays (the terrain assigns
+    /// them when it builds the arrays).
+    pub layers: [u32; 3],
+}
+
+/// The most layers a tile array holds (WebGPU's limit, and a vertex's 8 bits each).
+pub const MAX_TILE_LAYERS: usize = 256;
+
+const TEXTURED: u32 = 1 << 24;
+const HAS_NORMAL: u32 = 1 << 25;
+const HAS_OCCLUSION: u32 = 1 << 26;
+const HAS_ROUGHNESS: u32 = 1 << 27;
+const PLATE: u32 = 1 << 28;
+
+impl PieceTextures {
+    /// What a vertex carries: the layers and which maps there are.
+    fn bits(&self) -> u32 {
+        let [albedo, normal, surface] = self.layers;
+        let mut bits = TEXTURED | albedo;
+        if self.normal.is_some() {
+            bits |= HAS_NORMAL | normal << 8;
+        }
+        if self.surface.is_some() {
+            bits |= surface << 16;
+            if self.occlusion {
+                bits |= HAS_OCCLUSION;
+            }
+            if self.rough {
+                bits |= HAS_ROUGHNESS;
+            }
+        }
+        bits
+    }
 }
 
 impl PieceModel {
@@ -157,6 +219,30 @@ impl PieceModel {
             })
             .collect();
         let normals = vertices.iter().map(|v| octahedral(v.normal)).collect();
+        let uvs = vertices
+            .iter()
+            .map(|v| Vec2::from(model.uv(v.uv)))
+            .collect();
+        // One material a piece: its first section's.
+        let textures = meta
+            .sections
+            .first()
+            .and_then(|s| meta.materials.get(s.material as usize))
+            .and_then(|m| {
+                let t = &m.textures;
+                let albedo = t.base_color.clone()?;
+                let surface = t.metallic_roughness.clone().or(t.occlusion.clone());
+                Some(PieceTextures {
+                    albedo,
+                    normal: t.normal.clone(),
+                    occlusion: surface.is_some() && t.occlusion == surface,
+                    rough: surface.is_some() && t.metallic_roughness == surface,
+                    surface,
+                    color: Vec3::new(m.base_color[0], m.base_color[1], m.base_color[2]),
+                    roughness: m.roughness,
+                    layers: [0; 3],
+                })
+            });
         let colors = match model.colors() {
             Some(colors) => colors
                 .iter()
@@ -175,9 +261,33 @@ impl PieceModel {
             positions,
             normals,
             colors,
+            uvs,
             indices,
+            textures,
         })
     }
+}
+
+/// Every model `layout`'s pieces name, from the pack (one that cannot be read is left out
+/// with a warning, and its pieces are not shown).
+pub fn models(pack: &canopy_assets::Pack, layout: &RockLayout) -> BTreeMap<String, PieceModel> {
+    let mut out = BTreeMap::new();
+    let mut missing = std::collections::BTreeSet::new();
+    for piece in layout.kits.iter().flat_map(|k| &k.pieces) {
+        if out.contains_key(&piece.model) || missing.contains(&piece.model) {
+            continue;
+        }
+        match PieceModel::from_pack(pack, &entry(&piece.model)) {
+            Ok(m) => {
+                out.insert(piece.model.clone(), m);
+            }
+            Err(e) => {
+                tracing::warn!(model = piece.model, error = %e, "cliff kit piece not shown");
+                missing.insert(piece.model.clone());
+            }
+        }
+    }
+    out
 }
 
 /// A display value (sRGB, 0–255) in linear light.
@@ -223,7 +333,20 @@ pub struct RockVertex {
     /// The piece's own albedo × baked occlusion (linear; white where a kit's pieces carry
     /// none, which then shade with the rock texture alone).
     pub tint: [f32; 3],
+    /// Its place in the piece's textures.
+    pub uv: [f32; 2],
+    /// The surface's roughness (a textured piece's factor on its map).
+    pub rough: f32,
+    /// On a plate: how much of the plateau's ground dusts the rock here, 1 at the
+    /// plate's back fading out forwards.
+    pub dust: f32,
+    /// The piece's texture layers (8 bits each: albedo, normal, surface) and what it
+    /// carries ([`PieceTextures::bits`], [`PLATE`]).
+    pub layers: u32,
 }
+
+/// Metres from a plate's back over which the plateau's ground dusts it.
+pub const PLATE_DUST: f32 = 0.5;
 
 /// A kit's baked rock: triangles over `vertices`, piece after piece along each run.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -320,7 +443,7 @@ fn corner_ground(p: Vec2, turn: f32) -> Vec2 {
 fn coloured(mesh: &RockMesh) -> bool {
     mesh.vertices
         .iter()
-        .any(|v| v.tint.iter().any(|&c| c < 0.99))
+        .any(|v| v.layers & TEXTURED == 0 && v.tint.iter().any(|&c| c < 0.99))
 }
 
 /// Smooth value noise in 0…1 over world metres (deterministic: integer hashes only).
@@ -487,11 +610,24 @@ pub fn bake(kit: &RockKit, models: &mut impl FnMut(&str) -> Option<Arc<PieceMode
             continue;
         };
         let base = out.vertices.len() as u32;
-        for ((&p, &n), &color) in model
+        // A plate is the artist's rock as modelled: its edge is not broken further.
+        let lip = if piece.plate > 0.0 {
+            Lip {
+                sink: 0.0,
+                bite: 0.0,
+            }
+        } else {
+            lip
+        };
+        let textures = model.textures.as_ref();
+        let layers =
+            textures.map_or(0, PieceTextures::bits) | if piece.plate > 0.0 { PLATE } else { 0 };
+        for (i, ((&p, &n), &color)) in model
             .positions
             .iter()
             .zip(&model.normals)
             .zip(&model.colors)
+            .enumerate()
         {
             let (world, ground, top) = place(piece, &walks, lip, p);
             let d = |axis: Vec3| {
@@ -511,7 +647,15 @@ pub fn bake(kit: &RockKit, models: &mut impl FnMut(&str) -> Option<Arc<PieceMode
                 at: ground.to_array(),
                 below: top - world.y,
                 occlusion: 1.0,
-                tint: color.to_array(),
+                tint: textures.map_or(color, |t| t.color).to_array(),
+                uv: model.uvs.get(i).copied().unwrap_or_default().to_array(),
+                rough: textures.map_or(kit.rock.roughness, |t| t.roughness),
+                dust: if piece.plate > 0.0 {
+                    1.0 - smooth(0.0, PLATE_DUST, p.z + piece.plate)
+                } else {
+                    0.0
+                },
+                layers,
             });
         }
         // Slivers (an area under 1 % of the longest edge squared) are left out: on open
@@ -540,7 +684,8 @@ pub fn bake(kit: &RockKit, models: &mut impl FnMut(&str) -> Option<Arc<PieceMode
 /// Shading for bulk, not facets: vertices at one point (a piece's UV seams, neighbouring
 /// pieces' ends) become one, normals are smoothed over their neighbours (low-poly rock
 /// reads as rounded masses, and no seam shows), and hollows darken by how far they sink
-/// below their neighbours (crevices dark, bulges open).
+/// below their neighbours (crevices dark, bulges open). Textured pieces keep their own
+/// normals (their hard breaks are authored) and take their hollows from their maps.
 fn weld(mesh: &mut RockMesh) {
     let _span = tracing::info_span!("rocks_weld", vertices = mesh.vertices.len()).entered();
     let key = |p: [f32; 3]| p.map(|c| (c * 200.0).round() as i64);
@@ -602,6 +747,9 @@ fn weld(mesh: &mut RockMesh) {
         })
         .collect();
     for (v, &p) in mesh.vertices.iter_mut().zip(&point) {
+        if v.layers & TEXTURED != 0 {
+            continue;
+        }
         v.normal = normal[p as usize].to_array();
         v.occlusion *= cavity[p as usize];
     }
@@ -652,11 +800,12 @@ fn ranges(runs: &[CliffRun], out: &mut Vec<Range<u32>>, keep: impl Fn(&CliffRun)
 }
 
 impl RocksGpu {
-    /// Bakes and uploads `layout`; `tiles` are each kit's albedo and normal layers in the
+    /// Bakes and uploads `layout`, its pieces' models from `models` ([`models`], their
+    /// textures' layers assigned); `tiles` are each kit's albedo and normal layers in the
     /// terrain's tile arrays, `terrain_layout` and `shader` the terrain's.
     pub fn new(
         device: &wgpu::Device,
-        pack: &canopy_assets::Pack,
+        models: BTreeMap<String, PieceModel>,
         layout: &RockLayout,
         tiles: &[[u32; 2]],
         frame_layout: &wgpu::BindGroupLayout,
@@ -667,19 +816,9 @@ impl RocksGpu {
             return Ok(None);
         }
         let _span = tracing::info_span!("rocks_upload").entered();
-        let mut cache: BTreeMap<String, Option<Arc<PieceModel>>> = BTreeMap::new();
-        let mut models = |name: &str| -> Option<Arc<PieceModel>> {
-            cache
-                .entry(name.to_owned())
-                .or_insert_with(|| match PieceModel::from_pack(pack, &entry(name)) {
-                    Ok(m) => Some(Arc::new(m)),
-                    Err(e) => {
-                        tracing::warn!(model = name, error = %e, "cliff kit piece not shown");
-                        None
-                    }
-                })
-                .clone()
-        };
+        let models: BTreeMap<String, Arc<PieceModel>> =
+            models.into_iter().map(|(k, m)| (k, Arc::new(m))).collect();
+        let mut models = |name: &str| models.get(name).cloned();
         let rock_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("rock"),
             entries: &[wgpu::BindGroupLayoutEntry {
@@ -756,7 +895,7 @@ impl RocksGpu {
         }
         let attributes = wgpu::vertex_attr_array![
             0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 3 => Float32, 4 => Float32,
-            5 => Float32x3
+            5 => Float32x3, 6 => Float32x2, 7 => Float32, 8 => Float32, 9 => Uint32
         ];
         let buffers = [Some(wgpu::VertexBufferLayout {
             array_stride: std::mem::size_of::<RockVertex>() as u64,
@@ -906,6 +1045,7 @@ mod tests {
             colors: vec![Vec3::ONE; positions.len()],
             positions,
             indices: vec![0, 2, 1, 1, 2, 3],
+            ..Default::default()
         }
     }
 
@@ -947,6 +1087,7 @@ mod tests {
                 },
                 offset: 0.0,
                 nominal: 3.0,
+                plate: 0.0,
                 vary: Vary::default(),
             }],
         };

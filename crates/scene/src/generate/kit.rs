@@ -11,9 +11,13 @@
 //!   round (fanned, their seams square to the rim); sharper turns break the run.
 //! - **Stretches** between corners take `straight` pieces fitted to their length (each
 //!   stretched at most 15 %), variants by a hash of where they stand, one- or two-level
-//!   pieces by the drop, stacked for three levels and more.
-//! - Whatever no piece covers (ramp sides, odd drops, kits without a role, stretches
-//!   nothing fits) keeps the clean wall.
+//!   pieces by the drop, stacked for three levels and more. A ramp's sides and a wall
+//!   dying into a slope take them too, their tops falling with the edge until the drop
+//!   is gone.
+//! - **Rounding** ([`round`]): the 45° turns of a rim are eased before pieces stand, so
+//!   a plateau's chain of pieces bends round it.
+//! - Whatever no piece covers (kits without a role, stretches nothing fits) keeps the
+//!   clean wall.
 
 use super::{Segment, corner};
 use canopy_render::environment::{KitLook, KitPieceLook, KitRole};
@@ -27,9 +31,9 @@ const LEVEL: f32 = canopy_content::map::blocks::LEVEL_HEIGHT;
 /// How far short of whole levels a drop may fall and still take that many (their height
 /// scales).
 const DROP_SLACK: f32 = 0.75;
-/// The lowest drop that still takes pieces (a ramp's side near its foot); lower ones keep
-/// the clean wall's low step.
-const LOW_DROP: f32 = 0.3;
+/// The lowest drop that still takes pieces (a ramp's side at its foot, a wall where a
+/// slope has all but swallowed it): they sink with the drop until nothing shows.
+const LOW_DROP: f32 = 0.05;
 /// How much a straight piece may stretch or shrink to fit its stretch.
 const STRETCH: f32 = 0.15;
 /// How far each straight piece reaches over its neighbours at either end (a 4 m piece
@@ -81,19 +85,18 @@ fn key(p: Vec2) -> (i64, i64) {
 }
 
 /// The segments of each kit, chained: runs of segment indices, and whether each closes.
-fn chains(input: &Input) -> Vec<(usize, Vec<usize>, bool)> {
-    let segments = input.segments;
+fn chains(segments: &[Segment], kit_of: &[Option<usize>]) -> Vec<(usize, Vec<usize>, bool)> {
     let n = segments.len();
     let mut starts: BTreeMap<(i64, i64), Vec<usize>> = BTreeMap::new();
     for (i, s) in segments.iter().enumerate() {
-        if input.kit_of[i].is_some() {
+        if kit_of[i].is_some() {
             starts.entry(key(s.a)).or_default().push(i);
         }
     }
     let mut next = vec![None; n];
     let mut has_prev = vec![false; n];
     for i in 0..n {
-        let Some(kit) = input.kit_of[i] else {
+        let Some(kit) = kit_of[i] else {
             continue;
         };
         let own = segments[i].down;
@@ -102,7 +105,7 @@ fn chains(input: &Input) -> Vec<(usize, Vec<usize>, bool)> {
             .map_or(&[][..], |v| v.as_slice())
             .iter()
             .copied()
-            .filter(|&j| j != i && input.kit_of[j] == Some(kit) && segments[j].down.dot(own) > -0.1)
+            .filter(|&j| j != i && kit_of[j] == Some(kit) && segments[j].down.dot(own) > -0.1)
             .collect();
         // The least turn first, then the lowest index.
         candidates.sort_by(|&x, &y| {
@@ -122,7 +125,7 @@ fn chains(input: &Input) -> Vec<(usize, Vec<usize>, bool)> {
     // Open runs from their first segment, then the closed loops left.
     for open in [true, false] {
         for start in 0..n {
-            if seen[start] || input.kit_of[start].is_none() || (open && has_prev[start]) {
+            if seen[start] || kit_of[start].is_none() || (open && has_prev[start]) {
                 continue;
             }
             let mut run = Vec::new();
@@ -137,10 +140,152 @@ fn chains(input: &Input) -> Vec<(usize, Vec<usize>, bool)> {
                 run.push(i);
                 at = next[i];
             }
-            out.push((input.kit_of[start].unwrap_or(0), run, closed && !open));
+            out.push((kit_of[start].unwrap_or(0), run, closed && !open));
         }
     }
     out
+}
+
+/// How far from a 45° turn its rounding starts at the most, metres along the wall.
+const ROUND: f32 = 4.0;
+/// How far a rounded turn's face moves in behind the cells' edge at the most: over the
+/// flat ground the drop left behind it ([`super::behind_walls`]).
+const ROUND_IN: f32 = 0.8;
+
+/// Rounds the kit walls' convex 45° turns (a cut block's, a rounded outline's): the
+/// faces either side of the turn move in from the cells' edge onto a curve from half way
+/// along one side to half way along the other, and the walls' tops with them, so a rim
+/// of pieces bends round a plateau instead of turning at a point. The cells' edge stays
+/// the rule edge: a face only ever moves in behind it (D125), which is why concave turns
+/// keep their corner, and a convex corner's chamfer keeps its corner piece.
+pub(super) fn round(segments: &mut [Segment], kit_of: &[Option<usize>]) {
+    let _span = tracing::info_span!("blocks_kit_round").entered();
+    struct Turn {
+        at: usize,
+        s: f32,
+        angle: f32,
+        d_in: Vec2,
+        d_out: Vec2,
+    }
+    for (_, run, closed) in chains(segments, kit_of) {
+        // Every segment's two face ends in order, and how far along the run each lies.
+        let ends: Vec<Vec2> = run
+            .iter()
+            .flat_map(|&i| [segments[i].face_at(0.0), segments[i].face_at(1.0)])
+            .collect();
+        let mut arc = Vec::with_capacity(ends.len());
+        let mut s = 0.0;
+        for (j, p) in ends.iter().enumerate() {
+            if j > 0 {
+                s += (*p - ends[j - 1]).length();
+            }
+            arc.push(s);
+        }
+        let length = if closed {
+            s + (ends[0] - ends[ends.len() - 1]).length()
+        } else {
+            s
+        };
+        // The distinct points, and the turns among them.
+        let mut distinct: Vec<usize> = Vec::new();
+        for j in 0..ends.len() {
+            if distinct
+                .last()
+                .is_none_or(|&l| (ends[l] - ends[j]).length() > 1e-3)
+            {
+                distinct.push(j);
+            }
+        }
+        if closed
+            && distinct.len() > 1
+            && (ends[distinct[0]] - ends[ends.len() - 1]).length() <= 1e-3
+        {
+            distinct.pop();
+        }
+        let n = distinct.len();
+        if n < 3 {
+            continue;
+        }
+        let mut turns: Vec<Turn> = Vec::new();
+        let range = if closed { 0..n } else { 1..n - 1 };
+        for k in range {
+            let (before, here, after) = (
+                ends[distinct[(k + n - 1) % n]],
+                ends[distinct[k]],
+                ends[distinct[(k + 1) % n]],
+            );
+            let (d_in, d_out) = (
+                (here - before).normalize_or_zero(),
+                (after - here).normalize_or_zero(),
+            );
+            let angle = d_in.perp_dot(d_out).atan2(d_in.dot(d_out));
+            if angle.abs() > 0.05 {
+                turns.push(Turn {
+                    at: distinct[k],
+                    s: arc[distinct[k]],
+                    angle,
+                    d_in,
+                    d_out,
+                });
+            }
+        }
+        let count = turns.len();
+        let mut moves: Vec<(usize, Vec2)> = Vec::new();
+        for (v, turn) in turns.iter().enumerate() {
+            // The sides before and after it: to the next turn, or to the run's end.
+            let before = match (v > 0, closed) {
+                (true, _) => turn.s - turns[v - 1].s,
+                (false, true) => turn.s - turns[count - 1].s + length,
+                (false, false) => turn.s,
+            };
+            let after = match (v + 1 < count, closed) {
+                (true, _) => turns[v + 1].s - turn.s,
+                (false, true) => turns[0].s - turn.s + length,
+                (false, false) => length - turn.s,
+            };
+            let half = |angle: f32| (angle.abs() - FRAC_PI_4).abs() <= 0.2;
+            let same = |other: &Turn| half(other.angle) && other.angle * turn.angle > 0.0;
+            let chamfer = (count > 1 && before <= CHAMFER && same(&turns[(v + count - 1) % count]))
+                || (count > 1 && after <= CHAMFER && same(&turns[(v + 1) % count]));
+            if !half(turn.angle) || chamfer {
+                continue;
+            }
+            let (mut cut_in, mut cut_out) = (ROUND.min(before * 0.5), ROUND.min(after * 0.5));
+            // The curve's middle lies a quarter of the way from the turn to the chord's.
+            let chord = turn.d_out * cut_out - turn.d_in * cut_in;
+            let inward = chord.length() * 0.25;
+            if inward > ROUND_IN {
+                cut_in *= ROUND_IN / inward;
+                cut_out *= ROUND_IN / inward;
+            }
+            // Only in behind the edge: a concave turn's curve would stand out past it.
+            let down = segments[run[turn.at / 2]].down;
+            if cut_in < 0.5 || cut_out < 0.5 || chord.dot(down) >= 0.0 {
+                continue;
+            }
+            let corner = ends[turn.at];
+            let (from, to) = (corner - turn.d_in * cut_in, corner + turn.d_out * cut_out);
+            for (j, &p) in ends.iter().enumerate() {
+                let mut along = arc[j] - turn.s;
+                if closed {
+                    along -= (along / length).round() * length;
+                }
+                if along <= -cut_in || along >= cut_out {
+                    continue;
+                }
+                let t = 0.5 + 0.5 * along / if along < 0.0 { cut_in } else { cut_out };
+                let curve =
+                    from * ((1.0 - t) * (1.0 - t)) + corner * (2.0 * t * (1.0 - t)) + to * (t * t);
+                moves.push((j, curve - p));
+            }
+        }
+        for (j, by) in moves {
+            let s = &mut segments[run[j / 2]];
+            s.faces[j % 2] += by;
+            s.fronts[j % 2] += by;
+            s.backs[j % 2] += by;
+        }
+    }
 }
 
 /// A run's points: each segment's face from start to end, with consecutive duplicates
@@ -168,20 +313,30 @@ fn nodes(segments: &[Segment], run: &[usize]) -> Vec<Node> {
     out
 }
 
-/// Drops the nodes where the path runs straight on (turns under 3°), keeping the ends.
+/// Drops the nodes where the path runs straight on (turns under 3°) and its top and drop
+/// go on as they came (a flat wall, a ramp's even fall), keeping the ends.
 fn simplify(nodes: Vec<Node>) -> Vec<Node> {
     if nodes.len() < 3 {
         return nodes;
     }
     let mut out = vec![nodes[0]];
     for k in 1..nodes.len() - 1 {
-        let last = out[out.len() - 1].p;
+        let last = out[out.len() - 1];
+        let (here, next) = (nodes[k], nodes[k + 1]);
         let (d0, d1) = (
-            (nodes[k].p - last).normalize_or_zero(),
-            (nodes[k + 1].p - nodes[k].p).normalize_or_zero(),
+            (here.p - last.p).normalize_or_zero(),
+            (next.p - here.p).normalize_or_zero(),
         );
-        if d0.dot(d1) < 0.9986 {
-            out.push(nodes[k]);
+        // Where the node would lie were it left out: on the line from the last one kept
+        // to the next.
+        let (l0, l1) = ((here.p - last.p).length(), (next.p - here.p).length());
+        let u = l0 / (l0 + l1).max(1e-4);
+        let even = |from: f32, at: f32, to: f32| (from + (to - from) * u - at).abs() < 0.02;
+        if d0.dot(d1) < 0.9986
+            || !even(last.top, here.top, next.top)
+            || !even(last.drop, here.drop, next.drop)
+        {
+            out.push(here);
         }
     }
     out.push(nodes[nodes.len() - 1]);
@@ -342,9 +497,11 @@ fn unit(h: u64, shift: u32) -> f32 {
     ((h >> shift) & 0xffff) as f32 / 65535.0
 }
 
-/// A piece's variation at `at`: its face's depth and height, how far it stands back, and
-/// (where `mirrors`) whether it is mirrored.
-fn vary(at: Vec2, salt: i64, mirrors: bool) -> Vary {
+/// A piece's variation at `at`: its face's depth and height, how far it stands back,
+/// (where `mirrors`) whether it is mirrored, and (where `plated`: a slab lying on the
+/// plateau) how high it lies, so slabs overlap as laid stones do. A piece without a plate
+/// keeps its top level with the wall's top, which runs over it.
+fn vary(at: Vec2, salt: i64, mirrors: bool, plated: bool) -> Vary {
     let h = hash(&[
         (at.x * 8.0).round() as i64,
         (at.y * 8.0).round() as i64,
@@ -363,7 +520,11 @@ fn vary(at: Vec2, salt: i64, mirrors: bool) -> Vary {
             let sign = if h & 2 == 2 { 1.0 } else { -1.0 };
             (sign * degrees).to_radians()
         },
-        lift: -0.05 + 0.1 * unit(h, 32),
+        lift: if plated {
+            -0.05 + 0.1 * unit(h, 32)
+        } else {
+            0.0
+        },
     }
 }
 
@@ -401,7 +562,8 @@ fn rigid(
             },
             offset,
             nominal,
-            vary: vary(origin, layer as i64, false),
+            plate: piece.plate.unwrap_or(0.0),
+            vary: vary(origin, layer as i64, false, piece.plate.is_some()),
         });
         offset -= f32::from(levels) * LEVEL;
     }
@@ -685,7 +847,8 @@ fn fit(
                 },
                 offset,
                 nominal,
-                vary: vary(at, salt, piece.mirrors),
+                plate: piece.plate.unwrap_or(0.0),
+                vary: vary(at, salt, piece.mirrors, piece.plate.is_some()),
             });
             s = end;
         }
@@ -708,7 +871,7 @@ pub(super) fn place(input: &Input) -> Placed {
             pieces: Vec::new(),
         })
         .collect();
-    for (kit_index, run, closed) in chains(input) {
+    for (kit_index, run, closed) in chains(segments, &input.kit_of) {
         let kit = input.kits[kit_index];
         let mut points = simplify(nodes(segments, &run));
         if points.len() < 2 {
@@ -927,6 +1090,7 @@ mod tests {
             colors: vec![Vec3::ONE; positions.len()],
             positions,
             indices,
+            ..Default::default()
         }
     }
 
@@ -1084,7 +1248,71 @@ mod tests {
             .filter(|p| matches!(p.place, RockPlace::Bent { .. }))
             .count();
         assert!(bent >= 12, "{bent} straight pieces");
+        // The cut corners are rounded: no path turns 45° at a point any more.
+        let turns = kit.paths.iter().flat_map(|p| {
+            p.points.windows(3).map(|w| {
+                let (a, b) = (
+                    (w[1] - w[0]).normalize_or_zero(),
+                    (w[2] - w[1]).normalize_or_zero(),
+                );
+                a.perp_dot(b).atan2(a.dot(b)).abs()
+            })
+        });
+        assert!(
+            !turns.into_iter().any(|t| (0.5..1.0).contains(&t)),
+            "a cut corner still turns at a point"
+        );
+        // The ramp's sides run on to where their drop is gone (a tail), sinking there.
+        assert!(
+            kit.paths.iter().any(|p| p.drop.iter().any(|&d| d < 0.2)),
+            "the ramp's sides end before its foot"
+        );
         assert_behind_the_edge(&blocks, &layout);
+        let (_, again) = walls(&blocks);
+        assert_eq!(layout, again, "the same blocks give the same pieces");
+    }
+
+    /// A cliff meeting a slope (D128): its pieces run on into the slope's rows, sinking
+    /// as the drop across them gives out, instead of ending in a cut where it begins.
+    #[test]
+    fn a_cliff_dies_into_the_slope_it_meets() {
+        let mut blocks = Blocks::flat(128);
+        let side = blocks.side as i32;
+        for z in 0..side {
+            for x in 20..side {
+                blocks.set(x, z, Block::ground(2));
+            }
+        }
+        let halo = canopy_content::map::MAP_HALO as f32;
+        let rows = 10.0 * 4.0 - halo..20.0 * 4.0 - halo;
+        let reach = |layout: &RockLayout| {
+            layout.kits[0]
+                .paths
+                .iter()
+                .flat_map(|p| p.points.iter().zip(&p.drop))
+                .filter(|(p, _)| rows.contains(&p.y))
+                .map(|(p, &drop)| ((p.y - rows.start).min(rows.end - p.y), drop))
+                .fold((0.0f32, f32::MAX), |(far, low), (in_, drop)| {
+                    (far.max(in_), low.min(drop))
+                })
+        };
+        for z in 10..20 {
+            for x in 18..20 {
+                blocks.set(
+                    x,
+                    z,
+                    Block {
+                        kind: BlockKind::Slope,
+                        ..Block::ground(1)
+                    },
+                );
+            }
+        }
+        let (_, layout) = walls(&blocks);
+        let (far, low) = reach(&layout);
+        assert!(far >= 2.0, "the cliff runs {far} m into the slope");
+        assert!(far <= 13.0, "the cliff runs on across the slope: {far} m");
+        assert!(low < 0.3, "its drop there falls to {low} m");
         let (_, again) = walls(&blocks);
         assert_eq!(layout, again, "the same blocks give the same pieces");
     }
