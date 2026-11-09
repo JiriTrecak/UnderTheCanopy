@@ -1,0 +1,11 @@
+{
+  "format": 1,
+  "id": "fernwater",
+  "kind": "map",
+  "name": "Fernwater",
+  "version": "1.0.0",
+  "dependencies": {
+    "base": ">=0.5.2"
+  },
+  "description": "Two hills, one river. Hold the fords."
+}
