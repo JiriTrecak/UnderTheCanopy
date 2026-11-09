@@ -61,5 +61,59 @@
         "roughness": 0.85
       }
     ]
-  }
+  },
+  "grass": [
+    {
+      "name": "Short grass",
+      "height": [
+        0.16,
+        0.3
+      ],
+      "width": 0.06,
+      "density": 150,
+      "color": "#25330f",
+      "tip": "#4d5a20",
+      "root": 0.15,
+      "variation": 0.2,
+      "lean": 0.55,
+      "wind": 0.35,
+      "clump": 0.15
+    },
+    {
+      "name": "Tall grass",
+      "height": [
+        0.45,
+        0.85
+      ],
+      "width": 0.07,
+      "density": 40,
+      "color": "#223210",
+      "tip": "#56602a",
+      "root": 0.12,
+      "variation": 0.2,
+      "lean": 0.5,
+      "wind": 0.6,
+      "clump": 0.7
+    },
+    {
+      "name": "Meadow",
+      "height": [
+        0.16,
+        0.3
+      ],
+      "width": 0.06,
+      "density": 150,
+      "color": "#25330f",
+      "tip": "#4d5a20",
+      "root": 0.15,
+      "variation": 0.2,
+      "lean": 0.55,
+      "wind": 0.35,
+      "clump": 0.15,
+      "mix": {
+        "kind": 2,
+        "share": 0.06
+      }
+    }
+  ]
 }

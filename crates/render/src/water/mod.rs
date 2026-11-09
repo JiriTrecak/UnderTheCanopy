@@ -458,6 +458,7 @@ mod tests {
             overlay: None,
             abyss: None,
             caps: None,
+            grass: None,
         }
     }
 

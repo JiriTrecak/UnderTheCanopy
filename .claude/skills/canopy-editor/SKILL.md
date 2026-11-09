@@ -95,6 +95,7 @@ Every document also has **Form** (from its schema) and **JSON** (its text) in th
   - `set` with `ids` (or every light in the box) changes `color`, `intensity` (0–64), `range` (0–48 m before scale), `falloff` (warcraft, linear, physical), `flickerAmount` (0–1), `flickerRate` (0.1–30), `out` (true puts out, false relights) or `reset: true` (back to the scenery's light). Each placement's `light` keeps only what differs from its scenery's.
   - `sun: {direction?, height?, reset?}` writes the map's `landscape.environment.light` `sunDirection` (−180–180) and `sunHeight` (15–85; 60 as the path is); nothing else of the environment changes.
 - **Ground paint** (D125): the block editor's Ground brush (D) paints the biome's soils cell by cell (`terrain/ground.grid`); a script can write the grid with an `edit` `grid` command, or start from levels with `tools/terrain/paint_by_level.py`.
+- **Grass** (D126): the block editor's Grass brush (A) paints the biome's grass kinds cell by cell (`terrain/grass-cover.grid`, 0 none, n the biome's `grass[n - 1]`); Shift clears. A script writes the grid with an `edit` `grid` command as for the ground.
 - **`map_place`** places an `amber` site, a `camp` (`tier`: easy, medium or hard) or the next player's `start`, as the editor's clicks do. **`map_remove`** removes what lies within a radius of a point.
 - **Looking at a map:**
   - `map_info` gives the layout and the check's problems for this map;

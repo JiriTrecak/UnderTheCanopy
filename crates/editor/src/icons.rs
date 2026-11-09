@@ -59,6 +59,8 @@ pub enum Icon {
     Atmosphere,
     // The ground brush (D125): soil in layers.
     Ground,
+    // The grass brush (D126): a tuft of blades.
+    Grass,
     // Campaign outlines (D110): the early access line, the tabletop's eraser and springs.
     Lock,
     Eraser,
@@ -516,6 +518,15 @@ fn parts(icon: Icon) -> Vec<Part> {
                 [17.0, 17.5],
                 [21.0, 19.0],
             ]),
+        ],
+        // Five blades from one root, curving outward.
+        Icon::Grass => vec![
+            Open(vec![[3.0, 20.0], [21.0, 20.0]]),
+            Open(vec![[12.0, 20.0], [11.5, 12.0], [12.0, 3.0]]),
+            Open(vec![[10.5, 20.0], [8.5, 13.0], [5.0, 7.0]]),
+            Open(vec![[13.5, 20.0], [15.5, 13.0], [19.0, 7.0]]),
+            Open(vec![[9.0, 20.0], [6.0, 16.0], [2.5, 13.5]]),
+            Open(vec![[15.0, 20.0], [18.0, 16.0], [21.5, 13.5]]),
         ],
         Icon::Lab => vec![
             Open(vec![[9.0, 3.0], [15.0, 3.0]]),

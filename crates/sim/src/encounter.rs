@@ -388,6 +388,7 @@ pub fn sandbox(entities: Vec<Placement>, camps: Vec<Camp>) -> UtcMap {
                 block_paint: None,
                 ground: None,
                 walls: None,
+                grass_cover: None,
                 shape: None,
             },
             version: Version,

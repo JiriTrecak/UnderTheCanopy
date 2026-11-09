@@ -12,6 +12,7 @@
 
 pub mod foundations;
 pub mod gpu;
+pub mod grass;
 
 use crate::camera::CameraView;
 use glam::{Vec3, Vec4};
@@ -139,6 +140,8 @@ pub struct TerrainDesc {
     pub abyss: Option<TerrainAbyss>,
     /// The flat tops of the map's walls, drawn as the ground.
     pub caps: Option<WallCaps>,
+    /// The map's grass, when it paints any.
+    pub grass: Option<grass::GrassDesc>,
 }
 
 /// One vertex of the walls' tops (D125).
@@ -676,6 +679,7 @@ mod tests {
             overlay: None,
             abyss: None,
             caps: None,
+            grass: None,
         }
     }
 

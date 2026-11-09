@@ -432,6 +432,8 @@ pub struct FrameReport {
     pub terrain_chunks: u32,
     /// Building foundations drawn (D44).
     pub foundations: u32,
+    /// Patches of grass in view (D126, 8 × 8 cells each).
+    pub grass_patches: u32,
     /// Live models of the frame.
     pub actors: crate::actors::ActorStats,
     /// Effects of the frame.
@@ -1552,6 +1554,15 @@ impl Renderer {
             report.foundations = stats.foundations;
             report.triangles.terrain = stats.triangles;
             report.triangles.shadow += stats.shadow_triangles;
+            if let Some(grass) = terrain.grass_mut() {
+                grass.prepare(
+                    queue,
+                    camera,
+                    self.targets.size[1] as f32,
+                    self.quality.grass,
+                );
+                report.grass_patches = grass.shown;
+            }
         }
         let casters = crate::shadow::CasterCull::new(
             camera.view_projection,
@@ -1848,6 +1859,10 @@ impl Renderer {
                     if let Some(statics) = &self.statics {
                         statics.cull(&mut compute);
                     }
+                    // The grass's blades in view (D126).
+                    if let Some(grass) = self.terrain.as_ref().and_then(TerrainGpu::grass) {
+                        grass.place(&mut compute);
+                    }
                     // Unless the passes are timed apart, the skinning follows in the same
                     // pass: the two dispatches share nothing.
                     let next = self.graph.passes().get(index + 1).map(|p| p.name);
@@ -1974,6 +1989,9 @@ impl Renderer {
                     }
                     if let Some(terrain) = &self.terrain {
                         report.draws += terrain.draw_forward(&mut rp, &self.frame_group);
+                        if let Some(grass) = terrain.grass() {
+                            report.draws += grass.draw(&mut rp, &self.frame_group);
+                        }
                     }
                     if let Some(blockout) = &self.blockout {
                         report.draws += blockout.draw(&mut rp, &self.frame_group);

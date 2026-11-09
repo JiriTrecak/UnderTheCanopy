@@ -589,6 +589,14 @@ pub fn run(options: &Options, paths: &Paths, out: &Path, size: [u32; 2]) -> Resu
         renderer.statics().map(|s| s.stats),
         last.actors,
     );
+    if let Some(grass) = renderer.terrain().and_then(|t| t.grass()) {
+        let blades = grass.read_blades(&gpu.device, &gpu.queue);
+        println!(
+            "  grass: {} patches in view, {blades} blades ({} triangles)",
+            last.grass_patches,
+            u64::from(blades) * u64::from(canopy_render::terrain::grass::BLADE_VERTICES - 2),
+        );
+    }
     println!(
         "  effects: {} cues, {:?} | live scene {live_ms:.3} ms/frame (interpolation, effects, world UI)",
         newest.effects.cues.len(),
