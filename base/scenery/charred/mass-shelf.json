@@ -1,0 +1,12 @@
+{
+  "id": "scenery.charred-mass-shelf",
+  "name": "Charred rock mass, overhanging shelf",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.environment.charred-mass-shelf",
+  "blocker": {
+    "width": 5.6,
+    "depth": 4.6,
+    "shape": "ellipse"
+  }
+}

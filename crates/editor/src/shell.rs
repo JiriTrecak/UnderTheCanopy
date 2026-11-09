@@ -1061,6 +1061,22 @@ impl Shell {
                     .collect()
             })
             .unwrap_or_default();
+        // The grass Grass paints (D127): the biome's kinds.
+        session.blocks.grasses = resources.looks[&key]
+            .biome
+            .grass
+            .iter()
+            .enumerate()
+            .map(|(i, g)| (i as u8 + 1, g.name.clone()))
+            .collect();
+        if !session
+            .blocks
+            .grasses
+            .iter()
+            .any(|(v, _)| *v == session.blocks.grass)
+        {
+            session.blocks.grass = 1;
+        }
         if session.blocks.palette.biome != biome {
             session.blocks.palette = crate::world::palette::Palette::new(
                 &biome,

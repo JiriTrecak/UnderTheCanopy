@@ -177,7 +177,7 @@ A dark mine (Reforged's green-grey mine fog over chasms; Frozen Dream's lowland 
   }
 }
 ```
-- `landscape/water/<name>.json` is a water profile (a biome's water, or one a map's water flow names). An optional `glint` (0 none) adds sun glitter on the ripples.
+- `landscape/water/<name>.json` is a water profile (a biome's water, or one a map's water flow names). An optional `glint` (0 none) adds sun glitter on the ripples. Everything under the surface (bed, walls, wading units) darkens with its depth along the view towards `deepColor`, faster with a lower `clarity` (D126); `rippleScale` sizes the small waves and `rippleStrength` sets their height; `reflectionStrength` scales the reflection. Optional `sky` (`{"zenith": "#…", "horizon": "#…", "clouds": 0–1}`) is the sky it reflects (the shared woodland sky without one) and `bankColor` the colour banks and walls show in it (a dark earth by default). `water.charred-canyon` is a full example.
 
 ```json water
 {

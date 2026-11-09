@@ -728,3 +728,29 @@ fn fs_cap(in: CapOut) -> SceneOut {
     let color = surface_light(surface, view, in.clip.xy);
     return scene_out(vec4f(color, 1.0), world);
 }
+
+// --- The ground's colour from above (grass roots, `terrain/grass.rs`) -----------------
+
+struct BakeOut {
+    @builtin(position) clip: vec4f,
+    @location(0) uv: vec2f,
+}
+
+// One triangle over the whole target: uv (0, 0) is the terrain's vertex 0, v along z.
+@vertex
+fn vs_bake(@builtin(vertex_index) v: u32) -> BakeOut {
+    let uv = vec2f(f32((v << 1u) & 2u), f32(v & 2u));
+    var out: BakeOut;
+    out.uv = uv;
+    out.clip = vec4f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, 0.0, 1.0);
+    return out;
+}
+
+// The composited ground's albedo (its layers and painted cells, before light).
+@fragment
+fn fs_bake(in: BakeOut) -> @location(0) vec4f {
+    let xz = terrain.grid.x + in.uv * terrain.grid.y;
+    let world = vec3f(xz.x, ground_height(xz), xz.y);
+    let g = ground_at(world, xz, terrain_normal(xz), dpdx(xz), dpdy(xz), 0.0, 0.0);
+    return vec4f(g.ar.rgb, 1.0);
+}

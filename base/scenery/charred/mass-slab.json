@@ -1,0 +1,12 @@
+{
+  "id": "scenery.charred-mass-slab",
+  "name": "Charred rock mass, slab",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.environment.charred-mass-slab",
+  "blocker": {
+    "width": 7.0,
+    "depth": 3.2,
+    "shape": "ellipse"
+  }
+}

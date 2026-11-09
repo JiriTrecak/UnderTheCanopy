@@ -16,7 +16,7 @@ use canopy_render::{
     statics::StaticInstance,
     terrain::{LayerKind, TerrainDesc, TerrainLayer, TextureGrid},
     water::{
-        DEFAULT_WAVES, WaterDesc, WaterProfile,
+        DEFAULT_BANK, DEFAULT_WAVES, WaterDesc, WaterProfile, WaterSky,
         ripples::{Mover, WaterField},
     },
 };
@@ -264,6 +264,7 @@ fn terrain() -> TerrainDesc {
         overlay: None,
         abyss: None,
         caps: None,
+        grass: None,
     }
 }
 
@@ -428,6 +429,12 @@ fn a_tiny_lake_renders_with_wakes_and_every_post_effect() {
         ice: Default::default(),
         flow_speed: 1.0,
         waves: DEFAULT_WAVES,
+        sky: Some(WaterSky {
+            zenith: [0.1, 0.2, 0.4],
+            horizon: [0.3, 0.35, 0.4],
+            clouds: 0.4,
+        }),
+        bank: DEFAULT_BANK,
     };
     let world = World {
         water: Some(WaterDesc::still(profile, terrain.span)),

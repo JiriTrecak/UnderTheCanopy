@@ -11,7 +11,8 @@
       "Map editor: paint the ground cell by cell with the new Ground brush.",
       "Skirmish map: Wood grave.",
       "Map editor: paint each wall's look with the new Walls brush.",
-      "Charred: a red desert canyon biome with sandstone walls, olive grass and a deep canyon river, shown on the new Canyon Bench map."
+      "Charred: a red desert canyon biome with sandstone walls, olive grass and a deep canyon river, shown on the new Canyon Bench map.",
+      "Grass: maps can grow fields of 3D grass that sway in the wind, painted with the editor's new Grass brush."
     ],
     "improved": [
       "Big battles run steadier: the simulation and falling bodies get priority, and settled bodies cost nothing",
@@ -24,7 +25,8 @@
       "Shadows stay neutral and crisp instead of tinting blue.",
       "Cliffs are clean, sheer walls on every map, down into water too.",
       "Cliffs drop straight from the ground above them, with new mossy sandstone, root bank and stone walls.",
-      "Painted ground fades softly into its neighbours over a few metres instead of stopping at the cell edge."
+      "Painted ground fades softly into its neighbours over a few metres instead of stopping at the cell edge.",
+      "Water shows its depth: cliffs fade down into it, it reflects the sky and the walls above it, and it moves in calm, gentle waves."
     ],
     "fixed": [
       "Changing a map's weather or time of day in the editor no longer resets its atmosphere.",
