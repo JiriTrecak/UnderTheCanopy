@@ -372,6 +372,66 @@
     },
     {
       "id": "rock.37",
+      "asset": "scenery.charred-mass-knob",
+      "x": 219.5,
+      "z": 59.5,
+      "elevation": 12.0,
+      "heightMode": "absolute",
+      "yaw": 0.3491,
+      "scale": 1.6
+    },
+    {
+      "id": "rock.38",
+      "asset": "scenery.charred-mass-dome-b",
+      "x": 211.0,
+      "z": 60.1,
+      "elevation": 10.0,
+      "heightMode": "absolute",
+      "yaw": 0.5236,
+      "scale": 1.0
+    },
+    {
+      "id": "rock.39",
+      "asset": "scenery.charred-mass-dome-c",
+      "x": 203.7,
+      "z": 64.4,
+      "elevation": 10.0,
+      "heightMode": "absolute",
+      "yaw": 1.2217,
+      "scale": 1.1
+    },
+    {
+      "id": "rock.40",
+      "asset": "scenery.charred-mass-dome-d",
+      "x": 198.8,
+      "z": 69.9,
+      "elevation": 10.0,
+      "heightMode": "absolute",
+      "yaw": 0.1745,
+      "scale": 1.1
+    },
+    {
+      "id": "rock.41",
+      "asset": "scenery.charred-mass-dome-c",
+      "x": 195.6,
+      "z": 76.6,
+      "elevation": 9.5,
+      "heightMode": "absolute",
+      "yaw": 0.8727,
+      "scale": 1.0
+    },
+    {
+      "id": "rock.42",
+      "asset": "scenery.charred-mass-dome-b",
+      "x": 194.6,
+      "z": 81.9,
+      "elevation": 8.5,
+      "heightMode": "absolute",
+      "yaw": 1.3963,
+      "scale": 0.9
+    },
+    {
+      "id": "rock.43",
       "asset": "scenery.charred-slab-b",
       "x": 57.84,
       "z": 161.84,
@@ -383,7 +443,7 @@
       "roll": 0.005
     },
     {
-      "id": "rock.38",
+      "id": "rock.44",
       "asset": "scenery.charred-slab-e",
       "x": 60.11,
       "z": 155.56,
@@ -393,7 +453,7 @@
       "scale": 1.18
     },
     {
-      "id": "rock.39",
+      "id": "rock.45",
       "asset": "scenery.charred-slab-c",
       "x": 56.31,
       "z": 151.94,
@@ -403,7 +463,7 @@
       "scale": 0.97
     },
     {
-      "id": "rock.40",
+      "id": "rock.46",
       "asset": "scenery.charred-slab-a",
       "x": 54.07,
       "z": 160.71,
@@ -415,7 +475,7 @@
       "roll": -0.007
     },
     {
-      "id": "rock.41",
+      "id": "rock.47",
       "asset": "scenery.charred-slab-a",
       "x": 53.17,
       "z": 156.05,
@@ -427,7 +487,7 @@
       "roll": -0.003
     },
     {
-      "id": "rock.42",
+      "id": "rock.48",
       "asset": "scenery.charred-slab-c",
       "x": 52.69,
       "z": 153.46,
@@ -437,7 +497,7 @@
       "scale": 1.59
     },
     {
-      "id": "rock.43",
+      "id": "rock.49",
       "asset": "scenery.charred-slab-c",
       "x": 54.92,
       "z": 152.06,
@@ -447,7 +507,7 @@
       "scale": 1.2
     },
     {
-      "id": "rock.44",
+      "id": "rock.50",
       "asset": "scenery.charred-slab-b",
       "x": 50.2,
       "z": 161.72,
@@ -459,7 +519,7 @@
       "roll": 0.009
     },
     {
-      "id": "rock.45",
+      "id": "rock.51",
       "asset": "scenery.charred-slab-d",
       "x": 47.16,
       "z": 154.82,
@@ -469,7 +529,7 @@
       "scale": 1.16
     },
     {
-      "id": "rock.46",
+      "id": "rock.52",
       "asset": "scenery.charred-slab-e",
       "x": 50.86,
       "z": 153.77,
@@ -479,7 +539,7 @@
       "scale": 0.87
     },
     {
-      "id": "rock.47",
+      "id": "rock.53",
       "asset": "scenery.charred-slab-a",
       "x": 49.17,
       "z": 161.33,
@@ -491,7 +551,7 @@
       "roll": 0.021
     },
     {
-      "id": "rock.48",
+      "id": "rock.54",
       "asset": "scenery.charred-slab-a",
       "x": 50.08,
       "z": 156.57,
@@ -503,7 +563,7 @@
       "roll": 0.003
     },
     {
-      "id": "rock.49",
+      "id": "rock.55",
       "asset": "scenery.charred-slab-d",
       "x": 54.2,
       "z": 153.68,
@@ -513,7 +573,7 @@
       "scale": 1.29
     },
     {
-      "id": "rock.50",
+      "id": "rock.56",
       "asset": "scenery.charred-slab-e",
       "x": 54.96,
       "z": 151.58,
@@ -523,7 +583,7 @@
       "scale": 0.83
     },
     {
-      "id": "rock.51",
+      "id": "rock.57",
       "asset": "scenery.charred-slab-b",
       "x": 48.53,
       "z": 161.22,
@@ -535,7 +595,7 @@
       "roll": -0.009
     },
     {
-      "id": "rock.52",
+      "id": "rock.58",
       "asset": "scenery.charred-slab-b",
       "x": 51.01,
       "z": 159.15,
@@ -547,7 +607,7 @@
       "roll": -0.026
     },
     {
-      "id": "rock.53",
+      "id": "rock.59",
       "asset": "scenery.charred-slab-c",
       "x": 53.23,
       "z": 155.64,
@@ -557,7 +617,7 @@
       "scale": 0.86
     },
     {
-      "id": "rock.54",
+      "id": "rock.60",
       "asset": "scenery.charred-slab-e",
       "x": 53.51,
       "z": 157.72,
@@ -567,7 +627,7 @@
       "scale": 1.21
     },
     {
-      "id": "rock.55",
+      "id": "rock.61",
       "asset": "scenery.charred-slab-b",
       "x": 45.75,
       "z": 158.63,
@@ -579,7 +639,7 @@
       "roll": 0.002
     },
     {
-      "id": "rock.56",
+      "id": "rock.62",
       "asset": "scenery.charred-slab-d",
       "x": 50.23,
       "z": 154.3,
@@ -589,7 +649,7 @@
       "scale": 1.48
     },
     {
-      "id": "rock.57",
+      "id": "rock.63",
       "asset": "scenery.charred-slab-e",
       "x": 53.65,
       "z": 151.76,
@@ -599,7 +659,7 @@
       "scale": 0.87
     },
     {
-      "id": "rock.58",
+      "id": "rock.64",
       "asset": "scenery.charred-slab-a",
       "x": 43.07,
       "z": 155.56,
@@ -611,7 +671,7 @@
       "roll": 0.018
     },
     {
-      "id": "rock.59",
+      "id": "rock.65",
       "asset": "scenery.charred-slab-a",
       "x": 45.55,
       "z": 151.78,
@@ -623,7 +683,7 @@
       "roll": -0.029
     },
     {
-      "id": "rock.60",
+      "id": "rock.66",
       "asset": "scenery.charred-slab-e",
       "x": 50.37,
       "z": 147.68,
@@ -633,7 +693,7 @@
       "scale": 1.51
     },
     {
-      "id": "rock.61",
+      "id": "rock.67",
       "asset": "scenery.charred-slab-e",
       "x": 48.03,
       "z": 147.54,
@@ -643,7 +703,7 @@
       "scale": 0.9
     },
     {
-      "id": "rock.62",
+      "id": "rock.68",
       "asset": "scenery.charred-slab-b",
       "x": 41.76,
       "z": 155.44,
@@ -655,7 +715,7 @@
       "roll": -0.005
     },
     {
-      "id": "rock.63",
+      "id": "rock.69",
       "asset": "scenery.charred-slab-a",
       "x": 45.52,
       "z": 153.57,
@@ -667,7 +727,7 @@
       "roll": -0.005
     },
     {
-      "id": "rock.64",
+      "id": "rock.70",
       "asset": "scenery.charred-slab-e",
       "x": 48.68,
       "z": 151.85,
@@ -677,7 +737,7 @@
       "scale": 1.54
     },
     {
-      "id": "rock.65",
+      "id": "rock.71",
       "asset": "scenery.charred-slab-e",
       "x": 48.77,
       "z": 154.06,
@@ -687,7 +747,7 @@
       "scale": 0.81
     },
     {
-      "id": "rock.66",
+      "id": "rock.72",
       "asset": "scenery.charred-slab-b",
       "x": 42.06,
       "z": 153.73,
@@ -699,7 +759,7 @@
       "roll": 0.015
     },
     {
-      "id": "rock.67",
+      "id": "rock.73",
       "asset": "scenery.charred-slab-a",
       "x": 46.25,
       "z": 153.1,
@@ -711,7 +771,7 @@
       "roll": -0.01
     },
     {
-      "id": "rock.68",
+      "id": "rock.74",
       "asset": "scenery.charred-slab-c",
       "x": 49.79,
       "z": 152.68,
@@ -721,7 +781,7 @@
       "scale": 1.59
     },
     {
-      "id": "rock.69",
+      "id": "rock.75",
       "asset": "scenery.charred-slab-e",
       "x": 49.09,
       "z": 154.92,
@@ -731,7 +791,7 @@
       "scale": 1.51
     },
     {
-      "id": "rock.70",
+      "id": "rock.76",
       "asset": "scenery.charred-slab-a",
       "x": 40.14,
       "z": 147.91,
@@ -743,7 +803,7 @@
       "roll": 0.028
     },
     {
-      "id": "rock.71",
+      "id": "rock.77",
       "asset": "scenery.charred-slab-b",
       "x": 43.46,
       "z": 144.85,
@@ -755,7 +815,7 @@
       "roll": 0.028
     },
     {
-      "id": "rock.72",
+      "id": "rock.78",
       "asset": "scenery.charred-slab-e",
       "x": 45.63,
       "z": 138.84,
@@ -765,7 +825,7 @@
       "scale": 0.82
     },
     {
-      "id": "rock.73",
+      "id": "rock.79",
       "asset": "scenery.charred-slab-c",
       "x": 44.77,
       "z": 141.05,
@@ -775,7 +835,7 @@
       "scale": 1.32
     },
     {
-      "id": "rock.74",
+      "id": "rock.80",
       "asset": "scenery.charred-slab-b",
       "x": 34.0,
       "z": 146.02,
@@ -787,7 +847,7 @@
       "roll": 0.021
     },
     {
-      "id": "rock.75",
+      "id": "rock.81",
       "asset": "scenery.charred-slab-b",
       "x": 33.46,
       "z": 142.67,
@@ -799,7 +859,7 @@
       "roll": -0.003
     },
     {
-      "id": "rock.76",
+      "id": "rock.82",
       "asset": "scenery.charred-slab-d",
       "x": 36.39,
       "z": 139.23,
@@ -809,7 +869,7 @@
       "scale": 0.98
     },
     {
-      "id": "rock.77",
+      "id": "rock.83",
       "asset": "scenery.charred-slab-e",
       "x": 35.0,
       "z": 139.19,
@@ -819,7 +879,7 @@
       "scale": 1.28
     },
     {
-      "id": "rock.78",
+      "id": "rock.84",
       "asset": "scenery.charred-slab-b",
       "x": 29.8,
       "z": 146.04,
@@ -831,7 +891,7 @@
       "roll": 0.019
     },
     {
-      "id": "rock.79",
+      "id": "rock.85",
       "asset": "scenery.charred-slab-a",
       "x": 29.24,
       "z": 141.65,
@@ -843,7 +903,7 @@
       "roll": 0.004
     },
     {
-      "id": "rock.80",
+      "id": "rock.86",
       "asset": "scenery.charred-slab-e",
       "x": 31.44,
       "z": 139.63,
@@ -853,7 +913,7 @@
       "scale": 1.04
     },
     {
-      "id": "rock.81",
+      "id": "rock.87",
       "asset": "scenery.charred-slab-d",
       "x": 29.77,
       "z": 138.15,
@@ -863,7 +923,7 @@
       "scale": 0.81
     },
     {
-      "id": "rock.82",
+      "id": "rock.88",
       "asset": "scenery.charred-slab-b",
       "x": 25.89,
       "z": 150.15,
@@ -875,7 +935,7 @@
       "roll": -0.004
     },
     {
-      "id": "rock.83",
+      "id": "rock.89",
       "asset": "scenery.charred-slab-a",
       "x": 21.46,
       "z": 150.99,
@@ -887,7 +947,7 @@
       "roll": -0.03
     },
     {
-      "id": "rock.84",
+      "id": "rock.90",
       "asset": "scenery.charred-slab-e",
       "x": 16.81,
       "z": 148.91,
@@ -897,7 +957,7 @@
       "scale": 1.06
     },
     {
-      "id": "rock.85",
+      "id": "rock.91",
       "asset": "scenery.charred-slab-e",
       "x": 16.28,
       "z": 151.38,
@@ -907,7 +967,7 @@
       "scale": 1.37
     },
     {
-      "id": "rock.86",
+      "id": "rock.92",
       "asset": "scenery.charred-slab-b",
       "x": 26.19,
       "z": 153.86,
@@ -919,7 +979,7 @@
       "roll": -0.026
     },
     {
-      "id": "rock.87",
+      "id": "rock.93",
       "asset": "scenery.charred-slab-d",
       "x": 19.96,
       "z": 155.91,
@@ -929,7 +989,7 @@
       "scale": 0.91
     },
     {
-      "id": "rock.88",
+      "id": "rock.94",
       "asset": "scenery.charred-slab-c",
       "x": 16.17,
       "z": 156.1,
@@ -939,7 +999,7 @@
       "scale": 0.85
     },
     {
-      "id": "rock.89",
+      "id": "rock.95",
       "asset": "scenery.charred-slab-a",
       "x": 24.89,
       "z": 158.22,
@@ -951,7 +1011,7 @@
       "roll": 0.01
     },
     {
-      "id": "rock.90",
+      "id": "rock.96",
       "asset": "scenery.charred-slab-c",
       "x": 15.66,
       "z": 158.29,
@@ -961,7 +1021,7 @@
       "scale": 1.3
     },
     {
-      "id": "rock.91",
+      "id": "rock.97",
       "asset": "scenery.charred-slab-d",
       "x": 17.05,
       "z": 159.6,
@@ -971,7 +1031,7 @@
       "scale": 1.16
     },
     {
-      "id": "rock.92",
+      "id": "rock.98",
       "asset": "scenery.charred-slab-b",
       "x": 25.88,
       "z": 159.37,
@@ -982,7 +1042,7 @@
       "roll": -0.012
     },
     {
-      "id": "rock.93",
+      "id": "rock.99",
       "asset": "scenery.charred-slab-a",
       "x": 21.83,
       "z": 157.37,
@@ -994,7 +1054,7 @@
       "roll": 0.003
     },
     {
-      "id": "rock.94",
+      "id": "rock.100",
       "asset": "scenery.charred-slab-d",
       "x": 17.86,
       "z": 158.5,
@@ -1004,7 +1064,7 @@
       "scale": 1.22
     },
     {
-      "id": "rock.95",
+      "id": "rock.101",
       "asset": "scenery.charred-slab-e",
       "x": 17.08,
       "z": 155.63,
@@ -1014,7 +1074,7 @@
       "scale": 1.47
     },
     {
-      "id": "rock.96",
+      "id": "rock.102",
       "asset": "scenery.charred-slab-b",
       "x": 24.13,
       "z": 160.2,
@@ -1026,7 +1086,7 @@
       "roll": 0.008
     },
     {
-      "id": "rock.97",
+      "id": "rock.103",
       "asset": "scenery.charred-slab-d",
       "x": 15.78,
       "z": 153.88,
@@ -1036,7 +1096,7 @@
       "scale": 0.95
     },
     {
-      "id": "rock.98",
+      "id": "rock.104",
       "asset": "scenery.charred-slab-e",
       "x": 15.95,
       "z": 155.59,
@@ -1046,7 +1106,7 @@
       "scale": 1.52
     },
     {
-      "id": "rock.99",
+      "id": "rock.105",
       "asset": "scenery.charred-slab-a",
       "x": 22.75,
       "z": 161.19,
@@ -1058,7 +1118,7 @@
       "roll": 0.021
     },
     {
-      "id": "rock.100",
+      "id": "rock.106",
       "asset": "scenery.charred-slab-e",
       "x": 17.1,
       "z": 154.81,
@@ -1068,7 +1128,7 @@
       "scale": 1.23
     },
     {
-      "id": "rock.101",
+      "id": "rock.107",
       "asset": "scenery.charred-slab-c",
       "x": 20.33,
       "z": 152.37,
@@ -1078,7 +1138,7 @@
       "scale": 1.14
     },
     {
-      "id": "rock.102",
+      "id": "rock.108",
       "asset": "scenery.charred-slab-a",
       "x": 22.17,
       "z": 161.56,
@@ -1090,7 +1150,7 @@
       "roll": -0.012
     },
     {
-      "id": "rock.103",
+      "id": "rock.109",
       "asset": "scenery.charred-slab-b",
       "x": 22.99,
       "z": 157.77,
@@ -1102,7 +1162,7 @@
       "roll": -0.008
     },
     {
-      "id": "rock.104",
+      "id": "rock.110",
       "asset": "scenery.charred-slab-d",
       "x": 24.15,
       "z": 154.99,
@@ -1112,7 +1172,7 @@
       "scale": 1.23
     },
     {
-      "id": "rock.105",
+      "id": "rock.111",
       "asset": "scenery.charred-slab-e",
       "x": 20.45,
       "z": 152.33,
@@ -1122,7 +1182,7 @@
       "scale": 1.12
     },
     {
-      "id": "rock.106",
+      "id": "rock.112",
       "asset": "scenery.charred-slab-b",
       "x": 17.93,
       "z": 162.0,
@@ -1134,7 +1194,7 @@
       "roll": -0.014
     },
     {
-      "id": "rock.107",
+      "id": "rock.113",
       "asset": "scenery.charred-slab-a",
       "x": 18.68,
       "z": 157.16,
@@ -1146,7 +1206,7 @@
       "roll": -0.016
     },
     {
-      "id": "rock.108",
+      "id": "rock.114",
       "asset": "scenery.charred-slab-c",
       "x": 17.25,
       "z": 154.6,
@@ -1156,7 +1216,7 @@
       "scale": 0.93
     },
     {
-      "id": "rock.109",
+      "id": "rock.115",
       "asset": "scenery.charred-slab-c",
       "x": 20.1,
       "z": 151.34,
@@ -1166,7 +1226,7 @@
       "scale": 1.23
     },
     {
-      "id": "rock.110",
+      "id": "rock.116",
       "asset": "scenery.charred-slab-b",
       "x": 14.08,
       "z": 161.77,
@@ -1178,7 +1238,7 @@
       "roll": -0.024
     },
     {
-      "id": "rock.111",
+      "id": "rock.117",
       "asset": "scenery.charred-slab-a",
       "x": 13.28,
       "z": 157.41,
@@ -1190,7 +1250,7 @@
       "roll": -0.016
     },
     {
-      "id": "rock.112",
+      "id": "rock.118",
       "asset": "scenery.charred-slab-e",
       "x": 15.58,
       "z": 152.3,
@@ -1200,7 +1260,7 @@
       "scale": 1.01
     },
     {
-      "id": "rock.113",
+      "id": "rock.119",
       "asset": "scenery.charred-slab-d",
       "x": 14.22,
       "z": 153.94,
@@ -1210,7 +1270,7 @@
       "scale": 1.07
     },
     {
-      "id": "rock.114",
+      "id": "rock.120",
       "asset": "scenery.charred-slab-b",
       "x": 9.91,
       "z": 161.89,
@@ -1222,7 +1282,7 @@
       "roll": 0.019
     },
     {
-      "id": "rock.115",
+      "id": "rock.121",
       "asset": "scenery.charred-slab-b",
       "x": 10.21,
       "z": 157.64,
@@ -1234,7 +1294,7 @@
       "roll": 0.005
     },
     {
-      "id": "rock.116",
+      "id": "rock.122",
       "asset": "scenery.charred-slab-e",
       "x": 9.48,
       "z": 154.17,
@@ -1244,7 +1304,7 @@
       "scale": 1.49
     },
     {
-      "id": "rock.117",
+      "id": "rock.123",
       "asset": "scenery.charred-slab-d",
       "x": 8.85,
       "z": 153.71,
@@ -1254,7 +1314,7 @@
       "scale": 0.8
     },
     {
-      "id": "rock.118",
+      "id": "rock.124",
       "asset": "scenery.charred-slab-b",
       "x": 105.48,
       "z": 189.85,
@@ -1266,7 +1326,7 @@
       "roll": 0.027
     },
     {
-      "id": "rock.119",
+      "id": "rock.125",
       "asset": "scenery.charred-slab-a",
       "x": 100.2,
       "z": 190.89,
@@ -1278,7 +1338,7 @@
       "roll": 0.024
     },
     {
-      "id": "rock.120",
+      "id": "rock.126",
       "asset": "scenery.charred-slab-d",
       "x": 90.09,
       "z": 188.2,
@@ -1288,7 +1348,7 @@
       "scale": 1.09
     },
     {
-      "id": "rock.121",
+      "id": "rock.127",
       "asset": "scenery.charred-slab-c",
       "x": 92.65,
       "z": 188.95,
@@ -1298,7 +1358,7 @@
       "scale": 1.16
     },
     {
-      "id": "rock.122",
+      "id": "rock.128",
       "asset": "scenery.charred-slab-a",
       "x": 104.38,
       "z": 194.22,
@@ -1310,7 +1370,7 @@
       "roll": -0.017
     },
     {
-      "id": "rock.123",
+      "id": "rock.129",
       "asset": "scenery.charred-slab-a",
       "x": 98.05,
       "z": 194.14,
@@ -1322,7 +1382,7 @@
       "roll": 0.008
     },
     {
-      "id": "rock.124",
+      "id": "rock.130",
       "asset": "scenery.charred-slab-a",
       "x": 93.1,
       "z": 193.43,
@@ -1334,7 +1394,7 @@
       "roll": -0.028
     },
     {
-      "id": "rock.125",
+      "id": "rock.131",
       "asset": "scenery.charred-slab-e",
       "x": 89.73,
       "z": 196.93,
@@ -1344,7 +1404,7 @@
       "scale": 1.43
     },
     {
-      "id": "rock.126",
+      "id": "rock.132",
       "asset": "scenery.charred-slab-e",
       "x": 88.14,
       "z": 192.51,
@@ -1354,7 +1414,7 @@
       "scale": 1.15
     },
     {
-      "id": "rock.127",
+      "id": "rock.133",
       "asset": "scenery.charred-slab-a",
       "x": 104.78,
       "z": 194.38,
@@ -1366,7 +1426,7 @@
       "roll": -0.018
     },
     {
-      "id": "rock.128",
+      "id": "rock.134",
       "asset": "scenery.charred-slab-a",
       "x": 99.23,
       "z": 191.46,
@@ -1378,7 +1438,7 @@
       "roll": 0.001
     },
     {
-      "id": "rock.129",
+      "id": "rock.135",
       "asset": "scenery.charred-slab-b",
       "x": 95.52,
       "z": 190.0,
@@ -1390,7 +1450,7 @@
       "roll": -0.027
     },
     {
-      "id": "rock.130",
+      "id": "rock.136",
       "asset": "scenery.charred-slab-d",
       "x": 93.27,
       "z": 189.28,
@@ -1400,7 +1460,7 @@
       "scale": 1.27
     },
     {
-      "id": "rock.131",
+      "id": "rock.137",
       "asset": "scenery.charred-slab-d",
       "x": 89.81,
       "z": 188.16,
@@ -1410,7 +1470,7 @@
       "scale": 1.37
     },
     {
-      "id": "rock.132",
+      "id": "rock.138",
       "asset": "scenery.charred-slab-a",
       "x": 103.12,
       "z": 195.17,
@@ -1422,7 +1482,7 @@
       "roll": 0.025
     },
     {
-      "id": "rock.133",
+      "id": "rock.139",
       "asset": "scenery.charred-slab-a",
       "x": 99.25,
       "z": 191.12,
@@ -1434,7 +1494,7 @@
       "roll": 0.018
     },
     {
-      "id": "rock.134",
+      "id": "rock.140",
       "asset": "scenery.charred-slab-b",
       "x": 96.29,
       "z": 187.68,
@@ -1446,7 +1506,7 @@
       "roll": 0.019
     },
     {
-      "id": "rock.135",
+      "id": "rock.141",
       "asset": "scenery.charred-slab-e",
       "x": 90.48,
       "z": 188.15,
@@ -1456,7 +1516,7 @@
       "scale": 1.13
     },
     {
-      "id": "rock.136",
+      "id": "rock.142",
       "asset": "scenery.charred-slab-e",
       "x": 93.7,
       "z": 185.3,
@@ -1466,7 +1526,7 @@
       "scale": 1.51
     },
     {
-      "id": "rock.137",
+      "id": "rock.143",
       "asset": "scenery.charred-slab-b",
       "x": 101.04,
       "z": 202.29,
@@ -1478,7 +1538,7 @@
       "roll": -0.006
     },
     {
-      "id": "rock.138",
+      "id": "rock.144",
       "asset": "scenery.charred-slab-a",
       "x": 95.55,
       "z": 201.67,
@@ -1490,7 +1550,7 @@
       "roll": -0.007
     },
     {
-      "id": "rock.139",
+      "id": "rock.145",
       "asset": "scenery.charred-slab-b",
       "x": 90.64,
       "z": 202.07,
@@ -1502,7 +1562,7 @@
       "roll": 0.011
     },
     {
-      "id": "rock.140",
+      "id": "rock.146",
       "asset": "scenery.charred-slab-d",
       "x": 86.65,
       "z": 201.95,
@@ -1512,7 +1572,7 @@
       "scale": 1.55
     },
     {
-      "id": "rock.141",
+      "id": "rock.147",
       "asset": "scenery.charred-slab-e",
       "x": 84.85,
       "z": 202.46,
@@ -1522,7 +1582,7 @@
       "scale": 1.32
     },
     {
-      "id": "rock.142",
+      "id": "rock.148",
       "asset": "scenery.charred-slab-a",
       "x": 101.82,
       "z": 202.08,
@@ -1534,7 +1594,7 @@
       "roll": 0.001
     },
     {
-      "id": "rock.143",
+      "id": "rock.149",
       "asset": "scenery.charred-slab-b",
       "x": 98.31,
       "z": 199.31,
@@ -1546,7 +1606,7 @@
       "roll": 0.03
     },
     {
-      "id": "rock.144",
+      "id": "rock.150",
       "asset": "scenery.charred-slab-c",
       "x": 91.78,
       "z": 191.89,
@@ -1556,7 +1616,7 @@
       "scale": 1.01
     },
     {
-      "id": "rock.145",
+      "id": "rock.151",
       "asset": "scenery.charred-slab-d",
       "x": 92.71,
       "z": 191.26,
@@ -1566,7 +1626,7 @@
       "scale": 1.56
     },
     {
-      "id": "rock.146",
+      "id": "rock.152",
       "asset": "scenery.charred-slab-a",
       "x": 100.72,
       "z": 200.06,
@@ -1578,7 +1638,7 @@
       "roll": 0.027
     },
     {
-      "id": "rock.147",
+      "id": "rock.153",
       "asset": "scenery.charred-slab-b",
       "x": 101.09,
       "z": 195.16,
@@ -1590,7 +1650,7 @@
       "roll": -0.025
     },
     {
-      "id": "rock.148",
+      "id": "rock.154",
       "asset": "scenery.charred-slab-b",
       "x": 101.06,
       "z": 190.96,
@@ -1602,7 +1662,7 @@
       "roll": -0.01
     },
     {
-      "id": "rock.149",
+      "id": "rock.155",
       "asset": "scenery.charred-slab-e",
       "x": 103.71,
       "z": 184.9,
@@ -1612,7 +1672,7 @@
       "scale": 1.41
     },
     {
-      "id": "rock.150",
+      "id": "rock.156",
       "asset": "scenery.charred-slab-c",
       "x": 99.76,
       "z": 187.04,
@@ -1622,7 +1682,7 @@
       "scale": 0.88
     },
     {
-      "id": "rock.151",
+      "id": "rock.157",
       "asset": "scenery.charred-slab-b",
       "x": 95.14,
       "z": 201.87,
@@ -1634,7 +1694,7 @@
       "roll": -0.009
     },
     {
-      "id": "rock.152",
+      "id": "rock.158",
       "asset": "scenery.charred-slab-a",
       "x": 94.4,
       "z": 196.76,
@@ -1646,7 +1706,7 @@
       "roll": -0.011
     },
     {
-      "id": "rock.153",
+      "id": "rock.159",
       "asset": "scenery.charred-slab-b",
       "x": 94.97,
       "z": 192.26,
@@ -1658,7 +1718,7 @@
       "roll": 0.015
     },
     {
-      "id": "rock.154",
+      "id": "rock.160",
       "asset": "scenery.charred-slab-c",
       "x": 91.43,
       "z": 188.89,
@@ -1668,7 +1728,7 @@
       "scale": 1.28
     },
     {
-      "id": "rock.155",
+      "id": "rock.161",
       "asset": "scenery.charred-slab-c",
       "x": 92.5,
       "z": 186.5,
@@ -1678,7 +1738,7 @@
       "scale": 0.84
     },
     {
-      "id": "rock.156",
+      "id": "rock.162",
       "asset": "scenery.charred-slab-b",
       "x": 89.34,
       "z": 206.37,
@@ -1690,7 +1750,7 @@
       "roll": 0.025
     },
     {
-      "id": "rock.157",
+      "id": "rock.163",
       "asset": "scenery.charred-slab-b",
       "x": 84.67,
       "z": 205.68,
@@ -1702,7 +1762,7 @@
       "roll": 0.018
     },
     {
-      "id": "rock.158",
+      "id": "rock.164",
       "asset": "scenery.charred-slab-c",
       "x": 76.39,
       "z": 203.38,
@@ -1712,7 +1772,7 @@
       "scale": 1.18
     },
     {
-      "id": "rock.159",
+      "id": "rock.165",
       "asset": "scenery.charred-slab-c",
       "x": 75.13,
       "z": 203.81,
@@ -1722,7 +1782,7 @@
       "scale": 1.15
     },
     {
-      "id": "rock.160",
+      "id": "rock.166",
       "asset": "scenery.charred-slab-a",
       "x": 88.08,
       "z": 212.25,
@@ -1734,7 +1794,7 @@
       "roll": -0.017
     },
     {
-      "id": "rock.161",
+      "id": "rock.167",
       "asset": "scenery.charred-slab-b",
       "x": 83.02,
       "z": 211.3,
@@ -1746,7 +1806,7 @@
       "roll": 0.02
     },
     {
-      "id": "rock.162",
+      "id": "rock.168",
       "asset": "scenery.charred-slab-e",
       "x": 73.7,
       "z": 210.2,
@@ -1756,7 +1816,7 @@
       "scale": 1.38
     },
     {
-      "id": "rock.163",
+      "id": "rock.169",
       "asset": "scenery.charred-slab-c",
       "x": 75.66,
       "z": 215.92,
@@ -1766,7 +1826,7 @@
       "scale": 1.34
     },
     {
-      "id": "rock.164",
+      "id": "rock.170",
       "asset": "scenery.charred-slab-a",
       "x": 88.59,
       "z": 217.16,
@@ -1777,7 +1837,7 @@
       "pitch": -0.011
     },
     {
-      "id": "rock.165",
+      "id": "rock.171",
       "asset": "scenery.charred-slab-a",
       "x": 82.95,
       "z": 217.22,
@@ -1788,7 +1848,7 @@
       "roll": 0.014
     },
     {
-      "id": "rock.166",
+      "id": "rock.172",
       "asset": "scenery.charred-slab-d",
       "x": 71.91,
       "z": 213.89,
@@ -1798,7 +1858,7 @@
       "scale": 1.59
     },
     {
-      "id": "rock.167",
+      "id": "rock.173",
       "asset": "scenery.charred-slab-d",
       "x": 74.3,
       "z": 219.18,
@@ -1808,7 +1868,7 @@
       "scale": 1.36
     },
     {
-      "id": "rock.168",
+      "id": "rock.174",
       "asset": "scenery.charred-slab-b",
       "x": 137.13,
       "z": 205.68,
@@ -1820,7 +1880,7 @@
       "roll": 0.018
     },
     {
-      "id": "rock.169",
+      "id": "rock.175",
       "asset": "scenery.charred-slab-b",
       "x": 136.65,
       "z": 200.88,
@@ -1832,7 +1892,7 @@
       "roll": 0.007
     },
     {
-      "id": "rock.170",
+      "id": "rock.176",
       "asset": "scenery.charred-slab-e",
       "x": 134.08,
       "z": 195.12,
@@ -1842,7 +1902,7 @@
       "scale": 1.11
     },
     {
-      "id": "rock.171",
+      "id": "rock.177",
       "asset": "scenery.charred-slab-e",
       "x": 133.86,
       "z": 195.88,
@@ -1852,7 +1912,7 @@
       "scale": 0.94
     },
     {
-      "id": "rock.172",
+      "id": "rock.178",
       "asset": "scenery.charred-slab-a",
       "x": 132.17,
       "z": 204.45,
@@ -1864,7 +1924,7 @@
       "roll": -0.029
     },
     {
-      "id": "rock.173",
+      "id": "rock.179",
       "asset": "scenery.charred-slab-d",
       "x": 129.44,
       "z": 193.74,
@@ -1874,7 +1934,7 @@
       "scale": 1.01
     },
     {
-      "id": "rock.174",
+      "id": "rock.180",
       "asset": "scenery.charred-slab-c",
       "x": 131.19,
       "z": 193.72,
@@ -1884,7 +1944,7 @@
       "scale": 1.54
     },
     {
-      "id": "rock.175",
+      "id": "rock.181",
       "asset": "scenery.charred-slab-b",
       "x": 126.72,
       "z": 205.42,
@@ -1896,7 +1956,7 @@
       "roll": -0.008
     },
     {
-      "id": "rock.176",
+      "id": "rock.182",
       "asset": "scenery.charred-slab-e",
       "x": 127.87,
       "z": 194.11,
@@ -1906,7 +1966,7 @@
       "scale": 1.31
     },
     {
-      "id": "rock.177",
+      "id": "rock.183",
       "asset": "scenery.charred-slab-a",
       "x": 125.4,
       "z": 205.03,
@@ -1918,7 +1978,7 @@
       "roll": 0.012
     },
     {
-      "id": "rock.178",
+      "id": "rock.184",
       "asset": "scenery.charred-slab-b",
       "x": 127.36,
       "z": 200.58,
@@ -1930,7 +1990,7 @@
       "roll": 0.028
     },
     {
-      "id": "rock.179",
+      "id": "rock.185",
       "asset": "scenery.charred-slab-e",
       "x": 128.7,
       "z": 197.5,
@@ -1940,7 +2000,7 @@
       "scale": 1.0
     },
     {
-      "id": "rock.180",
+      "id": "rock.186",
       "asset": "scenery.charred-slab-b",
       "x": 123.89,
       "z": 204.1,
@@ -1952,7 +2012,7 @@
       "roll": -0.016
     },
     {
-      "id": "rock.181",
+      "id": "rock.187",
       "asset": "scenery.charred-slab-c",
       "x": 135.02,
       "z": 198.51,
@@ -1962,7 +2022,7 @@
       "scale": 1.46
     },
     {
-      "id": "rock.182",
+      "id": "rock.188",
       "asset": "scenery.charred-slab-c",
       "x": 130.74,
       "z": 193.8,
@@ -1972,7 +2032,7 @@
       "scale": 1.19
     },
     {
-      "id": "rock.183",
+      "id": "rock.189",
       "asset": "scenery.charred-slab-a",
       "x": 123.0,
       "z": 202.57,
@@ -1984,7 +2044,7 @@
       "roll": 0.006
     },
     {
-      "id": "rock.184",
+      "id": "rock.190",
       "asset": "scenery.charred-slab-e",
       "x": 134.62,
       "z": 200.71,
@@ -1994,7 +2054,7 @@
       "scale": 1.36
     },
     {
-      "id": "rock.185",
+      "id": "rock.191",
       "asset": "scenery.charred-slab-d",
       "x": 135.52,
       "z": 200.39,
@@ -2004,7 +2064,7 @@
       "scale": 1.53
     },
     {
-      "id": "rock.186",
+      "id": "rock.192",
       "asset": "scenery.charred-slab-a",
       "x": 123.45,
       "z": 201.26,
@@ -2016,7 +2076,7 @@
       "roll": -0.023
     },
     {
-      "id": "rock.187",
+      "id": "rock.193",
       "asset": "scenery.charred-slab-a",
       "x": 128.68,
       "z": 201.54,
@@ -2028,7 +2088,7 @@
       "roll": 0.022
     },
     {
-      "id": "rock.188",
+      "id": "rock.194",
       "asset": "scenery.charred-slab-e",
       "x": 134.32,
       "z": 203.69,
@@ -2038,7 +2098,7 @@
       "scale": 1.34
     },
     {
-      "id": "rock.189",
+      "id": "rock.195",
       "asset": "scenery.charred-slab-d",
       "x": 132.04,
       "z": 204.55,
@@ -2048,7 +2108,7 @@
       "scale": 1.36
     },
     {
-      "id": "rock.190",
+      "id": "rock.196",
       "asset": "scenery.charred-slab-a",
       "x": 123.12,
       "z": 196.19,
@@ -2060,7 +2120,7 @@
       "roll": -0.03
     },
     {
-      "id": "rock.191",
+      "id": "rock.197",
       "asset": "scenery.charred-slab-c",
       "x": 132.96,
       "z": 197.44,
@@ -2070,7 +2130,7 @@
       "scale": 1.41
     },
     {
-      "id": "rock.192",
+      "id": "rock.198",
       "asset": "scenery.charred-slab-e",
       "x": 134.13,
       "z": 199.29,
@@ -2080,7 +2140,7 @@
       "scale": 1.17
     },
     {
-      "id": "rock.193",
+      "id": "rock.199",
       "asset": "scenery.charred-slab-b",
       "x": 122.17,
       "z": 190.57,
@@ -2092,7 +2152,7 @@
       "roll": 0.011
     },
     {
-      "id": "rock.194",
+      "id": "rock.200",
       "asset": "scenery.charred-slab-a",
       "x": 127.4,
       "z": 189.83,
@@ -2104,7 +2164,7 @@
       "roll": 0.023
     },
     {
-      "id": "rock.195",
+      "id": "rock.201",
       "asset": "scenery.charred-slab-e",
       "x": 131.43,
       "z": 191.24,
@@ -2114,7 +2174,7 @@
       "scale": 1.42
     },
     {
-      "id": "rock.196",
+      "id": "rock.202",
       "asset": "scenery.charred-slab-d",
       "x": 132.92,
       "z": 193.95,
@@ -2124,7 +2184,7 @@
       "scale": 1.37
     },
     {
-      "id": "rock.197",
+      "id": "rock.203",
       "asset": "scenery.charred-slab-a",
       "x": 40.34,
       "z": 37.03,
@@ -2136,7 +2196,7 @@
       "roll": -0.001
     },
     {
-      "id": "rock.198",
+      "id": "rock.204",
       "asset": "scenery.charred-slab-c",
       "x": 38.53,
       "z": 39.82,
@@ -2146,7 +2206,7 @@
       "scale": 1.48
     },
     {
-      "id": "rock.199",
+      "id": "rock.205",
       "asset": "scenery.charred-slab-b",
       "x": 44.95,
       "z": 37.47,
@@ -2158,7 +2218,7 @@
       "roll": 0.007
     },
     {
-      "id": "rock.200",
+      "id": "rock.206",
       "asset": "scenery.charred-slab-a",
       "x": 45.6,
       "z": 37.5,
@@ -2170,7 +2230,7 @@
       "roll": -0.022
     },
     {
-      "id": "rock.201",
+      "id": "rock.207",
       "asset": "scenery.charred-slab-d",
       "x": 42.25,
       "z": 41.27,
@@ -2180,7 +2240,7 @@
       "scale": 1.48
     },
     {
-      "id": "rock.202",
+      "id": "rock.208",
       "asset": "scenery.charred-slab-a",
       "x": 45.6,
       "z": 38.49,
@@ -2192,7 +2252,7 @@
       "roll": -0.023
     },
     {
-      "id": "rock.203",
+      "id": "rock.209",
       "asset": "scenery.charred-slab-c",
       "x": 42.36,
       "z": 39.04,
@@ -2202,7 +2262,7 @@
       "scale": 1.12
     },
     {
-      "id": "rock.204",
+      "id": "rock.210",
       "asset": "scenery.charred-slab-a",
       "x": 48.09,
       "z": 43.61,
@@ -2214,7 +2274,7 @@
       "roll": 0.005
     },
     {
-      "id": "rock.205",
+      "id": "rock.211",
       "asset": "scenery.charred-slab-c",
       "x": 47.62,
       "z": 49.71,
@@ -2224,7 +2284,7 @@
       "scale": 0.99
     },
     {
-      "id": "rock.206",
+      "id": "rock.212",
       "asset": "scenery.charred-slab-b",
       "x": 52.46,
       "z": 47.47,
@@ -2236,7 +2296,7 @@
       "roll": -0.001
     },
     {
-      "id": "rock.207",
+      "id": "rock.213",
       "asset": "scenery.charred-slab-d",
       "x": 51.53,
       "z": 52.03,
@@ -2246,7 +2306,7 @@
       "scale": 0.88
     },
     {
-      "id": "rock.208",
+      "id": "rock.214",
       "asset": "scenery.charred-slab-a",
       "x": 53.69,
       "z": 48.69,
@@ -2258,7 +2318,7 @@
       "roll": 0.019
     },
     {
-      "id": "rock.209",
+      "id": "rock.215",
       "asset": "scenery.charred-slab-e",
       "x": 49.98,
       "z": 49.8,
@@ -2268,7 +2328,7 @@
       "scale": 1.16
     },
     {
-      "id": "rock.210",
+      "id": "rock.216",
       "asset": "scenery.charred-slab-a",
       "x": 53.53,
       "z": 50.45,
@@ -2280,7 +2340,7 @@
       "roll": -0.022
     },
     {
-      "id": "rock.211",
+      "id": "rock.217",
       "asset": "scenery.charred-slab-e",
       "x": 50.81,
       "z": 48.23,
@@ -2290,7 +2350,7 @@
       "scale": 0.93
     },
     {
-      "id": "rock.212",
+      "id": "rock.218",
       "asset": "scenery.charred-slab-a",
       "x": 53.24,
       "z": 55.23,
@@ -2302,7 +2362,7 @@
       "roll": -0.013
     },
     {
-      "id": "rock.213",
+      "id": "rock.219",
       "asset": "scenery.charred-slab-e",
       "x": 47.72,
       "z": 55.72,
@@ -2312,7 +2372,7 @@
       "scale": 0.89
     },
     {
-      "id": "rock.214",
+      "id": "rock.220",
       "asset": "scenery.charred-slab-c",
       "x": 44.67,
       "z": 148.73,
@@ -2322,7 +2382,7 @@
       "scale": 0.7
     },
     {
-      "id": "rock.215",
+      "id": "rock.221",
       "asset": "scenery.charred-slab-e",
       "x": 45.73,
       "z": 151.42,
@@ -2332,7 +2392,7 @@
       "scale": 0.87
     },
     {
-      "id": "rock.216",
+      "id": "rock.222",
       "asset": "scenery.charred-slab-c",
       "x": 42.69,
       "z": 148.92,
@@ -2342,7 +2402,7 @@
       "scale": 0.86
     },
     {
-      "id": "rock.217",
+      "id": "rock.223",
       "asset": "scenery.charred-slab-d",
       "x": 39.26,
       "z": 146.74,
@@ -2352,7 +2412,7 @@
       "scale": 0.95
     },
     {
-      "id": "rock.218",
+      "id": "rock.224",
       "asset": "scenery.charred-slab-e",
       "x": 44.21,
       "z": 147.23,
@@ -2362,7 +2422,7 @@
       "scale": 0.84
     },
     {
-      "id": "rock.219",
+      "id": "rock.225",
       "asset": "scenery.charred-slab-c",
       "x": 47.51,
       "z": 150.01,
@@ -2372,7 +2432,7 @@
       "scale": 0.96
     },
     {
-      "id": "rock.220",
+      "id": "rock.226",
       "asset": "scenery.charred-slab-c",
       "x": 43.57,
       "z": 147.34,
@@ -2382,7 +2442,7 @@
       "scale": 0.6
     },
     {
-      "id": "rock.221",
+      "id": "rock.227",
       "asset": "scenery.charred-slab-d",
       "x": 39.83,
       "z": 147.65,
@@ -2392,7 +2452,7 @@
       "scale": 0.59
     },
     {
-      "id": "rock.222",
+      "id": "rock.228",
       "asset": "scenery.charred-slab-e",
       "x": 45.16,
       "z": 149.54,
@@ -2402,7 +2462,7 @@
       "scale": 0.91
     },
     {
-      "id": "rock.223",
+      "id": "rock.229",
       "asset": "scenery.charred-slab-d",
       "x": 45.4,
       "z": 149.33,
@@ -2412,7 +2472,7 @@
       "scale": 0.76
     },
     {
-      "id": "rock.224",
+      "id": "rock.230",
       "asset": "scenery.charred-slab-d",
       "x": 42.15,
       "z": 146.83,
@@ -2422,7 +2482,7 @@
       "scale": 0.52
     },
     {
-      "id": "rock.225",
+      "id": "rock.231",
       "asset": "scenery.charred-slab-e",
       "x": 40.91,
       "z": 147.34,
@@ -2432,7 +2492,7 @@
       "scale": 0.51
     },
     {
-      "id": "rock.226",
+      "id": "rock.232",
       "asset": "scenery.charred-slab-d",
       "x": 44.26,
       "z": 148.07,
@@ -2442,7 +2502,7 @@
       "scale": 0.58
     },
     {
-      "id": "rock.227",
+      "id": "rock.233",
       "asset": "scenery.charred-slab-c",
       "x": 45.52,
       "z": 149.73,
@@ -2452,7 +2512,7 @@
       "scale": 0.59
     },
     {
-      "id": "rock.228",
+      "id": "rock.234",
       "asset": "scenery.charred-slab-d",
       "x": 41.16,
       "z": 148.24,
@@ -2462,7 +2522,7 @@
       "scale": 0.74
     },
     {
-      "id": "rock.229",
+      "id": "rock.235",
       "asset": "scenery.charred-slab-d",
       "x": 100.72,
       "z": 187.46,
@@ -2472,7 +2532,7 @@
       "scale": 0.73
     },
     {
-      "id": "rock.230",
+      "id": "rock.236",
       "asset": "scenery.charred-slab-c",
       "x": 105.02,
       "z": 188.1,
@@ -2482,7 +2542,7 @@
       "scale": 0.53
     },
     {
-      "id": "rock.231",
+      "id": "rock.237",
       "asset": "scenery.charred-slab-c",
       "x": 102.82,
       "z": 187.82,
@@ -2492,7 +2552,7 @@
       "scale": 0.92
     },
     {
-      "id": "rock.232",
+      "id": "rock.238",
       "asset": "scenery.charred-slab-e",
       "x": 108.52,
       "z": 187.79,
@@ -2502,7 +2562,7 @@
       "scale": 0.73
     },
     {
-      "id": "rock.233",
+      "id": "rock.239",
       "asset": "scenery.charred-slab-e",
       "x": 101.82,
       "z": 188.05,
@@ -2512,7 +2572,7 @@
       "scale": 0.82
     },
     {
-      "id": "rock.234",
+      "id": "rock.240",
       "asset": "scenery.charred-slab-e",
       "x": 104.92,
       "z": 186.9,
@@ -2522,7 +2582,7 @@
       "scale": 1.0
     },
     {
-      "id": "rock.235",
+      "id": "rock.241",
       "asset": "scenery.charred-slab-d",
       "x": 102.89,
       "z": 188.41,
@@ -2532,7 +2592,7 @@
       "scale": 0.64
     },
     {
-      "id": "rock.236",
+      "id": "rock.242",
       "asset": "scenery.charred-slab-c",
       "x": 108.83,
       "z": 188.88,
@@ -2542,7 +2602,7 @@
       "scale": 0.76
     },
     {
-      "id": "rock.237",
+      "id": "rock.243",
       "asset": "scenery.charred-slab-e",
       "x": 100.51,
       "z": 186.53,
@@ -2552,7 +2612,7 @@
       "scale": 0.92
     },
     {
-      "id": "rock.238",
+      "id": "rock.244",
       "asset": "scenery.charred-slab-c",
       "x": 106.25,
       "z": 188.17,
@@ -2562,7 +2622,7 @@
       "scale": 0.6
     },
     {
-      "id": "rock.239",
+      "id": "rock.245",
       "asset": "scenery.charred-slab-c",
       "x": 102.57,
       "z": 188.07,
@@ -2572,7 +2632,7 @@
       "scale": 0.93
     },
     {
-      "id": "rock.240",
+      "id": "rock.246",
       "asset": "scenery.charred-slab-d",
       "x": 106.41,
       "z": 187.37,
@@ -2582,7 +2642,7 @@
       "scale": 0.52
     },
     {
-      "id": "rock.241",
+      "id": "rock.247",
       "asset": "scenery.charred-slab-e",
       "x": 101.95,
       "z": 185.44,
@@ -2592,7 +2652,7 @@
       "scale": 0.58
     },
     {
-      "id": "rock.242",
+      "id": "rock.248",
       "asset": "scenery.charred-slab-e",
       "x": 106.52,
       "z": 186.71,
@@ -2602,7 +2662,7 @@
       "scale": 0.93
     },
     {
-      "id": "rock.243",
+      "id": "rock.249",
       "asset": "scenery.charred-slab-e",
       "x": 104.63,
       "z": 189.94,
@@ -2612,7 +2672,7 @@
       "scale": 0.51
     },
     {
-      "id": "rock.244",
+      "id": "rock.250",
       "asset": "scenery.charred-slab-d",
       "x": 107.72,
       "z": 188.21,
@@ -2622,7 +2682,7 @@
       "scale": 0.98
     },
     {
-      "id": "rock.245",
+      "id": "rock.251",
       "asset": "scenery.charred-slab-c",
       "x": 51.62,
       "z": 28.99,
@@ -2632,7 +2692,7 @@
       "scale": 0.53
     },
     {
-      "id": "rock.246",
+      "id": "rock.252",
       "asset": "scenery.charred-slab-d",
       "x": 57.2,
       "z": 33.28,
@@ -2642,7 +2702,7 @@
       "scale": 0.42
     },
     {
-      "id": "rock.247",
+      "id": "rock.253",
       "asset": "scenery.charred-slab-d",
       "x": 53.28,
       "z": 34.4,
@@ -2652,7 +2712,7 @@
       "scale": 0.4
     },
     {
-      "id": "rock.248",
+      "id": "rock.254",
       "asset": "scenery.charred-slab-c",
       "x": 49.12,
       "z": 32.25,
@@ -2662,7 +2722,7 @@
       "scale": 0.41
     },
     {
-      "id": "rock.249",
+      "id": "rock.255",
       "asset": "scenery.charred-slab-e",
       "x": 51.91,
       "z": 29.94,
@@ -2672,7 +2732,7 @@
       "scale": 0.38
     },
     {
-      "id": "rock.250",
+      "id": "rock.256",
       "asset": "scenery.charred-slab-e",
       "x": 49.35,
       "z": 29.34,
@@ -2682,7 +2742,7 @@
       "scale": 0.62
     },
     {
-      "id": "rock.251",
+      "id": "rock.257",
       "asset": "scenery.charred-slab-d",
       "x": 54.42,
       "z": 32.13,
@@ -2692,7 +2752,7 @@
       "scale": 0.63
     },
     {
-      "id": "rock.252",
+      "id": "rock.258",
       "asset": "scenery.charred-slab-e",
       "x": 52.79,
       "z": 35.92,
@@ -2702,7 +2762,7 @@
       "scale": 0.68
     },
     {
-      "id": "rock.253",
+      "id": "rock.259",
       "asset": "scenery.charred-slab-d",
       "x": 50.71,
       "z": 31.74,
@@ -2712,7 +2772,7 @@
       "scale": 0.55
     },
     {
-      "id": "rock.254",
+      "id": "rock.260",
       "asset": "scenery.charred-slab-c",
       "x": 51.0,
       "z": 33.1,
@@ -2722,7 +2782,7 @@
       "scale": 0.69
     },
     {
-      "id": "rock.255",
+      "id": "rock.261",
       "asset": "scenery.charred-slab-e",
       "x": 49.38,
       "z": 26.83,
@@ -2732,7 +2792,7 @@
       "scale": 0.58
     },
     {
-      "id": "rock.256",
+      "id": "rock.262",
       "asset": "scenery.charred-slab-d",
       "x": 55.75,
       "z": 31.44,
@@ -2742,7 +2802,7 @@
       "scale": 0.37
     },
     {
-      "id": "rock.257",
+      "id": "rock.263",
       "asset": "scenery.charred-slab-c",
       "x": 53.94,
       "z": 37.85,
@@ -2752,7 +2812,7 @@
       "scale": 0.54
     },
     {
-      "id": "rock.258",
+      "id": "rock.264",
       "asset": "scenery.charred-slab-c",
       "x": 47.32,
       "z": 32.53,
@@ -2762,7 +2822,7 @@
       "scale": 0.54
     },
     {
-      "id": "rock.259",
+      "id": "rock.265",
       "asset": "scenery.charred-slab-e",
       "x": 52.25,
       "z": 30.79,
@@ -2772,7 +2832,7 @@
       "scale": 0.38
     },
     {
-      "id": "rock.260",
+      "id": "rock.266",
       "asset": "scenery.charred-slab-c",
       "x": 48.13,
       "z": 28.51,
@@ -2782,7 +2842,7 @@
       "scale": 0.43
     },
     {
-      "id": "rock.261",
+      "id": "rock.267",
       "asset": "scenery.charred-slab-e",
       "x": 56.48,
       "z": 34.24,
@@ -2792,7 +2852,7 @@
       "scale": 0.41
     },
     {
-      "id": "rock.262",
+      "id": "rock.268",
       "asset": "scenery.charred-slab-e",
       "x": 50.22,
       "z": 32.41,
@@ -2802,7 +2862,7 @@
       "scale": 0.39
     },
     {
-      "id": "rock.263",
+      "id": "rock.269",
       "asset": "scenery.charred-slab-c",
       "x": 50.72,
       "z": 29.97,
@@ -2812,7 +2872,7 @@
       "scale": 0.48
     },
     {
-      "id": "rock.264",
+      "id": "rock.270",
       "asset": "scenery.charred-slab-d",
       "x": 51.08,
       "z": 28.71,
@@ -2822,7 +2882,7 @@
       "scale": 0.48
     },
     {
-      "id": "rock.265",
+      "id": "rock.271",
       "asset": "scenery.charred-slab-d",
       "x": 56.28,
       "z": 31.53,
@@ -2832,7 +2892,7 @@
       "scale": 0.57
     },
     {
-      "id": "rock.266",
+      "id": "rock.272",
       "asset": "scenery.charred-slab-d",
       "x": 52.08,
       "z": 34.32,
@@ -2842,7 +2902,7 @@
       "scale": 0.57
     },
     {
-      "id": "rock.267",
+      "id": "rock.273",
       "asset": "scenery.charred-slab-c",
       "x": 48.17,
       "z": 31.31,
@@ -3470,6 +3530,96 @@
       "heightMode": "terrain",
       "yaw": 2.72,
       "scale": 1.0
+    },
+    {
+      "id": "plant.62",
+      "asset": "scenery.charred-vine",
+      "x": 205.0,
+      "z": 86.4,
+      "elevation": 0.0,
+      "heightMode": "terrain",
+      "yaw": -0.4,
+      "scale": 1.0
+    },
+    {
+      "id": "plant.63",
+      "asset": "scenery.charred-vine",
+      "x": 203.6,
+      "z": 89.6,
+      "elevation": 0.0,
+      "heightMode": "terrain",
+      "yaw": -0.3,
+      "scale": 0.9
+    },
+    {
+      "id": "plant.64",
+      "asset": "scenery.charred-vine",
+      "x": 202.4,
+      "z": 92.4,
+      "elevation": 0.0,
+      "heightMode": "terrain",
+      "yaw": -0.6,
+      "scale": 0.8
+    },
+    {
+      "id": "plant.65",
+      "asset": "scenery.charred-sage-bush",
+      "x": 213.4,
+      "z": 103.8,
+      "elevation": 0.0,
+      "heightMode": "terrain",
+      "yaw": 1.2,
+      "scale": 1.0
+    },
+    {
+      "id": "plant.66",
+      "asset": "scenery.charred-dry-shrub",
+      "x": 211.8,
+      "z": 102.4,
+      "elevation": 0.0,
+      "heightMode": "terrain",
+      "yaw": -0.7,
+      "scale": 0.9
+    },
+    {
+      "id": "plant.67",
+      "asset": "scenery.charred-dry-shrub",
+      "x": 220.7,
+      "z": 48.9,
+      "elevation": 0.0,
+      "heightMode": "terrain",
+      "yaw": 0.4,
+      "scale": 1.0
+    },
+    {
+      "id": "plant.68",
+      "asset": "scenery.charred-sage-bush",
+      "x": 191.9,
+      "z": 80.6,
+      "elevation": 0.0,
+      "heightMode": "terrain",
+      "yaw": 2.1,
+      "scale": 0.9
+    },
+    {
+      "id": "plant.69",
+      "asset": "scenery.charred-dead-bush",
+      "x": 252.9,
+      "z": 100.7,
+      "elevation": 0.0,
+      "heightMode": "terrain",
+      "yaw": -1.9,
+      "scale": 1.0
+    },
+    {
+      "id": "plant.70",
+      "asset": "scenery.charred-dry-fern-small",
+      "x": 231.3,
+      "z": 85.4,
+      "elevation": 0.0,
+      "heightMode": "terrain",
+      "yaw": 0.8,
+      "scale": 0.9
     }
   ]
 }
