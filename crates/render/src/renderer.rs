@@ -1869,14 +1869,7 @@ impl Renderer {
         report.triangles.effects =
             2 * u64::from(self.effects.stats.parts + self.effects.stats.ribbons);
         if let Some(water) = &mut self.water {
-            report.water = water.prepare(
-                queue,
-                camera,
-                seconds,
-                &self.ripples,
-                lighting.daylight_ambient,
-                self.mirrored,
-            );
+            report.water = water.prepare(queue, camera, seconds, &self.ripples, self.mirrored);
             report.triangles.water = water.triangles();
         }
         let sun = (lighting.sun_color, lighting.sun_intensity);

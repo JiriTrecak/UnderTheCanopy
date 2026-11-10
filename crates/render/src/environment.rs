@@ -1625,9 +1625,6 @@ pub struct Lighting {
     /// The sun's colour and intensity separately (`sun = sun_color · sun_intensity`).
     pub sun_color: Vec3,
     pub sun_intensity: f32,
-    /// The daylight palette's ambient irradiance, before the biome's ambient tint and
-    /// strength (what the old water was lit with).
-    pub daylight_ambient: Vec3,
     /// Flat ambient irradiance (`ambientLightColor`).
     pub ambient: Vec3,
     /// Hemisphere irradiance from the sky (none from below: the ground's bounce added
@@ -1737,7 +1734,6 @@ impl Lighting {
             sun: sun_rgb * l.sun_tint.linear() * sun_m * l.sun_strength,
             sun_color: sun_rgb * l.sun_tint.linear(),
             sun_intensity: sun_m * l.sun_strength,
-            daylight_ambient: ambient_rgb * ambient_m,
             ambient: ambient_rgb * l.ambient_tint.linear() * ambient_m * l.ambient_strength,
             sky: sky_rgb * l.sky_tint.linear() * hemisphere,
             background: sky_rgb * sky_m,

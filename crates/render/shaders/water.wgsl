@@ -16,8 +16,6 @@ struct WaterInfo {
     grid: vec4f,
     // ripple field: min x, min z, 1 / span, 0
     ripples: vec4f,
-    // rgb: the daylight's ambient irradiance (unscaled by the biome)
-    ambient: vec4f,
     // The view-projection of the frame the mirror holds (water/mirror.rs)
     mirrored: mat4x4f,
     // x: 1 when the mirror holds a frame, y: its last level
@@ -280,9 +278,16 @@ fn small_waves(p: vec2f, gx: vec2f, gy: vec2f, flow: vec2f, pr: WaterProfile) ->
     return slope * pr.effects.y * 1.5;
 }
 
+// The atmosphere's sky light on what the water mirrors of the sky: a profile's `sky` is
+// its colour under the daylight profiles are written for, and the atmosphere's sky
+// tints and scales it (a rose dusk, a plum low sun; dark at night) (D132).
+fn sky_tint() -> vec3f {
+    return frame.sky.rgb / WATER_DAYLIGHT;
+}
+
 // The sky the water reflects in direction `dir` (up), from the point `p`: the profile's
-// own sky, a gradient with clouds drifting on a plane high over the map, or the shared
-// woodland cube.
+// own sky, a gradient with clouds drifting on a plane high over the map, under the
+// atmosphere's sky light, or the shared woodland cube.
 fn sky_seen(dir: vec3f, p: vec2f, pr: WaterProfile) -> vec3f {
     if (pr.sky_horizon.w < 0.5) {
         let cube = textureSampleLevel(reflection, clamp_linear, dir, 0.0).rgb;
@@ -300,7 +305,7 @@ fn sky_seen(dir: vec3f, p: vec2f, pr: WaterProfile) -> vec3f {
         let lit = mix(pr.sky_horizon.rgb, vec3f(1.0), 0.55) * 1.2;
         sky = mix(sky, lit, cloud);
     }
-    return sky;
+    return sky * sky_tint();
 }
 
 // How much of the reflected ray from `p` (at the water level `level`) the banks and
@@ -490,17 +495,17 @@ fn fs_main(in: VsOut) -> SceneOut {
         discard;
     }
 
-    // Light: the old water's sun and ambient terms, normalised to the sunlit water.
+    // Light: the old water's sun and ambient terms, relative to the daylight the
+    // profiles are written for.
     let sun_dir = frame.sun_direction.xyz;
     let direct = frame.sun.rgb / PI;
     // The sun's shadow: crisp for what the surface mirrors (highlight, sparkle,
     // caustics), broad for the light in the water's body.
     let shadow = soft_sun_shadow_at(in.world);
     let shade = water_shade_at(in.world);
-    let ambient = water.ambient.rgb * 0.6;
+    let ambient = frame.ambient.rgb * 0.6;
     let light = direct * max(sun_dir.y, 0.0) * mix(0.1, 1.0, shade) + ambient;
-    let full_sun = direct * max(sun_dir.y, 0.0) + ambient;
-    let body_light = light / max(luminance(full_sun), 0.001);
+    let body_light = light / WATER_DAYLIGHT;
     let canopy = canopy_light(in.world);
 
     // What lies under the surface is already seen through the water (`scene_out`); the
@@ -636,7 +641,7 @@ fn fs_main(in: VsOut) -> SceneOut {
             * pr.extra.x * smoothstep(0.1, 0.6, column);
         var pale = pr.shallow.rgb;
         if (pr.sky_horizon.w > 0.5) {
-            pale = mix(pr.sky_horizon.rgb, vec3f(luminance(pr.sky_horizon.rgb)) * vec3f(1.08, 0.92, 1.05), 0.6);
+            pale = mix(pr.sky_horizon.rgb, vec3f(luminance(pr.sky_horizon.rgb)) * vec3f(1.08, 0.92, 1.05), 0.6) * sky_tint();
         }
         m *= 1.0 - film;
         a = a * (1.0 - film) + pale * film;
