@@ -25,8 +25,10 @@ def blocks(op, points, **kw):
     c.call('map_blocks', map=M, op=op, points=points, fill=True, **kw)
 
 
-def ramp(top, foot, level, radius=1.6):
-    c.call('map_blocks', map=M, op='ramp', **{'from': top}, to=foot, radius=radius, level=level)
+def ramp(at, direction, width, length):
+    """A ramp stamped across a cliff (D140): centred on `at`, falling `direction`, `width`
+    blocks across and `length` along its fall."""
+    c.call('map_blocks', map=M, op='ramp', at=at, direction=direction, width=width, length=length)
 
 
 def circle(cx, cz, r, n=28, squash=1.0, wobble=0.0, seed=0):
@@ -73,7 +75,7 @@ CHASM = [[16, 84], [60, 80], [100, 88], [140, 80], [176, 86], [176, 108], [140, 
 blocks('paint', CHASM, kind='void')
 c.call('map_blocks', map=M, op='paint', **{'from': [92, 80]}, to=[103.9, 116], kind='ground')
 c.call('map_blocks', map=M, op='level', **{'from': [92, 80]}, to=[103.9, 111.9], level=1)
-ramp([98, 113.6], [98, 110.4], level=2, radius=1.6)
+ramp([98, 112], 'n', 3, 4)
 
 # --- The Pit: a void in a level-10 plateau.
 blocks('level', [[120, 124], [172, 124], [172, 172], [120, 172]], level=10)
