@@ -120,12 +120,29 @@ impl Default for Vary {
     }
 }
 
+/// A plain face of rock down a wall where no pieces stand: between those along a tall
+/// wall's top and those at its foot, or on under the foot (into the ground the wall stands
+/// on, or down through water). Along path `path` from arc length `from` to `to`, from
+/// `upper` down to `lower` nominal metres below the wall's top (of `nominal`, the whole
+/// drop's: the wall's real drop scales them as it does the pieces'; past `nominal` they
+/// run on under the foot metre for metre).
+#[derive(Debug, Clone, PartialEq)]
+pub struct RockSheet {
+    pub path: usize,
+    pub from: f32,
+    pub to: f32,
+    pub upper: f32,
+    pub lower: f32,
+    pub nominal: f32,
+}
+
 /// One kit's pieces on a map, in its rock material.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RockKit {
     pub rock: RockLook,
     pub paths: Vec<RockPath>,
     pub pieces: Vec<RockPiece>,
+    pub sheets: Vec<RockSheet>,
 }
 
 /// Every kit's pieces on a map ([`super::TerrainDesc::rocks`]).
@@ -178,6 +195,8 @@ const HAS_NORMAL: u32 = 1 << 25;
 const HAS_OCCLUSION: u32 = 1 << 26;
 const HAS_ROUGHNESS: u32 = 1 << 27;
 const PLATE: u32 = 1 << 28;
+/// A vertex of a plain face ([`RockSheet`]): the kit's rock alone, whatever the pieces are.
+const SHEET: u32 = 1 << 29;
 
 impl PieceTextures {
     /// What a vertex carries: the layers and which maps there are.
@@ -609,6 +628,8 @@ pub fn bake(kit: &RockKit, models: &mut impl FnMut(&str) -> Option<Arc<PieceMode
     };
     let mut out = RockMesh::default();
     const E: f32 = 0.02;
+    // The pieces' faces' own colour (COLOR_0 where it faces sideways), for the sheets.
+    let (mut face_colour, mut faces) = (Vec3::ZERO, 0.0f32);
     for piece in &kit.pieces {
         let Some(model) = models(&piece.model) else {
             continue;
@@ -633,6 +654,10 @@ pub fn bake(kit: &RockKit, models: &mut impl FnMut(&str) -> Option<Arc<PieceMode
             .zip(&model.colors)
             .enumerate()
         {
+            if n.y.abs() < 0.5 {
+                face_colour += color;
+                faces += 1.0;
+            }
             let (world, ground, top) = place(piece, &walks, lip, p);
             let d = |axis: Vec3| {
                 (place(piece, &walks, lip, p + axis * E).0
@@ -680,9 +705,135 @@ pub fn bake(kit: &RockKit, models: &mut impl FnMut(&str) -> Option<Arc<PieceMode
             }
         }
     }
+    let tint = if faces > 0.0 {
+        face_colour / faces
+    } else {
+        Vec3::ONE
+    };
+    for sheet in &kit.sheets {
+        if let Some(walk) = walks.get(sheet.path) {
+            face(sheet, walk, kit.rock.roughness, tint, &mut out);
+        }
+    }
     weld(&mut out);
 
     out
+}
+
+/// The widest and tallest a sheet's facets get, metres.
+const SHEET_STEP: f32 = 2.0;
+/// How far above its top and below its foot a sheet's hidden rows lie, and how far behind
+/// the edge line they and its hidden ends do, metres.
+const SHEET_TUCK: (f32, f32) = (0.5, 0.6);
+/// The most a sheet stands out from the edge line, metres: at its top it starts on the
+/// line, under the pieces above, and swells from there in ribs running down the face.
+const SHEET_RELIEF: f32 = 0.9;
+
+/// Bakes `sheet` onto `walk`: a face in broad facets out from the edge line in tall ribs
+/// (by noise along the path, so it is no plane and has no level lines), its top, foot and
+/// ends turned back into the wall behind the pieces round it. Untextured: it shades with
+/// the kit's rock in `tint`, the pieces' faces' colour (white: the rock texture as it is).
+/// Under a wall's foot it stands no further out than the foot's own face and leans back
+/// into the wall as it goes down, so wherever the ground or a bed lies lower than the foot
+/// it shows as rock set back under the pieces.
+fn face(sheet: &RockSheet, walk: &Walk, roughness: f32, tint: Vec3, out: &mut RockMesh) {
+    let (upper, lower) = (sheet.upper, sheet.lower);
+    if sheet.to - sheet.from < 0.1 || lower - upper < 0.1 {
+        return;
+    }
+    // Columns: the path's own vertices (its mitres) and steps between; one more behind
+    // each end.
+    let mut stops = vec![sheet.from];
+    stops.extend(
+        walk.arc
+            .iter()
+            .copied()
+            .filter(|&a| a > sheet.from + 0.05 && a < sheet.to - 0.05),
+    );
+    stops.push(sheet.to);
+    let mut columns: Vec<(f32, bool)> = vec![(sheet.from, true)];
+    for pair in stops.windows(2) {
+        let steps = ((pair[1] - pair[0]) / SHEET_STEP).ceil().max(1.0) as usize;
+        let first = usize::from(columns.len() > 1);
+        columns.extend((first..=steps).map(|i| {
+            (
+                pair[0] + (pair[1] - pair[0]) * i as f32 / steps as f32,
+                false,
+            )
+        }));
+    }
+    columns.push((sheet.to, true));
+    // Rows, in nominal metres below the top: one behind the pieces above, the face, one
+    // behind the pieces below.
+    let steps = ((lower - upper) / SHEET_STEP).ceil().max(1.0) as usize;
+    let mut rows: Vec<(f32, bool)> = vec![(upper - SHEET_TUCK.0, true)];
+    rows.extend((0..=steps).map(|i| (upper + (lower - upper) * i as f32 / steps as f32, false)));
+    rows.push((lower + SHEET_TUCK.0, true));
+
+    let nominal = sheet.nominal.max(0.5);
+    let base = out.vertices.len();
+    for &(s, end) in &columns {
+        let f = walk.at(s);
+        let k = (f.drop / nominal).max(0.75);
+        for &(yy, hidden) in &rows {
+            let y = f.top - yy.min(nominal) * k - (yy - nominal).max(0.0);
+            // Ribs: broad along the wall, long down it, each path's its own.
+            let along = s + sheet.path as f32 * 37.7;
+            let grain = noise(Vec2::new(along / 3.5, y / 11.0)) * 0.65
+                + noise(Vec2::new(along / 1.4 + 23.1, y / 4.0)) * 0.35;
+            let z = if end || hidden {
+                -SHEET_TUCK.1
+            } else if upper >= nominal {
+                0.08 + 0.1 * grain - 0.1 * (yy - upper) / (lower - upper)
+            } else {
+                0.05 + SHEET_RELIEF * grain * smooth(0.0, 1.5, yy - upper)
+            };
+            let xz = f.point + f.outward * z;
+            out.vertices.push(RockVertex {
+                position: [xz.x, y, xz.y],
+                normal: [0.0; 3],
+                at: (f.point - f.outward * GROUND_SAMPLE).to_array(),
+                below: f.top - y,
+                occlusion: 1.0,
+                tint: tint.to_array(),
+                uv: [0.0; 2],
+                rough: roughness,
+                dust: 0.0,
+                layers: SHEET,
+            });
+        }
+    }
+    // Two triangles a facet, all wound as the face's first, which looks out over the drop
+    // (so the turned-back ends and rows look away from the sheet); normals from the facets.
+    let height = rows.len();
+    let at = |c: usize, r: usize| base + c * height + r;
+    let corner = |i: usize| Vec3::from(out.vertices[i].position);
+    let flip = {
+        let o = walk.at((columns[1].0 + columns[2].0) * 0.5).outward;
+        let across = corner(at(2, 1)) - corner(at(1, 1));
+        let down = corner(at(1, 2)) - corner(at(1, 1));
+        across.cross(down).dot(Vec3::new(o.x, 0.0, o.y)) < 0.0
+    };
+    let mut normals = vec![Vec3::ZERO; columns.len() * height];
+    let mut indices = Vec::with_capacity((columns.len() - 1) * (height - 1) * 6);
+    for c in 0..columns.len() - 1 {
+        for r in 0..height - 1 {
+            let quad = [at(c, r), at(c + 1, r), at(c + 1, r + 1), at(c, r + 1)];
+            for t in [[quad[0], quad[1], quad[2]], [quad[0], quad[2], quad[3]]] {
+                let t = if flip { [t[0], t[2], t[1]] } else { t };
+                let [a, b, c] = t.map(corner);
+                let normal = (b - a).cross(c - a);
+                for i in t {
+                    normals[i - base] += normal;
+                }
+                indices.extend(t.map(|i| i as u32));
+            }
+        }
+    }
+    out.indices.extend(indices);
+    for (v, n) in out.vertices[base..].iter_mut().zip(&normals) {
+        v.normal = n.normalize_or(Vec3::Y).to_array();
+    }
 }
 
 /// Shading for bulk, not facets: vertices at one point (a piece's UV seams, neighbouring
@@ -836,6 +987,8 @@ pub struct RocksGpu {
     forward: wgpu::RenderPipeline,
     shadow: wgpu::RenderPipeline,
     pub bytes: u64,
+    /// Vertices held, over all parts.
+    pub vertices: u64,
     /// Triangles the latest frame draws for the camera and into the sun's map.
     pub triangles: u64,
     pub shadow_triangles: u64,
@@ -888,6 +1041,7 @@ impl RocksGpu {
             }],
         });
         let mut bytes = 0;
+        let mut held = 0u64;
         let mut kits = Vec::new();
         for (kit, tile) in layout.kits.iter().zip(tiles) {
             let mesh = bake(kit, &mut models);
@@ -934,6 +1088,7 @@ impl RocksGpu {
                 parts = cut.len(),
                 "cliff kit rock"
             );
+            held += mesh.vertices.len() as u64;
             for part in cut {
                 let own = &mesh.vertices[part.vertices.clone()];
                 let base = part.vertices.start as u32;
@@ -1032,9 +1187,15 @@ impl RocksGpu {
             forward,
             shadow,
             bytes,
+            vertices: held,
             triangles: 0,
             shadow_triangles: 0,
         }))
+    }
+
+    /// How many buffers' worth of rock it holds (a kit's rock in parts).
+    pub fn parts(&self) -> usize {
+        self.kits.len()
     }
 
     /// Chooses the runs the frame draws: those in the camera's view (`view`, its frustum
@@ -1178,6 +1339,74 @@ mod tests {
         );
     }
 
+    /// A sheet round a corner of a fifteen-level wall: a few hundred vertices standing from
+    /// inside the pieces above to inside those below, a little out from the edge line, its
+    /// facets and their normals looking out over the drop.
+    #[test]
+    fn a_sheet_is_a_plain_face_between_the_pieces_above_and_below() {
+        // Running +X with the drop on −Z, then +Z with the drop on +X.
+        let path = RockPath {
+            points: vec![Vec2::ZERO, Vec2::new(20.0, 0.0), Vec2::new(20.0, 20.0)],
+            outward: vec![Vec2::NEG_Y, Vec2::new(1.0, -1.0), Vec2::X],
+            top: vec![45.0; 3],
+            drop: vec![45.0; 3],
+        };
+        let kit = RockKit {
+            rock: rock(),
+            paths: vec![path],
+            pieces: Vec::new(),
+            sheets: vec![RockSheet {
+                path: 0,
+                from: 0.0,
+                to: 40.0,
+                upper: 3.0,
+                lower: 39.0,
+                nominal: 45.0,
+            }],
+        };
+        let mesh = bake(&kit, &mut |_| None);
+        assert!((200..1000).contains(&mesh.vertices.len()));
+        // How far a point stands out from the edge line, and the way out there.
+        let out = |p: Vec3| {
+            if p.z > 20.0 - p.x {
+                (p.x - 20.0, Vec3::X)
+            } else {
+                (-p.z, Vec3::NEG_Z)
+            }
+        };
+        let mut faces = 0;
+        for v in &mesh.vertices {
+            let p = Vec3::from(v.position);
+            assert!((4.0..=44.0).contains(&p.y), "{p}");
+            assert!((v.below - (45.0 - p.y)).abs() < 1e-3);
+            let (depth, outward) = out(p);
+            assert!((-0.61..=0.96).contains(&depth), "{p} stands {depth} out");
+            // In the open (below the top pieces' feet, above the foot pieces' tops), away
+            // from the corner: before the edge line, looking out.
+            let open = p.y < 41.0 && p.y > 7.0;
+            let straight = (p.x - 20.0).abs() > 2.0 || p.z > 2.0;
+            if open && straight && p.x > 1.0 && p.z < 19.0 {
+                assert!(depth > 0.04, "{p} stands {depth} out");
+                assert!(Vec3::from(v.normal).dot(outward) > 0.5, "{p}");
+                faces += 1;
+            }
+        }
+        assert!(faces > 100);
+        for t in mesh.indices.chunks_exact(3) {
+            let [a, b, c] =
+                [t[0], t[1], t[2]].map(|i| Vec3::from(mesh.vertices[i as usize].position));
+            let centre = (a + b + c) / 3.0;
+            let (depth, outward) = out(centre);
+            let ends = centre.x < 1.0 || centre.z > 19.0;
+            if depth > 0.04 && centre.y < 41.0 && centre.y > 7.0 && !ends {
+                assert!(
+                    (b - a).cross(c - a).dot(outward) > 0.0,
+                    "a facet looks in at {centre}"
+                );
+            }
+        }
+    }
+
     /// A straight path bends a piece onto it: x along the path, scaled to fit, z out over
     /// the drop, y down by the real drop.
     #[test]
@@ -1206,6 +1435,7 @@ mod tests {
                 plate: 0.0,
                 vary: Vary::default(),
             }],
+            sheets: Vec::new(),
         };
         let model = Arc::new(slab());
         let mesh = bake(&kit, &mut |_| Some(model.clone()));
