@@ -1571,3 +1571,13 @@ Targets C, D and E are three more views of the bench (`tools/maps/canyon_bench.p
 - **Dry swards**: grass in these spots is thin (a share of the cells) and stands on bare sand, not on the olive soil; no grass within 5 cells of a rim, where the slabs lie. The renderer feathers grass a few cells past its painted cells, so the bare margin round these frames is wide.
 - **Another light**: the three references were shot under a lower, turned sun, which an hour cannot give on a map with one sun; a view may name the `atmosphere` it is shot in. Shade edges in C, D and E are not fitted until that atmosphere exists.
 - **Bare spots** are left where the references' spikes, slabs, pebbles and pumpkins stand; plants stand where the references show one.
+
+## D138. Canyon Bench: the rock pieces and plants placed against the references (2026-11-10, overnight run: "pick what matches them best"; layout Claude's, review: visible)
+
+The rock of D136 placed on the bench (`tools/maps/canyon_bench.py`, `ROCKS` and `PLANTS`), every piece an ordinary scenery object the editor moves.
+- **A**: three domes round the canyon's head, the twin-lobed dome and a smaller one on the left bank's edge, two more on the rim between head and central mass and one under it, so the rim reads as rock where the reference's does; five domes stand in the canyon's water. Only three dark tufts stay at the bottom of the bank and two small ones beside the central mass.
+- **B**: the great overhang (scale 1.15) is T's face; the great arch springs from it across the pool to wall E, turned (yaw -20) so its far foot stands behind the promontory. Placed on wall E at yaw 90, as first proposed, its roof lay above the frame.
+- **Plates along rims**: C, D and E's rims carry wide cracked plates in rows (`plates`): the first row out over the rim by half a metre, a second row behind with gaps (D's west bank three rows), fragments strewn behind, one more plate on each corner the rim turns round. C's plates are smaller (scale 0.9–1.2) to match its finer cracks; E has one row. Nothing grows under a plate; a plant on a plate stands on its top.
+- **Spikes**: D's great spikes fill the notch, widened by lower spikes and a shard, with a spire in the water at each bank's front corner; C's spires stand on the court at the east wall's foot.
+- **Plants**: pale dry ferns where C, D and E show pale stars (D's at scale 1.4–1.5, the reference's size), thin thorn reeds on C's pit floor and at E's edge foot.
+- **Straw**: the dry swards are the pale straw grass; dense ones (C's top left, D's plateau, E's hill) on the grass soil, thin ones on the sand.
