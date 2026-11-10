@@ -107,11 +107,12 @@ fn fs_blade(in: BladeOut, @builtin(front_facing) front: bool) -> SceneOut {
     var surface: Surface;
     surface.position = in.world;
     surface.normal = normal;
-    // Deep in the sward less light reaches the blades.
-    surface.albedo = in.albedo * mix(0.3, 1.0, pow(t, 0.6));
+    // Deep in the sward less light reaches the blades: little of the sun (their roots stand
+    // in the ground's colour under the sward, terrain.wgsl), less of the sky.
+    surface.albedo = in.albedo * mix(0.85, 1.0, t);
     surface.roughness = 0.8;
     surface.metalness = 0.0;
-    surface.occlusion = mix(0.35, 1.0, t);
+    surface.occlusion = mix(0.4, 0.75, t);
     surface.backside = 0.2;
     surface.specular = 0.25;
     surface.model = LIGHT_GROUND;
