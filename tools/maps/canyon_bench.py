@@ -77,17 +77,19 @@ PACKAGE = os.path.join(ROOT, 'base', 'maps', 'showcase', f'{M}.utcm')
 # (79.0, 98.6, zoom 0.32 on the plateau at 6 m), whose focus the water has since taken.
 # E looks a little east of north (yaw -16), into the sun, so its shadows fall towards the
 # viewer as its reference's do; its focus stands on the flat at the foot of the edge.
+# B is shot under its own sun from behind the camera, C, D and E under the low sun (D134,
+# D135).
 VIEWS = {
     'a': {'camera': (79.422, 95.162, 0.34705, -7), 'pitch': 60, 'fov': 16, 'hour': 16.5,
           'size': '1586x1708', 'ground': 0.0},
     'b': {'camera': (184, 204, 0.32, 0), 'pitch': 46, 'fov': 16, 'hour': 16.5,
-          'size': '2000x1704', 'ground': 6.0},
+          'size': '2000x1704', 'ground': 6.0, 'atmosphere': 'atmosphere.charred-south-sun'},
     'c': {'camera': (32.9, 149.05, 0.2367, 0), 'pitch': 46, 'fov': 16, 'hour': 16.5,
-          'size': '2000x1423', 'ground': 0.0},
+          'size': '2000x1423', 'ground': 0.0, 'atmosphere': 'atmosphere.charred-low-sun'},
     'd': {'camera': (113.7, 191.6, 0.32, 0), 'pitch': 46, 'fov': 16, 'hour': 16.5,
-          'size': '2000x1575', 'ground': 0.0},
+          'size': '2000x1575', 'ground': 0.0, 'atmosphere': 'atmosphere.charred-low-sun'},
     'e': {'camera': (49.25, 36.0, 0.2123, -16), 'pitch': 50, 'fov': 16, 'hour': 16.5,
-          'size': '1848x1512', 'ground': 3.0},
+          'size': '1848x1512', 'ground': 3.0, 'atmosphere': 'atmosphere.charred-low-sun'},
 }
 
 # The game's lens (crates/render/src/camera.rs): 128 cells across at zoom 1 and 16:9.
@@ -198,6 +200,13 @@ B = Frame(VIEWS['b'])
 # (level 15), dark behind it, which throws the reference's shade over the whole view. The
 # strip west of `T` stays open ground.
 B_ORIGIN = (38, 40)
+# B's shade: the reference lies in the shade of a tall mass off its frame to the south-west,
+# all but a lit sliver at the far left. Under B's own sun (from the south-west) that is a
+# wall at the top level along the map's south border, behind and below the camera:
+# (first column, last column, block row) runs, the near row only outside the frame's
+# bottom edge, with a great dome on its west part for the shade's far reach.
+B_SHADE = [(35, 43, 62), (48, 49, 62), (35, 49, 63)]
+B_SHADE_LEVEL = 15
 B_BLOCKS = [
     '...TTTTTTTTTTTTTTTTTT',  # 40  z 160
     '...TTTTTTTTTTTTTTTTTT',  # 41
@@ -243,7 +252,8 @@ C = Frame(VIEWS['c'])
 
 # Spot C's blocks from column C_ORIGIN: `f` the pit's dry floor two levels down (level 0),
 # `h` the hill (D128) out of its court's south end, out of the frame. The pit: its back
-# wall two blocks long, its west wall straight for four, its east wall a diagonal, a
+# wall two blocks long, its west wall straight for three and a diagonal out to the front
+# (where the low sun reaches the floor, as in the reference), its east wall a diagonal, a
 # straight block and two diagonals; from the fifth row its floor is a court running off
 # the frame on both sides and towards the camera.
 C_ORIGIN = (4, 37)
@@ -261,7 +271,7 @@ C_BLOCKS = [
     'hhhhhhhhhhh',  # 47
     'hhhhhhhhhhh',  # 48
 ]
-C_CUTS = [(9, 37, 'sw'), (10, 39, 'sw'), (11, 40, 'sw')]
+C_CUTS = [(9, 37, 'sw'), (10, 39, 'sw'), (11, 40, 'sw'), (6, 40, 'se')]
 
 D = Frame(VIEWS['d'])
 
@@ -486,8 +496,12 @@ ROCKS = [
     boulder('mass-dome-c', 1500, 1620, 70, 0.7),
     # B: the great overhang, T's face over the pool's west shore, its brow out east; the
     # great arch from wall E, its foot on the pool's bed and its roof over the notch.
-    rock('mass-overhang', 172.5, 194.5, 0, 1.15),
+    rock('mass-overhang', 172.0, 196.0, 0, 1.2),
     rock('mass-arch', 190.5, 188.0, -20, 1.15, 0.0),
+    # B: a great dome and great spikes on the shade wall, out of the frame (west of its
+    # bottom-left corner), whose shadows reach the promontory's far rim.
+    rock('mass-dome-a', 165.0, 253.0, 0, 2.2, B_SHADE_LEVEL * 3.0),
+    rock('spikes-great', 173.0, 255.5, 0, 0.95, B_SHADE_LEVEL * 3.0),
     # C: slate spires on the court at the foot of the pit's east wall.
     rock('shard-c', 40.4, 159.1, 0, 2.2, 0.0),
     rock('spikes-b', 42.0, 159.7, 30, 0.8, 0.0),
@@ -516,7 +530,7 @@ ROCKS = [
 ]
 # The plates along the rims of C, D and E (each line with the land on its right): wide
 # cracked plates reaching well back from the rim, with fragments strewn behind them.
-ROCKS += plates([(60, 164), (48, 164), (40, 156), (40, 152), (36, 148), (28, 148), (28, 164), (8, 164)],
+ROCKS += plates([(60, 164), (48, 164), (40, 156), (40, 152), (36, 148), (28, 148), (28, 160), (24, 164), (8, 164)],
                 6.0, 31, size=(0.9, 1.2), step=4.2)
 ROCKS += plates([(108, 188), (108, 196), (104, 200), (104, 204), (92, 204), (92, 220)], 6.0, 41, rows=3)
 ROCKS += plates([(140, 208), (124, 208), (120, 204), (120, 188)], 6.0, 43)
@@ -1120,6 +1134,9 @@ def author():
     for z, first in A_MESA:
         blocks('level', level=A_MESA_LEVEL, **box(first, A_MESA_EAST, z))
         blocks('paint', kind='rock', **box(first, A_MESA_EAST, z))
+    for first, last, z in B_SHADE:
+        blocks('level', level=B_SHADE_LEVEL, **box(first, last, z))
+        blocks('paint', kind='rock', **box(first, last, z))
     for x, z, corner in [c for spot in SPOTS.values() for c in spot[2]] + A_MESA_CUTS:
         near = [x * 4 + (3.0 if 'e' in corner else 1.0), z * 4 + (3.0 if 's' in corner else 1.0)]
         blocks('cut', to=[x * 4 + 2.0, z * 4 + 2.0], corner=near)

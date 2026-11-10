@@ -236,7 +236,7 @@ fn surface_light(s: Surface, view: vec3f, frag: vec2f) -> vec3f {
     // the lights of spells and fires shine in it undimmed.
     let shade = canopy_shade(s.position);
     return direct * (1.0 - shade)
-        + indirect * (1.0 - shade * frame.canopy_offset.z) * sky_light(s.position)
+        + canyon_light(indirect * (1.0 - shade * frame.canopy_offset.z), s.position)
         + point_light_sum(s, diffuse);
 }
 
@@ -256,7 +256,7 @@ fn unit_light(s: Surface, view: vec3f, frag: vec2f) -> vec3f {
         lit *= canopy_light(s.position);
     }
     let direct = frame.unit_key.rgb * lit * (diffuse * key.nl / PI + key.specular);
-    let fill = frame.unit_fill.rgb * diffuse / PI * s.occlusion * sky_light(s.position);
+    let fill = canyon_light(frame.unit_fill.rgb * diffuse / PI * s.occlusion, s.position);
     return direct + fill + point_light_sum(s, diffuse);
 }
 

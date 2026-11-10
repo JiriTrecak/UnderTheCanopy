@@ -20,7 +20,10 @@ ripples), with the look's corrections: `tone`, `tint`, `saturation`, `contrast`,
 `soften`; `flatten` takes the painted light and shade out of a slab's edges, which the sun
 gives it in the game; `plain` evens the painted colour out; `form` makes a slab's painted
 facets its height; `feather` fades a stain out over that part of its longer side; `sink`
-`[degrees, part]` lets the ground drift over that part of the piece from that side) and
+`[degrees, part]` lets the ground drift over that part of the piece from that side; `match`
+`{to, value?, saturation?}` sets the piece's mean colour to a ground texture's (`to`: the
+texture's asset name under `assets/terrain/`) or an sRGB colour, times `value`, its
+saturation scaled, keeping the piece's own variation: so stones sit in the sand) and
 `pieces` in drawing order
 (`{name, group, sheet, pick, span, long: [min, max], level?, turn?, with?}`; `long` is the
 visible longer side in metres, `level` turns a long piece's axis level, `turn` counts
@@ -238,6 +241,19 @@ def flatten(rgb, a, lum, reach):
     return np.where(off[..., None], bleed(rgb, keep), rgb)
 
 
+_MEANS = {}
+
+
+def mean_colour(to):
+    """The linear mean colour of a ground texture (by asset name) or of an sRGB triple."""
+    if isinstance(to, list):
+        return to_linear(np.array(to, np.float32) / 255.0)
+    if to not in _MEANS:
+        px = oiio.ImageBuf(os.path.join(ROOT, 'base', 'assets', 'terrain', to, 'albedo.png')).get_pixels(oiio.FLOAT)[..., :3]
+        _MEANS[to] = to_linear(px).reshape(-1, 3).mean(0)
+    return _MEANS[to]
+
+
 def piece(rgba, group, width, height):
     """One piece in its square of `width` × `height` pixels: straight linear colour,
     coverage, and height (0–1)."""
@@ -290,6 +306,14 @@ def piece(rgba, group, width, height):
     if contrast != 1.0:
         mean = (lin * a[..., None]).sum((0, 1)) / max(a.sum(), 1e-3)
         lin = mean + (lin - mean) * contrast
+    if group.get('match'):
+        match = group['match']
+        target = mean_colour(match['to']).astype(np.float32)
+        grey_t = float(target @ np.array([0.2126, 0.7152, 0.0722], np.float32))
+        target = (grey_t + (target - grey_t) * match.get('saturation', 1.0)) * match.get('value', 1.0)
+        weight = np.clip(a, 0.0, 1.0)[..., None]
+        mean = (lin * weight).sum((0, 1)) / max(float(weight.sum()), 1e-3)
+        lin = lin * (target / np.maximum(mean, 1e-4))
     lin = np.clip(lin, 0.0, 1.0)
     if group.get('feather', 0.0) > 0.0:
         # A stain fades out: its colour reaches past its edge, its cover falls off softly.
@@ -298,6 +322,11 @@ def piece(rgba, group, width, height):
         soft = np.clip((soft - 0.25) / 0.6, 0.0, 1.0)
         a = soft * soft * (3.0 - 2.0 * soft) * (0.75 + 0.25 * blur(a, 3))
     a = np.clip(a * group.get('opacity', 1.0), 0.0, 1.0) ** group.get('soften', 1.0)
+    # Nothing reaches the square's edge: a soft piece never shows its square.
+    gy, gx = np.mgrid[0:height, 0:width].astype(np.float32)
+    edge = np.minimum(np.minimum(gx, width - 1 - gx), np.minimum(gy, height - 1 - gy))
+    window = np.clip(edge / max(2.0, 0.08 * min(width, height)), 0.0, 1.0)
+    a = a * window * window * (3.0 - 2.0 * window)
 
     height_map = np.zeros_like(a)
     if kind in ('slab', 'thin'):

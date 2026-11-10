@@ -1023,8 +1023,8 @@ pub struct BiomeLight {
     /// seventh. The sun's light and its shadows stay as they are. 0: none.
     #[serde(default)]
     pub canyon_shade: f32,
-    /// What the ambient light keeps where no sky is seen: its colour is multiplied by
-    /// this (black when absent; a blue keeps a canyon cool while it darkens).
+    /// What the ambient light turns into where no sky is seen: its brightness times this
+    /// colour, its own colour lost (black when absent).
     #[serde(default)]
     pub canyon_shade_tint: Option<Hex>,
     /// Rime on the scenery (0 none, 1 white): upward faces of props, trees and generated

@@ -5,8 +5,8 @@
 //!
 //! The same texel carries the terrain's sky cover ([`crate::terrain::sky`], D135): the
 //! share of the sky the ground round the vertex hides, the height it was measured from
-//! and how far above that the hiding ground rises, from which `sky_light` (`lighting.wgsl`) dims the
-//! ambient light of everything in a canyon. Without a terrain the texture is one empty
+//! and how far above that the hiding ground rises, from which `canyon_light`
+//! (`frame.wgsl`) dims the ambient light of everything in a canyon. Without a terrain the texture is one empty
 //! texel and the frame uniform turns both lookups off.
 //!
 //! Beside it, the abyss of a map's voids ([`crate::terrain::TerrainAbyss`]): per terrain
