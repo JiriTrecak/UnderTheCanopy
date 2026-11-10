@@ -504,6 +504,53 @@ pub fn run(options: &Options, paths: &Paths, out: &Path, size: [u32; 2]) -> Resu
         zoom: camera.zoom(),
         yaw: camera.yaw.to_degrees(),
     };
+    // More views of the same world, one pose a line, each beside the shot.
+    if let Some(tour) = &options.tour {
+        let text = std::fs::read_to_string(tour).with_context(|| tour.display().to_string())?;
+        let stem = out.file_stem().and_then(|s| s.to_str()).unwrap_or("shot");
+        let lines = text
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty() && !l.starts_with('#'));
+        for (n, line) in lines.enumerate() {
+            let (pose, name) = match line.split_once(char::is_whitespace) {
+                Some((pose, name)) => (pose, name.trim().to_owned()),
+                None => (line, format!("{n:03}")),
+            };
+            let Some(pose) = CameraChoice::parse(pose)?.pose() else {
+                continue;
+            };
+            camera.focus = [pose.x, pose.z];
+            camera.yaw = pose.yaw.to_radians();
+            camera.set_zoom(pose.zoom);
+            let view = match options.pitch {
+                Some(pitch) => {
+                    camera.pitch = pitch.to_radians();
+                    camera.view(aspect, loaded.scene.terrain())
+                }
+                None => view::frame(&mut camera, aspect, &loaded.scene),
+            };
+            live.eye = Some(view.eye);
+            live.view = Some(view.view_projection);
+            live.draw_world_ui(&mut renderer, &gpu, &view, &loaded.scene, options.time);
+            // A few frames, so what follows the view (shadows, streamed detail) settles.
+            for _ in 0..3 {
+                renderer.render(&gpu, &view, options.time, &capture.view, None);
+            }
+            renderer.render(&gpu, &view, options.time, &capture.view, Some(&copy));
+            gpu.device.poll(wgpu::PollType::wait_indefinitely())?;
+            let frame = capture.read(&gpu.device)?;
+            let path = out.with_file_name(format!("{stem}-{name}.png"));
+            image::save_buffer(
+                &path,
+                &frame,
+                size[0],
+                size[1],
+                image::ExtendedColorType::Rgba8,
+            )
+            .with_context(|| path.display().to_string())?;
+        }
+    }
     let measured = if reports.len() > 1 {
         &reports[1..]
     } else {

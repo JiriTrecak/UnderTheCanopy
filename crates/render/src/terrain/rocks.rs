@@ -121,11 +121,9 @@ impl Default for Vary {
 }
 
 /// A plain face of rock down a wall where no pieces stand: between those along a tall
-/// wall's top and those at its foot, or on under the foot (into the ground the wall stands
-/// on, or down through water). Along path `path` from arc length `from` to `to`, from
-/// `upper` down to `lower` nominal metres below the wall's top (of `nominal`, the whole
-/// drop's: the wall's real drop scales them as it does the pieces'; past `nominal` they
-/// run on under the foot metre for metre).
+/// wall's top and those at its foot. Along path `path` from arc length `from` to `to`,
+/// from `upper` down to `lower` nominal metres below the wall's top (of `nominal`, the
+/// whole drop's: the wall's real drop scales them as it does the pieces').
 #[derive(Debug, Clone, PartialEq)]
 pub struct RockSheet {
     pub path: usize,
@@ -733,9 +731,6 @@ const SHEET_RELIEF: f32 = 0.9;
 /// (by noise along the path, so it is no plane and has no level lines), its top, foot and
 /// ends turned back into the wall behind the pieces round it. Untextured: it shades with
 /// the kit's rock in `tint`, the pieces' faces' colour (white: the rock texture as it is).
-/// Under a wall's foot it stands no further out than the foot's own face and leans back
-/// into the wall as it goes down, so wherever the ground or a bed lies lower than the foot
-/// it shows as rock set back under the pieces.
 fn face(sheet: &RockSheet, walk: &Walk, roughness: f32, tint: Vec3, out: &mut RockMesh) {
     let (upper, lower) = (sheet.upper, sheet.lower);
     if sheet.to - sheet.from < 0.1 || lower - upper < 0.1 {
@@ -776,15 +771,13 @@ fn face(sheet: &RockSheet, walk: &Walk, roughness: f32, tint: Vec3, out: &mut Ro
         let f = walk.at(s);
         let k = (f.drop / nominal).max(0.75);
         for &(yy, hidden) in &rows {
-            let y = f.top - yy.min(nominal) * k - (yy - nominal).max(0.0);
+            let y = f.top - yy * k;
             // Ribs: broad along the wall, long down it, each path's its own.
             let along = s + sheet.path as f32 * 37.7;
             let grain = noise(Vec2::new(along / 3.5, y / 11.0)) * 0.65
                 + noise(Vec2::new(along / 1.4 + 23.1, y / 4.0)) * 0.35;
             let z = if end || hidden {
                 -SHEET_TUCK.1
-            } else if upper >= nominal {
-                0.08 + 0.1 * grain - 0.1 * (yy - upper) / (lower - upper)
             } else {
                 0.05 + SHEET_RELIEF * grain * smooth(0.0, 1.5, yy - upper)
             };

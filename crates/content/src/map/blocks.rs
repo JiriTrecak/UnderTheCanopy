@@ -41,8 +41,9 @@ pub const VOID_HEIGHT: f32 = BASE_HEIGHT - LEVEL_HEIGHT;
 pub const WATER_BELOW: f32 = LEVEL_HEIGHT * 0.25;
 /// How deep shallow water stands over its bed (wading depth).
 pub const SHALLOW_DEPTH: f32 = 0.5;
-/// How far a deep water's bed lies under its column's level.
-pub const DEEP_BED: f32 = 4.0;
+/// How far a deep water's bed lies under its column's level: one level, so a shore into
+/// deep water is an ordinary one-level wall with the water over its lower part (D141).
+pub const DEEP_BED: f32 = LEVEL_HEIGHT;
 
 /// What a column is for play.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
