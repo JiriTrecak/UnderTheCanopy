@@ -70,6 +70,8 @@ pub enum Icon {
     Wave,
     // The map view's reference overlay: a framed picture.
     Picture,
+    // The maps editor's header: an open folder (Load).
+    Load,
 }
 
 /// One stroke of an icon: an open or closed polyline in grid units.
@@ -599,6 +601,17 @@ fn parts(icon: Icon) -> Vec<Part> {
             Open(vec![[7.0, 15.0], [17.0, 15.0]]),
         ],
         // A hall over three branches: a tech tree.
+        Icon::Load => vec![
+            Closed(vec![
+                [3.0, 19.0],
+                [3.0, 5.0],
+                [9.0, 5.0],
+                [11.0, 7.5],
+                [18.0, 7.5],
+                [18.0, 10.5],
+            ]),
+            Closed(vec![[3.0, 19.0], [6.5, 10.5], [21.5, 10.5], [18.0, 19.0]]),
+        ],
         Icon::Tech => vec![
             Closed(vec![[9.0, 3.0], [15.0, 3.0], [15.0, 8.0], [9.0, 8.0]]),
             Open(vec![[12.0, 8.0], [12.0, 12.0]]),

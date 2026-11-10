@@ -727,6 +727,32 @@ fn unsaved(ui: &Ui) -> usize {
         .unwrap_or(0)
 }
 
+/// Opens the map named `name` through the header's Load dialog (D142), searching the
+/// maps' library for `search` first; whether the dialog closed on the pick.
+fn load_map(ui: &mut Ui, search: &str, name: &str) -> bool {
+    ui.click("Load");
+    ui.settle();
+    let field = ui
+        .widgets()
+        .iter()
+        .find(|w| w.role.contains("TextInput") && w.placeholder.contains("Search maps"))
+        .cloned();
+    match field {
+        Some(field) => {
+            ui.click_at(field.rect.center(), egui::PointerButton::Primary);
+            ui.select_all();
+            ui.type_text(search);
+            ui.settle();
+        }
+        None => {
+            ui.check(false, "the Load dialog has the maps' search");
+        }
+    }
+    ui.click(name);
+    ui.settle();
+    !ui.shows("Load a map")
+}
+
 /// Undoes until nothing is unsaved (at most `n` steps).
 fn undo_all(ui: &mut Ui, n: usize) {
     for _ in 0..n {
@@ -854,6 +880,21 @@ fn map_flows(ui: &mut Ui) {
     ui.flow("open a map");
     ui.click("Maps");
     ui.settle();
+    ui.check(
+        !ui.widgets()
+            .iter()
+            .any(|w| w.placeholder.contains("Search maps"))
+            && ui.find("Load").is_some(),
+        "the Maps editor has no library panel, a Load button instead",
+    );
+    ui.click("Load");
+    ui.settle();
+    ui.check(ui.shows("Load a map"), "Load opens the maps' library");
+    ui.check(
+        ui.find("Import StarCraft II map…").is_some() && ui.find("Plus").is_some(),
+        "the dialog holds the library's New map and import",
+    );
+    let _ = ui.shoot("editor-ui-load-dialog");
     ui.click("skirmish");
     ui.settle();
     ui.type_into("Search maps", "Frozen");
@@ -861,8 +902,52 @@ fn map_flows(ui: &mut Ui) {
     ui.click("Frozen Dream");
     ui.settle();
     ui.frames(20);
+    ui.check(!ui.shows("Load a map"), "picking a map closes the dialog");
     ui.check(ui.shows("Frozen Dream"), "the map opens");
     let view = pos2(690.0, 560.0);
+
+    ui.flow("rename in the header");
+    let name = |ui: &Ui| {
+        ui.widgets()
+            .iter()
+            .find(|w| w.role.contains("TextInput") && w.placeholder == "Map name")
+            .map(|w| w.value.clone())
+    };
+    ui.check(
+        name(ui).as_deref() == Some("Frozen Dream"),
+        "the header holds the map's name",
+    );
+    let _ = ui.shoot("editor-ui-header");
+    if ui.type_into("Map name", "") {
+        ui.select_all();
+        ui.type_text("Frozen Dreams");
+        ui.key(Key::Escape, Modifiers::NONE);
+        ui.settle();
+        ui.check(
+            name(ui).as_deref() == Some("Frozen Dream") && unsaved(ui) == 0,
+            "Esc gives a typed name up",
+        );
+    }
+    if ui.type_into("Map name", "") {
+        ui.select_all();
+        ui.type_text("Frozen Dreams");
+        ui.key(Key::Enter, Modifiers::NONE);
+        ui.settle();
+        ui.check(
+            name(ui).as_deref() == Some("Frozen Dreams") && unsaved(ui) == 1,
+            "Enter renames the map, as an edit",
+        );
+        ui.check(
+            ui.find("Undo").is_some_and(|w| w.enabled),
+            "the rename can be undone",
+        );
+        ui.click("Undo");
+        ui.settle();
+        ui.check(
+            name(ui).as_deref() == Some("Frozen Dream") && unsaved(ui) == 0,
+            "undo gives the old name back",
+        );
+    }
 
     ui.flow("block tools");
     ui.click("Raise");
@@ -963,13 +1048,7 @@ fn map_flows(ui: &mut Ui) {
     let picker = ui
         .widgets()
         .iter()
-        .find(|w| {
-            w.role == "Button"
-                && w.rect.top() > 900.0
-                && w.rect.left() > 700.0
-                && w.rect.left() < 900.0
-                && w.label.contains("Start")
-        })
+        .find(|w| w.role == "Button" && w.rect.top() > 900.0 && w.label.contains("Start"))
         .cloned();
     if let Some(picker) = picker {
         ui.click_at(picker.rect.center(), PointerButton::Primary);
@@ -978,7 +1057,18 @@ fn map_flows(ui: &mut Ui) {
             ui.shows("Search everything"),
             "the picker opens its catalog",
         );
-        ui.click("Buildings");
+        // The catalog's Buildings, not the rail's.
+        let buildings = ui
+            .widgets()
+            .iter()
+            .find(|w| w.label == "Buildings" && w.rect.left() > 100.0)
+            .cloned();
+        match buildings {
+            Some(w) => ui.click_at(w.rect.center(), PointerButton::Primary),
+            None => {
+                ui.check(false, "the catalog has Buildings");
+            }
+        }
         ui.click("Ants");
         let spire = ui.find("Acid Spire");
         ui.check(spire.is_some(), "the catalog lists a race's buildings");
@@ -988,7 +1078,7 @@ fn map_flows(ui: &mut Ui) {
     } else {
         ui.check(false, "Place shows what it puts down");
     }
-    let spot = pos2(560.0, 700.0);
+    let spot = pos2(1000.0, 820.0);
     ui.send(vec![egui::Event::PointerMoved(spot)]);
     ui.frames(4);
     ui.click_at(spot, PointerButton::Primary);
@@ -1045,6 +1135,8 @@ fn map_flows(ui: &mut Ui) {
     ui.check(ui.shows("256 cells"), "undo restores the size");
 
     ui.flow("new map");
+    ui.click("Load");
+    ui.settle();
     ui.click("Plus");
     ui.settle();
     ui.check(ui.shows("New map"), "the new map dialog opens");
@@ -1223,19 +1315,7 @@ fn ramp_flows(ui: &mut Ui) {
 fn reference_flows(ui: &mut Ui, scratch: &Path) {
     use egui::{Key, Modifiers, PointerButton, pos2};
     ui.flow("reference: open Frozen Dream");
-    let search = ui
-        .widgets()
-        .iter()
-        .find(|w| w.role.contains("TextInput") && w.placeholder.contains("Search maps"))
-        .cloned();
-    if let Some(search) = search {
-        ui.click_at(search.rect.center(), PointerButton::Primary);
-        ui.select_all();
-        ui.type_text("Frozen");
-        ui.settle();
-    }
-    ui.click("Frozen Dream");
-    ui.settle();
+    load_map(ui, "Frozen", "Frozen Dream");
     ui.frames(10);
     let view = pos2(690.0, 560.0);
 
@@ -1478,19 +1558,7 @@ fn detail_flows(ui: &mut Ui) {
     use serde_json::json;
     const DETAILS: &str = "maps/showcase/canyon-bench.utcm/details.json";
     ui.flow("details: open the canyon bench");
-    let search = ui
-        .widgets()
-        .iter()
-        .find(|w| w.role.contains("TextInput") && w.placeholder.contains("Search maps"))
-        .cloned();
-    if let Some(search) = search {
-        ui.click_at(search.rect.center(), PointerButton::Primary);
-        ui.select_all();
-        ui.type_text("Canyon");
-        ui.settle();
-    }
-    ui.click("Canyon Bench");
-    ui.settle();
+    load_map(ui, "Canyon", "Canyon Bench");
     ui.frames(30);
     ui.check(ui.shows("Canyon Bench"), "the canyon bench opens");
     let laid = |ui: &mut Ui| -> Vec<serde_json::Value> {
@@ -1613,23 +1681,7 @@ fn detail_flows(ui: &mut Ui) {
 fn light_flows(ui: &mut Ui) {
     use egui::{Key, Modifiers, PointerButton, pos2};
     ui.flow("lights: open the torchlight bench");
-    if let Some(showcase) = ui.find("showcase") {
-        ui.click_at(showcase.rect.center(), PointerButton::Primary);
-        ui.settle();
-    }
-    let search = ui
-        .widgets()
-        .iter()
-        .find(|w| w.role.contains("TextInput") && w.placeholder.contains("Search maps"))
-        .cloned();
-    if let Some(search) = search {
-        ui.click_at(search.rect.center(), PointerButton::Primary);
-        ui.select_all();
-        ui.type_text("Torchlight");
-        ui.settle();
-    }
-    ui.click("Torchlight");
-    ui.settle();
+    load_map(ui, "Torchlight", "Torchlight");
     ui.frames(30);
     ui.check(ui.shows("Torchlight"), "the torchlight bench opens");
     let view = pos2(690.0, 560.0);
