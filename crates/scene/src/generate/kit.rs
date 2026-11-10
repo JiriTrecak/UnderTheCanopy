@@ -620,6 +620,64 @@ fn rigid(
     Some((arm, out))
 }
 
+/// One straight piece stack laid across a turn at `apex` from `d_in` to `d_out` (unit
+/// directions), along the mean of the two: on a concave turn its lip runs from one edge
+/// to the other, filling the corner; on a convex one it stands half as far back from the
+/// apex, so its ends reach a little past the edges and the apex is rock. With how far
+/// back along the incoming edge and on along the outgoing one the straight pieces stop
+/// (lapping it), or none when a layer has no straight piece.
+fn across(
+    kit: &KitLook,
+    node: Node,
+    apex: Vec2,
+    d_in: Vec2,
+    d_out: Vec2,
+) -> Option<(f32, f32, Vec<RockPiece>)> {
+    let along = (d_in + d_out).normalize_or_zero();
+    if along == Vec2::ZERO {
+        return None;
+    }
+    let out = Vec2::new(-along.y, along.x);
+    let convex = d_in.perp_dot(d_out) < 0.0;
+    let half_turn = d_in.angle_to(d_out).abs() * 0.5;
+    let has_two = !pieces(kit, KitRole::Straight, 2, false).is_empty();
+    let stack = layers(node.drop, has_two)?;
+    let nominal = f32::from(stack.levels) * LEVEL;
+    let (mut back, mut ahead) = (f32::MAX, f32::MAX);
+    let mut placed = Vec::new();
+    for (layer, &Layer { levels, below }) in stack.layers.iter().enumerate() {
+        let options = pieces(kit, KitRole::Straight, levels, false);
+        if options.is_empty() {
+            return None;
+        }
+        let (piece, model) = choose(&options, apex, layer as i64 + 50, None);
+        let half = piece.length * 0.5;
+        let reach = half * half_turn.tan();
+        let edge = apex + out * if convex { -0.5 * reach } else { reach };
+        let origin = edge - along * half;
+        // Where its ends stand along the two edges.
+        back = back.min((apex - origin).dot(d_in) - OVERLAP);
+        ahead = ahead.min((origin + along * piece.length - apex).dot(d_out) - OVERLAP);
+        placed.push(RockPiece {
+            model: model.to_owned(),
+            length: piece.length,
+            place: RockPlace::Rigid {
+                origin,
+                along,
+                turn: 0.0,
+                top: node.top,
+                drop: node.drop,
+            },
+            offset: -f32::from(below) * LEVEL,
+            height: f32::from(levels) * LEVEL,
+            nominal,
+            plate: piece.plate.unwrap_or(0.0),
+            vary: vary(apex, layer as i64 + 50, false, piece.plate.is_some()),
+        });
+    }
+    Some((back.max(0.0), ahead.max(0.0), placed))
+}
+
 /// The events of a line: its corners, diagonals and breaks, in order.
 fn events(kit: &KitLook, line: &Line) -> Vec<Event> {
     let n = line.nodes.len();
@@ -708,6 +766,22 @@ fn events(kit: &KitLook, line: &Line) -> Vec<Event> {
             .iter()
             .map(|&s| line.at(s).drop)
             .fold(node.drop, f32::max);
+        // A right-angle turn between two diagonals: one slab square to the turn instead
+        // of a corner piece standing at 45° to the cells it was made for.
+        let (d_in, d_out) = (line.direction(k - 1), line.direction(k));
+        if !chamfer && role != KitRole::Diagonal && d_in.x.abs().min(d_in.y.abs()) > 0.3 {
+            if let Some((back, ahead, pieces)) = across(kit, node, origin, d_in, d_out) {
+                out.push(Event {
+                    from: first - back,
+                    to: last + ahead,
+                    pieces,
+                    first,
+                    last,
+                });
+                k += 1;
+                continue;
+            }
+        }
         match rigid(kit, role, node, origin, along, snapped) {
             Some((arm, pieces)) => out.push(Event {
                 from: first - (arm - before).max(0.0),

@@ -52,7 +52,8 @@
       "Cliffs meeting both ground and water no longer break, and their corners meet cleanly.",
       "Cliffs stand exactly on their cells' edge, with no teeth at their foot.",
       "Cliff tops over water no longer show a dark band of wet soil.",
-      "Tall Charred cliffs no longer show stretched sand between their rocks, and a ledge's rim runs cleanly into a taller cliff."
+      "Tall Charred cliffs no longer show stretched sand between their rocks, and a ledge's rim runs cleanly into a taller cliff.",
+      "Cliff edges no longer form a spike where two diagonal walls meet at a right angle."
     ],
     "knownIssues": [
       "Maps no longer grow generated ground cover, rubble or scenery; hand-placed dressing comes next.",
