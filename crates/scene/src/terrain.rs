@@ -78,13 +78,19 @@ pub struct PaintWeights<'a> {
 
 /// Vertex weights (0–255) of the six built-in layers, the biome's `extras` extra ones
 /// (fed only by paint) and the custom ones (`cliffs[k]` says whether custom layer `k` is
-/// a cliff), from the paint layers in order.
+/// a cliff), from the paint layers in order. Later paint takes its share from the layers
+/// painted before it, except from a layer that fades (`soft[c]`, a built-in or extra
+/// layer with a `fade`, D125): its weight is its own coverage and stays under later
+/// paint, which the shader lays over it (D147). Taking a share from it as well left
+/// neither layer whole where two soft edges cross, and the base ground showed through.
 pub fn vertex_weights(
     g: &Grids<'_>,
     paints: &[PaintWeights<'_>],
     extras: usize,
     cliffs: &[bool],
+    soft: &[bool],
 ) -> Vec<Vec<u8>> {
+    let keeps = |c: usize| soft.get(c).copied().unwrap_or(false);
     let w = g.vertices;
     let n = w * w;
     let mut masks = vec![vec![0u8; n]; FIXED + extras + cliffs.len()];
@@ -109,20 +115,24 @@ pub fn vertex_weights(
             };
             let cliff = slot.is_some_and(|k| cliffs[k]);
             if !cliff {
-                let own = |c: usize| {
+                // Its own channel gains its weight; the others give up as much, but for
+                // a soft one.
+                let lay = |value: f32, c: usize| {
                     if paint.channel == Channel::Fixed(c) {
-                        weight
+                        value * (1.0 - weight) + weight
+                    } else if keeps(c) {
+                        value
                     } else {
-                        0.0
+                        value * (1.0 - weight)
                     }
                 };
-                grass = grass * (1.0 - weight) + own(GRASS);
-                road = road * (1.0 - weight) + own(DIRT);
-                stones = stones * (1.0 - weight) + own(STONES);
-                rock = rock * (1.0 - weight) + own(ROCK);
-                bed = bed * (1.0 - weight) + own(WATERBED);
+                grass = lay(grass, GRASS);
+                road = lay(road, DIRT);
+                stones = lay(stones, STONES);
+                rock = lay(rock, ROCK);
+                bed = lay(bed, WATERBED);
                 for (e, value) in extra.iter_mut().enumerate() {
-                    *value = *value * (1.0 - weight) + own(FIXED + e);
+                    *value = lay(*value, FIXED + e);
                 }
             }
             for (k, value) in custom.iter_mut().enumerate() {
@@ -594,7 +604,8 @@ pub fn build(
         sheet: &sheet,
     };
     let extras = fixed.len() - FIXED;
-    let mut masks = vertex_weights(&grids, &paints, extras, &cliffs);
+    let soft: Vec<bool> = fixed.iter().map(|l| l.fade > 0.0).collect();
+    let mut masks = vertex_weights(&grids, &paints, extras, &cliffs, &soft);
     let layout = decoded.texture;
     let codes = atlas_codes(&masks[FIXED + extras..], &cliffs, w, &layout, origin);
 
@@ -818,6 +829,7 @@ mod tests {
             &paints,
             0,
             &[false, false, true],
+            &[],
         );
         assert!(masks[SOIL].iter().all(|&v| v == 255));
         // Left: a, halved by dirt. Right: b, halved by dirt.
@@ -828,6 +840,35 @@ mod tests {
         assert_eq!(masks[DIRT][8], 128);
         // The cliff paint does not erase the grounds.
         assert_eq!(masks[FIXED + 2][8], 255);
+    }
+
+    /// Paint over a layer that fades leaves its weight whole (the later paint is laid
+    /// over it); over one that does not, it takes its share.
+    #[test]
+    fn later_paint_keeps_a_soft_layer_whole_under_it() {
+        let zero = vec![0.0; W * W];
+        let heights = vec![1.0; W * W];
+        let full = vec![1.0; W * W];
+        let half = vec![0.5; W * W];
+        let paints = [
+            PaintWeights {
+                channel: Channel::Fixed(FIXED),
+                weights: &full,
+            },
+            PaintWeights {
+                channel: Channel::Fixed(FIXED + 1),
+                weights: &half,
+            },
+        ];
+        let g = grids(&heights, &zero, &zero);
+        let mut soft = vec![false; FIXED + 2];
+        let hard = vertex_weights(&g, &paints, 2, &[], &soft);
+        assert_eq!(hard[FIXED][0], 128);
+        assert_eq!(hard[FIXED + 1][0], 128);
+        soft[FIXED] = true;
+        let kept = vertex_weights(&g, &paints, 2, &[], &soft);
+        assert_eq!(kept[FIXED][0], 255);
+        assert_eq!(kept[FIXED + 1][0], 128);
     }
 
     #[test]
@@ -844,7 +885,7 @@ mod tests {
             rock: &zero,
             sheet: &[],
         };
-        let masks = vertex_weights(&g, &[], 0, &[]);
+        let masks = vertex_weights(&g, &[], 0, &[], &[]);
         // x = 0: under water (waterbed, no grass); x = 4: dry, grass.
         assert_eq!(masks[WATERBED][W * 4], 255);
         assert_eq!(masks[GRASS][W * 4], 0);
