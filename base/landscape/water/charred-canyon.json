@@ -3,7 +3,7 @@
   "name": "Canyon river",
   "water": {
     "shallowColor": "#2a98a0",
-    "deepColor": "#586080",
+    "deepColor": "#645478",
     "clarity": 0.7,
     "rippleScale": 0.05,
     "rippleStrength": 0.022,
