@@ -322,6 +322,8 @@ impl Shell {
         let mut note: Option<String> = None;
         let edit = if op == "flat" {
             crate::world::flatten(session)
+        } else if op == "rebuild" {
+            crate::world::rebuild_hills(session)
         } else if op == "ramp" || op == "unramp" {
             use crate::world::ramp::{self, Footprint, Stamp};
             let blocks = crate::world::blocks_of(session).ok_or("The map has no blocks")?;
@@ -412,7 +414,7 @@ impl Shell {
                 "unslope" => (BlockTool::Slope, true),
                 other => {
                     return Err(format!(
-                        "No op {other}: flat, raise, lower, level, paint, ramp, unramp, cut, uncut, cells, uncells, fill, round, unround, slope, unslope"
+                        "No op {other}: flat, rebuild, raise, lower, level, paint, ramp, unramp, cut, uncut, cells, uncells, fill, round, unround, slope, unslope"
                     ));
                 }
             };

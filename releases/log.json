@@ -55,7 +55,8 @@
       "Maps with rock cliffs load and rebuild faster and use far less memory.",
       "Editor: tool clicks and terrain edits no longer freeze the map view.",
       "Charred: painted ground fades softly into its neighbours, plus a pale rock floor and a rocky crust to paint.",
-      "Cliff rims blend into the ground beside them, and cliff faces in canyon shade are no longer near black."
+      "Cliff rims blend into the ground beside them, and cliff faces in canyon shade are no longer near black.",
+      "Map editor: Slope's Rebuild hills remakes every hill on a map."
     ],
     "fixed": [
       "Changing a map's weather or time of day in the editor no longer resets its atmosphere.",
@@ -68,7 +69,8 @@
       "Water meets cliffs without gaps, and rims no longer show a line behind their edge stones.",
       "Shores and cliff edges stay continuous rock: no water showing behind corners, no plain wall in narrow coves, no dark strip along wall feet beside ramps.",
       "Ground decals near a cliff edge lie on the rim's rock instead of under it.",
-      "Cliffs end cleanly where they meet a hill, and no flat planes show between cliff rocks."
+      "Cliffs end cleanly where they meet a hill, and no flat planes show between cliff rocks.",
+      "Hills end cleanly where they meet a cliff: the cliff runs on down to the hill, and the hill's sides fall gently."
     ],
     "knownIssues": [
       "Maps no longer grow generated ground cover, rubble or scenery; hand-placed dressing comes next.",

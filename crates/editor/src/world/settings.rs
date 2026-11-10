@@ -139,7 +139,7 @@ pub fn show(
                             super::lights::panel(ui, session, content, docs, &mut edits);
                         }
                     }
-                    Some(sub) => super::strip::panel(ui, session, sub),
+                    Some(sub) => super::strip::panel(ui, session, sub, &mut edits),
                     None => {}
                 },
             }

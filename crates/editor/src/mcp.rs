@@ -280,7 +280,8 @@ pub struct MapBlocksArgs {
     /// The map: its id or its package path.
     pub map: String,
     /// What the block editor's tools do (D80): `flat` (starts the map again as level-1
-    /// ground), raise, lower, level, paint, ramp,
+    /// ground), `rebuild` (makes every hill again from the blocks, as the Slope tool's
+    /// Rebuild hills does, after a change to how hills are made), raise, lower, level, paint, ramp,
     /// unramp, cut, uncut, cells, uncells, fill, round, unround, slope, unslope.
     /// - raise, lower, level, paint: the blocks of the box `from`–`to`, or
     ///   with `points`, those within `radius` blocks of that line.

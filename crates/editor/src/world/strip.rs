@@ -621,7 +621,12 @@ pub(super) fn precision(ui: &mut Ui, session: &mut Session) {
 }
 
 /// The settings of the chosen subtool's tool, down the map panel.
-pub(super) fn panel(ui: &mut Ui, session: &mut Session, sub: Sub) {
+pub(super) fn panel(
+    ui: &mut Ui,
+    session: &mut Session,
+    sub: Sub,
+    edits: &mut Vec<crate::tabs::Edit>,
+) {
     let tool = session.blocks.tool;
     // A capture asks to see the kinds (they always show here).
     session.blocks.open_picker = false;
@@ -666,7 +671,7 @@ pub(super) fn panel(ui: &mut Ui, session: &mut Session, sub: Sub) {
             }
             match tool {
                 BlockTool::Ramp => ramp(ui, session),
-                BlockTool::Slope => slope(ui, session),
+                BlockTool::Slope => slope(ui, session, edits),
                 BlockTool::Cut => note(
                     ui,
                     "Click near a block's corner to cut it; again removes the cut.   T",
@@ -903,7 +908,7 @@ fn dir_named(short: &str) -> Option<u8> {
 
 /// Slope's stroke: making a hill (brush or lasso, its width, which side gives way) or
 /// removing one.
-fn slope(ui: &mut Ui, session: &mut Session) {
+fn slope(ui: &mut Ui, session: &mut Session, edits: &mut Vec<crate::tabs::Edit>) {
     section(ui, "Hill");
     if let Some(remove) = segments(
         ui,
@@ -917,6 +922,7 @@ fn slope(ui: &mut Ui, session: &mut Session) {
             Some(why) => note(ui, why),
             None => note(ui, "Click a hill to level it flat.   J"),
         }
+        rebuild_hills(ui, session, edits);
         return;
     }
     section(ui, "Area");
@@ -944,6 +950,20 @@ fn slope(ui: &mut Ui, session: &mut Session) {
     match &session.blocks.slope_note {
         Some(why) => note(ui, why),
         None => note(ui, "Stroke across an edge; Shift-click levels a hill.   J"),
+    }
+    rebuild_hills(ui, session, edits);
+}
+
+/// Every hill of the map made again the way hills are made now (a map saved before a
+/// change to them keeps its old heights until then).
+fn rebuild_hills(ui: &mut Ui, session: &mut Session, edits: &mut Vec<crate::tabs::Edit>) {
+    section(ui, "Whole map");
+    if ui
+        .button("Rebuild hills")
+        .on_hover_text("Remakes every hill on this map.")
+        .clicked()
+    {
+        edits.extend(super::rebuild_hills(session));
     }
 }
 
