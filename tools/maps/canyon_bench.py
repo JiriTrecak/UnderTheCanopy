@@ -353,74 +353,199 @@ def outline(view, kind):
     return west + east[::-1]
 
 
-def am(scenery, px, py, yaw, scale, level, back=None, ridge=None, sink=None):
-    """A mass of view A by where its foot's centre shows in the reference (pixels)."""
-    return (scenery, *A.at(px, py, level * 3.0), yaw, scale, level, back, ridge, sink)
+def hash2(ix, iz, seed):
+    h = (ix * 374761393 + iz * 668265263 + seed * 2147483647) & 0xFFFFFFFF
+    h = ((h ^ (h >> 13)) * 1274126177) & 0xFFFFFFFF
+    return ((h ^ (h >> 16)) & 0xFFFF) / 65535.0
 
 
-# A mass is sunk into the ground it stands on (metres), never set on it; one in water wades
-# less deep (WADE), its foot on the bed. Behind and beside it the ground rises against it with
-# the Shape tool (D122): one raise stroke along an arc round its back, MOUND centimetres
-# high at the arc and gone MOUND_REACH blocks from it. MASS_TINT brings the masses' baked
-# albedo down to the references' (the light pass's measure).
-SINK, WADE, MASS_TINT = 1.0, 0.4, '#7f6c71'
+def rock(piece, x, z, yaw=0, scale=1.0, at=6.0, back=None, ridge=None, lean=(0.0, 0.0),
+         ground=False, loose=False):
+    """A rock piece (scenery.charred-<piece>): yaw in degrees, its origin at height `at`
+    (metres; over the ground under it with `ground`), `lean` its pitch and roll (radians).
+    `back` is the bearing (degrees, 0 north, 90 east) of the ground behind a mass, which
+    rises against it as a mound; masses naming the same `ridge` share one mound running
+    behind them all. A `loose` stone gives way to a plant standing in its place."""
+    return {'piece': piece, 'x': round(x, 2), 'z': round(z, 2), 'yaw': yaw, 'scale': round(scale, 2),
+            'at': round(at, 2), 'back': back, 'ridge': ridge, 'lean': lean, 'ground': ground,
+            'loose': loose}
+
+
+# The rock pieces sink by their own origin (D136): a piece placed at its ground's height
+# stands a metre in it, a plate a few centimetres. Behind and beside a mass the ground
+# rises against it with the Shape tool (D122): one raise stroke along an arc round its
+# back, MOUND centimetres high at the arc and gone MOUND_REACH blocks from it.
 MOUND, MOUND_REACH, MOUND_FALLOFF = 150, 1.5, 0.85
-# The big rock masses placed by hand (the rock kit's scenery): (scenery, x, z, yaw in
-# degrees, scale, the ground level it stands on, back, ridge, sink). `back` is the bearing
-# (degrees, 0 north, 90 east) of the ground behind a mass, which rises against it as a
-# mound; masses naming the same `ridge` share one mound running behind them all. `sink`
-# is how deep it stands in its ground (metres) where that is not SINK.
-MASSES = [
-    # A: three on the plateau round the canyon's head, the big one over the water's end.
-    am('scenery.charred-mass-lobes', 220, 220, 0, 0.85, 2, 350),
-    am('scenery.charred-mass-pair', 480, 215, 0, 1.0, 2),
-    am('scenery.charred-mass-shelf', 690, 300, -23, 1.45, 2, 40),
-    # A: the central mass on the left bank's diagonal edge, its water side over the wall,
-    # and the chunk under it.
-    ('scenery.charred-mass-pair', 72.2, 99.4, 0, 1.5, 2, 280, 'bank', None),
-    ('scenery.charred-mass-lobes', 75.1, 105.7, 30, 0.95, 2, 250, 'bank', None),
-    # A: the boulders at the foot of the shelf's shore, standing in the water: they narrow
-    # the pinch and carry the waterline in from the shelf's rim.
-    am('scenery.charred-mass-lobes', 950, 835, 20, 0.75, 0, sink=WADE),
-    am('scenery.charred-mass-pair', 1150, 915, 0, 0.95, 0, sink=WADE),
-    am('scenery.charred-mass-lobes', 1250, 1115, 40, 0.9, 0, sink=WADE),
-    am('scenery.charred-mass-pair', 1480, 1400, 30, 1.1, 0, sink=WADE),
-    am('scenery.charred-mass-slab', 1500, 1620, 70, 0.9, 0, sink=WADE),
-    # B: the flat slab plate lying in the promontory's rim where the rim steps back (at
-    # 190.4, 211.0, its top just over the grass and its end out over the cliff) waits for
-    # its model: no mass there is flat enough to stand in for it.
-]
 # No mound within this reach (metres) of the canyon head's taper: its corners stand at the
 # water and cannot rise, so a mound beside them would leave a pit behind the head.
 MOUND_CLEAR = (70.0, 74.0, 5.0)
-# Each mass model's footprint radius (metres at scale 1).
-MASS_RADIUS = {'knob': 2.0, 'lobes': 3.2, 'pair': 3.4, 'shelf': 3.3, 'slab': 3.0}
+# Each mounded mass's footprint radius (metres at scale 1).
+MASS_RADIUS = {'mass-dome-a': 5.0, 'mass-dome-b': 4.4, 'mass-dome-c': 3.3, 'mass-dome-d': 3.4}
+# The plates' sizes across, and the large plates' tops over their origins (metres at scale 1).
+PLATE = {'slab-a': 6.0, 'slab-b': 4.8, 'slab-c': 2.4, 'slab-d': 2.0, 'slab-e': 1.6}
+PLATE_TOP = {'slab-a': 0.32, 'slab-b': 0.24}
+# The height canyon boulders and pool spires are placed at: their feet on the bed, the
+# waterline a little under their origin.
+WADE = 0.3
+
+
+def plates(line, top, seed, rows=2, size=(1.15, 1.45), over=0.5, bits=2, step=5.2):
+    """The fallen plates along a rim: `line` (world points) runs with the land on its
+    right, `top` is the land's height. The first row lies on the rim, each plate out over
+    it by `over` metres, turned and tilted a little; further rows lie behind, smaller,
+    lower and with gaps, and `bits` small plates lie strewn behind each. Where the rim
+    turns round the land's corner, one more plate lies on the corner."""
+    out = []
+    n = 0
+    spans = [(p, q, math.hypot(q[0] - p[0], q[1] - p[1])) for p, q in zip(line, line[1:])]
+    for k, ((x0, z0), (x1, z1), length) in enumerate(spans):
+        tx, tz = (x1 - x0) / length, (z1 - z0) / length
+        nx, nz = -tz, tx
+        count = max(1, round(length / step))
+        spots = [((j + 0.5) * length / count, nx, nz) for j in range(count)]
+        if k + 1 < len(spans):
+            (_, _), (x2, z2), after = spans[k + 1]
+            ux, uz = (x2 - x1) / after, (z2 - z1) / after
+            if tx * uz - tz * ux > 0.3:
+                # The rim turns round the land's corner: one plate on the corner itself.
+                bx, bz = nx - uz, nz + ux
+                norm = math.hypot(bx, bz)
+                spots.append((length, bx / norm, bz / norm))
+        for along, px, pz in spots:
+            n += 1
+
+            def r(j):
+                return hash2(n, j, seed)
+            reach = -over
+            for row in range(rows):
+                piece = 'slab-a' if r(20 + row) < 0.55 else 'slab-b'
+                scale = (size[0] + (size[1] - size[0]) * r(30 + row)) * (0.85 if row else 1.0)
+                across = PLATE[piece] * scale
+                centre = reach + across / 2 + (r(40 + row) - 0.5) * 0.5
+                reach += across * 0.8
+                if row and r(50 + row) < 0.3:
+                    continue
+                slide = along + (r(60 + row) - 0.5) * (2.0 if row else 0.6)
+                yaw = math.degrees(math.atan2(tx, tz)) + 90 * int(r(70 + row) * 4) + (r(80 + row) - 0.5) * 30
+                out.append(rock(piece, x0 + tx * slide + px * centre, z0 + tz * slide + pz * centre, round(yaw),
+                                scale, top + 0.02 + 0.1 * r(90 + row) - 0.05 * row,
+                                lean=(round((r(91 + row) - 0.5) * 0.06, 3), round((r(92 + row) - 0.5) * 0.06, 3))))
+            for j in range(bits):
+                piece = ('slab-c', 'slab-d', 'slab-e')[int(r(100 + j) * 2.99)]
+                slide = along + (r(110 + j) - 0.5) * length / count * 1.5
+                back = reach + 0.3 + r(120 + j) * 4.5
+                out.append(rock(piece, x0 + tx * slide + px * back, z0 + tz * slide + pz * back,
+                                round(r(130 + j) * 360), 0.8 + 0.8 * r(140 + j), 0.0, ground=True, loose=True))
+    return out
+
+
+def strewn(spots, count, seed, reach=1.6, size=(0.8, 1.6)):
+    """`count` small plates strewn on the ground round the `spots` (world points)."""
+    out = []
+    for j in range(count):
+        x, z = spots[j % len(spots)]
+        turn, far = hash2(j, 1, seed) * math.tau, reach * math.sqrt(hash2(j, 2, seed))
+        piece = ('slab-c', 'slab-d', 'slab-e')[int(hash2(j, 3, seed) * 2.99)]
+        out.append(rock(piece, x + far * math.sin(turn), z + far * math.cos(turn), round(hash2(j, 4, seed) * 360),
+                        size[0] + (size[1] - size[0]) * hash2(j, 5, seed), 0.0, ground=True, loose=True))
+    return out
+
+
+def boulder(piece, px, py, yaw, scale):
+    """A boulder of view A's canyon by where its foot shows in the reference (pixels)."""
+    return rock(piece, *A.at(px, py, 0.0), yaw, scale, WADE)
+
+
+def dome(piece, px, py, yaw, scale, back=None, ridge=None):
+    """A dome on view A's plateau by where its foot shows in the reference (pixels)."""
+    return rock(piece, *A.at(px, py, 6.0), yaw, scale, back=back, ridge=ridge)
+
+
+# The rock placed by hand (D136's pieces): red sandstone domes and the great overhang,
+# grey slate spikes and shards, pale fallen plates.
+ROCKS = [
+    # A: three domes on the plateau round the canyon's head, the big one over the water's
+    # end; the twin-lobed dome on the left bank's diagonal edge, its water side over the
+    # wall, and the chunk under it.
+    dome('mass-dome-d', 225, 175, 0, 1.15, back=350),
+    dome('mass-dome-c', 480, 140, 0, 1.3),
+    dome('mass-dome-b', 740, 330, -23, 1.1, back=40),
+    rock('mass-dome-a', 72.2, 99.4, 0, back=280, ridge='bank'),
+    rock('mass-dome-c', 75.3, 106.5, 80, 1.0, back=250, ridge='bank'),
+    # A: rock along the left bank's rim, where the reference's rim is rock rather than
+    # the rim's pale plates: between the head and the central mass, and just under it.
+    dome('mass-dome-d', 340, 480, 50, 0.85),
+    dome('mass-dome-b', 450, 640, 60, 0.85),
+    dome('mass-dome-d', 790, 1260, 60, 0.75),
+    # A: the boulders at the foot of the shelf's shore, standing in the water: they narrow
+    # the pinch and carry the waterline in from the shelf's rim.
+    boulder('mass-dome-c', 950, 835, 20, 0.7),
+    boulder('mass-dome-d', 1150, 915, 0, 0.85),
+    boulder('mass-dome-c', 1250, 1115, 40, 0.75),
+    boulder('mass-dome-d', 1480, 1400, 30, 0.95),
+    boulder('mass-dome-c', 1500, 1620, 70, 0.7),
+    # B: the great overhang, T's face over the pool's west shore, its brow out east; the
+    # great arch from wall E, its foot on the pool's bed and its roof over the notch.
+    rock('mass-overhang', 172.5, 194.5, 0, 1.15),
+    rock('mass-arch', 190.5, 188.0, -20, 1.15, 0.0),
+    # C: slate spires on the court at the foot of the pit's east wall.
+    rock('shard-c', 40.4, 159.1, 0, 2.2, 0.0),
+    rock('spikes-b', 42.0, 159.7, 30, 0.8, 0.0),
+    rock('shard-a', 43.7, 161.5, 90, 1.3, 0.0),
+    # D: the great spikes filling the notch's head, standing in the pool, their back on
+    # the plateau; lower spikes and a shard widen their foot; a spire in the water at each
+    # bank's front corner; two flat stones back on the plateau.
+    rock('spikes-great', 115.0, 190.5, 0, 1.0, WADE),
+    rock('spikes-a', 116.4, 185.2, 150, 1.0),
+    rock('spikes-a', 119.8, 191.0, 60, 1.1),
+    rock('spikes-b', 110.5, 190.0, -30, 0.9),
+    rock('spikes-b', 110.3, 192.6, 20, 1.1, WADE),
+    rock('shard-a', 118.9, 193.6, 200, 2.0, WADE),
+    rock('shard-c', 101.6, 205.6, 0, 2.4, WADE),
+    rock('shard-a', 122.4, 207.6, 140, 1.6, WADE),
+    rock('slab-d', 106.3, 184.9, 15, at=0.0, ground=True),
+    rock('slab-e', 104.8, 187.4, 110, at=0.0, ground=True),
+    # E: the stack of plates at the head of the edge, and loose stones on the hill.
+    rock('slab-b', 47.0, 36.2, 30, 0.8),
+    rock('slab-b', 47.0, 36.2, 190, 0.7, 6.25),
+    rock('slab-c', 47.3, 36.0, 100, 1.2, 6.45),
+    rock('slab-c', 39.0, 31.2, 20, at=0.0, ground=True),
+    rock('slab-d', 41.3, 30.6, 75, at=0.0, ground=True),
+    rock('slab-e', 43.2, 31.5, -30, at=0.0, ground=True),
+    rock('slab-c', 42.2, 32.4, 140, 0.8, at=0.0, ground=True),
+]
+# The plates along the rims of C, D and E (each line with the land on its right): wide
+# cracked plates reaching well back from the rim, with fragments strewn behind them.
+ROCKS += plates([(60, 164), (48, 164), (40, 156), (40, 152), (36, 148), (28, 148), (28, 164), (8, 164)],
+                6.0, 31, size=(0.9, 1.2), step=4.2)
+ROCKS += plates([(108, 188), (108, 196), (104, 200), (104, 204), (92, 204), (92, 220)], 6.0, 41, rows=3)
+ROCKS += plates([(140, 208), (124, 208), (120, 204), (120, 188)], 6.0, 43)
+ROCKS += plates([(39, 34), (47.5, 36), (48, 40), (56, 48), (56, 58)], 6.0, 51, rows=1, size=(0.85, 1.1), bits=1)
+# Fragments right of C's pit and behind D's west bank, E's court of pebbles on the flat.
+ROCKS += strewn([(40.2, 146.5), (44.2, 148.7), (46.0, 150.4), (42.4, 147.4)], 16, 33, size=(0.5, 1.0))
+ROCKS += strewn([(101.2, 186.8), (105.6, 186.8), (103.5, 189.0), (107.5, 188.5)], 16, 43, size=(0.5, 1.0))
+ROCKS += strewn([(50.0, 28.0), (55.1, 32.7), (52.7, 36.3), (49.0, 32.7), (52.0, 31.5)], 24, 53, reach=2.2,
+                size=(0.35, 0.7))
 
 
 # The small plants and dead wood (scenery.charred-<piece>), standing on the ground: (piece,
 # x, z, yaw in radians, scale). Where a reference shows a plant, the nearest piece stands
 # there; the rest keep to how the references dress such ground: rosettes at rock feet and
-# along rims in twos and threes, flat rosettes in thin grass, spear leaves in pairs against
-# rock, bushes at grass edges, dead wood alone on open sand, groups well apart, open sand
-# almost bare.
+# along rims in twos and threes, spear leaves in pairs against rock, bushes at grass
+# edges, dead wood alone on open sand, pale dry ferns on open sand and between the plates,
+# thorn reeds at a wall's foot and in the shallows, groups well apart, open sand almost
+# bare.
 PLANTS = [
-    # A, left bank: against the head's rocks, on the open sand west of them, beside the
-    # central mass, in the thin grass under it and down the rim.
-    ('spearleaf', 62.5, 78.4, 1.58, 1.1),
-    ('spearleaf', 63.4, 77.6, 1.391, 0.8),
+    # A, left bank: a bush at the head, dead wood on the open sand, two small tufts beside
+    # the central mass and three dark ones down the rim under it.
     ('sage-bush', 75.4, 73.2, -3.006, 1.0),
     ('dead-bush', 61.7, 88.1, 3.016, 1.0),
     ('twigs', 62.7, 89.4, 0.681, 0.9),
-    ('spearleaf', 69.2, 92.5, 2.95, 1.0),
-    ('spearleaf', 68.8, 94.0, 2.38, 0.8),
-    ('rosette', 64.1, 97.9, 0.069, 1.05),
-    ('rosette', 66.7, 97.8, 0.511, 0.9),
-    ('agave', 62.6, 102.3, 0.57, 1.0),
-    ('agave', 63.1, 103.7, 0.36, 0.85),
+    ('rosette', 64.1, 97.9, 0.069, 0.7),
+    ('rosette', 66.7, 97.8, 0.511, 0.65),
     ('rosette', 75.1, 111.4, -0.102, 0.95),
     ('rosette', 75.2, 114.0, -2.664, 1.1),
     ('rosette', 74.2, 116.5, -0.672, 0.9),
-    ('agave', 77.2, 118.3, 0.494, 0.8),
     ('branch', 64.0, 113.6, -1.36, 1.0),
     # A, right bank: at the head's grass, and dark in the shaded sward.
     ('sage-bush', 84.7, 88.9, -2.72, 0.9),
@@ -441,48 +566,93 @@ PLANTS = [
     ('spearleaf', 200.5, 193.6, -1.87, 1.0),
     ('spearleaf', 203.2, 193.9, 3.11, 0.85),
     ('twigs', 166.3, 215.5, 2.61, 0.9),
-    # C: dead wood on the plateau's sand, reeds on the court's floor in front of the pit.
-    ('twigs', 41.0, 147.2, -0.06, 0.9),
-    ('dead-bush', 23.0, 145.4, 1.74, 0.9),
-    ('spearleaf', 32.7, 160.4, -2.48, 1.0),
-    ('spearleaf', 33.4, 161.2, -2.94, 0.8),
-    # D: pale rosettes behind both banks' rims, a shrub and twigs back on the plateau.
-    ('rosette', 107.1, 189.9, -0.96, 0.9),
-    ('rosette', 104.0, 191.9, -0.67, 1.0),
-    ('rosette', 101.7, 194.3, 2.68, 0.85),
-    ('rosette', 99.5, 199.0, 0.23, 1.05),
-    ('rosette', 123.1, 194.8, 2.6, 0.9),
-    ('rosette', 126.4, 199.2, 1.14, 1.0),
-    ('rosette', 125.2, 201.5, 1.28, 0.9),
-    ('rosette', 125.1, 203.0, 0.36, 1.0),
-    ('rosette', 129.6, 205.9, 2.85, 0.95),
+    # C: dead wood on the plateau's sand, pale ferns left of the pit, thin thorn spikes on
+    # the pit's floor and reeds on the court in front of it.
+    ('twigs', 41.0, 144.2, -0.06, 0.9),
+    ('dead-bush', 19.0, 145.4, 1.74, 0.9),
+    ('dry-fern', 23.7, 148.7, 0.4, 1.0),
+    ('dry-fern-small', 23.1, 150.2, 2.1, 1.0),
+    ('dry-fern', 24.9, 148.1, -1.2, 0.9),
+    ('dry-fern-small', 22.0, 147.6, 1.3, 1.1),
+    ('thorn-reeds-thin', 36.9, 154.7, 0.3, 1.0),
+    ('thorn-reeds-thin', 38.8, 155.6, 2.2, 0.85),
+    ('thorn-reeds-thin', 36.3, 159.1, -1.1, 1.05),
+    ('thorn-reeds', 32.9, 160.7, -2.48, 0.9),
+    ('thorn-reeds-bulb', 34.0, 161.3, 1.2, 0.8),
+    # D: pale ferns on both banks' plates, a shrub and twigs back on the plateau.
+    ('dry-fern', 107.0, 190.1, -0.96, 1.4),
+    ('dry-fern', 104.5, 192.1, -0.67, 1.5),
+    ('dry-fern-small', 103.2, 190.9, 2.0, 1.4),
+    ('dry-fern', 101.7, 194.6, 2.68, 1.4),
+    ('dry-fern', 99.7, 199.5, 0.23, 1.5),
+    ('dry-fern', 123.4, 195.1, 2.6, 1.4),
+    ('dry-fern', 126.1, 199.2, 1.14, 1.5),
+    ('dry-fern-small', 125.2, 201.2, 1.28, 1.4),
+    ('dry-fern', 125.2, 203.3, 0.36, 1.4),
+    ('dry-fern', 129.2, 206.2, 2.85, 1.45),
     ('dry-shrub', 109.4, 178.1, -1.45, 0.9),
     ('twigs', 98.2, 184.2, 0.39, 0.9),
-    # E: a row of rosettes behind the edge's slabs, a bush and dead wood on the flat.
-    ('rosette', 45.9, 42.1, 0.46, 1.0),
-    ('rosette', 47.7, 42.0, 1.88, 0.9),
-    ('rosette', 48.1, 43.7, -1.03, 1.0),
-    ('rosette', 48.7, 45.2, 0.68, 0.9),
+    # E: pale ferns behind the edge's plates, thorn reeds at the edge's foot and in the
+    # shallows, a bush and dead wood on the flat.
+    ('dry-fern', 45.9, 42.1, 0.46, 1.0),
+    ('dry-fern-small', 47.7, 42.0, 1.88, 1.0),
+    ('dry-fern', 48.1, 43.7, -1.03, 1.05),
+    ('dry-fern', 48.7, 45.2, 0.68, 0.9),
+    ('thorn-reeds-thin', 49.3, 36.7, 0.5, 0.9),
+    ('thorn-reeds-bulb', 50.3, 37.3, 2.4, 0.9),
+    ('thorn-reeds', 53.1, 39.3, -0.7, 0.9),
+    ('thorn-reeds-thin', 53.5, 40.6, 1.6, 1.0),
+    ('thorn-reeds', 57.6, 41.2, 2.9, 1.0),
+    ('thorn-reeds-bulb', 57.9, 42.4, -2.0, 0.85),
+    ('thorn-reeds', 57.7, 46.5, 0.9, 1.05),
     ('sage-bush', 49.2, 22.2, -1.79, 0.9),
     ('dry-shrub', 63.8, 29.0, 2.84, 0.9),
     ('branch', 42.0, 24.5, 2.72, 1.0),
 ]
+# A loose stone gives way to a plant standing in its place (a plant on a plate stands on it).
+ROCKS = [r for r in ROCKS if not (r['loose'] and any(
+    math.hypot(r['x'] - x, r['z'] - z) < 0.5 * PLATE[r['piece']] * r['scale'] + 0.9 for _, x, z, _, _ in PLANTS))]
 
 
 def mounds():
     """The raise strokes (world points) of the mounds: one for each ridge, along the arcs
     behind its masses, in their order."""
     ridges = {}
-    for k, (scenery, x, z, _, scale, _, back, ridge, _) in enumerate(MASSES):
-        if back is None:
+    for k, r in enumerate(ROCKS):
+        if r['back'] is None:
             continue
-        r = 0.85 * scale * MASS_RADIUS[scenery.rsplit('-', 1)[1]]
-        arc = [[round(x + r * math.sin(math.radians(back + turn)), 2),
-                round(z - r * math.cos(math.radians(back + turn)), 2)] for turn in (-60, 0, 60)]
-        cx, cz, reach = MOUND_CLEAR
-        ridges.setdefault(ridge or k, []).extend(
-            p for p in arc if math.hypot(p[0] - cx, p[1] - cz) > reach)
+        reach = 0.85 * r['scale'] * MASS_RADIUS[r['piece']]
+        arc = [[round(r['x'] + reach * math.sin(math.radians(r['back'] + turn)), 2),
+                round(r['z'] - reach * math.cos(math.radians(r['back'] + turn)), 2)] for turn in (-60, 0, 60)]
+        cx, cz, clear = MOUND_CLEAR
+        ridges.setdefault(r['ridge'] or k, []).extend(
+            p for p in arc if math.hypot(p[0] - cx, p[1] - cz) > clear)
     return list(ridges.values())
+
+
+def placed():
+    """The map's scenery objects: the rock, then the plants."""
+    out = []
+    for k, r in enumerate(ROCKS):
+        o = {'id': f'rock.{k}', 'asset': f"scenery.charred-{r['piece']}", 'x': r['x'], 'z': r['z'],
+             'elevation': r['at'], 'heightMode': 'terrain' if r['ground'] else 'absolute',
+             'yaw': round(math.radians(r['yaw']), 4), 'scale': r['scale']}
+        if r['lean'][0]:
+            o['pitch'] = r['lean'][0]
+        if r['lean'][1]:
+            o['roll'] = r['lean'][1]
+        out.append(o)
+    for k, (piece, x, z, yaw, scale) in enumerate(PLANTS):
+        o = {'id': f'plant.{k}', 'asset': f'scenery.charred-{piece}', 'x': x, 'z': z,
+             'elevation': 0.0, 'heightMode': 'terrain', 'yaw': yaw, 'scale': scale}
+        # A plant on a plate stands on the plate's top.
+        tops = [r['at'] + PLATE_TOP[r['piece']] * r['scale'] for r in ROCKS
+                if r['piece'] in PLATE_TOP and not r['ground']
+                and math.hypot(r['x'] - x, r['z'] - z) < 0.4 * PLATE[r['piece']] * r['scale']]
+        if tops:
+            o['elevation'], o['heightMode'] = round(max(tops), 2), 'absolute'
+        out.append(o)
+    return out
 
 
 def shots(argv):
@@ -515,12 +685,6 @@ def shots(argv):
         subprocess.run(cmd, cwd=ROOT, check=True)
 
 
-def hash2(ix, iz, seed):
-    h = (ix * 374761393 + iz * 668265263 + seed * 2147483647) & 0xFFFFFFFF
-    h = ((h ^ (h >> 13)) * 1274126177) & 0xFFFFFFFF
-    return ((h ^ (h >> 16)) & 0xFFFF) / 65535.0
-
-
 def noise(x, z, scale, seed):
     """Smooth value noise, 0–1, features about `scale` cells across."""
     x, z = x / scale, z / scale
@@ -541,7 +705,7 @@ def fbm(x, z, scale, seed):
 # (solid rim rock).
 SAND, GRASS, RIM, WET, ROCK = 0, 1, 2, 3, 5
 # The biome's grass kinds (`grass` in charred.json, from 1).
-NONE, RIM_GRASS, SHORT_GRASS, TALL_TUFTS, RIM_MEADOW = 0, 1, 2, 3, 4
+NONE, RIM_GRASS, SHORT_GRASS, TALL_TUFTS, RIM_MEADOW, STRAW = 0, 1, 2, 3, 4, 5
 
 
 def rims(heights, water, span):
@@ -749,11 +913,16 @@ def thin(x, z, share, seed):
 
 
 def dry(x, z, share, seed):
-    """A dry sward's cell: short straw with a few longer clumps, on `share` of the cells,
-    over the sand."""
+    """A dry sward's cell: pale straw on `share` of the cells. A thin sward stands on the
+    sand (where the renderer grows a painted kind thinly), a dense one (DENSE and more) on
+    the grass soil, which the renderer grows a full sward on."""
     if not thin(x, z, share, seed):
         return SAND, NONE
-    return SAND, RIM_GRASS if fbm(x, z, 5, seed + 3) > 0.7 else SHORT_GRASS
+    return (GRASS if share >= DENSE else SAND), STRAW
+
+
+# The share from which a dry sward is dense.
+DENSE = 0.6
 
 
 # Spot C's ground in its reference's pixels: dry grass over the plateau's far left and far
@@ -860,6 +1029,15 @@ def cover(heights, water, span):
                 blades[i] = kind
                 # The dry swards of C, D and E stand on bare sand.
                 sandy[i] = soil == SAND
+    # Nothing grows under a plate.
+    for r in ROCKS:
+        if r['piece'] not in ('slab-a', 'slab-b'):
+            continue
+        reach = 0.5 * PLATE[r['piece']] * r['scale']
+        for cz in range(int(r['z'] - reach) + HALO, int(r['z'] + reach) + HALO + 1):
+            for cx in range(int(r['x'] - reach) + HALO, int(r['x'] + reach) + HALO + 1):
+                if math.hypot(cx - HALO + 0.5 - r['x'], cz - HALO + 0.5 - r['z']) < reach:
+                    blades[cz * span + cx] = NONE
     ground = bytearray(GRASS if c and not dry_sand else g for g, c, dry_sand in zip(ground, blades, sandy))
     return ground, blades
 
@@ -954,16 +1132,8 @@ def author():
     blocks('cells', kind='shallow', points=E.line(3.0, E_SPREAD), radius=E_SPREAD_REACH)
 
     S = f'maps/showcase/{M}.utcm/scenery.json'
-    c.call('edit', label='The rock masses and the plants', commands=[
-        {'op': 'set', 'document': S, 'pointer': '/objects', 'value': [
-            {'id': f'mass.{k}', 'asset': asset, 'x': round(x, 2), 'z': round(z, 2),
-             'elevation': level * 3.0 - (SINK if sink is None else sink),
-             'heightMode': 'absolute', 'yaw': round(math.radians(yaw), 4), 'scale': scale,
-             'tint': MASS_TINT}
-            for k, (asset, x, z, yaw, scale, level, _, _, sink) in enumerate(MASSES)] + [
-            {'id': f'plant.{k}', 'asset': f'scenery.charred-{piece}', 'x': x, 'z': z,
-             'elevation': 0.0, 'heightMode': 'terrain', 'yaw': yaw, 'scale': scale}
-            for k, (piece, x, z, yaw, scale) in enumerate(PLANTS)]},
+    c.call('edit', label='The rock and the plants', commands=[
+        {'op': 'set', 'document': S, 'pointer': '/objects', 'value': placed()},
     ])
     # The ground mounded up behind each mass.
     for stroke in mounds():
