@@ -6,28 +6,28 @@
       "role": "straight",
       "levels": 1,
       "length": 4.0,
-      "plate": 3.5
+      "plate": 2.9
     },
     {
       "model": "asset.models.environment.charred-edge-1l-straight-b",
       "role": "straight",
       "levels": 1,
       "length": 4.0,
-      "plate": 3.5
+      "plate": 3.6
     },
     {
       "model": "asset.models.environment.charred-edge-1l-straight-c",
       "role": "straight",
       "levels": 1,
       "length": 4.0,
-      "plate": 3.5
+      "plate": 3.2
     },
     {
       "model": "asset.models.environment.charred-edge-1l-straight-d",
       "role": "straight",
       "levels": 1,
       "length": 4.0,
-      "plate": 3.5
+      "plate": 3.8
     },
     {
       "model": "asset.models.environment.charred-edge-1l-outer",
@@ -59,19 +59,22 @@
       "model": "asset.models.environment.charred-edge-2l-straight-a",
       "role": "straight",
       "levels": 2,
-      "length": 4.0
+      "length": 4.0,
+      "plate": 3.5
     },
     {
       "model": "asset.models.environment.charred-edge-2l-straight-b",
       "role": "straight",
       "levels": 2,
-      "length": 4.0
+      "length": 4.0,
+      "plate": 3.5
     },
     {
       "model": "asset.models.environment.charred-edge-2l-straight-c",
       "role": "straight",
       "levels": 2,
-      "length": 4.0
+      "length": 4.0,
+      "plate": 3.5
     },
     {
       "model": "asset.models.environment.charred-edge-2l-outer",

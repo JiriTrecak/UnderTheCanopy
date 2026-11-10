@@ -66,10 +66,11 @@ PLATE = 3.5         # how far a slab straight's plate reaches back from the edge
 SINK = -0.06        # the plate's inner metre ends this far below the ground, so ground paint runs over it
 
 
-def set_back(role):
-    """The depth the top reaches back for this role: a slab straight's deep plate, else 2 m."""
+def set_back(role, plate=None):
+    """The depth the top reaches back for this role: a slab straight's deep plate (the piece's own
+    `plate`, so neighbours' inner edges differ, else PLATE), else 2 m."""
     global BACK
-    BACK = PLATE if SLAB and role in ('straight', 'diagonal') else 2.0
+    BACK = (plate or PLATE) if SLAB and role in ('straight', 'diagonal') else 2.0
 
 
 def set_style(item, spec):
@@ -78,7 +79,7 @@ def set_style(item, spec):
     global SLAB, CRISP
     SLAB = item.get('style', spec.get('style')) == 'slab'
     CRISP = bool(item.get('crisp', spec.get('crisp', False)))
-    set_back(item['role'])
+    set_back(item['role'], item.get('plate'))
 
 
 def slab_top(Y, d, surface):
@@ -1264,23 +1265,72 @@ def crisp_plates(obj, item):
 TEXTURE = 1024   # kit piece textures: exactly this square (the rock pass's tile arrays)
 
 
-# The kit's stone: the masses' shared palette (D129; tools/props/import_tripo.py), judged in game
-# under the Charred light against view A (lit top #774332, shoulder #5a2f27, face #2e1616).
-STONE_MEAN = '#3d1e15'
-STONE_DARK = '#301617'
-STONE_LIGHT = '#754831'
+# The kit's stone, by what a texel is: plate tops close to the ground's value (the references:
+# lit rock #a76b50 beside lit sand #94653a, so tops ≈ 1.05 × the sand's albedo, hue 14–17°, a
+# little less saturated), rims and shoulders a mid tone, the face dark; the dark lives in the
+# cracks and under the rims, never on the tops. Sand settles in the tops' hollows and over their
+# back third (the ground's albedo: charred-sand × its biome tint), so a plate grows out of the
+# ground. Judged in game under the Charred light (D130).
+STONE_TOP = '#a0684f'
+STONE_RIM = '#6e4031'
+STONE_FACE = '#4a2520'
+STONE_DUST = '#9a6833'
 STONE_CONTRAST = 1.3
 STONE_GRAIN = 0.06       # fine grain: texel value varies by about this much (weathered, pitted stone)
 
 
-def grade_stone(img):
-    """Regrades a baked base colour to the kit's stone (the masses' palette): the texture's own
-    light and dark kept round a new mean (`STONE_MEAN`, widened by `STONE_CONTRAST`), darker
-    texels leaning to `STONE_DARK`'s hue, lighter ones to `STONE_LIGHT`'s, and a fine grain of
-    about `STONE_GRAIN` in value, so Tripo's drifting colours (a lilac top, a blue-grey face)
-    become one warm dusty red-brown stone with weathered tops."""
+def texel_attributes(obj, size):
+    """Per texel of the piece's UV layout: how far the surface faces up (normal Z), how far it
+    lies behind the edge line (game −Z), its height (game Y), and which texels are covered;
+    spread a few texels past each island so filtering finds the same values."""
+    me = obj.data
+    me.calc_loop_triangles()
+    uv = np.empty(len(me.loops) * 2, np.float32)
+    me.uv_layers.active.data.foreach_get('uv', uv)
+    uv = uv.reshape(-1, 2) * size - 0.5
+    co = np.empty(len(me.vertices) * 3, np.float32)
+    me.vertices.foreach_get('co', co)
+    co = co.reshape(-1, 3)
+    out = np.zeros((3, size, size), np.float32)
+    cover = np.zeros((size, size), bool)
+    for t in me.loop_triangles:
+        a, b, c = (uv[i] for i in t.loops)
+        x0, x1 = int(max(math.floor(min(a[0], b[0], c[0])), 0)), int(min(math.ceil(max(a[0], b[0], c[0])), size - 1))
+        y0, y1 = int(max(math.floor(min(a[1], b[1], c[1])), 0)), int(min(math.ceil(max(a[1], b[1], c[1])), size - 1))
+        den = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1])
+        if x1 < x0 or y1 < y0 or abs(den) < 1e-9:
+            continue
+        xs, ys = np.meshgrid(np.arange(x0, x1 + 1, dtype=np.float32), np.arange(y0, y1 + 1, dtype=np.float32))
+        u = ((b[1] - c[1]) * (xs - c[0]) + (c[0] - b[0]) * (ys - c[1])) / den
+        v = ((c[1] - a[1]) * (xs - c[0]) + (a[0] - c[0]) * (ys - c[1])) / den
+        inside = (u >= -0.02) & (v >= -0.02) & (u + v <= 1.02)
+        p = [co[i] for i in t.vertices]
+        # Blender frame: Z up (the facing), Y = game −Z (how far behind the edge), Z = height.
+        fields = (np.full(xs.shape, t.normal.z, np.float32),
+                  p[0][1] * u + p[1][1] * v + p[2][1] * (1 - u - v),
+                  p[0][2] * u + p[1][2] * v + p[2][2] * (1 - u - v))
+        for k, f in enumerate(fields):
+            out[k, y0:y1 + 1, x0:x1 + 1][inside] = f[inside]
+        cover[y0:y1 + 1, x0:x1 + 1] |= inside
+    known = cover.copy()
+    for _ in range(12):
+        for axis, step in ((0, 1), (0, -1), (1, 1), (1, -1)):
+            near_known = np.roll(known, step, axis)
+            take = ~known & near_known
+            for k in range(3):
+                out[k][take] = np.roll(out[k], step, axis)[take]
+            known |= take
+    return out[0], out[1], out[2], cover
+
+
+def grade_stone(img, obj):
+    """Regrades a baked base colour to the kit's stone by what each texel is (see STONE_*): the
+    texture's own light and dark kept round each part's colour (widened by STONE_CONTRAST, its
+    darkest marks, Tripo's painted cracks, kept dark but never black), sand in the tops' hollows
+    and over their back third, and a fine grain."""
     px = materials.read(img)
     h, w = px.shape[:2]
+    up, behind, height, cover = texel_attributes(obj, w)
     rgb = px[..., :3]
     weights = np.array([0.2126, 0.7152, 0.0722], np.float32)
     luma = np.maximum(rgb @ weights, 1e-4)
@@ -1288,20 +1338,60 @@ def grade_stone(img):
     def colour(hex_):
         return np.array([int(hex_[i:i + 2], 16) / 255 for i in (1, 3, 5)], np.float32)
 
-    mean = colour(STONE_MEAN)
-    # Tripo paints its cracks as hard, aliased dark lines: they stay dark, never black.
-    rel = np.maximum(np.log(luma / float(np.median(luma))) * STONE_CONTRAST, math.log(0.5))
-    lo, hi = np.percentile(rel, [5, 95])
-    t = np.clip((rel - lo) / max(hi - lo, 1e-4), 0.0, 1.0)[..., None]
-    dark, light = colour(STONE_DARK), colour(STONE_LIGHT)
-    chroma = (dark / float(dark @ weights)) * (1 - t) + (light / float(light @ weights)) * t
+    top = smoothstep(0.55, 0.85, up)
+    # Each part keeps its own light and dark round its own colour: the tops' median is the tops'
+    # colour, the rest's median the rims' and face's.
+    upward = cover & (top > 0.5)
+    rest = cover & (top <= 0.5)
+    med_top = float(np.median(luma[upward])) if upward.any() else float(np.median(luma))
+    med_rest = float(np.median(luma[rest])) if rest.any() else float(np.median(luma))
+    rel = np.log(luma / (med_top * top + med_rest * (1 - top)))
+    rel = np.maximum(rel * STONE_CONTRAST, math.log(0.45))
+    band = smoothstep(-1.2, -0.5, height)  # the rims and shoulders: the top metre of the face
+    base = (colour(STONE_FACE)[None, None] * (1 - band[..., None])
+            + colour(STONE_RIM)[None, None] * band[..., None])
+    base = base * (1 - top[..., None]) + colour(STONE_TOP)[None, None] * top[..., None]
     rng = np.random.default_rng(zlib.crc32(img.name.encode()))
     grain = rng.normal(0.0, 1.0, (h, w)).astype(np.float32)
-    for _ in range(2):  # a fine grain, a texel or two across, not noise
+    for _ in range(2):
         grain = (grain + np.roll(grain, 1, 0) + np.roll(grain, 1, 1) + np.roll(grain, -1, 0) + np.roll(grain, -1, 1)) / 5
-    grain = 1.0 + STONE_GRAIN * grain / max(float(grain.std()), 1e-4) * 0.5
-    value = float(mean @ weights) * np.exp(rel) * grain
-    px[..., :3] = np.clip(chroma * value[..., None], 0.0, 1.0)
+    grain = 1.0 + STONE_GRAIN * 0.5 * grain / max(float(grain.std()), 1e-4)
+    out = base * (np.exp(rel) * grain)[..., None]
+    # Sand: in the tops' hollows (a little), over their back third (most), on up-facing texels only.
+    back = smoothstep(BACK * 0.55, BACK * 0.95, behind)
+    hollow = np.clip(-rel / 0.5, 0.0, 1.0) * 0.35
+    dust = np.clip(np.maximum(back * 0.75, hollow), 0.0, 0.85) * top
+    out = out * (1 - dust[..., None]) + colour(STONE_DUST)[None, None] * grain[..., None] * dust[..., None]
+    px[..., :3] = np.clip(out, 0.0, 1.0)
+    materials.write(img, px)
+    print('stone: top %s, face %s' % (
+        np.round(out[cover & (top > 0.9)].mean(axis=0), 3).tolist() if (cover & (top > 0.9)).any() else '-',
+        np.round(out[cover & (top < 0.1) & (band < 0.1)].mean(axis=0), 3).tolist()
+        if (cover & (top < 0.1) & (band < 0.1)).any() else '-'))
+
+
+def grain_normals(img, strength=0.07):
+    """Weathered, pitted stone in the normal map too: a fine grain (a texel or two across) and a
+    coarser pitting tilt the baked tangent normals by a few degrees, then they are renormalised."""
+    px = materials.read(img)
+    h, w = px.shape[:2]
+    rng = np.random.default_rng(zlib.crc32(img.name.encode()))
+
+    def field(passes):
+        f = rng.normal(0.0, 1.0, (h, w)).astype(np.float32)
+        for _ in range(passes):
+            f = (f + np.roll(f, 1, 0) + np.roll(f, 1, 1) + np.roll(f, -1, 0) + np.roll(f, -1, 1)) / 5
+        return f / max(float(f.std()), 1e-4)
+
+    # The slope of a height field gives the tilt: fine grain plus coarser pits.
+    height = field(1) + 0.6 * field(6)
+    dx = (np.roll(height, -1, 1) - np.roll(height, 1, 1)) * 0.5
+    dy = (np.roll(height, -1, 0) - np.roll(height, 1, 0)) * 0.5
+    n = px[..., :3] * 2.0 - 1.0
+    n[..., 0] -= strength * dx
+    n[..., 1] -= strength * dy
+    n /= np.maximum(np.linalg.norm(n, axis=2, keepdims=True), 1e-4)
+    px[..., :3] = n * 0.5 + 0.5
     materials.write(img, px)
 
 
@@ -1365,9 +1455,10 @@ def bake_textures(obj, high, item):
                  margin_type='EXTEND', target='IMAGE_TEXTURES', use_clear=False)
     nt.nodes.active = base
     bpy.ops.object.bake(type='DIFFUSE', pass_filter={'COLOR'}, **reach)
-    grade_stone(base.image)
+    grade_stone(base.image, obj)
     nt.nodes.active = normal
     bpy.ops.object.bake(type='NORMAL', normal_space='TANGENT', **reach)
+    grain_normals(normal.image)
     ao = bpy.data.images.new('%s-ao' % obj.name, TEXTURE, TEXTURE, alpha=False, float_buffer=True)
     ao.colorspace_settings.name = 'Non-Color'
     orm.image, keep = ao, orm.image
@@ -1815,8 +1906,8 @@ def run_fit(spec_path, source, only):
                 'levels': p['levels'],
                 'length': p.get('length', 4.0),
                 # How deep a slab straight's top plate reaches in (the engine keeps grass off it).
-                'plate': PLATE if p.get('style', spec.get('style')) == 'slab' and p['role'] == 'straight'
-                else None,
+                'plate': p.get('plate', PLATE) if p.get('style', spec.get('style')) == 'slab'
+                and p['role'] == 'straight' else None,
             }.items() if v is not None}
             for p in pieces
         ],
