@@ -91,7 +91,7 @@ VIEWS = {
     'e': {'camera': (49.25, 36.0, 0.2123, -16), 'pitch': 50, 'fov': 16, 'hour': 16.5,
           'size': '1848x1512', 'ground': 3.0, 'atmosphere': 'atmosphere.charred-low-sun'},
     'f': {'camera': (215.35, 90.06, 0.43, -55), 'pitch': 46, 'fov': 16, 'hour': 16.5,
-          'size': '1837x1290', 'ground': 12.0},
+          'size': '1837x1290', 'ground': 12.0, 'atmosphere': 'atmosphere.charred-mesa'},
 }
 
 # The game's lens (crates/render/src/camera.rs): 128 cells across at zoom 1 and 16:9.
