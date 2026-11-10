@@ -7,7 +7,8 @@ Runs on Blender's bundled Python, which has numpy and OpenImageIO:
     "$(ls /Applications/Blender.app/Contents/Resources/*/python/bin/python3* | head -1)" \
         tools/terrain/pack_ground.py <image> <asset name> \
         [--roughness 0.92] [--normal 2.5] [--blur 2] [--saturation 1] [--value 1] [--wrap blend|mend]
-        [--flatten 0] [--level 0] [--tags autumn] [--title "…"]
+        [--flatten 0] [--level 0]
+        [--broad 0 --broad-size 48 --broad-shade 0] [--tags autumn] [--title "…"]
 
 writes `base/assets/terrain/<asset name>/` (albedo.png, data.bin, source.png, asset.json) and
 `base/assets/terrain/<asset name>-normal/` (data.bin, asset.json), ids
@@ -128,6 +129,13 @@ def main():
     p.add_argument('--level', type=int, default=0,
                    help='texels: evens out the mean light of rows and columns smoothed over that reach '
                         '(an edge band gpt-image darkened); 0 leaves it')
+    p.add_argument('--broad', type=float, default=0.0,
+                   help='how strongly a broad relief (low lumps and shelves, from the picture\'s own broad light '
+                        'before --flatten) leans the normal and lifts the height; 0 leaves it')
+    p.add_argument('--broad-size', type=int, default=48,
+                   help='texels: about how wide the broad relief\'s forms are')
+    p.add_argument('--broad-shade', type=float, default=0.0,
+                   help='0-1: how much darker the broad relief\'s hollows are in the albedo')
     p.add_argument('--tags', default='autumn')
     p.add_argument('--title', default=None)
     a = p.parse_args()
@@ -135,16 +143,33 @@ def main():
     albedo = (mend if a.wrap == 'mend' else seamless)(read_rgb(a.image))
     if a.level > 0:
         albedo = level(albedo, a.level)
+    # The broad relief: the painting's own light at the forms' scale (a band-pass of its
+    # luminance), before --flatten takes the broadest light out; unit spread.
+    relief = None
+    if a.broad > 0:
+        lum0 = albedo @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
+        r = max(1, a.broad_size // 2)
+        relief = blur(lum0, r) - blur(lum0, r * 4)
+        relief = relief / max(1e-6, float(relief.std()))
     if a.flatten > 0:
         broad = blur(albedo, SIZE // 16)
         albedo = np.clip(albedo - (broad - albedo.mean((0, 1))) * a.flatten, 0.0, 1.0)
     grey = albedo @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
     albedo = np.clip((grey[..., None] + (albedo - grey[..., None]) * a.saturation) * a.value, 0.0, 1.0)
+    if relief is not None and a.broad_shade > 0:
+        albedo = np.clip(albedo * (1.0 + np.clip(relief, -2.5, 2.5)[..., None] * 0.08 * a.broad_shade), 0.0, 1.0)
     lum = to_linear(albedo) @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
     height = blur(lum, a.blur)
     height = (height - height.min()) / max(1e-6, height.max() - height.min())
     dx = (np.roll(height, -1, axis=1) - np.roll(height, 1, axis=1)) * a.normal
     dz = (np.roll(height, -1, axis=0) - np.roll(height, 1, axis=0)) * a.normal
+    if relief is not None:
+        # The broad forms' slope, times --broad (about their lean in tenths at 1).
+        k = a.broad * a.broad_size / 16.0
+        dx = dx + (np.roll(relief, -1, axis=1) - np.roll(relief, 1, axis=1)) * k / a.broad_size
+        dz = dz + (np.roll(relief, -1, axis=0) - np.roll(relief, 1, axis=0)) * k / a.broad_size
+        broad_h = (relief - relief.min()) / max(1e-6, relief.max() - relief.min())
+        height = np.clip(height * 0.5 + broad_h * 0.5, 0.0, 1.0)
     n = np.stack([-dx, -dz, np.ones_like(height)], axis=-1)
     n /= np.linalg.norm(n, axis=-1, keepdims=True)
 
