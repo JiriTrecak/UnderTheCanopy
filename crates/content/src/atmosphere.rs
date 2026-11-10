@@ -141,6 +141,17 @@ pub struct Light {
     pub fill_strength: f64,
     /// Shadow filter radius in shadow-map texels.
     pub shadow_softness: f64,
+    /// The sun's apparent width in degrees, 0–12: shadows are as sharp as
+    /// `shadowSoftness` where they touch their caster and widen with the distance to
+    /// it. Absent or 0: one width everywhere.
+    pub shadow_spread: Option<f64>,
+    /// How dark the terrain's canyons are, 0–32: ambient and sky light fall towards
+    /// `canyonShadeTint` where walls, banks and hills hide the sky; the sun and its
+    /// shadows stay. Absent or 0: none.
+    pub canyon_shade: Option<f64>,
+    /// `#rrggbb` the ambient light is multiplied by where no sky is seen (black when
+    /// absent).
+    pub canyon_shade_tint: Option<String>,
     /// Rime on the scenery, 0–1.
     pub frost: Option<f64>,
     /// Metres over a giant's base above which it casts no shadow (75 when absent).
@@ -404,6 +415,7 @@ impl AtmosphereFile {
             c.color(at, Some(color));
         }
         c.color("shafts.sunTint", self.shafts.sun_tint.as_deref());
+        c.color("light.canyonShadeTint", l.canyon_shade_tint.as_deref());
         if let DaylightChoice::Own(own) = &self.daylight {
             if own.keys.is_empty() {
                 c.problems

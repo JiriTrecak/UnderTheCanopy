@@ -10,6 +10,8 @@
 //! - **Drawing** (`grass.wgsl`): one indirect draw of five-triangle strips in the forward
 //!   pass, opaque (no alpha), swaying in the wind by the frame's time, lit as the ground
 //!   and taking the sun's shadows; blades cast none.
+//! - **Ground**: under a sward the ground takes its blades' colour and less of the sky
+//!   ([`under`], terrain.wgsl), as far as its kind closes, so a sward is one carpet.
 //! - **Edges**: grass has a share per vertex ([`GrassDesc::weight`], [`fade`]): full
 //!   inside what is painted, fading over [`FADE_IN`] metres in from its edge and
 //!   [`FADE_OUT`] metres out, and the cells it fades into grow the nearest painted kind.
@@ -184,6 +186,61 @@ pub fn fade(painted: &[u8], ends: &[bool], span: usize) -> (Vec<u8>, Vec<u8>) {
         front = next;
     }
     (kinds, weight)
+}
+
+/// Blade area over ground area (density × mean height × width × ½) at which a sward hides
+/// the ground under it entirely.
+const UNDER_COVER: f32 = 3.0;
+/// The ground under a sward is its blades' own colour, this much darker (their shade).
+const UNDER_SHADE: f32 = 0.9;
+
+/// The ground under the grass per vertex (`(span + 1)²` each; terrain.wgsl reads them as
+/// four mask slices): its colour (red, green, blue, sqrt-encoded: the colour of the blades
+/// growing round it, in their shade) and how much of it shows (the grass's share times how
+/// closed its kinds' sward is), so a sward reads as one carpet with its ground.
+pub fn under(desc: &GrassDesc, span: usize) -> [Vec<u8>; 4] {
+    let side = span + 1;
+    let at = |x: usize, z: usize| z.min(span - 1) * span + x.min(span - 1);
+    let kinds: Vec<(Vec3, f32)> = desc
+        .kinds
+        .iter()
+        .map(|k| {
+            let area = k.density * (k.height[0] + k.height[1]) * 0.5 * k.width * 0.5;
+            (
+                k.color.linear() * UNDER_SHADE,
+                (area / UNDER_COVER).min(1.0),
+            )
+        })
+        .collect();
+    let mut out: [Vec<u8>; 4] = std::array::from_fn(|_| vec![0u8; side * side]);
+    // One vertex index addresses the weights and all four outputs.
+    #[allow(clippy::needless_range_loop)]
+    for i in 0..side * side {
+        let (x, z) = (i % side, i / side);
+        let (x0, z0) = (x.saturating_sub(1), z.saturating_sub(1));
+        let (mut color, mut cover, mut n) = (Vec3::ZERO, 0.0f32, 0.0f32);
+        for c in [(x0, z0), (x, z0), (x0, z), (x, z)].map(|(x, z)| at(x, z)) {
+            let kind = usize::from(desc.cells[c] & KIND_MASK);
+            if kind == 0 {
+                continue;
+            }
+            let (c, k) = kinds[kind - 1];
+            color += c * k;
+            cover += k;
+            n += 1.0;
+        }
+        if cover <= 0.0 {
+            continue;
+        }
+        let color = (color / cover).max(Vec3::ZERO);
+        let share = f32::from(desc.weight[i]) / 255.0 * cover / n;
+        let byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
+        out[0][i] = byte(color.x.sqrt());
+        out[1][i] = byte(color.y.sqrt());
+        out[2][i] = byte(color.z.sqrt());
+        out[3][i] = byte(share);
+    }
+    out
 }
 
 /// One kind as the shaders read it (grass_cull.wgsl `Kind`).
@@ -749,6 +806,45 @@ mod tests {
             found[1].min.y <= 2.0 && found[1].max.y >= 2.4,
             "bounds reach the blades' tips"
         );
+    }
+
+    #[test]
+    fn a_closed_sward_hides_its_ground_and_a_sparse_one_shows_it() {
+        // Left half a sparse kind, right half a dense one, a bare row at the top.
+        let span = 8usize;
+        let sparse = kind();
+        let dense = GrassKind {
+            density: 160.0,
+            height: [1.0, 1.4],
+            width: 0.08,
+            ..kind()
+        };
+        let cells: Vec<u8> = (0..span * span)
+            .map(|i| match (i % span, i / span) {
+                (_, 0) => 0,
+                (x, _) if x < 4 => 1,
+                _ => 2,
+            })
+            .collect();
+        let side = span + 1;
+        let desc = GrassDesc {
+            cells,
+            weight: vec![255; side * side],
+            heights: vec![0.0; side * side],
+            kinds: vec![sparse, dense],
+        };
+        let [r, _, _, share] = under(&desc, span);
+        assert_eq!(share[0], 0, "bare ground keeps its own colour");
+        let (left, right) = (share[4 * side + 1], share[4 * side + 7]);
+        assert_eq!(right, 255);
+        assert!(
+            left > 0 && left < 64,
+            "a sparse sward shows its ground: {left}"
+        );
+        // The colour is the blades' own, darker.
+        let red = (f32::from(r[4 * side + 7]) / 255.0).powi(2);
+        let own = kind().color.linear().x;
+        assert!(red > own * 0.5 && red < own, "{red} against {own}");
     }
 
     #[test]

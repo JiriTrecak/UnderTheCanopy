@@ -19,6 +19,30 @@ pub const RECEIVER_REACH: f32 = 24.0;
 pub const MAX_SLICE_REACH: f32 = 48.0;
 /// Half extent of the fallback square when the view sees the horizon.
 pub const FALLBACK_EXTENT: f32 = 110.0;
+/// The widest penumbra's radius under any sun, world units.
+pub const PENUMBRA_REACH: f32 = 4.5;
+/// The farthest a caster stands from what it shades, along the light: the tallest cliff
+/// (45 m) under a sun a good thirty degrees high.
+const FARTHEST_CASTER: f32 = 80.0;
+
+/// The widest penumbra's radius under a sun `spread` degrees wide, world units: how far
+/// around itself a point looks for its casters (`light.shadowSpread`), and the widest
+/// disk it is then filtered over: the farthest caster's edge, so a narrow sun searches a
+/// small disk. The map is padded by it, so the disk stays on the map.
+pub fn penumbra_reach(spread: f32) -> f32 {
+    ((spread.to_radians() * 0.5).tan() * FARTHEST_CASTER).min(PENUMBRA_REACH)
+}
+
+/// The widest disk a read of the map takes, in texels: the plain filter's (`softness`),
+/// or the widest penumbra's under a sun `spread` degrees wide (`texel`: world units per
+/// texel).
+pub fn filter_reach(softness: f32, spread: f32, texel: f32) -> f32 {
+    if spread > 0.0 && texel > 0.0 {
+        softness.max(penumbra_reach(spread) / texel)
+    } else {
+        softness
+    }
+}
 
 /// A fitted shadow view.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -129,7 +153,7 @@ const SWAY_MARGIN: f32 = 0.5;
 
 impl CasterCull {
     /// `texel`: the map's world units per texel; `filter`: the filter disk's radius in
-    /// texels (`shadow_softness`); `normal_offset`: the receivers' offset, world units;
+    /// texels ([`filter_reach`]); `normal_offset`: the receivers' offset, world units;
     /// `floor`: the lowest ground (`f32::MIN` when unknown).
     pub fn new(
         camera: Mat4,

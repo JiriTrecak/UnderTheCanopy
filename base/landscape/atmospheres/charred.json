@@ -196,11 +196,14 @@
     }
   },
   "light": {
-    "sunDirection": 110,
+    "sunDirection": 125,
     "sunHeight": 48,
     "ambientStrength": 1.0,
     "fillStrength": 1.5,
     "environmentStrength": 0.4,
-    "sunStrength": 1.1
+    "sunStrength": 1.1,
+    "shadowSpread": 3,
+    "canyonShade": 10,
+    "canyonShadeTint": "#8cb4ff"
   }
 }

@@ -40,6 +40,8 @@ struct TerrainUniform {
     counts: [u32; 4],
     /// Painted ground: corner x, z, 1 / width, 1 / depth; zero width when absent.
     overlay: [f32; 4],
+    /// The first of the ground-under-grass mask slices + 1; 0 without grass.
+    under: [u32; 4],
     layers: [LayerUniform; MAX_LAYERS],
 }
 
@@ -372,17 +374,33 @@ impl TerrainGpu {
         bytes += u64::from(vertices * vertices) * 8;
 
         let layer_count = desc.layers.len() as u32;
+        // After the layers' masks, the ground under the grass (grass.rs `under`).
+        let under = desc
+            .grass
+            .as_ref()
+            .map(|g| super::grass::under(g, desc.span as usize));
+        let slices = layer_count + under.as_ref().map_or(0, |u| u.len() as u32);
         let masks = tex2d(
             "terrain masks",
             wgpu::TextureFormat::R8Unorm,
             vertices,
             vertices,
-            layer_count,
+            slices,
         );
         for (i, layer) in desc.layers.iter().enumerate() {
             write(&masks, i as u32, &layer.mask, vertices, vertices, vertices);
         }
-        bytes += u64::from(vertices * vertices * layer_count);
+        for (i, slice) in under.iter().flatten().enumerate() {
+            write(
+                &masks,
+                layer_count + i as u32,
+                slice,
+                vertices,
+                vertices,
+                vertices,
+            );
+        }
+        bytes += u64::from(vertices * vertices * slices);
 
         let atlas_layers: Vec<usize> = desc
             .layers
@@ -633,6 +651,7 @@ impl TerrainGpu {
             overlay: desc.overlay.as_ref().map_or([0.0; 4], |o| {
                 [o.rect[0], o.rect[1], 1.0 / o.rect[2], 1.0 / o.rect[3]]
             }),
+            under: [under.as_ref().map_or(0, |_| layer_count + 1), 0, 0, 0],
             layers: layer_uniforms,
         };
         let uniform_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {

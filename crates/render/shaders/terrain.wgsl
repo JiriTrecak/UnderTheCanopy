@@ -34,6 +34,8 @@ struct TerrainInfo {
     counts: vec4u,
     // painted ground: corner x, z, 1 / width, 1 / depth (zero width: none)
     overlay: vec4f,
+    // x: the first of the four ground-under-grass mask slices + 1 (0: no grass)
+    under: vec4u,
     layers: array<Layer, 32>,
 }
 
@@ -279,6 +281,9 @@ fn cliff_over(
     return g;
 }
 
+// How much of the sky reaches the ground under a closed sward.
+const UNDER_GRASS_OCCLUSION: f32 = 0.4;
+
 // The composited ground at `world` (with the screen derivatives of its position) on a
 // surface facing `base_normal`: the cell's layers in order, cliffs gated by its slope.
 fn ground_at(
@@ -450,6 +455,23 @@ fn ground_at(
         if (all(uv >= vec2f(0.0)) && all(uv <= vec2f(1.0))) {
             let o = textureSampleGrad(overlay_image, clamp_sampler, uv, dx * terrain.overlay.zw, dy * terrain.overlay.zw);
             g.ar = vec4f(o.rgb + g.ar.rgb * (1.0 - o.a), g.ar.a);
+        }
+    }
+
+    // Under grass the ground takes its blades' colour, as far as the sward closes (grass.rs
+    // `under`), and the sky reaches it less, so a sward reads as one carpet: lit in the
+    // sun, deep in the shade.
+    if (terrain.under.x != 0u) {
+        let first = terrain.under.x - 1u;
+        let share = textureSampleLevel(masks, clamp_sampler, mask_uv, first + 3u, 0.0).r;
+        if (share > 0.0) {
+            let c = vec3f(
+                textureSampleLevel(masks, clamp_sampler, mask_uv, first, 0.0).r,
+                textureSampleLevel(masks, clamp_sampler, mask_uv, first + 1u, 0.0).r,
+                textureSampleLevel(masks, clamp_sampler, mask_uv, first + 2u, 0.0).r,
+            );
+            g.ar = vec4f(mix(g.ar.rgb, c * c, share), g.ar.a);
+            g.om.x = g.om.x * mix(1.0, UNDER_GRASS_OCCLUSION, share);
         }
     }
     return g;
