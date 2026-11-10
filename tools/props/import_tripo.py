@@ -5,8 +5,8 @@
 spec.json: {"out": "<base/assets/environment>", "tags": [...] (optional, replaces the default
 ["lookdev", "tripo"]), "license": "..." (optional), "items": [{"name", "glb", "height" | "width"
 (metres after scaling), "title" (optional display name), "triangles" (the class budget from
-skill canopy-tripo: a cap, since the piece comes Retopo'd from Tripo and decimation here only
-trims an overshoot), "texture" (pixels, square), "tone", "saturation", "tint" ([r, g, b] multiplier),
+skill canopy-tripo: a cap, since a piece comes Retopo'd from Tripo and decimation here only
+trims an overshoot; static rock with "detail" comes at full detail and is reduced here), "texture" (pixels, square), "tone", "saturation", "tint" ([r, g, b] multiplier),
 "kind": "prop"|"foliage"|"tree"|"building", "tags": [...], "asset": {top-level asset.json fields such as
 `shading` and `display`} (optional)}]}.
 
@@ -18,10 +18,36 @@ Optional per item, applied in this order before sizing:
 - "axes": [x, y, z] scales each axis (Blender's, Z up): lengthens a branch or widens a cap;
 - "stretch": {"above": share of the height, "by": factor}: lengthens only what lies above that
   height, so a trunk grows taller while its buttress roots keep their shape;
-- "sink": share of the height pushed below the ground;
+- "sink": share of the height pushed below the ground, or {"metres": m};
+- "root": metres of body added under the piece's foot (its lowest band is drawn down), so a
+  rock can be placed sunk and on sloping ground without its cut bottom or a gap showing;
+- "weld": true merges the vertices Tripo split along its UV seams before reducing, and fills
+  the holes left after it (a slit too narrow to fill is drawn shut), so a piece reduced
+  here comes out as one closed body;
 - "sway": metres the top of a piece with `capabilities.wind` sways (default 0.5);
 - "glow": {"color": [r, g, b], "strength", "hue": "violet" | "amber"}: makes the texels of
   that hue self-lit (bioluminescent gills, a burning lantern), the rest stays unlit;
+- "palette": {"mean": "#rrggbb", "dark": "#rrggbb", "light": "#rrggbb", "contrast": 1.4,
+  "strength": 0.7, "top": 1.2}: regrades the base colour to one stone (or bark, or chitin)
+  shared by a set of pieces, instead of "tone"/"saturation"/"tint". The mean over the surface
+  becomes `mean` (display colour); texels darker than the mean lean to `dark`'s hue, lighter
+  ones to `light`'s; `contrast` widens the texture's own light and dark round the mean;
+  `strength` is the share of the graded colour (the rest is the texture's own, gain-matched);
+  `top` brightens what faces up (and leans it to `light`), so tops and ledges read lighter;
+  "strata": {"spacing": [0.15, 0.4], "value": 0.08, "relief": 0.03, "tilt": 4, "wave": 0.08,
+  "broken": 0.6} lays fine bedding over the piece: beds `spacing` metres apart, tilted and
+  wavy, each a share `value` lighter or darker and up to `relief` metres proud in the normal
+  map, fading in and out (`broken`), so a rock's strata are banding on big forms, not steps;
+- "sharp": degrees: edges bent more than this keep a hard shading break, so the broken planes
+  of a rock stay crisp instead of shading as one soft lump;
+- "detail": true or {"reach": 0.02, "crevice": 0.025, "samples": 24}: for a piece that comes
+  at Tripo's full detail and is reduced here (big rock masses: Tripo's Retopo melts their
+  fractures, D119's budgets still hold). The full-detail surface is baked onto the reduced
+  model: its relief as the normal map, its crevices as a mask the palette's "cracks" (0-1)
+  darkens towards `dark`, and its convex broken edges as one the palette's "rims" (a gain
+  such as 1.3) lightens towards `light`. `reach` and `crevice` are shares of the piece's
+  largest size: how far the reduced surface may lie from the full one, and how wide a
+  crevice counts;
 - "materials": the material declaration of tools/assets/materials.py (D119), such as
   {"metal": "auto"} for a lantern of brass and steel: without it nothing is metal, roughness
   is matte and occlusion is baked.
@@ -36,6 +62,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'assets'))
 import materials  # noqa: E402
+import stone  # noqa: E402
 
 argv = sys.argv[sys.argv.index('--') + 1:]
 spec = json.load(open(argv[0]))
@@ -82,6 +109,51 @@ def glow_image(mat, node, img, glow):
         mat.node_tree.links.new(uv, tex.inputs['Vector'])
     mat.node_tree.links.new(tex.outputs['Color'], bsdf.inputs['Emission Color'])
     bsdf.inputs['Emission Strength'].default_value = glow.get('strength', 2.0)
+
+
+def close_holes(obj):
+    """Closes a welded, reduced mesh: Tripo leaves a few holes in deep cracks, and the reduction a
+    few flat fins and slits. Holes are filled, the new faces taking their corners' UVs from the
+    surface beside them; a slit too narrow to fill is drawn shut."""
+    import bmesh
+    import mathutils
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    uv = bm.loops.layers.uv.active
+    bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=1e-4)
+    edges = [e for e in bm.edges if e.is_boundary]
+    if edges:
+        made = set(bmesh.ops.holes_fill(bm, edges=edges, sides=0)['faces'])
+        for face in made:
+            face.smooth = True
+            for loop in face.loops:
+                beside = [l for l in loop.vert.link_loops if l.face not in made]
+                if uv and beside:
+                    loop[uv].uv = beside[0][uv].uv
+        bmesh.ops.triangulate(bm, faces=list(made))
+    for _ in range(3):
+        # What is still open: each loop's corners meet at their middle.
+        rest = {v for e in bm.edges if e.is_boundary for v in e.verts}
+        if not rest:
+            break
+        while rest:
+            loop, front = set(), [rest.pop()]
+            while front:
+                v = front.pop()
+                loop.add(v)
+                for e in v.link_edges:
+                    o = e.other_vert(v)
+                    if e.is_boundary and o in rest:
+                        rest.discard(o)
+                        front.append(o)
+            middle = sum((v.co for v in loop), mathutils.Vector()) / len(loop)
+            bmesh.ops.pointmerge(bm, verts=list(loop), merge_co=middle)
+        bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=1e-4)
+    left = sum(e.is_boundary for e in bm.edges)
+    if left:
+        print('warning: %s keeps %d open edges' % (obj.name, left))
+    bm.to_mesh(obj.data)
+    bm.free()
 
 
 def process(item):
@@ -151,8 +223,18 @@ def process(item):
         scale = item['width'] / max(size[0], size[1])
     obj.data.transform(__import__('mathutils').Matrix.Scale(scale, 4))
     sink = item.get('sink', 0.0)
+    sink = sink['metres'] if isinstance(sink, dict) else sink * size[2] * scale
     if sink:
-        obj.data.transform(__import__('mathutils').Matrix.Translation((0, 0, -sink * size[2] * scale)))
+        obj.data.transform(__import__('mathutils').Matrix.Translation((0, 0, -sink)))
+    if item.get('root'):
+        # Draw the lowest band of the piece down, so there is body under its foot.
+        tall = size[2] * scale
+        band = min(max(0.1 * tall, 0.4), 0.5 * tall)
+        cut = -sink + band
+        by = (band + item['root']) / band
+        for v in obj.data.vertices:
+            if v.co.z < cut:
+                v.co.z = cut - (cut - v.co.z) * by
 
     if item.get('weld', False):
         # Tripo splits vertices along UV seams; welding them (UVs stay per corner) keeps
@@ -165,15 +247,28 @@ def process(item):
         bm.free()
     tris = sum(len(p.vertices) - 2 for p in obj.data.polygons)
     budget = item['triangles']
+    high = None
+    if item.get('detail') and tris > budget:
+        high = obj.copy()
+        high.data = obj.data.copy()
+        obj.users_collection[0].objects.link(high)
     if tris > budget:
         mod = obj.modifiers.new('decimate', 'DECIMATE')
         mod.ratio = budget / tris
         mod.use_collapse_triangulate = True
         bpy.ops.object.modifier_apply(modifier=mod.name)
+    if item.get('weld', False):
+        close_holes(obj)
     for p in obj.data.polygons:
         p.use_smooth = True
+    if item.get('sharp'):
+        obj.data.set_sharp_from_angle(angle=math.radians(item['sharp']))
 
     px = item.get('texture', 1024)
+    detail = stone.bake_detail(obj, high, px, item['detail']) if high else None
+    seed = stone.name_seed(item['name'])
+    if item.get('palette', {}).get('strata'):
+        stone.strata_relief(obj, item['palette']['strata'], seed)
     for mat in obj.data.materials:
         if not mat or not mat.use_nodes:
             continue
@@ -187,7 +282,10 @@ def process(item):
                 if 'Base Color' in linked:
                     if item.get('glow'):
                         glow_image(mat, node, img, item['glow'])
-                    tone_image(img, item.get('tone', 1.0), item.get('saturation', 1.0), item.get('tint', (1.0, 1.0, 1.0)))
+                    if item.get('palette'):
+                        stone.palette_image(obj, img, item['palette'], detail, seed)
+                    else:
+                        tone_image(img, item.get('tone', 1.0), item.get('saturation', 1.0), item.get('tint', (1.0, 1.0, 1.0)))
                     if item.get('emissive'):
                         # Self-lit material (amber): the base colour also drives emission.
                         bsdf = [l.to_node for l in node.outputs['Color'].links if l.to_socket.name == 'Base Color'][0]

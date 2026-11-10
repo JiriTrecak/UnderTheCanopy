@@ -69,7 +69,21 @@ Triangle budgets: agreed 2026-11-07 from the Reforged study (D119; docs/art-dire
 3. The result replaces the model in its asset tile (and is selected); the viewport's top right shows Topology, Faces (quads) and Vertices. Check the faces against the budget, then the shape against the full-detail model.
 4. **Crisp, not melted.** At the budget the big forms hold their edges and the small ones have gone flat into the normal map. If a form melted or the model reads lumpy, simplify the concept (above) instead of raising the count. A smooth curved surface at a low count can bake rectangular facets into the normal map (the nest cast's leaf crown): look at it lit from the side, and fix the normals as `tools/buildings/nest_cast.py` does or add about 20 % to the count.
 
-Never decimate a unit, hero or building in Blender: it wrecks the quads. Static pieces through `tools/props/import_tripo.py` are Retopo'd here first; its `triangles` only trims an overshoot. A kit's hand-made LODs (skill canopy-assets, Environment kits) are the one place Blender reduces a mesh.
+Never decimate a unit, hero or building in Blender: it wrecks the quads. Other static pieces through `tools/props/import_tripo.py` are Retopo'd here first; its `triangles` only trims an overshoot. A kit's hand-made LODs (skill canopy-assets, Environment kits) and static rock (below) are the places Blender reduces a mesh.
+
+## Static rock: no Retopo, reduce in the import
+
+Rock that must stay crisp (cliff masses, spikes, shards, slabs, kit rock; D136) skips Retopo: Smart Mesh rounds broken planes into clay and its baked normal map shades the facets soft. Budgets are unchanged (the table above).
+1. Generate as above (Quad, polycount at the top, Ultra Mesh Quality off: 35 credits). The concept carries the crispness: big flat broken planes, hard chipped edges, no "boulder", no "rounded".
+2. Export the full-detail model (about 90k triangles) and import it with `tools/props/import_tripo.py`, the item carrying:
+   - `"triangles"`: the budget; `"weld": true` (also closes the few holes and slits left in deep cracks, so the piece is one closed body);
+   - `"sharp": 32`: edges steeper than 32° shade hard, so facets read as broken planes;
+   - `"detail": true`: the full-detail surface is baked onto the reduced one as a normal map, with crevice and rim masks for the palette;
+   - `"palette"`: the stone's colour from one shared palette instead of Tripo's own (`mean`, `dark`, `light`, `contrast`, `strength`, and with `detail` the masks `top`, `cracks`, `rims`), so every piece of a stone matches the others and the scene needs no tint. Its optional `strata` (`spacing`, `value`, `relief`, `tilt`, `wave`, `broken`) bakes fine bedding into the normal map and the base colour: banding belongs there, never in geometry;
+   - `"texture": 2048` for a mass over 12 m (1024 otherwise, 512 for shards and small slabs);
+   - `"sink": {"metres": 1.0}` and `"root": 1.5`: the origin stands 1 m above the foot and the lowest band is drawn down 1.5 m more, so a piece placed at ground level is sunk a metre into it with body to spare on sloping ground. Flat slabs sink a few centimetres.
+3. Check the piece on the zinc stage lit from the side and in the game under the map's light; adjust the palette there, never with a scenery tint.
+`tools/props/charred_rock_masses.json` is a full example; `tools/assets/stone.py` holds the bake and the palette for other import scripts.
 
 ## Segment (buildings, kits)
 

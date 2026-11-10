@@ -1,0 +1,7 @@
+{
+  "id": "scenery.charred-slab-b",
+  "name": "Fallen plate, wedge",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.environment.charred-slab-b"
+}

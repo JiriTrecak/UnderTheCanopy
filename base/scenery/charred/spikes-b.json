@@ -1,0 +1,12 @@
+{
+  "id": "scenery.charred-spikes-b",
+  "name": "Slate spikes, two",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.environment.charred-spikes-b",
+  "blocker": {
+    "width": 3.6,
+    "depth": 3.2,
+    "shape": "ellipse"
+  }
+}
