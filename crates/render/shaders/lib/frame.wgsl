@@ -85,6 +85,8 @@ struct WaterProfile {
     sky_horizon: vec4f,
     // rgb the banks' and walls' colour in the reflection
     bank: vec4f,
+    // rgb the foam's colour, a floating motes (0 none, 1 many)
+    foam: vec4f,
 }
 
 struct PointLight {
@@ -343,34 +345,96 @@ fn soft_sun_shadow_at(world: vec3f) -> f32 {
     return lit / 8.0;
 }
 
+// How wide a shadow's edge spreads in a water's body (metres across the surface).
+const WATER_SHADE_REACH: f32 = 2.6;
+
+// The sun's shadow as a water's body takes it at `world`, a point on its surface (1 lit,
+// 0 shadowed): light scatters in water, so a shadow's edge is a broad, soft gradient
+// there and no silhouette prints on it. Sixteen filtered compares over a disk on the
+// surface.
+fn water_shade_at(world: vec3f) -> f32 {
+    if (frame.sun_direction.w < 0.5) {
+        return 1.0;
+    }
+    let clip = (frame.shadow_matrix * vec4f(world, 1.0)).xyz;
+    let ex = (frame.shadow_matrix * vec4f(WATER_SHADE_REACH, 0.0, 0.0, 0.0)).xyz;
+    let ez = (frame.shadow_matrix * vec4f(0.0, 0.0, WATER_SHADE_REACH, 0.0)).xyz;
+    var lit = 0.0;
+    for (var k = 0; k < 16; k++) {
+        let a = f32(k) * 2.3999632;
+        let r = sqrt((f32(k) + 0.5) / 16.0);
+        let c = clip + (ex * cos(a) + ez * sin(a)) * r;
+        let uv = c.xy * vec2f(0.5, -0.5) + 0.5;
+        let tap = textureSampleCompareLevel(shadow_map, shadow_sampler, uv, c.z - frame.shadow.w * 2.0);
+        lit += select(tap, 1.0, any(uv < vec2f(0.0)) || any(uv > vec2f(1.0)) || c.z >= 1.0);
+    }
+    return lit / 16.0;
+}
+
 // The light in a water's body, normalised to sunlit water: 1 in full sun, less in the
 // sun's shadow at `surface` (a point on the water's surface). Grey: the light scattered
 // in the water keeps the water's own colour (a violet dusk never turns it violet), and
-// some always reaches it from the open water around, so shade never goes black.
+// a quarter of the sun's share reaches the shade from the open water around (D132).
 fn water_body_light(surface: vec3f) -> vec3f {
     let luma = vec3f(0.2126, 0.7152, 0.0722);
     let sun = dot(frame.sun.rgb, luma) * 0.31831 * max(frame.sun_direction.y, 0.0);
     let ambient = dot(frame.ambient.rgb, luma) * 0.6;
-    let shadow = soft_sun_shadow_at(surface);
-    return vec3f((sun * mix(0.55, 1.0, shadow) + ambient) / max(sun + ambient, 0.001));
+    let shade = water_shade_at(surface);
+    return vec3f((sun * mix(0.25, 1.0, shade) + ambient) / max(sun + ambient, 0.001));
 }
 
-// A surface at `world` seen through the water over it (D126): along the view under the
-// level it fades towards the water's body colour, its own light dimmed by the water
+// How far over the waterline a surface is damp (metres).
+const WET_REACH: f32 = 0.12;
+
+// Value noise from a sine hash (0–1), for the few fragments on a waterline.
+fn waterline_noise(p: vec2f) -> f32 {
+    let i = floor(p);
+    let f = fract(p);
+    let u = f * f * (3.0 - 2.0 * f);
+    let h = fract(sin(vec4f(
+        dot(i, vec2f(127.1, 311.7)),
+        dot(i + vec2f(1.0, 0.0), vec2f(127.1, 311.7)),
+        dot(i + vec2f(0.0, 1.0), vec2f(127.1, 311.7)),
+        dot(i + vec2f(1.0, 1.0), vec2f(127.1, 311.7)),
+    )) * 43758.5453);
+    return mix(mix(h.x, h.y, u.x), mix(h.z, h.w, u.x), u.y);
+}
+
+// A surface at `world` seen through the water over it (D126, D132): along the view under
+// the level it fades towards the water's body colour, its own light dimmed by the water
 // over it and the water between it and the eye (half each, so a bed seen from above
-// darkens as with its depth and a wall standing into the water as it goes down). Above
-// the water, or with none, the colour is as it was.
+// darkens as with its depth and a wall standing into the water as it goes down). What
+// the water touches is wet, darker and deeper in colour, from a damp band just over the
+// waterline down, and on calm water foam or scum clings to it along the waterline. Well
+// above the water, or with none, the colour is as it was.
 fn under_water(world: vec3f, color: vec3f) -> vec3f {
-    if (frame.water.z < 0.5 || world.y >= frame.water.w) {
+    if (frame.water.z < 0.5 || world.y >= frame.water.w + WET_REACH) {
         return color;
     }
     let uv = (world.xz - frame.water.x + 0.5) * frame.water.y;
     let medium = textureSampleLevel(water_medium, fog_sampler, uv, 0.0).rg;
     let below = medium.r - world.y;
-    if (below <= 0.0 || any(uv < vec2f(0.0)) || any(uv > vec2f(1.0))) {
+    if (below <= -WET_REACH || any(uv < vec2f(0.0)) || any(uv > vec2f(1.0))) {
         return color;
     }
     let pr = water_profiles[min(u32(medium.g + 0.5), arrayLength(&water_profiles) - 1u)];
+    let wet = smoothstep(-WET_REACH, 0.03, below);
+    let grey = dot(color, vec3f(0.2126, 0.7152, 0.0722));
+    var seen = mix(color, max(vec3f(grey) + (color - grey) * 1.1, vec3f(0.0)) * 0.6, wet);
+    // The waterline's fringe: a thin broken line in the foam's colour, thicker in places.
+    // Swells wash it off (the level here is the still water's).
+    let cling = pr.effects.w * (1.0 - smoothstep(0.05, 0.12, pr.swell.x));
+    if (cling > 0.0 && abs(below) < 0.14) {
+        let n = waterline_noise(world.xz * 1.7 + world.y * 0.6);
+        let fine = waterline_noise(world.xz * 7.3 + world.y * 2.0);
+        let reach = 0.015 + 0.11 * smoothstep(0.45, 0.85, n) * (0.4 + 0.6 * fine);
+        let line = (1.0 - smoothstep(reach * 0.5, reach, abs(below + 0.01))) * smoothstep(0.15, 0.5, n + fine * 0.3);
+        let foam = pr.foam.rgb * water_body_light(vec3f(world.x, medium.r, world.z));
+        seen = mix(seen, foam, line * clamp(cling * 4.0, 0.0, 0.9));
+    }
+    if (below <= 0.0) {
+        return seen;
+    }
     let ray = world - frame.eye.xyz;
     let down = max(-ray.y / max(length(ray), 0.001), 0.08);
     let along = below / down;
@@ -382,7 +446,7 @@ fn under_water(world: vec3f, color: vec3f) -> vec3f {
     let through = exp(-path / clarity * vec3f(1.7, 0.9, 0.65));
     let surface = world - ray * (along / max(length(ray), 0.001));
     let body = mix(pr.shallow.rgb, pr.deep.rgb, 1.0 - exp(-path / (clarity * 1.5))) * water_body_light(surface);
-    return color * through + body * (1.0 - through);
+    return seen * through + body * (1.0 - through);
 }
 
 fn scene_out(color: vec4f, world: vec3f) -> SceneOut {

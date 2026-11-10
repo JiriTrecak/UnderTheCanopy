@@ -55,6 +55,8 @@ pub struct BiomeFile {
     pub atmosphere: String,
     pub terrain: TerrainLayers,
     pub water: String,
+    #[serde(default)]
+    pub shallow_water: Option<String>,
     pub surroundings: SurroundingsFile,
     pub ground_cover: GroundCover,
     #[serde(default)]
@@ -128,6 +130,7 @@ pub fn compose(biome: BiomeFile, atmosphere: AtmosphereConfig) -> BiomeConfig {
         atmosphere: atmosphere.shafts,
         terrain: biome.terrain,
         water: biome.water,
+        shallow_water: biome.shallow_water,
         surroundings: Surroundings {
             floor_texture: biome.surroundings.floor_texture,
             floor_color: biome.surroundings.floor_color,

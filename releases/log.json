@@ -34,7 +34,8 @@
       "The camera zooms in closer, in matches and in the editor.",
       "Map editor: the arrow keys nudge the selection (Shift: one cell), and clicks pick what they hit, so rocks on cliffs and over drops are easy to select.",
       "Charred: warmer shade, straw-coloured grass and rust soil along the banks.",
-      "Map editor: turn and scale a picked scenery piece in its panel."
+      "Map editor: turn and scale a picked scenery piece in its panel.",
+      "Charred water: softer shade, a glow at the banks, thin sheets over sand."
     ],
     "fixed": [
       "Changing a map's weather or time of day in the editor no longer resets its atmosphere.",

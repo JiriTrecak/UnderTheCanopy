@@ -7,8 +7,9 @@
 // and the banks and walls standing over the water, found by marching the reflected ray
 // against the distance to the banks), weighted by Fresnel and roughened by small waves
 // (a baked wave-slope texture, carried along the current by a flow map), the sun's
-// highlight and glints, caustics on the bed, foam, the unit wakes from the ripple field,
-// and frozen water's ice.
+// highlight and its sparkle on the ripples, caustics on the bed, the pale shallows and
+// the dark line at a bank's foot, foam or scum along banks, cloudy patches and floating
+// motes, the unit wakes from the ripple field, and frozen water's ice (D132).
 
 struct WaterInfo {
     // origin (world x/z of vertex 0), cells per side, vertices per side, 0
@@ -41,6 +42,12 @@ struct WaterInfo {
 @group(2) @binding(0) var mirror: texture_2d<f32>;
 
 const TAU: f32 = 6.2831853;
+// The slopes of the sparkle's facets (the slope texture's steepest).
+const GLINT_SPREAD: f32 = 0.3;
+// How far a thin sheet's facets lean with its bed's slope.
+const GLINT_LEAN: f32 = 1.5;
+// How far from a bank its shallows pale the water (metres, to 1/e).
+const SHELF_REACH: f32 = 3.0;
 
 fn water_time() -> f32 {
     return frame.eye.w;
@@ -54,6 +61,19 @@ fn water_noise(p: vec2f) -> f32 {
     let f = fract(p);
     let u = f * f * (3.0 - 2.0 * f);
     return textureSampleLevel(hash_map, repeat_sampler, (i + u + 0.5) / 256.0, 0.0).r;
+}
+
+// The same noise interpolated here, not by the sampler, whose weights step when one
+// lattice cell covers hundreds of pixels: for broad fields seen close.
+fn water_noise_wide(p: vec2f) -> f32 {
+    let i = vec2i(floor(p));
+    let f = fract(p);
+    let u = f * f * (3.0 - 2.0 * f);
+    let a = textureLoad(hash_map, i & vec2i(255), 0).r;
+    let b = textureLoad(hash_map, (i + vec2i(1, 0)) & vec2i(255), 0).r;
+    let c = textureLoad(hash_map, (i + vec2i(0, 1)) & vec2i(255), 0).r;
+    let d = textureLoad(hash_map, (i + vec2i(1, 1)) & vec2i(255), 0).r;
+    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 
 fn depth_texel(p: vec2f) -> vec4f {
@@ -273,7 +293,7 @@ fn sky_seen(dir: vec3f, p: vec2f, pr: WaterProfile, light: vec3f) -> vec3f {
     let cover = pr.sky_zenith.a;
     if (cover > 0.0) {
         let at = (p + dir.xz * (80.0 / max(up, 0.08))) / 46.0 + vec2f(t * 0.012, t * 0.007);
-        let n = water_noise(at) * 0.65 + water_noise(at * 2.1 + 11.0) * 0.35;
+        let n = water_noise_wide(at) * 0.65 + water_noise_wide(at * 2.1 + 11.0) * 0.35;
         let cloud = smoothstep(1.0 - cover - 0.05, 1.0 - cover + 0.4, n) * smoothstep(0.02, 0.2, up);
         let lit = mix(pr.sky_horizon.rgb, vec3f(1.0), 0.55) * 1.2;
         sky = mix(sky, lit, cloud);
@@ -410,9 +430,12 @@ fn fs_main(in: VsOut) -> SceneOut {
     // Light: the old water's sun and ambient terms, normalised to the sunlit water.
     let sun_dir = frame.sun_direction.xyz;
     let direct = frame.sun.rgb / PI;
+    // The sun's shadow: crisp for what the surface mirrors (highlight, sparkle,
+    // caustics), broad for the light in the water's body.
     let shadow = soft_sun_shadow_at(in.world);
+    let shade = water_shade_at(in.world);
     let ambient = water.ambient.rgb * 0.6;
-    let light = direct * max(sun_dir.y, 0.0) * mix(0.38, 1.0, shadow) + ambient;
+    let light = direct * max(sun_dir.y, 0.0) * mix(0.2, 1.0, shade) + ambient;
     let full_sun = direct * max(sun_dir.y, 0.0) + ambient;
     let body_light = light / max(luminance(full_sun), 0.001);
     let canopy = canopy_light(in.world);
@@ -441,7 +464,7 @@ fn fs_main(in: VsOut) -> SceneOut {
     var dir = reflect(-to_eye, normal);
     dir.y = max(dir.y, 0.02);
     dir = normalize(dir);
-    let sky_light = body_light * mix(0.75, 1.0, shadow);
+    let sky_light = body_light * mix(0.75, 1.0, shade);
     // Walls standing over the water shut out the sky near them: the water darkens
     // towards a wall's foot, by how much of the sky the wall hides (its height over the
     // distance), and the sky in it with it.
@@ -449,8 +472,19 @@ fn fs_main(in: VsOut) -> SceneOut {
     let rise = max(near.y - in.level, 0.0);
     let hidden = rise / (rise + near.x * 3.0 + 0.5) * smoothstep(0.3, 1.5, rise);
     let walled = 1.0 - 0.6 * hidden;
-    m *= mix(1.0, walled, 0.35);
-    a *= walled;
+    // The sun's light in the water is not the sky's: sunlit water keeps most of it.
+    let dimmed = mix(walled, 1.0, shade * 0.8);
+    // The shallows at a bank's foot: along parts of a bank the water pales towards its
+    // shallow colour, by the distance to the bank (so no cell or step shows), where it
+    // is deep enough to hide its bed.
+    let shelf = exp(-near.x / SHELF_REACH) * smoothstep(0.25, 0.7, water_noise_wide(p * 0.085 + 23.0))
+        * smoothstep(0.4, 1.6, column) * 0.85;
+    m *= 1.0 - shelf;
+    a = a * (1.0 - shelf) + pr.shallow.rgb * body_light * shelf;
+    // And the dark line where a wall meets the water.
+    let contact = 1.0 - 0.4 * exp(-near.x / 0.45) * smoothstep(0.3, 1.5, rise);
+    m *= mix(1.0, dimmed, 0.35) * contact;
+    a *= dimmed * contact;
     var reflected = sky_seen(dir, p, pr, sky_light) * mix(1.0, walled, 0.6);
     let walls = banks_seen(p, in.level, dir);
     if (walls.x > 0.0) {
@@ -475,21 +509,41 @@ fn fs_main(in: VsOut) -> SceneOut {
     let nh = max(dot(normal, half_light), 0.0);
     let highlight = pow(nh, 160.0) * 0.05 + pow(nh, 24.0) * 0.01;
     a += vec3f(0.65, 0.86, 0.94) * body_light * highlight * pr.deep.a * shadow;
-    // Sun glitter: sparse points on the ripples that flare and fade, a stylised stand-in
-    // for the sun mirrored in moving water that a top-down camera never sees.
+    // The sun's sparkle: ripples too fine to draw, each a facet that flashes where it
+    // mirrors the sun to the eye. Dense where the surface itself does (a band that moves
+    // with the camera and the hour), sparse flecks around it.
     if (pr.extra.z > 0.0) {
-        // Points carried along the current, nudged by the waves' slopes.
-        let gp = (p - flow_dir * t * (0.6 + pr.extra.y)) * vec2f(2.2, 2.6) + slope * 3.0;
-        let flare = water_noise(gp + vec2f(t * 0.9, -t * 0.6)) * water_noise(gp * 1.7 - vec2f(t * 0.5, t * 0.8));
-        // Broad drifting streaks gate the sparkles, so they gather in runs, not a sheet.
-        let runs = smoothstep(0.55, 0.8, water_noise(p * vec2f(0.18, 0.18) + slope * 2.0 - flow_dir * t * 0.15));
-        let glitter = smoothstep(0.5, 0.7, flare) * runs * smoothstep(0.02, 0.12, column) * (1.0 - smoothstep(0.3, 0.8, pixel));
-        a += vec3f(0.85, 0.93, 1.0) * glitter * pr.extra.z * shadow * luminance(body_light);
+        let want = -half_light.xz / max(half_light.y, 0.2);
+        let drift = flow_dir * t * (0.6 + pr.extra.y);
+        let q1 = (p - drift) * 1.7 + vec2f(t * 0.19, t * 0.11);
+        let q2 = mat2x2f(0.82, 0.57, -0.57, 0.82) * (p - drift) * 3.9 + vec2f(-t * 0.16, t * 0.23);
+        let f1 = textureSampleGrad(wave_slopes, repeat_sampler, q1, gx * 1.7, gy * 1.7).rg;
+        let f2 = textureSampleGrad(wave_slopes, repeat_sampler, q2, gx * 3.9, gy * 3.9).rg;
+        // Facets smaller than a pixel average out of the texture: the lobe widens by
+        // what was lost and dims as it spreads.
+        let lost = clamp(pixel * 6.0, 0.0, 1.0);
+        // A thin sheet climbs its bank a little: its facets lean with the bed there, so
+        // the sparkle gathers in a band along the shore that mirrors the sun.
+        let lean = bed_slope * (1.0 - smoothstep(0.05, 0.45, column)) * GLINT_LEAN;
+        let facet = slope + lean + (f1 + f2 * 0.7) * GLINT_SPREAD;
+        let miss = facet - want;
+        let tight = 0.045;
+        let wide = tight + GLINT_SPREAD * 0.6 * lost;
+        let lobe = exp(-dot(miss, miss) / (wide * wide)) * (tight * tight) / (wide * wide);
+        let sun_tint = frame.sun.rgb / max(luminance(frame.sun.rgb), 0.0001);
+        a += sun_tint * lobe * pr.extra.z * 6.0 * shadow * smoothstep(0.01, 0.08, column);
     }
 
     // Foam: broken islands along banks, streaks on swell crests, and flow foam.
     let width = pr.shore.z * (0.65 + 0.35 * sin(t * 0.8 + noise * 4.0));
-    let shore_mask = (1.0 - smoothstep(width - shore_aa, width + shore_aa, to_shore)) * smoothstep(0.025, 0.14, bank);
+    // Along sloping banks by the bed's slope, at the foot of walls by the distance.
+    let wall_aa = max(pixel, 0.05);
+    let at_wall = (1.0 - smoothstep(width - wall_aa, width + wall_aa, near.x - 0.4 + noise * 0.5))
+        * smoothstep(0.3, 1.0, rise) * step(0.001, pr.shore.z);
+    let shore_mask = max(
+        (1.0 - smoothstep(width - shore_aa, width + shore_aa, to_shore)) * smoothstep(0.025, 0.14, bank),
+        at_wall,
+    );
     // Foam islands only where shore or flow foam can show (most water has neither).
     var islands = 0.0;
     if (shore_mask * pr.effects.w > 0.0005 || flow.b > 0.0) {
@@ -501,14 +555,43 @@ fn fs_main(in: VsOut) -> SceneOut {
     let streaks = smoothstep(0.36, 0.65, water_noise(crest_uv));
     let crest_foam = crest * pr.shore.w * smoothstep(0.3, 0.64, noise) * streaks;
     let foam = clamp(shore_foam + crest_foam + flow.b * islands * pr.effects.w * 0.35, 0.0, 0.85);
-    let foam_color = vec3f(0.76, 0.86, 0.84) * luminance(body_light);
+    let foam_color = pr.foam.rgb * luminance(body_light);
     m *= 1.0 - foam;
     a = a * (1.0 - foam) + foam_color * foam;
 
-    // Slow cloud shading of the profile.
-    let cloud = 1.0 - pr.extra.x * (0.5 + 0.5 * sin(p.x * 0.07 + p.y * 0.04 + t * 0.04));
-    m *= cloud;
-    a *= cloud * canopy;
+    // Cloudy patches: a pale film drifting on the surface in soft-edged sheets.
+    if (pr.extra.x > 0.0) {
+        let q = (p - flow_dir * t * 0.3) * 0.13 + vec2f(t * 0.011, -t * 0.007);
+        let broad = water_noise_wide(q) * 0.6 + water_noise_wide(q * 2.3 + 19.0) * 0.4;
+        let wisps = water_noise(q * 7.1 + 5.0);
+        let film = smoothstep(0.5, 0.62, broad + (wisps - 0.5) * 0.12) * (0.55 + 0.45 * wisps)
+            * pr.extra.x * smoothstep(0.1, 0.6, column);
+        var pale = pr.shallow.rgb;
+        if (pr.sky_horizon.w > 0.5) {
+            pale = pr.sky_horizon.rgb;
+        }
+        m *= 1.0 - film;
+        a = a * (1.0 - film) + pale * sky_light * film;
+    }
+    // Motes: bright specks afloat, one in some cells of a slowly drifting sheet.
+    if (pr.foam.a > 0.0) {
+        let mp = (p - flow_dir * t * 0.3) * 1.3 + vec2f(t * 0.013, t * 0.009);
+        let cell = vec2i(floor(mp));
+        let h = textureLoad(hash_map, cell & vec2i(255), 0).rg;
+        let k = textureLoad(hash_map, (cell + vec2i(91, 37)) & vec2i(255), 0).rg;
+        if (k.x > 1.0 - pr.foam.a * 0.3) {
+            let d = length(fract(mp) - (0.25 + 0.5 * h)) / 1.3;
+            let size = 0.022 + 0.03 * k.y;
+            let drawn = clamp(pixel * 0.8, size, 0.18);
+            let twinkle = 0.75 + 0.25 * sin(t * (0.6 + k.y) + h.x * TAU);
+            let mote = (1.0 - smoothstep(drawn * 0.4, drawn, d)) * (size * size) / (drawn * drawn) * twinkle
+                * smoothstep(0.02, 0.15, column);
+            let speck = mix(pr.foam.rgb, vec3f(1.0, 0.95, 0.8), 0.7) * luminance(sky_light) * 1.6;
+            m *= 1.0 - mote;
+            a = a * (1.0 - mote) + speck * mote;
+        }
+    }
+    a *= canopy;
 
     // Frozen water: a shelf of ice along the shore, its edge wandering, cracked into
     // plates and frosted; beyond it floes drift on the dark water. The ice is opaque.
