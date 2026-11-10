@@ -1,0 +1,12 @@
+{
+  "id": "scenery.charred-mass-dome-c",
+  "name": "Charred dome, split",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.environment.charred-mass-dome-c",
+  "blocker": {
+    "width": 6.8,
+    "depth": 5.5,
+    "shape": "ellipse"
+  }
+}
