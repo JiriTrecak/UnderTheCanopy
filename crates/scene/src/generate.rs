@@ -94,9 +94,9 @@ fn distance(span: usize, seed: impl Fn(usize) -> bool) -> Vec<f32> {
 }
 
 /// What each cell is.
-struct Cells {
+pub(crate) struct Cells {
     span: usize,
-    kind: Vec<BlockKind>,
+    pub(crate) kind: Vec<BlockKind>,
 }
 
 impl Cells {
@@ -118,7 +118,7 @@ impl Cells {
         self.by(vx, vz, BlockKind::sloped)
     }
 
-    fn by(&self, vx: usize, vz: usize, kind: impl Fn(BlockKind) -> bool) -> bool {
+    pub(crate) fn by(&self, vx: usize, vz: usize, kind: impl Fn(BlockKind) -> bool) -> bool {
         let span = self.span;
         (vz.saturating_sub(1)..=vz.min(span - 1)).any(|z| {
             (vx.saturating_sub(1)..=vx.min(span - 1)).any(|x| kind(self.kind[z * span + x]))
@@ -354,14 +354,33 @@ fn behind_walls(
             .iter()
             .map(|&i| read(levels, i))
             .fold(f32::MAX, f32::min);
+        let highest = corners
+            .iter()
+            .map(|&i| read(levels, i))
+            .fold(f32::MIN, f32::max);
         let high = |i: usize| read(levels, i) >= lowest + step;
         let floor = corners
             .iter()
             .filter(|&&i| !high(i))
             .map(|&i| drawn[i])
             .fold(f32::MIN, f32::max);
-        for &i in corners.iter().filter(|&&i| high(i)) {
-            sunk[i] = sunk[i].min(floor);
+        for k in 0..4 {
+            let i = corners[k];
+            if !high(i) {
+                continue;
+            }
+            // Where three heights meet (a T), a middle corner with no drop beside it
+            // is the ground at the higher wall's foot, not a wall's top: it stays, a
+            // touch under the lower wall's rock.
+            let level = read(levels, i);
+            let dropping = [corners[(k + 1) % 4], corners[(k + 3) % 4]]
+                .iter()
+                .any(|&n| read(levels, n) <= level - step);
+            sunk[i] = sunk[i].min(if level > highest - step || dropping {
+                floor
+            } else {
+                drawn[i] - UNDER_PLATE
+            });
         }
     }
     let mut wet: Vec<f32> = (0..side * side).map(|i| read(&water.0, i)).collect();
@@ -537,7 +556,7 @@ fn currents(map: &mut UtcMap, cells: &Cells) {
     terrain.water_flow = Grid(bytes);
 }
 
-fn classify(blocks: &Blocks, span: usize) -> Cells {
+pub(crate) fn classify(blocks: &Blocks, span: usize) -> Cells {
     let b = BLOCK as usize;
     let mut kind = Vec::with_capacity(span * span);
     for cz in 0..span {
@@ -701,9 +720,58 @@ fn ground(map: &mut UtcMap, cells: &Cells) {
         }
         terrain.heights = Grid(h.iter().flat_map(|v| v.to_le_bytes()).collect());
     }
+    soften_shallow_banks(terrain, cells, side);
     terrain.grass = floats(std::iter::repeat_n(0.0, side * side));
     terrain.rock = floats(std::iter::repeat_n(0.0, side * side));
     terrain.shade = None;
+}
+
+/// Painted shallows meet the ground in a soft, rounded bank: the bed and the ground two
+/// vertices each way of a shallow's rim are averaged, so the waterline runs as a curve
+/// and never as the cells' steps (the look only, as the ramps' sides). Walls and deep
+/// water keep their edges.
+fn soften_shallow_banks(
+    terrain: &mut canopy_content::map::TerrainData,
+    cells: &Cells,
+    side: usize,
+) {
+    // The least drop that is a wall or a deep bed: nothing beside one moves.
+    const SHEER: f32 = LEVEL_HEIGHT * 0.25;
+    let shallow = |vx: usize, vz: usize| cells.by(vx, vz, |k| k == BlockKind::Shallow);
+    if !cells.kind.contains(&BlockKind::Shallow) {
+        return;
+    }
+    let around = |i: usize, reach: usize| {
+        let (vx, vz) = (i % side, i / side);
+        (vz.saturating_sub(reach)..=(vz + reach).min(side - 1)).flat_map(move |z| {
+            (vx.saturating_sub(reach)..=(vx + reach).min(side - 1)).map(move |x| z * side + x)
+        })
+    };
+    let src: Vec<f32> = terrain
+        .heights
+        .0
+        .chunks_exact(4)
+        .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+        .collect();
+    let rim: Vec<bool> = (0..side * side)
+        .map(|i| {
+            shallow(i % side, i / side) && around(i, 1).any(|j| (src[j] - src[i]).abs() > 0.01)
+        })
+        .collect();
+    let soft: Vec<bool> = (0..side * side)
+        .map(|i| {
+            around(i, 2).any(|j| rim[j]) && around(i, 1).all(|j| (src[j] - src[i]).abs() < SHEER)
+        })
+        .collect();
+    let mut h = src;
+    for _ in 0..3 {
+        let prev = h.clone();
+        for i in (0..side * side).filter(|&i| soft[i]) {
+            let (sum, n) = around(i, 1).fold((0.0, 0.0), |(s, n), j| (s + prev[j], n + 1.0));
+            h[i] = sum / n;
+        }
+    }
+    terrain.heights = Grid(h.iter().flat_map(|v| v.to_le_bytes()).collect());
 }
 
 /// The ground painted cell by cell (`terrain/ground.grid`) as the layers' weights per
@@ -948,6 +1016,10 @@ const BACK: f32 = 3.4;
 /// their flat tops, so the lips' broken outline shows.
 const LIP: f32 = 1.3;
 
+/// How far a lower wall's end runs in past the line of the higher wall it meets (a T), so
+/// its rock ends inside the higher one's.
+const STEM_PAST: f32 = 0.25;
+
 /// Where the lines `p · n1 = o1` and `p · n2 = o2` meet: the corner of two walls' offset
 /// lines; along one line when they run (nearly) parallel.
 fn corner(n1: Vec2, o1: f32, n2: Vec2, o2: f32) -> Vec2 {
@@ -1060,6 +1132,9 @@ fn contours(heights: &Heights, base: &Heights, cells: &Cells, side: usize) -> Ve
             // above both ground and water), the wall from the highest runs on through it
             // and the lower one's wall ends against it, a T, so neither breaks off.
             let stemmed = crossed.len() == 3;
+            // The stem's way down, known from its own edge (the high wall beside it
+            // would mislead any sample of the ground).
+            let mut stem_down = Vec2::ZERO;
             let pairs: Vec<[(Vec2, (f32, f32)); 2]> = match crossed.len() {
                 2 | 4 => crossed
                     .chunks_exact(2)
@@ -1071,8 +1146,20 @@ fn contours(heights: &Heights, base: &Heights, cells: &Cells, side: usize) -> Ve
                         .unwrap_or(0);
                     let main: Vec<usize> =
                         (0..3).filter(|&i| i != stem).map(|i| crossed[i]).collect();
-                    let (from, level) = at(crossed[stem]);
-                    let joint = (at(main[0]).0 + at(main[1]).0) * 0.5;
+                    let e = crossed[stem];
+                    let (from, level) = at(e);
+                    let (i, j) = (e, (e + 1) % 4);
+                    let (high, low) = if h[i] >= h[j] { (i, j) } else { (j, i) };
+                    stem_down = corners[low] - corners[high];
+                    // Straight in from its edge to the high wall's line and a little past
+                    // it, so the lower wall's rock and top run into the higher one's.
+                    let centre = (corners[0] + corners[2]) * 0.5;
+                    let reach = if (main[0] + 2) % 4 == main[1] {
+                        0.5
+                    } else {
+                        1.0
+                    };
+                    let joint = from + (centre - from) * 2.0 * (reach + STEM_PAST);
                     vec![[at(main[0]), at(main[1])], [(from, level), (joint, level)]]
                 }
                 _ => Vec::new(),
@@ -1080,6 +1167,7 @@ fn contours(heights: &Heights, base: &Heights, cells: &Cells, side: usize) -> Ve
             for (pair, [(pa, la), (pb, lb)]) in pairs.into_iter().enumerate() {
                 let (mut a, mut b) = (pa - Vec2::splat(halo), pb - Vec2::splat(halo));
                 let (mut ta, mut tb) = (la, lb);
+                let stem = stemmed && pair == 1;
                 // The way down: across the segment, to whichever side is lower (a cell's
                 // own slope says nothing where two walls cross it).
                 let across = Vec2::new(-(b - a).y, (b - a).x).normalize_or(Vec2::X);
@@ -1088,7 +1176,9 @@ fn contours(heights: &Heights, base: &Heights, cells: &Cells, side: usize) -> Ve
                     let p = mid + d * 0.3;
                     heights.at(p.x, p.y)
                 };
-                let down = if side(across) <= side(-across) {
+                let down = if stem {
+                    stem_down
+                } else if side(across) <= side(-across) {
                     across
                 } else {
                     -across
@@ -1110,7 +1200,7 @@ fn contours(heights: &Heights, base: &Heights, cells: &Cells, side: usize) -> Ve
                     fronts: [down * (0.5 - LIP); 2],
                     cell: (x, z),
                     step,
-                    stem: stemmed && pair == 1,
+                    stem,
                     tail: false,
                 });
             }

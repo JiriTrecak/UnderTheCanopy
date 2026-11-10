@@ -35,14 +35,16 @@
       "The camera zooms in closer, in matches and in the editor.",
       "Map editor: the arrow keys nudge the selection (Shift: one cell), and clicks pick what they hit, so rocks on cliffs and over drops are easy to select.",
       "Charred: warmer shade, straw-coloured grass and rust soil along the banks.",
-      "Map editor: turn and scale a picked scenery piece in its panel."
+      "Map editor: turn and scale a picked scenery piece in its panel.",
+      "Charred water: softer shade, a glow at the banks, thin sheets over sand."
     ],
     "fixed": [
       "Changing a map's weather or time of day in the editor no longer resets its atmosphere.",
       "Diagonal cliffs cast straight shadows, without a staircase of teeth.",
       "Cliffs meeting both ground and water no longer break, and their corners meet cleanly.",
       "Cliffs stand exactly on their cells' edge, with no teeth at their foot.",
-      "Cliff tops over water no longer show a dark band of wet soil."
+      "Cliff tops over water no longer show a dark band of wet soil.",
+      "Tall Charred cliffs no longer show stretched sand between their rocks, and a ledge's rim runs cleanly into a taller cliff."
     ],
     "knownIssues": [
       "Maps no longer grow generated ground cover, rubble or scenery; hand-placed dressing comes next.",

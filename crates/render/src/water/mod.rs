@@ -15,7 +15,8 @@
 //! - **Surface**: the reflection (the profile's sky or the shared woodland cube, and the
 //!   banks and walls over the water, [`medium::banks`]) by Fresnel, roughened by small
 //!   waves carried along the current, the sun's highlight and glints, caustics, shore,
-//!   crest and flow foam, ripples from moving bodies ([`ripples`]).
+//!   crest and flow foam, ripples from moving bodies ([`ripples`]); a glow at the banks'
+//!   feet, cloudy patches and floating motes by the profile (D132).
 
 pub mod gpu;
 pub mod medium;
@@ -130,7 +131,7 @@ pub struct WaterProfile {
     pub caustic_strength: f32,
     pub cloud_strength: f32,
     pub flow_speed: f32,
-    /// Sun glitter on the ripples (0 none).
+    /// The sun's sparkle on the ripples (0 none).
     pub glint: f32,
     pub waves: WaterWaves,
     /// Frozen water: shelf width (metres), floes (0–1), cracks (0–1) and the ice's
@@ -140,6 +141,10 @@ pub struct WaterProfile {
     pub sky: Option<WaterSky>,
     /// Linear colour of the banks and walls in its reflection.
     pub bank: [f32; 3],
+    /// Linear colour of its foam.
+    pub foam: [f32; 3],
+    /// Bright specks floating on the surface (0 none, 1 many).
+    pub motes: f32,
 }
 
 /// The sky a water reflects (linear colours).
@@ -153,6 +158,9 @@ pub struct WaterSky {
 
 /// Banks in a reflection when a profile names no colour: a dark earth (linear).
 pub const DEFAULT_BANK: [f32; 3] = [0.035, 0.03, 0.025];
+
+/// Foam when a profile names no colour: pale (linear).
+pub const DEFAULT_FOAM: [f32; 3] = [0.76, 0.86, 0.84];
 
 /// The ice of frozen water.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -214,7 +222,7 @@ impl WaterDesc {
 }
 
 /// Rows per profile, as `WaterProfile` in `frame.wgsl` reads them.
-pub const PROFILE_ROWS: usize = 11;
+pub const PROFILE_ROWS: usize = 12;
 
 /// A profile's rows, as `WaterProfile` in `frame.wgsl` reads them.
 pub fn profile_rows(p: &WaterProfile) -> [[f32; 4]; PROFILE_ROWS] {
@@ -243,6 +251,7 @@ pub fn profile_rows(p: &WaterProfile) -> [[f32; 4]; PROFILE_ROWS] {
         [sky.zenith[0], sky.zenith[1], sky.zenith[2], sky.clouds],
         [sky.horizon[0], sky.horizon[1], sky.horizon[2], own_sky],
         [p.bank[0], p.bank[1], p.bank[2], 0.0],
+        [p.foam[0], p.foam[1], p.foam[2], p.motes],
     ]
 }
 
@@ -546,6 +555,8 @@ pub(crate) mod tests_support {
             waves: DEFAULT_WAVES,
             sky: None,
             bank: DEFAULT_BANK,
+            foam: DEFAULT_FOAM,
+            motes: 0.0,
         }
     }
 }

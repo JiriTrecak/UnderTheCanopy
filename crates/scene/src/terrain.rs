@@ -14,7 +14,10 @@
 
 use canopy_content::{
     assets::landscape::{AssetKind, LandscapeAsset, Projection, Shading},
-    map::{MAP_HALO, UtcMap},
+    map::{
+        MAP_HALO, UtcMap,
+        blocks::{BlockKind, Blocks},
+    },
 };
 use canopy_render::{
     environment::{BiomeConfig, Hex, TREE_COVER_RADIUS},
@@ -52,6 +55,9 @@ pub struct Grids<'a> {
     pub water: &'a [f32],
     pub grass: &'a [f32],
     pub rock: &'a [f32],
+    /// Vertices under a thin sheet of water, which lies on the painted ground: no
+    /// waterbed of their own. Empty for none.
+    pub sheet: &'a [bool],
 }
 
 /// Which layer a paint layer feeds.
@@ -132,7 +138,12 @@ pub fn vertex_weights(
         masks[SOIL][i] = 255;
         masks[GRASS][i] = round_u8(grass * ((ground - water) / 0.2).clamp(0.0, 1.0));
         masks[DIRT][i] = round_u8(road);
-        masks[WATERBED][i] = round_u8(((water - ground + 0.1) * 5.0).max(bed).clamp(0.0, 1.0));
+        let under = if g.sheet.get(i).copied().unwrap_or(false) {
+            0.0
+        } else {
+            (water - ground + 0.1) * 5.0
+        };
+        masks[WATERBED][i] = round_u8(under.max(bed).clamp(0.0, 1.0));
         masks[STONES][i] = round_u8(stones);
         masks[ROCK][i] = round_u8(rock);
         for (e, value) in extra.iter().enumerate() {
@@ -258,6 +269,11 @@ pub fn water_profile(
             Some(hex) => color(hex)?,
             None => canopy_render::water::DEFAULT_BANK,
         },
+        foam: match &water.foam_color {
+            Some(hex) => color(hex)?,
+            None => canopy_render::water::DEFAULT_FOAM,
+        },
+        motes: water.motes.unwrap_or(0.0).clamp(0.0, 1.0) as f32,
     })
 }
 
@@ -547,12 +563,27 @@ pub fn build(
         })
         .collect();
     let cliffs: Vec<bool> = customs.iter().map(|c| c.cliff).collect();
+    // A biome with a water of its own for painted shallows: they are a thin sheet over
+    // the ground painted there.
+    let shallows = biome.shallow_water.as_ref().and_then(|_| {
+        let blocks = Blocks::of(data)?.ok()?;
+        Some(crate::generate::classify(&blocks, span as usize))
+    });
+    let sheet: Vec<bool> = shallows.as_ref().map_or_else(Vec::new, |cells| {
+        (0..w * w)
+            .map(|i| {
+                cells.by(i % w, i / w, |k| k == BlockKind::Shallow)
+                    && !cells.by(i % w, i / w, |k| k == BlockKind::Deep)
+            })
+            .collect()
+    });
     let grids = Grids {
         vertices: w,
         heights: &decoded.heights,
         water: &decoded.water_heights,
         grass: &grass_cover,
         rock: &decoded.rock,
+        sheet: &sheet,
     };
     let extras = fixed.len() - FIXED;
     let mut masks = vertex_weights(&grids, &paints, extras, &cliffs);
@@ -663,14 +694,35 @@ pub fn build(
     for id in &decoded.water_profiles {
         profiles.push(profile_of(id)?);
     }
-    let water = WaterDesc {
-        profiles,
-        flow: decoded
-            .water_flow
-            .iter()
-            .map(|f| [f.x, f.z, f.foam, f.profile])
-            .collect(),
-    };
+    let mut flow: Vec<[u8; 4]> = decoded
+        .water_flow
+        .iter()
+        .map(|f| [f.x, f.z, f.foam, f.profile])
+        .collect();
+    // Painted shallows take the biome's shallow water where the map names no profile, and
+    // so does the ground their soft banks reach (three cells), so the sheet thins out to
+    // its waterline as one water and no cell's edge shows in it.
+    if let (Some(id), Some(cells)) = (&biome.shallow_water, &shallows)
+        && profiles.len() < canopy_render::water::MAX_PROFILES
+    {
+        const BANK: usize = 3;
+        let slot = profiles.len() as u8;
+        profiles.push(profile_of(id).map_err(|e| format!("biome shallow water: {e}"))?);
+        let side = span as usize;
+        let shallow = |x: usize, z: usize| cells.kind[z * side + x] == BlockKind::Shallow;
+        for (i, cell) in flow.iter_mut().enumerate().take(side * side) {
+            let (x, z) = (i % side, i / side);
+            let near = || {
+                (z.saturating_sub(BANK)..=(z + BANK).min(side - 1)).any(|nz| {
+                    (x.saturating_sub(BANK)..=(x + BANK).min(side - 1)).any(|nx| shallow(nx, nz))
+                })
+            };
+            if cell[3] == 0 && cells.kind[i] != BlockKind::Deep && near() {
+                cell[3] = slot;
+            }
+        }
+    }
+    let water = WaterDesc { profiles, flow };
     let s = &biome.surroundings;
     let abyss = abyss(data, &decoded.heights, biome);
     let terrain = TerrainDesc {
@@ -720,6 +772,7 @@ mod tests {
             water,
             grass: zero,
             rock: zero,
+            sheet: &[],
         }
     }
 
@@ -781,6 +834,7 @@ mod tests {
             water: &water,
             grass: &grass,
             rock: &zero,
+            sheet: &[],
         };
         let masks = vertex_weights(&g, &[], 0, &[]);
         // x = 0: under water (waterbed, no grass); x = 4: dry, grass.
