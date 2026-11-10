@@ -713,6 +713,21 @@ pub struct RockLook {
     /// no top line runs straight.
     #[serde(default = "default_lip_bite")]
     pub lip_bite: f32,
+    /// The colour its up-facing rock takes over the rock's own, its cracks and light kept
+    /// (a lighter "top" layer, D144); from the kit manifest's `top` unless the biome sets
+    /// one. None: a little lighter than the rock.
+    #[serde(default)]
+    pub top: Option<RockTop>,
+}
+
+/// A kit rock's top colour.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RockTop {
+    pub tint: Hex,
+    /// How much of the top colour up-facing rock takes (0–1).
+    #[serde(default = "one")]
+    pub strength: f32,
 }
 
 fn default_lip_bite() -> f32 {

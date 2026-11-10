@@ -309,7 +309,8 @@ fn resolve_details(document: &mut Value, folders: &[PathBuf]) -> Result<(), Stri
 const KITS_FOLDER: &str = "kits";
 
 /// Gives every kit of a biome's walls (`blocks.kit`, `blocks.walls[n].kit`) that names a
-/// `manifest` and lists no pieces its manifest's pieces.
+/// `manifest` its manifest's pieces when it lists none, and its rock the manifest's `top`
+/// colour when it sets none.
 fn resolve_kits(document: &mut Value, folders: &[PathBuf]) -> Result<(), String> {
     let Some(blocks) = document.get_mut("blocks") else {
         return Ok(());
@@ -329,23 +330,25 @@ fn resolve_kit(kit: &mut Value, folders: &[PathBuf]) -> Result<(), String> {
     let Some(id) = kit.get("manifest").and_then(Value::as_str) else {
         return Ok(());
     };
-    if kit
+    let listed = kit
         .get("pieces")
         .and_then(Value::as_array)
-        .is_some_and(|a| !a.is_empty())
-    {
-        return Ok(());
-    }
+        .is_some_and(|a| !a.is_empty());
     let file = folders
         .iter()
         .map(|f| f.join(format!("{id}.json")))
         .find(|p| p.is_file())
         .ok_or_else(|| format!("no cliff kit manifest {id:?} in landscape/kits"))?;
     let manifest: Value = read(&file).map_err(|e| e.message)?;
-    kit["pieces"] = manifest
-        .get("pieces")
-        .cloned()
-        .ok_or_else(|| format!("{}: no pieces", file.display()))?;
+    if !listed {
+        kit["pieces"] = manifest
+            .get("pieces")
+            .cloned()
+            .ok_or_else(|| format!("{}: no pieces", file.display()))?;
+    }
+    if let (Some(top), Some(Value::Object(rock))) = (manifest.get("top"), kit.get_mut("rock")) {
+        rock.entry("top").or_insert_with(|| top.clone());
+    }
     Ok(())
 }
 
