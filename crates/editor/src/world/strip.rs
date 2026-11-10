@@ -901,8 +901,24 @@ fn dir_named(short: &str) -> Option<u8> {
         .map(|(d, _, _)| *d)
 }
 
-/// Slope's stroke: brush or lasso, its width, which side gives way.
+/// Slope's stroke: making a hill (brush or lasso, its width, which side gives way) or
+/// removing one.
 fn slope(ui: &mut Ui, session: &mut Session) {
+    section(ui, "Hill");
+    if let Some(remove) = segments(
+        ui,
+        session.blocks.slope_remove,
+        &[(false, "Make hill"), (true, "Remove hill")],
+    ) {
+        session.blocks.slope_remove = remove;
+    }
+    if session.blocks.slope_remove {
+        match &session.blocks.slope_note {
+            Some(why) => note(ui, why),
+            None => note(ui, "Click a hill to level it flat.   J"),
+        }
+        return;
+    }
     section(ui, "Area");
     if let Some(lasso) = segments(
         ui,
@@ -927,7 +943,7 @@ fn slope(ui: &mut Ui, session: &mut Session) {
     }
     match &session.blocks.slope_note {
         Some(why) => note(ui, why),
-        None => note(ui, "Stroke across an edge; Shift removes.   J"),
+        None => note(ui, "Stroke across an edge; Shift-click levels a hill.   J"),
     }
 }
 

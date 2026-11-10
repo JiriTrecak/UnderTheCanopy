@@ -384,6 +384,9 @@ pub struct State {
     /// Which side of an edge Slope makes give way, and what its last stroke said (why it
     /// widened or refused).
     pub slope: slope::SlopeMode,
+    /// Slope removes hills (its Remove hill; Shift does too): a click levels the whole
+    /// hill under the pointer.
+    pub slope_remove: bool,
     pub slope_note: Option<String>,
     /// What Ramp stamps, and why it does not fit where the pointer is.
     pub ramp: ramp::Stamp,
@@ -497,6 +500,7 @@ impl Default for State {
             shape_radius: 3.0,
             contours: true,
             slope: slope::SlopeMode::default(),
+            slope_remove: false,
             slope_note: None,
             ramp: ramp::Stamp::default(),
             ramp_note: None,
@@ -872,7 +876,7 @@ pub fn apply(session: &mut Session, op: &BlockOp) -> Option<crate::tabs::Edit> {
         }
         BlockTool::Round if reverse => "Uncut corners",
         BlockTool::Round => "Round corners",
-        BlockTool::Slope if reverse => "Remove slopes",
+        BlockTool::Slope if reverse => "Level a hill",
         BlockTool::Slope => "Slope",
         BlockTool::Shape => match op.sculpt.as_ref().map(|s| s.brush) {
             Some(sculpt::Brush::Lower) => "Lower ground",
@@ -2826,6 +2830,16 @@ pub fn show(
         if op.tool.cellwise() {
             return;
         }
+        if op.tool == BlockTool::Slope && op.reverse {
+            slope::highlight(
+                &painter,
+                &|q| project(view_projection, rect, q),
+                &|x, z| crate::map::tools::ground_at(map, x, z),
+                &blocks,
+                op,
+            );
+            return;
+        }
         for (x, z) in footprint(&blocks, op) {
             outline((x, z), (x, z), color);
         }
@@ -2870,6 +2884,12 @@ pub fn show(
         }),
         ..BlockOp::new(state.tool, (0, 0), (0, 0))
     };
+    // Removing hills: whatever hill the pointer is on, whole (no width, no lasso).
+    if state.tool == BlockTool::Slope && (shift || state.slope_remove) {
+        op.reverse = true;
+        op.radius = 0.0;
+        op.fill = false;
+    }
     let mut ghost = None;
     let mut ramp_note = None;
     let mut moved: Vec<(usize, Vec3)> = Vec::new();

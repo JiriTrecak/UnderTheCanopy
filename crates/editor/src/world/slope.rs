@@ -3,10 +3,12 @@
 //! with no wall ([`canopy_content::map::slope`]). The mode picks which side gives way: the
 //! lower ground rises into the region, the upper sinks, or they meet halfway. A stroke too
 //! narrow for its climb is widened to the narrowest units can walk; a lasso that is too
-//! narrow is refused. Shift turns slopes back into ground.
+//! narrow is refused. Removing (Shift, or the tool's Remove hill) levels every hill it
+//! touches, whole, flat at the lower of the levels it joined.
 
 use super::{BlockOp, footprint};
-use canopy_content::map::blocks::{BlockKind, Blocks, Cut};
+use canopy_content::map::MAP_HALO;
+use canopy_content::map::blocks::{BLOCK, BlockKind, Blocks, Cut};
 use canopy_content::map::slope::SLOPE_BLOCKS_PER_LEVEL;
 
 /// Which side of the edge gives way.
@@ -95,21 +97,107 @@ fn levels(blocks: &Blocks, columns: &[(i32, i32)], round: bool) -> Option<(u8, u
         })
 }
 
-/// Does `op` (a Slope stroke, its mode in `op.slope`) to `blocks`.
+/// The hills a removing stroke would level: every column of each slope region its
+/// footprint touches, in the order the regions are found (empty when it touches none).
+pub fn hills_under(blocks: &Blocks, op: &BlockOp) -> Vec<(i32, i32)> {
+    let mut seen = std::collections::BTreeSet::new();
+    let mut out = Vec::new();
+    for (x, z) in footprint(blocks, op) {
+        if seen.contains(&(x, z)) {
+            continue;
+        }
+        for c in blocks.slope_region(x, z) {
+            if seen.insert(c) {
+                out.push(c);
+            }
+        }
+    }
+    out
+}
+
+/// Shows the hills a removing stroke would level, whole: their cells tinted on the hill's
+/// surface (`ground` gives its height at a world point) and their outline.
+pub fn highlight(
+    painter: &egui::Painter,
+    to_screen: &dyn Fn(glam::Vec3) -> Option<egui::Pos2>,
+    ground: &dyn Fn(f32, f32) -> f32,
+    blocks: &Blocks,
+    op: &BlockOp,
+) {
+    use egui::{Color32, Shape, Stroke};
+    use glam::Vec3;
+    let hills = hills_under(blocks, op);
+    let (b, halo) = (BLOCK as i32, MAP_HALO as f32);
+    let fill = Color32::from_rgba_unmultiplied(240, 110, 80, 70);
+    let line = Color32::from_rgb(255, 150, 110);
+    let at = |cx: i32, cz: i32| {
+        let (x, z) = (cx as f32 - halo, cz as f32 - halo);
+        Vec3::new(x, ground(x, z) + 0.12, z)
+    };
+    let set: std::collections::BTreeSet<(i32, i32)> = hills.iter().copied().collect();
+    for &(x, z) in &hills {
+        let (cx0, cz0) = (x * b, z * b);
+        // Each cell, on the hill.
+        for dz in 0..b {
+            for dx in 0..b {
+                let (cx, cz) = (cx0 + dx, cz0 + dz);
+                let quad: Vec<_> = [(cx, cz), (cx + 1, cz), (cx + 1, cz + 1), (cx, cz + 1)]
+                    .iter()
+                    .filter_map(|&(a, c)| to_screen(at(a, c)))
+                    .collect();
+                if quad.len() == 4 {
+                    painter.add(Shape::convex_polygon(quad, fill, Stroke::NONE));
+                }
+            }
+        }
+        // Its sides where the hill ends.
+        for ((nx, nz), from, to) in [
+            ((x, z - 1), (cx0, cz0), (cx0 + b, cz0)),
+            ((x + 1, z), (cx0 + b, cz0), (cx0 + b, cz0 + b)),
+            ((x, z + 1), (cx0, cz0 + b), (cx0 + b, cz0 + b)),
+            ((x - 1, z), (cx0, cz0), (cx0, cz0 + b)),
+        ] {
+            if set.contains(&(nx, nz)) {
+                continue;
+            }
+            let points: Vec<_> = (0..=b)
+                .filter_map(|k| {
+                    let cx = from.0 + (to.0 - from.0) * k / b;
+                    let cz = from.1 + (to.1 - from.1) * k / b;
+                    to_screen(at(cx, cz))
+                })
+                .collect();
+            if points.len() > 1 {
+                painter.add(Shape::line(points, Stroke::new(2.0, line)));
+            }
+        }
+    }
+}
+
+/// Does `op` (a Slope stroke, its mode in `op.slope`) to `blocks`. Removing (`reverse`)
+/// levels every hill the stroke touches, whole: flat at the lower of the levels it
+/// joined, its sculpted shape cleared.
 pub fn stroke(blocks: &mut Blocks, op: &BlockOp) -> Outcome {
     if op.reverse {
         let mut changed = 0;
+        let mut floors = std::collections::BTreeSet::new();
         for (x, z) in footprint(blocks, op) {
-            if let Some(mut b) = blocks.get(x, z)
-                && b.kind == BlockKind::Slope
-            {
-                b.kind = BlockKind::Ground;
-                blocks.set(x, z, b);
-                changed += 1;
+            if let Some((columns, floor)) = blocks.level_slope(x, z) {
+                changed += columns.len();
+                floors.insert(floor);
             }
         }
+        let note = match floors.len() {
+            0 => "Point at a hill to level it".to_string(),
+            1 => format!(
+                "Levels the hill flat at level {}",
+                floors.first().copied().unwrap_or(1)
+            ),
+            _ => "Levels the hills flat, each at its lower level".to_string(),
+        };
         return Outcome {
             changed,
+            note: Some(note),
             ..Outcome::default()
         };
     }
@@ -291,6 +379,51 @@ mod tests {
         );
         assert!(out.changed > 0);
         assert_eq!(back, base);
+    }
+
+    #[test]
+    fn removing_levels_the_whole_hill_flat_at_its_lower_level() {
+        let base = edge(30);
+        // A hill where both sides gave way, sculpted on top.
+        let mut hill = base.clone();
+        stroke(&mut hill, &along(30, 60.0, 120.0, 1.0, SlopeMode::Meet));
+        let n = hill.corners();
+        let mut shape = vec![0i16; n * n];
+        shape[31 * n + 25] = 120;
+        hill.shape = Some(shape);
+        // One click on one column of its upper side.
+        let at = |x: i32, z: i32| {
+            let b = BLOCK as f32;
+            let h = MAP_HALO as f32;
+            [(x as f32 + 0.5) * b - h, (z as f32 + 0.5) * b - h]
+        };
+        let click = BlockOp {
+            reverse: true,
+            path: vec![at(25, 29)],
+            brush: true,
+            radius: 0.0,
+            ..BlockOp::new(BlockTool::Slope, (0, 0), (0, 0))
+        };
+        assert!(hills_under(&hill, &click).len() > 8, "the whole hill shows");
+        let out = stroke(&mut hill, &click);
+        assert!(out.changed > 8, "the whole region, not one column");
+        assert!(out.note.is_some_and(|n| n.contains("level 1")));
+        assert!(!hill.has_slope());
+        let column = kinds(&hill, 25);
+        assert_eq!(
+            column[3],
+            (BlockKind::Ground, 1),
+            "the sunk side is at the bank"
+        );
+        assert_eq!(column[4], (BlockKind::Ground, 1));
+        assert_eq!(hill.corner(25, 31), 0, "its shape is cleared");
+        // Beside the hill the plateau keeps its level.
+        assert_eq!(hill.at(5, 29), base.at(5, 29));
+        // A click off any hill does nothing.
+        let mut flat = base.clone();
+        let out = stroke(&mut flat, &click);
+        assert_eq!(out.changed, 0);
+        assert_eq!(flat, base);
     }
 
     #[test]

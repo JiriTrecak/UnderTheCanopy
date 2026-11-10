@@ -366,7 +366,14 @@ impl Shell {
         } else {
             let blocks = crate::world::blocks_of(session).ok_or("The map has no blocks")?;
             let column = |p: [f32; 2]| Blocks::column_at(&blocks, p[0], p[1]);
-            let points = args.points.clone().unwrap_or_default();
+            let mut points = args.points.clone().unwrap_or_default();
+            // unslope may name one point on the hill as `at`.
+            if op == "unslope"
+                && points.is_empty()
+                && let Some(at) = args.at
+            {
+                points.push(at);
+            }
             // A single block (cut, uncut) may be given as `to` alone.
             let from = args
                 .from
@@ -415,7 +422,7 @@ impl Shell {
                     .ok_or_else(|| format!("No slope mode {name}: rise, sink or meet"))?,
             };
             if tool == BlockTool::Slope && points.is_empty() {
-                return Err("slope and unslope need points (a stroke across an edge, or with fill an outline)".into());
+                return Err("slope needs points (a stroke across an edge, or with fill an outline); unslope points or at (a point on the hill)".into());
             }
             let path = points.clone();
             if tool == BlockTool::Cells && path.is_empty() {
@@ -428,7 +435,10 @@ impl Shell {
                 point: args.corner,
                 brush: !points.is_empty(),
                 path,
-                radius: args.radius.unwrap_or(1.0),
+                // unslope levels the hills its points touch, whole.
+                radius: args
+                    .radius
+                    .unwrap_or(if op == "unslope" { 0.0 } else { 1.0 }),
                 fill: op == "fill" || args.fill.unwrap_or(false),
                 slope: mode,
                 ..BlockOp::new(tool, column(from), column(to))
