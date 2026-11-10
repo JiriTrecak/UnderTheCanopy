@@ -1,0 +1,7 @@
+{
+  "id": "scenery.charred-thorn-reeds-thin",
+  "name": "Thin thorn reeds",
+  "category": "foliage",
+  "type": "prop",
+  "model": "asset.models.environment.charred-thorn-reeds-thin"
+}

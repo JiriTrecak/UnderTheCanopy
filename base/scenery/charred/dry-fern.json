@@ -1,0 +1,7 @@
+{
+  "id": "scenery.charred-dry-fern",
+  "name": "Dry fern",
+  "category": "foliage",
+  "type": "prop",
+  "model": "asset.models.environment.charred-dry-fern"
+}
