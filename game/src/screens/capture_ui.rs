@@ -1352,6 +1352,10 @@ fn hill_removal_flows(ui: &mut Ui) {
         ui.find("blocks each side").is_none() && ui.find("Lower rises").is_none(),
         "removing has no width and no mode",
     );
+    ui.check(
+        ui.find("Rebuild hills").is_some(),
+        "Slope's panel rebuilds the map's hills",
+    );
     ui.editor.set_map_camera([128.0, 100.0], 70.0, 0.0, 0.8);
     ui.frames(10);
     let Some(p) = ui

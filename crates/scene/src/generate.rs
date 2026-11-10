@@ -1106,6 +1106,11 @@ impl MeshBuilder {
 /// level over two blocks at the most). Lower drops beside it slope instead.
 const RAMP_STEP: f32 = LEVEL_HEIGHT * 0.14;
 
+/// The least drop across a cell edge on a hill (D128) that makes a wall: steeper than its
+/// flanks ever rise (`canopy_content::map::slope::FLANK`, a little more on a narrow hill), so
+/// only the cliff a hill leans on stands on its cells, down to where the hill meets it.
+const SLOPE_STEP: f32 = LEVEL_HEIGHT * 0.4;
+
 /// One steep crossing of a level's middle height: a segment of contour, its two ends'
 /// tops and bottoms and the way down.
 #[derive(Clone)]
@@ -1235,10 +1240,9 @@ fn contours(heights: &Heights, base: &Heights, cells: &Cells, side: usize) -> Ve
     let mut out = Vec::new();
     for z in 0..side - 1 {
         for x in 0..side - 1 {
-            // A slope is a hill, never a wall (D128), however steep its ends fall.
-            if cells.slope(x, z) {
-                continue;
-            }
+            // A slope is a hill, not a wall (D128): on its cells a wall stands only where
+            // the cliff it leans on stands on above it (its flanks are gentler, D158).
+            let on_slope = cells.slope(x, z);
             let h = [
                 base.vertex(x, z),
                 base.vertex(x + 1, z),
@@ -1265,7 +1269,13 @@ fn contours(heights: &Heights, base: &Heights, cells: &Cells, side: usize) -> Ve
                 (h[high] + lift[high], h[low] + lift[low])
             };
             let near_ramp = ramp(x, z) || ramp(x + 1, z) || ramp(x + 1, z + 1) || ramp(x, z + 1);
-            let step = if near_ramp { RAMP_STEP } else { STEP };
+            let step = if on_slope {
+                SLOPE_STEP
+            } else if near_ramp {
+                RAMP_STEP
+            } else {
+                STEP
+            };
             if hi - lo < step {
                 continue;
             }
@@ -1846,8 +1856,9 @@ mod tests {
         }
     }
 
-    /// A slope region (D128) where a plateau's cliff was: no wall on its cells, the cliff
-    /// beyond its ends where it was.
+    /// A slope region (D128) where a plateau's cliff was: no wall on its cells but where
+    /// the cliff stands on above its flanks at its ends (D158), the cliff beyond its ends
+    /// where it was.
     #[test]
     fn a_slope_region_makes_no_walls_and_the_cliff_beside_it_stays() {
         use canopy_content::map::blocks::{Block, BlockKind};
@@ -1889,9 +1900,14 @@ mod tests {
         let halo = MAP_HALO as f32;
         let within = |p: &Vec2| (10.0 * 4.0 - halo..20.0 * 4.0 - halo).contains(&p.y);
         assert!(cliff.iter().any(within), "a cliff stood there");
+        let middle = |p: &Vec2| (11.0 * 4.0 - halo..19.0 * 4.0 - halo).contains(&p.y);
         assert!(
-            !sloped.iter().any(|p| within(p) && p.x < 20.0 * 4.0 - halo),
-            "no wall on the slope"
+            !sloped.iter().any(|p| middle(p) && p.x < 20.0 * 4.0 - halo),
+            "no wall on the hill"
+        );
+        assert!(
+            sloped.iter().any(|p| within(p) && !middle(p)),
+            "the cliff stands on above the hill's flanks at its ends"
         );
         let beyond = |p: &&Vec2| p.y < 9.0 * 4.0 - halo || p.y > 21.0 * 4.0 - halo;
         assert_eq!(

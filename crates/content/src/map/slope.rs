@@ -10,7 +10,10 @@
 //! - **Surface** ([`Blocks::slopes`]): per terrain vertex of the region, chamfer distances
 //!   (5 along an axis, 7 along a diagonal, integers, in index order) to the vertices it
 //!   shares with low and with high neighbours; `t = low / (low + high)`, the height the
-//!   low level plus the rise times `t²(3 − 2t)`. Plain `f32` arithmetic, the same on every
+//!   low level plus the rise times `t²(3 − 2t)`, or the low level plus [`FLANK`] a cell
+//!   from the low side, whichever is lower (D158): its flanks fall gently to the ground
+//!   beside it, and where it meets the cliff it leans on, that cliff stands on as a wall
+//!   down to it (the upper side's vertices are the plateau's). Plain `f32` arithmetic, the same on every
 //!   platform; the heights are made once and saved in the map, so the simulation reads
 //!   them as it reads a ramp's.
 //! - **Steepness**: units climb at most [`MAX_GROUND_STEP_CM`] a cell; a smoothstep is
@@ -33,6 +36,18 @@ pub const SLOPE_BLOCKS_PER_LEVEL: u32 = 2;
 /// The shortest crossing per level the map check accepts: 6 cells keeps the steepest
 /// cell at 75 cm, under [`MAX_GROUND_STEP_CM`].
 pub const MIN_CROSSING_CELLS_PER_LEVEL: u32 = 6;
+
+/// How steeply a hill's flank rises from the lower ground beside it, metres a cell: sand's
+/// angle of repose (35°), walkable. Where a hill meets the cliff it leans on, its side
+/// falls this way and the cliff stands on above it as a wall.
+pub const FLANK: f32 = 0.7;
+/// How much of its upper side's reach from the lower ground a hill climbs to the top by
+/// its flanks: a narrow hill's flanks steepen until it meets its upper level from three
+/// quarters of that reach on.
+const FLANK_REACH: f32 = 0.75;
+/// The steepest a narrow hill's flanks rise, metres a cell: under a metre a metre, where
+/// the cliff kit ends its walls whole against a flank (D156).
+pub const STEEPEST_FLANK: f32 = 0.85;
 
 /// Chamfer steps along an axis and along a diagonal (5 per cell).
 const AXIS: u32 = 5;
@@ -61,6 +76,11 @@ pub struct SlopeRegion {
     pub high: u8,
     /// Its widest crossing from the low side to the high, cells (0 when it joins none).
     pub crossing: f32,
+    /// How steeply its flanks rise from the lower ground beside it, metres a cell
+    /// ([`FLANK`], or more on a narrow hill), and how far its upper side reaches from
+    /// that ground at the most, cells.
+    pub flank: f32,
+    pub reach: f32,
 }
 
 impl SlopeRegion {
@@ -71,9 +91,13 @@ impl SlopeRegion {
 
     /// Whether units can climb it somewhere: its widest crossing long enough for its rise.
     pub fn climbable(&self) -> bool {
+        let rise = f32::from(self.high - self.low) * LEVEL_HEIGHT;
         !self.joins()
-            || self.crossing
+            || (self.crossing
                 >= (MIN_CROSSING_CELLS_PER_LEVEL * u32::from(self.high - self.low)) as f32
+                // Its flanks reach the top somewhere along its upper side.
+                && (self.reach == 0.0
+                    || self.reach * self.flank >= rise - MAX_GROUND_STEP_CM as f32 / 100.0))
     }
 }
 
@@ -255,6 +279,8 @@ impl Blocks {
                 low: 0,
                 high: 0,
                 crossing: 0.0,
+                flank: FLANK,
+                reach: 0.0,
             };
             if low >= high {
                 regions.push(info);
@@ -305,6 +331,22 @@ impl Blocks {
                 BASE_HEIGHT + f32::from(low) * LEVEL_HEIGHT,
                 f32::from(high - low) * LEVEL_HEIGHT,
             );
+            // Its flanks: from the lower ground beside it the hill rises no steeper than
+            // `flank` a cell, so where it meets the cliff it leans on, the cliff stands on
+            // as a wall down to the hill instead of the hill stretching down the cliff's
+            // corner. Steeper only where the hill is too narrow to reach the top along most
+            // of its upper side otherwise.
+            let reach = (0..w * h)
+                .filter(|&l| inside[l] && high_seed[l] && !low_seed[l])
+                .map(|l| from_low[l])
+                .filter(|&d| d != u32::MAX)
+                .max()
+                .unwrap_or(0);
+            let flank = if reach == 0 {
+                FLANK
+            } else {
+                (rise / (reach as f32 / AXIS as f32 * FLANK_REACH)).clamp(FLANK, STEEPEST_FLANK)
+            };
             let mut crossing = 0u32;
             for lz in 0..h {
                 for lx in 0..w {
@@ -323,12 +365,17 @@ impl Blocks {
                             dl as f32 / (dl + dh) as f32
                         }
                     };
-                    let height = bottom + rise * smoothstep(t);
+                    let mut height = bottom + rise * smoothstep(t);
+                    if dl != u32::MAX {
+                        height = height.min(bottom + flank * dl as f32 / AXIS as f32);
+                    }
                     let g = (vz0 as usize + lz) * vertices + vx0 as usize + lx;
                     heights[g] = heights[g].max(height);
                 }
             }
             info.crossing = crossing as f32 / AXIS as f32;
+            info.flank = flank;
+            info.reach = reach as f32 / AXIS as f32;
             regions.push(info);
         }
         Some(Slopes {
@@ -396,6 +443,13 @@ pub fn check(blocks: &Blocks) -> Vec<String> {
         .iter()
         .filter(|r| !r.climbable())
         .map(|r| {
+            let levels = u32::from(r.high - r.low);
+            if r.crossing >= (MIN_CROSSING_CELLS_PER_LEVEL * levels) as f32 {
+                return format!(
+                    "The slope at block {}, {} is too narrow along its upper side to reach the top: its flanks climb {} level(s) over {:.0} cells at the most",
+                    r.first.0, r.first.1, levels, r.reach
+                );
+            }
             format!(
                 "The slope at block {}, {} climbs {} level(s) over {:.0} cells: units climb at most a level over {} cells ({} blocks per level)",
                 r.first.0,
@@ -478,6 +532,9 @@ mod tests {
     fn a_slope_one_block_across_is_too_steep_and_one_joining_nothing_is_flat() {
         let steep = bank(30, 1, 20, 30);
         assert_eq!(check(&steep).len(), 1);
+        // A block wide along the cliff, its flanks cannot reach the top.
+        let narrow = bank(30, 2, 20, 21);
+        assert!(check(&narrow).first().is_some_and(|m| m.contains("narrow")));
         // Slope columns in the middle of the bank join one level only: flat ground.
         let mut lone = Blocks::flat(256);
         lone.set(
@@ -492,6 +549,44 @@ mod tests {
         let x = 40 * BLOCK - MAP_HALO + 2;
         assert_eq!(height(&t, x, x), BASE_HEIGHT + LEVEL_HEIGHT);
         assert!(!lone.slopes().unwrap().regions[0].joins());
+    }
+
+    #[test]
+    fn a_hill_ends_against_its_cliff_as_a_wall_and_its_flanks_stay_walkable() {
+        // Columns 20..30, rows 30 and 31: world x 64..104, z 104..112, the plateau's
+        // cliff along z 104 to either side.
+        let blocks = bank(30, 2, 20, 30);
+        let t = blocks.terrain(256);
+        let top = BASE_HEIGHT + 2.0 * LEVEL_HEIGHT;
+        // Below its upper side no cell of the hill falls steeper than its flanks.
+        for z in 105..=112 {
+            for x in 64..=104 {
+                let h = height(&t, x, z);
+                for (nx, nz) in [(x + 1, z), (x, z + 1)] {
+                    if nx > 104 || nz > 112 {
+                        continue;
+                    }
+                    let step = (height(&t, nx, nz) - h).abs();
+                    assert!(step <= FLANK + 0.01, "a step of {step} m at {x}, {z}");
+                }
+            }
+        }
+        // At its ends the cliff stands on as a wall down to the hill, lower and lower.
+        let drop = |x: u32| top - height(&t, x, 105);
+        assert!(drop(65) > 1.5, "the cliff goes on at the hill's end");
+        assert!(drop(103) > 1.5, "and at its other end");
+        assert!(
+            drop(66) < drop(65) && drop(67) < drop(66),
+            "the hill rises along it"
+        );
+        // In its middle the hill meets the plateau with a step units climb.
+        for x in 72..=96 {
+            assert!(
+                drop(x) * 100.0 < MAX_GROUND_STEP_CM as f32,
+                "a step of {} m onto the plateau at {x}",
+                drop(x)
+            );
+        }
     }
 
     #[test]

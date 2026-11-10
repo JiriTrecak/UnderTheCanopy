@@ -833,6 +833,41 @@ fn slope(rig: &mut Rig, paths: &Paths) -> Result<()> {
     );
     settle(&mut editor, rig, 6);
     shoot(&mut editor, rig, "editor-slope-tool")?;
+    // The hills' ends where they meet a cliff: Slope Bench's east end, and Canyon Bench's
+    // spot F (D155), up close in the blocks and the generated world.
+    editor.set_block_tool("select");
+    // Map, name, focus, distance, yaw, pitch.
+    type End<'a> = (&'a str, &'a str, [f32; 2], f32, f32, f32);
+    let ends: [End; 4] = [
+        ("slope-bench", "bench", [76.0, 62.0], 38.0, 0.6, 0.7),
+        ("canyon-bench", "f-right", [238.0, 103.0], 38.0, 2.4, 0.7),
+        ("canyon-bench", "f-left", [224.0, 110.0], 38.0, 1.2, 0.7),
+        ("canyon-bench", "f", [238.0, 94.0], 85.0, 2.4, 1.1),
+    ];
+    for (map, name, focus, distance, yaw, pitch) in ends {
+        editor.open_document(&format!("maps/showcase/{map}.utcm/map.json"));
+        settle(&mut editor, rig, 60);
+        // Its hills as the Slope tool makes them now (a map saved before keeps its old).
+        if let Err(error) = editor.run_tool(
+            "map_blocks",
+            serde_json::json!({"map": map, "op": "rebuild"}),
+        ) {
+            anyhow::bail!("rebuild: {error}");
+        }
+        settle(&mut editor, rig, 10);
+        editor.set_map_camera(focus, distance, yaw, pitch);
+        let views: &[&str] = if name == "f" {
+            &["blocks", "generated", "pathing"]
+        } else {
+            &["blocks", "generated"]
+        };
+        for &view in views {
+            editor.set_block_view(view);
+            settle(&mut editor, rig, if view == "blocks" { 20 } else { 60 });
+            shoot(&mut editor, rig, &format!("editor-slope-end-{name}-{view}"))?;
+        }
+        editor.set_block_view("blocks");
+    }
     Ok(())
 }
 

@@ -556,8 +556,20 @@ pub fn blocks_of(session: &Session) -> Option<Blocks> {
 fn commit(
     session: &mut Session,
     label: &str,
+    blocks: Blocks,
+    change: impl FnOnce(&mut Blocks),
+) -> Option<crate::tabs::Edit> {
+    commit_grids(session, label, blocks, change, false)
+}
+
+/// [`commit`], and with `remade` a step too where only the grids the blocks make differ
+/// (they were made by an older way of making them).
+fn commit_grids(
+    session: &mut Session,
+    label: &str,
     mut blocks: Blocks,
     change: impl FnOnce(&mut Blocks),
+    remade: bool,
 ) -> Option<crate::tabs::Edit> {
     let _span = tracing::info_span!("block_commit").entered();
     let shown = session.blocks.shown.take();
@@ -581,7 +593,13 @@ fn commit(
         }
         None => blocks.apply(terrain),
     }
-    if terrain.blocks == before.2 && terrain.block_paint == before.3 && terrain.shape == before.4 {
+    let grids_same =
+        !remade || (terrain.heights.0 == before.0 && terrain.water_heights.0 == before.1);
+    if terrain.blocks == before.2
+        && terrain.block_paint == before.3
+        && terrain.shape == before.4
+        && grids_same
+    {
         return None;
     }
     let vertices = terrain.vertices();
@@ -646,6 +664,15 @@ fn commit(
 }
 
 /// Starts the session's map again from flat ground.
+/// Makes the map's heights and water from its blocks again, whole (D128's hills, made
+/// before a change to how hills are made, take the new way): a step only where they
+/// differ.
+pub fn rebuild_hills(session: &mut Session) -> Option<crate::tabs::Edit> {
+    session.blocks.shown = None;
+    let blocks = blocks_of(session)?;
+    commit_grids(session, "Rebuild hills", blocks, |_| {}, true)
+}
+
 pub fn flatten(session: &mut Session) -> Option<crate::tabs::Edit> {
     let map = session.map.as_ref()?;
     let blocks = Blocks::flat(map.size);
