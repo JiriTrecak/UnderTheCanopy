@@ -73,6 +73,8 @@ pub struct RockPiece {
     /// Where the piece's y = 0 stands below the wall's top in its stack (0 for the top
     /// piece, −6 for one under a two-level piece), in nominal metres.
     pub offset: f32,
+    /// Its own nominal height (3 m a level it stands for): its features move within it.
+    pub height: f32,
     /// The stack's nominal drop (3 m a level): the wall's real drop over it scales y.
     pub nominal: f32,
     /// Metres its top runs back from the edge as rock the ground stops at (a plate); 0
@@ -527,10 +529,11 @@ fn place(piece: &RockPiece, walks: &[Walk], lip: Lip, p: Vec3) -> (Vec3, Vec2, f
     if matches!(piece.place, RockPlace::Bent { .. }) {
         z += v.bulge * smooth(0.8, 1.8, -(piece.offset + p.y)) * smooth(-0.6, 0.0, p.z);
     }
-    // Height: the face's features move up or down, the top and the foot stay.
+    // Height: the face's features move up or down within the piece's own height, its top
+    // and its foot stay (so the pieces of a stack keep meeting, however tall the wall).
     let height = 1.0 + (v.height - 1.0) * ends;
-    let yy = piece.offset + p.y + v.lift;
-    let t = -yy / nominal;
+    let own = piece.height.max(0.5);
+    let t = -(p.y + v.lift) / own;
     let warped = if t <= 0.0 {
         t
     } else if t <= 1.0 {
@@ -538,7 +541,7 @@ fn place(piece: &RockPiece, walks: &[Walk], lip: Lip, p: Vec3) -> (Vec3, Vec2, f
     } else {
         1.0 + (t - 1.0) * height
     };
-    let yy = -warped * nominal;
+    let yy = piece.offset - warped * own;
     // The lip breaks: near the top it bites back from the edge (along the nearer edge's
     // normal on a corner) and sinks, by world noise at the nearest point of the edge.
     let near_top = 1.0 - smooth(0.0, 1.8, -yy);
@@ -1087,6 +1090,7 @@ mod tests {
                     to: 5.6,
                 },
                 offset: 0.0,
+                height: 3.0,
                 nominal: 3.0,
                 plate: 0.0,
                 vary: Vary::default(),

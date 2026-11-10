@@ -561,6 +561,7 @@ fn rigid(
                 drop: node.drop,
             },
             offset,
+            height: f32::from(levels) * LEVEL,
             nominal,
             plate: piece.plate.unwrap_or(0.0),
             vary: vary(origin, layer as i64, false, piece.plate.is_some()),
@@ -846,6 +847,7 @@ fn fit(
                     to: end + reach,
                 },
                 offset,
+                height: f32::from(levels) * LEVEL,
                 nominal,
                 plate: piece.plate.unwrap_or(0.0),
                 vary: vary(at, salt, piece.mirrors, piece.plate.is_some()),
@@ -1013,7 +1015,7 @@ fn project(line: &Line, p: Vec2, direction: Vec2) -> f32 {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Heights, classify, cliffs};
+    use super::super::{Heights, classify, cliffs, contours, mitre, tails};
     use super::*;
     use canopy_content::map::blocks::{Block, BlockKind, Blocks, Cut};
     use canopy_render::environment::BlockLook;
@@ -1315,5 +1317,154 @@ mod tests {
         assert!(low < 0.3, "its drop there falls to {low} m");
         let (_, again) = walls(&blocks);
         assert_eq!(layout, again, "the same blocks give the same pieces");
+    }
+
+    /// The segments as [`cliffs`] lays them (mitred, tailed, rounded) and the kit's pieces
+    /// on them.
+    fn laid(blocks: &Blocks) -> (Vec<Segment>, Placed) {
+        let terrain = blocks.terrain(128);
+        let side = terrain.vertices() as usize;
+        let heights = Heights {
+            bytes: &terrain.heights.0,
+            side,
+        };
+        let cells = classify(blocks, terrain.span() as usize);
+        let recipe = recipe();
+        let mut segments = contours(&heights, &heights, &cells, side);
+        mitre(&mut segments);
+        let mut looks = vec![0; segments.len()];
+        let stands = vec![true; segments.len()];
+        tails(&mut segments, &mut looks, &stands, &heights);
+        let kit_of = vec![Some(0); segments.len()];
+        round(&mut segments, &kit_of);
+        let placed = place(&Input {
+            segments: &segments,
+            kit_of,
+            kits: vec![recipe.kit.as_ref().unwrap()],
+        });
+        (segments, placed)
+    }
+
+    /// Where a ray from `origin` along `direction` (unit) meets triangle `t`.
+    fn hit(origin: Vec3, direction: Vec3, t: &[Vec3; 3]) -> Option<f32> {
+        let (e1, e2) = (t[1] - t[0], t[2] - t[0]);
+        let p = direction.cross(e2);
+        let det = e1.dot(p);
+        if det.abs() < 1e-7 {
+            return None;
+        }
+        let s = origin - t[0];
+        let u = s.dot(p) / det;
+        let q = s.cross(e1);
+        let v = direction.dot(q) / det;
+        (u >= -1e-4 && v >= -1e-4 && u + v <= 1.0001).then(|| e2.dot(q) / det)
+    }
+
+    /// A mesa thirteen levels tall, its corners cut, with a notch at a floor one level
+    /// over the ground: the notch floor's wall ends against the mesa's on both sides
+    /// (a T). It faces its own low side there and lies in one line with the rest of its
+    /// wall, and rock stands before every wall through its whole height.
+    #[test]
+    fn tall_walls_and_the_low_walls_ending_on_them_stay_covered() {
+        let mut blocks = Blocks::flat(128);
+        plateau(&mut blocks, 6, 4, 17, 9, 14);
+        plateau(&mut blocks, 11, 8, 12, 9, 2);
+        for (x, z, cut) in [
+            (6, 4, Cut::NorthWest),
+            (17, 4, Cut::NorthEast),
+            (17, 9, Cut::SouthEast),
+            (6, 9, Cut::SouthWest),
+            (10, 9, Cut::SouthEast),
+            (13, 9, Cut::SouthWest),
+        ] {
+            blocks.set(
+                x,
+                z,
+                Block {
+                    cut,
+                    ..Block::ground(14)
+                },
+            );
+        }
+        let (segments, placed) = laid(&blocks);
+        let kit = &placed.layout.kits[0];
+        let mut models = |name: &str| Some(Arc::new(model(name)));
+        let mesh = bake(kit, &mut models);
+        let triangles: Vec<[Vec3; 3]> = mesh
+            .indices
+            .chunks_exact(3)
+            .map(|t| [0, 1, 2].map(|k| Vec3::from(mesh.vertices[t[k] as usize].position)))
+            .collect();
+        // By half-metre rows of height.
+        let mut rows: BTreeMap<i32, Vec<usize>> = BTreeMap::new();
+        for (i, t) in triangles.iter().enumerate() {
+            let lo = t.iter().map(|p| p.y).fold(f32::MAX, f32::min);
+            let hi = t.iter().map(|p| p.y).fold(f32::MIN, f32::max);
+            for r in (lo * 2.0).floor() as i32..=(hi * 2.0).floor() as i32 {
+                rows.entry(r).or_default().push(i);
+            }
+        }
+        let stems: Vec<&Segment> = segments.iter().filter(|s| s.stem).collect();
+        assert_eq!(stems.len(), 2, "the notch's wall ends on the mesa's twice");
+        for stem in stems {
+            let next = segments
+                .iter()
+                .find(|s| !s.stem && (s.a == stem.b || s.b == stem.a) && s.top == stem.top)
+                .expect("a stem carries on as its wall");
+            assert!(
+                stem.down.dot(next.down) > 0.9,
+                "a stem faces the way its wall does: {:?} beside {:?}",
+                stem.down,
+                next.down
+            );
+        }
+        assert!(
+            kit.paths.iter().all(|p| p.points.len() > 2),
+            "no stem lies apart from its wall"
+        );
+        // A point of another wall's face (one turned away from this one) within reach:
+        // a ray there starts inside that wall's rock.
+        let apart = |p: Vec2, a: Vec2, b: Vec2| {
+            let t = ((p - a).dot(b - a) / (b - a).length_squared().max(1e-6)).clamp(0.0, 1.0);
+            (p - (a + (b - a) * t)).length()
+        };
+        // The notch and the walls round its mouth.
+        let near = |p: Vec2| p.x > 18.0 && p.x < 42.0 && p.y > 10.0 && p.y < 28.0;
+        for (i, s) in segments.iter().enumerate() {
+            if !near(s.a) || s.tail {
+                continue;
+            }
+            assert!(placed.covered[i], "the kit covers wall {i}");
+            for u in [0.25, 0.75] {
+                let face = s.face_at(u);
+                let (top, bottom) = (
+                    s.top[0] + (s.top[1] - s.top[0]) * u,
+                    s.bottom[0] + (s.bottom[1] - s.bottom[0]) * u,
+                );
+                let mut y = bottom + 0.4;
+                while y < top - 0.6 {
+                    let crowded = segments.iter().any(|o| {
+                        o.down.dot(s.down) < 0.5
+                            && y > o.bottom[0].min(o.bottom[1])
+                            && y < o.top[0].max(o.top[1])
+                            && apart(face, o.face_at(0.0), o.face_at(1.0)) < 0.5
+                    });
+                    if crowded {
+                        y += 0.25;
+                        continue;
+                    }
+                    let origin = Vec3::new(face.x + s.down.x * 4.0, y, face.y + s.down.y * 4.0);
+                    let direction = Vec3::new(-s.down.x, 0.0, -s.down.y);
+                    let found = rows.get(&((y * 2.0).floor() as i32)).is_some_and(|row| {
+                        row.iter().any(|&t| {
+                            hit(origin, direction, &triangles[t])
+                                .is_some_and(|d| (0.0..=5.2).contains(&d))
+                        })
+                    });
+                    assert!(found, "no rock before wall {i} at {face:?}, height {y}");
+                    y += 0.25;
+                }
+            }
+        }
     }
 }

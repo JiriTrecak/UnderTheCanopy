@@ -29,7 +29,8 @@ struct TerrainInfo {
     grid: vec4f,
     // texture cells: start x, start z, cell size; w: layer-list cell offset
     cells: vec4f,
-    // texture cells x, z; layer count; mask layers
+    // texture cells x, z; layer count; the first cliff kit's rock albedo layer + 1 (0: no
+    // kit on the map)
     counts: vec4u,
     // painted ground: corner x, z, 1 / width, 1 / depth (zero width: none)
     overlay: vec4f,
@@ -454,6 +455,12 @@ fn ground_at(
     return g;
 }
 
+// The sheer ground behind a cliff kit's pieces: the share of a triangle's normal that
+// points up below which it is all backing and above which none (66° and 60° of slope),
+// and how dark the kit's rock is there.
+const BACKING_SLOPE: vec2f = vec2f(0.4, 0.5);
+const BACKING_SHADE: f32 = 0.3;
+
 @fragment
 fn fs_main(in: VsOut) -> SceneOut {
     let frag = in.clip;
@@ -472,6 +479,24 @@ fn fs_main(in: VsOut) -> SceneOut {
     surface.backside = 0.0;
     surface.specular = 1.0 - g.painted;
     surface.model = LIGHT_GROUND;
+    // Behind a cliff kit's pieces the ground falls as one sheer sheet under the wall's top
+    // (`behind_walls` in the generator), and the ground's texture would run stretched down
+    // it. There it is the kit's rock in shadow (its texture's mean, darkened), so whatever
+    // shows between two pieces reads as a crevice. The sheet is told by the triangle's own
+    // slope: no sculpted ground is that steep.
+    let face = cross(dpdx(world), dpdy(world));
+    let backing = (1.0 - smoothstep(BACKING_SLOPE.x, BACKING_SLOPE.y, abs(face.y) / max(length(face), 1e-9)))
+        * select(0.0, 1.0, terrain.counts.w != 0u);
+    if (backing > 0.0) {
+        let rock = textureSampleLevel(albedo_tiles, tile_sampler, vec2f(0.5), max(terrain.counts.w, 1u) - 1u, 16.0).rgb;
+        let out = normalize(face) * select(-1.0, 1.0, face.y >= 0.0);
+        surface.normal = normalize(mix(surface.normal, out, backing));
+        surface.albedo = mix(surface.albedo, rock * BACKING_SHADE, backing);
+        surface.roughness = mix(surface.roughness, 1.0, backing);
+        surface.metalness = surface.metalness * (1.0 - backing);
+        surface.occlusion = mix(surface.occlusion, BACKING_SHADE, backing);
+        surface.specular = surface.specular * (1.0 - backing);
+    }
     let view = normalize(frame.eye.xyz - world);
     // A void draws no ground: only its abyss.
     let color = mix(surface_light(surface, view, frag.xy), frame.abyss.rgb, void_ground(world));
