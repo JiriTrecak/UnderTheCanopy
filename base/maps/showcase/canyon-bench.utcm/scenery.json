@@ -375,8 +375,8 @@
       "asset": "scenery.charred-mass-knob",
       "x": 219.5,
       "z": 59.5,
-      "elevation": 12.0,
-      "heightMode": "absolute",
+      "elevation": 0.0,
+      "heightMode": "terrain",
       "yaw": 0.3491,
       "scale": 1.6
     },
