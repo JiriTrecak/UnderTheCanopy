@@ -53,7 +53,8 @@
       "Cliff edge plates sink into the ground at their backs instead of sitting on it.",
       "Maps with rock cliffs load and rebuild faster and use far less memory.",
       "Editor: tool clicks and terrain edits no longer freeze the map view.",
-      "Charred: painted ground fades softly into its neighbours, plus a pale rock floor and a rocky crust to paint."
+      "Charred: painted ground fades softly into its neighbours, plus a pale rock floor and a rocky crust to paint.",
+      "Cliff rims blend into the ground beside them, and cliff faces in canyon shade are no longer near black."
     ],
     "fixed": [
       "Changing a map's weather or time of day in the editor no longer resets its atmosphere.",

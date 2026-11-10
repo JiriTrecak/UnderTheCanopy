@@ -3,6 +3,10 @@
   "top": {
     "tint": "#a8805e"
   },
+  "face": {
+    "gain": 2.0,
+    "saturation": 0.75
+  },
   "pieces": [
     {
       "model": "asset.models.environment.charred-edge-1l-straight-a",

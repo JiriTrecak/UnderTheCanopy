@@ -718,6 +718,22 @@ pub struct RockLook {
     /// one. None: a little lighter than the rock.
     #[serde(default)]
     pub top: Option<RockTop>,
+    /// A grade of its own colour (its faces, and what the top colour leaves), from the kit
+    /// manifest's `face` unless the biome sets one. None: as the pieces are.
+    #[serde(default)]
+    pub face: Option<RockFace>,
+}
+
+/// A kit rock's grade.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RockFace {
+    /// Brightness factor.
+    #[serde(default = "one")]
+    pub gain: f32,
+    /// Saturation factor (0 grey, 1 as it is).
+    #[serde(default = "one")]
+    pub saturation: f32,
 }
 
 /// A kit rock's top colour.

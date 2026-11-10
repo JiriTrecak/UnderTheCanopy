@@ -540,6 +540,8 @@ struct RockUniform {
     tiles: [u32; 4],
     /// The rock's top colour (linear) and its strength (0: none named).
     top: [f32; 4],
+    /// The faces' grade: gain, saturation.
+    grade: [f32; 4],
 }
 
 /// One vertex of a piece's model on the GPU.
@@ -810,6 +812,9 @@ impl RocksGpu {
                     top: rock.top.as_ref().map_or([0.0; 4], |t| {
                         let c = t.tint.linear();
                         [c.x, c.y, c.z, t.strength.clamp(0.0, 1.0)]
+                    }),
+                    grade: rock.face.as_ref().map_or([1.0, 1.0, 0.0, 0.0], |f| {
+                        [f.gain.max(0.0), f.saturation.max(0.0), 0.0, 0.0]
                     }),
                 }),
                 usage: wgpu::BufferUsages::UNIFORM,
@@ -1192,6 +1197,7 @@ mod tests {
             lip_sink: 0.0,
             lip_bite: 0.0,
             top: None,
+            face: None,
         }
     }
 }

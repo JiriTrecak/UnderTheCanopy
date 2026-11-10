@@ -249,6 +249,15 @@ fn canyon_light(light: vec3f, world: vec3f) -> vec3f {
     return mix(light, deep, canyon_depth(world));
 }
 
+// As `canyon_light`, for a surface facing `up` (its normal's y): the canyon's shade is the
+// sky its ground loses, so it darkens what faces up; a face of the canyon's own wall is not
+// darkened again by itself, keeping a fifth of it.
+fn canyon_light_facing(light: vec3f, world: vec3f, up: f32) -> vec3f {
+    let deep = dot(light, vec3f(0.2126, 0.7152, 0.0722)) * frame.canyon.rgb;
+    let facing = mix(0.2, 1.0, smoothstep(0.0, 0.7, up));
+    return mix(light, deep, canyon_depth(world) * facing);
+}
+
 // Optical depth of the height fog between the eye and `world`: its density integrated
 // along the ray, full at and below its top, falling by e every `falloff` metres above
 // (world_fog.rs, `height_depth`).
