@@ -793,85 +793,96 @@ struct RockInfo {
 
 @group(2) @binding(2) var<uniform> rock: RockInfo;
 
-// The most of the plateau's ground a plate's back takes: dust, never a cover.
-const PLATE_DUST: f32 = 0.45;
-// How much longer a plain face's texture runs down the face than across it.
-const SHEET_DRAW: f32 = 0.15;
-// How much lighter a plain face is than the pieces' mean colour, which carries their baked
-// hollows.
-const SHEET_LIFT: f32 = 3.4;
+// How far behind the cells' edge rock near the edge reads the plateau's ground (as a wall's
+// top does): past the cell the wall crosses, whose low side is the ground at the wall's foot.
+const ROCK_GROUND_SAMPLE: f32 = 1.1;
+// How up-facing kit rock must be to be drawn as the ground (normal's y): none below the
+// first, all above the second.
+const ROCK_FLAT: vec2f = vec2f(0.55, 0.8);
+// Metres behind its lip where a piece's top turns from rock to the ground, from the first
+// to the second (broken by noise): the lip band of rock.
+const ROCK_LIP: vec2f = vec2f(0.2, 0.55);
 
 struct RockOut {
     @builtin(position) clip: vec4f,
     @location(0) world: vec3f,
     @location(1) normal: vec3f,
-    @location(2) at: vec2f,
+    // Out over the drop (x, z), and metres behind the piece's lip.
+    @location(2) out_behind: vec3f,
     @location(3) below: f32,
-    @location(4) occlusion: f32,
-    @location(5) tint: vec3f,
-    @location(6) uv: vec2f,
-    @location(7) rough: f32,
-    @location(8) dust: f32,
-    @location(9) @interpolate(flat) layers: u32,
+    @location(4) tint: vec3f,
+    @location(5) uv: vec2f,
+    @location(6) rough: f32,
+    @location(7) @interpolate(flat) layers: u32,
 }
 
-// What a rock vertex's `layers` says beside its three tile layers (`terrain/rocks.rs`).
+// What an instance's `layers` says beside its three tile layers (`terrain/rocks.rs`).
 const ROCK_TEXTURED: u32 = 0x1000000u;
 const ROCK_NORMAL: u32 = 0x2000000u;
 const ROCK_OCCLUSION: u32 = 0x4000000u;
 const ROCK_ROUGHNESS: u32 = 0x8000000u;
-const ROCK_PLATE: u32 = 0x10000000u;
-const ROCK_SHEET: u32 = 0x20000000u;
+const ROCK_FLIPPED: u32 = 0x10000000u;
+
+// A piece instance's transform (rows of a 3×4) applied to a model point.
+fn rock_place(p: vec3f, r0: vec4f, r1: vec4f, r2: vec4f) -> vec3f {
+    let q = vec4f(p, 1.0);
+    return vec3f(dot(r0, q), dot(r1, q), dot(r2, q));
+}
 
 @vertex
 fn vs_rock(
     @location(0) position: vec3f,
     @location(1) normal: vec3f,
-    @location(2) at: vec2f,
-    @location(3) below: f32,
-    @location(4) occlusion: f32,
-    @location(5) tint: vec3f,
-    @location(6) uv: vec2f,
-    @location(7) rough: f32,
-    @location(8) dust: f32,
-    @location(9) layers: u32,
+    @location(2) tint: vec3f,
+    @location(3) uv: vec2f,
+    @location(4) r0: vec4f,
+    @location(5) r1: vec4f,
+    @location(6) r2: vec4f,
+    @location(7) params: vec4f,
+    @location(8) layers: u32,
 ) -> RockOut {
     var out: RockOut;
-    out.world = position;
-    out.normal = normal;
-    out.at = at;
-    out.below = below;
-    out.occlusion = occlusion;
+    let world = rock_place(position, r0, r1, r2);
+    // Normals by the transform's cofactors (its inverse transpose, up to scale), turned
+    // back where it turns the model inside out.
+    let a = vec3f(r0.x, r1.x, r2.x);
+    let b = vec3f(r0.y, r1.y, r2.y);
+    let c = vec3f(r0.z, r1.z, r2.z);
+    let side = select(1.0, -1.0, dot(a, cross(b, c)) < 0.0);
+    out.world = world;
+    out.normal = normalize(cross(b, c) * normal.x + cross(c, a) * normal.y + cross(a, b) * normal.z) * side;
+    out.out_behind = vec3f(normalize(c.xz + vec2f(1e-6, 0.0)), -position.z);
+    out.below = params.x - position.y * params.y;
     out.tint = tint;
     out.uv = uv;
-    out.rough = rough;
-    out.dust = dust;
+    out.rough = params.z;
     out.layers = layers;
-    out.clip = frame.view_proj * vec4f(position, 1.0);
+    out.clip = frame.view_proj * vec4f(world, 1.0);
     return out;
 }
 
 @vertex
 fn vs_rock_shadow(
     @location(0) position: vec3f,
-    @location(1) normal: vec3f,
-    @location(2) at: vec2f,
-    @location(3) below: f32,
-    @location(4) occlusion: f32,
+    @location(4) r0: vec4f,
+    @location(5) r1: vec4f,
+    @location(6) r2: vec4f,
 ) -> @builtin(position) vec4f {
-    return frame.view_proj * vec4f(position, 1.0);
+    return frame.view_proj * vec4f(rock_place(position, r0, r1, r2), 1.0);
 }
 
 // A cliff kit's rock. A piece with baked textures is shaded from them as scenery rock is
 // (`lib/material.wgsl`): base colour, normal map in the frame its coordinates span, the
 // occlusion and roughness image. A piece without is its own colour with the kit's rock
-// texture as grain, mapped by world height and triplanar across. Either way rock near the
-// wall's top takes the plateau's ground, read behind the edge as a wall's top is
-// (`fs_cap`): its paint over the lip of a piece whose top is ground, a faint dusting on
-// the back of a plate.
+// texture as grain, mapped by world height and triplanar across. Either way its flat top
+// is the ground: the terrain's own material where it lies (`ground_at`, read behind the
+// edge near the lip as a wall's top is), so the ground runs on over the rock, which shows
+// only on a thin, frayed band along its lip, on its bevel and on its faces (D144).
 @fragment
-fn fs_rock(in: RockOut, @builtin(front_facing) front: bool) -> SceneOut {
+fn fs_rock(in: RockOut, @builtin(front_facing) facing: bool) -> SceneOut {
     let world = in.world;
+    // A mirrored instance's triangles face the other way round.
+    let front = facing != ((in.layers & ROCK_FLIPPED) != 0u);
     // An open shell's inside, seen through its open edge, shades as the side facing us.
     let geo = select(-1.0, 1.0, front) * normalize(in.normal);
     // Every derivative up here: which path a piece takes is not uniform over the screen.
@@ -921,25 +932,13 @@ fn fs_rock(in: RockOut, @builtin(front_facing) front: bool) -> SceneOut {
         let blend_y = smoothstep(0.55, 0.9, abs(geo.y));
         let across = rock.params.x;
         let band = rock.params.y;
-        var uv_x = vec2f(-world.z * side.x * across, -world.y * band);
-        var uv_z = vec2f(world.x * side.y * across, -world.y * band);
+        let uv_x = vec2f(-world.z * side.x * across, -world.y * band);
+        let uv_z = vec2f(world.x * side.y * across, -world.y * band);
         let uv_y = world.xz * across;
-        var dx_x = vec2f(-dx.z * side.x * across, -dx.y * band);
-        var dy_x = vec2f(-dy.z * side.x * across, -dy.y * band);
-        var dx_z = vec2f(dx.x * side.y * across, -dx.y * band);
-        var dy_z = vec2f(dy.x * side.y * across, -dy.y * band);
-        // A tall wall's plain face: the texture stood on end and drawn out down the
-        // face, wandering as it falls, so its strata are streaks and never courses.
-        let sheet = (in.layers & ROCK_SHEET) != 0u;
-        if (sheet) {
-            let wander = 0.6 * noise2(vec2f(world.y * 0.19, (world.x - world.z) * 0.11));
-            uv_x = vec2f(uv_x.y * SHEET_DRAW, uv_x.x + wander);
-            uv_z = vec2f(uv_z.y * SHEET_DRAW, uv_z.x + wander);
-            dx_x = vec2f(dx_x.y * SHEET_DRAW, dx_x.x);
-            dy_x = vec2f(dy_x.y * SHEET_DRAW, dy_x.x);
-            dx_z = vec2f(dx_z.y * SHEET_DRAW, dx_z.x);
-            dy_z = vec2f(dy_z.y * SHEET_DRAW, dy_z.x);
-        }
+        let dx_x = vec2f(-dx.z * side.x * across, -dx.y * band);
+        let dy_x = vec2f(-dy.z * side.x * across, -dy.y * band);
+        let dx_z = vec2f(dx.x * side.y * across, -dx.y * band);
+        let dy_z = vec2f(dy.x * side.y * across, -dy.y * band);
         let ax = rock.tiles.x;
         let a_x = sample_tile(ax, 0u, uv_x, dx_x, dy_x);
         let a_z = sample_tile(ax, 0u, uv_z, dx_z, dy_z);
@@ -956,61 +955,37 @@ fn fs_rock(in: RockOut, @builtin(front_facing) front: bool) -> SceneOut {
         // without colour take the texture as it is.
         let texture = mix(mix(a_z, a_x, blend_x), a_y, blend_y).rgb;
         var albedo = texture;
-        if (sheet) {
-            // The pieces' faces' colour (`tint`; white: the texture's own) with the
-            // texture's grain at half strength, under broad streaks and blotches of value.
-            let mean = sample_tile(ax, 0u, uv_z, vec2f(64.0), vec2f(64.0)).rgb;
-            let grain = dot(texture, vec3f(0.2126, 0.7152, 0.0722)) / max(dot(mean, vec3f(0.2126, 0.7152, 0.0722)), 0.01);
-            // The pieces' colours carry their baked hollows; a sheet's hollows are its own.
-            let base = select(in.tint * SHEET_LIFT, mean, all(in.tint > vec3f(0.99)));
-            let streak = noise2(vec2f((world.x + 0.7 * world.z) * 0.55, world.y * 0.07));
-            let blotch = noise2(vec2f((0.7 * world.x - world.z) * 0.06, world.y * 0.045) + vec2f(17.0, 5.0));
-            albedo = base * mix(1.0, clamp(grain, 0.4, 1.8), 0.2) * mix(0.74, 1.1, streak) * mix(0.8, 1.1, blotch);
-        } else if (rock.tiles.w == 1u) {
+        if (rock.tiles.w == 1u) {
             let mean = sample_tile(ax, 0u, uv_z, vec2f(64.0), vec2f(64.0)).rgb;
             let grain = dot(texture, vec3f(0.2126, 0.7152, 0.0722)) / max(dot(mean, vec3f(0.2126, 0.7152, 0.0722)), 0.01);
             let drift = 1.0 + 0.05 * sin(world.y * 0.35 + noise2(world.xz * 0.05) * 3.0);
             albedo = in.tint * mix(1.0, clamp(grain, 0.5, 1.6), 0.22) * drift;
         }
         // The images' across and up on each plane, added to the model's own normal.
-        var on_x = vec3f(0.0, n_x.y, -n_x.x * side.x);
-        var on_z = vec3f(n_z.x * side.y, n_z.y, 0.0);
-        if (sheet) {
-            on_x = vec3f(0.0, -n_x.x, n_x.y * side.x);
-            on_z = vec3f(-n_z.y * side.y, -n_z.x, 0.0);
-        }
+        let on_x = vec3f(0.0, n_x.y, -n_x.x * side.x);
+        let on_z = vec3f(n_z.x * side.y, n_z.y, 0.0);
         // Faint: the rock's grain, not its texture's bands.
-        let n = normalize(geo + mix(on_z, on_x, blend_x) * (1.0 - blend_y) * select(0.5, 0.15, rock.tiles.w == 1u && !sheet));
+        let n = normalize(geo + mix(on_z, on_x, blend_x) * (1.0 - blend_y) * select(0.5, 0.15, rock.tiles.w == 1u));
         // High and low read apart: the rock darkens down the drop, lit at the top.
         // Ledges facing up catch the light: warmer and brighter than the faces under them.
-        let fall = mix(1.0, select(0.72, 0.92, sheet), smoothstep(0.6, 8.0, in.below)) * mix(1.0, 1.25, smoothstep(0.35, 0.8, geo.y));
+        let fall = mix(1.0, 0.72, smoothstep(0.6, 8.0, in.below)) * mix(1.0, 1.25, smoothstep(0.35, 0.8, geo.y));
         surface.normal = n;
-        surface.albedo = frosted(albedo, n, world, frost) * mix(0.45, 1.0, in.occlusion) * fall * inside;
-        surface.occlusion = in.occlusion * inside;
+        surface.albedo = frosted(albedo, n, world, frost) * fall * inside;
+        surface.occlusion = inside;
     }
-    // The plateau's ground on its up-facing rock near the top.
-    // Its edge frays with noise, so the paint ends in an irregular line, not a band.
+    // The top is the ground: flat rock behind a frayed band along the lip, fading over
+    // the bevel, never on a face.
     let fray = noise2(world.xz * 1.7) - 0.5;
     let fray_fine = noise2(world.xz * 5.3 + vec2f(3.1, 7.7)) - 0.5;
-    let facing_up = smoothstep(0.2, 0.6, geo.y + 0.3 * fray_fine);
-    var paint = 0.0;
-    if ((in.layers & ROCK_PLATE) != 0u) {
-        // A plate is rock to its back, where the ground ends on it as dust: thin, held
-        // by its hollows and cracks and shed by whatever stands higher.
-        let reach = clamp(in.dust * (1.0 + 1.2 * fray) + 0.5 * fray_fine * in.dust, 0.0, 1.0);
-        let settled = 1.0 - smoothstep(0.0, 0.16, -in.below + 0.05 * fray);
-        let cracks = 1.0 - surface.occlusion;
-        paint = PLATE_DUST * reach * facing_up * clamp(0.35 + 0.65 * settled + cracks, 0.0, 1.0);
-    } else {
-        let depth = max(rock.params.w, 0.01);
-        let reach = depth * (1.0 + 0.9 * fray + 0.35 * fray_fine);
-        // A top standing proud of the plateau is rock: the sand thins onto it.
-        let proud = smoothstep(0.02, 0.14, -in.below + 0.06 * fray);
-        paint = facing_up * (1.0 - smoothstep(reach * 0.6, reach, in.below)) * (1.0 - proud);
-    }
+    let behind = in.out_behind.z;
+    let flat = smoothstep(ROCK_FLAT.x, ROCK_FLAT.y, geo.y + 0.12 * fray + 0.06 * fray_fine);
+    let past_lip = smoothstep(ROCK_LIP.x, ROCK_LIP.y, behind + 0.3 * fray + 0.12 * fray_fine);
+    let paint = flat * past_lip;
     if (paint > 0.0) {
         let up = vec3f(0.0, 1.0, 0.0);
-        let g = ground_at(world, in.at, up, dx.xz, dy.xz, dx.y, dy.y);
+        // Near the lip the ground is read behind the cell the wall crosses.
+        let at = world.xz - in.out_behind.xy * max(ROCK_GROUND_SAMPLE - behind, 0.0);
+        let g = ground_at(world, at, up, dx.xz, dy.xz, dx.y, dy.y);
         let tangent = 2.0 * (g.nh.rgb - 0.50196) * vec3f(1.0, 1.0, 0.55);
         let ground_normal = normalize(ground_basis(up) * tangent);
         // Tilted with the rock where it rounds over the lip.

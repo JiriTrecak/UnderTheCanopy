@@ -3,14 +3,15 @@
 //! function of the map and the biome. Render only.
 //!
 //! - **Runs**: segments joined end to start along one wall look (painted walls split
-//!   runs), open or closed; the cells' edge at the wall's top is the path pieces bend
-//!   along, mitred where it turns.
-//! - **Corners**: a 90° turn (a sharp concave corner, or the two 45° turns of a convex
-//!   corner's chamfer) takes an `outer` or `inner` piece at the sharp corner of the cells'
-//!   edge, its arms reaching along both edges; at a 45° turn the straight segments bend
-//!   round (fanned, their seams square to the rim); sharper turns break the run.
+//!   runs), open or closed; the cells' edge at the wall's top is the path pieces are laid
+//!   along (each on the chord of its stretch, `canopy_render::terrain::rocks::transform`),
+//!   mitred where it turns.
+//! - **Corners**: a right angle (a sharp corner, or the two 45° turns of a convex corner's
+//!   chamfer) takes one straight slab stack turned to the mean of its runs; a diagonal
+//!   turning back along the cells (135°) an `outer` or `inner` piece; at a 45° turn the
+//!   straight pieces fan round; other sharp turns break the run.
 //! - **Stretches** between corners take `straight` pieces fitted to their length (each
-//!   stretched at most 15 %), variants by a hash of where they stand, one- or two-level
+//!   stretched at most 8 %), variants by a hash of where they stand, one- or two-level
 //!   pieces by the drop, stacked for three levels and more. A ramp's sides and a wall
 //!   dying into a slope take them too, their tops falling with the edge until the drop
 //!   is gone.
@@ -21,9 +22,7 @@
 
 use super::{Segment, corner};
 use canopy_render::environment::{KitLook, KitPieceLook, KitRole};
-use canopy_render::terrain::rocks::{
-    RockKit, RockLayout, RockPath, RockPiece, RockPlace, RockSheet, Vary,
-};
+use canopy_render::terrain::rocks::{RockKit, RockLayout, RockPath, RockPiece, RockPlace, Vary};
 use glam::Vec2;
 use std::collections::BTreeMap;
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4};
@@ -37,7 +36,7 @@ const DROP_SLACK: f32 = 0.75;
 /// slope has all but swallowed it): they sink with the drop until nothing shows.
 const LOW_DROP: f32 = 0.05;
 /// How much a straight piece may stretch or shrink to fit its stretch.
-const STRETCH: f32 = 0.15;
+const STRETCH: f32 = 0.08;
 /// How far each straight piece reaches over its neighbours at either end (a 4 m piece
 /// advances 3.4 m), so one piece's bulge covers the next one's recessed end and a run
 /// reads as one mass, not a row of columns.
@@ -45,10 +44,6 @@ const OVERLAP: f32 = 0.3;
 /// The longest chamfer a convex corner's two 45° turns enclose (a cell's diagonal and a
 /// little).
 const CHAMFER: f32 = 1.6;
-/// How far a tall wall's plain face laps the pieces above and below it, metres.
-const SHEET_LAP: f32 = 0.3;
-/// How far a plain face runs on past either end of its stretch, metres.
-const SHEET_OVERRUN: f32 = 0.75;
 
 /// What the wall's segments are for the kits: the kit each segment's look has (none: the
 /// clean wall), and whether it can take pieces at all (not falling into a void).
@@ -434,22 +429,12 @@ struct Stack {
     layers: Vec<Layer>,
 }
 
-impl Stack {
-    /// The levels no piece stands on (from, to, under the wall's top): a tall wall's
-    /// plain face.
-    fn bare(&self) -> Option<(u8, u8)> {
-        self.layers.windows(2).find_map(|pair| {
-            let from = pair[0].below + pair[0].levels;
-            (from < pair[1].below).then_some((from, pair[1].below))
-        })
-    }
-}
-
-/// The layers of a drop: a one-level piece along the top (the kit's rim) over a foot of
-/// two levels, two-level pieces where the kit has them; on a wall taller than that the
-/// levels between stay bare, a plain face of rock ([`RockSheet`]). A drop of two levels
-/// is one piece (or two). None for a low step.
-fn layers(drop: f32, has_two: bool) -> Option<Stack> {
+/// The layers of a drop, stacked: on three levels and more a one-level piece along the
+/// top (the kit's rim) over two-level pieces, two-level pieces where the kit has them; a
+/// drop of one or two levels is one piece (or two). A kit with only two-level pieces
+/// stands one in for a single level too, its lower half under the foot's ground or water.
+/// None for a low step.
+fn layers(drop: f32, has_two: bool, has_one: bool) -> Option<Stack> {
     // As many levels as the drop holds (a little short still counts); the pieces' height
     // scales to the rest, so a wall into deep water reaches its bed and a lower drop (a
     // ramp's side as it falls) sinks its feet, down to where only a low step is left.
@@ -461,7 +446,7 @@ fn layers(drop: f32, has_two: bool) -> Option<Stack> {
     let mut fill = |from: u8, count: u8| {
         let mut below = from;
         while below < from + count {
-            let take = if has_two && from + count - below >= 2 {
+            let take = if has_two && (from + count - below >= 2 || !has_one) {
                 2
             } else {
                 1
@@ -473,11 +458,11 @@ fn layers(drop: f32, has_two: bool) -> Option<Stack> {
             below += take;
         }
     };
-    if levels <= 2 {
+    if levels <= 2 || !has_one {
         fill(0, levels);
     } else {
         fill(0, 1);
-        fill(levels - 2, 2);
+        fill(1, levels - 1);
     }
     Some(Stack { levels, layers })
 }
@@ -544,7 +529,7 @@ fn unit(h: u64, shift: u32) -> f32 {
     ((h >> shift) & 0xffff) as f32 / 65535.0
 }
 
-/// A piece's variation at `at`: its face's depth and height, how far it stands back,
+/// A piece's variation at `at`: its depth, how far it stands back, its turn,
 /// (where `mirrors`) whether it is mirrored, and (where `plated`: a slab lying on the
 /// plateau) how high it lies, so slabs overlap as laid stones do. A piece without a plate
 /// keeps its top level with the wall's top, which runs over it.
@@ -559,8 +544,6 @@ fn vary(at: Vec2, salt: i64, mirrors: bool, plated: bool) -> Vary {
         mirror: mirrors && h & 1 == 1,
         depth: 0.85 + 0.27 * unit(h, 8),
         shift: -0.18 * unit(h, 24),
-        height: 0.82 + 0.36 * unit(h, 40),
-        bulge: -0.15 + 0.3 * unit(h, 48),
         // ±3–5°, either way: small enough that no gap opens at a seam.
         yaw: {
             let degrees = 3.0 + 2.0 * unit(h, 16);
@@ -585,7 +568,8 @@ fn rigid(
     turn: f32,
 ) -> Option<(f32, Vec<RockPiece>)> {
     let has_two = !pieces(kit, role, 2, turn > 0.0).is_empty();
-    let stack = layers(node.drop, has_two)?;
+    let has_one = !pieces(kit, role, 1, turn > 0.0).is_empty();
+    let stack = layers(node.drop, has_two, has_one)?;
     let nominal = f32::from(stack.levels) * LEVEL;
     let mut out = Vec::new();
     let mut arm = 0.0f32;
@@ -636,8 +620,8 @@ fn across(
     let out = Vec2::new(-along.y, along.x);
     let convex = d_in.perp_dot(d_out) < 0.0;
     let half_turn = d_in.angle_to(d_out).abs() * 0.5;
-    let has_two = !pieces(kit, KitRole::Straight, 2, false).is_empty();
-    let stack = layers(node.drop, has_two)?;
+    let (has_two, has_one) = straight_levels(kit);
+    let stack = layers(node.drop, has_two, has_one)?;
     let nominal = f32::from(stack.levels) * LEVEL;
     let (mut back, mut ahead) = (f32::MAX, f32::MAX);
     let mut placed = Vec::new();
@@ -815,13 +799,13 @@ fn straights(
     if to - from < 0.05 {
         return;
     }
-    let has_two = !pieces(kit, KitRole::Straight, 2, false).is_empty();
+    let (has_two, has_one) = straight_levels(kit);
     // The drop's layers every half metre; a part runs while they stay the same.
     let steps = ((to - from) / 0.5).ceil().max(1.0) as usize;
     let samples: Vec<(f32, Option<Stack>)> = (0..=steps)
         .map(|i| {
             let s = from + (to - from) * i as f32 / steps as f32;
-            (s, layers(line.at(s).drop, has_two))
+            (s, layers(line.at(s).drop, has_two, has_one))
         })
         .collect();
     let mut start = from;
@@ -986,51 +970,12 @@ fn fit(
     out.extend(layers_out);
 }
 
-/// The plain faces of `line`, for each run of one height: on a tall stretch what stands
-/// between the pieces along its top and those at its foot.
-fn sheets(kit: &KitLook, line: &Line, path: usize, out: &mut Vec<RockSheet>) {
-    let has_two = !pieces(kit, KitRole::Straight, 2, false).is_empty();
-    let length = line.length();
-    let steps = (length / 0.5).ceil().max(1.0) as usize;
-    let at = |i: usize| length * i as f32 / steps as f32;
-    let stack = |i: usize| layers(line.at(at(i)).drop, has_two);
-    let mut open: Option<(f32, Stack)> = None;
-    for i in 0..=steps + 1 {
-        let here = if i <= steps { stack(i) } else { None };
-        if open.as_ref().map(|o| &o.1) == here.as_ref() {
-            continue;
-        }
-        // A cut falls halfway between two samples, as the pieces' own.
-        let cut = if i == 0 {
-            0.0
-        } else if i > steps {
-            length
-        } else {
-            (at(i - 1) + at(i)) * 0.5
-        };
-        if let Some((from, stack)) = open {
-            let nominal = f32::from(stack.levels) * LEVEL;
-            // Each runs on past its ends, behind its neighbour's (or straight on past the
-            // line's), so no gap opens between them.
-            let sheet = |upper: f32, lower: f32| RockSheet {
-                path,
-                from: from - SHEET_OVERRUN,
-                to: cut + SHEET_OVERRUN,
-                upper,
-                lower,
-                nominal,
-            };
-            // The face between runs a little up into the pieces above and down into those
-            // below. (A deep water's bed is a level down, D141: the pieces reach it.)
-            if let Some((upper, lower)) = stack.bare() {
-                out.push(sheet(
-                    f32::from(upper) * LEVEL - SHEET_LAP,
-                    f32::from(lower) * LEVEL + SHEET_LAP,
-                ));
-            }
-        }
-        open = here.map(|h| (cut, h));
-    }
+/// Whether a kit has two-level and one-level straight pieces.
+fn straight_levels(kit: &KitLook) -> (bool, bool) {
+    (
+        !pieces(kit, KitRole::Straight, 2, false).is_empty(),
+        !pieces(kit, KitRole::Straight, 1, false).is_empty(),
+    )
 }
 
 /// Stands the kits' pieces along the walls.
@@ -1046,7 +991,6 @@ pub(super) fn place(input: &Input) -> Placed {
             rock: k.rock.clone(),
             paths: Vec::new(),
             pieces: Vec::new(),
-            sheets: Vec::new(),
         })
         .collect();
     for (kit_index, run, closed) in chains(segments, &input.kit_of) {
@@ -1138,7 +1082,6 @@ pub(super) fn place(input: &Input) -> Placed {
         if placed.is_empty() {
             continue;
         }
-        sheets(kit, &line, path, &mut rock.sheets);
         rock.paths.push(bent_line.path());
         rock.pieces.extend(placed);
         // The segments the pieces cover: those whose middle lies inside one.
@@ -1207,9 +1150,8 @@ mod tests {
     use super::*;
     use canopy_content::map::blocks::{Block, BlockKind, Blocks, Cut};
     use canopy_render::environment::BlockLook;
-    use canopy_render::terrain::rocks::{PieceModel, bake};
+    use canopy_render::terrain::rocks::{PieceModel, RockInstance, transform, triangles};
     use glam::Vec3;
-    use std::sync::Arc;
 
     /// A kit of straight pieces (4 m and 3 m, one and two levels) and corners.
     fn recipe() -> BlockLook {
@@ -1307,29 +1249,43 @@ mod tests {
         }
     }
 
-    /// Every piece baked with the stand-ins: no point of a lip or top stands out past the
+    /// Every model the layouts name, as its stand-in.
+    fn models(layout: &RockLayout) -> BTreeMap<String, PieceModel> {
+        layout
+            .kits
+            .iter()
+            .flat_map(|k| &k.pieces)
+            .map(|p| (p.model.clone(), model(&p.model)))
+            .collect()
+    }
+
+    /// Every piece laid with the stand-ins: no point of a lip or top stands out past the
     /// cells' edge. (Not the slabs laid across convex corners: they round the corner off,
     /// their ends reaching a little past both edges by design.)
     fn assert_behind_the_edge(blocks: &Blocks, layout: &RockLayout) {
-        let mut models = |name: &str| Some(Arc::new(model(name)));
         for kit in &layout.kits {
-            let kit = RockKit {
-                pieces: kit
-                    .pieces
-                    .iter()
-                    .filter(|p| !matches!(p.place, RockPlace::Rigid { turn, .. } if turn == 0.0))
-                    .cloned()
-                    .collect(),
-                ..kit.clone()
-            };
-            let mesh = bake(&kit, &mut models);
-            assert!(!mesh.vertices.is_empty());
-            for v in &mesh.vertices {
-                let [x, y, z] = v.position;
-                let top = y + v.below;
-                if v.below > 0.6 {
+            let mut points = Vec::new();
+            for piece in &kit.pieces {
+                if matches!(piece.place, RockPlace::Rigid { turn, .. } if turn == 0.0) {
                     continue;
                 }
+                let rows = transform(piece, &kit.paths).expect("its path");
+                let laid = RockInstance {
+                    rows,
+                    params: [0.0; 4],
+                    layers: 0,
+                    pad: [0; 3],
+                };
+                // Its top and lip: model points within 0.6 m of its top.
+                for p in model(&piece.model).positions.iter().filter(|p| p.y > -0.6) {
+                    let at = laid.apply(*p);
+                    let top = laid.apply(Vec3::new(p.x, 0.0, p.z)).y;
+                    points.push((at, top));
+                }
+            }
+            assert!(!points.is_empty());
+            for (at, top) in points {
+                let [x, y, z] = at.to_array();
                 // The cells' edge: a wall stands on the far edge of the high column's
                 // neighbouring cell (D125), so within a cell of the high ground.
                 let reach = [-1.05, 0.0, 1.05];
@@ -1586,34 +1542,20 @@ mod tests {
         }
         let (segments, placed) = laid(&blocks);
         let kit = &placed.layout.kits[0];
-        // The mesa's wall (thirteen levels, twelve over the notch): pieces along its top
-        // level and its lowest two only, and a plain face over the levels between.
-        let mut tall = 0;
-        for p in kit.pieces.iter().filter(|p| p.nominal > 30.0) {
-            assert!(
-                (p.offset, p.height) == (0.0, 3.0)
-                    || (p.offset, p.height) == (6.0 - p.nominal, 6.0),
-                "a piece {} m down a wall of {} m",
-                -p.offset,
-                p.nominal
-            );
-            tall += 1;
-        }
-        assert!(tall > 20, "the mesa keeps its rim and its foot");
+        // The mesa's wall (thirteen levels, twelve over the notch): stacked, a one-level
+        // rim over two-level pieces down to the foot.
+        let tall: Vec<&RockPiece> = kit.pieces.iter().filter(|p| p.nominal > 30.0).collect();
+        assert!(tall.len() > 20, "the mesa takes pieces");
         assert!(
-            kit.sheets.iter().any(|s| (s.upper, s.lower, s.nominal)
-                == (3.0 - SHEET_LAP, 33.0 + SHEET_LAP, 39.0)
-                && s.to - s.from > 20.0),
-            "{:?}",
-            kit.sheets
+            tall.iter().any(|p| p.offset == 0.0 && p.height == 3.0),
+            "a one-level rim"
         );
-        let mut models = |name: &str| Some(Arc::new(model(name)));
-        let mesh = bake(kit, &mut models);
-        let triangles: Vec<[Vec3; 3]> = mesh
-            .indices
-            .chunks_exact(3)
-            .map(|t| [0, 1, 2].map(|k| Vec3::from(mesh.vertices[t[k] as usize].position)))
-            .collect();
+        assert!(
+            tall.iter()
+                .any(|p| p.offset + p.nominal <= 6.0 && p.height == 6.0),
+            "two-level pieces down to the foot"
+        );
+        let triangles = triangles(kit, &models(&placed.layout));
         // By half-metre rows of height.
         let mut rows: BTreeMap<i32, Vec<usize>> = BTreeMap::new();
         for (i, t) in triangles.iter().enumerate() {

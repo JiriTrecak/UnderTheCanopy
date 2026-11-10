@@ -958,7 +958,7 @@ impl Shell {
     /// Loads the map at `root` from the store when it changed (an undo, MCP, a file on disk)
     /// and places its scene again when it changed, at most every 150 ms while a stroke
     /// paints; its world is made again only when what it is made from changed
-    /// ([`crate::map::WorldKey`], D143), the generated one on another thread. The split
+    /// ([`crate::map::WorldKey`], D145), the generated one on another thread. The split
     /// view's generated world follows [`crate::map::GENERATE_AFTER`] after the last change.
     fn prepare_map(&mut self, root: &str) {
         let _span = tracing::info_span!("prepare_map").entered();
