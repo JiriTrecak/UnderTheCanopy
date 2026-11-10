@@ -216,16 +216,20 @@ pub fn generate(map: &UtcMap, biome: &BiomeConfig) -> Option<Generated> {
     );
     let terrain = &mut out.authoring.terrain;
     behind_walls(&mut terrain.heights, &base, vertices, &steep);
-    let sunk = under_plates(&mut terrain.heights, &lips, vertices);
+    let (sunk, over) = under_plates(&mut terrain.heights, &lips, vertices);
     // The walls' tops sink with the ground round the plates, so no step shows at their
     // edges.
     for v in &mut caps.vertices {
         v.position[1] -= sample(&sunk, vertices, v.position[0], v.position[2]);
     }
-    // What stands on the plates (grass, details) stands on their tops as they lean back:
-    // the ground under them leans at `PLATE_LEAN` of their tilt.
-    for (h, &s) in standing.iter_mut().zip(&sunk) {
-        *h -= (s - UNDER_PLATE).max(0.0) / PLATE_LEAN;
+    // What stands where kit pieces stand (grass, ground details) stands on their tops as
+    // they lean back, never under them; elsewhere on the ground as it sinks round them.
+    for ((h, &s), &o) in standing.iter_mut().zip(&sunk).zip(&over) {
+        *h = if o.is_nan() {
+            *h - (s - UNDER_PLATE).max(0.0) / PLATE_LEAN
+        } else {
+            *h + o
+        };
     }
     // The ground painted cell by cell, the cells the walls cross left out.
     let mut crossed = vec![false; span * span];
@@ -306,9 +310,37 @@ type Walls = (
 /// wall's top covers the ground there), the drawn ground sinks a few centimetres (the
 /// look only), so it never shows through the rock. Past the pieces it rises back over
 /// [`PLATE_FADE`], so no step runs along the rim behind them.
-fn under_plates(heights: &mut Grid, lips: &[Lip], side: usize) -> Vec<f32> {
+/// With how far the sunk ground lies under the plateau per vertex, and how high over the
+/// plateau the rock's top stands where pieces stand (NaN elsewhere).
+fn under_plates(heights: &mut Grid, lips: &[Lip], side: usize) -> (Vec<f32>, Vec<f32>) {
     let halo = MAP_HALO as f32;
     let mut sink = vec![0.0f32; side * side];
+    let mut over = vec![f32::NAN; side * side];
+    for lip in lips.iter().filter(|l| !l.tail) {
+        let plated = lip.reach > LIP;
+        let depth = if plated { lip.reach + 1.0 } else { CORNER_TOP };
+        let along = (lip.b - lip.a).normalize_or_zero();
+        let length = (lip.b - lip.a).length();
+        for i in lip.vertices(depth, side) {
+            let p = Vec2::new((i % side) as f32 - halo, (i / side) as f32 - halo);
+            let t = (p - lip.a).dot(along);
+            if t < -0.5 || t > length + 0.5 {
+                continue;
+            }
+            let back = (lip.a - p).dot(lip.down);
+            let lean = if plated {
+                PLATE_TILT * (back / depth).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            let top = ROCK_TOP - lean;
+            over[i] = if over[i].is_nan() {
+                top
+            } else {
+                over[i].max(top)
+            };
+        }
+    }
     for lip in lips.iter().filter(|l| l.reach > LIP || l.tail) {
         let depth = if lip.reach > LIP {
             lip.reach + 1.0
@@ -359,8 +391,15 @@ fn under_plates(heights: &mut Grid, lips: &[Lip], side: usize) -> Vec<f32> {
         ]) - s;
         heights.0[at..at + 4].copy_from_slice(&h.to_le_bytes());
     }
-    sink
+    (sink, over)
 }
+
+/// How high over the plateau a kit piece's top stands at its lip (its plate's own height,
+/// and its lift at the most), metres: what stands on it stands this high, less its lean.
+const ROCK_TOP: f32 = 0.1;
+
+/// How far behind the edge a corner's piece, with no plate, keeps its top, metres.
+const CORNER_TOP: f32 = 2.5;
 
 /// A grid of per-vertex values (`side` per row, the map's halo included) at world (x, z),
 /// bilinear.
