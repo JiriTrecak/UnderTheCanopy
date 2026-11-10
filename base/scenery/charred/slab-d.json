@@ -1,0 +1,7 @@
+{
+  "id": "scenery.charred-slab-d",
+  "name": "Fallen plate, notched",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.environment.charred-slab-d"
+}
