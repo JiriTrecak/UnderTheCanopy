@@ -45,7 +45,8 @@
       "Grass grows as soft, dense carpets instead of dark specks.",
       "Canyon floors and wall feet fall into deeper, cooler shade, and long shadows soften with distance.",
       "Tall canyon walls read as single rock faces instead of stacked rows, and use far less memory.",
-      "Editor: ramps are stamped in eight directions at a chosen width and length, joining two levels."
+      "Editor: ramps are stamped in eight directions at a chosen width and length, joining two levels.",
+      "Cliff and shore corners are rounded off with a single slab instead of jagged corner pieces."
     ],
     "fixed": [
       "Changing a map's weather or time of day in the editor no longer resets its atmosphere.",
