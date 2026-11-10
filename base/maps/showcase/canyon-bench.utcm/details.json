@@ -1993,6 +1993,142 @@
       "z": 57.5,
       "yaw": -0.03,
       "size": 7.6
+    },
+    {
+      "set": "charred-platforms",
+      "piece": "platform-arc",
+      "x": 207.22,
+      "z": 91.27,
+      "yaw": 0.73,
+      "size": 27.0
+    },
+    {
+      "set": "charred-platforms",
+      "piece": "platform-arc-worn",
+      "x": 233.88,
+      "z": 73.77,
+      "yaw": -1.87,
+      "size": 18.0
+    },
+    {
+      "set": "charred",
+      "piece": "flat-3",
+      "x": 218.92,
+      "z": 67.44,
+      "yaw": 2.61,
+      "size": 2.37
+    },
+    {
+      "set": "charred",
+      "piece": "flat-6",
+      "x": 216.71,
+      "z": 66.61,
+      "yaw": 2.58,
+      "size": 2.43
+    },
+    {
+      "set": "charred",
+      "piece": "flat-5",
+      "x": 213.37,
+      "z": 71.8,
+      "yaw": 2.57,
+      "size": 2.5
+    },
+    {
+      "set": "charred",
+      "piece": "flat-4",
+      "x": 216.23,
+      "z": 69.62,
+      "yaw": 2.41,
+      "size": 2.21
+    },
+    {
+      "set": "charred",
+      "piece": "flat-3",
+      "x": 221.3,
+      "z": 66.43,
+      "yaw": 0.13,
+      "size": 2.77
+    },
+    {
+      "set": "charred",
+      "piece": "flat-2",
+      "x": 225.04,
+      "z": 82.16,
+      "yaw": 0.16,
+      "size": 2.29
+    },
+    {
+      "set": "charred",
+      "piece": "flat-2",
+      "x": 228.89,
+      "z": 82.63,
+      "yaw": 0.52,
+      "size": 2.07
+    },
+    {
+      "set": "charred",
+      "piece": "flat-3",
+      "x": 230.23,
+      "z": 86.4,
+      "yaw": -1.2,
+      "size": 2.97
+    },
+    {
+      "set": "charred",
+      "piece": "flat-5",
+      "x": 226.33,
+      "z": 84.73,
+      "yaw": 2.42,
+      "size": 2.5
+    },
+    {
+      "set": "charred",
+      "piece": "flat-6",
+      "x": 212.75,
+      "z": 85.69,
+      "yaw": -0.45,
+      "size": 2.7
+    },
+    {
+      "set": "charred",
+      "piece": "flat-4",
+      "x": 212.75,
+      "z": 88.72,
+      "yaw": 0.88,
+      "size": 2.04
+    },
+    {
+      "set": "charred",
+      "piece": "flat-1",
+      "x": 215.39,
+      "z": 85.27,
+      "yaw": -0.63,
+      "size": 1.91
+    },
+    {
+      "set": "charred",
+      "piece": "flat-3",
+      "x": 232.54,
+      "z": 84.24,
+      "yaw": -1.27,
+      "size": 2.16
+    },
+    {
+      "set": "charred",
+      "piece": "flat-5",
+      "x": 212.03,
+      "z": 74.88,
+      "yaw": -0.99,
+      "size": 3.05
+    },
+    {
+      "set": "charred",
+      "piece": "flat-6",
+      "x": 211.5,
+      "z": 77.57,
+      "yaw": -0.23,
+      "size": 1.77
     }
   ]
 }
