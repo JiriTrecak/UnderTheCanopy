@@ -1500,6 +1500,7 @@ Warcraft III's split of cliff levels and ground height (M8): blocks keep the str
 - **Editor**: the block editor's Grass brush (A) paints the chosen kind along a stroke or inside a lasso, mirrored by symmetry, one undo step; Shift clears.
 - **Quality**: `Quality::grass` (share of blades drawn): 1 on every preset but Low (0.5).
 - **Not yet**: bending under units, grass on rock meshes, blades casting shadows.
+- **Charred small plants** (2026-11-10, Jiri: small plants "so it breaks the uniformity"; sizes and scatter rule the coordinator's, the rest Claude's, review: visible): eight solid pieces under `scenery.charred-*` (`tools/props/charred_plants.json`, 700–1,500 triangles, no blockers): a spiky rosette (the lead, 2.35 m across as the reference's rim plants), a flat rosette, spear leaves, a dead bush, a sage bush, a dry shrub, dry twigs and a dead branch (0.6–1.5 m). Albedo is dark with little blue: under Charred's violet ambient a pale plant turns into a light blob in shade. Each is sunk a few centimetres into the ground so nothing floats on slopes. Placed sparsely by hand: rosettes at rock feet and along rims, dry pieces alone on open sand, groups of one to four at grass edges, none in dense grass.
 
 ## D128. Slopes: natural hills joining two block levels (2026-11-09, Jiri via the coordinator: a free-form, walkable hill between two levels with no wall, painted in one stroke, to recreate a reference where a lower bank rises as a smooth hill to meet the plateau beside a canyon; design decided, implementation Claude's)
 

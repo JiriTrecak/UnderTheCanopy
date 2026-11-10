@@ -1,0 +1,15 @@
+{
+  "out": "base/assets/models/environment/charred",
+  "tags": ["charred", "plant", "tripo"],
+  "license": "Generated with Tripo (image to 3D) from a gpt-image-2 concept for Under the Canopy; made game-ready by tools/props/import_tripo.py (tools/props/charred_plants.json).",
+  "items": [
+    {"name": "charred-rosette", "title": "Charred spiky rosette", "glb": "rosette-large.glb", "kind": "foliage", "width": 2.35, "sink": 0.08, "weld": true, "triangles": 1400, "texture": 512, "tone": 0.8, "saturation": 1.2, "tint": [0.95, 1.05, 0.75]},
+    {"name": "charred-agave", "title": "Charred flat rosette", "glb": "rosette-small.glb", "kind": "foliage", "width": 1.0, "sink": 0.2, "weld": true, "triangles": 1000, "texture": 512, "tone": 0.68, "saturation": 1.2, "tint": [1.0, 1.05, 0.68]},
+    {"name": "charred-spearleaf", "title": "Charred spear leaves", "glb": "aloe.glb", "kind": "foliage", "height": 1.1, "sink": 0.08, "weld": true, "triangles": 900, "texture": 512, "tone": 0.75, "saturation": 1.1, "tint": [1.1, 0.95, 0.65]},
+    {"name": "charred-dead-bush", "title": "Charred dead bush", "glb": "shrub-tall.glb", "kind": "foliage", "height": 1.4, "axes": [1, 1.4, 1], "sink": 0.06, "weld": true, "triangles": 1200, "texture": 512, "tone": 0.7, "saturation": 1.1, "tint": [1.15, 0.95, 0.65]},
+    {"name": "charred-sage-bush", "title": "Charred sage bush", "glb": "bush-leafy.glb", "kind": "foliage", "height": 1.3, "axes": [1, 1.3, 1], "sink": 0.07, "weld": true, "triangles": 1400, "texture": 512, "tone": 0.6, "saturation": 1.1, "tint": [1.0, 1.05, 0.65]},
+    {"name": "charred-dry-shrub", "title": "Charred dry shrub", "glb": "shrub-low.glb", "kind": "foliage", "width": 1.4, "axes": [1, 1.4, 1], "sink": 0.12, "weld": true, "triangles": 1500, "texture": 512, "tone": 0.55, "saturation": 1.15, "tint": [1.08, 1.03, 0.62]},
+    {"name": "charred-twigs", "title": "Charred dry twigs", "glb": "twigs.glb", "kind": "foliage", "width": 1.1, "sink": 0.12, "weld": true, "triangles": 700, "texture": 512, "tone": 0.62, "saturation": 1.2, "tint": [1.15, 1.0, 0.65]},
+    {"name": "charred-branch", "title": "Charred dead branch", "glb": "branch.glb", "kind": "foliage", "lay": [0, 0, 45], "width": 1.5, "sink": 0.1, "weld": true, "triangles": 800, "texture": 512, "tone": 0.65, "saturation": 1.1, "tint": [1.15, 0.98, 0.65]}
+  ]
+}

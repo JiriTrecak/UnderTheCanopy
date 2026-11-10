@@ -15,7 +15,8 @@
       "Grass: maps can grow fields of 3D grass that sway in the wind, painted with the editor's new Grass brush.",
       "Map editor: a reference picture over the view (normal, difference or outlines; I toggles), and the camera as shot arguments to copy or paste.",
       "Charred cliffs are modelled rock: broken sandstone ledges along every wall, rounded at the corners.",
-      "Map editor: Slope joins two cliff levels with a walkable hill, drawn in one stroke."
+      "Map editor: Slope joins two cliff levels with a walkable hill, drawn in one stroke.",
+      "Charred: desert rosettes, dry shrubs, twigs and dead branches."
     ],
     "improved": [
       "Big battles run steadier: the simulation and falling bodies get priority, and settled bodies cost nothing",
