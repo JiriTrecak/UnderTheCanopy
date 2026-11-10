@@ -4,6 +4,7 @@
   "name": "Charred, south sun",
   "description": "Warm desert sun from the south, deep red shade in the canyons.",
   "light": {
-    "sunDirection": -55
+    "sunDirection": -55,
+    "skyTint": "#c4d4ff"
   }
 }
