@@ -430,16 +430,24 @@ pub fn grass(
     })
 }
 
-/// No grass behind any edge kit pieces stand on, as far in as the wall's top stops
-/// (`Lip::reach`), so no blade roots on a plate or over the drop (weights are per vertex,
-/// so it fades in over the next metre).
+/// Grass painted behind an edge kit pieces stand on grows over their tops (they take the
+/// cells' paint too), thinning out towards the lip: none within half a metre of the edge,
+/// full a metre further in.
 fn clear_lips(weight: &mut [u8], lips: &[crate::generate::Lip], side: usize) {
+    let halo = MAP_HALO as f32;
     for lip in lips {
         for i in lip.vertices(lip.reach, side) {
-            weight[i] = 0;
+            let p = glam::Vec2::new((i % side) as f32 - halo, (i / side) as f32 - halo);
+            let back = (lip.a - p).dot(lip.down);
+            let keep = ((back - LIP_BARE) / 1.0).clamp(0.0, 1.0);
+            let keep = keep * keep * (3.0 - 2.0 * keep);
+            weight[i] = (f32::from(weight[i]) * keep).round() as u8;
         }
     }
 }
+
+/// How far behind a kit's edge no grass grows, metres.
+const LIP_BARE: f32 = 0.5;
 
 /// Builds the render terrain and its water: slot 0 is the biome's water profile, slots
 /// 1… the map's own (`waterProfiles`), cells keep their committed flow (old

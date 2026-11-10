@@ -199,7 +199,7 @@ pub fn generate(map: &UtcMap, biome: &BiomeConfig) -> Option<Generated> {
         bytes: &base,
         side: vertices,
     };
-    let standing: Vec<f32> = out
+    let mut standing: Vec<f32> = out
         .authoring
         .terrain
         .heights
@@ -221,6 +221,11 @@ pub fn generate(map: &UtcMap, biome: &BiomeConfig) -> Option<Generated> {
     // edges.
     for v in &mut caps.vertices {
         v.position[1] -= sample(&sunk, vertices, v.position[0], v.position[2]);
+    }
+    // What stands on the plates (grass, details) stands on their tops as they lean back:
+    // the ground under them leans at `PLATE_LEAN` of their tilt.
+    for (h, &s) in standing.iter_mut().zip(&sunk) {
+        *h -= (s - UNDER_PLATE).max(0.0) / PLATE_LEAN;
     }
     // The ground painted cell by cell, the cells the walls cross left out.
     let mut crossed = vec![false; span * span];
@@ -335,7 +340,7 @@ fn under_plates(heights: &mut Grid, lips: &[Lip], side: usize) -> Vec<f32> {
                 // than the shortest plate does, so it stays under the rock and meets its
                 // back; past the plates' backs it rises again, over the longer ones' ends.
                 let lean = if lip.reach > LIP {
-                    0.6 * PLATE_TILT * (back / depth).clamp(0.0, 1.0)
+                    PLATE_LEAN * PLATE_TILT * (back / depth).clamp(0.0, 1.0)
                 } else {
                     0.0
                 };
@@ -376,6 +381,10 @@ fn sample(grid: &[f32], side: usize, x: f32, z: f32) -> f32 {
 
 /// Over how many metres the ground sunk under the kit's plates rises back to its level.
 const PLATE_FADE: f32 = 2.5;
+
+/// How fast the ground under the plates leans back, as a share of their own tilt
+/// (`PLATE_TILT`): a little slower, so it stays under them and meets their backs.
+const PLATE_LEAN: f32 = 0.6;
 
 /// A cell a wall crosses (x, z in the terrain's grid) and the drop that made it a wall.
 type SteepCell = ((usize, usize), f32);

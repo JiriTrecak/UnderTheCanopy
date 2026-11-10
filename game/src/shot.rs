@@ -644,8 +644,9 @@ pub fn run(options: &Options, paths: &Paths, out: &Path, size: [u32; 2]) -> Resu
     );
     if let Some(rocks) = renderer.terrain().and_then(|t| t.rocks.as_ref()) {
         println!(
-            "  cliff rock {} vertices in {} buffers, {:.1} MiB | triangles drawn {}, into the sun's map {}",
+            "  cliff rock {} model vertices, {} pieces in {} kits, {:.1} MiB | triangles drawn {}, into the sun's map {}",
             rocks.vertices,
+            rocks.instances,
             rocks.parts(),
             rocks.bytes as f64 / 1048576.0,
             rocks.triangles,
