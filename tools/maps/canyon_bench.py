@@ -336,6 +336,12 @@ F = Frame(VIEWS['f'])
 # its top falls away there (`f_tilt`) and the lower rim shows nearer on screen.
 F_CENTRE, F_RADIUS = (220.0, 84.0), 24.0
 F_FAR, F_FAR_STRETCH = (0.82, -0.58), 1.25
+# F's shade: the reference's broad soft shade over the mesa's far right and the dunes beyond
+# is cast from beyond its frame. Under F's sun (D152) that is a wall near the top level in
+# the halo east of the map, behind the frame's far edge where the camera cannot see it:
+# (first column, last column, block row) runs.
+F_SHADE = [(67, 67, z) for z in range(11, 22)]
+F_SHADE_LEVEL = 13
 F_ORIGIN, F_COLUMNS, F_ROWS = (44, 6), 24, 28
 
 
@@ -1061,11 +1067,13 @@ def e_ground(px, py, x, z, d, level):
 
 # Spot F's ground (the biome's extra layers, D147, D150) in its reference's pixels: the mesa
 # top a pale rock floor, with the rocky crust as one broad, soft area round its empty middle
-# and over its right, where the reference is darker, and a few small light washes of dust,
-# both kept F_EDGE cells off the rim; dunes round the mesa's foot and on the low ground
+# reaching up and over its right, where the reference is darker, leaving a broad ring of
+# floor inside the rim, and a small light wash of dust on the left; dunes round the mesa's foot and on the low ground
 # right of it, fine sand where they give out.
 FLOOR, FINE_SAND, DUNES, CRUST, DUST = 6, 7, 8, 11, 12
 F_EDGE = 4
+# The broad ring of floor inside the rim, cells, which the crust leaves bare.
+F_RING = 7
 # The dust's washes keep this far (cells) off the rim and the crust: its fade reaches 5 m,
 # and a cell reached by floor, crust, dust and the sand over the rim would blend too many.
 F_DUST_EDGE = 5
@@ -1074,10 +1082,9 @@ F_FOOT = 14.0
 # The cells F paints (x0, z0, x1, z1): its dune ground and 8 cells round it.
 F_BOX = (F_ORIGIN[0] * 4 - 8, F_ORIGIN[1] * 4 - 8, (F_ORIGIN[0] + F_COLUMNS) * 4 + 8,
          (F_ORIGIN[1] + F_ROWS) * 4 + 8)
-F_CRUST = [(600, 330), (900, 290), (1250, 310), (1550, 420), (1620, 700), (1450, 880), (1150, 760),
-           (950, 700), (720, 700), (580, 560)]
-F_DUST = [[(280, 120), (560, 100), (520, 260), (300, 300)],
-          [(180, 360), (360, 340), (380, 640), (200, 680)]]
+F_CRUST = [(540, 80), (900, 40), (1250, 100), (1550, 380), (1640, 700), (1450, 900), (1150, 780),
+           (950, 720), (720, 720), (560, 580), (480, 300)]
+F_DUST = [[(180, 360), (360, 340), (380, 640), (200, 680)]]
 F_DUNES = [(1250, -300), (2200, -300), (2200, 1600), (1250, 1600), (1500, 1100), (1650, 700), (1500, 300)]
 
 
@@ -1090,7 +1097,7 @@ def f_ground(px, py, x, z, d, level):
     """The ground layer and grass kind of a cell of spot F, as `a_ground`."""
     if level >= 4:
         if d >= F_EDGE:
-            if f_crust(px, py, x, z):
+            if d >= F_RING and f_crust(px, py, x, z):
                 return CRUST, NONE
             wx = px + (fbm(x, z, 5, 215) - 0.5) * 120
             wy = py + (fbm(x, z, 5, 217) - 0.5) * 120
@@ -1145,6 +1152,14 @@ F_STONES = [([(400, 300), (470, 450)], 3.0, 0.45, 61), ([(440, 250), (520, 290)]
             ([(920, 330), (1130, 400)], 3.0, 0.45, 63), ([(700, 600), (900, 640)], 2.5, 0.4, 64),
             ([(1020, 270), (1100, 300)], 2.0, 0.35, 65), ([(480, 470), (560, 560)], 2.0, 0.35, 66),
             ([(840, 340), (900, 360)], 1.5, 0.35, 67)]
+# Smaller stones and pebbles strewn through the crust, thickest round its middle and lower
+# left, and a trail of pebbles along its edge: (group, points, radius, density, size, seed).
+F_STREWN = [('Flat stones', [(520, 360), (700, 330), (900, 420), (1000, 560)], 4.0, 0.35, 0.55, 71),
+            ('Flat stones', [(560, 480), (640, 620), (820, 680), (980, 650)], 4.0, 0.4, 0.55, 72),
+            ('Pebbles', [(600, 400), (800, 500), (700, 640)], 4.0, 0.3, 1.0, 73),
+            ('Stones', [(560, 560), (660, 660), (860, 700)], 3.0, 0.25, 0.8, 74),
+            ('Pebbles', [(500, 320), (560, 560), (740, 700), (1000, 720), (1180, 770)], 1.5, 0.3, 1.0, 75),
+            ('Pebbles', [(540, 110), (900, 70), (1230, 130), (1520, 380)], 1.5, 0.25, 1.0, 76)]
 
 
 def cover(heights, water, span):
@@ -1289,6 +1304,9 @@ def author():
     for first, last, z in B_SHADE:
         blocks('level', level=B_SHADE_LEVEL, **box(first, last, z))
         blocks('paint', kind='rock', **box(first, last, z))
+    for first, last, z in F_SHADE:
+        blocks('level', level=F_SHADE_LEVEL, **box(first, last, z))
+        blocks('paint', kind='rock', **box(first, last, z))
     for x, z, corner in [c for spot in SPOTS.values() for c in spot[2]] + A_MESA_CUTS:
         near = [x * 4 + (3.0 if 'e' in corner else 1.0), z * 4 + (3.0 if 's' in corner else 1.0)]
         blocks('cut', to=[x * 4 + 2.0, z * 4 + 2.0], corner=near)
@@ -1318,13 +1336,17 @@ def author():
     # F's ground details: what lies on its mesa taken away, then its platforms and stones
     # laid again (the other details are the Detail brush's and stay as they are).
     c.call('map_details', map=M, op='erase', radius=12,
-           points=[[200, 70], [240, 70], [240, 80], [200, 80], [200, 90], [240, 90], [240, 100], [200, 100]])
+           points=[[205, 58], [245, 58], [245, 70], [200, 70], [200, 80], [245, 80], [245, 90], [200, 90],
+                   [200, 100], [240, 100], [240, 108], [205, 108]])
     c.call('map_details', map=M, op='place', set='charred-platforms', items=[
         {'piece': piece, 'x': round(F.at(px, py, 12.0)[0], 2), 'z': round(F.at(px, py, 12.0)[1], 2),
          'yaw': yaw, 'size': size} for piece, px, py, yaw, size in F_PLATFORMS])
     for points, radius, density, seed in F_STONES:
         c.call('map_details', map=M, op='scatter', set='charred', pick='Flat stones',
                points=F.line(12.0, points), radius=radius, density=density, seed=seed)
+    for pick, points, radius, density, size, seed in F_STREWN:
+        c.call('map_details', map=M, op='scatter', set='charred', pick=pick, points=F.line(12.0, points),
+               radius=radius, density=density, size=size, seed=seed)
     print(c.call('map_place', map=M, kind='start', x=38.5, z=222.5))
     print(c.call('map_place', map=M, kind='start', x=150.5, z=122.5))
     print(c.call('problems'))

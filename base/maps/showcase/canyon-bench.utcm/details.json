@@ -2129,6 +2129,918 @@
       "z": 77.57,
       "yaw": -0.23,
       "size": 1.77
+    },
+    {
+      "set": "charred",
+      "piece": "flat-1",
+      "x": 221.52,
+      "z": 70.2,
+      "yaw": 2.93,
+      "size": 1.51
+    },
+    {
+      "set": "charred",
+      "piece": "flat-4",
+      "x": 222.19,
+      "z": 73.34,
+      "yaw": 2.69,
+      "size": 1.36
+    },
+    {
+      "set": "charred",
+      "piece": "flat-2",
+      "x": 216.15,
+      "z": 71.33,
+      "yaw": -2.46,
+      "size": 1.12
+    },
+    {
+      "set": "charred",
+      "piece": "flat-5",
+      "x": 217.26,
+      "z": 71.43,
+      "yaw": -1.59,
+      "size": 1.01
+    },
+    {
+      "set": "charred",
+      "piece": "flat-1",
+      "x": 219.8,
+      "z": 69.94,
+      "yaw": 2.73,
+      "size": 1.04
+    },
+    {
+      "set": "charred",
+      "piece": "flat-6",
+      "x": 220.94,
+      "z": 73.44,
+      "yaw": 1.36,
+      "size": 1.28
+    },
+    {
+      "set": "charred",
+      "piece": "flat-3",
+      "x": 219.32,
+      "z": 71.51,
+      "yaw": -1.08,
+      "size": 1.41
+    },
+    {
+      "set": "charred",
+      "piece": "flat-4",
+      "x": 219.25,
+      "z": 75.85,
+      "yaw": 0.27,
+      "size": 1.22
+    },
+    {
+      "set": "charred",
+      "piece": "flat-3",
+      "x": 220.41,
+      "z": 72.07,
+      "yaw": -1.57,
+      "size": 1.02
+    },
+    {
+      "set": "charred",
+      "piece": "flat-5",
+      "x": 222.54,
+      "z": 75.62,
+      "yaw": 1.1,
+      "size": 1.09
+    },
+    {
+      "set": "charred",
+      "piece": "flat-2",
+      "x": 222.5,
+      "z": 72.07,
+      "yaw": -0.31,
+      "size": 1.31
+    },
+    {
+      "set": "charred",
+      "piece": "flat-2",
+      "x": 219.38,
+      "z": 73.62,
+      "yaw": -0.24,
+      "size": 1.66
+    },
+    {
+      "set": "charred",
+      "piece": "flat-1",
+      "x": 226.69,
+      "z": 77.23,
+      "yaw": -0.3,
+      "size": 1.67
+    },
+    {
+      "set": "charred",
+      "piece": "flat-6",
+      "x": 223.37,
+      "z": 83.67,
+      "yaw": 1.56,
+      "size": 1.48
+    },
+    {
+      "set": "charred",
+      "piece": "flat-5",
+      "x": 222.6,
+      "z": 78.09,
+      "yaw": -0.3,
+      "size": 1.02
+    },
+    {
+      "set": "charred",
+      "piece": "flat-1",
+      "x": 221.33,
+      "z": 81.85,
+      "yaw": 2.96,
+      "size": 1.69
+    },
+    {
+      "set": "charred",
+      "piece": "flat-4",
+      "x": 220.76,
+      "z": 78.18,
+      "yaw": -0.39,
+      "size": 1.04
+    },
+    {
+      "set": "charred",
+      "piece": "flat-4",
+      "x": 220.79,
+      "z": 76.5,
+      "yaw": -2.23,
+      "size": 1.18
+    },
+    {
+      "set": "charred",
+      "piece": "flat-3",
+      "x": 223.83,
+      "z": 78.0,
+      "yaw": -1.05,
+      "size": 1.66
+    },
+    {
+      "set": "charred",
+      "piece": "flat-4",
+      "x": 219.21,
+      "z": 83.61,
+      "yaw": 2.22,
+      "size": 1.61
+    },
+    {
+      "set": "charred",
+      "piece": "flat-4",
+      "x": 221.1,
+      "z": 79.6,
+      "yaw": 0.76,
+      "size": 1.17
+    },
+    {
+      "set": "charred",
+      "piece": "flat-6",
+      "x": 226.06,
+      "z": 79.61,
+      "yaw": 1.53,
+      "size": 1.14
+    },
+    {
+      "set": "charred",
+      "piece": "flat-1",
+      "x": 221.7,
+      "z": 85.81,
+      "yaw": 1.9,
+      "size": 1.19
+    },
+    {
+      "set": "charred",
+      "piece": "flat-3",
+      "x": 221.68,
+      "z": 89.55,
+      "yaw": 0.51,
+      "size": 1.24
+    },
+    {
+      "set": "charred",
+      "piece": "flat-6",
+      "x": 220.96,
+      "z": 88.35,
+      "yaw": 2.87,
+      "size": 1.69
+    },
+    {
+      "set": "charred",
+      "piece": "flat-4",
+      "x": 217.53,
+      "z": 87.96,
+      "yaw": 1.94,
+      "size": 1.68
+    },
+    {
+      "set": "charred",
+      "piece": "flat-4",
+      "x": 219.0,
+      "z": 86.87,
+      "yaw": -1.04,
+      "size": 1.0
+    },
+    {
+      "set": "charred",
+      "piece": "flat-4",
+      "x": 223.45,
+      "z": 88.39,
+      "yaw": -0.66,
+      "size": 1.32
+    },
+    {
+      "set": "charred",
+      "piece": "flat-3",
+      "x": 222.96,
+      "z": 91.12,
+      "yaw": 3.08,
+      "size": 1.44
+    },
+    {
+      "set": "charred",
+      "piece": "flat-2",
+      "x": 215.24,
+      "z": 75.58,
+      "yaw": 1.49,
+      "size": 1.51
+    },
+    {
+      "set": "charred",
+      "piece": "flat-5",
+      "x": 213.22,
+      "z": 80.42,
+      "yaw": -2.52,
+      "size": 1.61
+    },
+    {
+      "set": "charred",
+      "piece": "flat-4",
+      "x": 213.81,
+      "z": 78.27,
+      "yaw": 1.01,
+      "size": 1.1
+    },
+    {
+      "set": "charred",
+      "piece": "flat-5",
+      "x": 216.03,
+      "z": 78.21,
+      "yaw": -3.07,
+      "size": 1.26
+    },
+    {
+      "set": "charred",
+      "piece": "flat-5",
+      "x": 214.4,
+      "z": 82.0,
+      "yaw": 1.89,
+      "size": 1.59
+    },
+    {
+      "set": "charred",
+      "piece": "flat-6",
+      "x": 209.27,
+      "z": 81.34,
+      "yaw": 2.69,
+      "size": 1.57
+    },
+    {
+      "set": "charred",
+      "piece": "flat-2",
+      "x": 213.08,
+      "z": 77.35,
+      "yaw": 1.73,
+      "size": 1.2
+    },
+    {
+      "set": "charred",
+      "piece": "flat-3",
+      "x": 213.65,
+      "z": 83.65,
+      "yaw": 0.96,
+      "size": 1.42
+    },
+    {
+      "set": "charred",
+      "piece": "flat-4",
+      "x": 210.08,
+      "z": 79.8,
+      "yaw": -2.41,
+      "size": 1.6
+    },
+    {
+      "set": "charred",
+      "piece": "flat-2",
+      "x": 212.59,
+      "z": 82.52,
+      "yaw": -3.02,
+      "size": 1.12
+    },
+    {
+      "set": "charred",
+      "piece": "flat-2",
+      "x": 210.59,
+      "z": 86.66,
+      "yaw": -0.17,
+      "size": 1.12
+    },
+    {
+      "set": "charred",
+      "piece": "flat-6",
+      "x": 210.32,
+      "z": 88.67,
+      "yaw": -2.56,
+      "size": 1.23
+    },
+    {
+      "set": "charred",
+      "piece": "flat-5",
+      "x": 211.45,
+      "z": 87.65,
+      "yaw": -0.8,
+      "size": 0.97
+    },
+    {
+      "set": "charred",
+      "piece": "flat-4",
+      "x": 210.01,
+      "z": 83.63,
+      "yaw": -0.99,
+      "size": 1.25
+    },
+    {
+      "set": "charred",
+      "piece": "flat-1",
+      "x": 215.97,
+      "z": 88.65,
+      "yaw": -1.86,
+      "size": 1.09
+    },
+    {
+      "set": "charred",
+      "piece": "flat-2",
+      "x": 210.97,
+      "z": 91.89,
+      "yaw": -2.27,
+      "size": 0.95
+    },
+    {
+      "set": "charred",
+      "piece": "flat-3",
+      "x": 213.23,
+      "z": 93.48,
+      "yaw": 1.6,
+      "size": 1.65
+    },
+    {
+      "set": "charred",
+      "piece": "flat-2",
+      "x": 214.11,
+      "z": 90.49,
+      "yaw": 1.81,
+      "size": 1.3
+    },
+    {
+      "set": "charred",
+      "piece": "flat-1",
+      "x": 213.55,
+      "z": 91.87,
+      "yaw": -1.62,
+      "size": 1.06
+    },
+    {
+      "set": "charred",
+      "piece": "sprinkle-3",
+      "x": 215.87,
+      "z": 77.52,
+      "yaw": -2.9,
+      "size": 1.03
+    },
+    {
+      "set": "charred",
+      "piece": "trail-2",
+      "x": 221.14,
+      "z": 72.99,
+      "yaw": -0.93,
+      "size": 1.54
+    },
+    {
+      "set": "charred",
+      "piece": "sprinkle-2",
+      "x": 220.52,
+      "z": 75.25,
+      "yaw": -1.16,
+      "size": 1.16
+    },
+    {
+      "set": "charred",
+      "piece": "sprinkle-3",
+      "x": 222.29,
+      "z": 75.62,
+      "yaw": 3.12,
+      "size": 1.47
+    },
+    {
+      "set": "charred",
+      "piece": "trail-2",
+      "x": 221.48,
+      "z": 76.83,
+      "yaw": -2.82,
+      "size": 1.94
+    },
+    {
+      "set": "charred",
+      "piece": "sprinkle-3",
+      "x": 219.35,
+      "z": 77.08,
+      "yaw": -1.38,
+      "size": 1.65
+    },
+    {
+      "set": "charred",
+      "piece": "sprinkle-2",
+      "x": 217.89,
+      "z": 78.78,
+      "yaw": 2.0,
+      "size": 1.25
+    },
+    {
+      "set": "charred",
+      "piece": "sprinkle-1",
+      "x": 219.71,
+      "z": 81.76,
+      "yaw": -2.12,
+      "size": 1.07
+    },
+    {
+      "set": "charred",
+      "piece": "trail-2",
+      "x": 221.62,
+      "z": 82.0,
+      "yaw": 2.73,
+      "size": 2.21
+    },
+    {
+      "set": "charred",
+      "piece": "sprinkle-1",
+      "x": 220.31,
+      "z": 79.67,
+      "yaw": -1.25,
+      "size": 1.17
+    },
+    {
+      "set": "charred",
+      "piece": "trail-1",
+      "x": 217.33,
+      "z": 83.11,
+      "yaw": 1.91,
+      "size": 2.17
+    },
+    {
+      "set": "charred",
+      "piece": "sprinkle-2",
+      "x": 221.08,
+      "z": 78.45,
+      "yaw": 2.09,
+      "size": 1.91
+    },
+    {
+      "set": "charred",
+      "piece": "sprinkle-2",
+      "x": 219.05,
+      "z": 83.31,
+      "yaw": 2.1,
+      "size": 1.85
+    },
+    {
+      "set": "charred",
+      "piece": "sprinkle-1",
+      "x": 216.99,
+      "z": 76.4,
+      "yaw": -2.58,
+      "size": 1.13
+    },
+    {
+      "set": "charred",
+      "piece": "trail-3",
+      "x": 217.53,
+      "z": 80.83,
+      "yaw": -1.08,
+      "size": 1.87
+    },
+    {
+      "set": "charred",
+      "piece": "sprinkle-3",
+      "x": 214.96,
+      "z": 79.36,
+      "yaw": -0.86,
+      "size": 1.56
+    },
+    {
+      "set": "charred",
+      "piece": "trail-1",
+      "x": 215.41,
+      "z": 85.22,
+      "yaw": 1.76,
+      "size": 1.4
+    },
+    {
+      "set": "charred",
+      "piece": "sprinkle-2",
+      "x": 214.84,
+      "z": 81.55,
+      "yaw": 2.08,
+      "size": 1.36
+    },
+    {
+      "set": "charred",
+      "piece": "sprinkle-3",
+      "x": 214.57,
+      "z": 86.08,
+      "yaw": -1.44,
+      "size": 1.24
+    },
+    {
+      "set": "charred",
+      "piece": "trail-3",
+      "x": 215.33,
+      "z": 87.69,
+      "yaw": 0.61,
+      "size": 1.77
+    },
+    {
+      "set": "charred",
+      "piece": "rock-4",
+      "x": 209.64,
+      "z": 79.55,
+      "yaw": -2.32,
+      "size": 0.51
+    },
+    {
+      "set": "charred",
+      "piece": "stone-7",
+      "x": 212.02,
+      "z": 78.11,
+      "yaw": 1.07,
+      "size": 0.17
+    },
+    {
+      "set": "charred",
+      "piece": "rock-6",
+      "x": 210.51,
+      "z": 76.6,
+      "yaw": 0.79,
+      "size": 0.39
+    },
+    {
+      "set": "charred",
+      "piece": "stone-6",
+      "x": 212.55,
+      "z": 79.21,
+      "yaw": -0.83,
+      "size": 0.21
+    },
+    {
+      "set": "charred",
+      "piece": "stone-6",
+      "x": 214.59,
+      "z": 79.45,
+      "yaw": -1.27,
+      "size": 0.19
+    },
+    {
+      "set": "charred",
+      "piece": "stone-4",
+      "x": 213.78,
+      "z": 77.33,
+      "yaw": -2.74,
+      "size": 0.24
+    },
+    {
+      "set": "charred",
+      "piece": "slab-3",
+      "x": 214.1,
+      "z": 78.64,
+      "yaw": 1.58,
+      "size": 0.9
+    },
+    {
+      "set": "charred",
+      "piece": "rock-5",
+      "x": 212.21,
+      "z": 82.77,
+      "yaw": -2.83,
+      "size": 0.65
+    },
+    {
+      "set": "charred",
+      "piece": "slab-3",
+      "x": 210.71,
+      "z": 79.05,
+      "yaw": 2.88,
+      "size": 0.91
+    },
+    {
+      "set": "charred",
+      "piece": "stone-3",
+      "x": 211.34,
+      "z": 83.74,
+      "yaw": -0.87,
+      "size": 0.21
+    },
+    {
+      "set": "charred",
+      "piece": "rock-2",
+      "x": 210.01,
+      "z": 82.62,
+      "yaw": -2.02,
+      "size": 0.76
+    },
+    {
+      "set": "charred",
+      "piece": "stone-2",
+      "x": 210.68,
+      "z": 82.22,
+      "yaw": -1.09,
+      "size": 0.29
+    },
+    {
+      "set": "charred",
+      "piece": "group-4",
+      "x": 209.1,
+      "z": 80.9,
+      "yaw": -1.43,
+      "size": 1.76
+    },
+    {
+      "set": "charred",
+      "piece": "rock-5",
+      "x": 213.44,
+      "z": 82.21,
+      "yaw": -1.43,
+      "size": 0.54
+    },
+    {
+      "set": "charred",
+      "piece": "rock-1",
+      "x": 210.44,
+      "z": 80.38,
+      "yaw": -1.14,
+      "size": 0.55
+    },
+    {
+      "set": "charred",
+      "piece": "stone-7",
+      "x": 213.26,
+      "z": 88.08,
+      "yaw": -2.14,
+      "size": 0.19
+    },
+    {
+      "set": "charred",
+      "piece": "group-1",
+      "x": 212.1,
+      "z": 84.3,
+      "yaw": 0.29,
+      "size": 1.58
+    },
+    {
+      "set": "charred",
+      "piece": "stone-6",
+      "x": 213.58,
+      "z": 84.34,
+      "yaw": 0.28,
+      "size": 0.23
+    },
+    {
+      "set": "charred",
+      "piece": "slab-3",
+      "x": 210.49,
+      "z": 86.22,
+      "yaw": 2.99,
+      "size": 1.0
+    },
+    {
+      "set": "charred",
+      "piece": "stone-3",
+      "x": 212.93,
+      "z": 86.33,
+      "yaw": 1.31,
+      "size": 0.17
+    },
+    {
+      "set": "charred",
+      "piece": "stone-1",
+      "x": 209.07,
+      "z": 87.97,
+      "yaw": -1.92,
+      "size": 0.29
+    },
+    {
+      "set": "charred",
+      "piece": "slab-2",
+      "x": 213.11,
+      "z": 83.16,
+      "yaw": 2.74,
+      "size": 1.1
+    },
+    {
+      "set": "charred",
+      "piece": "sprinkle-2",
+      "x": 218.87,
+      "z": 70.94,
+      "yaw": 2.7,
+      "size": 1.7
+    },
+    {
+      "set": "charred",
+      "piece": "sprinkle-1",
+      "x": 214.48,
+      "z": 76.21,
+      "yaw": -1.59,
+      "size": 1.71
+    },
+    {
+      "set": "charred",
+      "piece": "sprinkle-2",
+      "x": 212.69,
+      "z": 77.05,
+      "yaw": -0.94,
+      "size": 1.11
+    },
+    {
+      "set": "charred",
+      "piece": "sprinkle-1",
+      "x": 218.15,
+      "z": 73.24,
+      "yaw": -0.81,
+      "size": 1.07
+    },
+    {
+      "set": "charred",
+      "piece": "trail-1",
+      "x": 212.64,
+      "z": 78.48,
+      "yaw": -0.43,
+      "size": 2.09
+    },
+    {
+      "set": "charred",
+      "piece": "trail-1",
+      "x": 211.75,
+      "z": 84.38,
+      "yaw": -2.61,
+      "size": 2.28
+    },
+    {
+      "set": "charred",
+      "piece": "trail-1",
+      "x": 209.92,
+      "z": 83.15,
+      "yaw": 0.03,
+      "size": 2.2
+    },
+    {
+      "set": "charred",
+      "piece": "sprinkle-2",
+      "x": 211.01,
+      "z": 81.73,
+      "yaw": 0.09,
+      "size": 1.19
+    },
+    {
+      "set": "charred",
+      "piece": "sprinkle-2",
+      "x": 212.76,
+      "z": 89.54,
+      "yaw": 1.02,
+      "size": 1.82
+    },
+    {
+      "set": "charred",
+      "piece": "trail-2",
+      "x": 210.95,
+      "z": 87.28,
+      "yaw": -2.95,
+      "size": 1.59
+    },
+    {
+      "set": "charred",
+      "piece": "trail-2",
+      "x": 215.83,
+      "z": 98.66,
+      "yaw": -0.34,
+      "size": 2.27
+    },
+    {
+      "set": "charred",
+      "piece": "trail-3",
+      "x": 214.33,
+      "z": 94.57,
+      "yaw": -0.49,
+      "size": 1.67
+    },
+    {
+      "set": "charred",
+      "piece": "trail-2",
+      "x": 235.45,
+      "z": 70.12,
+      "yaw": -0.73,
+      "size": 1.37
+    },
+    {
+      "set": "charred",
+      "piece": "trail-3",
+      "x": 233.17,
+      "z": 69.02,
+      "yaw": 0.62,
+      "size": 2.24
+    },
+    {
+      "set": "charred",
+      "piece": "trail-1",
+      "x": 237.99,
+      "z": 73.34,
+      "yaw": 2.82,
+      "size": 1.85
+    },
+    {
+      "set": "charred",
+      "piece": "sprinkle-1",
+      "x": 231.79,
+      "z": 65.32,
+      "yaw": -0.94,
+      "size": 1.52
+    },
+    {
+      "set": "charred",
+      "piece": "sprinkle-3",
+      "x": 241.17,
+      "z": 79.64,
+      "yaw": -2.87,
+      "size": 1.29
+    },
+    {
+      "set": "charred",
+      "piece": "trail-3",
+      "x": 238.83,
+      "z": 78.78,
+      "yaw": -1.32,
+      "size": 1.8
+    },
+    {
+      "set": "charred",
+      "piece": "sprinkle-2",
+      "x": 239.85,
+      "z": 82.28,
+      "yaw": 1.8,
+      "size": 1.66
+    },
+    {
+      "set": "charred",
+      "piece": "sprinkle-1",
+      "x": 242.47,
+      "z": 86.64,
+      "yaw": 0.26,
+      "size": 1.84
+    },
+    {
+      "set": "charred",
+      "piece": "sprinkle-3",
+      "x": 240.51,
+      "z": 87.16,
+      "yaw": -0.84,
+      "size": 1.46
+    },
+    {
+      "set": "charred",
+      "piece": "trail-2",
+      "x": 238.64,
+      "z": 93.66,
+      "yaw": -1.97,
+      "size": 1.73
+    },
+    {
+      "set": "charred",
+      "piece": "trail-3",
+      "x": 235.24,
+      "z": 97.48,
+      "yaw": -2.34,
+      "size": 1.49
+    },
+    {
+      "set": "charred",
+      "piece": "trail-1",
+      "x": 238.18,
+      "z": 97.1,
+      "yaw": 1.59,
+      "size": 1.86
     }
   ]
 }
