@@ -8,7 +8,7 @@
     "rippleScale": 0.2,
     "rippleStrength": 0.03,
     "foamStrength": 0.0,
-    "reflectionStrength": 0.5,
+    "reflectionStrength": 2.0,
     "causticStrength": 0.1,
     "cloudStrength": 0.0,
     "flowSpeed": 0.4,

@@ -294,7 +294,10 @@ impl WaterGpu {
             [n, n],
         );
         // Depth, the distance to the nearest bank and its height, together.
-        let banks = super::medium::banks(terrain);
+        let banks = match medium {
+            Some(m) => m.banks,
+            None => super::medium::banks(terrain),
+        };
         let depth_bits: Vec<u16> = depths
             .iter()
             .zip(&banks)

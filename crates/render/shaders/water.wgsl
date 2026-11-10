@@ -42,12 +42,14 @@ struct WaterInfo {
 @group(2) @binding(0) var mirror: texture_2d<f32>;
 
 const TAU: f32 = 6.2831853;
+// The share of its reflection a wall keeps where the mirror holds no picture of it.
+const UNSEEN_WALL: f32 = 0.25;
 // The slopes of the sparkle's facets (the slope texture's steepest).
-const GLINT_SPREAD: f32 = 0.3;
+const GLINT_SPREAD: f32 = 0.07;
+// Grains of sparkle to a metre.
+const GLINT_GRAINS: f32 = 14.0;
 // How far a thin sheet's facets lean with its bed's slope.
 const GLINT_LEAN: f32 = 1.5;
-// How far from a bank its shallows pale the water (metres, to 1/e).
-const SHELF_REACH: f32 = 3.0;
 
 fn water_time() -> f32 {
     return frame.eye.w;
@@ -281,10 +283,10 @@ fn small_waves(p: vec2f, gx: vec2f, gy: vec2f, flow: vec2f, pr: WaterProfile) ->
 // The sky the water reflects in direction `dir` (up), from the point `p`: the profile's
 // own sky, a gradient with clouds drifting on a plane high over the map, or the shared
 // woodland cube.
-fn sky_seen(dir: vec3f, p: vec2f, pr: WaterProfile, light: vec3f) -> vec3f {
+fn sky_seen(dir: vec3f, p: vec2f, pr: WaterProfile) -> vec3f {
     if (pr.sky_horizon.w < 0.5) {
         let cube = textureSampleLevel(reflection, clamp_linear, dir, 0.0).rgb;
-        return cube / (1.0 + cube) * light * 0.45;
+        return cube / (1.0 + cube) * 0.45;
     }
     let t = water_time();
     let up = clamp(dir.y, 0.0, 1.0);
@@ -298,7 +300,7 @@ fn sky_seen(dir: vec3f, p: vec2f, pr: WaterProfile, light: vec3f) -> vec3f {
         let lit = mix(pr.sky_horizon.rgb, vec3f(1.0), 0.55) * 1.2;
         sky = mix(sky, lit, cloud);
     }
-    return sky * light;
+    return sky;
 }
 
 // How much of the reflected ray from `p` (at the water level `level`) the banks and
@@ -344,7 +346,8 @@ fn mirror_seen(p: vec2f, level: f32, dir: vec3f, run: f32) -> vec4f {
         return vec4f(0.0);
     }
     let uv = clip.xy / clip.w * vec2f(0.5, -0.5) + 0.5;
-    let inside = all(uv > vec2f(0.002)) && all(uv < vec2f(0.998));
+    // Fading out towards the picture's rim, so no reflection ends on a line.
+    let rim = min(min(uv.x, uv.y), min(1.0 - uv.x, 1.0 - uv.y));
     let seen_depth = textureSampleLevel(mirror, clamp_linear, uv, 0.0).a;
     let tolerance = 0.8 + clip.w * 0.03;
     let there = 1.0 - smoothstep(tolerance * 0.4, tolerance * 1.6, abs(seen_depth - clip.w));
@@ -352,7 +355,67 @@ fn mirror_seen(p: vec2f, level: f32, dir: vec3f, run: f32) -> vec4f {
     let length_run = run / across;
     let lod = clamp(log2(1.0 + length_run * 0.7), 0.0, water.mirror.y);
     let color = textureSampleLevel(mirror, clamp_linear, uv, lod).rgb;
-    return vec4f(color, there * select(0.0, 1.0, inside));
+    return vec4f(color, there * smoothstep(0.0, 0.08, rim));
+}
+
+// Where `at` falls in the last frame's mirror (xy, its uv) and how far behind the
+// surface seen there it lies (z, metres along the view; negative in front of it, and far
+// in front where the mirror holds no picture of the place).
+fn behind_seen(at: vec3f) -> vec3f {
+    let clip = water.mirrored * vec4f(at, 1.0);
+    if (clip.w <= 0.01) {
+        return vec3f(0.0, 0.0, -1000.0);
+    }
+    let uv = clip.xy / clip.w * vec2f(0.5, -0.5) + 0.5;
+    if (any(uv < vec2f(0.002)) || any(uv > vec2f(0.998))) {
+        return vec3f(uv, -1000.0);
+    }
+    return vec3f(uv, clip.w - textureSampleLevel(mirror, clamp_linear, uv, 0.0).a);
+}
+
+// Whatever stands over the water in the way of the reflected ray from `p`, as the last
+// frame saw it (rgb; a how surely, 0 for nothing): rocks, plants and bodies, which no
+// bank's field knows. The ray is walked in growing steps through the mirror's depth; the
+// step that first lies a little behind what the mirror saw has passed a surface, and
+// halving back finds where.
+fn things_seen(p: vec2f, level: f32, dir: vec3f) -> vec4f {
+    if (water.mirror.x < 0.5) {
+        return vec4f(0.0);
+    }
+    let start = vec3f(p.x, level, p.y);
+    var before = 0.0;
+    var s = 0.25;
+    for (var k = 0; k < 12; k++) {
+        var seen = behind_seen(start + dir * s);
+        if (seen.z < -999.0) {
+            break;
+        }
+        let thick = 0.6 + (s - before) * 1.2;
+        if (seen.z > 0.04 && seen.z < thick) {
+            var far = s;
+            for (var j = 0; j < 4; j++) {
+                let mid = 0.5 * (before + far);
+                let at = behind_seen(start + dir * mid);
+                if (at.z > 0.04) {
+                    far = mid;
+                    seen = at;
+                } else {
+                    before = mid;
+                }
+            }
+            let rim = min(min(seen.x, seen.y), min(1.0 - seen.x, 1.0 - seen.y));
+            let lod = clamp(log2(1.0 + far), 0.0, water.mirror.y);
+            let color = textureSampleLevel(mirror, clamp_linear, seen.xy, lod).rgb;
+            // A soft outline: a ray that only clips a thing's top is out of it again a
+            // little farther on, and counts for less the sooner it is.
+            let on = behind_seen(start + dir * (far * 1.1 + 0.2)).z;
+            let sure = select(smoothstep(0.0, 0.25 + far * 0.2, on), 1.0, on < -999.0);
+            return vec4f(color, sure * smoothstep(0.002, 0.05, rim));
+        }
+        before = s;
+        s = s * 1.4 + 0.15;
+    }
+    return vec4f(0.0);
 }
 
 fn absorption(column: f32, pr: WaterProfile) -> vec3f {
@@ -435,7 +498,7 @@ fn fs_main(in: VsOut) -> SceneOut {
     let shadow = soft_sun_shadow_at(in.world);
     let shade = water_shade_at(in.world);
     let ambient = water.ambient.rgb * 0.6;
-    let light = direct * max(sun_dir.y, 0.0) * mix(0.2, 1.0, shade) + ambient;
+    let light = direct * max(sun_dir.y, 0.0) * mix(0.1, 1.0, shade) + ambient;
     let full_sun = direct * max(sun_dir.y, 0.0) + ambient;
     let body_light = light / max(luminance(full_sun), 0.001);
     let canopy = canopy_light(in.world);
@@ -464,7 +527,6 @@ fn fs_main(in: VsOut) -> SceneOut {
     var dir = reflect(-to_eye, normal);
     dir.y = max(dir.y, 0.02);
     dir = normalize(dir);
-    let sky_light = body_light * mix(0.75, 1.0, shade);
     // Walls standing over the water shut out the sky near them: the water darkens
     // towards a wall's foot, by how much of the sky the wall hides (its height over the
     // distance), and the sky in it with it.
@@ -474,18 +536,11 @@ fn fs_main(in: VsOut) -> SceneOut {
     let walled = 1.0 - 0.6 * hidden;
     // The sun's light in the water is not the sky's: sunlit water keeps most of it.
     let dimmed = mix(walled, 1.0, shade * 0.8);
-    // The shallows at a bank's foot: along parts of a bank the water pales towards its
-    // shallow colour, by the distance to the bank (so no cell or step shows), where it
-    // is deep enough to hide its bed.
-    let shelf = exp(-near.x / SHELF_REACH) * smoothstep(0.25, 0.7, water_noise_wide(p * 0.085 + 23.0))
-        * smoothstep(0.4, 1.6, column) * 0.85;
-    m *= 1.0 - shelf;
-    a = a * (1.0 - shelf) + pr.shallow.rgb * body_light * shelf;
     // And the dark line where a wall meets the water.
     let contact = 1.0 - 0.4 * exp(-near.x / 0.45) * smoothstep(0.3, 1.5, rise);
     m *= mix(1.0, dimmed, 0.35) * contact;
     a *= dimmed * contact;
-    var reflected = sky_seen(dir, p, pr, sky_light) * mix(1.0, walled, 0.6);
+    var reflected = sky_seen(dir, p, pr) * mix(1.0, walled, 0.6);
     let walls = banks_seen(p, in.level, dir);
     if (walls.x > 0.0) {
         // The wall where the ray met it, in its own colour from the last frame's mirror,
@@ -493,11 +548,21 @@ fn fs_main(in: VsOut) -> SceneOut {
         // bank colour where the mirror did not see that point.
         let face = -normalize(vec3f(dir.x, 0.0, dir.z) + vec3f(0.0001, 0.0, 0.0));
         var wall = pr.bank.rgb * body_light * (0.55 + 0.7 * max(dot(face, sun_dir), 0.0));
+        // A wall the last frame did not show keeps a quarter of its share: the sky
+        // stands in for the rest, as it does in the references.
+        wall = mix(reflected, wall, UNSEEN_WALL);
         let seen = mirror_seen(p, in.level, dir, walls.y);
         wall = mix(wall, seen.rgb, seen.a);
         reflected = mix(reflected, wall, walls.x);
     }
-    let fresnel = 0.035 + 0.965 * pow(1.0 - clamp(dot(normal, to_eye), 0.0, 1.0), 5.0);
+    // And whatever else stands in the ray's way before a wall does.
+    let things = things_seen(p, in.level, dir);
+    reflected = mix(reflected, things.rgb, things.a);
+    // Seen from above the eye looks into the water, at a slant the water mirrors: a
+    // broader rise than Fresnel's, which only tells at angles an overhead camera never
+    // has (the same share as before at the game's 56 degrees).
+    let slant = 1.0 - clamp(dot(normal, to_eye), 0.0, 1.0);
+    let fresnel = 0.01 + 1.2 * slant * slant;
     let r = clamp((fresnel + 0.045 * open) * pr.deep.a, 0.0, 0.7);
     m *= 1.0 - r;
     a = a * (1.0 - r) + reflected * r;
@@ -509,29 +574,32 @@ fn fs_main(in: VsOut) -> SceneOut {
     let nh = max(dot(normal, half_light), 0.0);
     let highlight = pow(nh, 160.0) * 0.05 + pow(nh, 24.0) * 0.01;
     a += vec3f(0.65, 0.86, 0.94) * body_light * highlight * pr.deep.a * shadow;
-    // The sun's sparkle: ripples too fine to draw, each a facet that flashes where it
-    // mirrors the sun to the eye. Dense where the surface itself does (a band that moves
-    // with the camera and the hour), sparse flecks around it.
+    // The sun's sparkle: grains of light where the water's face mirrors the sun to the
+    // eye. A thin sheet climbs its bank a little and leans with the bed there, so the
+    // grains gather in a ribbon along the shore that faces the sun, dense in its middle
+    // and scattered at its rims; each grain twinkles as its own threshold wanders.
     if (pr.extra.z > 0.0) {
         let want = -half_light.xz / max(half_light.y, 0.2);
-        let drift = flow_dir * t * (0.6 + pr.extra.y);
-        let q1 = (p - drift) * 1.7 + vec2f(t * 0.19, t * 0.11);
-        let q2 = mat2x2f(0.82, 0.57, -0.57, 0.82) * (p - drift) * 3.9 + vec2f(-t * 0.16, t * 0.23);
-        let f1 = textureSampleGrad(wave_slopes, repeat_sampler, q1, gx * 1.7, gy * 1.7).rg;
-        let f2 = textureSampleGrad(wave_slopes, repeat_sampler, q2, gx * 3.9, gy * 3.9).rg;
-        // Facets smaller than a pixel average out of the texture: the lobe widens by
-        // what was lost and dims as it spreads.
-        let lost = clamp(pixel * 6.0, 0.0, 1.0);
-        // A thin sheet climbs its bank a little: its facets lean with the bed there, so
-        // the sparkle gathers in a band along the shore that mirrors the sun.
         let lean = bed_slope * (1.0 - smoothstep(0.05, 0.45, column)) * GLINT_LEAN;
-        let facet = slope + lean + (f1 + f2 * 0.7) * GLINT_SPREAD;
-        let miss = facet - want;
-        let tight = 0.045;
-        let wide = tight + GLINT_SPREAD * 0.6 * lost;
-        let lobe = exp(-dot(miss, miss) / (wide * wide)) * (tight * tight) / (wide * wide);
+        let miss = slope + lean - want;
+        let lobe = exp(-dot(miss, miss) / (GLINT_SPREAD * GLINT_SPREAD));
+        let gp = p * GLINT_GRAINS;
+        let cell = vec2i(floor(gp));
+        let h = textureLoad(hash_map, cell & vec2i(255), 0).rg;
+        let bar = clamp(h.x + 0.2 * sin(t * (1.0 + 2.0 * h.y) + h.y * TAU), 0.03, 1.0);
+        let over = lobe - bar;
+        let d = length(fract(gp) - 0.5 - (h.yx - 0.5) * 0.3);
+        let reach = 0.22 + 0.26 * clamp(over * 2.0, 0.0, 1.0);
+        // Round grains at the band's rims, one sheet of light in its middle.
+        let grain = max(
+            smoothstep(-0.04, 0.04, over) * (1.0 - smoothstep(reach * 0.6, reach, d)),
+            smoothstep(0.55, 0.9, lobe) * (0.75 + 0.25 * h.x),
+        );
+        // Grains smaller than a pixel average to the share of them alight.
+        let lost = clamp(pixel * GLINT_GRAINS - 0.5, 0.0, 1.0);
+        let spark = mix(grain, lobe * lobe * 0.7, lost);
         let sun_tint = frame.sun.rgb / max(luminance(frame.sun.rgb), 0.0001);
-        a += sun_tint * lobe * pr.extra.z * 6.0 * shadow * smoothstep(0.01, 0.08, column);
+        a += mix(sun_tint, vec3f(1.0), 0.5) * spark * pr.extra.z * 1.3 * shadow * smoothstep(0.0, 0.04, column);
     }
 
     // Foam: broken islands along banks, streaks on swell crests, and flow foam.
@@ -564,14 +632,14 @@ fn fs_main(in: VsOut) -> SceneOut {
         let q = (p - flow_dir * t * 0.3) * 0.13 + vec2f(t * 0.011, -t * 0.007);
         let broad = water_noise_wide(q) * 0.6 + water_noise_wide(q * 2.3 + 19.0) * 0.4;
         let wisps = water_noise(q * 7.1 + 5.0);
-        let film = smoothstep(0.5, 0.62, broad + (wisps - 0.5) * 0.12) * (0.55 + 0.45 * wisps)
+        let film = smoothstep(0.58, 0.9, broad + (wisps - 0.5) * 0.08) * (0.8 + 0.2 * wisps)
             * pr.extra.x * smoothstep(0.1, 0.6, column);
         var pale = pr.shallow.rgb;
         if (pr.sky_horizon.w > 0.5) {
-            pale = pr.sky_horizon.rgb;
+            pale = mix(pr.sky_horizon.rgb, vec3f(luminance(pr.sky_horizon.rgb)) * vec3f(1.08, 0.92, 1.05), 0.6);
         }
         m *= 1.0 - film;
-        a = a * (1.0 - film) + pale * sky_light * film;
+        a = a * (1.0 - film) + pale * film;
     }
     // Motes: bright specks afloat, one in some cells of a slowly drifting sheet.
     if (pr.foam.a > 0.0) {
@@ -586,7 +654,7 @@ fn fs_main(in: VsOut) -> SceneOut {
             let twinkle = 0.75 + 0.25 * sin(t * (0.6 + k.y) + h.x * TAU);
             let mote = (1.0 - smoothstep(drawn * 0.4, drawn, d)) * (size * size) / (drawn * drawn) * twinkle
                 * smoothstep(0.02, 0.15, column);
-            let speck = mix(pr.foam.rgb, vec3f(1.0, 0.95, 0.8), 0.7) * luminance(sky_light) * 1.6;
+            let speck = mix(pr.foam.rgb, vec3f(1.0, 0.95, 0.8), 0.7) * 1.6;
             m *= 1.0 - mote;
             a = a * (1.0 - mote) + speck * mote;
         }

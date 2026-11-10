@@ -40,7 +40,8 @@
       "Charred: warmer shade, straw-coloured grass and rust soil along the banks.",
       "Map editor: turn and scale a picked scenery piece in its panel.",
       "Charred water: softer shade, a glow at the banks, thin sheets over sand.",
-      "Charred: paler dry ferns."
+      "Charred: paler dry ferns.",
+      "Water mirrors the rocks and plants standing over it, and the open sky even in shade."
     ],
     "fixed": [
       "Changing a map's weather or time of day in the editor no longer resets its atmosphere.",
