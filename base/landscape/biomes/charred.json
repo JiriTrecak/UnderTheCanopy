@@ -119,7 +119,8 @@
   "shallowWater": "water.charred-shallows",
   "details": [
     "charred",
-    "charred-platforms"
+    "charred-platforms",
+    "charred-mesa"
   ],
   "surroundings": {
     "floorTexture": "asset.terrain.charred-sand",

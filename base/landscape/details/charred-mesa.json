@@ -1,0 +1,484 @@
+{
+  "name": "Charred mesa stones",
+  "albedo": "asset.texture.charred-mesa-details/albedo.png",
+  "relief": "asset.texture.charred-mesa-details/height.png",
+  "cells": 21,
+  "pieces": [
+    {
+      "name": "sprinkle-1",
+      "group": "Mesa pebbles",
+      "cell": [
+        16,
+        5
+      ],
+      "span": [
+        4,
+        4
+      ],
+      "size": [
+        1.01,
+        1.9
+      ],
+      "relief": 0.0237
+    },
+    {
+      "name": "sprinkle-2",
+      "group": "Mesa pebbles",
+      "cell": [
+        16,
+        9
+      ],
+      "span": [
+        4,
+        4
+      ],
+      "size": [
+        1.02,
+        1.92
+      ],
+      "relief": 0.0234
+    },
+    {
+      "name": "sprinkle-3",
+      "group": "Mesa pebbles",
+      "cell": [
+        6,
+        10
+      ],
+      "span": [
+        4,
+        4
+      ],
+      "size": [
+        1.02,
+        1.91
+      ],
+      "relief": 0.0236
+    },
+    {
+      "name": "trail-1",
+      "group": "Mesa pebbles",
+      "cell": [
+        10,
+        13
+      ],
+      "span": [
+        6,
+        3
+      ],
+      "size": [
+        1.29,
+        2.37
+      ],
+      "relief": 0.0278
+    },
+    {
+      "name": "trail-2",
+      "group": "Mesa pebbles",
+      "cell": [
+        0,
+        14
+      ],
+      "span": [
+        6,
+        3
+      ],
+      "size": [
+        1.29,
+        2.37
+      ],
+      "relief": 0.0279
+    },
+    {
+      "name": "trail-3",
+      "group": "Mesa pebbles",
+      "cell": [
+        6,
+        16
+      ],
+      "span": [
+        6,
+        3
+      ],
+      "size": [
+        1.29,
+        2.37
+      ],
+      "relief": 0.0278
+    },
+    {
+      "name": "slab-1",
+      "group": "Mesa stones",
+      "cell": [
+        10,
+        5
+      ],
+      "span": [
+        6,
+        4
+      ],
+      "size": [
+        0.92,
+        1.49
+      ],
+      "relief": 0.0609
+    },
+    {
+      "name": "slab-2",
+      "group": "Mesa stones",
+      "cell": [
+        10,
+        9
+      ],
+      "span": [
+        6,
+        4
+      ],
+      "size": [
+        1.04,
+        1.69
+      ],
+      "relief": 0.054
+    },
+    {
+      "name": "slab-3",
+      "group": "Mesa stones",
+      "cell": [
+        0,
+        10
+      ],
+      "span": [
+        6,
+        4
+      ],
+      "size": [
+        0.92,
+        1.5
+      ],
+      "relief": 0.0607
+    },
+    {
+      "name": "rock-1",
+      "group": "Mesa stones",
+      "cell": [
+        16,
+        13
+      ],
+      "span": [
+        4,
+        3
+      ],
+      "size": [
+        0.53,
+        0.95
+      ],
+      "relief": 0.0591
+    },
+    {
+      "name": "rock-2",
+      "group": "Mesa stones",
+      "cell": [
+        12,
+        16
+      ],
+      "span": [
+        4,
+        3
+      ],
+      "size": [
+        0.53,
+        0.95
+      ],
+      "relief": 0.0591
+    },
+    {
+      "name": "rock-3",
+      "group": "Mesa stones",
+      "cell": [
+        16,
+        16
+      ],
+      "span": [
+        3,
+        3
+      ],
+      "size": [
+        0.5,
+        0.88
+      ],
+      "relief": 0.0558
+    },
+    {
+      "name": "rock-4",
+      "group": "Mesa stones",
+      "cell": [
+        0,
+        17
+      ],
+      "span": [
+        3,
+        3
+      ],
+      "size": [
+        0.51,
+        0.89
+      ],
+      "relief": 0.0551
+    },
+    {
+      "name": "rock-5",
+      "group": "Mesa stones",
+      "cell": [
+        3,
+        17
+      ],
+      "span": [
+        3,
+        3
+      ],
+      "size": [
+        0.51,
+        0.88
+      ],
+      "relief": 0.0554
+    },
+    {
+      "name": "rock-6",
+      "group": "Mesa stones",
+      "cell": [
+        19,
+        16
+      ],
+      "span": [
+        2,
+        3
+      ],
+      "size": [
+        0.35,
+        0.6
+      ],
+      "relief": 0.0705
+    },
+    {
+      "name": "stone-1",
+      "group": "Mesa stones",
+      "cell": [
+        6,
+        14
+      ],
+      "span": [
+        2,
+        2
+      ],
+      "size": [
+        0.19,
+        0.44
+      ],
+      "relief": 0.0509
+    },
+    {
+      "name": "stone-2",
+      "group": "Mesa stones",
+      "cell": [
+        8,
+        14
+      ],
+      "span": [
+        2,
+        2
+      ],
+      "size": [
+        0.18,
+        0.42
+      ],
+      "relief": 0.053
+    },
+    {
+      "name": "stone-3",
+      "group": "Mesa stones",
+      "cell": [
+        6,
+        19
+      ],
+      "span": [
+        2,
+        2
+      ],
+      "size": [
+        0.18,
+        0.42
+      ],
+      "relief": 0.053
+    },
+    {
+      "name": "stone-4",
+      "group": "Mesa stones",
+      "cell": [
+        8,
+        19
+      ],
+      "span": [
+        2,
+        2
+      ],
+      "size": [
+        0.19,
+        0.44
+      ],
+      "relief": 0.0509
+    },
+    {
+      "name": "stone-5",
+      "group": "Mesa stones",
+      "cell": [
+        10,
+        19
+      ],
+      "span": [
+        2,
+        2
+      ],
+      "size": [
+        0.18,
+        0.42
+      ],
+      "relief": 0.053
+    },
+    {
+      "name": "stone-6",
+      "group": "Mesa stones",
+      "cell": [
+        12,
+        19
+      ],
+      "span": [
+        2,
+        2
+      ],
+      "size": [
+        0.19,
+        0.43
+      ],
+      "relief": 0.052
+    },
+    {
+      "name": "stone-7",
+      "group": "Mesa stones",
+      "cell": [
+        14,
+        19
+      ],
+      "span": [
+        2,
+        2
+      ],
+      "size": [
+        0.19,
+        0.43
+      ],
+      "relief": 0.0525
+    },
+    {
+      "name": "group-1",
+      "group": "Mesa stones",
+      "cell": [
+        0,
+        0
+      ],
+      "span": [
+        5,
+        5
+      ],
+      "size": [
+        1.47,
+        2.44
+      ],
+      "relief": 0.0368
+    },
+    {
+      "name": "group-2",
+      "group": "Mesa stones",
+      "cell": [
+        5,
+        0
+      ],
+      "span": [
+        5,
+        5
+      ],
+      "size": [
+        1.48,
+        2.47
+      ],
+      "relief": 0.0364
+    },
+    {
+      "name": "group-3",
+      "group": "Mesa stones",
+      "cell": [
+        10,
+        0
+      ],
+      "span": [
+        5,
+        5
+      ],
+      "size": [
+        1.49,
+        2.48
+      ],
+      "relief": 0.0363
+    },
+    {
+      "name": "group-4",
+      "group": "Mesa stones",
+      "cell": [
+        15,
+        0
+      ],
+      "span": [
+        5,
+        5
+      ],
+      "size": [
+        1.47,
+        2.44
+      ],
+      "relief": 0.0368
+    },
+    {
+      "name": "group-5",
+      "group": "Mesa stones",
+      "cell": [
+        0,
+        5
+      ],
+      "span": [
+        5,
+        5
+      ],
+      "size": [
+        1.5,
+        2.5
+      ],
+      "relief": 0.036
+    },
+    {
+      "name": "group-6",
+      "group": "Mesa stones",
+      "cell": [
+        5,
+        5
+      ],
+      "span": [
+        5,
+        5
+      ],
+      "size": [
+        1.48,
+        2.46
+      ],
+      "relief": 0.0366
+    }
+  ]
+}
