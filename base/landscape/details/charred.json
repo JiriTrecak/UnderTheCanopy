@@ -8,8 +8,8 @@
       "name": "dust",
       "group": "Stains",
       "cell": [
-        8,
-        11
+        29,
+        10
       ],
       "span": [
         3,
@@ -24,8 +24,8 @@
       "name": "soil",
       "group": "Stains",
       "cell": [
-        27,
-        19
+        20,
+        24
       ],
       "span": [
         3,
@@ -40,8 +40,8 @@
       "name": "rust",
       "group": "Stains",
       "cell": [
-        4,
-        20
+        23,
+        24
       ],
       "span": [
         3,
@@ -56,8 +56,8 @@
       "name": "moss-round",
       "group": "Moss",
       "cell": [
-        0,
-        8
+        6,
+        12
       ],
       "span": [
         4,
@@ -72,8 +72,8 @@
       "name": "moss-long",
       "group": "Moss",
       "cell": [
-        25,
-        16
+        10,
+        22
       ],
       "span": [
         5,
@@ -88,8 +88,8 @@
       "name": "moss-ring",
       "group": "Moss",
       "cell": [
-        27,
-        9
+        10,
+        15
       ],
       "span": [
         4,
@@ -104,8 +104,8 @@
       "name": "bank-1",
       "group": "Wet sand",
       "cell": [
-        16,
-        22
+        11,
+        25
       ],
       "span": [
         8,
@@ -120,8 +120,8 @@
       "name": "bank-2",
       "group": "Wet sand",
       "cell": [
-        24,
-        22
+        0,
+        27
       ],
       "span": [
         8,
@@ -136,8 +136,8 @@
       "name": "bank-3",
       "group": "Wet sand",
       "cell": [
-        0,
-        23
+        11,
+        27
       ],
       "span": [
         8,
@@ -152,8 +152,8 @@
       "name": "ripples-round",
       "group": "Ripples",
       "cell": [
-        17,
-        10
+        14,
+        15
       ],
       "span": [
         4,
@@ -169,8 +169,8 @@
       "name": "ripples-along",
       "group": "Ripples",
       "cell": [
-        25,
-        13
+        22,
+        18
       ],
       "span": [
         6,
@@ -186,8 +186,8 @@
       "name": "ripples-across",
       "group": "Ripples",
       "cell": [
-        6,
-        17
+        15,
+        22
       ],
       "span": [
         5,
@@ -220,8 +220,8 @@
       "name": "crust-long",
       "group": "Crust",
       "cell": [
-        21,
-        5
+        20,
+        10
       ],
       "span": [
         9,
@@ -254,8 +254,8 @@
       "name": "sprinkle-1",
       "group": "Pebbles",
       "cell": [
-        4,
-        11
+        6,
+        16
       ],
       "span": [
         4,
@@ -272,7 +272,7 @@
       "group": "Pebbles",
       "cell": [
         0,
-        12
+        17
       ],
       "span": [
         4,
@@ -288,8 +288,8 @@
       "name": "sprinkle-3",
       "group": "Pebbles",
       "cell": [
-        21,
-        13
+        18,
+        18
       ],
       "span": [
         4,
@@ -305,8 +305,8 @@
       "name": "trail-1",
       "group": "Pebbles",
       "cell": [
-        8,
-        14
+        10,
+        19
       ],
       "span": [
         6,
@@ -322,8 +322,8 @@
       "name": "trail-2",
       "group": "Pebbles",
       "cell": [
-        14,
-        14
+        4,
+        20
       ],
       "span": [
         6,
@@ -339,8 +339,8 @@
       "name": "trail-3",
       "group": "Pebbles",
       "cell": [
-        0,
-        16
+        22,
+        21
       ],
       "span": [
         6,
@@ -356,8 +356,8 @@
       "name": "slab-1",
       "group": "Stones",
       "cell": [
-        5,
-        7
+        0,
+        13
       ],
       "span": [
         6,
@@ -373,8 +373,8 @@
       "name": "slab-2",
       "group": "Stones",
       "cell": [
-        21,
-        9
+        20,
+        14
       ],
       "span": [
         6,
@@ -390,8 +390,8 @@
       "name": "slab-3",
       "group": "Stones",
       "cell": [
-        11,
-        10
+        26,
+        14
       ],
       "span": [
         6,
@@ -407,8 +407,8 @@
       "name": "rock-1",
       "group": "Stones",
       "cell": [
-        11,
-        17
+        28,
+        18
       ],
       "span": [
         4,
@@ -424,8 +424,8 @@
       "name": "rock-2",
       "group": "Stones",
       "cell": [
-        15,
-        17
+        0,
+        21
       ],
       "span": [
         4,
@@ -441,8 +441,8 @@
       "name": "rock-3",
       "group": "Stones",
       "cell": [
-        7,
-        20
+        26,
+        24
       ],
       "span": [
         3,
@@ -458,8 +458,8 @@
       "name": "rock-4",
       "group": "Stones",
       "cell": [
-        10,
-        20
+        29,
+        24
       ],
       "span": [
         3,
@@ -475,8 +475,8 @@
       "name": "rock-5",
       "group": "Stones",
       "cell": [
-        13,
-        20
+        8,
+        25
       ],
       "span": [
         3,
@@ -492,8 +492,8 @@
       "name": "rock-6",
       "group": "Stones",
       "cell": [
-        30,
-        5
+        18,
+        15
       ],
       "span": [
         2,
@@ -509,8 +509,8 @@
       "name": "stone-1",
       "group": "Stones",
       "cell": [
-        6,
-        15
+        4,
+        17
       ],
       "span": [
         2,
@@ -526,8 +526,8 @@
       "name": "stone-2",
       "group": "Stones",
       "cell": [
-        30,
-        16
+        16,
+        19
       ],
       "span": [
         2,
@@ -543,8 +543,8 @@
       "name": "stone-3",
       "group": "Stones",
       "cell": [
-        23,
-        17
+        20,
+        22
       ],
       "span": [
         2,
@@ -560,8 +560,8 @@
       "name": "stone-4",
       "group": "Stones",
       "cell": [
-        30,
-        18
+        8,
+        23
       ],
       "span": [
         2,
@@ -577,8 +577,8 @@
       "name": "stone-5",
       "group": "Stones",
       "cell": [
-        16,
-        20
+        19,
+        27
       ],
       "span": [
         2,
@@ -594,8 +594,8 @@
       "name": "stone-6",
       "group": "Stones",
       "cell": [
-        18,
-        20
+        21,
+        27
       ],
       "span": [
         2,
@@ -611,8 +611,8 @@
       "name": "stone-7",
       "group": "Stones",
       "cell": [
-        20,
-        20
+        23,
+        27
       ],
       "span": [
         2,
@@ -727,11 +727,113 @@
       "relief": 0.0366
     },
     {
+      "name": "flat-1",
+      "group": "Flat stones",
+      "cell": [
+        21,
+        5
+      ],
+      "span": [
+        5,
+        5
+      ],
+      "size": [
+        1.71,
+        3.18
+      ],
+      "relief": 0.0491
+    },
+    {
+      "name": "flat-2",
+      "group": "Flat stones",
+      "cell": [
+        26,
+        5
+      ],
+      "span": [
+        5,
+        5
+      ],
+      "size": [
+        1.7,
+        3.16
+      ],
+      "relief": 0.0493
+    },
+    {
+      "name": "flat-3",
+      "group": "Flat stones",
+      "cell": [
+        5,
+        7
+      ],
+      "span": [
+        5,
+        5
+      ],
+      "size": [
+        1.72,
+        3.19
+      ],
+      "relief": 0.0489
+    },
+    {
+      "name": "flat-4",
+      "group": "Flat stones",
+      "cell": [
+        0,
+        8
+      ],
+      "span": [
+        5,
+        5
+      ],
+      "size": [
+        1.7,
+        3.16
+      ],
+      "relief": 0.0493
+    },
+    {
+      "name": "flat-5",
+      "group": "Flat stones",
+      "cell": [
+        10,
+        10
+      ],
+      "span": [
+        5,
+        5
+      ],
+      "size": [
+        1.7,
+        3.16
+      ],
+      "relief": 0.0493
+    },
+    {
+      "name": "flat-6",
+      "group": "Flat stones",
+      "cell": [
+        15,
+        10
+      ],
+      "span": [
+        5,
+        5
+      ],
+      "size": [
+        1.72,
+        3.2
+      ],
+      "relief": 0.0488
+    },
+    {
       "name": "leaf-1",
       "group": "Litter",
       "cell": [
-        30,
-        8
+        4,
+        19
       ],
       "span": [
         2,
@@ -747,8 +849,8 @@
       "name": "leaf-2",
       "group": "Litter",
       "cell": [
-        4,
-        15
+        16,
+        21
       ],
       "span": [
         2,
@@ -764,8 +866,8 @@
       "name": "leaf-3",
       "group": "Litter",
       "cell": [
-        4,
-        19
+        28,
+        28
       ],
       "span": [
         2,
@@ -782,7 +884,7 @@
       "group": "Litter",
       "cell": [
         30,
-        20
+        28
       ],
       "span": [
         2,
@@ -798,8 +900,8 @@
       "name": "leaf-5",
       "group": "Litter",
       "cell": [
-        30,
-        21
+        0,
+        29
       ],
       "span": [
         2,
@@ -815,8 +917,8 @@
       "name": "leaf-6",
       "group": "Litter",
       "cell": [
-        14,
-        23
+        2,
+        29
       ],
       "span": [
         2,
@@ -832,8 +934,8 @@
       "name": "leaf-7",
       "group": "Litter",
       "cell": [
-        17,
-        24
+        4,
+        29
       ],
       "span": [
         2,
@@ -849,8 +951,8 @@
       "name": "leaf-8",
       "group": "Litter",
       "cell": [
-        19,
-        24
+        6,
+        29
       ],
       "span": [
         2,
@@ -866,8 +968,8 @@
       "name": "twig-1",
       "group": "Litter",
       "cell": [
-        0,
-        22
+        29,
+        13
       ],
       "span": [
         3,
@@ -883,8 +985,8 @@
       "name": "twig-2",
       "group": "Litter",
       "cell": [
-        8,
-        23
+        4,
+        26
       ],
       "span": [
         3,
@@ -900,8 +1002,8 @@
       "name": "twig-3",
       "group": "Litter",
       "cell": [
-        11,
-        23
+        25,
+        27
       ],
       "span": [
         3,
@@ -917,8 +1019,8 @@
       "name": "twig-4",
       "group": "Litter",
       "cell": [
-        8,
-        24
+        28,
+        27
       ],
       "span": [
         3,
@@ -934,8 +1036,8 @@
       "name": "twig-5",
       "group": "Litter",
       "cell": [
-        11,
-        24
+        8,
+        28
       ],
       "span": [
         3,
@@ -951,8 +1053,8 @@
       "name": "twig-6",
       "group": "Litter",
       "cell": [
-        14,
-        24
+        25,
+        28
       ],
       "span": [
         3,
@@ -968,8 +1070,8 @@
       "name": "litter-1",
       "group": "Litter",
       "cell": [
-        19,
-        17
+        28,
+        21
       ],
       "span": [
         4,
@@ -985,8 +1087,8 @@
       "name": "litter-2",
       "group": "Litter",
       "cell": [
-        0,
-        19
+        4,
+        23
       ],
       "span": [
         4,
@@ -1002,8 +1104,8 @@
       "name": "litter-3",
       "group": "Litter",
       "cell": [
-        23,
-        19
+        0,
+        24
       ],
       "span": [
         4,

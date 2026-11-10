@@ -6,7 +6,8 @@ Runs on Blender's bundled Python, which has numpy and OpenImageIO:
 
     "$(ls /Applications/Blender.app/Contents/Resources/*/python/bin/python3* | head -1)" \
         tools/terrain/pack_ground.py <image> <asset name> \
-        [--roughness 0.92] [--normal 2.5] [--blur 2] [--saturation 1] [--value 1] [--tags autumn] [--name "…"]
+        [--roughness 0.92] [--normal 2.5] [--blur 2] [--saturation 1] [--value 1] [--wrap blend|mend]
+        [--flatten 0] [--level 0] [--tags autumn] [--title "…"]
 
 writes `base/assets/terrain/<asset name>/` (albedo.png, data.bin, source.png, asset.json) and
 `base/assets/terrain/<asset name>-normal/` (data.bin, asset.json), ids
@@ -37,6 +38,37 @@ def seamless(img):
     w = w * w * (3 - 2 * w)
     mask = np.minimum(w[:, None], w[None, :])[:, :, None]
     return img * mask + rolled * (1.0 - mask)
+
+
+def mend(img, band=96, smooth=24):
+    """For an image that already nearly wraps (gpt-image's tileable textures): the broad
+    difference across each edge is spread over a band either side of it, so the edges
+    meet without the doubled picture `seamless` leaves where ripples or plates cross."""
+    for axis in (1, 0):
+        first = np.take(img, [0], axis=axis)
+        last = np.take(img, [SIZE - 1], axis=axis)
+        # Only the broad part of the step: fine grain may differ as it does anywhere.
+        step = blur(last - first, smooth)
+        u = np.arange(SIZE, dtype=np.float32)
+        ramp = np.clip(1.0 - np.minimum(u, SIZE - 1 - u) / band, 0.0, 1.0)
+        ramp = ramp * ramp * (3 - 2 * ramp)
+        sign = np.where(u < SIZE / 2, 0.5, -0.5).astype(np.float32)
+        shape = [1, 1, 1]
+        shape[axis] = SIZE
+        img = img + step * (ramp * sign).reshape(shape)
+    return np.clip(img, 0.0, 1.0)
+
+
+def level(img, reach):
+    """Evens out the light along whole rows and columns (gpt-image darkens a band along an
+    edge, which tiles into a grid of grooves): each row's and column's mean colour, smoothed
+    over `reach` texels, is moved to the image's mean."""
+    mean = img.mean((0, 1))
+    for axis in (1, 0):
+        profile = img.mean(axis=axis, keepdims=True)
+        profile = blur(profile, reach)
+        img = img - (profile - mean)
+    return np.clip(img, 0.0, 1.0)
 
 
 def blur(a, radius):
@@ -87,11 +119,25 @@ def main():
     p.add_argument('--blur', type=int, default=2, help='height blur radius, texels')
     p.add_argument('--saturation', type=float, default=1.0, help='scales the colour around its grey')
     p.add_argument('--value', type=float, default=1.0, help='scales the brightness (sRGB)')
+    p.add_argument('--wrap', choices=['blend', 'mend'], default='blend',
+                   help='blend: cross-fade with the image rolled half a tile; mend: for images that nearly wrap, '
+                        'spread the edge step over a band (no doubled picture)')
+    p.add_argument('--flatten', type=float, default=0.0,
+                   help='0-1: takes out that share of the broadest light and shade (a darker rim, large blotches), '
+                        'which shows as a grid when tiled')
+    p.add_argument('--level', type=int, default=0,
+                   help='texels: evens out the mean light of rows and columns smoothed over that reach '
+                        '(an edge band gpt-image darkened); 0 leaves it')
     p.add_argument('--tags', default='autumn')
     p.add_argument('--title', default=None)
     a = p.parse_args()
 
-    albedo = seamless(read_rgb(a.image))
+    albedo = (mend if a.wrap == 'mend' else seamless)(read_rgb(a.image))
+    if a.level > 0:
+        albedo = level(albedo, a.level)
+    if a.flatten > 0:
+        broad = blur(albedo, SIZE // 16)
+        albedo = np.clip(albedo - (broad - albedo.mean((0, 1))) * a.flatten, 0.0, 1.0)
     grey = albedo @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
     albedo = np.clip((grey[..., None] + (albedo - grey[..., None]) * a.saturation) * a.value, 0.0, 1.0)
     lum = to_linear(albedo) @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)

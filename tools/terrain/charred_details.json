@@ -12,6 +12,7 @@
     "gd-sprinkles-1.png": {"join": 0.04},
     "gd-rocks-1.png": {"join": 0.003},
     "gd-groups-1.png": {"join": 0.002, "grid": [3, 2]},
+    "gd-clusters-1.png": {"join": 0.002, "grid": [3, 2]},
     "gd-litter-1.png": {"bands": [{"to": 0.36, "join": 0.002}, {"to": 0.64, "join": 0.002}, {"to": 1.0, "join": 0.035}]}
   },
   "groups": {
@@ -22,6 +23,7 @@
     "Crust": {"kind": "slab", "rim": 0.006, "relief": 0.008, "normal": 1.5, "shade": 0.35, "shadeReach": 0.007, "plain": 0.4, "match": {"to": "charred-sand", "value": 0.636, "saturation": 0.75}},
     "Pebbles": {"kind": "slab", "rim": 0.03, "relief": 0.03, "normal": 1.3, "shade": 0.2, "shadeReach": 0.014, "flatten": 0.02, "match": {"to": "charred-sand", "value": 0.618, "saturation": 0.8}},
     "Stones": {"kind": "slab", "rim": 0.12, "relief": 0.11, "normal": 1.2, "form": 2.0, "flatten": 0.07, "shade": 0.15, "shadeReach": 0.04, "cracks": 0.25, "match": {"to": "charred-sand", "value": 0.618, "saturation": 0.8}},
+    "Flat stones": {"kind": "slab", "rim": 0.03, "relief": 0.06, "normal": 1.0, "form": 3.0, "flatten": 0.03, "shade": 0.15, "shadeReach": 0.012, "cracks": 0.2, "match": {"to": [163, 124, 102], "value": 0.62, "saturation": 1.2}},
     "Litter": {"kind": "thin", "rim": 0.05, "relief": 0.03, "shade": 0.2, "shadeReach": 0.04, "match": {"to": "charred-sand", "value": 0.51, "saturation": 0.55}}
   },
   "pieces": [
@@ -68,6 +70,12 @@
     {"name": "group-4", "group": "Stones", "sheet": "gd-groups-1.png", "pick": 3, "span": [5, 5], "long": [1.2, 2.0], "with": {"rim": 0.04, "relief": 0.045, "shadeReach": 0.015, "form": 1.0, "flatten": 0.03}},
     {"name": "group-5", "group": "Stones", "sheet": "gd-groups-1.png", "pick": 4, "span": [5, 5], "long": [1.2, 2.0], "with": {"rim": 0.04, "relief": 0.045, "shadeReach": 0.015, "form": 1.0, "flatten": 0.03}},
     {"name": "group-6", "group": "Stones", "sheet": "gd-groups-1.png", "pick": 5, "span": [5, 5], "long": [1.2, 2.0], "with": {"rim": 0.04, "relief": 0.045, "shadeReach": 0.015, "form": 1.0, "flatten": 0.03}},
+    {"name": "flat-1", "group": "Flat stones", "sheet": "gd-clusters-1.png", "pick": 0, "span": [5, 5], "long": [1.4, 2.6]},
+    {"name": "flat-2", "group": "Flat stones", "sheet": "gd-clusters-1.png", "pick": 1, "span": [5, 5], "long": [1.4, 2.6]},
+    {"name": "flat-3", "group": "Flat stones", "sheet": "gd-clusters-1.png", "pick": 2, "span": [5, 5], "long": [1.4, 2.6]},
+    {"name": "flat-4", "group": "Flat stones", "sheet": "gd-clusters-1.png", "pick": 3, "span": [5, 5], "long": [1.4, 2.6]},
+    {"name": "flat-5", "group": "Flat stones", "sheet": "gd-clusters-1.png", "pick": 4, "span": [5, 5], "long": [1.4, 2.6]},
+    {"name": "flat-6", "group": "Flat stones", "sheet": "gd-clusters-1.png", "pick": 5, "span": [5, 5], "long": [1.4, 2.6]},
     {"name": "leaf-1", "group": "Litter", "sheet": "gd-litter-1.png", "pick": 0, "span": [2, 1], "long": [0.16, 0.26], "level": true},
     {"name": "leaf-2", "group": "Litter", "sheet": "gd-litter-1.png", "pick": 1, "span": [2, 1], "long": [0.16, 0.26], "level": true},
     {"name": "leaf-3", "group": "Litter", "sheet": "gd-litter-1.png", "pick": 2, "span": [2, 1], "long": [0.16, 0.26], "level": true},

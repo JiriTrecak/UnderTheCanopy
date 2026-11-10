@@ -1,0 +1,18 @@
+{
+  "id": "charred-platforms",
+  "name": "Charred platforms",
+  "texture": "charred-platforms",
+  "size": 2048,
+  "cells": 4,
+  "sheets": {
+    "pf-platform-1.png": {"join": 0.01},
+    "pf-platform-2.png": {"join": 0.01}
+  },
+  "groups": {
+    "Platforms": {"kind": "slab", "rim": 0.004, "relief": 0.008, "normal": 2.0, "margin": 0.03, "shade": 0.3, "shadeReach": 0.004, "cracks": 0.45, "match": {"to": [163, 126, 107], "value": 0.62, "saturation": 0.9}}
+  },
+  "pieces": [
+    {"name": "platform-arc", "group": "Platforms", "sheet": "pf-platform-1.png", "pick": 0, "span": [4, 2], "long": [8.0, 16.0]},
+    {"name": "platform-arc-worn", "group": "Platforms", "sheet": "pf-platform-2.png", "pick": 0, "span": [4, 2], "long": [8.0, 16.0]}
+  ]
+}
