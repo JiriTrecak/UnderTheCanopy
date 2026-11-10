@@ -66,7 +66,8 @@
       "Cliff edges no longer form a spike where two diagonal walls meet at a right angle.",
       "Water meets cliffs without gaps, and rims no longer show a line behind their edge stones.",
       "Shores and cliff edges stay continuous rock: no water showing behind corners, no plain wall in narrow coves, no dark strip along wall feet beside ramps.",
-      "Ground decals near a cliff edge lie on the rim's rock instead of under it."
+      "Ground decals near a cliff edge lie on the rim's rock instead of under it.",
+      "Cliffs end cleanly where they meet a hill, and no flat planes show between cliff rocks."
     ],
     "knownIssues": [
       "Maps no longer grow generated ground cover, rubble or scenery; hand-placed dressing comes next.",

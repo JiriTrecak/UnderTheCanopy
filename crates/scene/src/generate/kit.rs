@@ -53,7 +53,8 @@ pub(super) struct Input<'a> {
     pub kits: Vec<&'a KitLook>,
 }
 
-/// The pieces of every kit, and which segments they cover (no clean wall there).
+/// The pieces of every kit, and which segments they cover (no clean wall there: every
+/// segment of a run that took pieces).
 pub(super) struct Placed {
     pub layout: RockLayout,
     pub covered: Vec<bool>,
@@ -1105,8 +1106,11 @@ pub(super) fn place(input: &Input) -> Placed {
             let seg = &segments[i];
             let (a, b) = (seg.face_at(0.0), seg.face_at(1.0));
             let along = project(&line, (a + b) * 0.5, b - a);
+            // Every segment of a run that takes pieces is theirs: one no piece stands over
+            // (a stretch too short for any) shows the dark rock behind them, never the
+            // plain wall.
+            covered[i] = true;
             if inside(along) || (closed && inside(along + length)) {
-                covered[i] = true;
                 // Near each end, a little in, where the piece standing there is.
                 plates[i] = [0.15, 0.85].map(|u| {
                     let p = plate(project(&line, a + (b - a) * u, b - a));
@@ -1420,10 +1424,12 @@ mod tests {
             "a cut corner still turns at a point"
         );
         // The ramp's sides run on to where their drop is gone (a tail), sinking there.
+        let sunk = tails_sunk(&blocks);
         assert!(
-            kit.paths.iter().any(|p| p.drop.iter().any(|&d| d < 0.2)),
-            "the ramp's sides end before its foot"
+            sunk.iter().any(|&d| d > 0.2),
+            "the ramp's sides end before its foot: tails sunk {sunk:?}"
         );
+        assert_unsheared(&layout);
         assert_behind_the_edge(&blocks, &layout);
         let (_, again) = walls(&blocks);
         assert_eq!(layout, again, "the same blocks give the same pieces");
@@ -1446,12 +1452,10 @@ mod tests {
             layout.kits[0]
                 .paths
                 .iter()
-                .flat_map(|p| p.points.iter().zip(&p.drop))
-                .filter(|(p, _)| rows.contains(&p.y))
-                .map(|(p, &drop)| ((p.y - rows.start).min(rows.end - p.y), drop))
-                .fold((0.0f32, f32::MAX), |(far, low), (in_, drop)| {
-                    (far.max(in_), low.min(drop))
-                })
+                .flat_map(|p| &p.points)
+                .filter(|p| rows.contains(&p.y))
+                .map(|p| (p.y - rows.start).min(rows.end - p.y))
+                .fold(0.0f32, f32::max)
         };
         for z in 10..20 {
             for x in 18..20 {
@@ -1466,12 +1470,110 @@ mod tests {
             }
         }
         let (_, layout) = walls(&blocks);
-        let (far, low) = reach(&layout);
+        let far = reach(&layout);
         assert!(far >= 2.0, "the cliff runs {far} m into the slope");
         assert!(far <= 13.0, "the cliff runs on across the slope: {far} m");
-        assert!(low < 0.3, "its drop there falls to {low} m");
+        let sunk = tails_sunk(&blocks);
+        assert!(
+            sunk.iter().any(|&d| d > 0.2),
+            "its pieces sink into the slope: tails sunk {sunk:?}"
+        );
+        assert_unsheared(&layout);
         let (_, again) = walls(&blocks);
         assert_eq!(layout, again, "the same blocks give the same pieces");
+    }
+
+    /// A hill (D128) cut into a plateau's edge, reaching in past it as well as out: where
+    /// the edge's walls give way to it, the ground beside their ends falls away as the
+    /// hill's flank. The walls end against it whole, no piece sheared down the flank.
+    #[test]
+    fn walls_end_whole_against_a_hills_flank() {
+        let mut blocks = Blocks::flat(128);
+        let side = blocks.side as i32;
+        for z in 0..side {
+            for x in 20..side {
+                blocks.set(x, z, Block::ground(3));
+            }
+        }
+        for z in 10..16 {
+            for x in 16..24 {
+                blocks.set(
+                    x,
+                    z,
+                    Block {
+                        kind: BlockKind::Slope,
+                        ..Block::ground(1)
+                    },
+                );
+            }
+        }
+        let (_, layout) = walls(&blocks);
+        assert!(!layout.kits.is_empty(), "the edge takes pieces");
+        assert_unsheared(&layout);
+        assert_behind_the_edge(&blocks, &layout);
+    }
+
+    /// How far each tail's far end has sunk under the ground there (metres), with its drop
+    /// the same along it as at the wall it ends.
+    fn tails_sunk(blocks: &Blocks) -> Vec<f32> {
+        let terrain = blocks.terrain(128);
+        let side = terrain.vertices() as usize;
+        let heights = Heights {
+            bytes: &terrain.heights.0,
+            side,
+        };
+        let (segments, _) = laid(blocks);
+        segments
+            .iter()
+            .filter(|s| s.tail)
+            .map(|s| {
+                let drops = [0, 1].map(|e| s.top[e] - s.bottom[e]);
+                assert!(
+                    (drops[0] - drops[1]).abs() < 1e-3,
+                    "a tail keeps its wall's drop: {drops:?}"
+                );
+                // Where the tail reads its ground: half a metre behind its line.
+                [s.a, s.b]
+                    .iter()
+                    .zip(s.top)
+                    .map(|(&p, top)| {
+                        let high = p - s.down * 0.5;
+                        heights.at(high.x, high.y) - top
+                    })
+                    .fold(f32::MIN, f32::max)
+            })
+            .collect()
+    }
+
+    /// No straight piece's top falls more steeply along it than its own length: a piece
+    /// sheared down a flank reads as a sliver.
+    fn assert_unsheared(layout: &RockLayout) {
+        for kit in &layout.kits {
+            for piece in &kit.pieces {
+                let RockPlace::Bent { path, from, to } = piece.place else {
+                    continue;
+                };
+                let p = &kit.paths[path];
+                let at = |s: f32, values: &[f32]| {
+                    let mut arc = 0.0;
+                    for k in 1..p.points.len() {
+                        let l = (p.points[k] - p.points[k - 1]).length();
+                        if s <= arc + l || k + 1 == p.points.len() {
+                            let u = ((s - arc) / l.max(1e-4)).clamp(0.0, 1.0);
+                            return values[k - 1] + (values[k] - values[k - 1]) * u;
+                        }
+                        arc += l;
+                    }
+                    values[0]
+                };
+                let fall = (at(from, &p.top) - at(to, &p.top)).abs();
+                assert!(
+                    fall <= to - from,
+                    "{} from {from} to {to} falls {fall} m",
+                    piece.model
+                );
+            }
+        }
     }
 
     /// The segments as [`cliffs`] lays them (mitred, tailed, rounded) and the kit's pieces
