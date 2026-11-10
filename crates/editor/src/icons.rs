@@ -46,7 +46,6 @@ pub enum Icon {
     Pathing,
     Split,
     // The map view's panels.
-    PanelRight,
     Minimap,
     Symmetry,
     // The light layer: a lantern's glow.
@@ -68,10 +67,16 @@ pub enum Icon {
     Lock,
     Eraser,
     Wave,
-    // The map view's reference overlay: a framed picture.
-    Picture,
     // The maps editor's header: an open folder (Load).
     Load,
+    // The map editor's toolbar (D142): mountains, a tree, a crate, sliders, a bug, a
+    // film camera.
+    Terrain,
+    Foliage,
+    Doodads,
+    Settings,
+    Debug,
+    Camera,
 }
 
 /// One stroke of an icon: an open or closed polyline in grid units.
@@ -420,28 +425,11 @@ fn parts(icon: Icon) -> Vec<Part> {
             Closed(vec![[2.5, 5.0], [11.0, 5.0], [11.0, 19.0], [2.5, 19.0]]),
             Closed(vec![[13.0, 5.0], [21.5, 5.0], [21.5, 19.0], [13.0, 19.0]]),
         ],
-        // A window with its right column: the map's panel.
-        Icon::PanelRight => vec![
-            Closed(vec![[3.0, 4.0], [21.0, 4.0], [21.0, 20.0], [3.0, 20.0]]),
-            Open(vec![[15.0, 4.0], [15.0, 20.0]]),
-        ],
         // A map's square with the camera's view in it.
         Icon::Minimap => vec![
             Closed(vec![[3.0, 3.0], [21.0, 3.0], [21.0, 21.0], [3.0, 21.0]]),
             Closed(vec![[7.0, 11.0], [15.0, 11.0], [17.0, 17.0], [5.0, 17.0]]),
             circle([16.0, 7.0], 1.5),
-        ],
-        // A framed picture: a sun over hills.
-        Icon::Picture => vec![
-            Closed(vec![[3.0, 4.0], [21.0, 4.0], [21.0, 20.0], [3.0, 20.0]]),
-            circle([9.0, 9.5], 2.0),
-            Open(vec![
-                [3.0, 17.0],
-                [9.0, 12.5],
-                [13.0, 15.5],
-                [16.0, 13.0],
-                [21.0, 17.0],
-            ]),
         ],
         // Two halves mirrored across a dashed line.
         Icon::Symmetry => vec![
@@ -611,6 +599,62 @@ fn parts(icon: Icon) -> Vec<Part> {
                 [18.0, 10.5],
             ]),
             Closed(vec![[3.0, 19.0], [6.5, 10.5], [21.5, 10.5], [18.0, 19.0]]),
+        ],
+        Icon::Terrain => vec![
+            Open(vec![[2.5, 19.5], [21.5, 19.5]]),
+            Open(vec![
+                [3.0, 19.5],
+                [9.5, 7.0],
+                [14.0, 15.0],
+                [16.0, 11.5],
+                [21.0, 19.5],
+            ]),
+            Open(vec![[7.6, 10.6], [9.5, 12.0], [11.4, 10.6]]),
+        ],
+        Icon::Foliage => {
+            let mut crown = arc([12.0, 9.5], [6.5, 6.5], 0.0, 2.0 * PI);
+            crown.pop();
+            vec![
+                Closed(crown),
+                Open(vec![[12.0, 21.0], [12.0, 12.0]]),
+                Open(vec![[12.0, 15.0], [15.0, 12.5]]),
+                Open(vec![[8.0, 21.0], [16.0, 21.0]]),
+            ]
+        }
+        Icon::Doodads => vec![
+            Closed(vec![[4.0, 8.0], [20.0, 8.0], [20.0, 20.0], [4.0, 20.0]]),
+            Open(vec![[4.0, 8.0], [7.0, 4.0], [17.0, 4.0], [20.0, 8.0]]),
+            Open(vec![[4.0, 8.0], [20.0, 20.0]]),
+            Open(vec![[20.0, 8.0], [4.0, 20.0]]),
+        ],
+        Icon::Settings => vec![
+            Open(vec![[4.0, 6.0], [20.0, 6.0]]),
+            Open(vec![[4.0, 12.0], [20.0, 12.0]]),
+            Open(vec![[4.0, 18.0], [20.0, 18.0]]),
+            circle([9.0, 6.0], 2.0),
+            circle([15.5, 12.0], 2.0),
+            circle([7.5, 18.0], 2.0),
+        ],
+        Icon::Debug => {
+            let mut body = arc([12.0, 14.0], [4.5, 6.0], 0.0, 2.0 * PI);
+            body.pop();
+            vec![
+                Closed(body),
+                Open(arc([12.0, 8.0], [2.6, 2.6], PI, 2.0 * PI)),
+                Open(vec![[12.0, 9.0], [12.0, 20.0]]),
+                Open(vec![[7.5, 11.0], [3.5, 9.0]]),
+                Open(vec![[16.5, 11.0], [20.5, 9.0]]),
+                Open(vec![[7.5, 14.5], [3.0, 14.5]]),
+                Open(vec![[16.5, 14.5], [21.0, 14.5]]),
+                Open(vec![[8.0, 18.0], [4.0, 20.5]]),
+                Open(vec![[16.0, 18.0], [20.0, 20.5]]),
+            ]
+        }
+        Icon::Camera => vec![
+            Closed(vec![[3.0, 8.0], [15.0, 8.0], [15.0, 17.0], [3.0, 17.0]]),
+            Closed(vec![[15.0, 11.0], [21.0, 8.0], [21.0, 17.0], [15.0, 14.0]]),
+            circle([6.5, 5.0], 2.0),
+            circle([11.5, 5.0], 2.0),
         ],
         Icon::Tech => vec![
             Closed(vec![[9.0, 3.0], [15.0, 3.0], [15.0, 8.0], [9.0, 8.0]]),

@@ -317,6 +317,16 @@ impl TabViewer for Viewer<'_> {
                             .ok()
                             .flatten()
                             .is_some(),
+                        script: self
+                            .store
+                            .get(&format!(
+                                "{root}/{}",
+                                canopy_content::map::package::MISSION_SCRIPT
+                            ))
+                            .ok()
+                            .flatten()
+                            .and_then(Value::as_str)
+                            .map(str::to_string),
                     }),
                     _ => None,
                 };

@@ -228,6 +228,9 @@ impl Shell {
             scenery: get("scenery.json")?,
             package: get("package.json").unwrap_or(Value::Null),
             details: get(canopy_content::map::package::DETAILS_FILE).is_ok(),
+            script: get(canopy_content::map::package::MISSION_SCRIPT)
+                .ok()
+                .and_then(|v| v.as_str().map(str::to_string)),
         })
     }
 

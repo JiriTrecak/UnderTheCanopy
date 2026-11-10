@@ -1,65 +1,18 @@
-//! The block editor's tool strip: a floating, bordered bar of tool icons at the foot of
-//! the view, and above it a second strip with the chosen tool's settings (its brush, the
-//! kinds it lays down, what Place puts down, what Select holds). Kinds and
-//! placements are pickers: a button with the current choice's picture, opening a grid of
-//! every choice's picture above it.
+//! The chosen tool's settings in the map panel (D142): its brush, the kinds it lays
+//! down, what Place puts down, each laid out down the panel under the toolbar's
+//! subtool; and the view switch floating at the top of the view (the blocks, the
+//! generated world, both side by side). Kinds, pieces and what Place puts down are
+//! shown as grids of their pictures.
 
-use super::catalog::Entry;
+use super::catalog::{Entry, Section};
 use super::palette::{Choice, Palette};
+use super::toolbar::Sub;
 use super::{BlockTool, Placing, View, mesh};
 use crate::icons::{self, Icon};
 use crate::map::Session;
-use crate::map::tools::Picked;
 use crate::theme::*;
 use canopy_content::map::blocks::{Block, BlockKind};
-use egui::{
-    Align2, Color32, FontId, Id, Order, Popup, PopupCloseBehavior, Rect, RectAlign, RichText,
-    Sense, Stroke, Ui, pos2, vec2,
-};
-
-/// The tools in their groups: shaping the blocks, sculpting their tops, their surface,
-/// things on the map, its lights.
-const GROUPS: [&[BlockTool]; 5] = [
-    &[BlockTool::Select, BlockTool::Place],
-    &[
-        BlockTool::Raise,
-        BlockTool::Level,
-        BlockTool::Paint,
-        BlockTool::Ramp,
-        BlockTool::Cut,
-        BlockTool::Round,
-    ],
-    &[BlockTool::Shape, BlockTool::Slope],
-    &[
-        BlockTool::Ground,
-        BlockTool::Walls,
-        BlockTool::Grass,
-        BlockTool::Detail,
-        BlockTool::Cells,
-    ],
-    &[BlockTool::Lights],
-];
-
-fn icon(tool: BlockTool) -> Icon {
-    match tool {
-        BlockTool::Raise => Icon::Raise,
-        BlockTool::Level => Icon::Level,
-        BlockTool::Paint => Icon::Paint,
-        BlockTool::Ramp => Icon::Ramp,
-        BlockTool::Cut => Icon::Cut,
-        BlockTool::Cells => Icon::Cells,
-        BlockTool::Place => Icon::Place,
-        BlockTool::Round => Icon::Round,
-        BlockTool::Select => Icon::Select,
-        BlockTool::Shape => Icon::Shape,
-        BlockTool::Lights => Icon::Light,
-        BlockTool::Ground => Icon::Ground,
-        BlockTool::Walls => Icon::Wall,
-        BlockTool::Grass => Icon::Grass,
-        BlockTool::Slope => Icon::Slope,
-        BlockTool::Detail => Icon::Detail,
-    }
-}
+use egui::{Align2, Color32, FontId, Id, Order, Rect, RichText, Sense, Stroke, Ui, pos2, vec2};
 
 /// A floating, bordered strip.
 pub(super) fn frame() -> egui::Frame {
@@ -76,52 +29,10 @@ pub(super) fn frame() -> egui::Frame {
         })
 }
 
-/// One tool's button: its icon, highlighted when chosen; its name, key and use on hover.
-fn tool_button(ui: &mut Ui, tool: BlockTool, on: bool) -> bool {
-    let (rect, response) = ui.allocate_exact_size(vec2(38.0, 38.0), Sense::click());
-    response.widget_info(|| {
-        egui::WidgetInfo::selected(egui::WidgetType::Button, true, on, tool.name())
-    });
-    let hovered = response.hovered();
-    let painter = ui.painter();
-    if on {
-        painter.rect(
-            rect,
-            7,
-            SELECTED,
-            Stroke::new(1.0, SOFT),
-            egui::StrokeKind::Inside,
-        );
-    } else if hovered {
-        painter.rect_filled(rect, 7, RAISED);
-    }
-    let color = if on {
-        TEXT
-    } else if hovered {
-        SOFT
-    } else {
-        MUTED
-    };
-    icons::paint(
-        painter,
-        icons::square(rect.center(), 20.0),
-        icon(tool),
-        color,
-    );
-    response
-        .on_hover_text(format!(
-            "{}   {:?}\n{}",
-            tool.name(),
-            tool.key(),
-            tool.hint()
-        ))
-        .clicked()
-}
-
 /// One of Ramp's eight directions: an arrow pointing the way the ramp falls (downhill),
 /// north up as the map is drawn.
 fn fall_button(ui: &mut Ui, dir: u8, on: bool, name: &str) -> bool {
-    let (rect, response) = ui.allocate_exact_size(vec2(24.0, 24.0), Sense::click());
+    let (rect, response) = ui.allocate_exact_size(vec2(30.0, 30.0), Sense::click());
     let label = format!("Falls {name}");
     response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, true, on, &label));
     let hovered = response.hovered();
@@ -129,23 +40,25 @@ fn fall_button(ui: &mut Ui, dir: u8, on: bool, name: &str) -> bool {
     if on {
         painter.rect(
             rect,
-            5,
-            SELECTED,
-            Stroke::new(1.0, SOFT),
+            6,
+            ACCENT_FILL,
+            Stroke::new(1.0, ACCENT),
             egui::StrokeKind::Inside,
         );
     } else if hovered {
-        painter.rect_filled(rect, 5, RAISED);
+        painter.rect_filled(rect, 6, SELECTED);
+    } else {
+        painter.rect_stroke(rect, 6, Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
     }
     let color = if on {
-        TEXT
+        ACCENT_TEXT
     } else if hovered {
-        SOFT
+        TEXT
     } else {
         MUTED
     };
     let (dx, dz) = canopy_content::map::blocks::RAMP_DIRECTIONS[usize::from(dir - 1)];
-    let way = vec2(dx as f32, dz as f32).normalized() * 14.0;
+    let way = vec2(dx as f32, dz as f32).normalized() * 16.0;
     painter.arrow(rect.center() - way * 0.5, way, Stroke::new(1.8, color));
     response.on_hover_text(label).clicked()
 }
@@ -156,10 +69,106 @@ fn segment(ui: &mut Ui, on: bool, text: &str) -> bool {
         .clicked()
 }
 
-fn divider(ui: &mut Ui) {
-    let (rect, _) = ui.allocate_exact_size(vec2(9.0, 26.0), Sense::hover());
-    ui.painter()
-        .vline(rect.center().x, rect.y_range(), Stroke::new(1.0, BORDER));
+/// A row of segments, wrapping; the one clicked.
+fn segments<T: Copy + PartialEq>(ui: &mut Ui, current: T, options: &[(T, &str)]) -> Option<T> {
+    let mut chosen = None;
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
+        for &(value, name) in options {
+            if segment(ui, current == value, name) {
+                chosen = Some(value);
+            }
+        }
+    });
+    chosen
+}
+
+/// A switch or choice with its icon and name, the chosen one in the accent.
+pub(super) fn toggle(ui: &mut Ui, icon: Icon, label: &str, on: bool) -> egui::Response {
+    let galley = ui
+        .painter()
+        .layout_no_wrap(label.to_string(), FontId::proportional(12.0), TEXT);
+    let size = vec2(8.0 + 16.0 + 6.0 + galley.size().x + 10.0, 28.0);
+    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+    response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, true, on, label));
+    let hovered = response.hovered();
+    let painter = ui.painter();
+    let (fill, stroke) = if on {
+        (ACCENT_FILL, ACCENT)
+    } else if hovered {
+        (SELECTED, CONTROL)
+    } else {
+        (RAISED, BORDER)
+    };
+    painter.rect(
+        rect,
+        6,
+        fill,
+        Stroke::new(1.0, stroke),
+        egui::StrokeKind::Inside,
+    );
+    let color = if on {
+        ACCENT_TEXT
+    } else if hovered {
+        TEXT
+    } else {
+        SOFT
+    };
+    icons::paint(
+        painter,
+        icons::square(pos2(rect.left() + 8.0 + 8.0, rect.center().y), 16.0),
+        icon,
+        color,
+    );
+    painter.text(
+        pos2(rect.left() + 30.0, rect.center().y),
+        Align2::LEFT_CENTER,
+        label,
+        FontId::proportional(12.0),
+        color,
+    );
+    response
+}
+
+/// A row of [`toggle`]s, wrapping; the one clicked.
+fn tools_row<T: Copy + PartialEq>(
+    ui: &mut Ui,
+    current: T,
+    options: &[(T, Icon, &str)],
+) -> Option<T> {
+    let mut chosen = None;
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
+        for &(value, icon, name) in options {
+            if toggle(ui, icon, name, current == value).clicked() {
+                chosen = Some(value);
+            }
+        }
+    });
+    chosen
+}
+
+/// A titled group of settings.
+fn section(ui: &mut Ui, title: &str) {
+    ui.add_space(12.0);
+    ui.label(crate::widgets::eyebrow(title));
+    ui.add_space(4.0);
+}
+
+fn note(ui: &mut Ui, text: &str) {
+    ui.add_space(2.0);
+    ui.label(RichText::new(text).size(11.5).color(MUTED));
+}
+
+/// The panel's title: the category over the subtool's name.
+pub(super) fn heading(ui: &mut Ui, over: &str, title: &str) {
+    ui.label(
+        RichText::new(over.to_uppercase())
+            .size(9.0)
+            .color(ACCENT_TEXT)
+            .extra_letter_spacing(1.1),
+    );
+    ui.label(RichText::new(title).size(15.0).color(TEXT).strong());
 }
 
 /// A block kind's colour in the block view, for its swatch.
@@ -173,24 +182,20 @@ fn swatch(kind: BlockKind) -> Color32 {
     Color32::from_rgb(s(c[0]), s(c[1]), s(c[2]))
 }
 
-/// One choice a picker offers.
+/// One choice a grid offers.
 struct Pick {
     choice: Choice,
     name: String,
-    /// Its shortcut.
-    key: Option<String>,
 }
 
-/// The kinds Paint and Cells lay down, with their number keys.
-fn kind_picks() -> Vec<Pick> {
+/// The kinds Kinds (`water` false) or Water lays down.
+fn kind_picks(water: bool) -> Vec<Pick> {
     BlockKind::ALL
         .iter()
-        .enumerate()
-        .filter(|(_, k)| !k.sloped())
-        .map(|(n, k)| Pick {
+        .filter(|k| !k.sloped() && super::toolbar::watery(**k) == water)
+        .map(|k| Pick {
             choice: Choice::Kind(*k),
             name: k.name().to_string(),
-            key: Some(format!("{}", n + 1)),
         })
         .collect()
 }
@@ -245,91 +250,40 @@ fn picture(ui: &Ui, palette: &mut Palette, rect: Rect, choice: Choice) {
     );
 }
 
-/// A picker: a button with `current`'s picture and name, opening a grid of every choice
-/// in `picks` above it. Returns the choice clicked.
-fn picker(
+/// The width of a tile in a grid of `columns` filling the panel.
+fn tile_width(ui: &Ui, columns: usize) -> f32 {
+    ((ui.available_width() - 4.0 * (columns as f32 - 1.0)) / columns as f32).floor()
+}
+
+/// A grid of choices with their pictures and names; the one clicked.
+fn tiles(
     ui: &mut Ui,
     palette: &mut Palette,
     salt: &str,
-    title: &str,
-    open: bool,
     current: Choice,
     picks: &[Pick],
 ) -> Option<Choice> {
-    let name = picks
-        .iter()
-        .find(|p| p.choice == current)
-        .map_or("—", |p| p.name.as_str());
-    let galley = ui
-        .painter()
-        .layout_no_wrap(name.to_string(), FontId::proportional(12.5), TEXT);
-    let size = vec2(5.0 + 24.0 + 8.0 + galley.size().x + 10.0 + 10.0 + 8.0, 32.0);
-    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
-    response
-        .widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, true, false, name));
-    let popup = Popup::default_response_id(&response);
-    if open {
-        Popup::open_id(ui.ctx(), popup);
-    }
-    let shown = Popup::is_id_open(ui.ctx(), popup);
-    let hovered = response.hovered();
-    ui.painter().rect(
-        rect,
-        7,
-        if shown || hovered { RAISED } else { SELECTED },
-        Stroke::new(1.0, if shown { SOFT } else { BORDER }),
-        egui::StrokeKind::Inside,
-    );
-    let thumb = Rect::from_min_size(rect.min + vec2(5.0, 4.0), vec2(24.0, 24.0));
-    picture(ui, palette, thumb, current);
-    let painter = ui.painter();
-    painter.galley(
-        pos2(thumb.right() + 8.0, rect.center().y - galley.size().y / 2.0),
-        galley,
-        TEXT,
-    );
-    // A chevron pointing the way the grid opens.
-    let c = pos2(rect.right() - 13.0, rect.center().y);
-    let chevron = Stroke::new(1.4, if shown || hovered { TEXT } else { MUTED });
-    painter.line_segment([c + vec2(-4.0, 2.0), c + vec2(0.0, -2.0)], chevron);
-    painter.line_segment([c + vec2(0.0, -2.0), c + vec2(4.0, 2.0)], chevron);
-    let response = response.on_hover_text(title);
     let mut chosen = None;
-    Popup::from_toggle_button_response(&response)
-        .align(RectAlign::TOP_START)
-        .align_alternatives(&[RectAlign::TOP, RectAlign::TOP_END, RectAlign::BOTTOM_START])
-        .gap(10.0)
-        .frame(frame().inner_margin(10))
-        .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
-        .id(popup)
-        .show(|ui| {
-            ui.label(RichText::new(title).size(11.5).color(MUTED));
-            ui.add_space(6.0);
-            let columns = if picks.len() > 6 {
-                4
-            } else {
-                picks.len().clamp(1, 3)
-            };
-            egui::Grid::new((salt, "grid"))
-                .spacing(vec2(6.0, 6.0))
-                .show(ui, |ui| {
-                    for (i, pick) in picks.iter().enumerate() {
-                        if tile(ui, palette, pick, pick.choice == current) {
-                            chosen = Some(pick.choice);
-                            ui.close();
-                        }
-                        if i % columns == columns - 1 {
-                            ui.end_row();
-                        }
-                    }
-                });
+    let columns = 3;
+    let width = tile_width(ui, columns);
+    egui::Grid::new(("tool-tiles", salt))
+        .spacing(vec2(4.0, 4.0))
+        .show(ui, |ui| {
+            for (i, pick) in picks.iter().enumerate() {
+                if tile(ui, palette, pick, pick.choice == current, width) {
+                    chosen = Some(pick.choice);
+                }
+                if i % columns == columns - 1 {
+                    ui.end_row();
+                }
+            }
         });
     chosen
 }
 
-/// One choice in a picker's grid: its picture, its name under it, its key in the corner.
-fn tile(ui: &mut Ui, palette: &mut Palette, pick: &Pick, on: bool) -> bool {
-    let (rect, response) = ui.allocate_exact_size(vec2(92.0, 112.0), Sense::click());
+/// One choice in a grid: its picture, its name under it, the chosen one in the accent.
+fn tile(ui: &mut Ui, palette: &mut Palette, pick: &Pick, on: bool, width: f32) -> bool {
+    let (rect, response) = ui.allocate_exact_size(vec2(width, width + 18.0), Sense::click());
     response
         .widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, true, on, &pick.name));
     let hovered = response.hovered();
@@ -337,41 +291,31 @@ fn tile(ui: &mut Ui, palette: &mut Palette, pick: &Pick, on: bool) -> bool {
         ui.painter().rect(
             rect,
             8,
-            if on { SELECTED } else { RAISED },
-            Stroke::new(1.0, if on { SOFT } else { BORDER }),
+            if on { ACCENT_FILL } else { RAISED },
+            Stroke::new(1.0, if on { ACCENT } else { BORDER }),
             egui::StrokeKind::Inside,
         );
     }
-    let image = Rect::from_min_size(rect.min + vec2(6.0, 6.0), vec2(80.0, 80.0));
+    let image = Rect::from_min_size(rect.min + vec2(6.0, 6.0), vec2(width - 12.0, width - 12.0));
     picture(ui, palette, image, pick.choice);
-    let painter = ui.painter();
-    if on {
-        painter.rect_stroke(
-            image.expand(1.5),
-            7,
-            Stroke::new(2.0, TEXT),
-            egui::StrokeKind::Outside,
-        );
-    }
-    if let Some(key) = &pick.key {
-        let chip = Rect::from_min_size(image.min + vec2(4.0, 4.0), vec2(16.0, 16.0));
-        painter.rect_filled(chip, 4, Color32::from_black_alpha(150));
-        painter.text(
-            chip.center(),
-            Align2::CENTER_CENTER,
-            key,
-            FontId::monospace(10.5),
-            TEXT,
-        );
-    }
-    painter.text(
-        pos2(rect.center().x, image.bottom() + 12.0),
-        Align2::CENTER_CENTER,
-        &pick.name,
-        FontId::proportional(12.0),
-        if on || hovered { TEXT } else { SOFT },
+    let mut job = egui::text::LayoutJob::simple(
+        pick.name.clone(),
+        FontId::proportional(11.5),
+        if on {
+            ACCENT_TEXT
+        } else if hovered {
+            TEXT
+        } else {
+            SOFT
+        },
+        rect.width() - 6.0,
     );
-    response.clicked()
+    job.wrap.max_rows = 1;
+    job.halign = egui::Align::Center;
+    let galley = ui.painter().layout_job(job);
+    ui.painter()
+        .galley(pos2(rect.center().x, image.bottom() + 3.0), galley, TEXT);
+    response.on_hover_text(&pick.name).clicked()
 }
 
 /// How an area tool takes its blocks: a box, a brush stroke, or a lasso; and the brush's
@@ -387,28 +331,26 @@ fn shape(ui: &mut Ui, session: &mut Session, cells: bool) {
             ("Lasso", false, true),
         ]
     };
-    for &(name, brush, lasso) in options {
-        let on = state.lasso == lasso && (lasso || cells || state.brush == brush);
-        if segment(ui, on, name) {
-            state.brush = brush;
-            state.lasso = lasso;
+    section(ui, "Area   B");
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
+        for &(name, brush, lasso) in options {
+            let on = state.lasso == lasso && (lasso || cells || state.brush == brush);
+            if segment(ui, on, name) {
+                state.brush = brush;
+                state.lasso = lasso;
+            }
         }
-    }
+    });
     if cells && !state.lasso {
-        divider(ui);
         let mut r = state.cell_radius;
         ui.add(egui::Slider::new(&mut r, 1..=16).text("cells"));
         state.cell_radius = r;
     } else if state.brush && !state.lasso {
-        divider(ui);
         let mut r = state.radius;
         ui.add(egui::Slider::new(&mut r, 0..=8).text("blocks"));
         state.radius = r;
     }
-}
-
-fn note(ui: &mut Ui, text: &str) {
-    ui.label(RichText::new(text).size(11.5).color(MUTED));
 }
 
 /// A catalog entry's picture in `rect`: its icon, or for what has none, a sign of it.
@@ -452,6 +394,12 @@ fn entry_picture(ui: &Ui, palette: &mut Palette, rect: Rect, entry: &Entry) {
             Icon::World,
             MUTED,
         ),
+        Placing::Camera => icons::paint(
+            painter,
+            icons::square(rect.center(), rect.width() * 0.5),
+            Icon::Camera,
+            MUTED,
+        ),
         _ => icons::paint(
             painter,
             icons::square(rect.center(), rect.width() * 0.5),
@@ -461,9 +409,9 @@ fn entry_picture(ui: &Ui, palette: &mut Palette, rect: Rect, entry: &Entry) {
     }
 }
 
-/// One entry in the Place picker's grid: its picture, its name under it.
-fn place_tile(ui: &mut Ui, palette: &mut Palette, entry: &Entry, on: bool) -> bool {
-    let (rect, response) = ui.allocate_exact_size(vec2(84.0, 108.0), Sense::click());
+/// One entry in a catalog grid: its picture, its name under it.
+fn place_tile(ui: &mut Ui, palette: &mut Palette, entry: &Entry, on: bool, width: f32) -> bool {
+    let (rect, response) = ui.allocate_exact_size(vec2(width, width + 26.0), Sense::click());
     response.widget_info(|| {
         egui::WidgetInfo::selected(egui::WidgetType::Button, true, on, &entry.name)
     });
@@ -472,32 +420,30 @@ fn place_tile(ui: &mut Ui, palette: &mut Palette, entry: &Entry, on: bool) -> bo
         ui.painter().rect(
             rect,
             8,
-            if on { SELECTED } else { RAISED },
-            Stroke::new(1.0, if on { SOFT } else { BORDER }),
+            if on { ACCENT_FILL } else { RAISED },
+            Stroke::new(1.0, if on { ACCENT } else { BORDER }),
             egui::StrokeKind::Inside,
         );
     }
-    let image = Rect::from_min_size(rect.min + vec2(8.0, 6.0), vec2(68.0, 68.0));
+    let image = Rect::from_min_size(rect.min + vec2(7.0, 6.0), vec2(width - 14.0, width - 14.0));
     entry_picture(ui, palette, image, entry);
-    if on {
-        ui.painter().rect_stroke(
-            image.expand(1.5),
-            7,
-            Stroke::new(2.0, TEXT),
-            egui::StrokeKind::Outside,
-        );
-    }
     let mut job = egui::text::LayoutJob::simple(
         entry.name.clone(),
-        FontId::proportional(11.5),
-        if on || hovered { TEXT } else { SOFT },
+        FontId::proportional(11.0),
+        if on {
+            ACCENT_TEXT
+        } else if hovered {
+            TEXT
+        } else {
+            SOFT
+        },
         rect.width() - 6.0,
     );
     job.wrap.max_rows = 2;
     job.halign = egui::Align::Center;
     let galley = ui.painter().layout_job(job);
     ui.painter()
-        .galley(pos2(rect.center().x, image.bottom() + 5.0), galley, TEXT);
+        .galley(pos2(rect.center().x, image.bottom() + 3.0), galley, TEXT);
     response.on_hover_text(&entry.name).clicked()
 }
 
@@ -510,14 +456,16 @@ fn place_grid(
     current: &Placing,
 ) -> Option<Placing> {
     let mut chosen = None;
+    let columns = 3;
+    let width = tile_width(ui, columns);
     egui::Grid::new(salt)
         .spacing(vec2(4.0, 4.0))
         .show(ui, |ui| {
             for (i, entry) in entries.iter().enumerate() {
-                if place_tile(ui, palette, entry, &entry.placing == current) {
+                if place_tile(ui, palette, entry, &entry.placing == current, width) {
                     chosen = Some(entry.placing.clone());
                 }
-                if i % 7 == 6 {
+                if i % columns == columns - 1 {
                     ui.end_row();
                 }
             }
@@ -525,162 +473,127 @@ fn place_grid(
     chosen
 }
 
-/// What Place puts down: a button with the current entry, opening the catalog above it:
-/// a search over everything, the categories, their groups (races, kinds) and a grid of
-/// what is in the group.
-fn place_picker(ui: &mut Ui, session: &mut Session, open: bool) {
+/// What Place puts down from `section` of the catalog: a search over the section, its
+/// categories and their groups, and a grid of what is in the group.
+fn catalog(ui: &mut Ui, session: &mut Session, section: Section) {
     let state = &mut session.blocks;
     let current = state.placing.clone();
-    let entry = state.catalog.find(&current).cloned();
-    let name = entry
-        .as_ref()
-        .map_or("Choose what to place", |e| e.name.as_str());
-    let galley = ui
-        .painter()
-        .layout_no_wrap(name.to_string(), FontId::proportional(12.5), TEXT);
-    let size = vec2(5.0 + 24.0 + 8.0 + galley.size().x + 10.0 + 10.0 + 8.0, 32.0);
-    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
-    response
-        .widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, true, false, name));
-    let popup = Popup::default_response_id(&response);
-    if open {
-        Popup::open_id(ui.ctx(), popup);
-    }
-    let shown = Popup::is_id_open(ui.ctx(), popup);
-    let hovered = response.hovered();
-    ui.painter().rect(
-        rect,
-        7,
-        if shown || hovered { RAISED } else { SELECTED },
-        Stroke::new(1.0, if shown { SOFT } else { BORDER }),
-        egui::StrokeKind::Inside,
-    );
-    let thumb = Rect::from_min_size(rect.min + vec2(5.0, 4.0), vec2(24.0, 24.0));
-    if let Some(entry) = &entry {
-        entry_picture(ui, &mut state.palette, thumb, entry);
-    }
-    let painter = ui.painter();
-    painter.galley(
-        pos2(thumb.right() + 8.0, rect.center().y - galley.size().y / 2.0),
-        galley,
-        TEXT,
-    );
-    let c = pos2(rect.right() - 13.0, rect.center().y);
-    let chevron = Stroke::new(1.4, if shown || hovered { TEXT } else { MUTED });
-    painter.line_segment([c + vec2(-4.0, 2.0), c + vec2(0.0, -2.0)], chevron);
-    painter.line_segment([c + vec2(0.0, -2.0), c + vec2(4.0, 2.0)], chevron);
-    let response = response.on_hover_text("What Place puts down");
     let mut chosen = None;
-    Popup::from_toggle_button_response(&response)
-        .align(RectAlign::TOP_START)
-        .align_alternatives(&[RectAlign::TOP, RectAlign::TOP_END])
-        .gap(10.0)
-        .frame(frame().inner_margin(10))
-        .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
-        .id(popup)
-        .show(|ui| {
-            let (catalog, palette) = (&state.catalog, &mut state.palette);
-            ui.set_width(7.0 * 88.0);
-            ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
-            ui.add(
-                egui::TextEdit::singleline(&mut state.place_search)
-                    .hint_text("Search everything…")
-                    .desired_width(f32::INFINITY),
-            );
-            let search = state.place_search.trim().to_lowercase();
-            if search.is_empty() {
-                state.place_category = state
-                    .place_category
-                    .min(catalog.categories.len().saturating_sub(1));
-                ui.horizontal(|ui| {
-                    for (i, category) in catalog.categories.iter().enumerate() {
-                        if ui
-                            .selectable_label(
-                                state.place_category == i,
-                                RichText::new(&category.name).size(13.0),
-                            )
-                            .clicked()
-                        {
-                            state.place_category = i;
-                            state.place_group = 0;
-                        }
+    let (catalog, palette) = (&state.catalog, &mut state.palette);
+    let categories: Vec<(usize, &super::catalog::Category)> = catalog
+        .categories
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| c.section == section)
+        .collect();
+    if categories.is_empty() {
+        note(ui, "Nothing to place yet");
+        return;
+    }
+    let all = categories
+        .iter()
+        .map(|(_, c)| c.groups.len())
+        .sum::<usize>();
+    if all > 4 || categories.iter().any(|(_, c)| c.groups.len() > 1) {
+        ui.add(
+            egui::TextEdit::singleline(&mut state.place_search)
+                .hint_text("Search…")
+                .desired_width(f32::INFINITY),
+        );
+    }
+    let search = state.place_search.trim().to_lowercase();
+    if search.is_empty() {
+        // Within the section: its category (Buildings, Units…), then the group.
+        if !categories.iter().any(|(i, _)| *i == state.place_category) {
+            state.place_category = categories[0].0;
+            state.place_group = 0;
+        }
+        if categories.len() > 1 {
+            ui.add_space(4.0);
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
+                for (i, category) in &categories {
+                    if ui
+                        .selectable_label(
+                            state.place_category == *i,
+                            RichText::new(&category.name).size(12.5),
+                        )
+                        .clicked()
+                    {
+                        state.place_category = *i;
+                        state.place_group = 0;
                     }
-                });
-                let Some(category) = catalog.categories.get(state.place_category) else {
-                    ui.label(RichText::new("Nothing to place yet").color(MUTED));
-                    return;
-                };
-                state.place_group = state
-                    .place_group
-                    .min(category.groups.len().saturating_sub(1));
-                if category.groups.len() > 1 {
-                    ui.horizontal_wrapped(|ui| {
-                        for (i, group) in category.groups.iter().enumerate() {
-                            if segment(ui, state.place_group == i, &group.name) {
-                                state.place_group = i;
-                            }
-                        }
-                    });
                 }
-                ui.separator();
-                if let Some(group) = category.groups.get(state.place_group) {
-                    let entries: Vec<&Entry> = group.entries.iter().collect();
-                    egui::ScrollArea::vertical()
-                        .max_height(360.0)
-                        .auto_shrink([false, true])
-                        .show(ui, |ui| {
-                            chosen = place_grid(
-                                ui,
-                                palette,
-                                ("place-grid", state.place_category, state.place_group),
-                                &entries,
-                                &current,
-                            );
-                        });
+            });
+        }
+        let Some(category) = catalog.categories.get(state.place_category) else {
+            return;
+        };
+        state.place_group = state
+            .place_group
+            .min(category.groups.len().saturating_sub(1));
+        if category.groups.len() > 1 {
+            ui.add_space(2.0);
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
+                for (i, group) in category.groups.iter().enumerate() {
+                    if ui
+                        .selectable_label(
+                            state.place_group == i,
+                            RichText::new(&group.name).size(11.5).color(MUTED),
+                        )
+                        .clicked()
+                    {
+                        state.place_group = i;
+                    }
                 }
-            } else {
-                ui.separator();
-                egui::ScrollArea::vertical()
-                    .max_height(400.0)
-                    .auto_shrink([false, true])
-                    .show(ui, |ui| {
-                        let mut any = false;
-                        for category in &catalog.categories {
-                            for group in &category.groups {
-                                let entries: Vec<&Entry> = group
-                                    .entries
-                                    .iter()
-                                    .filter(|e| e.name.to_lowercase().contains(&search))
-                                    .collect();
-                                if entries.is_empty() {
-                                    continue;
-                                }
-                                any = true;
-                                ui.label(
-                                    RichText::new(format!("{}  ›  {}", category.name, group.name))
-                                        .size(11.5)
-                                        .color(MUTED),
-                                );
-                                if let Some(p) = place_grid(
-                                    ui,
-                                    palette,
-                                    ("place-search", &category.name, &group.name),
-                                    &entries,
-                                    &current,
-                                ) {
-                                    chosen = Some(p);
-                                }
-                            }
-                        }
-                        if !any {
-                            ui.label(RichText::new("Nothing matches").color(MUTED));
-                        }
-                    });
+            });
+        }
+        ui.add_space(6.0);
+        if let Some(group) = category.groups.get(state.place_group) {
+            let entries: Vec<&Entry> = group.entries.iter().collect();
+            chosen = place_grid(
+                ui,
+                palette,
+                ("place-grid", state.place_category, state.place_group),
+                &entries,
+                &current,
+            );
+        }
+    } else {
+        let mut any = false;
+        for (_, category) in &categories {
+            for group in &category.groups {
+                let entries: Vec<&Entry> = group
+                    .entries
+                    .iter()
+                    .filter(|e| e.name.to_lowercase().contains(&search))
+                    .collect();
+                if entries.is_empty() {
+                    continue;
+                }
+                any = true;
+                ui.add_space(6.0);
+                ui.label(
+                    RichText::new(format!("{}  ›  {}", category.name, group.name))
+                        .size(11.0)
+                        .color(MUTED),
+                );
+                if let Some(p) = place_grid(
+                    ui,
+                    palette,
+                    ("place-search", &category.name, &group.name),
+                    &entries,
+                    &current,
+                ) {
+                    chosen = Some(p);
+                }
             }
-            if chosen.is_some() {
-                ui.close();
-            }
-        });
+        }
+        if !any {
+            note(ui, "Nothing matches");
+        }
+    }
     if let Some(placing) = chosen {
         let neutral = state.catalog.find(&placing).is_none_or(|e| e.neutral);
         if !neutral && state.owner == 0 {
@@ -692,266 +605,330 @@ fn place_picker(ui: &mut Ui, session: &mut Session, open: bool) {
 
 /// How finely Place and moves snap what may stand anywhere: whole blocks or single
 /// cells (X). Buildings, starts and nodes always keep the building lattice.
-fn precision(ui: &mut Ui, session: &mut Session) {
+pub(super) fn precision(ui: &mut Ui, session: &mut Session) {
     let fine = &mut session.blocks.fine;
-    if segment(ui, !*fine, "4 cells") {
-        *fine = false;
-    }
-    if segment(ui, *fine, "1 cell") {
-        *fine = true;
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
+        ui.label(RichText::new("Snap").size(11.5).color(MUTED));
+        if segment(ui, !*fine, "4 cells") {
+            *fine = false;
+        }
+        if segment(ui, *fine, "1 cell") {
+            *fine = true;
+        }
+        ui.label(RichText::new("X").monospace().size(10.5).color(FAINT));
+    });
+}
+
+/// The settings of the chosen subtool's tool, down the map panel.
+pub(super) fn panel(ui: &mut Ui, session: &mut Session, sub: Sub) {
+    let tool = session.blocks.tool;
+    // A capture asks to see the kinds (they always show here).
+    session.blocks.open_picker = false;
+    heading(ui, sub.category().name(), sub.name());
+    match sub {
+        Sub::Levels => {
+            section(ui, "Tool");
+            if let Some(t) = tools_row(
+                ui,
+                tool,
+                &[
+                    (BlockTool::Raise, Icon::Raise, "Raise"),
+                    (BlockTool::Level, Icon::Level, "Level"),
+                ],
+            ) {
+                session.blocks.tool = t;
+            }
+            note(
+                ui,
+                match tool {
+                    BlockTool::Level => {
+                        "The area takes the level of the block the drag begins on.   W"
+                    }
+                    _ => "Drag over blocks to raise them a level; Shift lowers.   Z",
+                },
+            );
+            shape(ui, session, false);
+        }
+        Sub::Edges => {
+            section(ui, "Tool");
+            if let Some(t) = tools_row(
+                ui,
+                tool,
+                &[
+                    (BlockTool::Ramp, Icon::Ramp, "Ramp"),
+                    (BlockTool::Slope, Icon::Slope, "Slope"),
+                    (BlockTool::Cut, Icon::Cut, "Cut"),
+                    (BlockTool::Round, Icon::Round, "Round"),
+                ],
+            ) {
+                session.blocks.tool = t;
+            }
+            match tool {
+                BlockTool::Ramp => ramp(ui, session),
+                BlockTool::Slope => slope(ui, session),
+                BlockTool::Cut => note(
+                    ui,
+                    "Click near a block's corner to cut it; again removes the cut.   T",
+                ),
+                _ => {
+                    note(
+                        ui,
+                        "Drag over a plateau's edge to cut its corners at 45°; Shift uncuts.   O",
+                    );
+                    shape(ui, session, false);
+                }
+            }
+        }
+        Sub::Sculpt => sculpt_settings(ui, session),
+        Sub::Kinds | Sub::Water => {
+            let water = sub == Sub::Water;
+            section(ui, "Lays");
+            let cells = tool == BlockTool::Cells;
+            if let Some(c) = tools_row(
+                ui,
+                cells,
+                &[
+                    (false, Icon::Paint, "Whole blocks"),
+                    (true, Icon::Cells, "Cell by cell"),
+                ],
+            ) {
+                session.blocks.tool = if c {
+                    BlockTool::Cells
+                } else {
+                    BlockTool::Paint
+                };
+            }
+            note(
+                ui,
+                if cells {
+                    "Cell by cell, for shores and edges at any angle; Shift clears.   C"
+                } else {
+                    "Drag over blocks to make them the chosen kind.   Shift C"
+                },
+            );
+            section(ui, "Kind");
+            let state = &mut session.blocks;
+            let current = if cells { state.cell_kind } else { state.kind };
+            if let Some(Choice::Kind(kind)) = tiles(
+                ui,
+                &mut state.palette,
+                if water { "water-kinds" } else { "land-kinds" },
+                Choice::Kind(current),
+                &kind_picks(water),
+            ) {
+                if cells {
+                    state.cell_kind = kind;
+                } else {
+                    state.kind = kind;
+                }
+            }
+            shape(ui, session, cells);
+        }
+        Sub::Soil => {
+            let state = &mut session.blocks;
+            section(ui, "Soil");
+            if state.grounds.is_empty() {
+                note(ui, "This biome paints no soils.");
+            }
+            let options: Vec<(u8, &str)> = state
+                .grounds
+                .iter()
+                .map(|(v, n)| (*v, n.as_str()))
+                .collect();
+            if let Some(v) = segments(ui, state.ground, &options) {
+                state.ground = v;
+            }
+            note(ui, "Shift paints the base.");
+            shape(ui, session, true);
+        }
+        Sub::CliffFace => {
+            let state = &mut session.blocks;
+            section(ui, "Face");
+            let options: Vec<(u8, &str)> =
+                state.walls.iter().map(|(v, n)| (*v, n.as_str())).collect();
+            if let Some(v) = segments(ui, state.wall, &options) {
+                state.wall = v;
+            }
+            note(
+                ui,
+                "Paint the cells at a wall's top; Shift paints the biome's wall.",
+            );
+            shape(ui, session, true);
+        }
+        Sub::Grass => {
+            let state = &mut session.blocks;
+            section(ui, "Grass");
+            if state.grasses.is_empty() {
+                note(ui, "This biome grows no grass.");
+            }
+            let options: Vec<(u8, &str)> = state
+                .grasses
+                .iter()
+                .map(|(v, n)| (*v, n.as_str()))
+                .collect();
+            if let Some(v) = segments(ui, state.grass, &options) {
+                state.grass = v;
+            }
+            note(ui, "Shift clears the grass.");
+            shape(ui, session, true);
+        }
+        Sub::Details => detail_settings(ui, session),
+        Sub::Plants | Sub::Gameplay | Sub::Scenery | Sub::Cameras => {
+            let section_of = sub.section().unwrap_or(Section::Gameplay);
+            place_settings(ui, session, section_of);
+        }
+        Sub::Lights => {}
     }
 }
 
-/// The chosen tool's settings.
-fn settings(
-    ui: &mut Ui,
-    session: &mut Session,
-    docs: Option<&crate::map::view::Docs>,
-) -> Option<crate::tabs::Edit> {
-    let tool = session.blocks.tool;
-    // A capture asks for the picker open.
-    let open = std::mem::take(&mut session.blocks.open_picker);
-    ui.label(RichText::new(tool.name()).size(12.5).color(TEXT).strong());
-    divider(ui);
-    let mut edit = None;
-    match tool {
-        BlockTool::Raise => {
-            shape(ui, session, false);
-            divider(ui);
-            note(ui, "Shift lowers");
-        }
-        BlockTool::Level => {
-            shape(ui, session, false);
-            divider(ui);
-            note(ui, "takes the level of the block the drag begins on");
-        }
-        BlockTool::Paint => {
-            shape(ui, session, false);
-            divider(ui);
-            let state = &mut session.blocks;
-            if let Some(Choice::Kind(kind)) = picker(
-                ui,
-                &mut state.palette,
-                "paint-kind",
-                "What Paint makes the blocks",
-                open,
-                Choice::Kind(state.kind),
-                &kind_picks(),
-            ) {
-                state.kind = kind;
-            }
-        }
-        BlockTool::Round => {
-            shape(ui, session, false);
-            divider(ui);
-            note(ui, "Shift uncuts");
-        }
-        BlockTool::Ground => {
-            shape(ui, session, true);
-            divider(ui);
-            let state = &mut session.blocks;
-            if state.grounds.is_empty() {
-                note(ui, "this biome paints no soils");
-            }
-            let mut chosen = state.ground;
-            for (value, name) in &state.grounds {
-                if segment(ui, chosen == *value, name) {
-                    chosen = *value;
+/// Place's settings: how it snaps, whose it is, the amber, and the catalog's section.
+fn place_settings(ui: &mut Ui, session: &mut Session, section_of: Section) {
+    if section_of == Section::Cameras {
+        note(
+            ui,
+            "Click where a saved camera should look; it looks from the south. Maps without a mission refuse them.",
+        );
+        cameras(ui, session);
+        return;
+    }
+    precision(ui, session);
+    let state = &session.blocks;
+    let entry = state.catalog.find(&state.placing).cloned();
+    match &state.placing {
+        Placing::Definition(_) if entry.as_ref().is_some_and(|e| !e.neutral) => {
+            let mut owner = session.blocks.owner;
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
+                ui.label(RichText::new("Owner").size(11.5).color(MUTED));
+                for n in 0..=8u8 {
+                    let name = if n == 0 {
+                        "none".to_string()
+                    } else {
+                        n.to_string()
+                    };
+                    if segment(ui, owner == n, &name) {
+                        owner = n;
+                    }
                 }
-            }
-            state.ground = chosen;
-            divider(ui);
-            note(ui, "Shift paints the base");
+            });
+            session.blocks.owner = owner;
         }
-        BlockTool::Walls => {
-            shape(ui, session, true);
-            divider(ui);
-            let state = &mut session.blocks;
-            let mut chosen = state.wall;
-            for (value, name) in &state.walls {
-                if segment(ui, chosen == *value, name) {
-                    chosen = *value;
-                }
-            }
-            state.wall = chosen;
-            divider(ui);
-            note(
-                ui,
-                "paint the cells at a wall's top · Shift paints the biome's wall",
+        Placing::Amber => {
+            ui.add(
+                egui::Slider::new(&mut session.tools.amber, 500..=6000)
+                    .step_by(100.0)
+                    .text("amber"),
             );
         }
-        BlockTool::Grass => {
-            shape(ui, session, true);
-            divider(ui);
+        Placing::Start(_) => note(ui, "Moves the start there when the map has it."),
+        _ => {}
+    }
+    section(ui, "Places");
+    catalog(ui, session, section_of);
+}
+
+/// The mission's saved cameras: a click selects one (Select shows its fields).
+fn cameras(ui: &mut Ui, session: &mut Session) {
+    let ids: Vec<String> = session
+        .map
+        .as_ref()
+        .map(|m| super::cameras::of(m).iter().map(|c| c.id.clone()).collect())
+        .unwrap_or_default();
+    section(ui, "Saved cameras");
+    if ids.is_empty() {
+        note(ui, "None yet.");
+    }
+    for id in ids {
+        if ui
+            .selectable_label(false, RichText::new(&id).size(12.0))
+            .on_hover_text("Select it to edit its view")
+            .clicked()
+        {
             let state = &mut session.blocks;
-            if state.grasses.is_empty() {
-                note(ui, "this biome grows no grass");
-            }
-            let mut chosen = state.grass;
-            for (value, name) in &state.grasses {
-                if segment(ui, chosen == *value, name) {
-                    chosen = *value;
-                }
-            }
-            state.grass = chosen;
-            divider(ui);
-            note(ui, "Shift clears the grass");
-        }
-        BlockTool::Ramp => {
-            let state = &mut session.blocks;
-            for (dir, _, name) in super::ramp::COMPASS {
-                if fall_button(ui, dir, state.ramp.dir == dir, name) {
-                    state.ramp.dir = dir;
-                }
-            }
-            divider(ui);
-            let most = super::ramp::MOST;
-            ui.add(egui::Slider::new(&mut state.ramp.width, 1..=most).text("blocks wide"));
-            ui.add(egui::Slider::new(&mut state.ramp.length, 1..=most).text("blocks long"));
-            divider(ui);
-            match &state.ramp_note {
-                Some(why) => note(ui, why),
-                None => note(ui, "click across a cliff · R turns · Shift removes"),
-            }
-        }
-        BlockTool::Slope => {
-            let options: &[(&str, bool)] = &[("Brush", false), ("Lasso", true)];
-            for &(name, lasso) in options {
-                if segment(ui, session.blocks.lasso == lasso, name) {
-                    session.blocks.brush = true;
-                    session.blocks.lasso = lasso;
-                }
-            }
-            if !session.blocks.lasso {
-                divider(ui);
-                let mut r = session.blocks.radius;
-                ui.add(egui::Slider::new(&mut r, 0..=8).text("blocks each side"));
-                session.blocks.radius = r;
-            }
-            divider(ui);
-            for mode in super::slope::SlopeMode::ALL {
-                if segment(ui, session.blocks.slope == mode, mode.name()) {
-                    session.blocks.slope = mode;
-                }
-            }
-            divider(ui);
-            match &session.blocks.slope_note {
-                Some(why) => note(ui, why),
-                None => note(ui, "stroke across an edge · Shift removes"),
-            }
-        }
-        BlockTool::Cut => note(ui, "click near a block's corner; again removes the cut"),
-        BlockTool::Shape => sculpt_settings(ui, session),
-        BlockTool::Detail => detail_settings(ui, session, open),
-        BlockTool::Lights => {
-            let state = &mut session.blocks.lights;
-            let what = match (state.sun, state.selection.as_slice()) {
-                (true, _) => "the sun".to_string(),
-                (false, []) => String::new(),
-                (false, [id]) => id.clone(),
-                (false, many) => format!("{} lights", many.len()),
-            };
-            if what.is_empty() {
-                note(
-                    ui,
-                    "click a light or the sun; drag a box round several; Shift adds",
-                );
-            } else {
-                ui.label(RichText::new(what).size(12.0).color(TEXT));
-            }
-            divider(ui);
-            if segment(ui, state.budget, "Budget") {
-                state.budget = !state.budget;
-            }
-        }
-        BlockTool::Cells => {
-            shape(ui, session, true);
-            divider(ui);
-            let state = &mut session.blocks;
-            if let Some(Choice::Kind(kind)) = picker(
-                ui,
-                &mut state.palette,
-                "cell-kind",
-                "What Cells makes the cells",
-                open,
-                Choice::Kind(state.cell_kind),
-                &kind_picks(),
-            ) {
-                state.cell_kind = kind;
-            }
-        }
-        BlockTool::Place => {
-            place_picker(ui, session, open);
-            divider(ui);
-            precision(ui, session);
-            let state = &session.blocks;
-            let entry = state.catalog.find(&state.placing).cloned();
-            match &state.placing {
-                Placing::Definition(_) if entry.as_ref().is_some_and(|e| !e.neutral) => {
-                    divider(ui);
-                    note(ui, "owner");
-                    let mut owner = session.blocks.owner;
-                    for n in 0..=8u8 {
-                        let name = if n == 0 {
-                            "none".to_string()
-                        } else {
-                            n.to_string()
-                        };
-                        if segment(ui, owner == n, &name) {
-                            owner = n;
-                        }
-                    }
-                    session.blocks.owner = owner;
-                }
-                Placing::Amber => {
-                    divider(ui);
-                    ui.add(
-                        egui::Slider::new(&mut session.tools.amber, 500..=6000)
-                            .step_by(100.0)
-                            .text("amber"),
-                    );
-                }
-                Placing::Start(_) => {
-                    divider(ui);
-                    note(ui, "moves the start there when the map has it");
-                }
-                _ => {}
-            }
-        }
-        BlockTool::Select => {
-            let selection = session.blocks.selection.clone();
-            match selection.as_slice() {
-                [] => note(
-                    ui,
-                    "click a start, unit, building or prop; drag a rectangle round several; Shift adds",
-                ),
-                items => {
-                    let what = match items {
-                        [(Picked::Start, id)] => format!("start of player {id}"),
-                        [(Picked::Entity, id)] => id.clone(),
-                        [(Picked::Object, id)] => format!("prop {id}"),
-                        [(Picked::Camera, id)] => format!("camera {id}"),
-                        many => format!("{} selected", many.len()),
-                    };
-                    ui.label(RichText::new(what).size(12.0).color(TEXT));
-                    divider(ui);
-                    precision(ui, session);
-                    divider(ui);
-                    note(ui, "drag to move; Shift adds or removes");
-                    if ui.button("Delete").clicked()
-                        && let Some(docs) = docs
-                    {
-                        let commands = crate::map::view::delete_all(session, docs, items);
-                        if !commands.is_empty() {
-                            edit = Some(crate::map::view::step(session, "Delete", commands));
-                            session.blocks.selection.clear();
-                        }
-                    }
-                }
-            }
+            state.tool = BlockTool::Select;
+            state.selection = vec![(crate::map::tools::Picked::Camera, id)];
         }
     }
-    edit
+}
+
+/// Ramp's stamp: its fall, width and length.
+fn ramp(ui: &mut Ui, session: &mut Session) {
+    let state = &mut session.blocks;
+    section(ui, "Falls   R turns");
+    // The compass as the map is drawn, north up, the middle empty.
+    let compass = super::ramp::COMPASS;
+    let place = |dir: u8| compass.iter().find(|(d, _, _)| *d == dir).map(|c| c.2);
+    let rows: [[Option<u8>; 3]; 3] = [
+        [dir_named("nw"), dir_named("n"), dir_named("ne")],
+        [dir_named("w"), None, dir_named("e")],
+        [dir_named("sw"), dir_named("s"), dir_named("se")],
+    ];
+    egui::Grid::new("ramp-compass")
+        .spacing(vec2(3.0, 3.0))
+        .show(ui, |ui| {
+            for row in rows {
+                for dir in row {
+                    match dir.and_then(|d| place(d).map(|name| (d, name))) {
+                        Some((d, name)) => {
+                            if fall_button(ui, d, state.ramp.dir == d, name) {
+                                state.ramp.dir = d;
+                            }
+                        }
+                        None => {
+                            ui.allocate_exact_size(vec2(30.0, 30.0), Sense::hover());
+                        }
+                    }
+                }
+                ui.end_row();
+            }
+        });
+    section(ui, "Size   [ ]");
+    let most = super::ramp::MOST;
+    ui.add(egui::Slider::new(&mut state.ramp.width, 1..=most).text("blocks wide"));
+    ui.add(egui::Slider::new(&mut state.ramp.length, 1..=most).text("blocks long"));
+    match &state.ramp_note {
+        Some(why) => note(ui, why),
+        None => note(ui, "click across a cliff · R turns · Shift removes"),
+    }
+}
+
+/// The direction byte of a compass point (`n`, `ne`…).
+fn dir_named(short: &str) -> Option<u8> {
+    super::ramp::COMPASS
+        .iter()
+        .find(|(_, s, _)| *s == short)
+        .map(|(d, _, _)| *d)
+}
+
+/// Slope's stroke: brush or lasso, its width, which side gives way.
+fn slope(ui: &mut Ui, session: &mut Session) {
+    section(ui, "Area");
+    if let Some(lasso) = segments(
+        ui,
+        session.blocks.lasso,
+        &[(false, "Brush"), (true, "Lasso")],
+    ) {
+        session.blocks.brush = true;
+        session.blocks.lasso = lasso;
+    }
+    if !session.blocks.lasso {
+        let mut r = session.blocks.radius;
+        ui.add(egui::Slider::new(&mut r, 0..=8).text("blocks each side"));
+        session.blocks.radius = r;
+    }
+    section(ui, "Gives way");
+    let modes: Vec<(super::slope::SlopeMode, &str)> = super::slope::SlopeMode::ALL
+        .iter()
+        .map(|m| (*m, m.name()))
+        .collect();
+    if let Some(m) = segments(ui, session.blocks.slope, &modes) {
+        session.blocks.slope = m;
+    }
+    match &session.blocks.slope_note {
+        Some(why) => note(ui, why),
+        None => note(ui, "Stroke across an edge; Shift removes.   J"),
+    }
 }
 
 /// Shape's brush (D122): what it does, its size in blocks, its strength and falloff, and
@@ -959,19 +936,20 @@ fn settings(
 fn sculpt_settings(ui: &mut Ui, session: &mut Session) {
     use super::sculpt::Brush;
     let state = &mut session.blocks;
-    ui.spacing_mut().slider_width = 64.0;
-    for brush in Brush::ALL {
-        if segment(ui, state.sculpt.brush == brush, brush.name()) {
-            state.sculpt.brush = brush;
-        }
+    section(ui, "Brush   K");
+    let brushes: Vec<(Brush, &str)> = Brush::ALL.iter().map(|b| (*b, b.name())).collect();
+    if let Some(b) = segments(ui, state.sculpt.brush, &brushes) {
+        state.sculpt.brush = b;
     }
-    divider(ui);
+    if state.sculpt.brush == Brush::Flatten {
+        note(ui, "To the height where the stroke begins.");
+    }
+    section(ui, "Size   [ ]");
     ui.add(
         egui::Slider::new(&mut state.shape_radius, 0.5..=16.0)
             .step_by(0.5)
             .text("blocks"),
     );
-    divider(ui);
     let s = &mut state.sculpt;
     if s.brush.amounts() {
         ui.add(
@@ -984,11 +962,7 @@ fn sculpt_settings(ui: &mut Ui, session: &mut Session) {
         ui.add(egui::Slider::new(&mut s.strength, 0.05..=1.0).text("strength"));
     }
     ui.add(egui::Slider::new(&mut s.falloff, 0.0..=1.0).text("falloff"));
-    if s.brush == Brush::Flatten {
-        divider(ui);
-        note(ui, "to the height where the stroke begins");
-    }
-    divider(ui);
+    section(ui, "Show");
     if segment(ui, state.contours, "Contours") {
         state.contours = !state.contours;
     }
@@ -997,10 +971,10 @@ fn sculpt_settings(ui: &mut Ui, session: &mut Session) {
 /// The Detail brush (D133): what it lays (a kind's pieces mixed, one piece, or nothing:
 /// the eraser), how wide it is, how much of the ground it covers, and how the pieces'
 /// size and turn vary.
-fn detail_settings(ui: &mut Ui, session: &mut Session, open: bool) {
+fn detail_settings(ui: &mut Ui, session: &mut Session) {
     use super::detail::{Pick as Laid, SCATTER_FROM, WIDEST};
     let Some(scene) = super::detail::sets(session) else {
-        note(ui, "this biome has no ground details");
+        note(ui, "This biome has no ground details.");
         return;
     };
     let dressed = matches!(
@@ -1010,13 +984,15 @@ fn detail_settings(ui: &mut Ui, session: &mut Session, open: bool) {
     let sets = &scene.light.biome.details;
     let state = &mut session.blocks;
     if sets.len() > 1 {
+        section(ui, "Set");
         let chosen = state.detail.set(sets).map(|s| s.id.clone());
-        for set in sets {
-            if segment(ui, chosen.as_deref() == Some(set.id.as_str()), &set.name) {
-                state.detail.set = set.id.clone();
-            }
+        let options: Vec<(Option<&str>, &str)> = sets
+            .iter()
+            .map(|s| (Some(s.id.as_str()), s.name.as_str()))
+            .collect();
+        if let Some(Some(id)) = segments(ui, chosen.as_deref(), &options) {
+            state.detail.set = id.to_string();
         }
-        divider(ui);
     }
     let Some(set) = state.detail.set(sets) else {
         return;
@@ -1029,22 +1005,14 @@ fn detail_settings(ui: &mut Ui, session: &mut Session, open: bool) {
     let pick = |choice: Choice, name: &str| Pick {
         choice,
         name: name.replace('-', " "),
-        key: None,
     };
     // The kind: the eraser, or one of the set's groups.
+    section(ui, "Lays");
     let mut kinds = vec![pick(Choice::Eraser, "Eraser")];
     kinds.extend(set.groups().into_iter().map(|g| pick(first(g), g)));
     let group = state.detail.group(set).map(str::to_string);
     let current = group.as_deref().map_or(Choice::Eraser, first);
-    if let Some(choice) = picker(
-        ui,
-        &mut state.palette,
-        "detail-kind",
-        "What the brush lays",
-        open,
-        current,
-        &kinds,
-    ) {
+    if let Some(choice) = tiles(ui, &mut state.palette, "detail-kind", current, &kinds) {
         state.detail.pick = match choice {
             Choice::Mix(_, i) => Laid::Group(set.pieces[i as usize].group.clone()),
             _ => Laid::Eraser,
@@ -1052,6 +1020,7 @@ fn detail_settings(ui: &mut Ui, session: &mut Session, open: bool) {
     }
     // One of the kind's pieces, or all of them mixed.
     if let Some(group) = state.detail.group(set).map(str::to_string) {
+        section(ui, "Piece");
         let mixed = first(&group);
         let mut pieces = vec![pick(mixed, "Mixed")];
         for (i, p) in set.pieces.iter().enumerate() {
@@ -1065,23 +1034,14 @@ fn detail_settings(ui: &mut Ui, session: &mut Session, open: bool) {
                 .map_or(mixed, |(i, _)| Choice::Piece(s, i as u16)),
             _ => mixed,
         };
-        if let Some(choice) = picker(
-            ui,
-            &mut state.palette,
-            "detail-piece",
-            "One piece, or the kind's pieces mixed",
-            false,
-            current,
-            &pieces,
-        ) {
+        if let Some(choice) = tiles(ui, &mut state.palette, "detail-piece", current, &pieces) {
             state.detail.pick = match choice {
                 Choice::Piece(_, i) => Laid::Piece(set.pieces[i as usize].name.clone()),
                 _ => Laid::Group(group),
             };
         }
     }
-    divider(ui);
-    ui.spacing_mut().slider_width = 44.0;
+    section(ui, "Brush   [ ]");
     let brush = &mut state.detail;
     ui.add(
         egui::Slider::new(&mut brush.radius, 0.0..=WIDEST)
@@ -1115,75 +1075,20 @@ fn detail_settings(ui: &mut Ui, session: &mut Session, open: bool) {
                 .text("turn"),
         );
     }
-    divider(ui);
     if !dressed {
-        note(ui, "details show in the Generated view");
+        note(ui, "Details show in the Generated view.");
     } else if brush.pick == Laid::Eraser {
-        note(ui, "takes away what lies under it");
+        note(ui, "Takes away what lies under it.");
     } else if scatters {
-        note(ui, "Shift erases");
+        note(ui, "Shift erases.");
     } else {
-        note(ui, "click lays one · drag turns it · Shift erases");
+        note(ui, "Click lays one · drag turns it · Shift erases.");
     }
-}
-
-/// The strips over `view`, the map's viewport: the tool bar at its foot, the chosen
-/// tool's settings above it. Returns an edit when a setting made one (Select's Delete).
-pub(super) fn show(
-    ctx: &egui::Context,
-    session: &mut Session,
-    view: Rect,
-    docs: Option<&crate::map::view::Docs>,
-) -> Option<crate::tabs::Edit> {
-    let bar = egui::Area::new(Id::new(("block-tools", &session.root)))
-        .order(Order::Foreground)
-        .pivot(Align2::CENTER_BOTTOM)
-        .fixed_pos(view.center_bottom() - vec2(0.0, 16.0))
-        .constrain_to(view)
-        .show(ctx, |ui| {
-            frame().show(ui, |ui| {
-                ui.spacing_mut().item_spacing = vec2(4.0, 0.0);
-                ui.horizontal(|ui| {
-                    for (g, group) in GROUPS.iter().enumerate() {
-                        if g > 0 {
-                            divider(ui);
-                        }
-                        for &tool in *group {
-                            if tool_button(ui, tool, session.blocks.tool == tool) {
-                                session.blocks.tool = tool;
-                            }
-                        }
-                    }
-                });
-            });
-        });
-    let top = bar.response.rect.top();
-    // Centred, and moved aside when it is too wide to clear the minimap.
-    let mut clear = view;
-    clear.min.x = (view.min.x + super::minimap::reach(ctx)).min(view.center().x);
-    egui::Area::new(Id::new(("block-tool-settings", &session.root)))
-        .order(Order::Foreground)
-        .pivot(Align2::CENTER_BOTTOM)
-        .fixed_pos(egui::pos2(view.center().x, top - 8.0))
-        .constrain_to(clear)
-        .show(ctx, |ui| {
-            frame()
-                .show(ui, |ui| {
-                    ui.spacing_mut().item_spacing = vec2(6.0, 0.0);
-                    ui.horizontal(|ui| {
-                        ui.set_min_height(26.0);
-                        settings(ui, session, docs)
-                    })
-                    .inner
-                })
-                .inner
-        })
-        .inner
 }
 
 /// A key's chip beside the view switch's buttons.
 fn key_chip(ui: &mut Ui, key: &str) {
-    let (rect, _) = ui.allocate_exact_size(vec2(24.0, 30.0), Sense::hover());
+    let (rect, _) = ui.allocate_exact_size(vec2(22.0, 30.0), Sense::hover());
     let chip = Rect::from_center_size(rect.center(), vec2(17.0, 17.0));
     ui.painter()
         .rect_stroke(chip, 4, Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
@@ -1196,31 +1101,8 @@ fn key_chip(ui: &mut Ui, key: &str) {
     );
 }
 
-/// A panel's switch in the view bar: its icon, highlighted while the panel shows.
-fn panel_button(ui: &mut Ui, icon: Icon, on: bool, hint: &str) -> bool {
-    let (rect, response) = ui.allocate_exact_size(vec2(30.0, 30.0), Sense::click());
-    response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, true, on, hint));
-    let hovered = response.hovered();
-    let painter = ui.painter();
-    if on {
-        painter.rect_filled(rect, 7, SELECTED);
-    } else if hovered {
-        painter.rect_filled(rect, 7, RAISED);
-    }
-    let color = if on {
-        TEXT
-    } else if hovered {
-        SOFT
-    } else {
-        FAINT
-    };
-    icons::paint(painter, icons::square(rect.center(), 17.0), icon, color);
-    response.on_hover_text(hint).clicked()
-}
-
-/// The view bar, floating at the top of the view: the map's panel, and what it shows: the
-/// blocks or the world the biome makes of them (G), both side by side (V), where ground
-/// units walk (H).
+/// The view switch, floating at the top of the view: the blocks, the world the biome
+/// makes of them (G), or both side by side (V).
 pub(super) fn view_bar(ctx: &egui::Context, session: &mut Session, view: Rect) {
     egui::Area::new(Id::new(("block-view", &session.root)))
         .order(Order::Foreground)
@@ -1233,66 +1115,6 @@ pub(super) fn view_bar(ctx: &egui::Context, session: &mut Session, view: Rect) {
                 .show(ui, |ui| {
                     ui.spacing_mut().item_spacing = vec2(3.0, 0.0);
                     ui.horizontal(|ui| {
-                        let mut panels = super::Panels::get(ui.ctx());
-                        let before = panels;
-                        if panel_button(
-                            ui,
-                            Icon::PanelRight,
-                            panels.properties,
-                            "The map's panel: its settings, or what is selected",
-                        ) {
-                            panels.properties = !panels.properties;
-                        }
-                        if panel_button(
-                            ui,
-                            Icon::Minimap,
-                            panels.minimap,
-                            "The minimap: the whole map from above; click it to look there (M)",
-                        ) {
-                            panels.minimap = !panels.minimap;
-                        }
-                        if panels != before {
-                            panels.set(ui.ctx());
-                        }
-                        let reference = &mut session.blocks.reference;
-                        if panel_button(
-                            ui,
-                            Icon::Picture,
-                            reference.open,
-                            "Reference picture: a screenshot over the view to match, and the view as canopy shot arguments (I shows or hides the picture)",
-                        ) {
-                            reference.open = !reference.open;
-                        }
-                        let lights = &mut session.blocks.lights;
-                        if panel_button(
-                            ui,
-                            Icon::Light,
-                            lights.shown,
-                            "The lights layer with every tool: each placed light with its reach (Shift L)",
-                        ) {
-                            lights.shown = !lights.shown;
-                        }
-                        divider(ui);
-                        // Symmetry: every edit and placement made in the mirror too (Y).
-                        let symmetry = session.blocks.symmetry;
-                        let hint = format!(
-                            "Symmetry: {} (Y cycles off, point, left-right, top-bottom)",
-                            symmetry.name()
-                        );
-                        if panel_button(
-                            ui,
-                            Icon::Symmetry,
-                            symmetry != super::Symmetry::None,
-                            &hint,
-                        ) {
-                            let all = super::Symmetry::ALL;
-                            let i = all.iter().position(|s| *s == symmetry).unwrap_or(0);
-                            session.blocks.symmetry = all[(i + 1) % all.len()];
-                        }
-                        if symmetry != super::Symmetry::None {
-                            ui.label(RichText::new(symmetry.name()).size(11.5).color(SOFT));
-                        }
-                        divider(ui);
                         let views = [
                             (View::Blocks, Icon::Blocks, "Blocks", "The blocks themselves   G"),
                             (
@@ -1307,53 +1129,22 @@ pub(super) fn view_bar(ctx: &egui::Context, session: &mut Session, view: Rect) {
                                 "Split",
                                 "The blocks and the generated world side by side, one camera; the world follows two seconds after the last edit   V",
                             ),
-                            (
-                                View::Pathing,
-                                Icon::Pathing,
-                                "Pathing",
-                                "Green where ground units can walk, grey where they cannot   H",
-                            ),
                         ];
                         for (shown, icon, name, hint) in views {
-                            match shown {
-                                View::Split => {
-                                    key_chip(ui, "G");
-                                    divider(ui);
-                                }
-                                View::Pathing => {
-                                    key_chip(ui, "V");
-                                    divider(ui);
-                                }
-                                _ => {}
+                            if shown == View::Split {
+                                key_chip(ui, "G");
                             }
                             let on = session.blocks.view == shown;
                             if view_button(ui, icon, name, hint, on) && !on {
                                 let next = match shown {
-                                    View::Pathing | View::Split => session.blocks.toggle(shown),
+                                    View::Split => session.blocks.toggle(shown),
                                     other => other,
                                 };
                                 session.blocks.set_view(next);
                                 session.stale = true;
                             }
                         }
-                        key_chip(ui, "H");
-                        // A campaign mission's tech (U).
-                        if session.mission.as_ref().is_some_and(|m| m.step.is_some()) {
-                            divider(ui);
-                            let on = session.blocks.view == View::Tech;
-                            if view_button(
-                                ui,
-                                Icon::Tech,
-                                "Tech",
-                                "What the player may build, train and research in this mission, and in the campaign's others   U",
-                                on,
-                            ) {
-                                let next = session.blocks.toggle(View::Tech);
-                                session.blocks.set_view(next);
-                                session.stale = true;
-                            }
-                            key_chip(ui, "U");
-                        }
+                        key_chip(ui, "V");
                     });
                 });
         });
@@ -1374,17 +1165,17 @@ fn view_button(ui: &mut Ui, icon: Icon, name: &str, hint: &str, on: bool) -> boo
         painter.rect(
             rect,
             7,
-            SELECTED,
-            Stroke::new(1.0, SOFT),
+            ACCENT_FILL,
+            Stroke::new(1.0, ACCENT),
             egui::StrokeKind::Inside,
         );
     } else if hovered {
-        painter.rect_filled(rect, 7, RAISED);
+        painter.rect_filled(rect, 7, SELECTED);
     }
     let color = if on {
-        TEXT
+        ACCENT_TEXT
     } else if hovered {
-        SOFT
+        TEXT
     } else {
         MUTED
     };

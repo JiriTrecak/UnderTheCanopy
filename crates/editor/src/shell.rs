@@ -2916,8 +2916,20 @@ impl Shell {
             // `shape:<brush>[:<amount cm>]` picks Shape, its brush and its strength.
             let mut parts = name.split(':');
             let tool = parts.next().unwrap_or(name);
-            session.blocks.tool =
-                crate::world::BlockTool::named(tool).unwrap_or(session.blocks.tool);
+            match crate::world::BlockTool::named(tool) {
+                Some(t) => {
+                    session.blocks.tool = t;
+                    if t == crate::world::BlockTool::Select {
+                        session.blocks.category = crate::world::toolbar::Category::Select;
+                    }
+                }
+                // A toolbar category by name (D142): `map`, `debug`, `terrain`…
+                None => {
+                    if let Some(category) = crate::world::toolbar::Category::named(tool) {
+                        crate::world::toolbar::enter(&mut session.blocks, category);
+                    }
+                }
+            }
             // `lights:budget`, `lights:sun`, `lights:none` (the light layer).
             if tool == "lights" {
                 session.blocks.lights.set_options(parts.clone());
@@ -2978,6 +2990,7 @@ impl Shell {
             && let Some(session) = self.maps.get_mut(&root)
         {
             session.blocks.tool = crate::world::BlockTool::Select;
+            session.blocks.category = crate::world::toolbar::Category::Select;
             session.blocks.selection = vec![(crate::map::tools::Picked::Entity, id.to_string())];
         }
     }
@@ -3078,6 +3091,7 @@ impl Shell {
             session.camera.focus = focus;
             session.camera.distance = distance;
             session.blocks.tool = crate::world::BlockTool::Select;
+            session.blocks.category = crate::world::toolbar::Category::Select;
             session.blocks.selection = vec![(crate::map::tools::Picked::Camera, id.to_string())];
             if look_through {
                 session.blocks.looking = Some((id.to_string(), session.camera));

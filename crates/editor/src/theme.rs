@@ -44,9 +44,11 @@ pub const ACCENT: Color32 = hex(0x3b82f6);
 /// The accent's text and icons on dark ground.
 pub const ACCENT_TEXT: Color32 = hex(0x93c5fd);
 /// The accent as a fill behind what it marks.
-pub const ACCENT_FILL: Color32 = hex(0x1c2c4a);
-/// The accent's quieter fill: hover over accent things, section headers' tint.
-pub const ACCENT_HOVER: Color32 = hex(0x18223a);
+pub const ACCENT_FILL: Color32 = hex(0x1d3461);
+/// Section titles: a quiet blue-grey over the zinc.
+pub const TINT: Color32 = hex(0x8193b3);
+/// Hovered controls' borders lean blue.
+const HOVER_EDGE: Color32 = hex(0x58637a);
 
 /// Header and assistant heading height.
 pub const HEADER: f32 = 56.0;
@@ -157,8 +159,9 @@ fn style(style: &mut egui::Style) {
         spread: 0,
         color: Color32::from_black_alpha(90),
     };
-    v.selection.bg_fill = STRONG;
-    v.selection.stroke = Stroke::new(1.0, TEXT);
+    // Chosen segments and selected text in the accent (D142).
+    v.selection.bg_fill = ACCENT_FILL;
+    v.selection.stroke = Stroke::new(1.0, ACCENT_TEXT);
     v.text_cursor.stroke = Stroke::new(1.5, TEXT);
     v.interact_cursor = Some(egui::CursorIcon::PointingHand);
     v.striped = false;
@@ -168,7 +171,7 @@ fn style(style: &mut egui::Style) {
     v.disabled_alpha = 0.45;
     v.widgets.noninteractive = widget(MAIN, RAISED, BORDER, BODY);
     v.widgets.inactive = widget(SELECTED, RAISED, BORDER, BODY);
-    v.widgets.hovered = widget(STRONG, SELECTED, CONTROL, TEXT);
+    v.widgets.hovered = widget(STRONG, SELECTED, HOVER_EDGE, TEXT);
     v.widgets.active = widget(CONTROL, STRONG, MUTED, TEXT);
     v.widgets.open = widget(SELECTED, SELECTED, BORDER, TEXT);
 }

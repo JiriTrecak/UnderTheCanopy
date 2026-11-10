@@ -756,7 +756,11 @@ pub fn draw(
     edits: &mut Vec<Edit>,
 ) {
     let tool = session.blocks.tool == super::BlockTool::Lights;
+    let map_shown = session.blocks.category == super::toolbar::Category::Map;
     if !tool && !session.blocks.lights.shown {
+        if map_shown {
+            draw_sun(ui, session, docs, painter, view_projection, rect, edits);
+        }
         return;
     }
     let Some(content) = content else {
@@ -1069,7 +1073,28 @@ pub fn draw(
             }
         }
     }
-    // The sun: from the focus towards where it stands at the map's hour.
+    if map_shown {
+        draw_sun(ui, session, docs, painter, view_projection, rect, edits);
+    }
+}
+
+/// The sun over the view while Map's panel shows (D142): from the focus towards where it
+/// stands at the map's hour; dragged sideways it turns, up and down it rises.
+fn draw_sun(
+    ui: &mut Ui,
+    session: &mut Session,
+    docs: Option<&Docs>,
+    painter: &egui::Painter,
+    view_projection: Mat4,
+    rect: Rect,
+    edits: &mut Vec<Edit>,
+) {
+    let Some(map) = session.map.as_ref() else {
+        return;
+    };
+    let to = |p: Vec3| project(view_projection, rect, p);
+    let ground = |x: f32, z: f32| crate::map::tools::ground_at(map, x, z);
+    let on_ground = |x: f32, z: f32, lift: f32| Vec3::new(x, ground(x, z) + lift, z);
     let Some(sun) = session_sun(session) else {
         return;
     };
@@ -1097,7 +1122,7 @@ pub fn draw(
         }
         disc = base + d * t;
     }
-    let on = session.blocks.lights.sun;
+    let on = true;
     let gold = Color32::from_rgb(255, 196, 92);
     let color = if on { GOLD } else { gold };
     // Where shadows fall: away from the sun, along the ground.
@@ -1143,9 +1168,6 @@ pub fn draw(
         egui::FontId::proportional(11.0),
         color,
     );
-    if !tool {
-        return;
-    }
     let response = ui.interact(
         Rect::from_center_size(disc, vec2(44.0, 44.0)),
         egui::Id::new(("light-sun", &session.root)),
@@ -1153,13 +1175,8 @@ pub fn draw(
     );
     response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, true, on, "Sun"));
     let response = response.on_hover_text(
-        "The sun at the map's hour. Click to edit; drag sideways to turn it, up and down to raise it",
+        "The sun at the map's hour: drag sideways to turn it, up and down to raise it",
     );
-    if response.clicked() || response.drag_started() {
-        let state = &mut session.blocks.lights;
-        state.sun = true;
-        state.selection.clear();
-    }
     if response.dragged()
         && let Some(docs) = docs
     {
@@ -1329,10 +1346,6 @@ pub fn panel(
     docs: Option<&Docs>,
     edits: &mut Vec<Edit>,
 ) {
-    if session.blocks.lights.sun {
-        sun_panel(ui, session, docs, edits);
-        return;
-    }
     let spots = session_spots(session, content);
     let selection = session.blocks.lights.selection.clone();
     let chosen: Vec<&Spot> = spots.iter().filter(|s| selection.contains(&s.id)).collect();
@@ -1574,6 +1587,11 @@ fn overview(ui: &mut Ui, session: &mut Session, spots: &[Spot]) {
     if let Some((n, x, z)) = state.heat.as_ref().and_then(|h| h.2.densest()) {
         row(ui, "Densest game view", format!("{n} at {x:.0} , {z:.0}"));
     }
+}
+
+/// The budget overlay's switch, over the Lights panel.
+pub fn budget_switch(ui: &mut Ui, session: &mut Session) {
+    let state = &mut session.blocks.lights;
     if ui
         .selectable_label(state.budget, "Budget overlay")
         .on_hover_text(
@@ -1583,16 +1601,11 @@ fn overview(ui: &mut Ui, session: &mut Session, spots: &[Spot]) {
     {
         state.budget = !state.budget;
     }
-    section(ui, "Sun");
-    if ui.button("Edit the sun").clicked() {
-        state.sun = true;
-    }
 }
 
-/// The sun's panel: where it comes from at the map's hour, its direction and height as
-/// the map's own light fields, and back to the atmosphere's.
-fn sun_panel(ui: &mut Ui, session: &mut Session, docs: Option<&Docs>, edits: &mut Vec<Edit>) {
-    ui.label(RichText::new("Sun").size(15.0).color(TEXT).strong());
+/// The sun in Map's panel (D142): where it comes from at the map's hour, its direction
+/// and height as the map's own light fields, and back to the atmosphere's.
+pub fn sun_fields(ui: &mut Ui, session: &mut Session, docs: Option<&Docs>, edits: &mut Vec<Edit>) {
     let Some(sun) = session_sun(session) else {
         ui.label(RichText::new("The map's look is still loading").color(MUTED));
         return;
@@ -1620,7 +1633,6 @@ fn sun_panel(ui: &mut Ui, session: &mut Session, docs: Option<&Docs>, edits: &mu
         .size(11.5)
         .color(MUTED),
     );
-    section(ui, "Light");
     let mut fields: Vec<(&str, Option<f64>)> = Vec::new();
     if let Some(v) = number(
         ui,
@@ -1660,13 +1672,6 @@ fn sun_panel(ui: &mut Ui, session: &mut Session, docs: Option<&Docs>, edits: &mu
                 .clicked()
         {
             fields = vec![("sunDirection", None), ("sunHeight", None)];
-        }
-        if ui
-            .button("Done")
-            .on_hover_text("Back to the lights")
-            .clicked()
-        {
-            session.blocks.lights.sun = false;
         }
     });
     if !fields.is_empty()
