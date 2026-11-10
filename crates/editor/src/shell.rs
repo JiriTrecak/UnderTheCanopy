@@ -43,6 +43,8 @@ struct Workspace {
     expanded: HashSet<String>,
     /// The field the last undo or redo changed (document, pointer), and when.
     highlight: Option<(String, String, Instant)>,
+    /// An element was picked in the library this frame (the Load dialog closes).
+    picked: bool,
 }
 
 impl Workspace {
@@ -68,6 +70,7 @@ impl Workspace {
             unused_only: false,
             expanded,
             highlight: None,
+            picked: false,
         }
     }
 
@@ -196,6 +199,10 @@ pub struct Shell {
     workspaces: HashMap<Kind, Workspace>,
     /// Whether the library (the list on the left) shows.
     library: bool,
+    /// The Maps editor's library, in its Load dialog (D142), is open.
+    map_load: bool,
+    /// The open map's name being typed in the header: (map root, text).
+    map_name: Option<(String, String)>,
     /// The assistant's sidebar shows, and the assistant itself (its threads and the turn
     /// at work, which goes on while the sidebar is closed).
     assistant: bool,
@@ -418,6 +425,8 @@ impl Shell {
             current: Kind::Abilities,
             workspaces: HashMap::new(),
             library: true,
+            map_load: false,
+            map_name: None,
             assistant: false,
             chat,
             leaving: None,
@@ -552,7 +561,19 @@ impl Shell {
             create,
             import,
             cook,
-        } = if self.library {
+        } = if kind == Kind::Maps {
+            // The Maps editor has no library panel: its library is the Load dialog (D142).
+            if self.map_load {
+                let _span = tracing::info_span!("shell_library").entered();
+                let (action, close) = library_dialog(ui.ctx(), workspace, store, &package);
+                if close {
+                    self.map_load = false;
+                }
+                action
+            } else {
+                LibraryAction::default()
+            }
+        } else if self.library {
             let _span = tracing::info_span!("shell_library").entered();
             library_panel(ui, kind, workspace, store, &package, unused, cooking)
         } else {
@@ -2812,6 +2833,10 @@ impl Shell {
         if ctx.input_mut(|i| i.consume_shortcut(&save)) {
             self.request_save();
         }
+        let load = KeyboardShortcut::new(Modifiers::COMMAND, Key::O);
+        if self.current == Kind::Maps && ctx.input_mut(|i| i.consume_shortcut(&load)) {
+            self.map_load = true;
+        }
         // A focused text field keeps Cmd+Z for its own text.
         if ctx.egui_wants_keyboard_input() {
             return;
@@ -3251,6 +3276,26 @@ impl Shell {
                     .join(canopy_content::map::package::AUTOPLAY_SCRIPT)
                     .is_file()
             });
+        // The Maps editor's header holds the open map: its root and name (D142).
+        let maps = self.current == Kind::Maps;
+        let map_root = if maps {
+            self.active_document()
+                .and_then(|d| crate::map::root_of(&d).map(str::to_string))
+        } else {
+            None
+        };
+        let map_name = map_root.as_ref().and_then(|root| {
+            self.store
+                .as_mut()?
+                .get(&format!("{root}/package.json"))
+                .ok()
+                .flatten()?
+                .get("name")?
+                .as_str()
+                .map(str::to_string)
+        });
+        let mut load = false;
+        let mut rename = None;
         egui::Panel::top("header")
             .exact_size(HEADER)
             .resizable(false)
@@ -3275,16 +3320,35 @@ impl Shell {
                         ui.label(eyebrow("Under the Canopy editor").size(8.0));
                     });
                     ui.add_space(14.0);
-                    let package = match &self.package {
-                        Ok(p) => p.manifest.id.to_string(),
-                        Err(_) => "no package".into(),
-                    };
-                    chip(ui, &package, "Repository")
-                        .on_hover_text("The repository's base package: saving writes its files.");
-                    if let Some((name, document)) = &title {
-                        ui.add_space(4.0);
-                        ui.label(RichText::new(name).color(TEXT))
-                            .on_hover_text(document);
+                    if maps {
+                        // The Maps editor (D142): Load, the map's name to rename in place,
+                        // what is unsaved, Save.
+                        load = load_button(ui).clicked();
+                        match &map_root {
+                            Some(root) => {
+                                rename = self.map_name_field(
+                                    ui,
+                                    root,
+                                    map_name.as_deref().unwrap_or_default(),
+                                );
+                            }
+                            None => {
+                                ui.label(RichText::new("No map open").color(FAINT));
+                            }
+                        }
+                    } else {
+                        let package = match &self.package {
+                            Ok(p) => p.manifest.id.to_string(),
+                            Err(_) => "no package".into(),
+                        };
+                        chip(ui, &package, "Repository").on_hover_text(
+                            "The repository's base package: saving writes its files.",
+                        );
+                        if let Some((name, document)) = &title {
+                            ui.add_space(4.0);
+                            ui.label(RichText::new(name).color(TEXT))
+                                .on_hover_text(document);
+                        }
                     }
                     if unsaved > 0 {
                         let text = match unsaved {
@@ -3292,6 +3356,12 @@ impl Shell {
                             n => format!("{n} unsaved"),
                         };
                         badge(ui, &text, Some(DIRTY));
+                    }
+                    if maps {
+                        clicked.0 = ui
+                            .add_enabled(unsaved > 0, primary("Save"))
+                            .on_hover_text("Save every changed document (Cmd+S)")
+                            .clicked();
                     }
                     if let Some((text, error, _)) = &notice {
                         let color = if *error { ERROR } else { MUTED };
@@ -3305,16 +3375,18 @@ impl Shell {
                         {
                             self.assistant = !self.assistant;
                         }
-                        if icon_button(ui, Icon::PanelLeft, self.library, true)
-                            .on_hover_text("The library")
-                            .clicked()
-                        {
-                            self.library = !self.library;
+                        if !maps {
+                            if icon_button(ui, Icon::PanelLeft, self.library, true)
+                                .on_hover_text("The library")
+                                .clicked()
+                            {
+                                self.library = !self.library;
+                            }
+                            clicked.0 = ui
+                                .add_enabled(unsaved > 0, primary("Save"))
+                                .on_hover_text("Save every changed document (Cmd+S)")
+                                .clicked();
                         }
-                        clicked.0 = ui
-                            .add_enabled(unsaved > 0, primary("Save"))
-                            .on_hover_text("Save every changed document (Cmd+S)")
-                            .clicked();
                         let (text, dot) = match self.server.as_ref().map(|s| s.port) {
                             Some(port) => (format!("MCP :{port}"), LIVE),
                             None => ("MCP off".to_string(), FAINT),
@@ -3378,6 +3450,26 @@ impl Shell {
                     });
                 });
             });
+        if load {
+            self.map_load = true;
+        }
+        if let (Some(name), Some(root)) = (rename, &map_root) {
+            self.run(Edit {
+                label: "Rename map".into(),
+                context: Context {
+                    editor: Kind::Maps,
+                    document: format!("{root}/map.json"),
+                    pointer: None,
+                },
+                commands: vec![Command::Set {
+                    document: format!("{root}/package.json"),
+                    pointer: "/name".into(),
+                    value: Value::String(name),
+                    at: None,
+                }],
+                merge: None,
+            });
+        }
         if clicked.0 {
             self.request_save();
         }
@@ -3420,6 +3512,60 @@ impl Shell {
                 autoplay: clicked.4,
             });
         }
+    }
+
+    /// The open map's name in the header, renamed in place (D142): a click types into it,
+    /// Enter (or a click elsewhere) takes the new name, Esc gives it up. Returns the new
+    /// name when one was taken.
+    fn map_name_field(&mut self, ui: &mut Ui, root: &str, current: &str) -> Option<String> {
+        let mut text = match &self.map_name {
+            Some((r, t)) if r == root => t.clone(),
+            _ => current.to_string(),
+        };
+        let font = egui::FontId::proportional(13.5);
+        let width = ui
+            .painter()
+            .layout_no_wrap(text.clone(), font.clone(), TEXT)
+            .size()
+            .x;
+        let behind = ui.painter().add(egui::Shape::Noop);
+        let response = ui.add(
+            TextEdit::singleline(&mut text)
+                .font(font)
+                .text_color(TEXT)
+                .frame(Frame::NONE)
+                .hint_text("Map name")
+                .margin(Margin::symmetric(8, 5))
+                .desired_width((width + 6.0).clamp(80.0, 320.0)),
+        );
+        let (fill, stroke) = if response.has_focus() {
+            (BG, Stroke::new(1.0, ACCENT))
+        } else if response.hovered() {
+            (SELECTED, Stroke::new(1.0, BORDER))
+        } else {
+            (egui::Color32::TRANSPARENT, Stroke::NONE)
+        };
+        ui.painter().set(
+            behind,
+            egui::Shape::rect_filled(response.rect, RADIUS, fill),
+        );
+        if stroke != Stroke::NONE {
+            ui.painter()
+                .rect_stroke(response.rect, RADIUS, stroke, egui::StrokeKind::Inside);
+        }
+        let response = response.on_hover_text("The map's name: click to rename it");
+        if response.has_focus() {
+            self.map_name = Some((root.to_string(), text.clone()));
+        }
+        if response.lost_focus() {
+            self.map_name = None;
+            let cancelled = ui.input(|i| i.key_pressed(Key::Escape));
+            let name = text.trim();
+            if !cancelled && !name.is_empty() && name != current {
+                return Some(name.to_string());
+            }
+        }
+        None
     }
 
     fn leave_dialog(&mut self, ctx: &egui::Context) {
@@ -3602,186 +3748,274 @@ fn library_panel(
                 .inner_margin(Margin::symmetric(10, 14)),
         )
         .show(ui, |ui| {
-            egui::Panel::bottom(Id::new(("library-footer", kind)))
-                .resizable(false)
-                .show_separator_line(true)
-                .frame(Frame::new().inner_margin(Margin {
-                    left: 6,
-                    right: 6,
-                    top: 8,
-                    bottom: 0,
-                }))
-                .show(ui, |ui| {
-                    let library = &workspace.library;
-                    ui.horizontal(|ui| {
-                        ui.label(
-                            RichText::new(format!(
-                                "{} {} in {}",
-                                library.count,
-                                kind.plural(),
-                                package.manifest.id
-                            ))
-                            .color(FAINT)
-                            .size(11.0),
-                        );
-                        if !library.problems.is_empty() {
-                            ui.label(
-                                RichText::new(format!("· {} problems", library.problems.len()))
-                                    .color(DIRTY)
-                                    .size(11.0),
-                            )
-                            .on_hover_text(library.problems.join("\n"));
-                        }
-                    });
-                });
+            action = library_body(ui, kind, workspace, store, package, unused, cooking);
+        });
+    action
+}
+
+/// The Maps editor's Load button (D142): an open folder, opening the maps' library.
+fn load_button(ui: &mut Ui) -> egui::Response {
+    let (rect, response) = ui.allocate_exact_size(vec2(30.0, 30.0), Sense::click());
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "Load"));
+    let painter = ui.painter();
+    let hovered = response.hovered();
+    painter.rect(
+        rect,
+        RADIUS,
+        if hovered { SELECTED } else { RAISED },
+        Stroke::new(1.0, if hovered { CONTROL } else { BORDER }),
+        egui::StrokeKind::Inside,
+    );
+    icons::paint(
+        painter,
+        icons::square(rect.center(), 16.0),
+        Icon::Load,
+        if hovered { TEXT } else { SOFT },
+    );
+    response
+        .on_hover_text("Load a map (Cmd+O)")
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+/// The Maps editor's library in its Load dialog (D142): the library as the side panel
+/// showed it; picking a map opens it and closes the dialog, as do New map and Import.
+/// Returns what was asked for and whether the dialog closes.
+fn library_dialog(
+    ctx: &egui::Context,
+    workspace: &mut Workspace,
+    store: &Store,
+    package: &Package,
+) -> (LibraryAction, bool) {
+    let mut action = LibraryAction::default();
+    let mut close = false;
+    let response = egui::Modal::new(Id::new("map-load"))
+        .backdrop_color(egui::Color32::from_black_alpha(150))
+        .frame(
+            Frame::new()
+                .fill(PANEL)
+                .stroke(Stroke::new(1.0, BORDER))
+                .corner_radius(10)
+                .inner_margin(Margin::symmetric(12, 14)),
+        )
+        .show(ctx, |ui| {
             ui.horizontal(|ui| {
                 ui.add_space(4.0);
-                ui.label(eyebrow(&format!("{} library", kind.label())));
+                ui.label(RichText::new("Load a map").size(14.0).color(TEXT).strong());
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    let can = kind == Kind::Maps
-                        || kind == Kind::Campaigns
-                        || kind == Kind::Lab
-                        || kind
-                            .sections()
-                            .iter()
-                            .any(|(_, c)| c.form == Storage::Files);
-                    let hint = if kind == Kind::Maps {
-                        "New map".to_string()
-                    } else if kind == Kind::Campaigns {
-                        "New campaign".to_string()
-                    } else if kind == Kind::Lab {
-                        "New scenario".to_string()
-                    } else if can {
-                        format!("New in {}", kind.name())
-                    } else {
-                        "New elements of this kind come with their editor.".to_string()
-                    };
-                    action.create = icon_button(ui, Icon::Plus, false, can)
-                        .on_hover_text(hint)
-                        .clicked();
-                });
-            });
-            ui.add_space(4.0);
-            let search = ui.add(
-                TextEdit::singleline(&mut workspace.filter)
-                    .hint_text(format!("Search {}…", kind.plural()))
-                    .desired_width(f32::INFINITY)
-                    .margin(Margin {
-                        left: 26,
-                        right: 8,
-                        top: 6,
-                        bottom: 6,
-                    }),
-            );
-            icons::paint(
-                ui.painter(),
-                icons::square(
-                    pos2(search.rect.left() + 14.0, search.rect.center().y),
-                    13.0,
-                ),
-                Icon::Search,
-                FAINT,
-            );
-            if kind == Kind::Maps {
-                action.import = ui
-                    .button("Import StarCraft II map…")
-                    .on_hover_text("A StarCraft II melee map as a new block map")
-                    .clicked();
-            }
-            if kind == Kind::Assets {
-                ui.horizontal(|ui| {
-                    action.import = ui
-                        .button("Import…")
-                        .on_hover_text("A .glb model or a .png image as a new asset")
-                        .clicked();
-                    let label = if cooking { "Cooking…" } else { "Cook" };
-                    action.cook = ui
-                        .add_enabled(!cooking, egui::Button::new(label))
-                        .on_hover_text("Cook the changed assets into the pack; the viewports show them after")
-                        .clicked();
-                });
-                ui.checkbox(&mut workspace.unused_only, "Only assets nothing names")
-                    .on_hover_text("No definition, ability, effect, scenery, biome, map, config file or code names them; delete what you no longer need.");
-            }
-            ui.add_space(6.0);
-            let active = workspace
-                .dock
-                .main_surface_mut()
-                .find_active_focused()
-                .map(|(_, d)| d.document.clone());
-            let mut open = None;
-            ScrollArea::vertical()
-                .auto_shrink([false, false])
-                .show(ui, |ui| {
-                    ui.spacing_mut().item_spacing.y = 1.0;
-                    let filter = workspace.filter.trim().to_lowercase();
-                    let shown = Shown {
-                        active: active.as_deref(),
-                        store,
-                    };
-                    if let Some(unused) = unused {
-                        let mut all = Vec::new();
-                        workspace
-                            .library
-                            .nodes
-                            .iter()
-                            .for_each(|n| n.elements(&mut all));
-                        let matches: Vec<_> = all
-                            .into_iter()
-                            .filter(|e| unused.contains(&e.id))
-                            .filter(|e| {
-                                filter.is_empty()
-                                    || e.name.to_lowercase().contains(&filter)
-                                    || e.id.to_lowercase().contains(&filter)
-                            })
-                            .collect();
-                        ui.label(
-                            RichText::new(format!("{} unused assets", matches.len()))
-                                .color(FAINT)
-                                .size(11.0),
-                        );
-                        for element in matches {
-                            if element_row(ui, 0, element, &shown).clicked() {
-                                open = Some(element.clone());
-                            }
-                        }
-                    } else if filter.is_empty() {
-                        tree(
-                            ui,
-                            &workspace.library.nodes,
-                            0,
-                            &mut workspace.expanded,
-                            &shown,
-                            &mut open,
-                        );
-                    } else {
-                        let mut all = Vec::new();
-                        workspace
-                            .library
-                            .nodes
-                            .iter()
-                            .for_each(|n| n.elements(&mut all));
-                        let matches: Vec<_> = all
-                            .into_iter()
-                            .filter(|e| {
-                                e.name.to_lowercase().contains(&filter)
-                                    || e.id.to_lowercase().contains(&filter)
-                            })
-                            .collect();
-                        if matches.is_empty() {
-                            ui.label(RichText::new("Nothing matches").color(FAINT));
-                        }
-                        for element in matches {
-                            if element_row(ui, 0, element, &shown).clicked() {
-                                open = Some(element.clone());
-                            }
-                        }
+                    if icon_button(ui, Icon::Close, false, true)
+                        .on_hover_text("Close (Esc)")
+                        .clicked()
+                    {
+                        close = true;
                     }
                 });
-            if let Some(element) = open {
-                workspace.open(&element);
+            });
+            ui.add_space(6.0);
+            let height = (ctx.content_rect().height() - 160.0).clamp(320.0, 620.0);
+            ui.allocate_ui(vec2(440.0, height), |ui| {
+                ui.set_min_size(vec2(440.0, height));
+                action = library_body(ui, Kind::Maps, workspace, store, package, None, false);
+            });
+        });
+    let opened = std::mem::take(&mut workspace.picked);
+    let done = close || opened || response.should_close() || action.create || action.import;
+    (action, done)
+}
+
+/// A library: its title with New, its search, its buttons and the tree of its elements,
+/// its count at the foot. A click on an element opens it.
+fn library_body(
+    ui: &mut Ui,
+    kind: Kind,
+    workspace: &mut Workspace,
+    store: &Store,
+    package: &Package,
+    unused: Option<&std::collections::BTreeSet<String>>,
+    cooking: bool,
+) -> LibraryAction {
+    let mut action = LibraryAction::default();
+    egui::Panel::bottom(Id::new(("library-footer", kind)))
+        .resizable(false)
+        .show_separator_line(true)
+        .frame(Frame::new().inner_margin(Margin {
+            left: 6,
+            right: 6,
+            top: 8,
+            bottom: 0,
+        }))
+        .show(ui, |ui| {
+            let library = &workspace.library;
+            ui.horizontal(|ui| {
+                ui.label(
+                    RichText::new(format!(
+                        "{} {} in {}",
+                        library.count,
+                        kind.plural(),
+                        package.manifest.id
+                    ))
+                    .color(FAINT)
+                    .size(11.0),
+                );
+                if !library.problems.is_empty() {
+                    ui.label(
+                        RichText::new(format!("· {} problems", library.problems.len()))
+                            .color(DIRTY)
+                            .size(11.0),
+                    )
+                    .on_hover_text(library.problems.join("\n"));
+                }
+            });
+        });
+    ui.horizontal(|ui| {
+        ui.add_space(4.0);
+        ui.label(eyebrow(&format!("{} library", kind.label())));
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            let can = kind == Kind::Maps
+                || kind == Kind::Campaigns
+                || kind == Kind::Lab
+                || kind
+                    .sections()
+                    .iter()
+                    .any(|(_, c)| c.form == Storage::Files);
+            let hint = if kind == Kind::Maps {
+                "New map".to_string()
+            } else if kind == Kind::Campaigns {
+                "New campaign".to_string()
+            } else if kind == Kind::Lab {
+                "New scenario".to_string()
+            } else if can {
+                format!("New in {}", kind.name())
+            } else {
+                "New elements of this kind come with their editor.".to_string()
+            };
+            action.create = icon_button(ui, Icon::Plus, false, can)
+                .on_hover_text(hint)
+                .clicked();
+        });
+    });
+    ui.add_space(4.0);
+    let search = ui.add(
+        TextEdit::singleline(&mut workspace.filter)
+            .hint_text(format!("Search {}…", kind.plural()))
+            .desired_width(f32::INFINITY)
+            .margin(Margin {
+                left: 26,
+                right: 8,
+                top: 6,
+                bottom: 6,
+            }),
+    );
+    icons::paint(
+        ui.painter(),
+        icons::square(
+            pos2(search.rect.left() + 14.0, search.rect.center().y),
+            13.0,
+        ),
+        Icon::Search,
+        FAINT,
+    );
+    if kind == Kind::Maps {
+        action.import = ui
+            .button("Import StarCraft II map…")
+            .on_hover_text("A StarCraft II melee map as a new block map")
+            .clicked();
+    }
+    if kind == Kind::Assets {
+        ui.horizontal(|ui| {
+            action.import = ui
+                .button("Import…")
+                .on_hover_text("A .glb model or a .png image as a new asset")
+                .clicked();
+            let label = if cooking { "Cooking…" } else { "Cook" };
+            action.cook = ui
+                .add_enabled(!cooking, egui::Button::new(label))
+                .on_hover_text(
+                    "Cook the changed assets into the pack; the viewports show them after",
+                )
+                .clicked();
+        });
+        ui.checkbox(&mut workspace.unused_only, "Only assets nothing names")
+            .on_hover_text("No definition, ability, effect, scenery, biome, map, config file or code names them; delete what you no longer need.");
+    }
+    ui.add_space(6.0);
+    let active = workspace
+        .dock
+        .main_surface_mut()
+        .find_active_focused()
+        .map(|(_, d)| d.document.clone());
+    let mut open = None;
+    ScrollArea::vertical()
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 1.0;
+            let filter = workspace.filter.trim().to_lowercase();
+            let shown = Shown {
+                active: active.as_deref(),
+                store,
+            };
+            if let Some(unused) = unused {
+                let mut all = Vec::new();
+                workspace
+                    .library
+                    .nodes
+                    .iter()
+                    .for_each(|n| n.elements(&mut all));
+                let matches: Vec<_> = all
+                    .into_iter()
+                    .filter(|e| unused.contains(&e.id))
+                    .filter(|e| {
+                        filter.is_empty()
+                            || e.name.to_lowercase().contains(&filter)
+                            || e.id.to_lowercase().contains(&filter)
+                    })
+                    .collect();
+                ui.label(
+                    RichText::new(format!("{} unused assets", matches.len()))
+                        .color(FAINT)
+                        .size(11.0),
+                );
+                for element in matches {
+                    if element_row(ui, 0, element, &shown).clicked() {
+                        open = Some(element.clone());
+                    }
+                }
+            } else if filter.is_empty() {
+                tree(
+                    ui,
+                    &workspace.library.nodes,
+                    0,
+                    &mut workspace.expanded,
+                    &shown,
+                    &mut open,
+                );
+            } else {
+                let mut all = Vec::new();
+                workspace
+                    .library
+                    .nodes
+                    .iter()
+                    .for_each(|n| n.elements(&mut all));
+                let matches: Vec<_> = all
+                    .into_iter()
+                    .filter(|e| {
+                        e.name.to_lowercase().contains(&filter)
+                            || e.id.to_lowercase().contains(&filter)
+                    })
+                    .collect();
+                if matches.is_empty() {
+                    ui.label(RichText::new("Nothing matches").color(FAINT));
+                }
+                for element in matches {
+                    if element_row(ui, 0, element, &shown).clicked() {
+                        open = Some(element.clone());
+                    }
+                }
             }
         });
+    if let Some(element) = open {
+        workspace.open(&element);
+        workspace.picked = true;
+    }
     action
 }
 
