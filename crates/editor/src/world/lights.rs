@@ -735,7 +735,10 @@ fn session_spots(session: &Session, content: &Content) -> Vec<Spot> {
         return Vec::new();
     };
     let empty = Sockets::new();
-    let sockets = session.scene.as_ref().map_or(&empty, |s| &s.light_sockets);
+    let sockets = session
+        .scene
+        .as_ref()
+        .map_or(&empty, |s| &s.built.light_sockets);
     spots(map, &Lookup::new(content), sockets)
 }
 

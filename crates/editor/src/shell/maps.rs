@@ -766,7 +766,7 @@ impl Shell {
         // Where the scenery's sockets stand: the view's scene found them, else the pack.
         let sockets = |shell: &Self, map: &canopy_content::map::UtcMap, root: &str| {
             if let Some(scene) = shell.maps.get(root).and_then(|s| s.scene.as_ref()) {
-                return scene.light_sockets.clone();
+                return scene.built.light_sockets.clone();
             }
             let Some(Ok(resources)) = shell.resources.as_ref() else {
                 return lights::Sockets::new();

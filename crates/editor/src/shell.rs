@@ -165,6 +165,14 @@ enum Dialog {
     },
 }
 
+/// The map of a session that has one (checked before scenes are made).
+fn map_of(session: &crate::map::Session) -> &canopy_content::map::UtcMap {
+    session
+        .map
+        .as_ref()
+        .expect("scenes are made for a loaded map")
+}
+
 /// What map scenes are built from.
 struct Resources {
     pack: Arc<canopy_assets::Pack>,
@@ -740,7 +748,6 @@ impl Shell {
                 crate::map::tools::ground_at(map, session.camera.focus[0], session.camera.focus[1]);
             self.scene_generated = Some(crate::stage::SceneShot {
                 root: root.clone(),
-                version: session.generated_version,
                 scene: scene.clone(),
                 camera: session.camera,
                 ground,
@@ -761,7 +768,6 @@ impl Shell {
                 crate::map::tools::ground_at(map, session.camera.focus[0], session.camera.focus[1]);
             self.scene = Some(crate::stage::SceneShot {
                 root: request.stage.clone(),
-                version: session.version,
                 scene: scene.clone(),
                 camera: session.camera,
                 ground,
@@ -781,7 +787,6 @@ impl Shell {
                 crate::map::tools::ground_at(map, session.camera.focus[0], session.camera.focus[1]);
             self.scene = Some(crate::stage::SceneShot {
                 root: root.clone(),
-                version: session.version,
                 scene: scene.clone(),
                 camera: session.camera,
                 ground,
@@ -951,9 +956,10 @@ impl Shell {
     }
 
     /// Loads the map at `root` from the store when it changed (an undo, MCP, a file on disk)
-    /// and rebuilds its scene when its terrain changed, at most every 150 ms while a stroke
-    /// paints. The split view's generated world follows [`crate::map::GENERATE_AFTER`]
-    /// after the last change.
+    /// and places its scene again when it changed, at most every 150 ms while a stroke
+    /// paints; its world is made again only when what it is made from changed
+    /// ([`crate::map::WorldKey`], D143), the generated one on another thread. The split
+    /// view's generated world follows [`crate::map::GENERATE_AFTER`] after the last change.
     fn prepare_map(&mut self, root: &str) {
         let _span = tracing::info_span!("prepare_map").entered();
         self.load_map(root);
@@ -975,14 +981,56 @@ impl Shell {
         if ghost != session.scene_ghost {
             session.stale = true;
         }
-        let due = session.scene.is_none()
+        // Worlds made on other threads: placed in at once, the newest change following.
+        let mut i = 0;
+        while i < session.jobs.len() {
+            match session.jobs[i].done.try_recv() {
+                Err(std::sync::mpsc::TryRecvError::Empty) => i += 1,
+                done => {
+                    let job = session.jobs.remove(i);
+                    match done {
+                        Ok(Ok(mut built)) => {
+                            session.error = None;
+                            session.worlds += 1;
+                            built.id = session.worlds;
+                            if job.generated {
+                                session.made_generated = Some(Arc::new(built));
+                                session.generated_due =
+                                    Some(Instant::now() - crate::map::GENERATE_AFTER);
+                            } else {
+                                session.made = Some(Arc::new(built));
+                                session.stale = true;
+                                session.last_build = None;
+                            }
+                        }
+                        Ok(Err(error)) => {
+                            session.error = Some(error);
+                            session.failed = true;
+                        }
+                        Err(_) => {
+                            session.error = Some("the world's maker stopped".into());
+                            session.failed = true;
+                        }
+                    }
+                }
+            }
+        }
+        // A world that waited for a drag is made once it ends.
+        if session.after_drag && session.blocks.drag.is_none() {
+            session.after_drag = false;
+            session.stale = true;
+        }
+        let making = |generated: bool| session.jobs.iter().any(|j| j.generated == generated);
+        let due = (session.scene.is_none() && !making(false) && !session.failed)
             || (session.stale
                 && session
                     .last_build
                     .is_none_or(|t| t.elapsed() > Duration::from_millis(150)));
         let due_generated = split
             && session.blocks.drag.is_none()
-            && (session.scene_generated.is_none() && session.generated_due.is_none()
+            && (session.scene_generated.is_none()
+                && session.generated_due.is_none()
+                && !making(true)
                 || session
                     .generated_due
                     .is_some_and(|t| t.elapsed() >= crate::map::GENERATE_AFTER));
@@ -1161,52 +1209,126 @@ impl Shell {
             session.blocks.catalog = crate::world::catalog::Catalog::new(&content);
             session.blocks.catalog.source = source;
         }
+        // The package's documents outside the map, when this content came: a change there
+        // (a biome, scenery, an atmosphere) makes the worlds again, an edit of the map's
+        // own placements does not.
+        if session.outside.0 != source {
+            let prefix = format!("{root}/");
+            let revision = self
+                .store
+                .as_ref()
+                .map_or(0, |s| s.latest_revision(|p| !p.starts_with(&prefix)));
+            session.outside = (source, revision);
+        }
+        let look = &resources.looks[&key];
+        // The world shown, or the newest one made; when what it is made from changed, a new
+        // one is made: here when it is cheap (the blocks), else on another thread while the
+        // old one shows, and not while a drag is under way (its end makes it once).
+        let world =
+            |generated: bool, view: crate::world::View, session: &mut crate::map::Session| {
+                let outside = session.outside.1;
+                let (made, shown) = if generated {
+                    (
+                        session.made_generated.take(),
+                        session.scene_generated.as_ref(),
+                    )
+                } else {
+                    (session.made.take(), session.scene.as_ref())
+                };
+                let fresh = made.is_some();
+                let newest = made.or_else(|| shown.map(|s| s.built.clone()));
+                if newest
+                    .as_ref()
+                    .is_some_and(|b| b.key.fits(map_of(session), view, outside))
+                {
+                    return (newest, fresh);
+                }
+                let costly = matches!(
+                    view,
+                    crate::world::View::Generated | crate::world::View::Pathing
+                );
+                if !costly {
+                    let Some(map) = &session.map else {
+                        return (newest, fresh);
+                    };
+                    let key = crate::map::WorldKey::of(map, view, outside);
+                    return match crate::map::build_world(
+                        map,
+                        &content,
+                        &resources.pack,
+                        look,
+                        key,
+                        &mut session.blocks.mesh,
+                    ) {
+                        Ok(mut built) => {
+                            session.worlds += 1;
+                            built.id = session.worlds;
+                            (Some(Arc::new(built)), true)
+                        }
+                        Err(error) => {
+                            session.error = Some(error);
+                            (newest, fresh)
+                        }
+                    };
+                }
+                if session.blocks.drag.is_some() {
+                    session.after_drag = true;
+                } else if !session.jobs.iter().any(|j| j.generated == generated) {
+                    let key = crate::map::WorldKey::of(map_of(session), view, outside);
+                    session.jobs.push(crate::map::WorldJob::start(
+                        generated,
+                        map_of(session).clone(),
+                        content.clone(),
+                        resources.pack.clone(),
+                        look.clone(),
+                        key,
+                    ));
+                }
+                // The newer change follows when the world being made is ready.
+                (newest, fresh)
+            };
         if due {
             // An edit in the split view: the generated world follows a moment after.
             if split && session.stale && session.scene_generated.is_some() {
                 session.generated_due = Some(Instant::now());
             }
-            match crate::map::build(
-                map,
-                &content,
-                &resources.pack,
-                &resources.looks[&key],
-                session.blocks.view,
-                ghost.clone(),
-                &mut session.blocks.mesh,
-            ) {
-                Ok(scene) => {
-                    session.scene = Some(Arc::new(scene));
-                    session.scene_ghost = ghost.clone();
-                    session.version += 1;
-                    session.stale = false;
-                    if !split {
-                        session.details = None;
-                    }
-                    tracing::debug!(ms = started.elapsed().as_millis() as u64, map = %root, "editor: map scene");
+            session.failed = false;
+            let (built, fresh) = world(false, session.blocks.view, session);
+            if let Some(built) = built {
+                let scene = crate::map::place(
+                    map_of(session),
+                    &content,
+                    &resources.pack,
+                    look,
+                    &built,
+                    ghost.clone(),
+                );
+                session.scene = Some(Arc::new(scene));
+                session.scene_ghost = ghost.clone();
+                session.version += 1;
+                if fresh && !split {
+                    session.details = None;
                 }
-                Err(error) => session.error = Some(error),
+                tracing::debug!(ms = started.elapsed().as_millis() as u64, map = %root, "editor: map scene");
             }
+            session.stale = false;
             session.last_build = Some(Instant::now());
         }
         if due_generated {
-            let started = Instant::now();
-            match crate::map::build(
-                map,
-                &content,
-                &resources.pack,
-                &resources.looks[&key],
-                crate::world::View::Generated,
-                ghost.clone(),
-                &mut session.blocks.mesh,
-            ) {
-                Ok(scene) => {
-                    session.scene_generated = Some(Arc::new(scene));
-                    session.generated_version += 1;
+            let (built, fresh) = world(true, crate::world::View::Generated, session);
+            if let Some(built) = built {
+                let scene = crate::map::place(
+                    map_of(session),
+                    &content,
+                    &resources.pack,
+                    look,
+                    &built,
+                    ghost.clone(),
+                );
+                session.scene_generated = Some(Arc::new(scene));
+                if fresh {
                     session.details = None;
-                    tracing::debug!(ms = started.elapsed().as_millis() as u64, map = %root, "editor: generated scene");
                 }
-                Err(error) => session.error = Some(error),
             }
             session.generated_due = None;
         }
@@ -2865,6 +2987,7 @@ impl Shell {
             || !self.cook_waiting.is_empty()
             || !self.queued_calls.is_empty()
             || self.chat.running.is_some()
+            || self.maps.values().any(|s| !s.jobs.is_empty())
     }
 
     /// Whether something arrived that a frame must take in (MCP calls, files changed on
@@ -2874,6 +2997,13 @@ impl Shell {
         let disk = self.watch.as_mut().is_some_and(Watch::pending)
             | self.lab_watch.as_mut().is_some_and(Watch::pending);
         disk || self.busy()
+    }
+
+    /// Whether an open map's world waits to be built again or shown (captures).
+    pub fn map_building(&self) -> bool {
+        self.maps
+            .values()
+            .any(|s| s.stale || s.generated_due.is_some() || !s.jobs.is_empty())
     }
 
     pub fn checking(&self) -> bool {
