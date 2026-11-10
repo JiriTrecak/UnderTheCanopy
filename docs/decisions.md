@@ -1615,3 +1615,12 @@ The rock of D136 placed on the bench (`tools/maps/canyon_bench.py`, `ROCKS` and 
 - **Spikes**: D's great spikes fill the notch, widened by lower spikes and a shard, with a spire in the water at each bank's front corner; C's spires stand on the court at the east wall's foot.
 - **Plants**: pale dry ferns where C, D and E show pale stars (D's at scale 1.4–1.5, the reference's size), thin thorn reeds on C's pit floor and at E's edge foot.
 - **Straw**: the dry swards are the pale straw grass; dense ones (C's top left, D's plateau, E's hill) on the grass soil, thin ones on the sand.
+
+## D139. Canyon Bench: views in their own suns, B's shade from an off-frame wall, ground details (2026-11-10, overnight run: the coordinator's brief; the references settle it; layout Claude's, review: visible)
+
+- **Suns**: view B is shot in `atmosphere.charred-south-sun`, C, D and E in `atmosphere.charred-low-sun` (D134, D135), A in the map's own.
+- **B's shade**: the reference lies in the shade of a tall mass south-west of its frame, all but a lit sliver at the far left. A wall at the top level (45 m) along the map's south border (blocks x 140–200, z 248–256, in the unplayable border, under the frame's bottom edge where the camera could see it), with a great dome and great spikes on its west part, casts it; the sliver's edge runs 39° left of screen-down as the reference's. Its shadow also covers the pool's near water and the right bank; the overhang's and arch's faces stay lit.
+- **The wall deepens the shade**: the terrain's sky cover (D135) counts the wall, so B's foreground reads as deep shade (`#4f2d22`) where the reference's is plain (`#6a392f`; `#6b3a28` with `canyonShade` 0). A caster of scenery would not darken it, but no piece is tall enough without floating; the south sun's atmosphere is B's alone, so its `canyonShade` can answer it.
+- **C's pit**: its west wall turns out to the front in a diagonal (one cut), as the reference's does.
+- **Overhang**: at (172.0, 196.0), scale 1.2, so the cliff kit's column of T no longer shows through it.
+- **Ground details** (D133) are the map's `details.json`, laid with the Detail brush; the bench script leaves them alone. Those wholly under a large plate are left out.
