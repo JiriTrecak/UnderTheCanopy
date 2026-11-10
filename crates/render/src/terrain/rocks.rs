@@ -431,6 +431,9 @@ impl RockInstance {
     }
 }
 
+/// How far a piece's feet reach under the ground at its foot, metres.
+const FOOT_SINK: f32 = 0.5;
+
 /// The transform that lays `piece` (of model `length` metres) on `walks`: model x along
 /// its stretch of path (or its corner's first arm), z out over the drop, y down the drop
 /// scaled to it from the wall's top. None for a path that does not exist.
@@ -500,8 +503,9 @@ pub fn transform(piece: &RockPiece, walks_of: &[RockPath]) -> Option<[[f32; 4]; 
     };
     // Scaled to the deeper end's drop (its foot follows its top, and a piece cannot bend
     // to both ends' feet), never squashed much: where the drop gives out (a ramp's side)
-    // the foot sinks.
-    let k = (drop / nominal).max(0.75);
+    // the foot sinks. Its feet reach on under the ground at the foot (`FOOT_SINK`), so
+    // their ragged ends never open on the sheer ground behind them.
+    let k = ((drop + FOOT_SINK) / nominal).max(0.75);
     let out = out * v.depth;
     let origin = origin + out.normalize_or_zero() * v.shift;
     // A plate along a run leans back about its lip: its back end sinks into the ground
@@ -1110,14 +1114,15 @@ mod tests {
             laid.apply(Vec3::new(4.0, 0.0, 0.0)),
             Vec3::new(10.0, 6.0, 12.0)
         ));
-        // Out over the drop, and down by the wall's own drop.
+        // Out over the drop, and down by the wall's own drop, its feet under the foot's
+        // ground.
         assert!(near(
             laid.apply(Vec3::new(0.0, 0.0, 1.0)),
             Vec3::new(9.0, 6.0, 7.0)
         ));
         assert!(near(
             laid.apply(Vec3::new(0.0, -3.0, 0.0)),
-            Vec3::new(10.0, 2.7, 7.0)
+            Vec3::new(10.0, 6.0 - 3.3 - FOOT_SINK, 7.0)
         ));
         // Mirrored: the model's far end where the near one was.
         let rows = transform(&piece(place, true), std::slice::from_ref(&path)).unwrap();

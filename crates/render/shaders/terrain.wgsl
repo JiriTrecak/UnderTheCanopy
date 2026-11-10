@@ -485,9 +485,10 @@ fn ground_at(
 
 // The sheer ground behind a cliff kit's pieces: the share of a triangle's normal that
 // points up below which it is all backing and above which none (66° and 60° of slope),
-// and how dark the kit's rock is there.
+// how dark the kit's rock is there (a crevice's), and the metres its texture tiles over.
 const BACKING_SLOPE: vec2f = vec2f(0.4, 0.5);
-const BACKING_SHADE: f32 = 0.5;
+const BACKING_SHADE: f32 = 0.3;
+const BACKING_TILE: f32 = 4.0;
 
 @fragment
 fn fs_main(in: VsOut) -> SceneOut {
@@ -509,14 +510,19 @@ fn fs_main(in: VsOut) -> SceneOut {
     surface.model = LIGHT_GROUND;
     // Behind a cliff kit's pieces the ground falls as one sheer sheet under the wall's top
     // (`behind_walls` in the generator), and the ground's texture would run stretched down
-    // it. There it is the kit's rock in shadow (its texture's mean, darkened), so whatever
-    // shows between two pieces reads as a crevice. The sheet is told by the triangle's own
-    // slope: no sculpted ground is that steep.
+    // it. There it is the kit's rock deep in shadow, its texture laid across the sheet, so
+    // whatever shows between two pieces reads as a crevice in the rock, never a flat
+    // plane. The sheet is told by the triangle's own slope: no sculpted ground is that
+    // steep.
     let face = cross(dpdx(world), dpdy(world));
     let backing = (1.0 - smoothstep(BACKING_SLOPE.x, BACKING_SLOPE.y, abs(face.y) / max(length(face), 1e-9)))
         * select(0.0, 1.0, terrain.counts.w != 0u);
+    let across = normalize(vec2f(-face.z, face.x) + vec2f(1e-6, 0.0));
+    let sheet_uv = vec2f(dot(world.xz, across), -world.y) / BACKING_TILE;
+    let sheet_dx = dpdx(sheet_uv);
+    let sheet_dy = dpdy(sheet_uv);
     if (backing > 0.0) {
-        let rock = textureSampleLevel(albedo_tiles, tile_sampler, vec2f(0.5), max(terrain.counts.w, 1u) - 1u, 16.0).rgb;
+        let rock = textureSampleGrad(albedo_tiles, tile_sampler, sheet_uv, max(terrain.counts.w, 1u) - 1u, sheet_dx, sheet_dy).rgb;
         let out = normalize(face) * select(-1.0, 1.0, face.y >= 0.0);
         surface.normal = normalize(mix(surface.normal, out, backing));
         surface.albedo = mix(surface.albedo, rock * BACKING_SHADE, backing);

@@ -1370,13 +1370,19 @@ const TAIL_END: f32 = 0.25;
 const TAIL_SINK: f32 = 0.45;
 /// The longest tail, metres.
 const TAIL_REACH: usize = 12;
+/// The most a tail's top falls in one of its metre steps. Ground falling faster beside a
+/// wall's end is a hill's flank, not a cliff dying into it: the wall ends there, its last
+/// piece against the flank, rather than a piece sheared down it.
+const TAIL_FALL: f32 = 1.0;
 
 /// Tails: where a kit wall (`kit` per segment) ends because its drop gives out (a ramp's
 /// side at its foot, a cliff meeting a slope, D128), it runs on along its line while the
 /// ground still drops across it, so its pieces sink into the rising ground and the cliff
 /// dies into the hill instead of ending in a cut. A tail's segments follow the surface
-/// (`heights`), their tops sinking under it as the drop goes; they sink nothing behind
-/// them and take their wall's look (`looks`).
+/// (`heights`), their tops sinking under it as the drop goes, and keep the drop of the
+/// wall they end, so its pieces go on as they were and sink whole, never squashed into
+/// slivers or restacked into stubs; they stop where the ground falls away faster than
+/// [`TAIL_FALL`]. They sink nothing behind them and take their wall's look (`looks`).
 fn tails(segments: &mut Vec<Segment>, looks: &mut Vec<usize>, kit: &[bool], heights: &Heights) {
     use std::collections::BTreeMap;
     let key = |p: Vec2| ((p.x * 64.0).round() as i64, (p.y * 64.0).round() as i64);
@@ -1403,7 +1409,8 @@ fn tails(segments: &mut Vec<Segment>, looks: &mut Vec<usize>, kit: &[bool], heig
             // Where the tail has come to: the point, its top and foot, and the ground's
             // own drop there.
             let open = s.top[e] - s.bottom[e];
-            let mut from = (end, s.top[e], s.bottom[e], open);
+            // The point, its top, the ground's own drop there.
+            let mut from = (end, s.top[e], open);
             for step in 0..TAIL_REACH {
                 let to = from.0 + way;
                 let (high, low) = (to - s.down * 0.5, to + s.down * 0.5);
@@ -1412,21 +1419,21 @@ fn tails(segments: &mut Vec<Segment>, looks: &mut Vec<usize>, kit: &[bool], heig
                 let drop = ground - bottom;
                 // Only where the drop gives out: it shrinks at once, and never grows.
                 let shrinks = if step == 0 {
-                    drop < from.3 - 0.1
+                    drop < from.2 - 0.1
                 } else {
-                    drop <= from.3 + 0.05
+                    drop <= from.2 + 0.05
                 };
-                if from.3 < TAIL_END || from.1 <= from.2 || !shrinks {
+                let sunk = TAIL_SINK * (1.0 - drop / open.max(0.1)).clamp(0.0, 1.0);
+                let next = (to, ground - sunk, drop);
+                if from.2 < TAIL_END || !shrinks || from.1 - next.1 > TAIL_FALL {
                     break;
                 }
-                let sunk = TAIL_SINK * (1.0 - drop / open.max(0.1)).clamp(0.0, 1.0);
-                let next = (to, ground - sunk, bottom, drop);
                 let ends = if e == 1 { [from, next] } else { [next, from] };
                 segments.push(Segment {
                     a: ends[0].0,
                     b: ends[1].0,
                     top: [ends[0].1, ends[1].1],
-                    bottom: [ends[0].2, ends[1].2],
+                    bottom: [ends[0].1 - open, ends[1].1 - open],
                     down: s.down,
                     faces: [offset; 2],
                     backs: [offset - s.down * BACK; 2],
