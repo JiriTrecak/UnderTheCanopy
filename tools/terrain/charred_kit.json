@@ -11,14 +11,14 @@
     {"name": "edge-1l-straight-d", "title": "Charred edge, one level, straight D", "glb": "c-17c1.glb", "role": "straight", "style": "slab", "crisp": true, "textured": true, "plate": 3.8, "levels": 1, "length": 4.0},
     {"name": "edge-1l-outer", "title": "Charred edge, one level, outer corner", "glb": "c-16outer.glb", "role": "outer", "style": "slab", "crisp": true, "textured": true, "levels": 1, "length": 4.0, "turn": 90},
     {"name": "edge-1l-inner", "title": "Charred edge, one level, inner corner", "glb": "c-16inner.glb", "role": "inner", "style": "slab", "crisp": true, "textured": true, "levels": 1, "length": 4.0, "turn": -90},
-    {"name": "edge-1l-diagonal-outer", "title": "Charred edge, one level, 45° outer turn", "from": "edge-1l-straight-a", "role": "diagonal", "turn": "outer", "levels": 1, "length": 4.0},
-    {"name": "edge-1l-diagonal-inner", "title": "Charred edge, one level, 45° inner turn", "from": "edge-1l-straight-c", "role": "diagonal", "turn": "inner", "levels": 1, "length": 4.0},
+    {"name": "edge-1l-diagonal-outer", "title": "Charred edge, one level, 45° outer turn", "from": "edge-1l-straight-a", "role": "diagonal", "textured": true, "turn": "outer", "levels": 1, "length": 4.0},
+    {"name": "edge-1l-diagonal-inner", "title": "Charred edge, one level, 45° inner turn", "from": "edge-1l-straight-c", "role": "diagonal", "textured": true, "turn": "inner", "levels": 1, "length": 4.0},
     {"name": "edge-2l-straight-a", "title": "Charred edge, two levels, straight A", "glb": "c-18a1.glb", "role": "straight", "style": "slab", "crisp": true, "textured": true, "levels": 2, "length": 4.0},
     {"name": "edge-2l-straight-b", "title": "Charred edge, two levels, straight B", "glb": "c-18b1.glb", "role": "straight", "style": "slab", "crisp": true, "textured": true, "levels": 2, "length": 4.0},
     {"name": "edge-2l-straight-c", "title": "Charred edge, two levels, straight C", "glb": "c-18b2.glb", "role": "straight", "style": "slab", "crisp": true, "textured": true, "levels": 2, "length": 4.0},
     {"name": "edge-2l-outer", "title": "Charred edge, two levels, outer corner", "glb": "b-outer-2l.glb", "role": "outer", "levels": 2, "length": 4.0, "turn": 90},
     {"name": "edge-2l-inner", "title": "Charred edge, two levels, inner corner", "glb": "b-inner-2l.glb", "role": "inner", "levels": 2, "length": 4.0, "turn": -90},
-    {"name": "edge-2l-diagonal-outer", "title": "Charred edge, two levels, 45° outer turn", "from": "edge-2l-straight-a", "role": "diagonal", "turn": "outer", "levels": 2, "length": 4.0},
-    {"name": "edge-2l-diagonal-inner", "title": "Charred edge, two levels, 45° inner turn", "from": "edge-2l-straight-b", "role": "diagonal", "turn": "inner", "levels": 2, "length": 4.0}
+    {"name": "edge-2l-diagonal-outer", "title": "Charred edge, two levels, 45° outer turn", "from": "edge-2l-straight-a", "role": "diagonal", "textured": true, "turn": "outer", "levels": 2, "length": 4.0},
+    {"name": "edge-2l-diagonal-inner", "title": "Charred edge, two levels, 45° inner turn", "from": "edge-2l-straight-b", "role": "diagonal", "textured": true, "turn": "inner", "levels": 2, "length": 4.0}
   ]
 }

@@ -49,6 +49,7 @@ shaded by a strata albedo mapped by world height (3 m a repeat), from the RTS an
 directly above (`--top`)."""
 import bpy, bmesh, json, math, os, sys, zlib
 import mathutils
+import mathutils.kdtree
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -786,6 +787,27 @@ def slab_face(obj):
 
 # --- output ------------------------------------------------------------------------------------
 
+def orient_outward(bm):
+    """Turns outward every face that looks into the rock. Where the fit welds two layers
+    together (a plate's underside pressed against its top) the surface stops being orientable
+    and `recalc_face_normals` leaves whole strips facing in; a bake then reads them as holes.
+    A closed solid's face never sees open space behind it, so a face that does, and sees rock
+    ahead, is turned. Returns the number of faces turned."""
+    from mathutils.bvhtree import BVHTree
+    bm.faces.ensure_lookup_table()
+    tree = BVHTree.FromBMesh(bm)
+    turn = []
+    for f in bm.faces:
+        c, n = f.calc_center_median(), f.normal
+        if n.length_squared < 0.5:
+            continue
+        if tree.ray_cast(c - n * 1e-3, -n, 30.0)[0] is None and tree.ray_cast(c + n * 1e-3, n, 30.0)[0] is not None:
+            turn.append(f)
+    if turn:
+        bmesh.ops.reverse_faces(bm, faces=turn)
+    return len(turn)
+
+
 def close_mesh(obj):
     """Makes the fitted piece a closed solid, so no light leaks through it: welds the vertices
     Tripo split along UV seams, fills every hole left (the cut ends and back, any gap) with
@@ -863,10 +885,22 @@ def close_mesh(obj):
     # largest, then the holes close again.
     for _ in range(3):
         bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=5e-4)
-        extra = set()
+        bmesh.ops.dissolve_degenerate(bm, dist=1e-5, edges=bm.edges)
+        extra, known = set(), {}
+        for f in bm.faces:
+            # A face lying on another (the same corners): one goes; both, when they hang off
+            # the surface as a fin (an edge only the two of them share).
+            key = frozenset(f.verts)
+            twin = known.setdefault(key, f)
+            if twin is f:
+                continue
+            extra.add(f)
+            if any(set(e.link_faces) <= {f, twin} for e in f.edges):
+                extra.add(twin)
         for e in bm.edges:
-            if len(e.link_faces) > 2:
-                extra.update(sorted(e.link_faces, key=lambda f: f.calc_area())[:-2])
+            around = [f for f in e.link_faces if f not in extra]
+            if len(around) > 2:
+                extra.update(sorted(around, key=lambda f: f.calc_area())[:-2])
         if extra:
             bmesh.ops.delete(bm, geom=list(extra), context='FACES')
         if not extra and not any(e.is_boundary for e in bm.edges):
@@ -876,6 +910,7 @@ def close_mesh(obj):
     # recalc can settle on inward normals for a shell it can't close; a solid's volume is positive.
     if bm.calc_volume(signed=True) < 0:
         bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    turned = orient_outward(bm)
     open_edges = sum(1 for e in bm.edges if len(e.link_faces) == 1)
     multi = sum(1 for e in bm.edges if len(e.link_faces) > 2)
     slivers = 0
@@ -886,8 +921,8 @@ def close_mesh(obj):
     bm.to_mesh(me)
     bm.free()
     me.update()
-    print('closed: %d open edges, %d non-manifold edges, %d slivers, %d triangles' % (
-        open_edges, multi, slivers, sum(len(p.vertices) - 2 for p in me.polygons)))
+    print('closed: %d open edges, %d non-manifold edges, %d slivers, %d faces turned outward, %d triangles' % (
+        open_edges, multi, slivers, turned, sum(len(p.vertices) - 2 for p in me.polygons)))
     return open_edges + multi
 
 
@@ -1002,7 +1037,10 @@ def save_and_export(folder):
 VOXEL = 0.12          # remesh cell: chips and slivers smaller than this fuse into the mass
 TRIM = 0.3            # the remesh rounds a cut; this much is trimmed off each cut and stretched back
 BUDGET = {1: 2300, 2: 2900}   # triangles of a consolidated straight (corners take 1.15 of it)
-CRISP_BUDGET = {1: 5000, 2: 5000}  # a crisp straight: its chipped rims and bedded blocks are geometry
+# A crisp piece's triangles, by role (both families): the rim's silhouette and the big cracks are
+# geometry, chips and small cracks live in its normal map. Every piece is baked per placement,
+# so its vertices count as much: about 1.25 a triangle (few UV charts, few hard edges).
+CRISP_BUDGET = {'straight': 2000, 'outer': 2500, 'inner': 2500, 'diagonal': 2500}
 ROCK = (0.46, 0.29, 0.21)     # the kit's sandstone in display values, under its occlusion (0.8x of the first set)
 SLAB_TOP = (0.28, 0.17, 0.13)  # a slab top: dusty mauve-brown, near the sand in value (target C)
 SLAB_FACE = (0.12, 0.065, 0.06) # the face below the plates: near-black maroon in game
@@ -1047,8 +1085,14 @@ def to_budget(obj, item, keep_uv=False):
     piece shades by COLOR_0 and the strata). `keep_uv` keeps the textures for a colour bake
     (`strip_to_rock` after it)."""
     role = item['role']
-    budget = CRISP_BUDGET if CRISP else BUDGET
-    target = budget[item['levels']] * (1.0 if role == 'straight' else 1.15)
+    if CRISP:
+        # A little under the budget: closing the reduced mesh adds a few triangles back.
+        target = CRISP_BUDGET[role] * 0.97
+    else:
+        target = BUDGET[item['levels']] * (1.0 if role == 'straight' else 1.15)
+    if CRISP:
+        # Triangles go where the camera looks: what nobody sees gives its own up first.
+        reduce_unseen(obj, CRISP_BUDGET[role] * UNSEEN_SHARE)
     tris = sum(len(p.vertices) - 2 for p in obj.data.polygons)
     if tris > target:
         bpy.context.view_layer.objects.active = obj
@@ -1062,6 +1106,68 @@ def to_budget(obj, item, keep_uv=False):
         # A slab's plate is flat-shaded, a crisp slab of rock, not a soft field of gradients.
         p.use_smooth = not (SLAB and p.normal.z > 0.9)
     strip_to_rock(obj)
+
+
+UNSEEN_SHARE = 0.1   # of a crisp piece's budget: the triangles left to what nobody sees
+
+
+def mark_behind(obj, role):
+    """Stores, per vertex, how far it lies behind its lip line (`kit_behind`, metres), while the
+    piece is still straight: a bent diagonal and a corner's second arm keep the right depth for
+    the reduction's weights, the charts and the stone grade."""
+    g = get(obj)
+    att = obj.data.attributes.get('kit_behind') or obj.data.attributes.new('kit_behind', 'FLOAT', 'POINT')
+    att.data.foreach_set('value', behind(role, g[:, 0], g[:, 2]).astype(np.float32))
+
+
+def behind_of(obj):
+    """Per vertex: `kit_behind` (else the straight piece's depth, game −Z)."""
+    att = obj.data.attributes.get('kit_behind')
+    out = np.empty(len(obj.data.vertices), np.float32)
+    if att is not None and att.domain == 'POINT':
+        att.data.foreach_get('value', out)
+        return out
+    return get(obj)[:, 2].astype(np.float32) * -1.0
+
+
+def unseen(obj):
+    """Per vertex, whether nobody sees it: more than 1.2 m behind the edge below the plate (the
+    block's back, the plate's underside behind the face; the ground and the neighbours cover
+    them) or at the foot, under the lower ground."""
+    g = get(obj)
+    Y = g[:, 1]
+    d = behind_of(obj)
+    return ((Y < -0.75) & (d > 1.2)) | (Y < float(Y.min()) + 0.3)
+
+
+def reduce_unseen(obj, allowance):
+    """Reduces the faces nobody sees (`unseen`) to about `allowance` triangles, their border
+    with the rest left as it is, so the piece's budget goes to its rim, plates and face."""
+    me = obj.data
+    mask = unseen(obj)
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    count = 0
+    for f in bm.faces:
+        f.select_set(False)
+    for v in bm.verts:
+        v.select_set(bool(mask[v.index]))
+    bm.select_mode = {'VERT'}
+    bm.select_flush_mode()
+    count = sum(len(f.verts) - 2 for f in bm.faces if all(mask[v.index] for v in f.verts))
+    bm.to_mesh(me)
+    bm.free()
+    if count <= allowance:
+        return
+    bpy.ops.object.select_all(action='DESELECT')
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.select_mode(type='VERT')
+    bpy.ops.mesh.decimate(ratio=allowance / count)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    after = sum(len(p.vertices) - 2 for p in me.polygons)
+    print('unseen: %d triangles of the unseen reduced, %d left in the piece' % (count, after))
 
 
 def strip_to_rock(obj):
@@ -1266,23 +1372,28 @@ TEXTURE = 1024   # kit piece textures: exactly this square (the rock pass's tile
 
 
 # The kit's stone, by what a texel is: plate tops close to the ground's value (the references:
-# lit rock #a76b50 beside lit sand #94653a, so tops ≈ 1.05 × the sand's albedo, hue 14–17°, a
-# little less saturated), rims and shoulders a mid tone, the face dark; the dark lives in the
-# cracks and under the rims, never on the tops. Sand settles in the tops' hollows and over their
-# back third (the ground's albedo: charred-sand × its biome tint), so a plate grows out of the
-# ground. Judged in game under the Charred light (D130).
-STONE_TOP = '#a0684f'
-STONE_RIM = '#6e4031'
+# lit rock beside lit sand, tops = 1.0-1.1 x the sand in game) and at the sand's hue in game, a
+# little paler and less saturated; rims and shoulders a mid tone, the face dark; the dark lives in
+# the cracks and under the rims, never on the tops. The Charred light is pink-violet and turns a
+# dull colour far more than the saturated sand, so the tops' albedo sits yellower (hue about 35)
+# to read at the sand's hue (about 16) in game. Judged in game under the Charred light (D130).
+STONE_TOP = '#876c3b'    # reads #6c4a3a in game: the sand's hue, saturation 0.45
+STONE_COOL = '#7e6b41'   # the tops' greyer patches (the mottling drifts toward it)
+STONE_EDGE = '#bca761'   # a broken edge catching the light: the bevel along rims and plate steps
+STONE_RIM = '#6a4127'
 STONE_FACE = '#4a2520'
-STONE_DUST = '#9a6833'
+STONE_DUST = '#9a6833'   # the ground's sand, over a plate's back third
+STONE_PALE = '#ab9652'   # pale dust settled in hollows and drifts
+STONE_VALUE = 0.40       # the tops' median luma (display values), whatever the weathering does
 STONE_CONTRAST = 1.3
 STONE_GRAIN = 0.06       # fine grain: texel value varies by about this much (weathered, pitted stone)
 
 
 def texel_attributes(obj, size):
-    """Per texel of the piece's UV layout: how far the surface faces up (normal Z), how far it
-    lies behind the edge line (game −Z), its height (game Y), and which texels are covered;
-    spread a few texels past each island so filtering finds the same values."""
+    """Per texel of the piece's UV layout: how far the surface faces up (the reduced piece's
+    face normal Z), how far it lies behind the edge line (`kit_behind`), its position (Blender
+    x, y, z; z is the height), and which texels are covered; spread a few texels past each
+    island so filtering finds the same values. Returns (up, behind, position[3], cover)."""
     me = obj.data
     me.calc_loop_triangles()
     uv = np.empty(len(me.loops) * 2, np.float32)
@@ -1291,7 +1402,8 @@ def texel_attributes(obj, size):
     co = np.empty(len(me.vertices) * 3, np.float32)
     me.vertices.foreach_get('co', co)
     co = co.reshape(-1, 3)
-    out = np.zeros((3, size, size), np.float32)
+    depth = behind_of(obj)
+    out = np.zeros((5, size, size), np.float32)
     cover = np.zeros((size, size), bool)
     for t in me.loop_triangles:
         a, b, c = (uv[i] for i in t.loops)
@@ -1304,33 +1416,154 @@ def texel_attributes(obj, size):
         u = ((b[1] - c[1]) * (xs - c[0]) + (c[0] - b[0]) * (ys - c[1])) / den
         v = ((c[1] - a[1]) * (xs - c[0]) + (a[0] - c[0]) * (ys - c[1])) / den
         inside = (u >= -0.02) & (v >= -0.02) & (u + v <= 1.02)
-        p = [co[i] for i in t.vertices]
-        # Blender frame: Z up (the facing), Y = game −Z (how far behind the edge), Z = height.
+        i, j, k = t.vertices
+        w = 1 - u - v
         fields = (np.full(xs.shape, t.normal.z, np.float32),
-                  p[0][1] * u + p[1][1] * v + p[2][1] * (1 - u - v),
-                  p[0][2] * u + p[1][2] * v + p[2][2] * (1 - u - v))
-        for k, f in enumerate(fields):
-            out[k, y0:y1 + 1, x0:x1 + 1][inside] = f[inside]
+                  depth[i] * u + depth[j] * v + depth[k] * w,
+                  co[i][0] * u + co[j][0] * v + co[k][0] * w,
+                  co[i][1] * u + co[j][1] * v + co[k][1] * w,
+                  co[i][2] * u + co[j][2] * v + co[k][2] * w)
+        for n, f in enumerate(fields):
+            out[n, y0:y1 + 1, x0:x1 + 1][inside] = f[inside]
         cover[y0:y1 + 1, x0:x1 + 1] |= inside
     known = cover.copy()
     for _ in range(12):
         for axis, step in ((0, 1), (0, -1), (1, 1), (1, -1)):
             near_known = np.roll(known, step, axis)
             take = ~known & near_known
-            for k in range(3):
-                out[k][take] = np.roll(out[k], step, axis)[take]
+            for n in range(5):
+                out[n][take] = np.roll(out[n], step, axis)[take]
             known |= take
-    return out[0], out[1], out[2], cover
+    return out[0], out[1], out[2:5], cover
 
 
-def grade_stone(img, obj):
+def _lattice(ix, iy, iz, seed):
+    """A hash of integer lattice points, 0…1."""
+    h = (ix * 374761393 + iy * 668265263 + iz * 2246822519 + seed * 3266489917) & 0xffffffff
+    h = ((h ^ (h >> 15)) * 2246822519) & 0xffffffff
+    h = ((h ^ (h >> 13)) * 3266489917) & 0xffffffff
+    return ((h ^ (h >> 16)) & 0xffff) / 65535.0
+
+
+def value_noise(pos, scale, seed, octaves=1):
+    """Smooth noise of object-space positions `pos` (3, …), features `scale` metres across,
+    −1…1; the same stone wherever a texel lies in the layout, so no chart seam shows."""
+    total = np.zeros(pos.shape[1:], np.float32)
+    amp, norm = 1.0, 0.0
+    for o in range(octaves):
+        q = pos / (scale / 2 ** o)
+        i = np.floor(q).astype(np.int64)
+        f = (q - i).astype(np.float32)
+        f = f * f * (3 - 2 * f)
+        acc = np.zeros(pos.shape[1:], np.float32)
+        for dx in (0, 1):
+            for dy in (0, 1):
+                for dz in (0, 1):
+                    wgt = (f[0] if dx else 1 - f[0]) * (f[1] if dy else 1 - f[1]) * (f[2] if dz else 1 - f[2])
+                    acc += wgt * _lattice(i[0] + dx, i[1] + dy, i[2] + dz, seed + 101 * o).astype(np.float32)
+        total += amp * (acc * 2 - 1)
+        norm += amp
+        amp *= 0.5
+    return total / norm
+
+
+def crack_distance(plan, cell, seed):
+    """Metres from each plan position (2, …) to the nearest border of a jittered cell pattern
+    `cell` metres across: the lines short secondary cracks follow."""
+    q = plan / cell
+    i = np.floor(q).astype(np.int64)
+    d1 = np.full(plan.shape[1:], 9.0, np.float32)
+    d2 = np.full(plan.shape[1:], 9.0, np.float32)
+    for dx in (-1, 0, 1):
+        for dy in (-1, 0, 1):
+            cx, cy = i[0] + dx, i[1] + dy
+            px = cx + 0.12 + 0.76 * _lattice(cx, cy, 0, seed)
+            py = cy + 0.12 + 0.76 * _lattice(cx, cy, 1, seed)
+            d = np.hypot(q[0] - px, q[1] - py).astype(np.float32)
+            d2 = np.where(d < d1, d1, np.minimum(d2, d))
+            d1 = np.minimum(d1, d)
+    return (d2 - d1) * 0.5 * cell
+
+
+def edge_distance(obj, pos, where, reach=0.08):
+    """Metres from each texel position (3, h, w) under the mask `where` to the nearest broken
+    edge of the reduced piece's top: a convex fold of more than 35° with an up-facing side,
+    within the plate's thickness (the rim's line and the steps between plates). `reach`
+    elsewhere and beyond."""
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.normal_update()
+    points = []
+    for e in bm.edges:
+        if len(e.link_faces) != 2:
+            continue
+        f, g = e.link_faces
+        if max(f.normal.z, g.normal.z) < 0.6 or f.normal.angle(g.normal, 0.0) < math.radians(35):
+            continue
+        mid = (e.verts[0].co + e.verts[1].co) / 2
+        if mid.z < -0.4 or (g.calc_center_median() - f.calc_center_median()).dot(f.normal) > 0:
+            continue  # below the plate, or a concave fold
+        steps = max(1, int(e.calc_length() / 0.015))
+        for k in range(steps + 1):
+            points.append(e.verts[0].co.lerp(e.verts[1].co, k / steps))
+    bm.free()
+    out = np.full(pos.shape[1:], reach, np.float32)
+    if not points:
+        return out
+    tree = mathutils.kdtree.KDTree(len(points))
+    for k, pt in enumerate(points):
+        tree.insert(pt, k)
+    tree.balance()
+    ys, xs = np.nonzero(where)
+    px, py, pz = pos[0][ys, xs], pos[1][ys, xs], pos[2][ys, xs]
+    dist = np.empty(len(ys), np.float32)
+    for k in range(len(ys)):
+        dist[k] = tree.find((px[k], py[k], pz[k]))[2]
+    out[ys, xs] = np.minimum(dist, reach)
+    return out
+
+
+def stone_detail(obj, name, size, up_hi, missed, occlusion):
+    """What the stone grade and the normal detail share, per texel: the attributes, the
+    full-detail piece's facing `up_hi` (the reduced piece's where the bake `missed`), the masks
+    of the plate tops' weathering and the relief (metres, negative into the stone) of its pits
+    and secondary cracks."""
+    up, depth, pos, cover = texel_attributes(obj, size)
+    seed = zlib.crc32(name.encode()) & 0xffff
+    facing = np.where(missed, up, up_hi)
+    top = smoothstep(0.55, 0.85, facing)
+    plan = pos[:2] + 0.1 * np.stack([value_noise(pos, 0.45, seed + 7), value_noise(pos, 0.45, seed + 8)])
+    # Short secondary cracks: fragments of a cell pattern's borders, hairlines about a
+    # centimetre wide.
+    lines = crack_distance(plan, 0.75, seed + 9)
+    keep = smoothstep(0.1, 0.4, value_noise(pos, 1.2, seed + 10, 2))
+    width = 0.006 + 0.005 * (0.5 + 0.5 * value_noise(pos, 0.3, seed + 11))
+    crack = (1 - smoothstep(width * 0.4, width, lines)) * keep * top
+    # Pitted patches: areas most of a metre across, full of small pits.
+    patch = smoothstep(0.1, 0.5, value_noise(pos, 0.8, seed + 12, 2)) * top
+    # Pits of mixed sizes, irregular (two scales against each other, the plan warped first).
+    warp = pos.copy()
+    warp[0] += 0.04 * value_noise(pos, 0.13, seed + 15)
+    warp[1] += 0.04 * value_noise(pos, 0.13, seed + 16)
+    pits = smoothstep(0.45, 0.75, 0.6 * value_noise(warp, 0.045, seed + 13, 2)
+                      + 0.6 * value_noise(warp, 0.11, seed + 17)) * patch
+    relief = -0.006 * crack - 0.004 * pits - 0.0015 * patch * (0.5 + 0.5 * value_noise(pos, 0.08, seed + 14))
+    return dict(up=up, facing=facing, top=top, behind=depth, pos=pos, cover=cover, seed=seed,
+                crack=crack, patch=patch, pits=pits, relief=relief, occlusion=occlusion)
+
+
+def grade_stone(img, obj, detail):
     """Regrades a baked base colour to the kit's stone by what each texel is (see STONE_*): the
     texture's own light and dark kept round each part's colour (widened by STONE_CONTRAST, its
-    darkest marks, Tripo's painted cracks, kept dark but never black), sand in the tops' hollows
-    and over their back third, and a fine grain."""
+    darkest marks, Tripo's painted cracks, kept dark but never black). The plate tops weather:
+    half-metre mottling in value and toward a cooler grey, darker pitted patches, short
+    secondary cracks, pale dust in hollows and drifts, a lit bevel along rims and plate steps,
+    the ground's sand over their back third; their median value stays STONE_VALUE."""
     px = materials.read(img)
     h, w = px.shape[:2]
-    up, behind, height, cover = texel_attributes(obj, w)
+    behind_, pos, cover = detail['behind'], detail['pos'], detail['cover']
+    top, seed, occ = detail['top'], detail['seed'], detail['occlusion']
+    height = pos[2]
     rgb = px[..., :3]
     weights = np.array([0.2126, 0.7152, 0.0722], np.float32)
     luma = np.maximum(rgb @ weights, 1e-4)
@@ -1338,7 +1571,9 @@ def grade_stone(img, obj):
     def colour(hex_):
         return np.array([int(hex_[i:i + 2], 16) / 255 for i in (1, 3, 5)], np.float32)
 
-    top = smoothstep(0.55, 0.85, up)
+    def mix(a, b, t):
+        return a * (1 - t[..., None]) + b * t[..., None]
+
     # Each part keeps its own light and dark round its own colour: the tops' median is the tops'
     # colour, the rest's median the rims' and face's.
     upward = cover & (top > 0.5)
@@ -1348,31 +1583,64 @@ def grade_stone(img, obj):
     rel = np.log(luma / (med_top * top + med_rest * (1 - top)))
     rel = np.maximum(rel * STONE_CONTRAST, math.log(0.45))
     band = smoothstep(-1.2, -0.5, height)  # the rims and shoulders: the top metre of the face
-    base = (colour(STONE_FACE)[None, None] * (1 - band[..., None])
-            + colour(STONE_RIM)[None, None] * band[..., None])
-    base = base * (1 - top[..., None]) + colour(STONE_TOP)[None, None] * top[..., None]
+    base = mix(np.broadcast_to(colour(STONE_FACE), (h, w, 3)), colour(STONE_RIM)[None, None], band)
     rng = np.random.default_rng(zlib.crc32(img.name.encode()))
     grain = rng.normal(0.0, 1.0, (h, w)).astype(np.float32)
     for _ in range(2):
         grain = (grain + np.roll(grain, 1, 0) + np.roll(grain, 1, 1) + np.roll(grain, -1, 0) + np.roll(grain, -1, 1)) / 5
     grain = 1.0 + STONE_GRAIN * 0.5 * grain / max(float(grain.std()), 1e-4)
-    out = base * (np.exp(rel) * grain)[..., None]
-    # Sand: in the tops' hollows (a little), over their back third (most), on up-facing texels only.
-    back = smoothstep(BACK * 0.55, BACK * 0.95, behind)
-    hollow = np.clip(-rel / 0.5, 0.0, 1.0) * 0.35
-    dust = np.clip(np.maximum(back * 0.75, hollow), 0.0, 0.85) * top
-    out = out * (1 - dust[..., None]) + colour(STONE_DUST)[None, None] * grain[..., None] * dust[..., None]
+    # The plate top: mottled half a metre across, drifting cooler and greyer in places.
+    mottle = value_noise(pos, 0.5, seed + 1, 2)
+    drift = value_noise(pos, 1.3, seed + 2)
+    cool = 0.6 * smoothstep(-0.1, 0.6, value_noise(pos, 0.6, seed + 3, 2))
+    plate = mix(np.broadcast_to(colour(STONE_TOP), (h, w, 3)), colour(STONE_COOL)[None, None], cool)
+    plate = plate * np.exp(0.10 * mottle + 0.05 * drift)[..., None]
+    plate = plate * ((1 - 0.12 * detail['patch']) * (1 - 0.3 * detail['pits']))[..., None]
+    # The face and rim take a little of the mottling too, so no part is one flat colour.
+    base = base * np.exp(0.06 * mottle)[..., None]
+    out = mix(base, plate, top) * (np.exp(rel) * grain)[..., None]
+    out = out * (1 - 0.5 * detail['crack'])[..., None]
+    # Pale dust: in the tops' hollows (where the occlusion bake found a crease, but not down a
+    # deep crack) and in drifts; never in a crack.
+    crease = 1 - occ
+    hollow = smoothstep(0.06, 0.22, crease) * (1 - smoothstep(0.45, 0.7, crease))
+    drifts = smoothstep(0.25, 0.7, value_noise(pos, 0.7, seed + 4, 2)) * 0.45
+    pale = np.clip(np.maximum(0.75 * hollow, drifts), 0.0, 0.8) * top * (1 - detail['crack'])
+    out = mix(out, colour(STONE_PALE)[None, None] * grain[..., None], pale)
+    # The lit bevel: where the full-detail surface turns over a broken edge near the top, and
+    # along the reduced piece's own rim and plate steps.
+    facing = detail['facing']
+    turning = (smoothstep(0.15, 0.45, facing) * (1 - smoothstep(0.8, 0.95, facing))
+               * smoothstep(-0.4, -0.12, height))
+    edge = edge_distance(obj, pos, cover & (height > -0.5))
+    line = (1 - smoothstep(0.0, 0.06, edge)) * smoothstep(-0.45, -0.2, height)
+    bevel = np.clip(np.maximum(0.8 * turning, 0.7 * line), 0.0, 1.0) * (1 - smoothstep(0.3, 0.6, crease))
+    out = mix(out, colour(STONE_EDGE)[None, None] * grain[..., None], 0.55 * bevel)
+    # The tops' median value stays put, whatever the weathering did.
+    flat = cover & (top > 0.9) & (behind_ < BACK * 0.5)
+    if flat.any():
+        now = float(np.median(out[flat] @ weights))
+        out = out * (1 + (STONE_VALUE / max(now, 1e-3) - 1) * top)[..., None]
+    # Sand: over the tops' back third, on up-facing texels only, so a plate grows out of the ground.
+    back = smoothstep(BACK * 0.55, BACK * 0.95, behind_)
+    dust = np.clip(back * 0.75, 0.0, 0.85) * top
+    out = mix(out, colour(STONE_DUST)[None, None] * grain[..., None], dust)
     px[..., :3] = np.clip(out, 0.0, 1.0)
     materials.write(img, px)
-    print('stone: top %s, face %s' % (
-        np.round(out[cover & (top > 0.9)].mean(axis=0), 3).tolist() if (cover & (top > 0.9)).any() else '-',
-        np.round(out[cover & (top < 0.1) & (band < 0.1)].mean(axis=0), 3).tolist()
-        if (cover & (top < 0.1) & (band < 0.1)).any() else '-'))
+
+    def stats(mask):
+        if not mask.any():
+            return '-'
+        c = np.median(out[mask], axis=0)
+        return '#%02x%02x%02x saturation %.2f' % (*(int(round(float(k) * 255)) for k in c),
+                                                  float((c.max() - c.min()) / max(c.max(), 1e-4)))
+    print('stone: top %s, face %s' % (stats(flat), stats(cover & (top < 0.1) & (band < 0.1))))
 
 
-def grain_normals(img, strength=0.07):
+def detail_normals(img, detail, strength=0.07):
     """Weathered, pitted stone in the normal map too: a fine grain (a texel or two across) and a
-    coarser pitting tilt the baked tangent normals by a few degrees, then they are renormalised."""
+    coarser pitting tilt the baked tangent normals by a few degrees, and the tops' pits and
+    secondary cracks (`stone_detail`'s relief, metres) by their true slope; then renormalised."""
     px = materials.read(img)
     h, w = px.shape[:2]
     rng = np.random.default_rng(zlib.crc32(img.name.encode()))
@@ -1383,13 +1651,20 @@ def grain_normals(img, strength=0.07):
             f = (f + np.roll(f, 1, 0) + np.roll(f, 1, 1) + np.roll(f, -1, 0) + np.roll(f, -1, 1)) / 5
         return f / max(float(f.std()), 1e-4)
 
+    def slope(f, axis):
+        return (np.roll(f, -1, axis) - np.roll(f, 1, axis)) * 0.5
+
     # The slope of a height field gives the tilt: fine grain plus coarser pits.
     height = field(1) + 0.6 * field(6)
-    dx = (np.roll(height, -1, 1) - np.roll(height, 1, 1)) * 0.5
-    dy = (np.roll(height, -1, 0) - np.roll(height, 1, 0)) * 0.5
     n = px[..., :3] * 2.0 - 1.0
-    n[..., 0] -= strength * dx
-    n[..., 1] -= strength * dy
+    n[..., 0] -= strength * slope(height, 1)
+    n[..., 1] -= strength * slope(height, 0)
+    # The relief is in metres: its slope per texel over the metres a texel spans there.
+    pos, relief = detail['pos'], detail['relief']
+    for k, axis in ((0, 1), (1, 0)):
+        span = np.sqrt(sum(slope(pos[c], axis) ** 2 for c in range(3)))
+        tilt = slope(relief, axis) / np.clip(span, 0.002, 0.05)
+        n[..., k] -= np.clip(tilt, -1.2, 1.2) * detail['cover']
     n /= np.maximum(np.linalg.norm(n, axis=2, keepdims=True), 1e-4)
     px[..., :3] = n * 0.5 + 0.5
     materials.write(img, px)
@@ -1397,31 +1672,15 @@ def grain_normals(img, strength=0.07):
 
 def bake_textures(obj, high, item):
     """A textured crisp piece (spec item "textured"): the reduced piece gets its own UV layout
-    (smart projection, islands packed with a margin, kept 16 px off the border) and one material
-    whose maps are baked from the full-detail fitted piece `high` (Tripo's material on it):
-    baseColor (its albedo), a tangent normal map (OpenGL +Y: the chipped rims and bedding
-    breaks the reduction loses) and an ORM (occlusion baked from `high`, roughness 0.85, metal
-    0), each exactly TEXTURE². The shared stone palette grades the base colour once
-    tools/assets/stone.py lands."""
+    (the few charts `chart_seams` marked, packed with a margin, kept 16 px off the border) and
+    one material whose maps are baked from the full-detail fitted piece `high` (Tripo's
+    material on it): baseColor (its albedo, regraded by `grade_stone`), a tangent normal map
+    (OpenGL +Y: the chipped rims, small cracks and bedding breaks the reduction loses, plus
+    `detail_normals`) and an ORM (occlusion baked from `high`, roughness 0.85, metal 0), each
+    exactly TEXTURE²."""
     me = obj.data
     scene, layer = bpy.context.scene, bpy.context.view_layer
-    # Own UVs.
-    for uv in list(me.uv_layers):
-        me.uv_layers.remove(uv)
-    me.uv_layers.new(name='UVMap')
-    bpy.ops.object.select_all(action='DESELECT')
-    obj.select_set(True)
-    layer.objects.active = obj
-    bpy.ops.object.mode_set(mode='EDIT')
-    bpy.ops.mesh.select_all(action='SELECT')
-    bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.01, area_weight=0.0,
-                             correct_aspect=True, scale_to_bounds=False)
-    bpy.ops.uv.pack_islands(rotate=True, margin=0.012)
-    bpy.ops.object.mode_set(mode='OBJECT')
-    m = 16.0 / TEXTURE
-    uv = np.empty(len(me.loops) * 2, np.float32)
-    me.uv_layers.active.data.foreach_get('uv', uv)
-    me.uv_layers.active.data.foreach_set('uv', (m + uv * (1 - 2 * m)).astype(np.float32))
+    unwrap_charts(obj)
     # One material, its maps baked from the full-detail piece.
     mat = bpy.data.materials.new('rock')
     mat.use_nodes = True
@@ -1430,8 +1689,9 @@ def bake_textures(obj, high, item):
     me.materials.clear()
     me.materials.append(mat)
 
-    def image(name, colour):
-        img = bpy.data.images.new('%s-%s' % (obj.name, name), TEXTURE, TEXTURE, alpha=False)
+    def image(name, colour, float_buffer=False):
+        img = bpy.data.images.new('%s-%s' % (obj.name, name), TEXTURE, TEXTURE, alpha=False,
+                                  float_buffer=float_buffer)
         if not colour:
             img.colorspace_settings.name = 'Non-Color'
         node = nt.nodes.new('ShaderNodeTexImage')
@@ -1439,6 +1699,7 @@ def bake_textures(obj, high, item):
         return node
 
     base, normal, orm = image('base', True), image('normal', False), image('orm', False)
+    work = image('work', False, True)   # what the grade reads: the full-detail facing, occlusion
     # Where a bake ray misses the full-detail piece the texel keeps what it held: a mid stone and
     # a flat normal, so a miss reads as plain rock, never as a black seam.
     fill = np.ones((TEXTURE, TEXTURE, 4), np.float32)
@@ -1455,29 +1716,38 @@ def bake_textures(obj, high, item):
                  margin_type='EXTEND', target='IMAGE_TEXTURES', use_clear=False)
     nt.nodes.active = base
     bpy.ops.object.bake(type='DIFFUSE', pass_filter={'COLOR'}, **reach)
-    grade_stone(base.image, obj)
     nt.nodes.active = normal
     bpy.ops.object.bake(type='NORMAL', normal_space='TANGENT', **reach)
-    grain_normals(normal.image)
-    ao = bpy.data.images.new('%s-ao' % obj.name, TEXTURE, TEXTURE, alpha=False, float_buffer=True)
-    ao.colorspace_settings.name = 'Non-Color'
-    orm.image, keep = ao, orm.image
-    nt.nodes.active = orm
+    # The full-detail piece's facing (object space; a miss keeps the fill, and the reduced
+    # piece's facing stands in) and its occlusion.
+    fill[..., :3] = (0.5, 0.5, 0.5)
+    materials.write(work.image, fill)
+    nt.nodes.active = work
+    bpy.ops.object.bake(type='NORMAL', normal_space='OBJECT', **reach)
+    facing = materials.read(work.image)[..., :3] * 2.0 - 1.0
+    missed = np.abs(facing).max(axis=2) < 0.05
+    fill[..., :3] = (1.0, 1.0, 1.0)
+    materials.write(work.image, fill)
     scene.world.light_settings.distance = 1.5
     bpy.ops.object.bake(type='AO', **reach)
-    occ = np.clip(materials.read(ao)[..., 0], 0.0, 1.0)
+    occ = np.clip(materials.read(work.image)[..., 0], 0.0, 1.0)
+    detail = stone_detail(obj, obj.name, TEXTURE, facing[..., 2], missed, occ)
+    print('texture: %.0f %% of the texels used' % (100.0 * float(detail['cover'].mean())))
+    grade_stone(base.image, obj, detail)
+    detail_normals(normal.image, detail)
     px = np.ones((TEXTURE, TEXTURE, 4), np.float32)
     px[..., 0] = 0.35 + 0.65 * occ
     px[..., 1] = 0.85
     px[..., 2] = 0.0
-    orm.image = keep
-    materials.write(keep, px)
-    bpy.data.images.remove(ao)
+    materials.write(orm.image, px)
+    keep, scratch = orm.image, work.image
     # Wire: base colour, normal map, ORM (roughness, metal and glTF occlusion).
     nt.links.new(base.outputs['Color'], bsdf.inputs['Base Color'])
     bump = nt.nodes.new('ShaderNodeNormalMap')
     nt.links.new(normal.outputs['Color'], bump.inputs['Color'])
     nt.links.new(bump.outputs['Normal'], bsdf.inputs['Normal'])
+    nt.nodes.remove(work)
+    bpy.data.images.remove(scratch)
     nt.nodes.remove(orm)  # the bake target; _wire adds the ORM's own node
     materials._wire(mat, keep, True)
     bpy.data.objects.remove(high, do_unlink=True)
@@ -1487,18 +1757,156 @@ def bake_textures(obj, high, item):
                                      for n in nt.nodes if n.type == 'TEX_IMAGE' and n.image))
 
 
-def sharp_edges(obj, angle=35.0):
+def sharp_edges(obj, angle=35.0, seams=False):
     """Smooth shading within a fracture plane, hard across the fractures: edges whose faces
-    meet at more than `angle` degrees are sharp (the glTF export splits them)."""
+    meet at more than `angle` degrees are sharp (the glTF export splits them). With `seams`,
+    chart seams are sharp too (the export splits those vertices anyway)."""
     me = obj.data
     for p in me.polygons:
         p.use_smooth = True
     me.set_sharp_from_angle(angle=math.radians(angle))
+    if seams:
+        seam = np.empty(len(me.edges), bool)
+        me.edges.foreach_get('use_seam', seam)
+        sharp = np.empty(len(me.edges), bool)
+        me.edges.foreach_get('use_edge_sharp', sharp)
+        me.edges.foreach_set('use_edge_sharp', sharp | seam)
     me.update()
 
 
-def bake_crisp_colour(obj):
-    """COLOR_0 for a crisp piece, per corner: the kit's palette by the face's own facing (tan on
+SHARP_TEXTURED = 60.0   # a textured piece's hard folds, degrees (each one splits vertices)
+CHART_TOP, CHART_FACE, CHART_HIDDEN = 0, 1, 2
+CHART_MIN = 0.35     # m²: a patch smaller than this joins the chart round it
+CHART_SCALE = {CHART_TOP: 1.25, CHART_FACE: 1.0, CHART_HIDDEN: 0.3}  # texel density by chart
+
+
+def chart_seams(obj):
+    """Marks the seams of a textured piece's few charts and stores each face's chart
+    (`kit_chart`): the plate top (up-facing, within the plate's thickness), the face (rim, face
+    and the ends' front), and what nobody sees (the cut back, the foot's underside, the ends
+    more than 1.2 m behind the edge under the plate). Patches under CHART_MIN m² join the chart
+    with which they share the longest border, so a chip or a ledge never becomes its own
+    island; each seam vertex is split once in the export, so few charts mean few vertices."""
+    me = obj.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.faces.ensure_lookup_table()
+    fill = bm.faces.layers.int.get('kit_fill')
+    back = bm.verts.layers.float.get('kit_behind')
+    foot = min(v.co.z for v in bm.verts)
+    label = np.empty(len(bm.faces), np.int32)
+    for f in bm.faces:
+        c = f.calc_center_median()
+        d = sum(v[back] for v in f.verts) / len(f.verts) if back is not None else c.y
+        hidden = (fill is not None and f[fill] == 1) or (f.normal.z < -0.7 and c.z < foot + 0.3) \
+            or (d > 1.2 and c.z < -0.75)
+        label[f.index] = CHART_HIDDEN if hidden else (
+            CHART_TOP if f.normal.z > 0.5 and c.z > -0.45 else CHART_FACE)
+    area = np.array([f.calc_area() for f in bm.faces])
+    for _ in range(8):
+        # Connected patches of one label; the small ones take their largest neighbour's.
+        patch = -np.ones(len(bm.faces), np.int64)
+        sizes = []
+        for f in bm.faces:
+            if patch[f.index] >= 0:
+                continue
+            k, stack, total = len(sizes), [f], 0.0
+            patch[f.index] = k
+            while stack:
+                g = stack.pop()
+                total += area[g.index]
+                for e in g.edges:
+                    for o in e.link_faces:
+                        if patch[o.index] < 0 and label[o.index] == label[g.index]:
+                            patch[o.index] = k
+                            stack.append(o)
+            sizes.append(total)
+        border = {}
+        for e in bm.edges:
+            if len(e.link_faces) != 2:
+                continue
+            a, b = (patch[f.index] for f in e.link_faces)
+            if a != b:
+                length = e.calc_length()
+                border.setdefault(a, {}).setdefault(b, 0.0)
+                border.setdefault(b, {}).setdefault(a, 0.0)
+                border[a][b] += length
+                border[b][a] += length
+        first = {}
+        for f in bm.faces:
+            first.setdefault(patch[f.index], label[f.index])
+        moved = False
+        for k in np.argsort(sizes):
+            if sizes[k] >= CHART_MIN or k not in border:
+                continue
+            # The longest border with a patch that is not about to move itself.
+            near = max(border[k].items(), key=lambda kv: kv[1] * (1.0 if sizes[kv[0]] >= CHART_MIN else 0.01))[0]
+            if first[near] != first[k]:
+                label[patch == k] = first[near]
+                moved = True
+        if not moved:
+            break
+    seams = 0
+    for e in bm.edges:
+        e.seam = len(e.link_faces) == 2 and bool(label[e.link_faces[0].index] != label[e.link_faces[1].index])
+        seams += int(e.seam)
+    layer = bm.faces.layers.int.get('kit_chart') or bm.faces.layers.int.new('kit_chart')
+    for f in bm.faces:
+        f[layer] = int(label[f.index])
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+    print('charts: %d patches, %d seam edges; top %.1f m², face %.1f m², hidden %.1f m²' % (
+        len(sizes), seams, *(float(area[label == k].sum()) for k in (CHART_TOP, CHART_FACE, CHART_HIDDEN))))
+
+
+def unwrap_charts(obj):
+    """The piece's own UVs: each chart unwrapped along the seams `chart_seams` marked, scaled
+    to one texel density (the top a little finer, what nobody sees much coarser), packed, and
+    kept 16 px off the border."""
+    me = obj.data
+    scene, layer = bpy.context.scene, bpy.context.view_layer
+    for uv in list(me.uv_layers):
+        me.uv_layers.remove(uv)
+    me.uv_layers.new(name='UVMap')
+    bpy.ops.object.select_all(action='DESELECT')
+    obj.select_set(True)
+    layer.objects.active = obj
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.uv.unwrap(method='ANGLE_BASED', fill_holes=True, correct_aspect=True, margin=0.01)
+    bpy.ops.uv.select_all(action='SELECT')
+    bpy.ops.uv.average_islands_scale()
+    bpy.ops.object.mode_set(mode='OBJECT')
+    # Density by chart (the pack moves the islands and keeps their sizes' ratios).
+    chart = np.empty(len(me.polygons), np.int32)
+    me.attributes['kit_chart'].data.foreach_get('value', chart)
+    n = len(me.loops)
+    uv = np.empty(n * 2, np.float32)
+    me.uv_layers.active.data.foreach_get('uv', uv)
+    uv = uv.reshape(-1, 2)
+    starts = np.empty(len(me.polygons), np.int64)
+    counts = np.empty(len(me.polygons), np.int64)
+    me.polygons.foreach_get('loop_start', starts)
+    me.polygons.foreach_get('loop_total', counts)
+    loop_chart = np.repeat(chart, counts)
+    for k, scale in CHART_SCALE.items():
+        uv[loop_chart == k] *= scale
+    me.uv_layers.active.data.foreach_set('uv', uv.ravel())
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.uv.select_all(action='SELECT')
+    bpy.ops.uv.pack_islands(rotate=True, rotate_method='ANY', margin=0.012)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    m = 16.0 / TEXTURE
+    uv = np.empty(n * 2, np.float32)
+    me.uv_layers.active.data.foreach_get('uv', uv)
+    me.uv_layers.active.data.foreach_set('uv', (m + uv * (1 - 2 * m)).astype(np.float32))
+
+
+def bake_crisp_colour(obj, per_vertex=False):
+    """COLOR_0 for a crisp piece, per corner (per vertex, the corners' mean, when `per_vertex`:
+    a textured piece's fallback must not split its vertices in the export): the kit's palette by the face's own facing (tan on
     up-facing plates, ledges and broken tops, the face's red-brown, darker low on the face),
     shaded by occlusion and concavity (`bake_form_colour`'s terms), and modulated by the Tripo
     texture's own value (its plate-to-plate differences, its dark cracks, lighter broken edges)
@@ -1603,8 +2011,16 @@ def bake_crisp_colour(obj):
     rgb = np.clip(base * (shade * ratio)[:, None], 0, 1)
     for att in [att for att in me.color_attributes if att.name == 'COLOR_0']:
         me.color_attributes.remove(att)
-    attr = me.color_attributes.new('COLOR_0', 'FLOAT_COLOR', 'CORNER')
-    attr.data.foreach_set('color', np.concatenate([rgb, np.ones((n, 1))], 1).astype(np.float32).ravel())
+    if per_vertex:
+        total = np.zeros((len(me.vertices), 3))
+        np.add.at(total, loop_vert, rgb)
+        mean = total / np.maximum(np.bincount(loop_vert, minlength=len(me.vertices)), 1)[:, None]
+        attr = me.color_attributes.new('COLOR_0', 'FLOAT_COLOR', 'POINT')
+        attr.data.foreach_set('color', np.concatenate(
+            [mean, np.ones((len(mean), 1))], 1).astype(np.float32).ravel())
+    else:
+        attr = me.color_attributes.new('COLOR_0', 'FLOAT_COLOR', 'CORNER')
+        attr.data.foreach_set('color', np.concatenate([rgb, np.ones((n, 1))], 1).astype(np.float32).ravel())
     me.color_attributes.active_color = attr
     me.color_attributes.render_color_index = me.color_attributes.find('COLOR_0')
     print('crisp colour: texture ratio %.2f…%.2f, colour mean %s' % (
@@ -1801,13 +2217,16 @@ def finish(obj, item, folder, asset_id, title, tags, license_):
     if CRISP:
         to_budget(obj, item, keep_uv=True)
         close_mesh(obj)
-        bake_crisp_colour(obj)
+        bake_crisp_colour(obj, per_vertex=textured)
         # Hard breaks first: the normal map is baked against the shading the piece ships with
-        # (a textured piece breaks only at its big folds; its normal map carries the rest).
-        sharp_edges(obj, 60.0 if textured else 35.0)
+        # (a textured piece breaks only at its chart seams and big folds; its normal map
+        # carries the rest).
         if textured:
+            chart_seams(obj)
+            sharp_edges(obj, SHARP_TEXTURED, seams=True)
             bake_textures(obj, high, item)
         else:
+            sharp_edges(obj, 35.0)
             strip_to_rock(obj)
     else:
         to_budget(obj, item)
@@ -1889,6 +2308,7 @@ def run_fit(spec_path, source, only):
                 remesh_smooth(obj)
             retop(obj, src['role'])
             cut(obj, src)
+            mark_behind(obj, src['role'])
             if item['role'] == 'diagonal':
                 bend(obj, item['turn'])
             name = prefix + item['name']
