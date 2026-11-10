@@ -1,0 +1,7 @@
+{
+  "id": "scenery.charred-block-a",
+  "name": "Fallen block, broad",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.environment.charred-block-a"
+}

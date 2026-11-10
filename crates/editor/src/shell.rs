@@ -1105,7 +1105,7 @@ impl Shell {
         if session.blocks.biomes.is_empty()
             && let Some(data) = &self.data
         {
-            for id in canopy_content::map::BIOMES {
+            for id in content.biomes.keys() {
                 if !resources.looks.contains_key(id)
                     && let Ok(look) = canopy_scene::Look::load(data, id)
                 {

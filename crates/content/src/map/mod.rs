@@ -67,9 +67,9 @@ pub fn valid_size(size: u32) -> bool {
 pub const MAP_HALO: u32 = 16;
 /// The biome of a map that names none.
 pub const DEFAULT_BIOME: &str = "frozen-dream";
-/// The base game's biomes (D80, D82), which the editor's biome picker offers. A map may
-/// name any biome of its packages' `landscape/biomes/` ([`crate::Content::biomes`],
-/// checked by the map validation).
+/// The base game's first biomes (D80, D82), the fallbacks of tools that need one. A map
+/// may name any biome of its packages' `landscape/biomes/` ([`crate::Content::biomes`],
+/// checked by the map validation), and the editor's biome picker offers all of them.
 pub const BIOMES: [&str; 2] = [DEFAULT_BIOME, "underleaf"];
 
 /// A number that must equal `N` (format and section versions).
