@@ -58,9 +58,36 @@ pub struct FrameUniform {
     /// The water medium ([`crate::shade`]): x world x and z of its vertex 0, y 1 / its
     /// vertices per side, z 1 with water (0 without), w the highest water level.
     pub water: [f32; 4],
+    /// The sun's width ([`Lighting::shadow_spread`], [`penumbra`]): x the filter radius,
+    /// in the sun map's uv, a shadow gains per unit of the map's depth between a caster
+    /// and what it shades (0: one width everywhere); y the widest radius, uv.
+    pub penumbra: [f32; 4],
+    /// The canyons' shade ([`Lighting::canyon_shade`], `sky_light` in `lighting.wgsl`):
+    /// rgb what the ambient light keeps where the terrain hides the whole sky (linear),
+    /// w its strength (0: none, or no terrain to read the sky's cover from).
+    pub canyon: [f32; 4],
 }
 
-const _: () = assert!(std::mem::size_of::<FrameUniform>() == 720);
+const _: () = assert!(std::mem::size_of::<FrameUniform>() == 752);
+
+/// The frame's penumbra row for a sun `spread` degrees wide seen through `shadow` (world
+/// → the sun map's clip): a point `d` metres behind its caster is lit by the part of the
+/// sun's disk the caster leaves, a disk of radius `d · tan(spread / 2)` around it in
+/// the map, no wider than [`crate::shadow::penumbra_reach`].
+fn penumbra(shadow: Mat4, spread: f32) -> [f32; 4] {
+    // The orthographic map's scales: uv and depth per metre.
+    let uv = shadow.row(0).truncate().length() * 0.5;
+    let depth = shadow.row(2).truncate().length();
+    if spread <= 0.0 || uv <= 0.0 || depth <= 0.0 {
+        return [0.0; 4];
+    }
+    [
+        (spread.to_radians() * 0.5).tan() * uv / depth,
+        crate::shadow::penumbra_reach(spread) * uv,
+        0.0,
+        0.0,
+    ]
+}
 
 /// Most point lights the frame buffer holds: the scenery's in view
 /// ([`crate::scenery_lights`]), then the marks' and the effects'.
@@ -182,8 +209,9 @@ pub struct FrameParams<'a> {
     pub fog: Option<u32>,
     /// Some unit covers the scenery cutaway's mask.
     pub cutaway: bool,
-    /// The world's frame shade: origin of vertex 0 and vertices per side; `None` without.
-    pub shade: Option<(f32, u32)>,
+    /// The world's shade texture (the painted frame shade, the sky's cover); `None`
+    /// without a terrain.
+    pub shade: Option<crate::shade::ShadePlacement>,
     /// The world fog (none in the minimap and the portrait).
     pub world_fog: crate::world_fog::WorldFog,
     /// The world's voids; `None` without.
@@ -236,11 +264,11 @@ impl FrameUniform {
                 [1.0 / size.max(1) as f32, 1.0, size as f32, 0.0]
             }),
             cutaway: match p.shade {
-                Some((origin, vertices)) => [
+                Some(shade) => [
                     if p.cutaway { 1.0 } else { 0.0 },
-                    1.0,
-                    origin,
-                    1.0 / vertices.max(1) as f32,
+                    if shade.painted { 1.0 } else { 0.0 },
+                    shade.origin,
+                    1.0 / shade.vertices.max(1) as f32,
                 ],
                 None => [if p.cutaway { 1.0 } else { 0.0 }, 0.0, 0.0, 0.0],
             },
@@ -267,6 +295,15 @@ impl FrameUniform {
             water: p.water.map_or([0.0; 4], |w| {
                 [w.origin, 1.0 / w.vertices.max(1) as f32, 1.0, w.top]
             }),
+            penumbra: penumbra(p.shadow_matrix, l.shadow_spread),
+            canyon: v4(
+                l.canyon_shade_tint,
+                if p.shade.is_some_and(|s| s.sky) {
+                    l.canyon_shade
+                } else {
+                    0.0
+                },
+            ),
         }
     }
 

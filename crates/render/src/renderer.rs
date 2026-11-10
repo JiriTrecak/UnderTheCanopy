@@ -224,7 +224,12 @@ pub struct WorldUploader {
     mirror_layout: wgpu::BindGroupLayout,
     kept: crate::kept::Kept,
     effects: EffectsLoader,
+    sky: SkyCache,
 }
+
+/// The sky cover of the terrain a renderer last showed ([`crate::terrain::sky`]), so an
+/// edited terrain computes again only what the edit reaches.
+type SkyCache = std::sync::Arc<std::sync::Mutex<crate::terrain::sky::SkyCover>>;
 
 /// Loads effects' textures and compiles their graph programs on any thread (see
 /// [`Renderer::effects_loader`]); the renderer takes them when it next loads effects.
@@ -282,12 +287,17 @@ impl WorldUploader {
                 // The water as a medium every surface under it is seen through.
                 let water = world.water.as_ref().filter(|w| w.validate(desc).is_ok());
                 let medium = water.and_then(|w| crate::water::medium::WaterMedium::new(desc, w));
+                let mut sky = self.sky.lock().unwrap_or_else(|e| e.into_inner());
+                let side = desc.vertices() as usize;
+                let cover =
+                    (desc.heights.len() == side * side).then(|| sky.update(side, &desc.heights));
                 crate::shade::ShadeGpu::new(
                     device,
                     queue,
                     desc.origin,
                     desc.vertices(),
                     desc.shade.as_deref(),
+                    cover,
                     desc.abyss.as_ref(),
                     medium.as_ref(),
                     water.map_or(&[], |w| &w.profiles[..]),
@@ -620,6 +630,7 @@ impl FrameBindings {
 
 pub struct Renderer {
     graph: FrameGraph,
+    sky: SkyCache,
     /// The water's mirror of the last frame ([`crate::water::mirror`]) and that frame's
     /// view-projection, once the mirror holds a frame of this world at this size.
     mirror: crate::water::mirror::Mirror,
@@ -829,6 +840,7 @@ impl Renderer {
         let mirror = crate::water::mirror::Mirror::new(device, &targets);
         let mut renderer = Self {
             graph,
+            sky: SkyCache::default(),
             mirror,
             mirrored: None,
             frame_layout,
@@ -1034,6 +1046,7 @@ impl Renderer {
             mirror_layout: self.mirror.layout.clone(),
             kept: gpu.kept.clone(),
             effects: self.effects_loader(gpu),
+            sky: self.sky.clone(),
         }
     }
 
@@ -1548,6 +1561,12 @@ impl Renderer {
                 .above
                 .max((hi - focus).min(shadow::MAX_SLICE_REACH));
         }
+        if lighting.shadow_spread > 0.0 {
+            // A wide shadow edge reads the map this far around a point in view.
+            shadow_config.padding = shadow_config
+                .padding
+                .max(shadow::penumbra_reach(lighting.shadow_spread));
+        }
         let ShadowView {
             view_projection: shadow_matrix,
             texel: shadow_texel,
@@ -1648,7 +1667,11 @@ impl Renderer {
             shadow_matrix,
             lighting.sun_direction,
             shadow_texel,
-            lighting.shadow_softness,
+            crate::shadow::filter_reach(
+                lighting.shadow_softness,
+                lighting.shadow_spread,
+                shadow_texel,
+            ),
             crate::frame::NORMAL_OFFSET,
             self.terrain.as_ref().map_or(f32::MIN, TerrainGpu::lowest),
         );
