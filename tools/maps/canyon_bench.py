@@ -1040,9 +1040,47 @@ def e_ground(px, py, x, z, d, level):
     return SAND, NONE
 
 
+# Spot F's ground (the biome's layers 6–10, D147) in its reference's pixels: the mesa top
+# rock plates, washed over with dust in broad areas, crusty rough ground round its empty
+# middle and on its right; plates alone within F_EDGE cells of the rim, so the kit's tops
+# run on into them, and no rough within two more (a cell blends at most four layers); dunes
+# on the low ground right of the mesa, fine sand where they give out.
+FINE_SAND, DUST, DUNES, ROCK_PLATES, ROUGH = 6, 7, 8, 9, 10
+F_EDGE = 3
+# The cells F paints (x0, z0, x1, z1): its dune ground and 8 cells round it.
+F_BOX = (F_ORIGIN[0] * 4 - 8, F_ORIGIN[1] * 4 - 8, (F_ORIGIN[0] + F_COLUMNS) * 4 + 8,
+         (F_ORIGIN[1] + F_ROWS) * 4 + 8)
+F_DUST = [[(300, 20), (1300, 20), (1420, 240), (1100, 330), (800, 290), (450, 330), (250, 300)],
+          [(180, 300), (420, 330), (440, 700), (260, 860), (170, 700)],
+          [(330, 680), (1250, 660), (1360, 850), (1100, 1010), (500, 1010), (300, 860)]]
+F_ROUGH = [[(500, 340), (1000, 320), (1080, 500), (950, 660), (620, 680), (470, 540)],
+           [(1200, 400), (1500, 450), (1560, 760), (1300, 800), (1180, 600)]]
+F_DUNES = [(1250, -300), (2200, -300), (2200, 1600), (1250, 1600), (1500, 1100), (1650, 700), (1500, 300)]
+
+
 def f_ground(px, py, x, z, d, level):
-    """Spot F's ground: bare sand until its own layers are painted."""
-    return SAND, NONE
+    """The ground layer and grass kind of a cell of spot F, as `a_ground`."""
+    px += (fbm(x, z, 6, 211) - 0.5) * 140
+    py += (fbm(x, z, 6, 213) - 0.5) * 140
+    if level >= 4:
+        if d < F_EDGE:
+            return ROCK_PLATES, NONE
+        if d >= F_EDGE + 2 and any(within(o, px, py) for o in F_ROUGH) and fbm(x, z, 4, 217) > 0.42:
+            return ROUGH, NONE
+        if any(within(o, px, py) for o in F_DUST) and fbm(x, z, 5, 219) > 0.25:
+            return DUST, NONE
+        return ROCK_PLATES, NONE
+    return (DUNES if within(F_DUNES, px, py) else FINE_SAND), NONE
+
+
+# Spot F's ground details (D147): the two carved platforms, (piece, reference pixel x, y,
+# yaw in degrees, metres across), and the flat stones' clusters, strokes in reference
+# pixels on the mesa top: (points, radius in metres, density, seed).
+F_PLATFORMS = [('platform-arc', 790, 830, 42, 27.0), ('platform-arc-worn', 840, 135, -107, 18.0)]
+F_STONES = [([(400, 300), (470, 450)], 3.0, 0.45, 61), ([(440, 250), (520, 290)], 2.0, 0.4, 62),
+            ([(920, 330), (1130, 400)], 3.0, 0.45, 63), ([(700, 600), (900, 640)], 2.5, 0.4, 64),
+            ([(1020, 270), (1100, 300)], 2.0, 0.35, 65), ([(480, 470), (560, 560)], 2.0, 0.35, 66),
+            ([(840, 340), (900, 360)], 1.5, 0.35, 67)]
 
 
 def cover(heights, water, span):
@@ -1065,10 +1103,19 @@ def cover(heights, water, span):
                                          ('a', A, None), ('b', B, b_ground), ('f', F, f_ground)):
                 margin = 480 if name in 'cdef' else 160
                 focus = VIEWS[name]['camera']
-                if abs(x - focus[0]) > 60 or abs(z - focus[1]) > 60:
-                    continue
                 px, py = frame.pixel(x, top[i], z)
-                if not (-margin < px < frame.w + margin and -margin < py < frame.h + margin):
+                if name == 'f':
+                    # F's ground covers its whole dune ground and a band round it, so its
+                    # soils never meet the rims' bands of grass and dirt (a cell blends at
+                    # most four layers).
+                    if not (F_BOX[0] <= x < F_BOX[2] and F_BOX[1] <= z < F_BOX[3]):
+                        # Round it, the rims' grass and dirt give way to plain sand.
+                        if (F_BOX[0] - 6 <= x < F_BOX[2] + 6 and F_BOX[1] - 6 <= z < F_BOX[3] + 6
+                                and ground[i] in (GRASS, RIM)):
+                            ground[i], blades[i] = SAND, NONE
+                        continue
+                elif abs(x - focus[0]) > 60 or abs(z - focus[1]) > 60 or not (
+                        -margin < px < frame.w + margin and -margin < py < frame.h + margin):
                     continue
                 if name == 'a':
                     low = min(heights[(cz + dz) * (span + 1) + cx + dx] for dz in (0, 1) for dx in (0, 1))
@@ -1202,6 +1249,16 @@ def author():
                falloff=MOUND_FALLOFF, amount=MOUND)
     c.call('map_shape', map=M, op='roughen', points=B_ROUGH_STROKE, radius=B_ROUGH_REACH,
            falloff=0.5, amount=B_ROUGH, seed=7)
+    # F's ground details: what lies on its mesa taken away, then its platforms and stones
+    # laid again (the other details are the Detail brush's and stay as they are).
+    c.call('map_details', map=M, op='erase', radius=12,
+           points=[[200, 70], [240, 70], [240, 80], [200, 80], [200, 90], [240, 90], [240, 100], [200, 100]])
+    c.call('map_details', map=M, op='place', set='charred-platforms', items=[
+        {'piece': piece, 'x': round(F.at(px, py, 12.0)[0], 2), 'z': round(F.at(px, py, 12.0)[1], 2),
+         'yaw': yaw, 'size': size} for piece, px, py, yaw, size in F_PLATFORMS])
+    for points, radius, density, seed in F_STONES:
+        c.call('map_details', map=M, op='scatter', set='charred', pick='Flat stones',
+               points=F.line(12.0, points), radius=radius, density=density, seed=seed)
     print(c.call('map_place', map=M, kind='start', x=38.5, z=222.5))
     print(c.call('map_place', map=M, kind='start', x=150.5, z=122.5))
     print(c.call('problems'))
