@@ -215,16 +215,14 @@ fn frame_shade(world: vec3f) -> f32 {
     return 1.0 - textureSampleLevel(shade_map, fog_sampler, uv, 0.0).r;
 }
 
-// What the ambient light keeps at a world position in the terrain's canyons
-// (`light.canyonShade`, D135): 1 on open ground and at strength 0, towards the canyon's
-// tint where walls, banks and hills hide the sky. The shade texture's texel says how much
-// of the sky the ground hides from the ground here (g), how high that ground lies (b) and
-// how far above it the hiding ground rises (a): a surface that far up is out of the
-// canyon, with the whole sky again. Scales the sky's and the ambient's light, never the
-// sun's: the shadow of a rock on open ground stays a plain shadow.
-fn sky_light(world: vec3f) -> vec3f {
+// How deep in the terrain's canyons a world position lies (`light.canyonShade`, D135):
+// 0 on open ground and at strength 0, towards 1 where walls, banks and hills hide the sky.
+// The shade texture's texel says how much of the sky the ground hides from the ground
+// here (g), how high that ground lies (b) and how far above it the hiding ground rises
+// (a): a surface that far up is out of the canyon, with the whole sky again.
+fn canyon_depth(world: vec3f) -> f32 {
     if (frame.canyon.w <= 0.0) {
-        return vec3f(1.0);
+        return 0.0;
     }
     let uv = (world.xz - frame.cutaway.z + 0.5) * frame.cutaway.w;
     let cover = textureSampleLevel(shade_map, fog_sampler, uv, 0.0);
@@ -233,8 +231,22 @@ fn sky_light(world: vec3f) -> vec3f {
     // darker than half): nothing while little is hidden, so ground in sight of a far
     // wall stays plain, then quickly all the way to the tint.
     let depth = frame.canyon.w * hidden;
-    let dark = 1.0 - exp(-depth * depth);
-    return mix(vec3f(1.0), frame.canyon.rgb, dark);
+    return 1.0 - exp(-depth * depth);
+}
+
+// What the ambient light keeps at a world position in the canyons: 1 on open ground,
+// towards the canyon's tint deep in them. Scales the sky's and the ambient's light, never
+// the sun's: the shadow of a rock on open ground stays a plain shadow.
+fn sky_light(world: vec3f) -> vec3f {
+    return mix(vec3f(1.0), frame.canyon.rgb, canyon_depth(world));
+}
+
+// Ambient and sky light `light` (albedo included) in the canyons: deep in them it loses
+// its colour to the canyon's tint at the tint's brightness, as the deep shade of a canyon
+// floor reads grey and cool whatever stands on it.
+fn canyon_light(light: vec3f, world: vec3f) -> vec3f {
+    let deep = dot(light, vec3f(0.2126, 0.7152, 0.0722)) * frame.canyon.rgb;
+    return mix(light, deep, canyon_depth(world));
 }
 
 // Optical depth of the height fog between the eye and `world`: its density integrated

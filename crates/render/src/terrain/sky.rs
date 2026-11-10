@@ -6,8 +6,8 @@
 //! ([`CLEAR`]), so only what stands over a unit's head counts, and from the highest ground
 //! of a vertex's own cells, so ground sunk under a cliff piece's rim or a plate is measured
 //! from the top it lies under. The frame's shade texture ([`crate::shade`]) carries both
-//! beside the height they were measured from, and `sky_light`
-//! (`lighting.wgsl`) dims the ambient light with them where an atmosphere asks
+//! beside the height they were measured from, and `canyon_light`
+//! (`frame.wgsl`) dims the ambient light with them where an atmosphere asks
 //! (`light.canyonShade`): the cast shadow of a rock on open ground keeps the sky's light,
 //! the floor of a canyon loses it, and what stands as high as the walls has it back.
 

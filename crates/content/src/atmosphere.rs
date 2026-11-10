@@ -149,8 +149,8 @@ pub struct Light {
     /// `canyonShadeTint` where walls, banks and hills hide the sky; the sun and its
     /// shadows stay. Absent or 0: none.
     pub canyon_shade: Option<f64>,
-    /// `#rrggbb` the ambient light is multiplied by where no sky is seen (black when
-    /// absent).
+    /// `#rrggbb` the ambient light turns into where no sky is seen: its brightness times
+    /// this colour (black when absent).
     pub canyon_shade_tint: Option<String>,
     /// Rime on the scenery, 0–1.
     pub frost: Option<f64>,
