@@ -1,0 +1,7 @@
+{
+  "id": "scenery.charred-mass-arch",
+  "name": "Charred great arch",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.environment.charred-mass-arch"
+}
