@@ -18,10 +18,14 @@ use glam::{Mat4, Quat, Vec3};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-/// What the viewport draws of a map.
+/// What the viewport draws of a map: its world, made only when what it is made from
+/// changes (on another thread when it costs), and the models standing in it, placed
+/// again with every change (cheap).
 pub struct Scene {
-    pub world: World,
-    /// Mines, creeps, start halls (drawn as models; `world.actor_models` lists them).
+    pub built: Arc<Built>,
+    /// The live models `actors` and `ghost` name by index.
+    pub models: Vec<String>,
+    /// Mines, creeps, start halls (drawn as models; `models` lists them).
     pub actors: Vec<ActorInstance>,
     /// What each actor is on the map (a start by its player, an entity by its id), so the
     /// view can move them while a drag is under way.
@@ -37,15 +41,95 @@ pub struct Scene {
     pub hour: f32,
     /// The map's weather.
     pub weather: canopy_render::environment::Weather,
-    /// Where the sockets its scenery's lights start from stand in their models (the
-    /// light layer's markers, `crate::world::lights`).
-    pub light_sockets: crate::world::lights::Sockets,
     /// The model box of everything drawn that Select picks (scenery, entities, starts'
     /// halls), where it stands: the pointer's ray picks by them.
     pub bounds: Vec<crate::world::picking::Bounds>,
+}
+
+/// What a map's world is made from as a view shows it: the map without what only stands
+/// in it (entities, starts, camps), its ground details (laid again by themselves) and its
+/// words, and when the package's other documents last changed (the biome, scenery and
+/// atmospheres the world is made with). A world is made again only when this changes:
+/// a tool, a selection or a placement never makes it again.
+pub struct WorldKey {
+    view: crate::world::View,
+    map: UtcMap,
+    outside: u64,
+}
+
+impl WorldKey {
+    pub fn of(map: &UtcMap, view: crate::world::View, outside: u64) -> Self {
+        let mut map = map.clone();
+        map.authoring.details.clear();
+        map.name.clear();
+        map.description = None;
+        map.music = None;
+        // Where ground units can walk depends on what stands there too.
+        if view != crate::world::View::Pathing {
+            map.entities.clear();
+            map.player_starts.clear();
+            map.camps.clear();
+            map.mission = None;
+        }
+        Self { view, map, outside }
+    }
+
+    /// Whether the world of this key is the world of `map` as `view` shows it (what
+    /// [`WorldKey::of`] keeps, compared in place).
+    pub fn fits(&self, map: &UtcMap, view: crate::world::View, outside: u64) -> bool {
+        let _span = tracing::info_span!("world_key").entered();
+        let (a, b) = (&self.map, map);
+        self.view == view
+            && self.outside == outside
+            && a.v == b.v
+            && a.size == b.size
+            && a.biome == b.biome
+            && a.sandbox == b.sandbox
+            && a.initial_exploration == b.initial_exploration
+            && a.stamps == b.stamps
+            && a.landscape == b.landscape
+            && a.playable == b.playable
+            && a.authoring.version == b.authoring.version
+            && a.authoring.objects == b.authoring.objects
+            && a.authoring.terrain == b.authoring.terrain
+            && (view != crate::world::View::Pathing
+                || (a.entities == b.entities
+                    && a.player_starts == b.player_starts
+                    && a.camps == b.camps
+                    && a.mission == b.mission))
+    }
+}
+
+/// A map's world as a view shows it, and what its models stand on.
+pub struct Built {
+    /// Which world this is (the stage loads a world once per id).
+    pub id: u64,
+    pub key: WorldKey,
+    /// Its live models are the scene's ([`Scene::models`]): none listed here.
+    pub world: World,
+    field: HeightField,
+    surface: canopy_scene::surface::GroundSurface,
+    /// The scenery's boxes, for picking.
+    bounds: Vec<crate::world::picking::Bounds>,
+    /// Where the sockets its scenery's lights start from stand in their models (the
+    /// light layer's markers, `crate::world::lights`).
+    pub light_sockets: crate::world::lights::Sockets,
     /// The dressed ground per vertex (none on blocks, or when the map has no shape): what
     /// a Detail stroke lays its details on while the world waits to be made again.
     pub standing: Option<Vec<f32>>,
+}
+
+impl Built {
+    /// The ground height at world (x, z) as the world shows it: the generated surface, or
+    /// the block view's sculpted one.
+    fn ground(&self, map: &UtcMap, x: f64, z: f64) -> f64 {
+        self.field.sample(x, z)
+            + if self.surface.shaped() {
+                self.surface.lift(x, z)
+            } else {
+                f64::from(tools::shape_at(map, x as f32, z as f32))
+            }
+    }
 }
 
 /// The look (model file and scale) of definition `id` as the game draws it.
@@ -65,20 +149,21 @@ fn colors(look: &Look) -> Vec<[f32; 3]> {
         .collect()
 }
 
-/// Builds the editor's scene of `map` as `view` shows it: its blocks (D80, when it has
+/// Builds the world of `map` as `key`'s view shows it: its blocks (D80, when it has
 /// them), the world generated from them (or its terrain, water and scenery), or where
-/// ground units can walk, cell by cell.
-pub fn build(
+/// ground units can walk, cell by cell. The costly half of a scene, made again only when
+/// its key changes, on another thread where it costs.
+pub fn build_world(
     map: &UtcMap,
     content: &Content,
     pack: &Pack,
     look: &Look,
-    view: crate::world::View,
-    ghost: Option<(String, f64)>,
+    key: WorldKey,
     mesh: &mut crate::world::mesh::MeshCache,
-) -> Result<Scene, String> {
+) -> Result<Built, String> {
     use crate::world::View;
     let _span = tracing::info_span!("map_build").entered();
+    let view = key.view;
     let blocks_span = tracing::info_span!("map_build_blocks").entered();
     let blockout = match view {
         View::Blocks | View::Split | View::Tech => {
@@ -232,6 +317,66 @@ pub fn build(
                 .filter(|c| *c != [1.0; 3]),
         });
     }
+    // The ground's details lie on the dressed world, not on the blocks.
+    let details = blockout
+        .is_none()
+        .then(|| {
+            canopy_scene::details::of_map(
+                map,
+                generated.as_ref().map(|g| g.standing.as_slice()),
+                &look.biome.details,
+            )
+        })
+        .flatten();
+    let standing = blockout
+        .is_none()
+        .then(|| generated.as_ref().map(|g| g.standing.clone()))
+        .flatten();
+    let world = World {
+        terrain,
+        statics,
+        glows: look.glows.by_model(content).map_err(|e| e.to_string())?,
+        point_lights,
+        actor_models: Vec::new(),
+        water,
+        water_textures: look.water.textures(),
+        forest,
+        blockout,
+        dressing: generated.map(|g| g.dressing),
+        details,
+    };
+    Ok(Built {
+        id: 0,
+        key,
+        world,
+        field,
+        surface,
+        bounds,
+        light_sockets,
+        standing,
+    })
+}
+
+/// The scene of `map` in the world `built`: what stands in it (entities, start halls,
+/// the ghost of what Place holds), placed on its ground, and the map's light. Cheap: it
+/// is made again with every change.
+pub fn place(
+    map: &UtcMap,
+    content: &Content,
+    pack: &Pack,
+    look: &Look,
+    built: &Arc<Built>,
+    ghost: Option<(String, f64)>,
+) -> Scene {
+    let _span = tracing::info_span!("map_place").entered();
+    let ground = |x: f64, z: f64| built.ground(map, x, z);
+    let boxed = |key: (tools::Picked, String), file: &str, transform: Mat4| {
+        let info = canopy_scene::models::read_kept(pack, file);
+        (!info.missing).then(|| {
+            crate::world::picking::Bounds::new(key, transform, info.rest_min, info.rest_max)
+        })
+    };
+    let mut bounds = built.bounds.clone();
     let palette = colors(look);
     let colors = canopy_scene::player_colors(&look.players, map);
     let mut models: Vec<String> = Vec::new();
@@ -329,35 +474,9 @@ pub fn build(
         .landscape
         .as_ref()
         .map_or(12.0, |l| l.environment.hour as f32);
-    // The ground's details lie on the dressed world, not on the blocks.
-    let details = blockout
-        .is_none()
-        .then(|| {
-            canopy_scene::details::of_map(
-                map,
-                generated.as_ref().map(|g| g.standing.as_slice()),
-                &look.biome.details,
-            )
-        })
-        .flatten();
-    let standing = blockout
-        .is_none()
-        .then(|| generated.as_ref().map(|g| g.standing.clone()))
-        .flatten();
-    Ok(Scene {
-        world: World {
-            terrain,
-            statics,
-            glows: look.glows.by_model(content).map_err(|e| e.to_string())?,
-            point_lights,
-            actor_models: models,
-            water,
-            water_textures: look.water.textures(),
-            forest,
-            blockout,
-            dressing: generated.map(|g| g.dressing),
-            details,
-        },
+    Scene {
+        built: built.clone(),
+        models,
         actors,
         keys,
         ghost,
@@ -369,10 +488,8 @@ pub fn build(
         }),
         weather: look.weather(map),
         hour,
-        light_sockets,
         bounds,
-        standing,
-    })
+    }
 }
 
 /// An orbiting camera over the map: what it looks at, how far and from which side.
@@ -436,7 +553,8 @@ pub struct Session {
     pub map: Option<UtcMap>,
     pub loaded_at: Option<u64>,
     pub scene: Option<Arc<Scene>>,
-    /// Bumped whenever `scene` is rebuilt (the stage reloads the world).
+    /// Bumped whenever `scene` is placed again (its world is made again only when
+    /// what it is made from changed, [`WorldKey`]).
     pub version: u64,
     /// The terrain changed in `map` since `scene` was built (a stroke in progress).
     pub stale: bool,
@@ -448,7 +566,7 @@ pub struct Session {
     pub own: bool,
     /// The block editor's state (D80, D81).
     pub blocks: crate::world::State,
-    /// The split view's generated world, its version, and since when it waits to follow
+    /// The split view's generated world, and since when it waits to follow
     /// the blocks (rebuilt [`GENERATE_AFTER`] after the last change, not while a drag
     /// is under way).
     pub scene_generated: Option<Arc<Scene>>,
@@ -460,7 +578,6 @@ pub struct Session {
     /// The simulation's view of the map's terrain (walkable cells, heights), for checking
     /// placements as the game would: the store generation it was made at.
     pub sim_terrain: Option<(Option<u64>, Arc<canopy_sim::terrain::Terrain>)>,
-    pub generated_version: u64,
     pub generated_due: Option<std::time::Instant>,
     /// When the map is a campaign's mission: its campaign and step (the Tech view and
     /// the Players section), set by its tab every frame.
@@ -471,6 +588,53 @@ pub struct Session {
     /// its undo): drawn in the scene's place, by their own version, until it is rebuilt.
     pub details: Option<crate::stage::Details>,
     pub details_version: u64,
+    /// Worlds being made on other threads (the view's and the split view's generated
+    /// one): the world shown stays until one is ready, and a newer change waits for it.
+    pub jobs: Vec<WorldJob>,
+    /// Worlds made since the scenes were last placed: the view's, the generated one's.
+    pub made: Option<Arc<Built>>,
+    pub made_generated: Option<Arc<Built>>,
+    /// A world waits for the drag under way to end.
+    pub after_drag: bool,
+    /// The content the worlds are made with (its address), and the revision of the
+    /// package's documents outside the map when it came ([`WorldKey`]).
+    pub outside: (usize, u64),
+    /// The last world's id.
+    pub worlds: u64,
+    /// The last world made on another thread failed: made again with the next change.
+    pub failed: bool,
+}
+
+/// A world being made on another thread.
+pub struct WorldJob {
+    /// The split view's generated world, else the view's.
+    pub generated: bool,
+    pub done: std::sync::mpsc::Receiver<Result<Built, String>>,
+}
+
+impl WorldJob {
+    /// Makes the world of `map` for `key` on another thread.
+    pub fn start(
+        generated: bool,
+        map: UtcMap,
+        content: Arc<Content>,
+        pack: Arc<Pack>,
+        look: Look,
+        key: WorldKey,
+    ) -> Self {
+        let (send, done) = std::sync::mpsc::channel();
+        let failed = send.clone();
+        let spawned = std::thread::Builder::new()
+            .name("editor-world".into())
+            .spawn(move || {
+                let mut mesh = crate::world::mesh::MeshCache::default();
+                let _ = send.send(build_world(&map, &content, &pack, &look, key, &mut mesh));
+            });
+        if let Err(error) = spawned {
+            let _ = failed.send(Err(error.to_string()));
+        }
+        Self { generated, done }
+    }
 }
 
 /// How long the split view's generated world waits after the last change before it is
@@ -496,12 +660,18 @@ impl Session {
             scene_ghost: None,
             overlay: Default::default(),
             sim_terrain: None,
-            generated_version: 0,
             generated_due: None,
             mission: None,
             tech: Default::default(),
             details: None,
             details_version: 0,
+            jobs: Vec::new(),
+            made: None,
+            made_generated: None,
+            after_drag: false,
+            outside: (0, 0),
+            worlds: 0,
+            failed: false,
         }
     }
 
@@ -519,7 +689,7 @@ impl Session {
         };
         let details = canopy_scene::details::of_map(
             map,
-            scene.standing.as_deref(),
+            scene.built.standing.as_deref(),
             &scene.light.biome.details,
         );
         self.details_version += 1;

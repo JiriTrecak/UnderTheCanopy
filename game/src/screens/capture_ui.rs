@@ -101,11 +101,15 @@ impl<'a> Ui<'a> {
         }
     }
 
-    /// Frames until the check of the latest edits is in (and the layout has settled).
+    /// Frames until the check of the latest edits is in, an open map's world is made and
+    /// shown (on other threads), and the layout has settled.
     pub fn settle(&mut self) {
         let start = Instant::now();
         let mut n = 0;
-        while n < 4 || (self.editor.checking() && start.elapsed() < Duration::from_secs(20)) {
+        while n < 4
+            || ((self.editor.checking() || self.editor.map_building())
+                && start.elapsed() < Duration::from_secs(20))
+        {
             self.frames(1);
             n += 1;
         }

@@ -125,7 +125,6 @@ pub type Details = (u64, Arc<Option<canopy_render::details::DetailsDesc>>);
 #[derive(Clone)]
 pub struct SceneShot {
     pub root: String,
-    pub version: u64,
     pub scene: Arc<crate::map::Scene>,
     pub camera: crate::map::Camera,
     /// Ground height under the camera's focus.
@@ -197,9 +196,17 @@ pub struct Stage {
     shown: wgpu::TextureView,
     size: [u32; 2],
     loaded: Option<Loaded>,
-    /// The map scene last loaded (`Loaded::Scene`): a new version that differs in its
+    /// The map world last loaded (`Loaded::Scene`): a new one that differs in its
     /// blockout alone swaps just that.
-    scene: Option<Arc<crate::map::Scene>>,
+    world: Option<Arc<crate::map::Built>>,
+    /// A map world uploading on another thread (its rock bake costs seconds on a large
+    /// map), the one loaded drawn until it is in.
+    uploading: Option<Upload>,
+    /// The live models loaded for a map scene, in the order the renderer has them: a
+    /// scene's own indices are mapped to these, so a new model only joins them.
+    models: Vec<String>,
+    /// The scene's actors with their models mapped (reused frame to frame).
+    actors: Vec<ActorInstance>,
     /// The version of the details drawn in the loaded scene's place ([`Details`]).
     details_shown: Option<u64>,
     texture: Option<egui::TextureId>,
@@ -207,6 +214,13 @@ pub struct Stage {
     live: Live,
     /// The reference overlay's pass, made when first needed.
     composite: Option<crate::reference_overlay::Composite>,
+}
+
+/// A map world uploading on another thread.
+struct Upload {
+    loaded: Loaded,
+    world: Arc<crate::map::Built>,
+    done: std::sync::mpsc::Receiver<Result<canopy_render::WorldUpload, String>>,
 }
 
 /// Whether `next` differs from `last` in its blockout alone (a map's block view while its
@@ -276,7 +290,10 @@ impl Stage {
             shown,
             size,
             loaded: None,
-            scene: None,
+            world: None,
+            uploading: None,
+            models: Vec::new(),
+            actors: Vec::new(),
             details_shown: None,
             texture: None,
             started: std::time::Instant::now(),
@@ -375,23 +392,7 @@ impl Stage {
         if shot.panes.is_empty() {
             self.light(gpu, Light::Look(&scene.light), scene.hour, scene.weather);
         }
-        let loaded = Loaded::Scene(shot.root.clone(), shot.version);
-        if self.loaded.as_ref() != Some(&loaded) {
-            let same_map =
-                matches!(&self.loaded, Some(Loaded::Scene(root, _)) if *root == shot.root);
-            if same_map
-                && let Some(last) = &self.scene
-                && blockout_only(&last.world, &scene.world)
-            {
-                self.renderer
-                    .set_blockout(gpu, scene.world.blockout.as_ref());
-            } else if let Err(error) = self.renderer.load_world(gpu, &self.pack, &scene.world) {
-                tracing::warn!(%error, map = %shot.root, "editor: map scene");
-            }
-            self.loaded = Some(loaded);
-            self.scene = Some(scene.clone());
-            self.details_shown = None;
-        }
+        self.load_scene(gpu, shot);
         if let Some((version, details)) = &shot.details
             && self.details_shown != Some(*version)
         {
@@ -401,29 +402,50 @@ impl Stage {
             }
             self.details_shown = Some(*version);
         }
-        if shot.overlay.moved.is_empty() && shot.overlay.ghost.is_none() {
-            self.renderer.set_actors(&scene.actors);
-        } else {
-            let mut actors = scene.actors.clone();
-            for &(i, at) in &shot.overlay.moved {
-                if let Some(actor) = actors.get_mut(i) {
-                    actor.transform.w_axis = at.extend(1.0);
+        // The scene's models, mapped to those loaded (a new one joins them).
+        let mut joined = false;
+        let mapped: Vec<u32> = scene
+            .models
+            .iter()
+            .map(|m| match self.models.iter().position(|l| l == m) {
+                Some(i) => i as u32,
+                None => {
+                    self.models.push(m.clone());
+                    joined = true;
+                    (self.models.len() - 1) as u32
                 }
-            }
-            if let (Some((model, _)), Some((transform, owner, fits))) =
-                (scene.ghost, shot.overlay.ghost)
-            {
-                let mut ghost = canopy_render::actors::ActorInstance::rest(model, transform);
-                ghost.owner_color = owner;
-                ghost.opacity = 0.6;
-                // Red where it may not stand.
-                if !fits {
-                    ghost.tint = [1.0, 0.35, 0.3, 1.0];
-                }
-                actors.push(ghost);
-            }
-            self.renderer.set_actors(&actors);
+            })
+            .collect();
+        if joined {
+            self.renderer
+                .sync_actor_models(gpu, &self.pack, &self.models);
         }
+        let model = |i: u32| mapped.get(i as usize).copied().unwrap_or(0);
+        self.actors.clear();
+        self.actors
+            .extend(scene.actors.iter().map(|&a| ActorInstance {
+                model: model(a.model),
+                ..a
+            }));
+        for &(i, at) in &shot.overlay.moved {
+            if let Some(actor) = self.actors.get_mut(i) {
+                actor.transform.w_axis = at.extend(1.0);
+            }
+        }
+        if let (Some((ghost_model, _)), Some((transform, owner, fits))) =
+            (scene.ghost, shot.overlay.ghost)
+        {
+            let mut ghost =
+                canopy_render::actors::ActorInstance::rest(model(ghost_model), transform);
+            ghost.owner_color = owner;
+            ghost.opacity = 0.6;
+            // Red where it may not stand.
+            if !fits {
+                ghost.tint = [1.0, 0.35, 0.3, 1.0];
+            }
+            self.actors.push(ghost);
+        }
+        self.renderer.set_actors(&self.actors);
         let (eye, target) = shot.camera.eye_target(shot.ground);
         let distance = shot.camera.distance.max(1.0);
         let aspect = size[0] as f32 / size[1].max(1) as f32;
@@ -462,6 +484,85 @@ impl Stage {
         if shot.read {
             self.read_back(gpu);
         }
+    }
+
+    /// Loads the scene's world when it is not the one loaded: its blockout alone when only
+    /// that changed, a world without ground here (it is cheap), else on another thread,
+    /// the world loaded drawn until the new one is in.
+    fn load_scene(&mut self, gpu: &Gpu, shot: &SceneShot) {
+        let built = &shot.scene.built;
+        let wanted = Loaded::Scene(shot.root.clone(), built.id);
+        if let Some(upload) = &self.uploading {
+            match upload.done.try_recv() {
+                Err(std::sync::mpsc::TryRecvError::Empty) => {}
+                done => {
+                    let upload = self.uploading.take().expect("an upload in flight");
+                    match done {
+                        Ok(Ok(world)) => {
+                            self.renderer.install_world(gpu, world);
+                            self.loaded = Some(upload.loaded);
+                            self.world = Some(upload.world);
+                            self.models.clear();
+                            self.details_shown = None;
+                        }
+                        Ok(Err(error)) => {
+                            tracing::warn!(%error, map = %shot.root, "editor: map scene")
+                        }
+                        Err(_) => {
+                            tracing::warn!(map = %shot.root, "editor: map scene upload stopped")
+                        }
+                    }
+                }
+            }
+        }
+        if self.loaded.as_ref() == Some(&wanted) {
+            return;
+        }
+        let same_map = matches!(&self.loaded, Some(Loaded::Scene(root, _)) if *root == shot.root);
+        if same_map
+            && let Some(last) = &self.world
+            && blockout_only(&last.world, &built.world)
+        {
+            self.renderer
+                .set_blockout(gpu, built.world.blockout.as_ref());
+        } else if built.world.terrain.is_some() {
+            // One upload at a time: a newer world follows the one in flight.
+            if self.uploading.is_none() {
+                let uploader = self.renderer.uploader(gpu);
+                let environment = self.renderer.environment().clone();
+                let (pack, world) = (self.pack.clone(), built.clone());
+                let (send, done) = std::sync::mpsc::channel();
+                let failed = send.clone();
+                let spawned = std::thread::Builder::new()
+                    .name("editor-upload".into())
+                    .spawn(move || {
+                        let built = uploader.build(&pack, &world.world, &environment);
+                        let _ = send.send(built.map_err(|e| format!("{e:#}")));
+                    });
+                if let Err(error) = spawned {
+                    let _ = failed.send(Err(error.to_string()));
+                }
+                self.uploading = Some(Upload {
+                    loaded: wanted,
+                    world: built.clone(),
+                    done,
+                });
+            }
+            return;
+        } else {
+            if let Err(error) = self.renderer.load_world(gpu, &self.pack, &built.world) {
+                tracing::warn!(%error, map = %shot.root, "editor: map scene");
+            }
+            self.models.clear();
+        }
+        self.loaded = Some(wanted);
+        self.world = Some(built.clone());
+        self.details_shown = None;
+    }
+
+    /// Whether a map world is uploading.
+    pub fn uploading(&self) -> bool {
+        self.uploading.is_some()
     }
 
     /// Clears what only an encounter draws (health bars) when another scene follows it.
