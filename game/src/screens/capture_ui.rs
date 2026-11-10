@@ -1184,7 +1184,7 @@ fn reference_flows(ui: &mut Ui, scratch: &Path) {
 /// Select on Frozen Dream's generated world: a rock mass raised far over the ground,
 /// picked by a click on it (the ground the click's ray reaches lies far behind it), then
 /// nudged by the arrows (a block) and Shift and an arrow (a cell) with the camera kept
-/// still, the presses one undo step.
+/// still, the presses one undo step; then turned and scaled by the panel's numbers.
 fn select_flows(ui: &mut Ui) {
     use egui::{Key, Modifiers, PointerButton};
     use serde_json::json;
@@ -1260,7 +1260,55 @@ fn select_flows(ui: &mut Ui) {
         at == Some((130.0, 126.0)),
         "one undo takes the nudges in a row back",
     );
-    undo_all(ui, 3);
+
+    ui.flow("select: turn and scale");
+    let stored = |ui: &mut Ui, field: &str| -> Option<f64> {
+        let doc = ui
+            .editor
+            .run_tool("read_document", json!({"document": SCENERY}))
+            .ok()?;
+        let objects = doc["value"]["objects"].as_array()?;
+        objects.iter().find(|o| o["id"] == "ui-mass")?[field].as_f64()
+    };
+    let typed = |ui: &mut Ui, label: &str, text: &str| match ui
+        .field(|w| w.role == "SpinButton" && w.label == label)
+    {
+        Some(field) => {
+            ui.click_at(field.rect.center(), PointerButton::Primary);
+            ui.select_all();
+            ui.type_text(text);
+            ui.key(Key::Enter, Modifiers::NONE);
+            ui.settle();
+        }
+        None => {
+            ui.check(false, &format!("the panel has the piece's {label}"));
+        }
+    };
+    typed(ui, "Turn", "90");
+    let yaw = stored(ui, "yaw");
+    ui.check(
+        yaw.is_some_and(|y| (y - std::f64::consts::FRAC_PI_2).abs() < 1e-9),
+        "a turn typed in degrees is stored in radians",
+    );
+    typed(ui, "Scale", "1.5");
+    let scale = stored(ui, "scale");
+    ui.check(scale == Some(1.5), "a typed scale takes");
+    ui.frames(20);
+    let _ = ui.shoot("editor-ui-select-turned");
+    ui.key(Key::Z, Modifiers::COMMAND);
+    ui.settle();
+    let (scale, yaw) = (stored(ui, "scale"), stored(ui, "yaw"));
+    ui.check(
+        scale.is_none() && yaw.is_some(),
+        "one undo takes the scale back and leaves the turn",
+    );
+    typed(ui, "Scale", "0");
+    let scale = stored(ui, "scale");
+    ui.check(
+        scale == Some(0.05),
+        "a scale stays within what a map allows",
+    );
+    undo_all(ui, 6);
     ui.check(unsaved(ui) == 0, "undo takes the mass away");
     ui.escape();
     ui.click("Blocks");

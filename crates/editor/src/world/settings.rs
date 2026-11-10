@@ -933,7 +933,7 @@ fn resize(session: &Session, docs: &Docs, size: [u32; 3]) -> Option<Edit> {
 }
 
 /// What the selection is: one thing in full, several counted; a placement's turn, drops
-/// and wares are edited here.
+/// and wares and a scenery object's turn and scale are edited here.
 fn selection(
     ui: &mut Ui,
     session: &mut Session,
@@ -1115,10 +1115,100 @@ fn selection(
             row(ui, "Id", object.id.clone());
             row(ui, "Piece", object.asset.clone());
             row(ui, "Cell", cell(object.x, object.z));
-            row(ui, "Turn", format!("{:.0}°", object.yaw.to_degrees()));
-            row(ui, "Scale", format!("{:.2}", object.scale));
+            // Its place in scenery.json's objects, which edits address, and its values
+            // there (the document is ahead of the loaded map while a number is dragged).
+            let placed = docs.and_then(|d| {
+                d.scenery["objects"]
+                    .as_array()?
+                    .iter()
+                    .enumerate()
+                    .find(|(_, o)| o["id"].as_str() == Some(object.id.as_str()))
+            });
+            let Some((index, o)) = placed else {
+                row(ui, "Turn", format!("{:.0}°", object.yaw.to_degrees()));
+                row(ui, "Scale", format!("{:.2}", object.scale));
+                return;
+            };
+            // Shown in degrees, a full turn wrapping round; stored in radians.
+            let turn = o["yaw"]
+                .as_f64()
+                .unwrap_or(0.0)
+                .to_degrees()
+                .rem_euclid(360.0);
+            if let Some(v) = number(ui, "Turn", turn, None, 1.0, 1, "°") {
+                let yaw = v.rem_euclid(360.0).to_radians();
+                edits.push(object_set(session, "Turn scenery", index, "yaw", yaw));
+            }
+            let scale = o["scale"].as_f64().unwrap_or(1.0);
+            if let Some(v) = number(ui, "Scale", scale, Some(OBJECT_SCALE), 0.01, 2, "") {
+                edits.push(object_set(session, "Scale scenery", index, "scale", v));
+            }
         }
     }
+}
+
+/// The scales the panel gives a scenery object (a map allows above 0 to 100).
+const OBJECT_SCALE: std::ops::RangeInclusive<f64> = 0.05..=100.0;
+
+/// A number of the selection, dragged or typed (taken on Enter or on leaving the field):
+/// the new value, to `decimals`, when it changed. A value outside `range` stays until it
+/// is edited.
+fn number(
+    ui: &mut Ui,
+    name: &str,
+    value: f64,
+    range: Option<std::ops::RangeInclusive<f64>>,
+    speed: f64,
+    decimals: usize,
+    suffix: &str,
+) -> Option<f64> {
+    let mut v = value;
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(name).size(11.5).color(MUTED));
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let mut field = egui::DragValue::new(&mut v)
+                .speed(speed)
+                .max_decimals(decimals)
+                .suffix(suffix)
+                .update_while_editing(false)
+                .clamp_existing_to_range(false);
+            if let Some(range) = range {
+                field = field.range(range);
+            }
+            let response = ui.add(field);
+            response.widget_info(|| {
+                let mut info = egui::WidgetInfo::drag_value(true, v);
+                info.label = Some(name.to_string());
+                info
+            });
+        });
+    });
+    // As the field shows it, so entering and leaving the field changes nothing.
+    let shown = |n: f64| {
+        let unit = 10f64.powi(decimals as i32);
+        (n * unit).round() / unit
+    };
+    (shown(v) != shown(value)).then(|| shown(v))
+}
+
+/// Field `field` of scenery.json's object `index`, as one undo step (a drag merges into
+/// one).
+fn object_set(session: &Session, label: &str, index: usize, field: &str, value: f64) -> Edit {
+    let document = session.path("scenery.json");
+    let pointer = format!("/objects/{index}/{field}");
+    let merge = format!("{document}{pointer}");
+    let mut edit = step(
+        session,
+        label,
+        vec![Command::Set {
+            document,
+            pointer,
+            value: json!(value),
+            at: None,
+        }],
+    );
+    edit.merge = Some(merge);
+    edit
 }
 
 /// The selection's title with its icon.
