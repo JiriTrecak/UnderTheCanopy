@@ -8,7 +8,7 @@ Runs on Blender's bundled Python, which has numpy and OpenImageIO:
         tools/terrain/pack_ground.py <image> <asset name> \
         [--roughness 0.92] [--normal 2.5] [--blur 2] [--saturation 1] [--value 1] [--wrap blend|mend]
         [--flatten 0] [--level 0]
-        [--broad 0 --broad-size 48 --broad-shade 0] [--specks 0] [--tags autumn] [--title "…"]
+        [--broad 0 --broad-size 48 --broad-shade 0] [--specks 0] [--mottle 0 --mottle-cells 4] [--tags autumn] [--title "…"]
 
 writes `base/assets/terrain/<asset name>/` (albedo.png, data.bin, source.png, asset.json) and
 `base/assets/terrain/<asset name>-normal/` (data.bin, asset.json), ids
@@ -58,6 +58,25 @@ def mend(img, band=96, smooth=24):
         shape[axis] = SIZE
         img = img + step * (ramp * sign).reshape(shape)
     return np.clip(img, 0.0, 1.0)
+
+
+def mottling(cells, seed):
+    """Soft value noise that tiles: two octaves on lattices of `cells` and twice as many
+    squares a side, smoothstepped between their points, about -1 to 1."""
+    rng = np.random.default_rng(seed)
+    out = np.zeros((SIZE, SIZE), np.float32)
+    for octave, weight in ((cells, 0.65), (cells * 2, 0.35)):
+        lattice = rng.random((octave, octave)).astype(np.float32)
+        u = (np.arange(SIZE, dtype=np.float32) + 0.5) / SIZE * octave
+        i0 = np.floor(u).astype(int)
+        f = u - i0
+        f = f * f * (3 - 2 * f)
+        i0 %= octave
+        i1 = (i0 + 1) % octave
+        rows = lattice[i0][:, i0] * (1 - f)[None, :] + lattice[i0][:, i1] * f[None, :]
+        rows1 = lattice[i1][:, i0] * (1 - f)[None, :] + lattice[i1][:, i1] * f[None, :]
+        out += weight * (rows * (1 - f)[:, None] + rows1 * f[:, None])
+    return (out - 0.5) * 2.0
 
 
 def level(img, reach):
@@ -139,6 +158,10 @@ def main():
     p.add_argument('--specks', type=float, default=0.0,
                    help='lifts the fine light grain (a crust\'s lit lumps) by that much, the fine dark grain by '
                         'half as much; below 0 evens the fine grain out instead; 0 leaves it')
+    p.add_argument('--mottle', type=float, default=0.0,
+                   help='0-1: a broad, soft value mottling laid over the albedo (that share up and down)')
+    p.add_argument('--mottle-cells', type=int, default=4,
+                   help='how many of its broadest patches span the tile')
     p.add_argument('--tags', default='autumn')
     p.add_argument('--title', default=None)
     a = p.parse_args()
@@ -159,6 +182,8 @@ def main():
         albedo = np.clip(albedo - (broad - albedo.mean((0, 1))) * a.flatten, 0.0, 1.0)
     grey = albedo @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
     albedo = np.clip((grey[..., None] + (albedo - grey[..., None]) * a.saturation) * a.value, 0.0, 1.0)
+    if a.mottle > 0:
+        albedo = np.clip(albedo * (1.0 + mottling(a.mottle_cells, 7)[..., None] * a.mottle), 0.0, 1.0)
     if a.specks != 0:
         fine_l = albedo @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
         hp = fine_l - blur(fine_l, 2)
