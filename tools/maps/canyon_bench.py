@@ -177,11 +177,11 @@ B_BLOCKS = [
     '...TTTTTTTTTTTTTTTTTT',  # 40  z 160
     '...TTTTTTTTTTTTTTTTTT',  # 41
     '...TTTTTTTTTTTTTTTTTT',  # 42
-    '...TTTTTTwwEEEEEEEEEE',  # 43  z 172: the pool's far end under the two walls
-    '...TTTTTwwwwEEEEEEEEE',  # 44
-    '...TTTTwwwwwEEEEEEEEE',  # 45  z 180
-    '...TTTwwwwwwEEEEEEEEE',  # 46
-    '...TTTwwwwwwEEEEEEEEE',  # 47  z 188
+    '...TTTTTwwwEEEEEEEEEE',  # 43  z 172: the pool's far end under the two walls
+    '...TTTTwwwwwwwEEEEEEE',  # 44
+    '...TTTwwwwwwwwEEEEEEE',  # 45  z 180
+    '...TTTwwwwwwwwEEEEEEE',  # 46
+    '...TTTwwwwwwwwEEEEEEE',  # 47  z 188
     '...TTwwwwwppppppppppp',  # 48  the promontory's north rim and nose
     '....T..wwpppppppppppp',  # 49  z 196: the lip's point into the pool
     '.........pppppppppppp',  # 50  z 200: the lip; the promontory's west cliff from here
@@ -198,7 +198,7 @@ B_BLOCKS = [
 # promontory's nose, the lip's point, the mass's foot turning onto the open ground, and
 # the promontory's rim stepping back towards the camera.
 B_CUTS = [
-    (46, 43, 'se'), (49, 43, 'sw'), (45, 44, 'se'), (44, 45, 'se'), (43, 47, 'se'),
+    (45, 43, 'se'), (49, 43, 'sw'), (44, 44, 'se'), (43, 47, 'se'),
     (48, 48, 'nw'), (42, 49, 'sw'), (43, 49, 'nw'), (44, 49, 'ne'), (47, 49, 'nw'),
     (47, 53, 'sw'),
 ]
@@ -207,8 +207,8 @@ B_CUTS = [
 # corners, B_ROUGH centimetres at most, a narrow brush that leaves its rim's corners (which
 # its foot shares) alone.
 B_ROUGH, B_ROUGH_REACH = 160, 0.5
-B_ROUGH_STROKE = [[168, 164], [232, 164], [232, 168], [168, 168], [168, 172], [184, 172],
-                  [180, 176], [168, 176], [168, 180], [176, 180], [172, 184], [168, 184],
+B_ROUGH_STROKE = [[168, 164], [232, 164], [232, 168], [168, 168], [168, 172], [180, 172],
+                  [176, 176], [168, 176], [168, 180], [172, 180], [172, 184], [168, 184],
                   [168, 188], [172, 188], [168, 192]]
 # Columns this high are rock masses standing in for the big models: closed rock, their tops
 # painted rock.
