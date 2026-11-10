@@ -156,12 +156,12 @@ def terrain(c):
     op('paint', **{'from': [324, 132]}, to=[335.9, 151.9], kind='ground')
 
     # Ramps: onto the terrace, off it, onto the ledge, down into the two hollows.
-    op('ramp', **{'from': [150, 138]}, to=[150, 146], radius=1.6, level=2)
-    op('ramp', **{'from': [262, 114]}, to=[270, 114], radius=1.4, level=2)
-    op('ramp', **{'from': [258, 146]}, to=[256, 138], radius=1.2, level=3)
-    op('ramp', **{'from': [102, 200]}, to=[94, 200], radius=1.2, level=1)
-    op('ramp', **{'from': [66, 170]}, to=[67, 179], radius=1.0, level=1)  # up to the old burrow
-    op('ramp', **{'from': [304, 112]}, to=[304, 104], radius=1.6, level=1)
+    op('ramp', at=[150, 142], direction='s', width=5, length=5)
+    op('ramp', at=[266, 114], direction='e', width=3, length=5)
+    op('ramp', at=[260, 148], direction='n', width=2, length=6)
+    op('ramp', at=[98, 202], direction='w', width=3, length=5)
+    op('ramp', at=[66, 172], direction='s', width=3, length=4)  # up to the old burrow
+    op('ramp', at=[304, 110], direction='n', width=4, length=5)
 
     # The sick pool and the Hollow's pools: still water the substance lights.
     op('fill', points=blob(112, 164, 6, 14, 0.8, 0.1, 6), kind='shallow')

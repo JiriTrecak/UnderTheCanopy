@@ -40,8 +40,10 @@ def cells(kind, points):
     c.call('map_blocks', map=M, op='fill', points=points, kind=kind)
 
 
-def ramp(top, foot, level, radius=1.6):
-    c.call('map_blocks', map=M, op='ramp', **{'from': top}, to=foot, radius=radius, level=level)
+def ramp(at, direction, width, length):
+    """A ramp stamped across a cliff (D140): centred on `at`, falling `direction`, `width`
+    blocks across and `length` along its fall."""
+    c.call('map_blocks', map=M, op='ramp', at=at, direction=direction, width=width, length=length)
 
 
 def circle(cx, cz, r, n=28, squash=1.0, wobble=0.0, seed=0):
@@ -87,17 +89,17 @@ cells('rock', circle(186, 262, 9, 18, wobble=0.15, seed=1))
 BASIN = circle(70, 160, 40, 36, squash=1.15, wobble=0.08, seed=2)
 blocks('level', BASIN, level=0)
 line('face', BASIN + [BASIN[0]], 1.2, style=1)
-ramp([109.6, 160], [102.4, 160], level=1, radius=1.6)  # covers 98–114
+ramp([106, 160], 'w', 4, 5)  # covers 96–116
 
 # --- The Glade: a mossy shelf (level 2) above the Hollow's side behind a stone cliff, with
 # two ramps up to it; a mossy stone terrace (level 3) in its north; a stream across it.
 GLADE = [[124, 20], [224, 20], [224, 300], [124, 300]]
 blocks('level', GLADE, level=2)
-ramp([121.6, 120], [118.4, 120], level=2, radius=1.6)  # covers 112–128
-ramp([121.6, 212], [118.4, 212], level=2, radius=1.6)
+ramp([120, 120], 'w', 4, 4)  # covers 112–128
+ramp([120, 212], 'w', 4, 4)
 TERRACE = [[150, 30], [214, 30], [218, 70], [196, 92], [156, 88], [146, 60]]
 blocks('level', TERRACE, level=3)
-ramp([176, 94.4], [176, 97.6], level=3, radius=1.6)  # covers 88–104
+ramp([176, 96], 's', 4, 4)  # covers 88–104
 STREAM = [[138, 18], [140, 60], [146, 104], [156, 140], [150, 176], [156, 214], [166, 252], [160, 302]]
 c.call('map_blocks', map=M, op='cells', points=STREAM, radius=3.5, kind='shallow')
 cells('deep', circle(152, 182, 10, 22, wobble=0.12, seed=3))
@@ -109,8 +111,8 @@ blocks('level', SHELF, level=3)
 blocks('level', TOP, level=4)
 blocks('face', SHELF, style=2)
 blocks('face', TOP, style=2)
-ramp([221.6, 160], [218.4, 160], level=3, radius=1.6)  # covers 212–228: the brush reaches 1.6 blocks past both ends
-ramp([245.6, 160], [242.4, 160], level=4, radius=1.6)  # covers 236–252
+ramp([220, 160], 'w', 4, 4)  # covers 212–228
+ramp([244, 160], 'w', 4, 4)  # covers 236–252
 
 c.call('map_blocks', map=M, op='round', **{'from': [-15.9, -15.9]}, to=[SIZE + 15.9, SIZE + 15.9])
 

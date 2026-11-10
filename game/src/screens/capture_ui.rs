@@ -1500,7 +1500,7 @@ fn detail_flows(ui: &mut Ui) {
             .and_then(|d| d["value"]["details"].as_array().cloned())
             .unwrap_or_default()
     };
-    let had = laid(ui).len();
+    let original = laid(ui).len();
     let view = pos2(900.0, 520.0);
 
     ui.flow("details: the brush");
@@ -1520,6 +1520,18 @@ fn detail_flows(ui: &mut Ui) {
     );
     ui.editor.set_map_camera([52.0, 32.0], 26.0, 0.0, 0.9);
     ui.frames(20);
+    // The bench's own details (D133) cover the ground there: cleared first through the
+    // tool (an undo step of its own), so the stroke has room to lay.
+    let cleared = ui.editor.run_tool(
+        "map_details",
+        json!({"map": "canyon-bench", "op": "erase", "points": [[28.0, 20.0], [76.0, 44.0]], "radius": 16.0}),
+    );
+    ui.settle();
+    ui.check(
+        cleared.is_ok(),
+        "the tool erases the ground under the stroke",
+    );
+    let had = laid(ui).len();
     ui.drag(view, view + egui::vec2(160.0, 30.0), PointerButton::Primary);
     ui.frames(4);
     let stroke = laid(ui).len();
@@ -1565,8 +1577,11 @@ fn detail_flows(ui: &mut Ui) {
         }
     }
     undo_all(ui, 4);
-    let back = laid(ui).len() == had && unsaved(ui) == 0;
-    ui.check(back, "undo takes the strokes back, one each");
+    let back = laid(ui).len() == original && unsaved(ui) == 0;
+    ui.check(
+        back,
+        "undo takes the strokes and the clearing back, one each",
+    );
 
     ui.flow("details: by tool");
     let scatter = json!({
@@ -1577,7 +1592,7 @@ fn detail_flows(ui: &mut Ui) {
     ui.settle();
     let once = laid(ui);
     ui.check(
-        first.is_ok() && once.len() > had,
+        first.is_ok() && once.len() > original,
         "map_details scatters along its points",
     );
     undo_all(ui, 2);

@@ -59,8 +59,10 @@ def terrain(c):
     def box(op, a, b, **kw):
         c.call('map_blocks', map=M, op=op, **{'from': list(a)}, to=list(b), **kw)
 
-    def ramp(top, foot, level, radius):
-        c.call('map_blocks', map=M, op='ramp', **{'from': list(top)}, to=list(foot), radius=radius, level=level)
+    def ramp(at, direction, width, length):
+        """A ramp stamped across a cliff (D140): centred on `at`, falling `direction`,
+        `width` blocks across and `length` along its fall."""
+        c.call('map_blocks', map=M, op='ramp', at=list(at), direction=direction, width=width, length=length)
 
     def open_area(outline, level=None):
         """Opens ground inside an outline, block by block and then cell by cell (soft edges)."""
@@ -110,15 +112,15 @@ def terrain(c):
     # --- The south-west: the bog, the stragglers' hollow, the sap spring (soil, level 1),
     # the mushroom circle (moss) above them.
     open_area(ring(78, 292, 30, 26, squash=0.9, wobble=0.1, seed=6), level=1)       # the bog
-    ramp((86, 252), (86, 264), level=2, radius=2.2)
+    ramp((86, 258), 's', 5, 9)
     trail([[74, 316], [66, 340]], 14, 16, seed=11, level=1)
     open_area(ring(62, 352, 22, 22, wobble=0.12, seed=3.3), level=1)                 # stragglers
     trail([[84, 356], [118, 350]], 13, 15, seed=12, level=1)
     open_area(ring(140, 348, 22, 22, wobble=0.12, seed=2), level=1)                  # sap spring
-    ramp((178, 348), (166, 348), level=2, radius=2.0)
+    ramp((172, 350), 'w', 5, 8)
     open_area(ring(124, 300, 16, 18, wobble=0.1, seed=4), level=2)                  # mushrooms
     trail([[152, 282], [132, 296]], 14, 16, seed=7, level=2)
-    ramp((128, 314), (132, 328), level=2, radius=2.4)
+    ramp((130, 320), 's', 5, 8)
 
     # --- The south-east: the crossroads, the Rootbound pocket, the nook.
     open_area(ring(306, 318, 22, 22, wobble=0.1, seed=1))
@@ -133,18 +135,18 @@ def terrain(c):
     # --- The ridge (level 3) with the feral burrows, up two wide ramps from the valley.
     open_area([[270, 40], [300, 36], [370, 38], [380, 80], [378, 126], [350, 134], [300, 136],
                [272, 126], [264, 90]], level=3)
-    ramp((292, 132), (292, 146), level=3, radius=2.6)
-    ramp((358, 130), (358, 144), level=3, radius=2.2)
+    ramp((292, 138), 's', 6, 9)
+    ramp((358, 138), 's', 5, 9)
 
     # --- The hornets' plateau (level 3) above the valley, one wide ramp up.
     open_area([[196, 46], [244, 40], [254, 70], [248, 100], [222, 104], [200, 98], [192, 76]], level=3)
-    ramp((228, 100), (228, 114), level=3, radius=2.2)
+    ramp((228, 108), 's', 6, 8)
 
     # --- The den across the ravine (level 1); the root bridge lands at level 2 and ramps down.
     open_area([[40, 40], [96, 36], [148, 44], [160, 70], [154, 100], [136, 124], [112, 140],
                [80, 142], [48, 138], [36, 100]], level=1)
     open_area(ring(96, 146, 13, 14), level=2)
-    ramp((96, 140), (96, 126), level=2, radius=2.4)
+    ramp((96, 132), 'n', 6, 8)
 
     # --- Stands of forest in the open: between the glade and the valley they leave it two
     # wide mouths north (x 178-223 and 253-293), the way the ridge's waves come.
@@ -166,7 +168,7 @@ def terrain(c):
     box('level', (148.5, 126.5), (167.5, 145.5), level=1)
     box('paint', (148.5, 126.5), (167.5, 145.5), kind='ground')
     line('paint', [[172, 184], [166, 168], [158, 156]], 2.2, kind='ground')
-    ramp((156, 158), (156, 148), level=2, radius=2.0)
+    ramp((158, 150), 'n', 5, 5)
     fill('ground', ring(169, 152, 5, 10))       # no stub of forest beside the ramp's top
     line('face', RAVINE, 3.8, style=1)
 

@@ -31,10 +31,10 @@ def cells(kind, points):
     c.call('map_blocks', map=M, op='fill', points=points, kind=kind)
 
 
-def ramp(top, foot, radius=1.8, level=None):
-    """A ramp from `top` down to `foot`."""
-    kw = {} if level is None else {'level': level}
-    c.call('map_blocks', map=M, op='ramp', **{'from': top}, to=foot, radius=radius, **kw)
+def ramp(at, direction, width, length):
+    """A ramp stamped across a cliff (D140): centred on `at`, falling `direction`, `width`
+    blocks across and `length` along its fall (a diagonal counts block diagonals)."""
+    c.call('map_blocks', map=M, op='ramp', at=at, direction=direction, width=width, length=length)
 
 
 def mirror(p):
@@ -96,11 +96,11 @@ c.call('map_blocks', map=M, op='round', **{'from': [-15.9, -15.9]}, to=[271.9, 2
 
 # One ramp from the main down to the shelf; ramps from the shelf down to the lowland;
 # the pocket's and the island's ramps.
-ramp([214, 62], [228, 78], radius=1.8, level=3)
-ramp([184, 110], [168, 124], radius=1.8, level=2)
-ramp([216, 166], [206, 182], radius=1.8, level=2)
-ramp([96, 88], [100, 104], radius=1.8, level=2)
-ramp([150, 114], [164, 100], radius=1.8, level=2)
+ramp([222, 70], 'se', 3, 6)
+ramp([176, 116], 'sw', 2, 6)
+ramp([210, 174], 'sw', 3, 6)
+ramp([100, 96], 's', 4, 8)
+ramp([156, 108], 'ne', 3, 5)
 
 # The shelf and the moss falls to the lowland as banks of roots; the mains stand on worked
 # stone (the biome's own cliff).

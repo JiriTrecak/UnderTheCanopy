@@ -79,8 +79,10 @@ def box(op, a, b, **kw):
     c.call('map_blocks', map=M, op=op, **{'from': list(a)}, to=list(b), **kw)
 
 
-def ramp(top, foot, level, radius=1.0):
-    c.call('map_blocks', map=M, op='ramp', **{'from': list(top)}, to=list(foot), radius=radius, level=level)
+def ramp(at, direction, width, length):
+    """A ramp stamped across a cliff (D140): centred on `at`, falling `direction`, `width`
+    blocks across and `length` along its fall."""
+    c.call('map_blocks', map=M, op='ramp', at=list(at), direction=direction, width=width, length=length)
 
 
 def ring(cx, cz, r, n=28, squash=1.0, wobble=0.0, seed=0.0):
@@ -168,27 +170,27 @@ box('paint', (322, 318), (346, 326), kind='ground')                     # the no
 # The fern hollow and the bog pond sink to soil (level 1); a ramp down into each.
 HOLLOW = ring(146, 346, 18, 22, wobble=0.12, seed=2)
 open_area(HOLLOW, level=1)
-ramp((171, 344), (165, 344), level=2, radius=0.6)
+ramp((166, 344), 'w', 2, 3)
 BOG = ring(78, 286, 28, 26, wobble=0.1, seed=6)
 open_area(BOG, level=1)
-ramp((86, 252), (86, 260), level=2, radius=1.5)
+ramp((86, 256), 's', 3, 6)
 
 # The ridge (level 3) and its ramp, falling south to the north bank.
 RIDGE = [[268, 58], [292, 38], [332, 34], [366, 46], [378, 84], [370, 116], [344, 132],
          [304, 134], [278, 122], [266, 92]]
 open_area(RIDGE, level=3)
-ramp((292, 133), (292, 140), level=3, radius=1.5)
+ramp((292, 134), 's', 4, 5)
 # The hornets' cliff (level 3), one narrow ramp up from the east.
 HORNETS = ring(196, 102, 15, 18, wobble=0.12, seed=1.3)
 open_area(HORNETS, level=3)
-ramp((211, 110), (217, 110), level=3, radius=0.6)
+ramp((212, 108), 'e', 2, 4)
 
 # The den across the ravine, sunk to level 1; the bridge lands at level 2 and ramps down.
 DEN = [[46, 56], [88, 40], [134, 50], [150, 84], [140, 116], [118, 136], [86, 140], [56, 138],
        [40, 110]]
 open_area(DEN, level=1)
 open_area(ring(96, 144, 9, 12), level=2)
-ramp((96, 138), (96, 132), level=2, radius=1.0)
+ramp((96, 138), 'n', 4, 3)
 
 # The ravine: level 0, deep water, its banks faced with roots.
 RAVINE = [[182, 12], [176, 56], [168, 96], [158, 120], [138, 144], [118, 160], [92, 168],
@@ -203,8 +205,8 @@ box('face', (92.5, 152), (99.5, 184), style=1)                  # root banks: a 
 LEDGE = [[148, 128], [158, 126], [162, 134], [160, 142], [150, 142], [146, 136]]
 box('level', (148.5, 126.5), (159.5, 141.5), level=1)
 box('paint', (148.5, 126.5), (159.5, 141.5), kind='ground')
-ramp((156, 152), (156, 145), level=2, radius=0.4)
 line('paint', [[170, 182], [164, 168], [158, 156]], 0.6, kind='ground')  # hidden in the ferns
+ramp((158, 150), 'n', 1, 3)  # (after the path: a stamp needs open ground at its top)
 line('face', RAVINE, 3.8, style=1)
 
 # The stream: shallow and wadable, over the moss at level 2.

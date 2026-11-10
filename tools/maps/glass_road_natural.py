@@ -87,8 +87,10 @@ def terrain(c):
     def path(kind, points, radius):
         c.call('map_blocks', map=M, op='cells', points=points, radius=radius, kind=kind)
 
-    def ramp(top, foot, radius):
-        c.call('map_blocks', map=M, op='ramp', **{'from': list(top)}, to=list(foot), radius=radius)
+    def ramp(at, direction, width, length):
+        """A ramp stamped across a cliff (D140): centred on `at`, falling `direction`,
+        `width` blocks across and `length` along its fall."""
+        c.call('map_blocks', map=M, op='ramp', at=list(at), direction=direction, width=width, length=length)
 
     def opened(points, level=None):
         blocks('paint', points, kind='ground')
@@ -149,15 +151,13 @@ def terrain(c):
     blocks('face', knoll, style=ROOTS)
 
     # Ramps, wide: the main road onto the terrace (32 cells), the station's (32), the side ways.
-    # (A ramp's line on a block boundary takes `radius` blocks to each side: 4 is eight
-    # blocks, 3 six.)
-    ramp((RAMP_X, TERRACE - 2), (RAMP_X, TERRACE + 14), 4)
+    ramp((RAMP_X, TERRACE + 4), 's', 8, 12)
     area('level', STATION_RAMP[0], 116, STATION_RAMP[1], PLATEAU[3], level=2)  # (after the rounding)
-    ramp((340, 101), (340, 115), 4)
-    ramp((108, TERRACE - 2), (108, TERRACE + 14), 3)        # up into the north-west wood
-    ramp((220, TERRACE - 2), (220, TERRACE + 14), 3)        # up into the meadow
-    ramp((LEDGE[0], LEDGE[1] + 20), (LEDGE[0], LEDGE[1] + 34), 3)  # the hornets' ledge
-    ramp((GROVE[0] - 22, GROVE[1]), (GROVE[0] - 38, GROVE[1]), 4)  # onto the grove's knoll
+    ramp((340, 106), 's', 8, 11)
+    ramp((108, TERRACE + 6), 's', 6, 11)        # up into the north-west wood
+    ramp((220, TERRACE + 6), 's', 6, 11)        # up into the meadow
+    ramp((LEDGE[0], LEDGE[1] + 26), 's', 6, 10)  # the hornets' ledge
+    ramp((GROVE[0] - 30, GROVE[1]), 'w', 8, 12)  # onto the grove's knoll
 
     # Water: the bog (wadeable), a still pond in the meadow.
     cells('shallow', blob(*BOG, 28, seed=8, wobble=0.14))

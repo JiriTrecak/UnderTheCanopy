@@ -66,7 +66,10 @@ c.call('map_blocks', map=M, op='paint', **{'from': [BORDER + 4, BORDER + 4]},
 
 # --- The plateau of the Long Slope (level 2) and its ramp from the west.
 c.call('map_blocks', map=M, op='level', **{'from': [100, 20]}, to=[175.9, 87.9], level=2)
-c.call('map_blocks', map=M, op='ramp', **{'from': [102, 52]}, to=[96, 52], radius=1.6, level=2)
+# One ramp (D140) four blocks wide with its corners left out, as the map was first made:
+# its middle two blocks six long, a lane of four either side.
+for at, width, length in (([100, 52], 2, 6), ([100, 58], 1, 4), ([100, 46], 1, 4)):
+    c.call('map_blocks', map=M, op='ramp', at=at, direction='w', width=width, length=length)
 
 # --- The Pond: shallow water round a deep heart.
 blocks('paint', circle(108, 148, 18, 28, wobble=0.12, seed=2), kind='shallow')

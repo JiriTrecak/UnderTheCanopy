@@ -108,10 +108,11 @@ def terrain(c):
     def path(kind, points, radius):
         c.call('map_blocks', map=M, op='cells', points=points, radius=radius, kind=kind)
 
-    def ramp(cx, cz, dx, dz, level, radius=1.6):
-        """A ramp of 4 × 4 blocks centred on (cx, cz), falling along (dx, dz)."""
-        c.call('map_blocks', map=M, op='ramp', **{'from': [cx - 1.6 * dx, cz - 1.6 * dz]},
-               to=[cx + 1.6 * dx, cz + 1.6 * dz], radius=radius, level=level)
+    def ramp(cx, cz, dx, dz, width=4):
+        """A ramp stamped centred on (cx, cz), four blocks long, falling along (dx, dz)
+        (D140: its top level comes from the ground)."""
+        way = {(1, 0): 'e', (-1, 0): 'w', (0, 1): 's', (0, -1): 'n'}[(dx, dz)]
+        c.call('map_blocks', map=M, op='ramp', at=[cx, cz], direction=way, width=width, length=4)
 
     def opened(points):
         blocks('paint', points, kind='ground')
@@ -173,10 +174,12 @@ def terrain(c):
     area('face', *FORECOURT, style=MASONRY)
     blocks('face', knoll, style=ROOTS)
 
-    for x, z, dx, dz, level in RAMPS:
-        ramp(x, z, dx, dz, level)
-    ramp(LEDGE[0], LEDGE[1] + 24, 0, 1, 2)
-    ramp(GROVE[0] - 4, GROVE[1] - 30, 0, -1, 2)
+    for x, z, dx, dz, _ in RAMPS:
+        # The station road's lower ramp is two blocks wide: closed ground either side of
+        # its foot.
+        ramp(x, z, dx, dz, 2 if (x, z) == (ROAD_D, 144) else 4)
+    ramp(LEDGE[0], LEDGE[1] + 22, 0, 1)
+    ramp(GROVE[0] - 4, GROVE[1] - 30, 0, -1)
 
     # Water: the beetles' canal under the long run's north face; the bog pond.
     cells('shallow', box(176, 139.5, 324, 151.5))
