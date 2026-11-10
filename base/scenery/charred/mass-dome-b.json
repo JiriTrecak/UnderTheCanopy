@@ -1,0 +1,12 @@
+{
+  "id": "scenery.charred-mass-dome-b",
+  "name": "Charred dome, broad",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.environment.charred-mass-dome-b",
+  "blocker": {
+    "width": 9.0,
+    "depth": 6.5,
+    "shape": "ellipse"
+  }
+}
