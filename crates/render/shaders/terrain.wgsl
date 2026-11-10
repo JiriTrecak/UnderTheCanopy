@@ -211,6 +211,8 @@ struct Ground {
     nh: vec4f,
     om: vec2f,
     painted: f32,
+    // How much of it is painted over the biome's base ground (the cells' own layers).
+    cover: f32,
 }
 
 fn sample_tile(array_index: u32, tex: u32, uv: vec2f, dx: vec2f, dy: vec2f) -> vec4f {
@@ -315,6 +317,7 @@ fn ground_at(
     g.nh = vec4f(0.5, 0.5, 1.0, 0.5);
     g.om = vec2f(1.0, 0.0);
     g.painted = 0.0;
+    g.cover = 0.0;
 
     for (var s = 0u; s < 4u; s++) {
         let id = slots[s];
@@ -364,6 +367,7 @@ fn ground_at(
                 g.nh = lnh;
                 g.om = vec2f(1.0, 0.0);
                 g.painted = 0.0;
+                g.cover = select(1.0, 0.0, kind == KIND_BASE);
                 continue;
             }
             let blend = layer.params.y;
@@ -391,6 +395,7 @@ fn ground_at(
             g.nh = mix(g.nh, vec4f(lnh.rgb, select(0.5, lnh.a, blend >= 0.0)), k);
             g.om = mix(g.om, vec2f(1.0, 0.0), k);
             g.painted = mix(g.painted, 0.0, k);
+            g.cover = mix(g.cover, 1.0, k);
         } else if (kind == KIND_ATLAS) {
             let cols = layer.params.x;
             let rows = layer.params.y;
@@ -437,6 +442,7 @@ fn ground_at(
             g.nh = mix(g.nh, vec4f(lnh.rgb, 0.5), alpha);
             g.om = mix(g.om, lom, alpha);
             g.painted = mix(g.painted, layer.tint.a, alpha);
+            g.cover = mix(g.cover, 1.0, alpha);
         } else if (kind == KIND_CLIFF) {
             if (weight0 <= 0.0) {
                 continue;
@@ -789,6 +795,9 @@ struct RockInfo {
     // the rock texture's albedo and normal layers in the tile arrays (NONE: no normal),
     // the frost share's bits, 1 when the pieces carry their own colour
     tiles: vec4u,
+    // the rock's top colour (linear) and how much of it its up-facing rock takes (0: a
+    // little lighter than the rock itself)
+    top: vec4f,
 }
 
 @group(2) @binding(2) var<uniform> rock: RockInfo;
@@ -796,12 +805,12 @@ struct RockInfo {
 // How far behind the cells' edge rock near the edge reads the plateau's ground (as a wall's
 // top does): past the cell the wall crosses, whose low side is the ground at the wall's foot.
 const ROCK_GROUND_SAMPLE: f32 = 1.1;
-// How up-facing kit rock must be to be drawn as the ground (normal's y): none below the
-// first, all above the second.
-const ROCK_FLAT: vec2f = vec2f(0.55, 0.8);
-// Metres behind its lip where a piece's top turns from rock to the ground, from the first
-// to the second (broken by noise): the lip band of rock.
-const ROCK_LIP: vec2f = vec2f(0.2, 0.55);
+// How much lighter a kit's up-facing rock is than its faces where the kit names no top
+// colour.
+const ROCK_TOP_LIFT: f32 = 1.12;
+// How up-facing kit rock (its lit normal's y) takes its top colour and the ground's paint:
+// none below the first, all above the second, a little on the slopes between.
+const ROCK_UP: vec2f = vec2f(0.35, 0.95);
 
 struct RockOut {
     @builtin(position) clip: vec4f,
@@ -900,8 +909,14 @@ fn fs_rock(in: RockOut, @builtin(front_facing) facing: bool) -> SceneOut {
     surface.backside = 0.0;
     surface.specular = 1.0;
     surface.model = LIGHT_STANDARD;
+    // The rock's own detail (its texture against its mean), which shows through the colours
+    // laid over its top.
+    var detail = 1.0;
     if ((in.layers & ROCK_TEXTURED) != 0u) {
         let texel = textureSampleGrad(albedo_tiles, tile_sampler, in.uv, in.layers & 0xffu, uv_dx, uv_dy).rgb;
+        let mean = textureSampleLevel(albedo_tiles, tile_sampler, in.uv, in.layers & 0xffu, 9.0).rgb;
+        let luma = vec3f(0.2126, 0.7152, 0.0722);
+        detail = clamp(dot(texel, luma) / max(dot(mean, luma), 0.01), 0.4, 1.6);
         var n = geo;
         if ((in.layers & ROCK_NORMAL) != 0u) {
             let normal_map = textureSampleGrad(normal_tiles, tile_sampler, in.uv, (in.layers >> 8u) & 0xffu, uv_dx, uv_dy).xyz * 2.0 - 1.0;
@@ -973,32 +988,21 @@ fn fs_rock(in: RockOut, @builtin(front_facing) facing: bool) -> SceneOut {
         surface.albedo = frosted(albedo, n, world, frost) * fall * inside;
         surface.occlusion = inside;
     }
-    // The top is the ground: flat rock behind a frayed band along the lip, fading over
-    // the bevel, never on a face.
-    let fray = noise2(world.xz * 1.7) - 0.5;
-    let fray_fine = noise2(world.xz * 5.3 + vec2f(3.1, 7.7)) - 0.5;
-    let behind = in.out_behind.z;
-    let flat = smoothstep(ROCK_FLAT.x, ROCK_FLAT.y, geo.y + 0.12 * fray + 0.06 * fray_fine);
-    let past_lip = smoothstep(ROCK_LIP.x, ROCK_LIP.y, behind + 0.3 * fray + 0.12 * fray_fine);
-    let paint = flat * past_lip;
-    if (paint > 0.0) {
-        let up = vec3f(0.0, 1.0, 0.0);
+    // Colour only, in three layers, the rock's own shape, maps and light kept under them
+    // (D144): the rock; over its up-facing facets the kit's lighter top colour; over that
+    // the ground painted there (any layer over the base ground), its colour from above,
+    // by how much it covers, so its soft edge crosses the pieces as one line.
+    let up = smoothstep(ROCK_UP.x, ROCK_UP.y, surface.normal.y);
+    if (up > 0.0) {
+        let top = select(surface.albedo * ROCK_TOP_LIFT, rock.top.rgb * detail * inside, rock.top.w > 0.0);
+        surface.albedo = mix(surface.albedo, top, up * select(1.0, rock.top.w, rock.top.w > 0.0));
+        let behind = in.out_behind.z;
         // Near the lip the ground is read behind the cell the wall crosses.
         let at = world.xz - in.out_behind.xy * max(ROCK_GROUND_SAMPLE - behind, 0.0);
-        let g = ground_at(world, at, up, dx.xz, dy.xz, dx.y, dy.y);
-        let tangent = 2.0 * (g.nh.rgb - 0.50196) * vec3f(1.0, 1.0, 0.55);
-        let ground_normal = normalize(ground_basis(up) * tangent);
-        // Tilted with the rock where it rounds over the lip.
-        let tilted = normalize(ground_normal + (geo - up));
-        surface.albedo = mix(surface.albedo, g.ar.rgb, paint);
-        surface.normal = normalize(mix(surface.normal, tilted, paint));
+        let g = ground_at(world, at, vec3f(0.0, 1.0, 0.0), dx.xz, dy.xz, dx.y, dy.y);
+        let paint = g.cover * up;
+        surface.albedo = mix(surface.albedo, g.ar.rgb * detail * inside, paint);
         surface.roughness = mix(surface.roughness, g.ar.a, paint);
-        surface.metalness = g.om.y * paint;
-        surface.occlusion = mix(surface.occlusion, g.om.x, paint);
-        surface.specular = mix(1.0, 1.0 - g.painted, paint);
-        if (paint > 0.5) {
-            surface.model = LIGHT_GROUND;
-        }
     }
     let view = normalize(frame.eye.xyz - world);
     let color = surface_light(surface, view, in.clip.xy);

@@ -1,5 +1,6 @@
 {
   "kit": "charred",
+  "top": {"tint": "#a8805e"},
   "pieces": [
     {
       "model": "asset.models.environment.charred-edge-1l-straight-a",

@@ -538,6 +538,8 @@ struct RockUniform {
     /// The rock texture's albedo and normal layers in the terrain's tile arrays (none: no
     /// normal), the frost share's bits, and whether the pieces carry their own colour.
     tiles: [u32; 4],
+    /// The rock's top colour (linear) and its strength (0: none named).
+    top: [f32; 4],
 }
 
 /// One vertex of a piece's model on the GPU.
@@ -805,6 +807,10 @@ impl RocksGpu {
                         rock.paint_depth,
                     ],
                     tiles: [tile[0], tile[1], rock.frost.to_bits(), u32::from(coloured)],
+                    top: rock.top.as_ref().map_or([0.0; 4], |t| {
+                        let c = t.tint.linear();
+                        [c.x, c.y, c.z, t.strength.clamp(0.0, 1.0)]
+                    }),
                 }),
                 usage: wgpu::BufferUsages::UNIFORM,
             });
@@ -1185,6 +1191,7 @@ mod tests {
             frost: 0.0,
             lip_sink: 0.0,
             lip_bite: 0.0,
+            top: None,
         }
     }
 }
