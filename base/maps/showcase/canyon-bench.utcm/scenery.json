@@ -429,6 +429,226 @@
       "heightMode": "terrain",
       "yaw": 2.61,
       "scale": 0.9
+    },
+    {
+      "id": "plant.32",
+      "asset": "scenery.charred-twigs",
+      "x": 41.0,
+      "z": 147.2,
+      "elevation": 0.0,
+      "heightMode": "terrain",
+      "yaw": -0.06,
+      "scale": 0.9
+    },
+    {
+      "id": "plant.33",
+      "asset": "scenery.charred-dead-bush",
+      "x": 23.0,
+      "z": 145.4,
+      "elevation": 0.0,
+      "heightMode": "terrain",
+      "yaw": 1.74,
+      "scale": 0.9
+    },
+    {
+      "id": "plant.34",
+      "asset": "scenery.charred-spearleaf",
+      "x": 32.7,
+      "z": 160.4,
+      "elevation": 0.0,
+      "heightMode": "terrain",
+      "yaw": -2.48,
+      "scale": 1.0
+    },
+    {
+      "id": "plant.35",
+      "asset": "scenery.charred-spearleaf",
+      "x": 33.4,
+      "z": 161.2,
+      "elevation": 0.0,
+      "heightMode": "terrain",
+      "yaw": -2.94,
+      "scale": 0.8
+    },
+    {
+      "id": "plant.36",
+      "asset": "scenery.charred-rosette",
+      "x": 107.1,
+      "z": 189.9,
+      "elevation": 0.0,
+      "heightMode": "terrain",
+      "yaw": -0.96,
+      "scale": 0.9
+    },
+    {
+      "id": "plant.37",
+      "asset": "scenery.charred-rosette",
+      "x": 104.0,
+      "z": 191.9,
+      "elevation": 0.0,
+      "heightMode": "terrain",
+      "yaw": -0.67,
+      "scale": 1.0
+    },
+    {
+      "id": "plant.38",
+      "asset": "scenery.charred-rosette",
+      "x": 101.7,
+      "z": 194.3,
+      "elevation": 0.0,
+      "heightMode": "terrain",
+      "yaw": 2.68,
+      "scale": 0.85
+    },
+    {
+      "id": "plant.39",
+      "asset": "scenery.charred-rosette",
+      "x": 99.5,
+      "z": 199.0,
+      "elevation": 0.0,
+      "heightMode": "terrain",
+      "yaw": 0.23,
+      "scale": 1.05
+    },
+    {
+      "id": "plant.40",
+      "asset": "scenery.charred-rosette",
+      "x": 123.1,
+      "z": 194.8,
+      "elevation": 0.0,
+      "heightMode": "terrain",
+      "yaw": 2.6,
+      "scale": 0.9
+    },
+    {
+      "id": "plant.41",
+      "asset": "scenery.charred-rosette",
+      "x": 126.4,
+      "z": 199.2,
+      "elevation": 0.0,
+      "heightMode": "terrain",
+      "yaw": 1.14,
+      "scale": 1.0
+    },
+    {
+      "id": "plant.42",
+      "asset": "scenery.charred-rosette",
+      "x": 125.2,
+      "z": 201.5,
+      "elevation": 0.0,
+      "heightMode": "terrain",
+      "yaw": 1.28,
+      "scale": 0.9
+    },
+    {
+      "id": "plant.43",
+      "asset": "scenery.charred-rosette",
+      "x": 125.1,
+      "z": 203.0,
+      "elevation": 0.0,
+      "heightMode": "terrain",
+      "yaw": 0.36,
+      "scale": 1.0
+    },
+    {
+      "id": "plant.44",
+      "asset": "scenery.charred-rosette",
+      "x": 129.6,
+      "z": 205.9,
+      "elevation": 0.0,
+      "heightMode": "terrain",
+      "yaw": 2.85,
+      "scale": 0.95
+    },
+    {
+      "id": "plant.45",
+      "asset": "scenery.charred-dry-shrub",
+      "x": 109.4,
+      "z": 178.1,
+      "elevation": 0.0,
+      "heightMode": "terrain",
+      "yaw": -1.45,
+      "scale": 0.9
+    },
+    {
+      "id": "plant.46",
+      "asset": "scenery.charred-twigs",
+      "x": 98.2,
+      "z": 184.2,
+      "elevation": 0.0,
+      "heightMode": "terrain",
+      "yaw": 0.39,
+      "scale": 0.9
+    },
+    {
+      "id": "plant.47",
+      "asset": "scenery.charred-rosette",
+      "x": 45.9,
+      "z": 42.1,
+      "elevation": 0.0,
+      "heightMode": "terrain",
+      "yaw": 0.46,
+      "scale": 1.0
+    },
+    {
+      "id": "plant.48",
+      "asset": "scenery.charred-rosette",
+      "x": 47.7,
+      "z": 42.0,
+      "elevation": 0.0,
+      "heightMode": "terrain",
+      "yaw": 1.88,
+      "scale": 0.9
+    },
+    {
+      "id": "plant.49",
+      "asset": "scenery.charred-rosette",
+      "x": 48.1,
+      "z": 43.7,
+      "elevation": 0.0,
+      "heightMode": "terrain",
+      "yaw": -1.03,
+      "scale": 1.0
+    },
+    {
+      "id": "plant.50",
+      "asset": "scenery.charred-rosette",
+      "x": 48.7,
+      "z": 45.2,
+      "elevation": 0.0,
+      "heightMode": "terrain",
+      "yaw": 0.68,
+      "scale": 0.9
+    },
+    {
+      "id": "plant.51",
+      "asset": "scenery.charred-sage-bush",
+      "x": 49.2,
+      "z": 22.2,
+      "elevation": 0.0,
+      "heightMode": "terrain",
+      "yaw": -1.79,
+      "scale": 0.9
+    },
+    {
+      "id": "plant.52",
+      "asset": "scenery.charred-dry-shrub",
+      "x": 63.8,
+      "z": 29.0,
+      "elevation": 0.0,
+      "heightMode": "terrain",
+      "yaw": 2.84,
+      "scale": 0.9
+    },
+    {
+      "id": "plant.53",
+      "asset": "scenery.charred-branch",
+      "x": 42.0,
+      "z": 24.5,
+      "elevation": 0.0,
+      "heightMode": "terrain",
+      "yaw": 2.72,
+      "scale": 1.0
     }
   ]
 }

@@ -16,7 +16,9 @@
       "Map editor: a reference picture over the view (normal, difference or outlines; I toggles), and the camera as shot arguments to copy or paste.",
       "Charred cliffs are modelled rock: broken sandstone ledges along every wall, rounded at the corners.",
       "Map editor: Slope joins two cliff levels with a walkable hill, drawn in one stroke.",
-      "Charred: desert rosettes, dry shrubs, twigs and dead branches."
+      "Charred: desert rosettes, dry shrubs, twigs and dead branches.",
+      "Charred: dry ferns, a creeping vine and thorn reeds.",
+      "Charred: pale straw grass."
     ],
     "improved": [
       "Big battles run steadier: the simulation and falling bodies get priority, and settled bodies cost nothing",
@@ -35,7 +37,8 @@
       "Map editor: the arrow keys nudge the selection (Shift: one cell), and clicks pick what they hit, so rocks on cliffs and over drops are easy to select.",
       "Charred: warmer shade, straw-coloured grass and rust soil along the banks.",
       "Map editor: turn and scale a picked scenery piece in its panel.",
-      "Charred water: softer shade, a glow at the banks, thin sheets over sand."
+      "Charred water: softer shade, a glow at the banks, thin sheets over sand.",
+      "Charred: paler dry ferns."
     ],
     "fixed": [
       "Changing a map's weather or time of day in the editor no longer resets its atmosphere.",

@@ -1,0 +1,12 @@
+{
+  "id": "scenery.charred-mass-dome-a",
+  "name": "Charred dome, twin lobes",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.environment.charred-mass-dome-a",
+  "blocker": {
+    "width": 11.0,
+    "depth": 9.0,
+    "shape": "ellipse"
+  }
+}

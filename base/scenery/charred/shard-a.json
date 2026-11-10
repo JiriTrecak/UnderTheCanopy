@@ -1,0 +1,12 @@
+{
+  "id": "scenery.charred-shard-a",
+  "name": "Slate shard, tall",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.environment.charred-shard-a",
+  "blocker": {
+    "width": 0.9,
+    "depth": 0.9,
+    "shape": "ellipse"
+  }
+}

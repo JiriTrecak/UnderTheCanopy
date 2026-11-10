@@ -1,0 +1,12 @@
+{
+  "id": "scenery.charred-mass-dome-d",
+  "name": "Charred dome, blocky",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.environment.charred-mass-dome-d",
+  "blocker": {
+    "width": 6.8,
+    "depth": 5.0,
+    "shape": "ellipse"
+  }
+}

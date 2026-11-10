@@ -1,0 +1,12 @@
+{
+  "id": "scenery.charred-shard-c",
+  "name": "Slate shard, stout",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.environment.charred-shard-c",
+  "blocker": {
+    "width": 1.3,
+    "depth": 1.2,
+    "shape": "ellipse"
+  }
+}

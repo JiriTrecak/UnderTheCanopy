@@ -1,0 +1,7 @@
+{
+  "id": "scenery.charred-slab-a",
+  "name": "Fallen plate, cracked",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.environment.charred-slab-a"
+}

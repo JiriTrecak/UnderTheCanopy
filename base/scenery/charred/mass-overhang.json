@@ -1,0 +1,12 @@
+{
+  "id": "scenery.charred-mass-overhang",
+  "name": "Charred great overhang",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.environment.charred-mass-overhang",
+  "blocker": {
+    "width": 19.0,
+    "depth": 12.0,
+    "shape": "ellipse"
+  }
+}

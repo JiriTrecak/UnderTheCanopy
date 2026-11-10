@@ -19,6 +19,22 @@ own pixels, so the shot lines up with the picture:
   back over the pool; north-east a wall (level 15), dark behind the pool, whose shade lies
   over the whole view.
 
+Three detail spots stand on the same plateau, away from both, each framed by its own
+closer view:
+
+- **C, the pit** (target-c, west): a pit two levels deep in flat ground, its floor dry
+  sand: a straight back wall, a straight west wall, a diagonal east wall, and its floor
+  running on towards the camera into a low court that a hill (D128) leaves southwards.
+- **D, the pool's head** (target-d, south): a pool two levels down whose head is a notch
+  three blocks wide (where the spike cluster stands in the water); it widens diagonally to
+  the west, and its east bank ends in a nose.
+- **E, the shallows** (target-e, north-west), seen from the south-south-west, towards the
+  sun, so shadows fall towards the camera as its reference's do: the plateau in front ends
+  in a one-level edge whose cliff faces away from the camera and runs south and south-east
+  in steps; beyond it a sandy flat with a thin sheet of shallow water running south across
+  it to the edge's foot; where the edge ends in the north-west the flat rises to the
+  plateau as a hill.
+
 Everything else is a level-2 plateau; both starts stand on it, out of the views.
 
 The ground and the grass are painted cell by cell (`terrain/ground.grid`,
@@ -52,17 +68,26 @@ PACKAGE = os.path.join(ROOT, 'base', 'maps', 'showcase', f'{M}.utcm')
 # The capture views matching the references (`canopy shot`): focus x, z (cells), zoom (1 =
 # the game's default distance; play and the editor stop at 0.309), yaw (degrees, 0 looks
 # north, 90 west), pitch (degrees below the horizon), the lens (vertical degrees at 16:9;
-# the game's when absent) and hour. `ground` is the height of the ground at the focus, which
+# the game's when absent), the hour and optionally the `atmosphere` the view is shot in
+# (the map's own when absent). `ground` is the height of the ground at the focus, which
 # the camera stands on: the layout below is projected through it, so the focus must lie on
 # flat ground of that height, a whole cell clear of any rim (the drawn ground's rim vertex
 # is already down the wall), or over deep water, where the camera stands at height 0. A's
 # focus is over the canyon's water: the same eye and direction as its first camera
 # (79.0, 98.6, zoom 0.32 on the plateau at 6 m), whose focus the water has since taken.
+# E looks a little east of north (yaw -16), into the sun, so its shadows fall towards the
+# viewer as its reference's do; its focus stands on the flat at the foot of the edge.
 VIEWS = {
     'a': {'camera': (79.422, 95.162, 0.34705, -7), 'pitch': 60, 'fov': 16, 'hour': 16.5,
           'size': '1586x1708', 'ground': 0.0},
     'b': {'camera': (184, 204, 0.32, 0), 'pitch': 46, 'fov': 16, 'hour': 16.5,
           'size': '2000x1704', 'ground': 6.0},
+    'c': {'camera': (32.9, 149.05, 0.2367, 0), 'pitch': 46, 'fov': 16, 'hour': 16.5,
+          'size': '2000x1423', 'ground': 0.0},
+    'd': {'camera': (113.7, 191.6, 0.32, 0), 'pitch': 46, 'fov': 16, 'hour': 16.5,
+          'size': '2000x1575', 'ground': 0.0},
+    'e': {'camera': (49.25, 36.0, 0.2123, -16), 'pitch': 50, 'fov': 16, 'hour': 16.5,
+          'size': '1848x1512', 'ground': 3.0},
 }
 
 # The game's lens (crates/render/src/camera.rs): 128 cells across at zoom 1 and 16:9.
@@ -214,10 +239,87 @@ B_ROUGH_STROKE = [[168, 164], [232, 164], [232, 168], [168, 168], [168, 172], [1
 # painted rock.
 MASS_LEVEL = 5
 
+C = Frame(VIEWS['c'])
+
+# Spot C's blocks from column C_ORIGIN: `f` the pit's dry floor two levels down (level 0),
+# `h` the hill (D128) out of its court's south end, out of the frame. The pit: its back
+# wall two blocks long, its west wall straight for four, its east wall a diagonal, a
+# straight block and two diagonals; from the fifth row its floor is a court running off
+# the frame on both sides and towards the camera.
+C_ORIGIN = (4, 37)
+C_BLOCKS = [
+    '...ff......',  # 37  z 148: the back wall
+    '...fff.....',  # 38
+    '...fff.....',  # 39
+    '...ffff....',  # 40
+    'fffffffffff',  # 41  z 164: the court; the west promontory's front edge
+    'fffffffffff',  # 42
+    'fffffffffff',  # 43
+    'fffffffffff',  # 44
+    'hhhhhhhhhhh',  # 45  z 180: the hill up to the plateau, out of the frame
+    'hhhhhhhhhhh',  # 46
+    'hhhhhhhhhhh',  # 47
+    'hhhhhhhhhhh',  # 48
+]
+C_CUTS = [(9, 37, 'sw'), (10, 39, 'sw'), (11, 40, 'sw')]
+
+D = Frame(VIEWS['d'])
+
+# Spot D's blocks from column D_ORIGIN: `w` the pool two levels down. Its head is a notch
+# three blocks wide; the west shore steps out once (a cut) and ends in a nose, in front of
+# which the pool runs on west; the east bank swings out south-east and the pool opens east
+# behind it.
+D_ORIGIN = (23, 47)
+D_BLOCKS = [
+    '....www......',  # 47  z 188: the notch's back
+    '....www......',  # 48
+    '....www......',  # 49
+    '...wwww......',  # 50
+    'wwwwwww......',  # 51  z 204: the west bank's front, the east bank's nose
+    'wwwwwwwwwwwww',  # 52  z 208: the east bank's south rim
+    'wwwwwwwwwwwww',  # 53
+    'wwwwwwwwwwwww',  # 54
+    'wwwwwwwwwwwww',  # 55  z 220, out of the frame
+]
+D_CUTS = [(26, 49, 'se'), (30, 51, 'sw')]
+
+E = Frame(VIEWS['e'])
+
+# Spot E's blocks from column E_ORIGIN: `1` the sandy flat a level under the plateau, `h`
+# the hill (D128) that joins the two with no wall north-west of the edge's end. The edge
+# starts at the hill's east end and runs south, two diagonals and south again, its cliff
+# facing east, away from the camera.
+E_ORIGIN = (6, 2)
+E_BLOCKS = [
+    '11111111111111',  # 2   z 8
+    '11111111111111',  # 3
+    '11111111111111',  # 4
+    '11111111111111',  # 5
+    'hhhh1111111111',  # 6   z 24: the hill is deeper in the west
+    'hhhhhh11111111',  # 7
+    'hhhhhh11111111',  # 8   z 32
+    '......11111111',  # 9   z 36: the edge starts (the view's focus stands at its foot)
+    '.......1111111',  # 10
+    '........111111',  # 11  z 44
+    '........111111',  # 12
+    '........111111',  # 13  z 52, out of the frame
+]
+E_CUTS = [(12, 10, 'ne'), (13, 11, 'ne')]
+# E's shallows, in its reference's pixels (on the flat, 3 m): the thin sheet running down
+# the flat (cells painted shallow along it, E_STREAM_REACH cells each side), and where it
+# spreads among the reeds at the edge's foot.
+E_STREAM = [(1130, -60), (1170, 60), (1240, 200), (1340, 320), (1420, 420), (1480, 520), (1490, 620),
+            (1470, 720), (1430, 800), (1400, 880)]
+E_SPREAD = [(1400, 880), (1500, 940), (1620, 1000), (1700, 1120), (1790, 1250), (1900, 1400)]
+E_STREAM_REACH, E_SPREAD_REACH = 0.7, 1.3
+
 # Each view's block map: its origin (block x, z), rows, cuts and each character's level.
 SPOTS = {
     'a': (A_ORIGIN, A_BLOCKS, A_CUTS, {'.': 2, '1': 1, 'h': 1, 'w': 0}),
     'b': (B_ORIGIN, B_BLOCKS, B_CUTS, {'.': 2, 'w': 0, 'p': 3, 'T': 6, 'E': 15}),
+    'c': (C_ORIGIN, C_BLOCKS, C_CUTS, {'.': 2, 'f': 0, 'h': 0}),
+    'd': (D_ORIGIN, D_BLOCKS, D_CUTS, {'.': 2, 'w': 0}),
+    'e': (E_ORIGIN, E_BLOCKS, E_CUTS, {'.': 2, '1': 1, 'h': 1}),
 }
 
 
@@ -339,6 +441,31 @@ PLANTS = [
     ('spearleaf', 200.5, 193.6, -1.87, 1.0),
     ('spearleaf', 203.2, 193.9, 3.11, 0.85),
     ('twigs', 166.3, 215.5, 2.61, 0.9),
+    # C: dead wood on the plateau's sand, reeds on the court's floor in front of the pit.
+    ('twigs', 41.0, 147.2, -0.06, 0.9),
+    ('dead-bush', 23.0, 145.4, 1.74, 0.9),
+    ('spearleaf', 32.7, 160.4, -2.48, 1.0),
+    ('spearleaf', 33.4, 161.2, -2.94, 0.8),
+    # D: pale rosettes behind both banks' rims, a shrub and twigs back on the plateau.
+    ('rosette', 107.1, 189.9, -0.96, 0.9),
+    ('rosette', 104.0, 191.9, -0.67, 1.0),
+    ('rosette', 101.7, 194.3, 2.68, 0.85),
+    ('rosette', 99.5, 199.0, 0.23, 1.05),
+    ('rosette', 123.1, 194.8, 2.6, 0.9),
+    ('rosette', 126.4, 199.2, 1.14, 1.0),
+    ('rosette', 125.2, 201.5, 1.28, 0.9),
+    ('rosette', 125.1, 203.0, 0.36, 1.0),
+    ('rosette', 129.6, 205.9, 2.85, 0.95),
+    ('dry-shrub', 109.4, 178.1, -1.45, 0.9),
+    ('twigs', 98.2, 184.2, 0.39, 0.9),
+    # E: a row of rosettes behind the edge's slabs, a bush and dead wood on the flat.
+    ('rosette', 45.9, 42.1, 0.46, 1.0),
+    ('rosette', 47.7, 42.0, 1.88, 0.9),
+    ('rosette', 48.1, 43.7, -1.03, 1.0),
+    ('rosette', 48.7, 45.2, 0.68, 0.9),
+    ('sage-bush', 49.2, 22.2, -1.79, 0.9),
+    ('dry-shrub', 63.8, 29.0, 2.84, 0.9),
+    ('branch', 42.0, 24.5, 2.72, 1.0),
 ]
 
 
@@ -381,6 +508,8 @@ def shots(argv):
                '--size', a.size or v['size'], '--out', out]
         if 'fov' in v:
             cmd += ['--fov', str(v['fov'])]
+        if 'atmosphere' in v:
+            cmd += ['--atmosphere', v['atmosphere']]
         cmd += a.extra
         print(' '.join(cmd))
         subprocess.run(cmd, cwd=ROOT, check=True)
@@ -466,8 +595,10 @@ def paint(level, wet, dist, span):
         for cx in range(span):
             i = cz * span + cx
             x, z = cx - HALO + 0.5, cz - HALO + 0.5
-            if level[i] == 0 or wet[i]:
+            if wet[i]:
                 out[i] = WET
+                continue
+            if level[i] == 0:
                 continue
             d = dist[i]
             if level[i] >= MASS_LEVEL:
@@ -608,21 +739,107 @@ def b_ground(px, py, x, z, d, level):
     return GRASS, RIM_GRASS if fbm(x, z, 5, 157) > 0.55 else SHORT_GRASS
 
 
+# The cells from a rim its slabs lie on in C, D and E: no grass grows through them.
+SLAB_RIM = 5
+
+
+def thin(x, z, share, seed):
+    """Whether a cell of a thin sward carries grass: `share` of the cells do."""
+    return hash2(int(math.floor(x)), int(math.floor(z)), seed) < share
+
+
+def dry(x, z, share, seed):
+    """A dry sward's cell: short straw with a few longer clumps, on `share` of the cells,
+    over the sand."""
+    if not thin(x, z, share, seed):
+        return SAND, NONE
+    return SAND, RIM_GRASS if fbm(x, z, 5, seed + 3) > 0.7 else SHORT_GRASS
+
+
+# Spot C's ground in its reference's pixels: dry grass over the plateau's far left and far
+# right corners; bare sand everywhere else, round the pit and on its floor.
+C_SWARD = [[(-300, -300), (700, -300), (660, 150), (420, 300), (200, 340), (-300, 360)],
+           [(1150, -300), (2300, -300), (2300, 300), (1700, 280), (1380, 200)]]
+
+
+def c_ground(px, py, x, z, d, level):
+    """The ground layer and grass kind of a dry cell of spot C, as `a_ground`."""
+    if level < 2 or d < SLAB_RIM:
+        return SAND, NONE
+    px += (fbm(x, z, 6, 171) - 0.5) * 120
+    py += (fbm(x, z, 6, 173) - 0.5) * 120
+    for k, outline in enumerate(C_SWARD):
+        if within(outline, px, py) and fbm(x, z, 4, 177) > 0.2:
+            return dry(x, z, (0.75, 0.5)[k], 179)
+    return SAND, NONE
+
+
+# Spot D's ground: dry grass over the plateau behind and left of the notch, a clump right
+# of the spikes and along the right edge, all of it thin within D_BARE cells of the rim;
+# bare sand along the rims, round the banks' fronts and up the path on the right.
+D_SWARD = [[(-300, -300), (1000, -300), (1000, 300), (880, 400), (700, 420), (560, 480),
+            (300, 540), (120, 640), (-300, 680)],
+           [(1250, 150), (1650, 300), (1560, 420), (1350, 330)],
+           [(1780, 330), (2300, 330), (2300, 1000), (1850, 940)],
+           [(1650, -300), (2300, -300), (2300, 200), (1700, 180)]]
+D_BARE = 10
+
+
+def d_ground(px, py, x, z, d, level):
+    """The ground layer and grass kind of a dry cell of spot D, as `a_ground`."""
+    if d < SLAB_RIM:
+        return SAND, NONE
+    px += (fbm(x, z, 6, 181) - 0.5) * 120
+    py += (fbm(x, z, 6, 183) - 0.5) * 120
+    for k, outline in enumerate(D_SWARD):
+        if within(outline, px, py) and fbm(x, z, 4, 187) > 0.24:
+            near = d < D_BARE + 4 * (fbm(x, z, 7, 185) - 0.5)
+            return dry(x, z, 0.12 if near else (0.7, 0.4, 0.4, 0.4)[k], 189)
+    return SAND, NONE
+
+
+# Spot E's ground: dry grass over the plateau's near left, thin along its top edge, with a
+# bare strip behind the slabs of its edge; the flat is sand with a few thin tufts.
+E_SWARD = [(-300, 770), (240, 780), (300, 900), (420, 1000), (700, 1020), (760, 1200), (1000, 1300),
+           (1300, 1400), (1400, 1800), (-300, 1800)]
+E_THIN = 1000
+E_TUFTS = [[(450, -300), (880, -300), (860, 160), (480, 180)],
+           [(1540, 40), (1800, 40), (1820, 300), (1600, 300)],
+           [(60, -300), (320, -300), (300, 80), (90, 70)]]
+
+
+def e_ground(px, py, x, z, d, level):
+    """The ground layer and grass kind of a dry cell of spot E, as `a_ground`."""
+    px += (fbm(x, z, 6, 191) - 0.5) * 100
+    py += (fbm(x, z, 6, 193) - 0.5) * 100
+    if level >= 2:
+        if d >= SLAB_RIM and within(E_SWARD, px, py) and fbm(x, z, 4, 197) > 0.16:
+            return dry(x, z, 0.3 if py < E_THIN else 0.85, 199)
+        return SAND, NONE
+    if any(within(o, px, py) for o in E_TUFTS) and fbm(x, z, 3, 201) > 0.5 and thin(x, z, 0.35, 203):
+        return SAND, SHORT_GRASS
+    return SAND, NONE
+
+
 def cover(heights, water, span):
     """The ground and grass grids: the views' regions inside their frames, the rims' bands
     elsewhere, and the grass layer (its olive soil) under every cell grass grows on, so no
-    bright sand shows between the blades."""
+    bright sand shows between the blades; the dry swards of C, D and E keep their sand."""
     level, top, wet, dist = rims(heights, water, span)
     ground = paint(level, wet, dist, span)
     blades = grass(level, wet, dist, ground, span)
-    margin = 160
+    sandy = bytearray(span * span)
     for cz in range(span):
         for cx in range(span):
             i = cz * span + cx
-            if wet[i] or level[i] == 0:
+            if wet[i]:
                 continue
             x, z = cx - HALO + 0.5, cz - HALO + 0.5
-            for name, frame in (('a', A), ('b', B)):
+            # The renderer feathers grass a few cells past its painted cells, so the bare
+            # sand of C, D and E is kept clear well outside their frames.
+            for name, frame, soil_of in (('c', C, c_ground), ('d', D, d_ground), ('e', E, e_ground),
+                                         ('a', A, None), ('b', B, b_ground)):
+                margin = 480 if name in 'cde' else 160
                 focus = VIEWS[name]['camera']
                 if abs(x - focus[0]) > 60 or abs(z - focus[1]) > 60:
                     continue
@@ -633,14 +850,17 @@ def cover(heights, water, span):
                     low = min(heights[(cz + dz) * (span + 1) + cx + dx] for dz in (0, 1) for dx in (0, 1))
                     soil, kind = a_ground(px, py, x, z, dist[i], low)
                 else:
-                    soil, kind = b_ground(px, py, x, z, dist[i], level[i])
-                # The rim rock stays where it lies along a rim's bare edge; view A's rims
-                # are clean sand (their rock is the walls' and the masses').
-                ground[i] = RIM if name != 'a' and soil == SAND and ground[i] == RIM else soil
+                    soil, kind = soil_of(px, py, x, z, dist[i], level[i])
+                # The rim rock stays where it lies along a rim's bare edge in view B; the
+                # other views' rims are clean sand (their rock is the walls', the masses'
+                # and the plates').
+                ground[i] = RIM if name == 'b' and soil == SAND and ground[i] == RIM else soil
                 if level[i] >= MASS_LEVEL:
                     ground[i] = ROCK
                 blades[i] = kind
-    ground = bytearray(GRASS if c else g for g, c in zip(ground, blades))
+                # The dry swards of C, D and E stand on bare sand.
+                sandy[i] = soil == SAND
+    ground = bytearray(GRASS if c and not dry_sand else g for g, c, dry_sand in zip(ground, blades, sandy))
     return ground, blades
 
 
@@ -725,8 +945,13 @@ def author():
     for x, z, corner in [c for spot in SPOTS.values() for c in spot[2]] + A_MESA_CUTS:
         near = [x * 4 + (3.0 if 'e' in corner else 1.0), z * 4 + (3.0 if 's' in corner else 1.0)]
         blocks('cut', to=[x * 4 + 2.0, z * 4 + 2.0], corner=near)
-    # A's hill: the shelf's ground rises to the plateau with no wall.
-    print(blocks('slope', points=outline('a', 'h'), fill=True))
+    # The hills: A's shelf, C's court and E's flat rise to the plateau with no wall.
+    for view in SPOTS:
+        if runs(view, 'h'):
+            print(blocks('slope', points=outline(view, 'h'), fill=True))
+    # E's shallows, cell by cell.
+    blocks('cells', kind='shallow', points=E.line(3.0, E_STREAM), radius=E_STREAM_REACH)
+    blocks('cells', kind='shallow', points=E.line(3.0, E_SPREAD), radius=E_SPREAD_REACH)
 
     S = f'maps/showcase/{M}.utcm/scenery.json'
     c.call('edit', label='The rock masses and the plants', commands=[
