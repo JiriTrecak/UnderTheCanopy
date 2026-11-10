@@ -1,9 +1,10 @@
-//! What Place can put down, in categories, each in groups: buildings and units by race
-//! (and the neutral ones: springs, shops), creep camps by strength, hero items lying on
-//! the ground by tier, the special pieces (player starts, amber and substance nodes,
-//! breakable crates and rubble), and the world's scenery by its category. Made from the
-//! content whenever it changes, so new definitions and scenery appear by themselves; a
-//! new kind of thing is a new category here.
+//! What Place can put down, in the toolbar's sections (D142), each in categories of
+//! groups. Gameplay: player starts, amber and substance nodes, creep camps by strength,
+//! buildings and units by race (and the neutral ones: springs, shops), hero items lying
+//! on the ground by tier, breakable crates and rubble. Plants: the foliage scenery.
+//! Scenery: the rest of the world's scenery by its category. Cameras: a mission's saved
+//! camera. Made from the content whenever it changes, so new definitions and scenery
+//! appear by themselves; a new kind of thing is a new category here.
 
 use super::Placing;
 use crate::map::tools::Tier;
@@ -32,6 +33,17 @@ pub struct Group {
 pub struct Category {
     pub name: String,
     pub groups: Vec<Group>,
+    /// The toolbar's subtool that places it.
+    pub section: Section,
+}
+
+/// Which of the toolbar's subtools places a category (D142).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Section {
+    Gameplay,
+    Plants,
+    Scenery,
+    Cameras,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -193,18 +205,19 @@ impl Catalog {
                 })
                 .collect(),
         };
+        let mut plants: Vec<Group> = Vec::new();
         let mut scenery: Vec<Group> = Vec::new();
         for item in canopy_content::assets::scenery(&content.manifest)
             .filter(|s| s.editor_hidden != Some(true) && s.deck.is_none())
         {
-            let group = match item.category {
-                SceneryCategory::Foliage => "Plants and trees",
-                SceneryCategory::Landmark => "Landmarks",
-                SceneryCategory::Terrain => "Ground",
-                SceneryCategory::Water => "Water",
-                SceneryCategory::Resource => "Resources",
-                SceneryCategory::Units => "Creatures",
-                SceneryCategory::Other => "Other",
+            let (list, group) = match item.category {
+                SceneryCategory::Foliage => (&mut plants, "Plants and trees"),
+                SceneryCategory::Landmark => (&mut scenery, "Landmarks"),
+                SceneryCategory::Terrain => (&mut scenery, "Ground"),
+                SceneryCategory::Water => (&mut scenery, "Water"),
+                SceneryCategory::Resource => (&mut scenery, "Resources"),
+                SceneryCategory::Units => (&mut scenery, "Creatures"),
+                SceneryCategory::Other => (&mut scenery, "Other"),
             };
             let entry = Entry {
                 placing: Placing::Scenery(item.id.to_string()),
@@ -212,58 +225,52 @@ impl Catalog {
                 icon: None,
                 neutral: true,
             };
-            match scenery.iter_mut().find(|g| g.name == group) {
+            match list.iter_mut().find(|g| g.name == group) {
                 Some(g) => g.entries.push(entry),
-                None => scenery.push(Group {
+                None => list.push(Group {
                     name: group.into(),
                     entries: vec![entry],
                 }),
             }
         }
-        for group in &mut scenery {
+        for group in plants.iter_mut().chain(&mut scenery) {
             group.entries.sort_by(|a, b| a.name.cmp(&b.name));
         }
+        let category = |name: &str, section: Section, groups: Vec<Group>| Category {
+            name: name.into(),
+            groups,
+            section,
+        };
         let categories = vec![
-            Category {
-                name: "Buildings".into(),
-                groups: by_kind(Kind::Building),
-            },
-            Category {
-                name: "Units".into(),
-                groups: by_kind(Kind::Unit),
-            },
-            Category {
-                name: "Camps".into(),
-                groups: vec![camps],
-            },
-            Category {
-                name: "Items".into(),
-                groups: items,
-            },
-            Category {
-                name: "Special".into(),
-                groups: vec![
-                    starts,
-                    Group {
-                        name: "Resource nodes".into(),
-                        entries: nodes,
-                    },
-                    breakables,
-                    Group {
-                        name: "Cinematics".into(),
-                        entries: vec![Entry {
-                            placing: Placing::Camera,
-                            name: "Camera".into(),
-                            icon: None,
-                            neutral: true,
-                        }],
-                    },
-                ],
-            },
-            Category {
-                name: "World".into(),
-                groups: scenery,
-            },
+            category("Starts", Section::Gameplay, vec![starts]),
+            category(
+                "Resources",
+                Section::Gameplay,
+                vec![Group {
+                    name: "Resource nodes".into(),
+                    entries: nodes,
+                }],
+            ),
+            category("Camps", Section::Gameplay, vec![camps]),
+            category("Buildings", Section::Gameplay, by_kind(Kind::Building)),
+            category("Units", Section::Gameplay, by_kind(Kind::Unit)),
+            category("Items", Section::Gameplay, items),
+            category("Breakables", Section::Gameplay, vec![breakables]),
+            category("Plants", Section::Plants, plants),
+            category("Scenery", Section::Scenery, scenery),
+            category(
+                "Cameras",
+                Section::Cameras,
+                vec![Group {
+                    name: "Cinematics".into(),
+                    entries: vec![Entry {
+                        placing: Placing::Camera,
+                        name: "Camera".into(),
+                        icon: None,
+                        neutral: true,
+                    }],
+                }],
+            ),
         ];
         Self {
             categories: categories
@@ -272,6 +279,29 @@ impl Catalog {
                 .collect(),
             source: 0,
         }
+    }
+
+    /// The section whose categories hold `placing`.
+    pub fn section_of(&self, placing: &Placing) -> Option<Section> {
+        self.categories
+            .iter()
+            .find(|c| {
+                c.groups
+                    .iter()
+                    .any(|g| g.entries.iter().any(|e| &e.placing == placing))
+            })
+            .map(|c| c.section)
+    }
+
+    /// The first thing `section` places.
+    pub fn first(&self, section: Section) -> Option<Placing> {
+        self.categories
+            .iter()
+            .filter(|c| c.section == section)
+            .flat_map(|c| &c.groups)
+            .flat_map(|g| &g.entries)
+            .map(|e| e.placing.clone())
+            .next()
     }
 
     /// The entry that places `placing`.

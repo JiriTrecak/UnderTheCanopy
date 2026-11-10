@@ -313,6 +313,8 @@ pub struct Docs {
     pub package: Value,
     /// Whether it has a details.json (the first details laid create it).
     pub details: bool,
+    /// Its mission script (`mission.lua`) as the store holds it, when it has one.
+    pub script: Option<String>,
 }
 
 pub(crate) fn step(session: &Session, label: &str, commands: Vec<Command>) -> Edit {

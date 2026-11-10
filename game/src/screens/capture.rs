@@ -567,7 +567,11 @@ fn neutrals(rig: &mut Rig, paths: &Paths) -> Result<()> {
     };
     for (category, group, name) in [
         ("Buildings", "Neutral", "editor-neutrals-place-buildings"),
-        ("Special", "Breakables", "editor-neutrals-place-breakables"),
+        (
+            "Breakables",
+            "Breakables",
+            "editor-neutrals-place-breakables",
+        ),
         ("Items", "Tier 1", "editor-neutrals-place-items"),
     ] {
         editor.set_place_group(category, group);
@@ -1725,7 +1729,8 @@ fn editor(rig: &mut Rig, paths: &Paths) -> Result<()> {
     frame(&mut editor, rig, vec![egui::Event::PointerMoved(hover)]);
     frame(&mut editor, rig, vec![]);
     shoot(&mut editor, rig, "editor-lights-budget")?;
-    editor.set_block_tool("lights:none:sun");
+    // The sun is Map's (D142).
+    editor.set_block_tool("map");
     editor.set_map_camera([72.0, 154.0], 80.0, 0.0, 0.95);
     for _ in 0..20 {
         frame(&mut editor, rig, vec![]);
