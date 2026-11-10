@@ -62,6 +62,8 @@ pub enum Icon {
     Ground,
     // The grass brush (D127): a tuft of blades.
     Grass,
+    // The Detail brush (D133): flat stones lying on the ground.
+    Detail,
     // Campaign outlines (D110): the early access line, the tabletop's eraser and springs.
     Lock,
     Eraser,
@@ -544,6 +546,33 @@ fn parts(icon: Icon) -> Vec<Part> {
                 [12.0, 19.0],
                 [17.0, 17.5],
                 [21.0, 19.0],
+            ]),
+        ],
+        // A flat stone, a smaller one and a pebble.
+        Icon::Detail => vec![
+            Closed(vec![
+                [3.0, 13.5],
+                [4.5, 9.5],
+                [8.5, 7.5],
+                [12.5, 8.5],
+                [14.0, 12.0],
+                [12.0, 15.5],
+                [6.5, 16.0],
+            ]),
+            Closed(vec![
+                [15.5, 7.0],
+                [17.5, 4.5],
+                [20.5, 5.0],
+                [21.5, 7.5],
+                [19.5, 9.5],
+                [16.5, 9.0],
+            ]),
+            Closed(vec![
+                [14.5, 17.0],
+                [16.5, 15.5],
+                [19.0, 16.5],
+                [19.0, 19.0],
+                [16.0, 19.5],
             ]),
         ],
         // Five blades from one root, curving outward.

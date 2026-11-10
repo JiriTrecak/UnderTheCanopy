@@ -112,6 +112,29 @@ impl AuthoredObject {
     }
 }
 
+/// A ground detail (D133): one piece of a detail set of the map's biome pressed flat onto
+/// the ground, a stone, a pebble trail, a stain. Shown only: no rule reads it. Later
+/// details lie over earlier ones of their group.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Detail {
+    /// The detail set (one of the biome's `details`).
+    pub set: String,
+    /// The set's piece.
+    pub piece: String,
+    /// Its centre, world units.
+    pub x: f64,
+    pub z: f64,
+    /// Radians.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub yaw: f64,
+    /// How wide it lies, metres.
+    pub size: f64,
+}
+
+/// Most ground details a map may hold.
+pub const MAX_DETAILS: usize = 100_000;
+
 /// Texture tiles, independent of the navigation cells: `cellSize` world units, anchored at
 /// `origin` (x, z).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -225,6 +248,9 @@ pub struct SavedScene {
     pub terrain: TerrainData,
     pub version: Version<1>,
     pub objects: Vec<AuthoredObject>,
+    /// Ground details (D133), in placement order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub details: Vec<Detail>,
 }
 
 /// Water flow of one cell.

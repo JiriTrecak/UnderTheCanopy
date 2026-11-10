@@ -492,6 +492,10 @@ pub struct BiomeConfig {
     /// drawn as blades ([`crate::terrain::grass`]).
     #[serde(default)]
     pub grass: Vec<GrassKind>,
+    /// The ground details a map of this biome may lay (D133): sets of flat cut-outs
+    /// pressed onto the ground ([`crate::details`]), drawn in this order.
+    #[serde(default)]
+    pub details: Vec<DetailSet>,
     /// What the place sounds like (D97): sound event ids the game plays; the renderer
     /// only carries them.
     #[serde(default)]
@@ -722,6 +726,80 @@ fn default_lip_sink() -> f32 {
 fn default_paint_depth() -> f32 {
     0.8
 }
+
+/// A set of ground details (D133, `landscape/details/<id>.json`): flat cut-outs of one
+/// atlas a map presses onto its ground, stones, pebbles, stains, cracks, fallen leaves.
+/// Shown only: nothing in the simulation reads them.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DetailSet {
+    /// What a map's details name; a set file's is its file name.
+    pub id: String,
+    /// Shown in the editor's Detail tool.
+    pub name: String,
+    /// Pack texture entry: the cut-outs' colour with their coverage in alpha (straight, the
+    /// colour bled past the edge; a soft dark rim outside a piece is the shade where it
+    /// meets the ground), `cells` × `cells` squares.
+    pub albedo: String,
+    /// Pack texture entry over the same squares: the surface's lean in red and green (a
+    /// normal map's x and y, along the image's right and down) and its height in blue.
+    /// Without it the pieces lie flat.
+    #[serde(default)]
+    pub relief: Option<String>,
+    /// Squares along the atlas's side.
+    pub cells: u32,
+    /// The pieces, in the order they are drawn: a group named earlier lies under the
+    /// groups named after it (stains under pebbles under stones).
+    pub pieces: Vec<DetailPiece>,
+}
+
+/// One piece of a [`DetailSet`].
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DetailPiece {
+    /// What a map's details name, unique in the set.
+    pub name: String,
+    /// What it is ("Stones", "Pebbles"): the Detail tool lays a group's pieces mixed, and
+    /// the groups are the set's layers.
+    pub group: String,
+    /// Its first square in the atlas, column and row.
+    pub cell: [u32; 2],
+    /// Squares it covers across and down.
+    #[serde(default = "detail_span")]
+    pub span: [u32; 2],
+    /// How wide it lies, metres: the smallest and largest the Detail tool lays.
+    pub size: [f32; 2],
+    /// How high its relief's white stands above the ground for each metre of its width:
+    /// what its shadow is cast from. Zero lies flat and casts none (stains).
+    #[serde(default)]
+    pub relief: f32,
+}
+
+fn detail_span() -> [u32; 2] {
+    [1, 1]
+}
+
+impl DetailSet {
+    /// The piece `name`, with its place in [`Self::pieces`].
+    pub fn piece(&self, name: &str) -> Option<(usize, &DetailPiece)> {
+        self.pieces.iter().enumerate().find(|(_, p)| p.name == name)
+    }
+
+    /// The groups in the order they are drawn (each where its first piece stands).
+    pub fn groups(&self) -> Vec<&str> {
+        let mut groups: Vec<&str> = Vec::new();
+        for piece in &self.pieces {
+            if !groups.contains(&piece.group.as_str()) {
+                groups.push(&piece.group);
+            }
+        }
+        groups
+    }
+}
+
+/// Most detail sets a biome may offer, and most pieces in one.
+pub const DETAIL_MAX_SETS: usize = 8;
+pub const DETAIL_MAX_PIECES: usize = 256;
 
 /// A kind of grass: blades rooted in the ground's colour, turning to their own towards the
 /// tip, leaning and swaying in the wind.
@@ -1432,6 +1510,39 @@ impl BiomeConfig {
                 }
             }
         }
+        if self.details.len() > DETAIL_MAX_SETS {
+            return Err(format!("details take at most {DETAIL_MAX_SETS} sets"));
+        }
+        for (i, set) in self.details.iter().enumerate() {
+            let at = |field: &str| format!("details.{i} ({}): {field}", set.id);
+            if set.id.is_empty() || self.details[..i].iter().any(|s| s.id == set.id) {
+                return Err(at("id must be set and unique"));
+            }
+            if !(1..=64).contains(&set.cells) {
+                return Err(at("cells must be 1–64"));
+            }
+            if set.pieces.is_empty() || set.pieces.len() > DETAIL_MAX_PIECES {
+                return Err(at(&format!("takes 1–{DETAIL_MAX_PIECES} pieces")));
+            }
+            for (n, piece) in set.pieces.iter().enumerate() {
+                let name = |field: &str| at(&format!("pieces.{n} ({}) {field}", piece.name));
+                if piece.name.is_empty() || set.pieces[..n].iter().any(|p| p.name == piece.name) {
+                    return Err(name("name must be set and unique"));
+                }
+                if piece.group.is_empty() {
+                    return Err(name("group must be set"));
+                }
+                let fits = |axis: usize| {
+                    piece.span[axis] >= 1 && piece.cell[axis] + piece.span[axis] <= set.cells
+                };
+                if !(fits(0) && fits(1)) {
+                    return Err(name("must lie within the atlas"));
+                }
+                range(&name("size"), piece.size[0], 0.02, 32.0)?;
+                range(&name("size"), piece.size[1], piece.size[0], 32.0)?;
+                range(&name("relief"), piece.relief, 0.0, 1.0)?;
+            }
+        }
         let b = &self.bloom;
         range("bloom.strength", b.strength, 0.0, 2.0)?;
         range("bloom.threshold", b.threshold, 0.0, 8.0)?;
@@ -1972,6 +2083,7 @@ mod tests {
             motes: None,
             blocks: None,
             grass: Vec::new(),
+            details: Vec::new(),
             ambience: None,
             fog: None,
             atmosphere_id: String::new(),
@@ -2160,6 +2272,52 @@ mod tests {
         assert_eq!(parse_hex("#ff8000"), Some(Hex([255, 128, 0])));
         let error = serde_json::from_str::<BiomeLight>(r##"{"sunTint":"#fff"}"##);
         assert!(error.is_err());
+    }
+
+    #[test]
+    fn detail_sets_are_checked_piece_by_piece() {
+        let lighting = lighting();
+        let piece = |name: &str, cell: [u32; 2], span: [u32; 2]| DetailPiece {
+            name: name.into(),
+            group: "stones".into(),
+            cell,
+            span,
+            size: [0.4, 1.2],
+            relief: 0.05,
+        };
+        let set = |pieces: Vec<DetailPiece>| DetailSet {
+            id: "test".into(),
+            name: "Test".into(),
+            albedo: "a".into(),
+            relief: None,
+            cells: 4,
+            pieces,
+        };
+        let with = |sets: Vec<DetailSet>| {
+            let mut biome = biome();
+            biome.details = sets;
+            biome.validate(&lighting)
+        };
+        let good = set(vec![
+            piece("slab", [0, 0], [2, 2]),
+            piece("chip", [3, 3], [1, 1]),
+        ]);
+        assert_eq!(with(vec![good.clone()]), Ok(()));
+        assert_eq!(good.groups(), ["stones"]);
+        assert_eq!(good.piece("chip").map(|(i, _)| i), Some(1));
+        // A piece off the atlas, a name twice, a set twice, a size the wrong way round.
+        let off = with(vec![set(vec![piece("slab", [3, 0], [2, 1])])]);
+        assert!(off.unwrap_err().contains("within the atlas"));
+        let twice = set(vec![
+            piece("slab", [0, 0], [1, 1]),
+            piece("slab", [1, 0], [1, 1]),
+        ]);
+        assert!(with(vec![twice]).unwrap_err().contains("unique"));
+        assert!(with(vec![good.clone(), good.clone()]).is_err());
+        let mut backwards = good.clone();
+        backwards.pieces[0].size = [2.0, 1.0];
+        assert!(with(vec![backwards]).unwrap_err().contains("size"));
+        assert!(with(vec![set(Vec::new())]).is_err());
     }
 
     #[test]

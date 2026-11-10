@@ -25,9 +25,9 @@ mod stamp;
 mod validate;
 
 pub use authoring::{
-    AuthoredObject, DRY_WATER_HEIGHT, DecodedPaint, DecodedTerrain, GridError, HEIGHT_MAX,
-    HEIGHT_MIN, HeightMode, PaintLayer, SavedScene, TerrainData, TextureGrid, TextureLayout,
-    WaterFlow, decode_base64, decode_floats,
+    AuthoredObject, DRY_WATER_HEIGHT, DecodedPaint, DecodedTerrain, Detail, GridError, HEIGHT_MAX,
+    HEIGHT_MIN, HeightMode, MAX_DETAILS, PaintLayer, SavedScene, TerrainData, TextureGrid,
+    TextureLayout, WaterFlow, decode_base64, decode_floats,
 };
 pub use camera::{
     CAMERA_DISTANCE, CAMERA_FOV, CAMERA_HEIGHT, CAMERA_PITCH, CAMERA_ROLL, MapCamera,

@@ -117,6 +117,10 @@ pub struct Pane {
     pub weather: canopy_render::environment::Weather,
 }
 
+/// A map's ground details newer than its scene's (a Detail stroke under way), by a
+/// version of their own: the stage swaps them alone.
+pub type Details = (u64, Arc<Option<canopy_render::details::DetailsDesc>>);
+
 /// A map's scene to draw this frame.
 #[derive(Clone)]
 pub struct SceneShot {
@@ -136,6 +140,8 @@ pub struct SceneShot {
     pub read: bool,
     /// A reference picture laid over the picture (one pane only).
     pub reference: Option<crate::reference_overlay::Overlay>,
+    /// The ground details to draw in the scene's place.
+    pub details: Option<Details>,
 }
 
 /// A pane's picture read back: RGBA8, display values.
@@ -194,6 +200,8 @@ pub struct Stage {
     /// The map scene last loaded (`Loaded::Scene`): a new version that differs in its
     /// blockout alone swaps just that.
     scene: Option<Arc<crate::map::Scene>>,
+    /// The version of the details drawn in the loaded scene's place ([`Details`]).
+    details_shown: Option<u64>,
     texture: Option<egui::TextureId>,
     started: std::time::Instant,
     live: Live,
@@ -269,6 +277,7 @@ impl Stage {
             size,
             loaded: None,
             scene: None,
+            details_shown: None,
             texture: None,
             started: std::time::Instant::now(),
             live: Live::default(),
@@ -381,6 +390,16 @@ impl Stage {
             }
             self.loaded = Some(loaded);
             self.scene = Some(scene.clone());
+            self.details_shown = None;
+        }
+        if let Some((version, details)) = &shot.details
+            && self.details_shown != Some(*version)
+        {
+            let details = details.as_ref().as_ref();
+            if let Err(error) = self.renderer.set_details(gpu, &self.pack, details) {
+                tracing::warn!(%error, map = %shot.root, "editor: ground details");
+            }
+            self.details_shown = Some(*version);
         }
         if shot.overlay.moved.is_empty() && shot.overlay.ghost.is_none() {
             self.renderer.set_actors(&scene.actors);
@@ -672,6 +691,7 @@ impl Stage {
                 forest: None,
                 blockout: None,
                 dressing: None,
+                details: None,
             };
             if let Err(error) = self.renderer.load_world(gpu, &self.pack, &world) {
                 tracing::warn!(%error, model = %shot.model, "editor: viewport model");

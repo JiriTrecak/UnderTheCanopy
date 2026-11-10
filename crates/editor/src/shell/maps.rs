@@ -22,6 +22,7 @@ impl Shell {
             }
             Tool::MapBlocks(args) => self.map_blocks(args),
             Tool::MapShape(args) => self.map_shape(args),
+            Tool::MapDetails(args) => self.map_details(args),
             Tool::MapLights(args) => self.map_lights(args),
             Tool::MapPreview { map } => {
                 let root = self.map_root(&map)?;
@@ -226,6 +227,7 @@ impl Shell {
             map: get("map.json")?,
             scenery: get("scenery.json")?,
             package: get("package.json").unwrap_or(Value::Null),
+            details: get(canopy_content::map::package::DETAILS_FILE).is_ok(),
         })
     }
 
@@ -469,6 +471,168 @@ impl Shell {
             Some(edit) => self.run_map_edit(&root, edit, true),
             None => Ok(json!({ "done": "nothing changed" })),
         }
+    }
+
+    /// The Detail brush's tool (D133): the biome's sets, a stroke laid or erased as the
+    /// brush does, or details placed exactly; one undo step.
+    fn map_details(&mut self, args: crate::mcp::MapDetailsArgs) -> Result<Value, String> {
+        use crate::world::Symmetry;
+        use crate::world::detail::{self, Brush, Pick};
+        let content = self.content()?;
+        let root = self.map_root(&args.map)?;
+        self.loaded_map(&root)?;
+        let exists = self.map_docs(&root)?.details;
+        let data = self.data.clone();
+        let session = self.maps.get_mut(&root).expect("loaded");
+        if let Some(symmetry) = &args.symmetry {
+            session.blocks.symmetry = match symmetry.as_str() {
+                "off" | "none" => Symmetry::None,
+                "point" => Symmetry::Point,
+                "x" => Symmetry::MirrorX,
+                "z" => Symmetry::MirrorZ,
+                other => return Err(format!("No symmetry {other}: off, point, x or z")),
+            };
+        }
+        let map = session.map.as_ref().ok_or("The map does not load")?;
+        // The biome's sets: the built scene's, else read as a scene would read them.
+        let sets = match detail::sets(session) {
+            Some(scene) => scene.light.biome.details.clone(),
+            None => {
+                let data = data.ok_or("No data folder")?;
+                canopy_scene::Look::for_map(&data, &content, map, None, None)
+                    .map_err(|e| e.to_string())?
+                    .biome
+                    .details
+            }
+        };
+        let before = &map.authoring.details;
+        let op = args.op.to_lowercase();
+        if op == "list" {
+            let sets: Vec<Value> = sets
+                .iter()
+                .map(|set| {
+                    let groups: Vec<Value> = set
+                        .groups()
+                        .into_iter()
+                        .map(|group| {
+                            let pieces: Vec<Value> = set
+                                .pieces
+                                .iter()
+                                .filter(|p| p.group == group)
+                                .map(|p| json!({ "name": p.name, "size": p.size }))
+                                .collect();
+                            json!({ "group": group, "pieces": pieces })
+                        })
+                        .collect();
+                    json!({ "id": set.id, "name": set.name, "groups": groups })
+                })
+                .collect();
+            return Ok(json!({ "sets": sets, "details": before.len() }));
+        }
+        if let Some(id) = &args.set
+            && !sets.iter().any(|s| s.id == *id)
+        {
+            let known: Vec<&str> = sets.iter().map(|s| s.id.as_str()).collect();
+            return Err(format!("No detail set {id}: {}", known.join(", ")));
+        }
+        let mut brush = Brush {
+            set: args.set.clone().unwrap_or_default(),
+            pick: Pick::Eraser,
+            radius: args.radius.unwrap_or(2.0).max(0.0),
+            density: args.density.unwrap_or(0.2).clamp(0.0, 1.0),
+            size: args.size.unwrap_or(1.0).clamp(0.1, 10.0),
+            vary: args.vary.unwrap_or(1.0).clamp(0.0, 1.0),
+            turn: args.turn.unwrap_or(180.0).clamp(0.0, 180.0),
+            seed: args.seed.unwrap_or(1),
+            ..Brush::default()
+        };
+        let set = brush
+            .set(&sets)
+            .ok_or("This map's biome has no ground details")?;
+        if let Some(pick) = &args.pick {
+            let group = set
+                .groups()
+                .into_iter()
+                .find(|g| g.eq_ignore_ascii_case(pick));
+            brush.pick = match group {
+                Some(group) => Pick::Group(group.to_string()),
+                None if set.piece(pick).is_some() => Pick::Piece(pick.clone()),
+                None => {
+                    return Err(format!(
+                        "No group or piece {pick} in {}: its groups are {} (list names the pieces)",
+                        set.id,
+                        set.groups().join(", ")
+                    ));
+                }
+            };
+        }
+        let details = match op.as_str() {
+            "scatter" | "erase" => {
+                let erase = op == "erase";
+                if !erase && args.pick.is_none() {
+                    return Err("scatter needs pick: a group or a piece (list names them)".into());
+                }
+                let points = args.points.clone().unwrap_or_default();
+                let last = *points.last().ok_or("points (the stroke) are needed")?;
+                let (symmetry, size) = (session.blocks.symmetry, map.size);
+                let mirror =
+                    |p: [f32; 2]| (symmetry != Symmetry::None).then(|| symmetry.point(p, size));
+                detail::after(&brush, &sets, before, &points, last, erase, mirror)
+                    .ok_or("This map's biome has no ground details")?
+            }
+            "place" => {
+                let items = args.items.as_deref().unwrap_or_default();
+                if items.is_empty() {
+                    return Err("place needs items: {piece, x, z, yaw, size}".into());
+                }
+                let round = |v: f64| (v * 100.0).round() / 100.0;
+                let mut details = before.clone();
+                for item in items {
+                    let (_, piece) = set
+                        .piece(&item.piece)
+                        .ok_or_else(|| format!("No piece {} in {}", item.piece, set.id))?;
+                    let middle = f64::from(piece.size[0] + piece.size[1]) * 0.5;
+                    let yaw = item.yaw.unwrap_or(0.0).rem_euclid(360.0);
+                    let yaw = if yaw > 180.0 { yaw - 360.0 } else { yaw };
+                    details.push(canopy_content::map::Detail {
+                        set: set.id.clone(),
+                        piece: piece.name.clone(),
+                        x: round(item.x),
+                        z: round(item.z),
+                        yaw: round(yaw.to_radians()),
+                        size: round(item.size.unwrap_or(middle).clamp(0.02, 64.0)),
+                    });
+                }
+                details
+            }
+            other => return Err(format!("No op {other}: list, scatter, place or erase")),
+        };
+        if details.len() > canopy_content::map::MAX_DETAILS {
+            return Err(format!(
+                "A map holds at most {} details",
+                canopy_content::map::MAX_DETAILS
+            ));
+        }
+        if details == *before {
+            return Ok(json!({ "done": "nothing changed", "details": before.len() }));
+        }
+        let (was, now) = (before.len(), details.len());
+        let label = if now < was {
+            "Erase details"
+        } else {
+            "Lay details"
+        };
+        let edit = detail::step(session, label, exists, &details);
+        let mut result = self.run_map_edit(&root, edit, false)?;
+        if let Value::Object(fields) = &mut result {
+            fields.insert("details".into(), json!(now));
+            if now >= was {
+                fields.insert("laid".into(), json!(now - was));
+            } else {
+                fields.insert("erased".into(), json!(was - now));
+            }
+        }
+        Ok(result)
     }
 
     /// The light layer's tool (M7): the lights in a box, how many a game view holds, the

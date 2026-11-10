@@ -75,6 +75,7 @@ base/
 ├─ scenery/                placeable scenery: category, model, blocker, what it yields
 ├─ landscape/
 │  ├─ biomes/
+│  ├─ details/             ground detail sets: stones, stains, cracks, leaves as decals (D133)
 │  └─ water/
 ├─ assets/                 one folder per asset (see Assets)
 ├─ text/en/                every player-facing string, keyed (D96; skill canopy-packages)

@@ -157,6 +157,48 @@ fn packages_round_trip() {
     assert!(canopy_content::map::package::load(&folder.join("missing.utcm")).is_err());
 }
 
+/// Ground details (D133) are kept in their own file, in the order they were placed; a
+/// map without any has no such file, and one out of range is refused.
+#[test]
+fn ground_details_round_trip_in_their_own_file() {
+    use canopy_content::map::Detail;
+    use canopy_content::map::package::{self, DETAILS_FILE};
+    let folder = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("map-details");
+    let _ = std::fs::remove_dir_all(&folder);
+    let mut parsed = parse(map()).expect("parses");
+    parsed.authoring.terrain =
+        canopy_content::map::blocks::Blocks::flat(parsed.size).terrain(parsed.size);
+    let path = folder.join("details.utcm");
+    package::write(&parsed, "details", "1.0.0", &path).expect("written");
+    assert!(!path.join(DETAILS_FILE).exists());
+    let detail = |piece: &str, x: f64, yaw: f64| Detail {
+        set: "pebbles".into(),
+        piece: piece.into(),
+        x,
+        z: 12.25,
+        yaw,
+        size: 1.4,
+    };
+    parsed.authoring.details = vec![
+        detail("slab", 40.5, 0.0),
+        detail("stain", 8.0, 1.57),
+        detail("slab", 9.75, -3.0),
+    ];
+    package::write(&parsed, "details", "1.0.0", &path).expect("written");
+    let text = std::fs::read_to_string(path.join(DETAILS_FILE)).unwrap();
+    assert!(text.contains("\"yaw\": 1.57") && text.matches("yaw").count() == 2);
+    let loaded = package::load(&path).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(loaded, parsed);
+    let mut bad: Value = serde_json::from_str(&text).unwrap();
+    bad["details"][1]["size"] = json!(0.0);
+    std::fs::write(path.join(DETAILS_FILE), bad.to_string()).unwrap();
+    let error = package::load(&path).unwrap_err().to_string();
+    assert!(error.contains("details[1].size"), "{error}");
+    parsed.authoring.details.clear();
+    package::write(&parsed, "details", "1.0.0", &path).expect("written");
+    assert!(!path.join(DETAILS_FILE).exists());
+}
+
 /// A mission's autoplay plan travels with its package (`autoplay.lua`) but is no part of
 /// the map's identity: adding or changing it leaves the digest as it was.
 #[test]

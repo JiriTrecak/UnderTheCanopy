@@ -233,10 +233,7 @@ pub fn generate(map: &UtcMap, biome: &BiomeConfig) -> Option<Generated> {
     terrain.paint = cell_paint(terrain.ground.as_ref(), biome, &crossed, span, vertices);
     Some(Generated {
         map: out,
-        dressing: DressingDesc {
-            cliffs,
-            decals: Vec::new(),
-        },
+        dressing: DressingDesc { cliffs },
         caps,
         rocks,
         surface,

@@ -27,8 +27,8 @@
 use crate::{
     environment::{
         Ambience, Atmosphere, BiomeConfig, BiomeLight, BlockLook, Bloom, Canopy, ConfigError,
-        Contact, ForestConfig, Grade, GrassKind, GroundCover, Hex, LightingConfig, Motes,
-        Surroundings, TerrainLayers, read,
+        Contact, DetailSet, ForestConfig, Grade, GrassKind, GroundCover, Hex, LightingConfig,
+        Motes, Surroundings, TerrainLayers, read,
     },
     world_fog::Fog,
 };
@@ -65,6 +65,10 @@ pub struct BiomeFile {
     pub blocks: Option<BlockLook>,
     #[serde(default)]
     pub grass: Vec<GrassKind>,
+    /// The ground detail sets it offers (D133): in the file each is a set's id
+    /// (`landscape/details/<id>.json` beside the biomes) or a set written out.
+    #[serde(default)]
+    pub details: Vec<DetailSet>,
     #[serde(default)]
     pub ambience: Option<Ambience>,
 }
@@ -143,6 +147,7 @@ pub fn compose(biome: BiomeFile, atmosphere: AtmosphereConfig) -> BiomeConfig {
         motes: biome.motes,
         blocks: biome.blocks,
         grass: biome.grass,
+        details: biome.details,
         ambience: biome.ambience,
         fog: atmosphere.fog,
         atmosphere_id: atmosphere.id,
@@ -264,7 +269,40 @@ pub fn biome_document(sources: &Sources, biome: &str) -> Result<Value, ConfigErr
         .filter_map(|f| f.parent().map(|p| p.join(KITS_FOLDER)))
         .collect();
     resolve_kits(&mut document, &kit_folders).map_err(error)?;
+    let detail_folders: Vec<PathBuf> = folders
+        .iter()
+        .filter_map(|f| f.parent().map(|p| p.join(DETAILS_FOLDER)))
+        .collect();
+    resolve_details(&mut document, &detail_folders).map_err(error)?;
     Ok(document)
+}
+
+/// The folder beside `biomes/` that holds ground detail sets (D133).
+const DETAILS_FOLDER: &str = "details";
+
+/// Replaces every set id in a biome's `details` with its set file's document, its `id`
+/// the file's name.
+fn resolve_details(document: &mut Value, folders: &[PathBuf]) -> Result<(), String> {
+    let Some(Value::Array(sets)) = document.get_mut("details") else {
+        return Ok(());
+    };
+    for set in sets.iter_mut() {
+        let Some(id) = set.as_str().map(str::to_owned) else {
+            continue;
+        };
+        let file = folders
+            .iter()
+            .map(|f| f.join(format!("{id}.json")))
+            .find(|p| p.is_file())
+            .ok_or_else(|| format!("no detail set {id:?} in landscape/details"))?;
+        let mut found: Value = read(&file).map_err(|e| e.message)?;
+        let Some(fields) = found.as_object_mut() else {
+            return Err(format!("{}: expected an object", file.display()));
+        };
+        fields.insert("id".into(), Value::String(id));
+        *set = found;
+    }
+    Ok(())
 }
 
 /// The folder beside `biomes/` that holds cliff kit manifests.
@@ -402,6 +440,36 @@ pub fn load(
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn a_biome_names_its_detail_sets_by_their_files() {
+        let folder =
+            std::env::temp_dir().join(format!("canopy-look-details-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        let set = json!({
+            "name": "Test", "albedo": "t/albedo.png", "cells": 2,
+            "pieces": [{"name": "slab", "group": "stones", "cell": [0, 0], "size": [0.5, 1]}],
+        });
+        std::fs::write(folder.join("test.json"), set.to_string()).unwrap();
+        let mut written = set.clone();
+        written["id"] = json!("own");
+        let mut document = json!({"details": ["test", written]});
+        resolve_details(&mut document, std::slice::from_ref(&folder)).unwrap();
+        let sets: Vec<DetailSet> = serde_json::from_value(document["details"].clone()).unwrap();
+        assert_eq!(
+            sets.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(),
+            ["test", "own"]
+        );
+        assert_eq!(sets[0].pieces[0].span, [1, 1]);
+        assert_eq!(sets[0].relief, None);
+        let mut missing = json!({"details": ["absent"]});
+        let error = resolve_details(&mut missing, std::slice::from_ref(&folder)).unwrap_err();
+        let _ = std::fs::remove_dir_all(&folder);
+        assert!(error.contains("absent"), "{error}");
+        // A biome without details needs no folder.
+        assert!(resolve_details(&mut json!({}), &[]).is_ok());
+    }
 
     #[test]
     fn overrides_merge_field_by_field() {
