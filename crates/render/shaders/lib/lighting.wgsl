@@ -236,7 +236,7 @@ fn surface_light(s: Surface, view: vec3f, frag: vec2f) -> vec3f {
     // the lights of spells and fires shine in it undimmed.
     let shade = canopy_shade(s.position);
     return direct * (1.0 - shade)
-        + canyon_light(indirect * (1.0 - shade * frame.canopy_offset.z), s.position)
+        + canyon_light_facing(indirect * (1.0 - shade * frame.canopy_offset.z), s.position, n.y)
         + point_light_sum(s, diffuse);
 }
 

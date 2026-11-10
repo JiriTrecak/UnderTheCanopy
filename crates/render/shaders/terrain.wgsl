@@ -487,7 +487,7 @@ fn ground_at(
 // points up below which it is all backing and above which none (66° and 60° of slope),
 // and how dark the kit's rock is there.
 const BACKING_SLOPE: vec2f = vec2f(0.4, 0.5);
-const BACKING_SHADE: f32 = 0.3;
+const BACKING_SHADE: f32 = 0.5;
 
 @fragment
 fn fs_main(in: VsOut) -> SceneOut {
@@ -798,6 +798,8 @@ struct RockInfo {
     // the rock's top colour (linear) and how much of it its up-facing rock takes (0: a
     // little lighter than the rock itself)
     top: vec4f,
+    // the faces' grade: a gain and a saturation on the rock's own colour
+    grade: vec4f,
 }
 
 @group(2) @binding(2) var<uniform> rock: RockInfo;
@@ -831,6 +833,12 @@ const ROCK_NORMAL: u32 = 0x2000000u;
 const ROCK_OCCLUSION: u32 = 0x4000000u;
 const ROCK_ROUGHNESS: u32 = 0x8000000u;
 const ROCK_FLIPPED: u32 = 0x10000000u;
+
+// The kit's grade of its rock's own colour (`RockLook::face`): a gain and a saturation.
+fn rock_grade(c: vec3f) -> vec3f {
+    let gray = dot(c, vec3f(0.2126, 0.7152, 0.0722));
+    return mix(vec3f(gray), c, rock.grade.y) * rock.grade.x;
+}
 
 // A piece instance's transform (rows of a 3×4) applied to a model point.
 fn rock_place(p: vec3f, r0: vec4f, r1: vec4f, r2: vec4f) -> vec3f {
@@ -914,9 +922,11 @@ fn fs_rock(in: RockOut, @builtin(front_facing) facing: bool) -> SceneOut {
     var detail = 1.0;
     if ((in.layers & ROCK_TEXTURED) != 0u) {
         let texel = textureSampleGrad(albedo_tiles, tile_sampler, in.uv, in.layers & 0xffu, uv_dx, uv_dy).rgb;
-        let mean = textureSampleLevel(albedo_tiles, tile_sampler, in.uv, in.layers & 0xffu, 9.0).rgb;
+        // Against its neighbourhood (a mip level of some 32 texels), not the whole image,
+        // whose empty margins would darken the mean and light every top.
+        let mean = textureSampleLevel(albedo_tiles, tile_sampler, in.uv, in.layers & 0xffu, 5.0).rgb;
         let luma = vec3f(0.2126, 0.7152, 0.0722);
-        detail = clamp(dot(texel, luma) / max(dot(mean, luma), 0.01), 0.4, 1.6);
+        detail = clamp(dot(texel, luma) / max(dot(mean, luma), 0.01), 0.6, 1.4);
         var n = geo;
         if ((in.layers & ROCK_NORMAL) != 0u) {
             let normal_map = textureSampleGrad(normal_tiles, tile_sampler, in.uv, (in.layers >> 8u) & 0xffu, uv_dx, uv_dy).xyz * 2.0 - 1.0;
@@ -939,7 +949,7 @@ fn fs_rock(in: RockOut, @builtin(front_facing) facing: bool) -> SceneOut {
             }
         }
         surface.normal = n;
-        surface.albedo = frosted(in.tint * texel, n, world, frost) * inside;
+        surface.albedo = frosted(rock_grade(in.tint * texel), n, world, frost) * inside;
         surface.occlusion = occlusion * inside;
     } else {
         let side = select(vec2f(-1.0), vec2f(1.0), geo.xz >= vec2f(0.0));
@@ -985,7 +995,7 @@ fn fs_rock(in: RockOut, @builtin(front_facing) facing: bool) -> SceneOut {
         // Ledges facing up catch the light: warmer and brighter than the faces under them.
         let fall = mix(1.0, 0.72, smoothstep(0.6, 8.0, in.below)) * mix(1.0, 1.25, smoothstep(0.35, 0.8, geo.y));
         surface.normal = n;
-        surface.albedo = frosted(albedo, n, world, frost) * fall * inside;
+        surface.albedo = frosted(rock_grade(albedo), n, world, frost) * fall * inside;
         surface.occlusion = inside;
     }
     // Colour only, in three layers, the rock's own shape, maps and light kept under them
@@ -993,19 +1003,36 @@ fn fs_rock(in: RockOut, @builtin(front_facing) facing: bool) -> SceneOut {
     // the ground painted there (any layer over the base ground), its colour from above,
     // by how much it covers, so its soft edge crosses the pieces as one line.
     let up = smoothstep(ROCK_UP.x, ROCK_UP.y, surface.normal.y);
-    if (up > 0.0) {
-        let top = select(surface.albedo * ROCK_TOP_LIFT, rock.top.rgb * detail * inside, rock.top.w > 0.0);
-        surface.albedo = mix(surface.albedo, top, up * select(1.0, rock.top.w, rock.top.w > 0.0));
-        let behind = in.out_behind.z;
-        // Near the lip the ground is read behind the cell the wall crosses.
-        let at = world.xz - in.out_behind.xy * max(ROCK_GROUND_SAMPLE - behind, 0.0);
-        let g = ground_at(world, at, vec3f(0.0, 1.0, 0.0), dx.xz, dy.xz, dx.y, dy.y);
-        let paint = g.cover * up;
-        surface.albedo = mix(surface.albedo, g.ar.rgb * detail * inside, paint);
-        surface.roughness = mix(surface.roughness, g.ar.a, paint);
-    }
     let view = normalize(frame.eye.xyz - world);
-    let color = surface_light(surface, view, in.clip.xy);
+    if (up <= 0.0) {
+        return scene_out(vec4f(surface_light(surface, view, in.clip.xy), 1.0), world);
+    }
+    let top = select(surface.albedo * ROCK_TOP_LIFT, rock.top.rgb * detail * inside, rock.top.w > 0.0);
+    surface.albedo = mix(surface.albedo, top, up * select(1.0, rock.top.w, rock.top.w > 0.0));
+    let behind = in.out_behind.z;
+    // Near the lip the ground is read behind the cell the wall crosses.
+    let at = world.xz - in.out_behind.xy * max(ROCK_GROUND_SAMPLE - behind, 0.0);
+    let vertical = vec3f(0.0, 1.0, 0.0);
+    let g = ground_at(world, at, vertical, dx.xz, dy.xz, dx.y, dy.y);
+    let paint = g.cover * up;
+    surface.albedo = mix(surface.albedo, g.ar.rgb * detail * inside, paint);
+    surface.roughness = mix(surface.roughness, g.ar.a, paint);
+    // An up-facing top is lit as the terrain beside it is (the ground's ambient, probe,
+    // canyon shade and shadow, without the sky fill rock takes), its normals turning to
+    // the ground's where the ground is painted over it, its own hollows kept; the faces
+    // keep the rock's light. A painted top differs from the floor only by its cracks.
+    var ground = surface;
+    let tangent = 2.0 * (g.nh.rgb - 0.50196) * vec3f(1.0, 1.0, 0.55);
+    let ground_normal = normalize(ground_basis(vertical) * tangent);
+    ground.normal = normalize(mix(surface.normal, normalize(ground_normal + (surface.normal - vertical)), paint));
+    ground.metalness = g.om.y * paint;
+    ground.occlusion = surface.occlusion * mix(1.0, g.om.x, paint);
+    ground.specular = mix(1.0, 1.0 - g.painted, paint);
+    ground.model = LIGHT_GROUND;
+    var color = surface_light(ground, view, in.clip.xy);
+    if (up < 1.0) {
+        color = mix(surface_light(surface, view, in.clip.xy), color, up);
+    }
     return scene_out(vec4f(color, 1.0), world);
 }
 

@@ -346,8 +346,12 @@ fn resolve_kit(kit: &mut Value, folders: &[PathBuf]) -> Result<(), String> {
             .cloned()
             .ok_or_else(|| format!("{}: no pieces", file.display()))?;
     }
-    if let (Some(top), Some(Value::Object(rock))) = (manifest.get("top"), kit.get_mut("rock")) {
-        rock.entry("top").or_insert_with(|| top.clone());
+    if let Some(Value::Object(rock)) = kit.get_mut("rock") {
+        for key in ["top", "face"] {
+            if let Some(value) = manifest.get(key) {
+                rock.entry(key).or_insert_with(|| value.clone());
+            }
+        }
     }
     Ok(())
 }

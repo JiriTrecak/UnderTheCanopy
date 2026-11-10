@@ -550,8 +550,9 @@ fn vary(at: Vec2, salt: i64, mirrors: bool, plated: bool) -> Vary {
             let sign = if h & 2 == 2 { 1.0 } else { -1.0 };
             (sign * degrees).to_radians()
         },
+        // A centimetre either way: neighbouring plates' tops meet flush, no step at a seam.
         lift: if plated {
-            -0.05 + 0.1 * unit(h, 32)
+            -0.01 + 0.02 * unit(h, 32)
         } else {
             0.0
         },
