@@ -6,6 +6,7 @@
 //! ├─ map.json          size, biome, starts, placements, camps, environment, mission
 //! │                    (without its script)
 //! ├─ scenery.json      {"objects": […]}: placed scenery, in placement order
+//! ├─ details.json      {"details": […]}: ground details (D133), when the map has any
 //! ├─ terrain/          blocks, (block-paint) and (shape), what the map is made of (D80,
 //! │                    D122), and what they make: heights, water-heights, water-flow
 //! │                    and (blocked)
@@ -33,6 +34,8 @@ use std::path::Path;
 
 pub const MAP_FILE: &str = "map.json";
 pub const SCENERY_FILE: &str = "scenery.json";
+/// The map's ground details (D133): `{"details": […]}`, absent without any.
+pub const DETAILS_FILE: &str = "details.json";
 pub const MISSION_SCRIPT: &str = "mission.lua";
 /// A mission's autoplay plan (docs/campaign.md "Autoplay"), outside the map's identity.
 pub const AUTOPLAY_SCRIPT: &str = "autoplay.lua";
@@ -93,6 +96,15 @@ pub fn load_package(package: &Package) -> Result<UtcMap, Errors> {
         .get("objects")
         .cloned()
         .unwrap_or(Value::Array(Vec::new()));
+    let details = if package.is_file(DETAILS_FILE) {
+        read_json(&package, DETAILS_FILE)
+            .map_err(one)?
+            .get("details")
+            .cloned()
+            .unwrap_or(Value::Array(Vec::new()))
+    } else {
+        Value::Array(Vec::new())
+    };
     // The terrain is the grids in terrain/, filled in below once the map has its size.
     if document.contains_key("terrain") {
         return Err(one(Error::new(
@@ -130,7 +142,12 @@ pub fn load_package(package: &Package) -> Result<UtcMap, Errors> {
     }
     document.insert(
         "authoring".into(),
-        json!({"version": 1, "objects": objects, "terrain": Value::Object(terrain)}),
+        json!({
+            "version": 1,
+            "objects": objects,
+            "details": details,
+            "terrain": Value::Object(terrain),
+        }),
     );
     let mut value = Value::Object(document);
     let mut errors = Vec::new();
@@ -272,6 +289,17 @@ pub fn write(map: &UtcMap, id: &str, version: &str, dir: &Path) -> std::io::Resu
         dir.join(SCENERY_FILE),
         pretty(&json!({"objects": map.authoring.objects})),
     )?;
+    if map.authoring.details.is_empty() {
+        match std::fs::remove_file(dir.join(DETAILS_FILE)) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
+            _ => {}
+        }
+    } else {
+        std::fs::write(
+            dir.join(DETAILS_FILE),
+            pretty(&json!({"details": map.authoring.details})),
+        )?;
+    }
     let (vertices, span) = (terrain.vertices(), terrain.span());
     let write_grid = |stem: &str, grid: &Grid, element: Element, side: (u32, u32)| {
         std::fs::write(

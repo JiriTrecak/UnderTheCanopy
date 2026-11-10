@@ -728,6 +728,7 @@ impl Shell {
                 panes: Vec::new(),
                 read: false,
                 reference: session.blocks.reference.overlay(),
+                details: session.details.clone(),
             });
         }
         if let Some(request) = atmosphere_request
@@ -748,6 +749,7 @@ impl Shell {
                 panes: request.panes,
                 read: request.read,
                 reference: None,
+                details: None,
             });
         }
         if let Some((root, size)) = map_size
@@ -767,6 +769,11 @@ impl Shell {
                 panes: Vec::new(),
                 read: false,
                 reference: session.blocks.reference.overlay(),
+                // The split view's details lie on its generated half.
+                details: session
+                    .details
+                    .clone()
+                    .filter(|_| session.blocks.view == crate::world::View::Generated),
             });
         }
         for edit in edits {
@@ -1152,6 +1159,9 @@ impl Shell {
                     session.scene_ghost = ghost.clone();
                     session.version += 1;
                     session.stale = false;
+                    if !split {
+                        session.details = None;
+                    }
                     tracing::debug!(ms = started.elapsed().as_millis() as u64, map = %root, "editor: map scene");
                 }
                 Err(error) => session.error = Some(error),
@@ -1172,6 +1182,7 @@ impl Shell {
                 Ok(scene) => {
                     session.scene_generated = Some(Arc::new(scene));
                     session.generated_version += 1;
+                    session.details = None;
                     tracing::debug!(ms = started.elapsed().as_millis() as u64, map = %root, "editor: generated scene");
                 }
                 Err(error) => session.error = Some(error),
@@ -1222,6 +1233,14 @@ impl Shell {
                 && session
                     .loaded_at
                     .is_some_and(|at| store.latest_revision(|p| p.starts_with(&prefix)) <= at);
+            // Its ground details alone changed (a stroke undone, MCP): they are laid
+            // again on the world as it stands.
+            let details_only = session.map.is_some()
+                && session.loaded_at.is_some_and(|at| {
+                    let details = format!("/{}", canopy_content::map::package::DETAILS_FILE);
+                    store.latest_revision(|p| p.starts_with(&prefix) && !p.ends_with(&details))
+                        <= at
+                });
             if untouched || (std::mem::take(&mut session.own) && session.map.is_some()) {
                 session.loaded_at = Some(generation);
             } else {
@@ -1243,7 +1262,11 @@ impl Shell {
                         }
                         session.map = Some(map);
                         session.error = None;
-                        session.stale = true;
+                        if details_only {
+                            session.refresh_details();
+                        } else {
+                            session.stale = true;
+                        }
                     }
                     Err(error) => session.error = Some(error),
                 }

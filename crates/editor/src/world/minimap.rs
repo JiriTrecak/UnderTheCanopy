@@ -15,6 +15,9 @@ use glam::{Mat4, Vec3, Vec4};
 
 /// The minimap's side, in points.
 const SIDE: f32 = 208.0;
+/// Its gap to the view's edges, and its frame's margin round the picture.
+const GAP: f32 = 12.0;
+const MARGIN: i8 = 4;
 /// Its picture's pixels per side at most (a map is sampled at its cells up to this).
 const RESOLUTION: u32 = 512;
 
@@ -208,6 +211,16 @@ fn view_on_ground(
 
 /// Draws the minimap in the bottom-left corner of `view` (when it is on), for the camera
 /// that draws `pane`.
+/// How far the minimap reaches into the view from its left edge while it shows: what a
+/// wide strip at the view's foot keeps clear of.
+pub(super) fn reach(ctx: &egui::Context) -> f32 {
+    if super::Panels::get(ctx).minimap {
+        GAP + SIDE + 2.0 * f32::from(MARGIN) + GAP
+    } else {
+        0.0
+    }
+}
+
 pub(super) fn show(
     ctx: &egui::Context,
     session: &mut Session,
@@ -313,11 +326,11 @@ pub(super) fn show(
     egui::Area::new(Id::new(("minimap", &session.root)))
         .order(Order::Foreground)
         .pivot(Align2::LEFT_BOTTOM)
-        .fixed_pos(view.left_bottom() + vec2(12.0, -12.0))
+        .fixed_pos(view.left_bottom() + vec2(GAP, -GAP))
         .constrain_to(view)
         .show(ctx, |ui| {
             super::strip::frame()
-                .inner_margin(egui::Margin::same(4))
+                .inner_margin(egui::Margin::same(MARGIN))
                 .show(ui, |ui| {
                     let (rect, response) =
                         ui.allocate_exact_size(vec2(SIDE, SIDE), Sense::click_and_drag());

@@ -554,6 +554,25 @@ fn authoring(r: &mut Report, scene: &SavedScene) {
         "authoring.objects",
         "Duplicate object ID",
     );
+    r.count(
+        "authoring.details",
+        scene.details.len(),
+        0,
+        super::MAX_DETAILS,
+    );
+    for (i, detail) in scene.details.iter().enumerate() {
+        let at = format!("authoring.details[{i}]");
+        r.expect(authoring_id(&detail.set), format!("{at}.set"), "invalid id");
+        r.expect(
+            authoring_id(&detail.piece),
+            format!("{at}.piece"),
+            "invalid id",
+        );
+        r.range(&format!("{at}.x"), detail.x, -4096.0, 4096.0);
+        r.range(&format!("{at}.z"), detail.z, -4096.0, 4096.0);
+        r.range(&format!("{at}.yaw"), detail.yaw, -7.0, 7.0);
+        r.range(&format!("{at}.size"), detail.size, 0.02, 64.0);
+    }
 }
 
 fn authored_object(r: &mut Report, at: &str, o: &AuthoredObject) {

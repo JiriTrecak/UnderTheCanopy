@@ -43,6 +43,9 @@ pub struct Scene {
     /// The model box of everything drawn that Select picks (scenery, entities, starts'
     /// halls), where it stands: the pointer's ray picks by them.
     pub bounds: Vec<crate::world::picking::Bounds>,
+    /// The dressed ground per vertex (none on blocks, or when the map has no shape): what
+    /// a Detail stroke lays its details on while the world waits to be made again.
+    pub standing: Option<Vec<f32>>,
 }
 
 /// The look (model file and scale) of definition `id` as the game draws it.
@@ -326,6 +329,21 @@ pub fn build(
         .landscape
         .as_ref()
         .map_or(12.0, |l| l.environment.hour as f32);
+    // The ground's details lie on the dressed world, not on the blocks.
+    let details = blockout
+        .is_none()
+        .then(|| {
+            canopy_scene::details::of_map(
+                map,
+                generated.as_ref().map(|g| g.standing.as_slice()),
+                &look.biome.details,
+            )
+        })
+        .flatten();
+    let standing = blockout
+        .is_none()
+        .then(|| generated.as_ref().map(|g| g.standing.clone()))
+        .flatten();
     Ok(Scene {
         world: World {
             terrain,
@@ -338,6 +356,7 @@ pub fn build(
             forest,
             blockout,
             dressing: generated.map(|g| g.dressing),
+            details,
         },
         actors,
         keys,
@@ -352,6 +371,7 @@ pub fn build(
         hour,
         light_sockets,
         bounds,
+        standing,
     })
 }
 
@@ -447,6 +467,10 @@ pub struct Session {
     pub mission: Option<crate::campaign::MissionLink>,
     /// The Tech view's state (`crate::campaign::tech`).
     pub tech: crate::campaign::tech::View,
+    /// The ground details of `map` where they are newer than the scene's (a Detail stroke,
+    /// its undo): drawn in the scene's place, by their own version, until it is rebuilt.
+    pub details: Option<crate::stage::Details>,
+    pub details_version: u64,
 }
 
 /// How long the split view's generated world waits after the last change before it is
@@ -476,7 +500,30 @@ impl Session {
             generated_due: None,
             mission: None,
             tech: Default::default(),
+            details: None,
+            details_version: 0,
         }
+    }
+
+    /// Shows the map's ground details as they are now, without making the world again:
+    /// they are laid on the dressed scene's ground (the Generated view's, or the split
+    /// view's generated half). Views that show no details have nothing to refresh.
+    pub fn refresh_details(&mut self) {
+        let scene = match self.blocks.view {
+            crate::world::View::Generated => self.scene.as_ref(),
+            crate::world::View::Split => self.scene_generated.as_ref(),
+            _ => None,
+        };
+        let (Some(scene), Some(map)) = (scene, &self.map) else {
+            return;
+        };
+        let details = canopy_scene::details::of_map(
+            map,
+            scene.standing.as_deref(),
+            &scene.light.biome.details,
+        );
+        self.details_version += 1;
+        self.details = Some((self.details_version, Arc::new(details)));
     }
 
     /// The document of a map package's file (`terrain/heights.grid`, `map.json`).

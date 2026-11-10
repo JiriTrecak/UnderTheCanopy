@@ -34,6 +34,7 @@ const GROUPS: [&[BlockTool]; 5] = [
         BlockTool::Ground,
         BlockTool::Walls,
         BlockTool::Grass,
+        BlockTool::Detail,
         BlockTool::Cells,
     ],
     &[BlockTool::Lights],
@@ -56,6 +57,7 @@ fn icon(tool: BlockTool) -> Icon {
         BlockTool::Walls => Icon::Wall,
         BlockTool::Grass => Icon::Grass,
         BlockTool::Slope => Icon::Slope,
+        BlockTool::Detail => Icon::Detail,
     }
 }
 
@@ -165,6 +167,10 @@ fn kind_picks() -> Vec<Pick> {
 /// view (water, or a biome without the texture).
 fn picture(ui: &Ui, palette: &mut Palette, rect: Rect, choice: Choice) {
     let radius = (rect.width() * 0.12).clamp(3.0, 6.0) as u8;
+    // A ground detail lies on the biome's ground.
+    if matches!(choice, Choice::Piece(..) | Choice::Mix(..)) {
+        picture(ui, palette, rect, Choice::Kind(BlockKind::Ground));
+    }
     if let Some(texture) = palette.texture(ui.ctx(), choice) {
         egui::Image::from_texture((texture, rect.size()))
             .corner_radius(radius)
@@ -188,6 +194,16 @@ fn picture(ui: &Ui, palette: &mut Palette, rect: Rect, choice: Choice) {
                 }
             }
         }
+        Choice::Eraser => {
+            painter.rect_filled(rect, radius, RAISED);
+            crate::icons::paint(
+                painter,
+                rect.shrink(rect.width() * 0.22),
+                Icon::Eraser,
+                SOFT,
+            );
+        }
+        Choice::Piece(..) | Choice::Mix(..) => {}
     }
     painter.rect_stroke(
         rect,
@@ -784,6 +800,7 @@ fn settings(
         }
         BlockTool::Cut => note(ui, "click near a block's corner; again removes the cut"),
         BlockTool::Shape => sculpt_settings(ui, session),
+        BlockTool::Detail => detail_settings(ui, session, open),
         BlockTool::Lights => {
             let state = &mut session.blocks.lights;
             let what = match (state.sun, state.selection.as_slice()) {
@@ -935,6 +952,139 @@ fn sculpt_settings(ui: &mut Ui, session: &mut Session) {
     }
 }
 
+/// The Detail brush (D133): what it lays (a kind's pieces mixed, one piece, or nothing:
+/// the eraser), how wide it is, how much of the ground it covers, and how the pieces'
+/// size and turn vary.
+fn detail_settings(ui: &mut Ui, session: &mut Session, open: bool) {
+    use super::detail::{Pick as Laid, SCATTER_FROM, WIDEST};
+    let Some(scene) = super::detail::sets(session) else {
+        note(ui, "this biome has no ground details");
+        return;
+    };
+    let dressed = matches!(
+        session.blocks.view,
+        super::View::Generated | super::View::Split
+    );
+    let sets = &scene.light.biome.details;
+    let state = &mut session.blocks;
+    if sets.len() > 1 {
+        let chosen = state.detail.set(sets).map(|s| s.id.clone());
+        for set in sets {
+            if segment(ui, chosen.as_deref() == Some(set.id.as_str()), &set.name) {
+                state.detail.set = set.id.clone();
+            }
+        }
+        divider(ui);
+    }
+    let Some(set) = state.detail.set(sets) else {
+        return;
+    };
+    let s = sets.iter().position(|x| x.id == set.id).unwrap_or(0) as u8;
+    let first = |group: &str| {
+        let at = set.pieces.iter().position(|p| p.group == group);
+        Choice::Mix(s, at.unwrap_or(0) as u16)
+    };
+    let pick = |choice: Choice, name: &str| Pick {
+        choice,
+        name: name.replace('-', " "),
+        key: None,
+    };
+    // The kind: the eraser, or one of the set's groups.
+    let mut kinds = vec![pick(Choice::Eraser, "Eraser")];
+    kinds.extend(set.groups().into_iter().map(|g| pick(first(g), g)));
+    let group = state.detail.group(set).map(str::to_string);
+    let current = group.as_deref().map_or(Choice::Eraser, first);
+    if let Some(choice) = picker(
+        ui,
+        &mut state.palette,
+        "detail-kind",
+        "What the brush lays",
+        open,
+        current,
+        &kinds,
+    ) {
+        state.detail.pick = match choice {
+            Choice::Mix(_, i) => Laid::Group(set.pieces[i as usize].group.clone()),
+            _ => Laid::Eraser,
+        };
+    }
+    // One of the kind's pieces, or all of them mixed.
+    if let Some(group) = state.detail.group(set).map(str::to_string) {
+        let mixed = first(&group);
+        let mut pieces = vec![pick(mixed, "Mixed")];
+        for (i, p) in set.pieces.iter().enumerate() {
+            if p.group == group {
+                pieces.push(pick(Choice::Piece(s, i as u16), &p.name));
+            }
+        }
+        let current = match &state.detail.pick {
+            Laid::Piece(name) => set
+                .piece(name)
+                .map_or(mixed, |(i, _)| Choice::Piece(s, i as u16)),
+            _ => mixed,
+        };
+        if let Some(choice) = picker(
+            ui,
+            &mut state.palette,
+            "detail-piece",
+            "One piece, or the kind's pieces mixed",
+            false,
+            current,
+            &pieces,
+        ) {
+            state.detail.pick = match choice {
+                Choice::Piece(_, i) => Laid::Piece(set.pieces[i as usize].name.clone()),
+                _ => Laid::Group(group),
+            };
+        }
+    }
+    divider(ui);
+    ui.spacing_mut().slider_width = 44.0;
+    let brush = &mut state.detail;
+    ui.add(
+        egui::Slider::new(&mut brush.radius, 0.0..=WIDEST)
+            .step_by(0.25)
+            .suffix(" m")
+            .text("radius"),
+    );
+    let scatters = brush.radius >= SCATTER_FROM;
+    if brush.pick != Laid::Eraser {
+        if scatters {
+            ui.add(
+                egui::Slider::new(&mut brush.density, 0.02..=0.8)
+                    .step_by(0.02)
+                    .text("density"),
+            );
+        }
+        ui.add(
+            egui::Slider::new(&mut brush.size, 0.4..=2.5)
+                .step_by(0.05)
+                .text("size"),
+        );
+        ui.add(
+            egui::Slider::new(&mut brush.vary, 0.0..=1.0)
+                .step_by(0.05)
+                .text("vary"),
+        );
+        ui.add(
+            egui::Slider::new(&mut brush.turn, 0.0..=180.0)
+                .step_by(5.0)
+                .suffix("°")
+                .text("turn"),
+        );
+    }
+    divider(ui);
+    if !dressed {
+        note(ui, "details show in the Generated view");
+    } else if brush.pick == Laid::Eraser {
+        note(ui, "takes away what lies under it");
+    } else if scatters {
+        note(ui, "Shift erases");
+    } else {
+        note(ui, "click lays one · drag turns it · Shift erases");
+    }
+}
+
 /// The strips over `view`, the map's viewport: the tool bar at its foot, the chosen
 /// tool's settings above it. Returns an edit when a setting made one (Select's Delete).
 pub(super) fn show(
@@ -966,11 +1116,14 @@ pub(super) fn show(
             });
         });
     let top = bar.response.rect.top();
+    // Centred, and moved aside when it is too wide to clear the minimap.
+    let mut clear = view;
+    clear.min.x = (view.min.x + super::minimap::reach(ctx)).min(view.center().x);
     egui::Area::new(Id::new(("block-tool-settings", &session.root)))
         .order(Order::Foreground)
         .pivot(Align2::CENTER_BOTTOM)
         .fixed_pos(egui::pos2(view.center().x, top - 8.0))
-        .constrain_to(view)
+        .constrain_to(clear)
         .show(ctx, |ui| {
             frame()
                 .show(ui, |ui| {

@@ -311,6 +311,8 @@ pub struct Docs {
     pub scenery: Value,
     /// Its package.json: name, description.
     pub package: Value,
+    /// Whether it has a details.json (the first details laid create it).
+    pub details: bool,
 }
 
 pub(crate) fn step(session: &Session, label: &str, commands: Vec<Command>) -> Edit {
