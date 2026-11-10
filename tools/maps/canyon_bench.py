@@ -12,10 +12,12 @@ own pixels, so the shot lines up with the picture:
   (D128, no cliff) towards the top right. North-east of the view and out of its frame a
   tall mesa (A_MESA) throws the reference's broad shade over the top, the upper right and
   the bank, leaving the left bank and the central mass lit.
-- **B, between the two** (target-b, south-east): the camera on a level-2 rim looking north
-  across a gap: water at the top of the frame under a big level-4 wall on the far side
-  (upper left), a level-2 rim on the right whose wall falls into a channel coming towards
-  the camera.
+- **B, the pool under the arch** (target-b, south-east): the camera on open level-2 ground
+  (sand in front, grass towards its lip) looking north over a round pool two levels down;
+  on the right a grass promontory a level up, its nose pointing at the pool and its west
+  cliff running towards the camera; upper left a tall rock mass (level 6) whose face steps
+  back over the pool; north-east a wall (level 15), dark behind the pool, whose shade lies
+  over the whole view.
 
 Everything else is a level-2 plateau; both starts stand on it, out of the views.
 
@@ -149,23 +151,85 @@ A_CUTS = [
 # View A's caster: a mesa north-east of the view and out of its frame, whose shadow (at the
 # view's hour a caster of height h shades 1.47 h towards x -0.74, z +0.68) lies over the
 # upper right, the top and the right bank, and ends along the canyon. Each row: block z and
-# its first block x; it runs east to A_MESA_EAST. Its west edge is what the shadow's edge
-# copies: diagonal at the top (cuts), straight south of it.
-A_MESA_LEVEL, A_MESA_EAST = 15, 36
-A_MESA = [(5, 29), (6, 29), (7, 30), (8, 30), (9, 31), (10, 31), (11, 32), (12, 32)] + [
-    (z, 33) for z in range(13, 25)]
-A_MESA_CUTS = [(29, 6, 'sw'), (30, 8, 'sw'), (31, 10, 'sw'), (32, 12, 'sw')]
+# its first block x; it runs east to A_MESA_EAST. Its rim is what the shadow's edge copies
+# (the light pass's reading of the reference's shade): the north rim runs west-south-west
+# (a stair of cuts, one block south for two west) to a nose near (124, 40), whose shadow
+# lands on the head's rocks; from the nose the west rim runs south along x 128 to z 56, then
+# steps out to x 136 with the bank. It stands at the highest level there is.
+A_MESA_LEVEL, A_MESA_EAST = 15, 42
+A_MESA = [(5, 39), (6, 37), (7, 35), (8, 33), (9, 31), (10, 31), (11, 32), (12, 32), (13, 32),
+          (14, 32), (15, 33)] + [(z, 34) for z in range(16, 25)]
+A_MESA_CUTS = [(39, 5, 'nw'), (37, 6, 'nw'), (35, 7, 'nw'), (33, 8, 'nw'), (31, 9, 'nw'),
+               (31, 10, 'sw'), (32, 14, 'sw'), (33, 15, 'sw')]
+
+
+B = Frame(VIEWS['b'])
+
+# View B's blocks from column B_ORIGIN: `.` the open ground (level 2), sand in front and
+# grass towards its lip; `w` the round pool two levels under it; `p` the grass promontory
+# a level up (level 3), its rounded nose pointing west at the pool and its west cliff
+# running south towards the camera; `T` the tall rock mass (level 6) whose face runs
+# diagonally from the left edge to behind the pool; `E` the wall north-east of the pool
+# (level 15), dark behind it, which throws the reference's shade over the whole view. The
+# strip west of `T` stays open ground.
+B_ORIGIN = (38, 40)
+B_BLOCKS = [
+    '...TTTTTTTTTTTTTTTTTT',  # 40  z 160
+    '...TTTTTTTTTTTTTTTTTT',  # 41
+    '...TTTTTTTTTTTTTTTTTT',  # 42
+    '...TTTTTwwwEEEEEEEEEE',  # 43  z 172: the pool's far end under the two walls
+    '...TTTTwwwwwwwEEEEEEE',  # 44
+    '...TTTwwwwwwwwEEEEEEE',  # 45  z 180
+    '...TTTwwwwwwwwEEEEEEE',  # 46
+    '...TTTwwwwwwwwEEEEEEE',  # 47  z 188
+    '...TTwwwwwppppppppppp',  # 48  the promontory's north rim and nose
+    '....T..wwpppppppppppp',  # 49  z 196: the lip's point into the pool
+    '.........pppppppppppp',  # 50  z 200: the lip; the promontory's west cliff from here
+    '.........pppppppppppp',  # 51
+    '.........pppppppppppp',  # 52
+    '.........pppppppppppp',  # 53  z 212: the rim steps back under the slab plate
+    '..........ppppppppppp',  # 54
+    '..........ppppppppppp',  # 55
+    '..........ppppppppppp',  # 56
+    '..........ppppppppppp',  # 57
+    '..........ppppppppppp',  # 58  z 232, out of the frame
+]
+# B's corners: the pool's round far end and the tall mass's face stepping back over it, the
+# promontory's nose, the lip's point, the mass's foot turning onto the open ground, and
+# the promontory's rim stepping back towards the camera.
+B_CUTS = [
+    (45, 43, 'se'), (49, 43, 'sw'), (44, 44, 'se'), (43, 47, 'se'),
+    (48, 48, 'nw'), (42, 49, 'sw'), (43, 49, 'nw'), (44, 49, 'ne'), (47, 49, 'nw'),
+    (47, 53, 'sw'),
+]
+
+# The tall mass's top is broken rock, not a table: one Roughen stroke (D122) over its inner
+# corners, B_ROUGH centimetres at most, a narrow brush that leaves its rim's corners (which
+# its foot shares) alone.
+B_ROUGH, B_ROUGH_REACH = 160, 0.5
+B_ROUGH_STROKE = [[168, 164], [232, 164], [232, 168], [168, 168], [168, 172], [180, 172],
+                  [176, 176], [168, 176], [168, 180], [172, 180], [172, 184], [168, 184],
+                  [168, 188], [172, 188], [168, 192]]
+# Columns this high are rock masses standing in for the big models: closed rock, their tops
+# painted rock.
+MASS_LEVEL = 5
+
+# Each view's block map: its origin (block x, z), rows, cuts and each character's level.
+SPOTS = {
+    'a': (A_ORIGIN, A_BLOCKS, A_CUTS, {'.': 2, '1': 1, 'h': 1, 'w': 0}),
+    'b': (B_ORIGIN, B_BLOCKS, B_CUTS, {'.': 2, 'w': 0, 'p': 3, 'T': 6, 'E': 15}),
+}
 
 
 def block_map(view):
-    """A view's block map: its origin (block x, z), rows, cuts and each character's level."""
-    return {'a': (A_ORIGIN, A_BLOCKS, A_CUTS, {'.': 2, '1': 1, 'h': 1, 'w': 0})}[view]
+    return SPOTS[view]
 
 
-def a_runs(kind):
-    """Runs of one kind of column in A_BLOCKS: (first block x, last block x, block z)."""
+def runs(view, kind):
+    """Runs of one kind of column in a view's rows: (first block x, last block x, block z)."""
+    origin, rows = SPOTS[view][:2]
     out = []
-    for dz, row in enumerate(A_BLOCKS):
+    for dz, row in enumerate(rows):
         dx = 0
         while dx < len(row):
             if row[dx] != kind:
@@ -174,68 +238,124 @@ def a_runs(kind):
             end = dx
             while end + 1 < len(row) and row[end + 1] == kind:
                 end += 1
-            out.append((A_ORIGIN[0] + dx, A_ORIGIN[0] + end, A_ORIGIN[1] + dz))
+            out.append((origin[0] + dx, origin[0] + end, origin[1] + dz))
             dx = end + 1
     return out
 
 
-def a_outline(kind):
+def outline(view, kind):
     """The outline (cells) round the columns of one kind, each row one run, rows touching."""
-    runs = a_runs(kind)
-    west = [p for a, _, z in runs for p in ([a * 4, z * 4], [a * 4, z * 4 + 4])]
-    east = [p for _, b, z in runs for p in ([b * 4 + 4, z * 4], [b * 4 + 4, z * 4 + 4])]
+    found = runs(view, kind)
+    west = [p for a, _, z in found for p in ([a * 4, z * 4], [a * 4, z * 4 + 4])]
+    east = [p for _, b, z in found for p in ([b * 4 + 4, z * 4], [b * 4 + 4, z * 4 + 4])]
     return west + east[::-1]
 
 
-# B, laid out in cells round its focus (B_CENTRE): the far wall (level 4) upper left, the
-# pool under it, the channel coming towards the camera between the near rim (left) and
-# the right rim.
-B_CENTRE = (184.0, 204.0)
-
-
-def fb(dx, dz):
-    # Laid out first for a frame 1.6 times too wide; scaled to true scale here.
-    return [B_CENTRE[0] + dx * 0.625, B_CENTRE[1] + dz * 0.625]
-
-
-B_WALL = [fb(*p) for p in [(-56, -72), (-2, -72), (-2, -40), (-16, -38), (-16, -26), (-56, -24)]]
-B_WATER = [fb(*p) for p in [(-16, -38), (12, -40), (13, -12), (12, 30), (5, 30), (5, -8),
-                            (-4, -10), (-16, -12)]]
-
-
-def am(scenery, px, py, yaw, scale, level):
+def am(scenery, px, py, yaw, scale, level, back=None, ridge=None, sink=None):
     """A mass of view A by where its foot's centre shows in the reference (pixels)."""
-    return (scenery, *A.at(px, py, level * 3.0), yaw, scale, level)
+    return (scenery, *A.at(px, py, level * 3.0), yaw, scale, level, back, ridge, sink)
 
 
+# A mass is sunk into the ground it stands on (metres), never set on it; one in water wades
+# less deep (WADE), its foot on the bed. Behind and beside it the ground rises against it with
+# the Shape tool (D122): one raise stroke along an arc round its back, MOUND centimetres
+# high at the arc and gone MOUND_REACH blocks from it. MASS_TINT brings the masses' baked
+# albedo down to the references' (the light pass's measure).
+SINK, WADE, MASS_TINT = 1.0, 0.4, '#7f6c71'
+MOUND, MOUND_REACH, MOUND_FALLOFF = 150, 1.5, 0.85
 # The big rock masses placed by hand (the rock kit's scenery): (scenery, x, z, yaw in
-# degrees, scale, the ground level it stands on).
+# degrees, scale, the ground level it stands on, back, ridge, sink). `back` is the bearing
+# (degrees, 0 north, 90 east) of the ground behind a mass, which rises against it as a
+# mound; masses naming the same `ridge` share one mound running behind them all. `sink`
+# is how deep it stands in its ground (metres) where that is not SINK.
 MASSES = [
     # A: three on the plateau round the canyon's head, the big one over the water's end.
-    am('scenery.charred-mass-lobes', 220, 220, 0, 0.85, 2),
+    am('scenery.charred-mass-lobes', 220, 220, 0, 0.85, 2, 350),
     am('scenery.charred-mass-pair', 480, 215, 0, 1.0, 2),
-    am('scenery.charred-mass-shelf', 690, 300, -23, 1.45, 2),
+    am('scenery.charred-mass-shelf', 690, 300, -23, 1.45, 2, 40),
     # A: the central mass on the left bank's diagonal edge, its water side over the wall,
     # and the chunk under it.
-    ('scenery.charred-mass-pair', 72.2, 99.4, 0, 1.5, 2),
-    ('scenery.charred-mass-lobes', 75.1, 105.7, 30, 0.95, 2),
+    ('scenery.charred-mass-pair', 72.2, 99.4, 0, 1.5, 2, 280, 'bank', None),
+    ('scenery.charred-mass-lobes', 75.1, 105.7, 30, 0.95, 2, 250, 'bank', None),
     # A: the boulders at the foot of the shelf's shore, standing in the water: they narrow
     # the pinch and carry the waterline in from the shelf's rim.
-    am('scenery.charred-mass-lobes', 950, 835, 20, 0.75, 0),
-    am('scenery.charred-mass-pair', 1150, 915, 0, 0.95, 0),
-    am('scenery.charred-mass-lobes', 1250, 1115, 40, 0.9, 0),
-    am('scenery.charred-mass-pair', 1480, 1400, 30, 1.1, 0),
-    am('scenery.charred-mass-slab', 1500, 1620, 70, 0.9, 0),
-    # B: on the far wall's edge: a knob, the shelf over the pool, lobes over the near rim;
-    # a slab on the right rim's edge.
-    ('scenery.charred-mass-knob', *fb(-20, -30), 0, 1.2, 4),
-    ('scenery.charred-mass-shelf', *fb(-8, -40), 0, 1.5, 4),
-    ('scenery.charred-mass-lobes', *fb(-40, -26), 20, 1.4, 4),
-    ('scenery.charred-mass-slab', *fb(14, -14), 270, 1.0, 2),
+    am('scenery.charred-mass-lobes', 950, 835, 20, 0.75, 0, sink=WADE),
+    am('scenery.charred-mass-pair', 1150, 915, 0, 0.95, 0, sink=WADE),
+    am('scenery.charred-mass-lobes', 1250, 1115, 40, 0.9, 0, sink=WADE),
+    am('scenery.charred-mass-pair', 1480, 1400, 30, 1.1, 0, sink=WADE),
+    am('scenery.charred-mass-slab', 1500, 1620, 70, 0.9, 0, sink=WADE),
+    # B: the flat slab plate lying in the promontory's rim where the rim steps back (at
+    # 190.4, 211.0, its top just over the grass and its end out over the cliff) waits for
+    # its model: no mass there is flat enough to stand in for it.
 ]
-# How far the masses sink into the ground they stand on (metres), and the tint that brings
-# their baked albedo down to the references' (the light pass's measure).
-SINK, MASS_TINT = 0.4, '#7f6c71'
+# No mound within this reach (metres) of the canyon head's taper: its corners stand at the
+# water and cannot rise, so a mound beside them would leave a pit behind the head.
+MOUND_CLEAR = (70.0, 74.0, 5.0)
+# Each mass model's footprint radius (metres at scale 1).
+MASS_RADIUS = {'knob': 2.0, 'lobes': 3.2, 'pair': 3.4, 'shelf': 3.3, 'slab': 3.0}
+
+
+# The small plants and dead wood (scenery.charred-<piece>), standing on the ground: (piece,
+# x, z, yaw in radians, scale). Where a reference shows a plant, the nearest piece stands
+# there; the rest keep to how the references dress such ground: rosettes at rock feet and
+# along rims in twos and threes, flat rosettes in thin grass, spear leaves in pairs against
+# rock, bushes at grass edges, dead wood alone on open sand, groups well apart, open sand
+# almost bare.
+PLANTS = [
+    # A, left bank: against the head's rocks, on the open sand west of them, beside the
+    # central mass, in the thin grass under it and down the rim.
+    ('spearleaf', 62.5, 78.4, 1.58, 1.1),
+    ('spearleaf', 63.4, 77.6, 1.391, 0.8),
+    ('sage-bush', 75.4, 73.2, -3.006, 1.0),
+    ('dead-bush', 61.7, 88.1, 3.016, 1.0),
+    ('twigs', 62.7, 89.4, 0.681, 0.9),
+    ('spearleaf', 69.2, 92.5, 2.95, 1.0),
+    ('spearleaf', 68.8, 94.0, 2.38, 0.8),
+    ('rosette', 64.1, 97.9, 0.069, 1.05),
+    ('rosette', 66.7, 97.8, 0.511, 0.9),
+    ('agave', 62.6, 102.3, 0.57, 1.0),
+    ('agave', 63.1, 103.7, 0.36, 0.85),
+    ('rosette', 75.1, 111.4, -0.102, 0.95),
+    ('rosette', 75.2, 114.0, -2.664, 1.1),
+    ('rosette', 74.2, 116.5, -0.672, 0.9),
+    ('agave', 77.2, 118.3, 0.494, 0.8),
+    ('branch', 64.0, 113.6, -1.36, 1.0),
+    # A, right bank: at the head's grass, and dark in the shaded sward.
+    ('sage-bush', 84.7, 88.9, -2.72, 0.9),
+    ('dry-shrub', 90.6, 92.3, 0.58, 1.0),
+    ('dead-bush', 94.0, 105.5, -2.04, 0.9),
+    # B: along the pool's lip and at the wall's foot, in the sward, on the promontory's rim
+    # and back, and alone on the open sand.
+    ('rosette', 169.3, 200.8, 1.72, 1.0),
+    ('rosette', 171.1, 201.6, 0.46, 0.85),
+    ('agave', 173.2, 200.7, 0.92, 0.9),
+    ('rosette', 175.2, 198.9, 1.4, 1.0),
+    ('rosette', 178.0, 199.7, -2.67, 1.05),
+    ('rosette', 179.7, 200.0, 1.62, 0.9),
+    ('dead-bush', 183.9, 200.4, -1.46, 0.9),
+    ('dry-shrub', 182.2, 203.7, -2.16, 0.9),
+    ('rosette', 191.6, 198.4, 0.79, 0.95),
+    ('rosette', 191.0, 200.6, 1.15, 0.85),
+    ('spearleaf', 200.5, 193.6, -1.87, 1.0),
+    ('spearleaf', 203.2, 193.9, 3.11, 0.85),
+    ('twigs', 166.3, 215.5, 2.61, 0.9),
+]
+
+
+def mounds():
+    """The raise strokes (world points) of the mounds: one for each ridge, along the arcs
+    behind its masses, in their order."""
+    ridges = {}
+    for k, (scenery, x, z, _, scale, _, back, ridge, _) in enumerate(MASSES):
+        if back is None:
+            continue
+        r = 0.85 * scale * MASS_RADIUS[scenery.rsplit('-', 1)[1]]
+        arc = [[round(x + r * math.sin(math.radians(back + turn)), 2),
+                round(z - r * math.cos(math.radians(back + turn)), 2)] for turn in (-60, 0, 60)]
+        cx, cz, reach = MOUND_CLEAR
+        ridges.setdefault(ridge or k, []).extend(
+            p for p in arc if math.hypot(p[0] - cx, p[1] - cz) > reach)
+    return list(ridges.values())
 
 
 def shots(argv):
@@ -288,8 +408,9 @@ def fbm(x, z, scale, seed):
 
 
 # The ground's layers in the biome (base/landscape/biomes/charred.json): 0 sand (the base),
-# 1 grass (olive stain), 2 dirt (rim rock), 3 waterbed (dark wet soil).
-SAND, GRASS, RIM, WET = 0, 1, 2, 3
+# 1 grass (olive stain), 2 dirt (rim rock in patches), 3 waterbed (dark wet soil), 5 rock
+# (solid rim rock).
+SAND, GRASS, RIM, WET, ROCK = 0, 1, 2, 3, 5
 # The biome's grass kinds (`grass` in charred.json, from 1).
 NONE, RIM_GRASS, SHORT_GRASS, TALL_TUFTS, RIM_MEADOW = 0, 1, 2, 3, 4
 
@@ -349,6 +470,9 @@ def paint(level, wet, dist, span):
                 out[i] = WET
                 continue
             d = dist[i]
+            if level[i] >= MASS_LEVEL:
+                out[i] = ROCK
+                continue
             if level[i] == 1:
                 # The low bank: grassy along its edge, sand up its hill.
                 if d < 5 + 6 * fbm(x, z, 18, 61) and fbm(x, z, 6, 67) > 0.22:
@@ -402,20 +526,21 @@ def within(outline, px, py):
     return odd
 
 
-# View A's ground in its reference's pixels. The sunlit sward (one soft olive surface, short
-# blades over the stain): along the top left, and the lower left below the building, with
-# spots of bare sand. The tall dark grass in the central mass's shade, down to the palms.
-# Reeds under the building by the water. A darker fringe behind the big mass. Bare rock: the
-# wall under the building and the smooth wall's top down the lower left rim.
+# View A's ground in its reference's pixels. The sward: along the top left (short blades over
+# the stain), and the whole lower left below the building as one dense carpet, thinning to
+# short grass and bare sand only in a band along the frame's left edge (A_EDGE). The dark
+# meadow with tall tufts between the building and the central mass and in the mass's shade
+# down to the palms. Reeds under the building by the water. A darker fringe behind the big
+# mass. The rims are clean sand: painted rock there only read as stains.
 A_SWARD = [[(-300, -300), (700, -300), (700, 90), (600, 140), (330, 120), (90, 120), (-300, 150)],
-           [(-300, 880), (340, 880), (330, 1130), (350, 1380), (500, 1450), (560, 1708),
-            (600, 2000), (-300, 2000)]]
-A_TALL = [(300, 1110), (540, 1130), (700, 1200), (730, 1420), (760, 1600), (740, 2000),
-          (600, 2000), (560, 1708), (500, 1450), (350, 1380)]
+           [(-300, 700), (80, 700), (110, 860), (620, 860), (700, 1200), (730, 1420),
+            (760, 1600), (740, 2000), (-300, 2000)]]
+A_TALL = [[(150, 860), (620, 860), (640, 1000), (400, 1060), (150, 1000)],
+          [(300, 1110), (540, 1130), (700, 1200), (730, 1420), (760, 1600), (740, 2000),
+           (600, 2000), (560, 1708), (500, 1450), (350, 1380)]]
+A_EDGE = 170
 A_REEDS = [(360, 590), (520, 600), (545, 700), (520, 765), (370, 765)]
 A_FRINGE = [(600, 90), (700, 60), (820, 150), (800, 210), (640, 170)]
-A_ROCK = [[(380, 430), (470, 430), (480, 700), (380, 700)],
-          [(700, 1150), (960, 1100), (960, 2000), (740, 2000), (760, 1600), (730, 1420)]]
 # Ground lower than this (metres) is the right bank: its shelf and the hill coming down on it.
 A_LOW = 5.6
 
@@ -435,19 +560,52 @@ def a_ground(px, py, x, z, d, low):
         return GRASS, TALL_TUFTS if fbm(x, z, 4, 101) > 0.74 else RIM_GRASS
     px += (fbm(x, z, 6, 83) - 0.5) * 110
     py += (fbm(x, z, 6, 89) - 0.5) * 110
-    if any(within(o, px, py) for o in A_ROCK):
-        return RIM, NONE
     if within(A_REEDS, px, py):
         return GRASS, TALL_TUFTS
-    if within(A_TALL, px, py):
+    if any(within(o, px, py) for o in A_TALL):
         return GRASS, TALL_TUFTS if fbm(x, z, 4, 97) > 0.66 else RIM_MEADOW
     if within(A_SWARD[0], px, py) or within(A_FRINGE, px, py):
         return GRASS, RIM_GRASS if within(A_FRINGE, px, py) else SHORT_GRASS
     if within(A_SWARD[1], px, py):
-        if fbm(x, z, 5, 71) > 0.7:
+        edge = px < A_EDGE + (fbm(x, z, 9, 79) - 0.5) * 160
+        if fbm(x, z, 5, 71) > (0.64 if edge else 0.86):
             return SAND, NONE
-        return GRASS, RIM_GRASS if py < 1130 and fbm(x, z, 4, 73) > 0.62 else SHORT_GRASS
+        return GRASS, SHORT_GRASS if edge else RIM_GRASS
     return SAND, NONE
+
+
+# View B's ground in its reference's pixels: the grass on the open ground, from the lip back
+# to where the sand begins (the sand's edge wanders); the promontory's top is all grass up
+# to its bare rim.
+B_SWARD = [(-300, 560), (1300, 560), (1300, 1340), (1160, 1420), (1100, 1300), (1000, 1150),
+           (800, 1100), (600, 980), (300, 940), (0, 900), (-300, 880)]
+
+
+# Below this row of the reference the promontory's grass has thinned to dry ground (at the
+# rim; it thins sooner further right), and left of this column its rim is a bare rock lip.
+B_DRY, B_LIP = 1080, 1335
+
+
+def b_ground(px, py, x, z, d, level):
+    """The ground layer and grass kind of a dry cell of view B, as `a_ground`."""
+    if level > 3:
+        return ROCK, NONE
+    if level == 3:
+        if d < 1.2 or px < B_LIP + (fbm(x, z, 4, 161) - 0.5) * 60:
+            return RIM, NONE
+        # The promontory: grass behind its nose, thinning to dry ground towards the camera.
+        if py > B_DRY - (px - B_LIP) * 0.2 + (fbm(x, z, 9, 163) - 0.5) * 300:
+            return (GRASS, SHORT_GRASS) if fbm(x, z, 4, 167) > 0.74 else (SAND, NONE)
+        if d < 3.5 + 2 * fbm(x, z, 5, 113):
+            return GRASS, TALL_TUFTS if fbm(x, z, 3, 127) > 0.5 else RIM_MEADOW
+        return GRASS, RIM_GRASS if fbm(x, z, 6, 131) > 0.35 else SHORT_GRASS
+    px += (fbm(x, z, 6, 137) - 0.5) * 120
+    py += (fbm(x, z, 6, 139) - 0.5) * 120
+    if not within(B_SWARD, px, py):
+        return SAND, NONE
+    if d < 2.5 + 2 * fbm(x, z, 5, 149):
+        return GRASS, TALL_TUFTS if fbm(x, z, 3, 151) > 0.45 else RIM_MEADOW
+    return GRASS, RIM_GRASS if fbm(x, z, 5, 157) > 0.55 else SHORT_GRASS
 
 
 def cover(heights, water, span):
@@ -464,14 +622,23 @@ def cover(heights, water, span):
             if wet[i] or level[i] == 0:
                 continue
             x, z = cx - HALO + 0.5, cz - HALO + 0.5
-            if abs(x - VIEWS['a']['camera'][0]) > 60 or abs(z - VIEWS['a']['camera'][1]) > 60:
-                continue
-            px, py = A.pixel(x, top[i], z)
-            if -margin < px < A.w + margin and -margin < py < A.h + margin:
-                low = min(heights[(cz + dz) * (span + 1) + cx + dx] for dz in (0, 1) for dx in (0, 1))
-                soil, kind = a_ground(px, py, x, z, dist[i], low)
-                # The rim rock stays where it lies along a rim's bare edge.
-                ground[i] = RIM if soil == SAND and ground[i] == RIM else soil
+            for name, frame in (('a', A), ('b', B)):
+                focus = VIEWS[name]['camera']
+                if abs(x - focus[0]) > 60 or abs(z - focus[1]) > 60:
+                    continue
+                px, py = frame.pixel(x, top[i], z)
+                if not (-margin < px < frame.w + margin and -margin < py < frame.h + margin):
+                    continue
+                if name == 'a':
+                    low = min(heights[(cz + dz) * (span + 1) + cx + dx] for dz in (0, 1) for dx in (0, 1))
+                    soil, kind = a_ground(px, py, x, z, dist[i], low)
+                else:
+                    soil, kind = b_ground(px, py, x, z, dist[i], level[i])
+                # The rim rock stays where it lies along a rim's bare edge; view A's rims
+                # are clean sand (their rock is the walls' and the masses').
+                ground[i] = RIM if name != 'a' and soil == SAND and ground[i] == RIM else soil
+                if level[i] >= MASS_LEVEL:
+                    ground[i] = ROCK
                 blades[i] = kind
     ground = bytearray(GRASS if c else g for g, c in zip(ground, blades))
     return ground, blades
@@ -541,34 +708,44 @@ def author():
     def box(a, b, z):
         return {'from_': [a * 4 + 0.1, z * 4 + 0.1], 'to': [b * 4 + 3.9, z * 4 + 3.9]}
 
-    # A: the shelf and the hill's columns a level down, the water two.
-    for kind, level in (('1', 1), ('h', 1), ('w', 0)):
-        for a, b, z in a_runs(kind):
-            blocks('level', level=level, **box(a, b, z))
-            if kind == 'w':
-                blocks('paint', kind='deep', **box(a, b, z))
+    # Each view's columns at their levels, the water painted deep.
+    for view, (_, _, _, levels) in SPOTS.items():
+        for kind, level in levels.items():
+            if level == 2:
+                continue
+            for a, b, z in runs(view, kind):
+                blocks('level', level=level, **box(a, b, z))
+                if kind == 'w':
+                    blocks('paint', kind='deep', **box(a, b, z))
+                elif level >= MASS_LEVEL:
+                    blocks('paint', kind='rock', **box(a, b, z))
     for z, first in A_MESA:
         blocks('level', level=A_MESA_LEVEL, **box(first, A_MESA_EAST, z))
-    # B: the far wall, then the pool and its channel.
-    blocks('level', points=B_WALL, fill=True, level=4)
-    blocks('level', points=B_WATER, fill=True, level=0)
-    blocks('paint', points=B_WATER, fill=True, kind='deep')
-    # B's corners at 45 degrees; A's own cuts.
-    blocks('round', from_=[B_CENTRE[0] - 60, B_CENTRE[1] - 60], to=[B_CENTRE[0] + 60, B_CENTRE[1] + 60])
-    for x, z, corner in A_CUTS + A_MESA_CUTS:
+        blocks('paint', kind='rock', **box(first, A_MESA_EAST, z))
+    for x, z, corner in [c for spot in SPOTS.values() for c in spot[2]] + A_MESA_CUTS:
         near = [x * 4 + (3.0 if 'e' in corner else 1.0), z * 4 + (3.0 if 's' in corner else 1.0)]
         blocks('cut', to=[x * 4 + 2.0, z * 4 + 2.0], corner=near)
     # A's hill: the shelf's ground rises to the plateau with no wall.
-    print(blocks('slope', points=a_outline('h'), fill=True))
+    print(blocks('slope', points=outline('a', 'h'), fill=True))
 
     S = f'maps/showcase/{M}.utcm/scenery.json'
-    c.call('edit', label='The rock masses', commands=[
+    c.call('edit', label='The rock masses and the plants', commands=[
         {'op': 'set', 'document': S, 'pointer': '/objects', 'value': [
             {'id': f'mass.{k}', 'asset': asset, 'x': round(x, 2), 'z': round(z, 2),
-             'elevation': level * 3.0 - SINK, 'heightMode': 'absolute',
-             'yaw': round(math.radians(yaw), 4), 'scale': scale, 'tint': MASS_TINT}
-            for k, (asset, x, z, yaw, scale, level) in enumerate(MASSES)]},
+             'elevation': level * 3.0 - (SINK if sink is None else sink),
+             'heightMode': 'absolute', 'yaw': round(math.radians(yaw), 4), 'scale': scale,
+             'tint': MASS_TINT}
+            for k, (asset, x, z, yaw, scale, level, _, _, sink) in enumerate(MASSES)] + [
+            {'id': f'plant.{k}', 'asset': f'scenery.charred-{piece}', 'x': x, 'z': z,
+             'elevation': 0.0, 'heightMode': 'terrain', 'yaw': yaw, 'scale': scale}
+            for k, (piece, x, z, yaw, scale) in enumerate(PLANTS)]},
     ])
+    # The ground mounded up behind each mass.
+    for stroke in mounds():
+        c.call('map_shape', map=M, op='raise', points=stroke, radius=MOUND_REACH,
+               falloff=MOUND_FALLOFF, amount=MOUND)
+    c.call('map_shape', map=M, op='roughen', points=B_ROUGH_STROKE, radius=B_ROUGH_REACH,
+           falloff=0.5, amount=B_ROUGH, seed=7)
     print(c.call('map_place', map=M, kind='start', x=38.5, z=222.5))
     print(c.call('map_place', map=M, kind='start', x=222.5, z=46.5))
     print(c.call('problems'))

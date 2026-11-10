@@ -96,26 +96,26 @@
         "sun": {
           "rgb": [
             255,
-            224,
-            180
+            238,
+            172
           ],
           "multiplier": 10.0
         },
         "ambient": {
           "rgb": [
-            205,
-            158,
-            215
+            250,
+            182,
+            225
           ],
-          "multiplier": 3.4
+          "multiplier": 1.55
         },
         "sky": {
           "rgb": [
-            215,
-            165,
-            195
+            190,
+            170,
+            255
           ],
-          "multiplier": 1.7
+          "multiplier": 1.6
         }
       },
       {
@@ -181,7 +181,7 @@
     "shadowTint": "#2a3038",
     "highlightTint": "#fff0dc",
     "splitStrength": 0,
-    "exposure": 0.9
+    "exposure": 0.89
   },
   "fog": {
     "distance": {
@@ -199,7 +199,8 @@
     "sunDirection": 110,
     "sunHeight": 48,
     "ambientStrength": 1.0,
-    "fillStrength": 0.5,
-    "environmentStrength": 0.4
+    "fillStrength": 1.5,
+    "environmentStrength": 0.4,
+    "sunStrength": 1.1
   }
 }
