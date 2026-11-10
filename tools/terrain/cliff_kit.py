@@ -1371,20 +1371,21 @@ def crisp_plates(obj, item):
 TEXTURE = 1024   # kit piece textures: exactly this square (the rock pass's tile arrays)
 
 
-# The kit's stone, by what a texel is: plate tops close to the ground's value (the references:
-# lit rock beside lit sand, tops = 1.0-1.1 x the sand in game) and at the sand's hue in game, a
-# little paler and less saturated; rims and shoulders a mid tone, the face dark; the dark lives in
-# the cracks and under the rims, never on the tops. The Charred light is pink-violet and turns a
-# dull colour far more than the saturated sand, so the tops' albedo sits yellower (hue about 35)
-# to read at the sand's hue (about 16) in game. Judged in game under the Charred light (D130).
-STONE_TOP = '#876c3b'    # reads #6c4a3a in game: the sand's hue, saturation 0.45
-STONE_COOL = '#7e6b41'   # the tops' greyer patches (the mottling drifts toward it)
-STONE_EDGE = '#bca761'   # a broken edge catching the light: the bevel along rims and plate steps
-STONE_RIM = '#6a4127'
+# The kit's stone, by what a texel is: plate tops a little darker than the lit sand beside them
+# and of its hue in game (the references' slabs against their sand, per linear channel about
+# 0.75, 0.8, 1.05, measured under the low sun of views C and D; the masses' fallen plates take
+# the same target), rims and shoulders a mid tone, the face dark; the dark lives in the cracks
+# and under the rims, never on the tops. The Charred light is pink-violet and turns a dull colour
+# far more than the saturated sand, so the tops' albedo sits yellower than they read. Judged in
+# game under the Charred light (D130).
+STONE_TOP = '#7d572e'
+STONE_COOL = '#755633'   # the tops' greyer patches (the mottling drifts toward it)
+STONE_EDGE = '#af884e'   # a broken edge catching the light: the bevel along rims and plate steps
+STONE_RIM = '#62341e'
 STONE_FACE = '#4a2520'
 STONE_DUST = '#9a6833'   # the ground's sand, over a plate's back third
-STONE_PALE = '#ab9652'   # pale dust settled in hollows and drifts
-STONE_VALUE = 0.40       # the tops' median luma (display values), whatever the weathering does
+STONE_PALE = '#9f7a41'   # pale dust settled in hollows and drifts
+STONE_VALUE = 0.342      # the tops' median luma (display values), whatever the weathering does
 STONE_CONTRAST = 1.3
 STONE_GRAIN = 0.06       # fine grain: texel value varies by about this much (weathered, pitted stone)
 
@@ -1536,7 +1537,7 @@ def stone_detail(obj, name, size, up_hi, missed, occlusion):
     # Short secondary cracks: fragments of a cell pattern's borders, hairlines about a
     # centimetre wide.
     lines = crack_distance(plan, 0.75, seed + 9)
-    keep = smoothstep(0.1, 0.4, value_noise(pos, 1.2, seed + 10, 2))
+    keep = smoothstep(0.3, 0.6, value_noise(pos, 1.2, seed + 10, 2))
     width = 0.006 + 0.005 * (0.5 + 0.5 * value_noise(pos, 0.3, seed + 11))
     crack = (1 - smoothstep(width * 0.4, width, lines)) * keep * top
     # Pitted patches: areas most of a metre across, full of small pits.
@@ -1598,14 +1599,18 @@ def grade_stone(img, obj, detail):
     plate = plate * ((1 - 0.12 * detail['patch']) * (1 - 0.3 * detail['pits']))[..., None]
     # The face and rim take a little of the mottling too, so no part is one flat colour.
     base = base * np.exp(0.06 * mottle)[..., None]
-    out = mix(base, plate, top) * (np.exp(rel) * grain)[..., None]
+    # Ledges down the face take only a little of the tops' colour: they read as rock catching
+    # the light, never as pale flecks of plate.
+    ledge = 0.3 + 0.7 * smoothstep(-1.1, -0.6, height)
+    out = mix(base, plate, top * ledge) * (np.exp(rel) * grain)[..., None]
     out = out * (1 - 0.5 * detail['crack'])[..., None]
     # Pale dust: in the tops' hollows (where the occlusion bake found a crease, but not down a
     # deep crack) and in drifts; never in a crack.
     crease = 1 - occ
     hollow = smoothstep(0.06, 0.22, crease) * (1 - smoothstep(0.45, 0.7, crease))
     drifts = smoothstep(0.25, 0.7, value_noise(pos, 0.7, seed + 4, 2)) * 0.45
-    pale = np.clip(np.maximum(0.75 * hollow, drifts), 0.0, 0.8) * top * (1 - detail['crack'])
+    pale = np.clip(np.maximum(0.75 * hollow, drifts), 0.0, 0.8) * top * (1 - detail['crack']) \
+        * smoothstep(-0.9, -0.5, height)
     out = mix(out, colour(STONE_PALE)[None, None] * grain[..., None], pale)
     # The lit bevel: where the full-detail surface turns over a broken edge near the top, and
     # along the reduced piece's own rim and plate steps.
@@ -1772,6 +1777,26 @@ def sharp_edges(obj, angle=35.0, seams=False):
         me.edges.foreach_get('use_edge_sharp', sharp)
         me.edges.foreach_set('use_edge_sharp', sharp | seam)
     me.update()
+    # A thin face folded against its neighbours gets a smoothed normal facing away from it and
+    # shades black: its edges are sharp, so it keeps its own.
+    for _ in range(3):
+        n = len(me.loops)
+        cn = np.empty(n * 3, np.float32)
+        me.corner_normals.foreach_get('vector', cn)
+        fn = np.empty(len(me.polygons) * 3, np.float32)
+        me.polygons.foreach_get('normal', fn)
+        count = np.empty(len(me.polygons), np.int64)
+        me.polygons.foreach_get('loop_total', count)
+        dots = (cn.reshape(-1, 3) * np.repeat(fn.reshape(-1, 3), count, axis=0)).sum(1)
+        bad = np.minimum.reduceat(dots, np.concatenate([[0], np.cumsum(count)[:-1]])) < 0.3
+        if not bad.any():
+            break
+        sharp = np.empty(len(me.edges), bool)
+        me.edges.foreach_get('use_edge_sharp', sharp)
+        for p in np.nonzero(bad)[0]:
+            sharp[[me.loops[i].edge_index for i in me.polygons[int(p)].loop_indices]] = True
+        me.edges.foreach_set('use_edge_sharp', sharp)
+        me.update()
 
 
 SHARP_TEXTURED = 60.0   # a textured piece's hard folds, degrees (each one splits vertices)
