@@ -1011,6 +1011,22 @@ pub struct BiomeLight {
     pub fill_strength: f32,
     /// Shadow filter radius in shadow-map texels.
     pub shadow_softness: f32,
+    /// The sun's apparent width in degrees: a shadow's edge is `shadow_softness` wide
+    /// where it touches its caster and widens with the distance to it (the real sun is
+    /// half a degree; a stylised afternoon takes several). 0: one width everywhere.
+    #[serde(default)]
+    pub shadow_spread: f32,
+    /// How dark the terrain's canyons are (D135): the ambient and sky light of ground,
+    /// scenery and units falls to `canyon_shade_tint` where walls, banks and hills hide
+    /// the sky ([`crate::terrain::sky`]), by `1 − exp(−(strength × hidden share)²)`: a
+    /// long wall's foot hides half the sky, ground as far from it as it is high a
+    /// seventh. The sun's light and its shadows stay as they are. 0: none.
+    #[serde(default)]
+    pub canyon_shade: f32,
+    /// What the ambient light keeps where no sky is seen: its colour is multiplied by
+    /// this (black when absent; a blue keeps a canyon cool while it darkens).
+    #[serde(default)]
+    pub canyon_shade_tint: Option<Hex>,
     /// Rime on the scenery (0 none, 1 white): upward faces of props, trees and generated
     /// cliffs turn frosty; units and buildings never do (D80).
     #[serde(default)]
@@ -1394,6 +1410,8 @@ impl BiomeConfig {
         range("light.ambientStrength", l.ambient_strength, 0.0, 3.0)?;
         range("light.fillStrength", l.fill_strength, 0.0, 3.0)?;
         range("light.shadowSoftness", l.shadow_softness, 0.0, 8.0)?;
+        range("light.shadowSpread", l.shadow_spread, 0.0, 12.0)?;
+        range("light.canyonShade", l.canyon_shade, 0.0, 32.0)?;
         range("light.shadowCeiling", l.shadow_ceiling, 5.0, 500.0)?;
         range(
             "light.environmentStrength",
@@ -1622,6 +1640,12 @@ pub struct Lighting {
     /// Environment radiance SH, already scaled by its intensity.
     pub environment: [Vec3; 9],
     pub shadow_softness: f32,
+    /// The sun's apparent width, degrees ([`BiomeLight::shadow_spread`]).
+    pub shadow_spread: f32,
+    /// The canyons' shade ([`BiomeLight::canyon_shade`]) and what the ambient light
+    /// keeps in it (linear).
+    pub canyon_shade: f32,
+    pub canyon_shade_tint: Vec3,
     /// Rime on the scenery ([`BiomeLight::frost`]).
     pub frost: f32,
     /// Metres over a giant's base above which it casts no shadow
@@ -1733,6 +1757,9 @@ impl Lighting {
                     .map(|c| Vec3::from_array(c) * env.intensity * l.environment_strength * follow)
             },
             shadow_softness: l.shadow_softness,
+            shadow_spread: l.shadow_spread,
+            canyon_shade: l.canyon_shade,
+            canyon_shade_tint: l.canyon_shade_tint.map_or(Vec3::ZERO, Hex::linear),
             shadow_ceiling: l.shadow_ceiling,
             frost: l.frost,
             units: l.units.map(|u| {
@@ -2003,6 +2030,9 @@ mod tests {
                 sky_tint: Hex([0xe0, 0xee, 0xff]),
                 fill_strength: 0.8,
                 shadow_softness: 3.0,
+                shadow_spread: 0.0,
+                canyon_shade: 0.0,
+                canyon_shade_tint: None,
                 frost: 0.0,
                 shadow_ceiling: 75.0,
                 units: None,

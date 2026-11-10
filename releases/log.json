@@ -41,7 +41,10 @@
       "Map editor: turn and scale a picked scenery piece in its panel.",
       "Charred water: softer shade, a glow at the banks, thin sheets over sand.",
       "Charred: paler dry ferns.",
-      "Water mirrors the rocks and plants standing over it, and the open sky even in shade."
+      "Water mirrors the rocks and plants standing over it, and the open sky even in shade.",
+      "Grass grows as soft, dense carpets instead of dark specks.",
+      "Canyon floors and wall feet fall into deeper, cooler shade, and long shadows soften with distance.",
+      "Tall canyon walls read as single rock faces instead of stacked rows, and use far less memory."
     ],
     "fixed": [
       "Changing a map's weather or time of day in the editor no longer resets its atmosphere.",

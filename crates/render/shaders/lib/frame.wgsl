@@ -35,7 +35,8 @@ struct Frame {
     counts: vec4u,
     // x: 1 / fog size, y: fog on (0/1), z: fog size
     fog: vec4f,
-    // x: scenery cutaway on (0/1)
+    // x: scenery cutaway on (0/1); the shade texture (shade.rs): y the map paints a frame
+    // shade (0/1), z world x and z of its vertex 0, w 1 / its vertices per side
     cutaway: vec4f,
     // The light on live models alone (D121, `light.units`): rgb the key, w 1 when set;
     // xyz towards the key, w 1 when it is the sun (shadowed, under the canopy); rgb the
@@ -58,6 +59,13 @@ struct Frame {
     // The water medium (shade.rs): x world x and z of its vertex 0, y 1 / its vertices
     // per side, z 1 with water, w the highest water level
     water: vec4f,
+    // The sun's width (`light.shadowSpread`). x: the filter radius, in the sun map's uv, a
+    // shadow gains per unit of the map's depth between a caster and what it shades (0: one
+    // width everywhere, `shadow.y`); y: the widest radius, uv
+    penumbra: vec4f,
+    // The canyons' shade (`light.canyonShade`). rgb: what the ambient light keeps where
+    // the terrain hides the whole sky; w: its strength (0: none)
+    canyon: vec4f,
 }
 
 // A water profile (water/mod.rs, `profile_rows`).
@@ -207,6 +215,28 @@ fn frame_shade(world: vec3f) -> f32 {
     return 1.0 - textureSampleLevel(shade_map, fog_sampler, uv, 0.0).r;
 }
 
+// What the ambient light keeps at a world position in the terrain's canyons
+// (`light.canyonShade`, D135): 1 on open ground and at strength 0, towards the canyon's
+// tint where walls, banks and hills hide the sky. The shade texture's texel says how much
+// of the sky the ground hides from the ground here (g), how high that ground lies (b) and
+// how far above it the hiding ground rises (a): a surface that far up is out of the
+// canyon, with the whole sky again. Scales the sky's and the ambient's light, never the
+// sun's: the shadow of a rock on open ground stays a plain shadow.
+fn sky_light(world: vec3f) -> vec3f {
+    if (frame.canyon.w <= 0.0) {
+        return vec3f(1.0);
+    }
+    let uv = (world.xz - frame.cutaway.z + 0.5) * frame.cutaway.w;
+    let cover = textureSampleLevel(shade_map, fog_sampler, uv, 0.0);
+    let hidden = cover.g * saturate(1.0 - (world.y - cover.b) / max(cover.a, 0.01));
+    // Not the sky's true share (a wall's foot loses half its sky, a canyon is far
+    // darker than half): nothing while little is hidden, so ground in sight of a far
+    // wall stays plain, then quickly all the way to the tint.
+    let depth = frame.canyon.w * hidden;
+    let dark = 1.0 - exp(-depth * depth);
+    return mix(vec3f(1.0), frame.canyon.rgb, dark);
+}
+
 // Optical depth of the height fog between the eye and `world`: its density integrated
 // along the ray, full at and below its top, falling by e every `falloff` metres above
 // (world_fog.rs, `height_depth`).
@@ -322,10 +352,190 @@ fn into_abyss(world: vec3f, color: vec3f) -> vec3f {
     return mix(color, frame.abyss.rgb, abyss_depth(world));
 }
 
+const VOGEL_TAPS: i32 = 8;
+
+// The Vogel disk, unrotated: tap i at radius sqrt((i + 0.5) / 8) and angle i · 2.3999632
+// (the golden angle). Each pixel rotates it by one angle, so a pixel evaluates one sine
+// and one cosine instead of one per tap.
+const VOGEL_DISK = array<vec2f, 8>(
+    vec2f(0.250000000, 0.000000000),
+    vec2f(-0.319290090, 0.292495877),
+    vec2f(0.048872466, -0.556876541),
+    vec2f(0.402444479, 0.524917557),
+    vec2f(-0.738535114, -0.130636463),
+    vec2f(0.699604932, -0.445031391),
+    vec2f(-0.234004158, 0.870483805),
+    vec2f(-0.446271308, -0.859268247),
+);
+
+// Fraction of the sun's map open at `depth` over a disk of `radius` around `uv`: the
+// 8-tap Vogel disk turned by `angle`, each tap a hardware-filtered compare.
+fn disk_sun_shadow(uv: vec2f, depth: f32, angle: f32, radius: f32) -> f32 {
+    let c = cos(angle) * radius;
+    let s = sin(angle) * radius;
+    var lit = 0.0;
+    for (var i = 0; i < VOGEL_TAPS; i++) {
+        let d = VOGEL_DISK[i];
+        let offset = vec2f(d.x * c - d.y * s, d.x * s + d.y * c);
+        lit += textureSampleCompareLevel(shadow_map, shadow_sampler, uv + offset, depth);
+    }
+    return lit / f32(VOGEL_TAPS);
+}
+
+const SEARCH_TAPS: i32 = 24;
+const SEARCH_ROUNDS: i32 = 3;
+
+// Where a point looks for its far casters: golden-angle turns at evenly spaced radii
+// (z), so the middle of the disk, where low casters are found, is as well covered as
+// its rim.
+const SEARCH_DISK = array<vec3f, 24>(
+    vec3f(0.020833333, 0.000000000, 0.020833333),
+    vec3f(-0.046085555, 0.042218143, 0.062500000),
+    vec3f(0.009106846, -0.103767817, 0.104166667),
+    vec3f(0.088730667, 0.115733443, 0.145833333),
+    vec3f(-0.184633779, -0.032659116, 0.187500000),
+    vec3f(0.193360588, -0.123000179, 0.229166667),
+    vec3f(-0.070309499, 0.261547833, 0.270833333),
+    vec3f(-0.144033445, -0.277327634, 0.312500000),
+    vec3f(0.332676292, 0.121492848, 0.354166667),
+    vec3f(-0.365886783, 0.151032745, 0.395833333),
+    vec3f(0.185432623, -0.396258744, 0.437500000),
+    vec3f(0.143406852, 0.457203641, 0.479166667),
+    vec3f(-0.450630839, -0.261149782, 0.520833333),
+    vec3f(0.549380123, -0.120779679, 0.562500000),
+    vec3f(-0.347474030, 0.494246052, 0.604166667),
+    vec3f(-0.082996487, -0.640478163, 0.645833333),
+    vec3f(0.525696185, 0.443057300, 0.687500000),
+    vec3f(-0.728543998, 0.030127582, 0.729166667),
+    vec3f(0.546389340, -0.543730372, 0.770833333),
+    vec3f(-0.037530549, 0.811632742, 0.812500000),
+    vec3f(-0.547272395, -0.655815233, 0.854166667),
+    vec3f(0.887833016, 0.119456676, 0.895833333),
+    vec3f(-0.769554691, 0.535436110, 0.937500000),
+    vec3f(0.214908840, -0.955291344, 0.979166667),
+);
+
+const SPREAD_TAPS: i32 = 32;
+
+// The Vogel disk of thirty-two taps (z: a tap's radius) for a shadow's wide edge. Its
+// first sixteen taps, scaled by √2, are the disk of sixteen.
+const SPREAD_DISK = array<vec3f, 32>(
+    vec3f(0.125000000, 0.000000000, 0.125000000),
+    vec3f(-0.159645045, 0.146247939, 0.216506351),
+    vec3f(0.024436233, -0.278438271, 0.279508497),
+    vec3f(0.201222239, 0.262458779, 0.330718914),
+    vec3f(-0.369267557, -0.065318231, 0.375000000),
+    vec3f(0.349802466, -0.222515696, 0.414578099),
+    vec3f(-0.117002079, 0.435241902, 0.450693909),
+    vec3f(-0.223135654, -0.429634123, 0.484122918),
+    vec3f(0.484115115, 0.176798063, 0.515388203),
+    vec3f(-0.503641108, 0.207895728, 0.544862368),
+    vec3f(0.242788294, -0.518824483, 0.572821962),
+    vec3f(0.179414374, 0.572001296, 0.599478940),
+    vec3f(-0.540757006, -0.313379738, 0.625000000),
+    vec3f(0.634369523, -0.139464360, 0.649519053),
+    vec3f(-0.387145845, 0.550675126, 0.673145601),
+    vec3f(-0.089439655, -0.690199644, 0.695970545),
+    vec3f(0.549071757, 0.462758258, 0.718070331),
+    vec3f(-0.738878471, 0.030554945, 0.739509973),
+    vec3f(0.538955125, -0.536332335, 0.760345316),
+    vec3f(-0.036058186, 0.779791515, 0.780624750),
+    vec3f(-0.512817532, -0.614526792, 0.800390530),
+    vec3f(0.812359593, 0.109301834, 0.819679816),
+    vec3f(-0.688310640, 0.478908616, 0.838525492),
+    vec3f(0.188086057, -0.836061382, 0.856956825),
+    vec3f(0.435033266, 0.759191055, 0.875000000),
+    vec3f(-0.850448411, -0.271316238, 0.892678554),
+    vec3f(0.826102401, -0.381680263, 0.910013736),
+    vec3f(-0.357888201, 0.855155562, 0.927024811),
+    vec3f(-0.319407335, -0.888033757, 0.943729304),
+    vec3f(0.849908636, 0.446688158, 0.960143218),
+    vec3f(-0.944034646, 0.248844504, 0.976281209),
+    vec3f(0.536595808, -0.834529771, 0.992156742),
+);
+
+// The sun's light past the far casters of a point of the sun's map (`uv`, `depth`), under
+// a sun with a width (`frame.penumbra`): a caster hides the part of the sun's disk it
+// covers as seen from the point, so its shadow's edge is as wide as the caster is far.
+// A texel of the map hides sun only where its caster stands inside the sun's cone over
+// the point (twice the cone, for casters at uneven depths): the point's own surface and
+// low casters beside it never do, whatever the surface's shape. Twenty-four texels over
+// the widest penumbra's disk find such casters and their mean distance, which sets the
+// disk the sun's light is then counted over, sixteen or thirty-two texels. The search
+// goes in three rounds of eight, each a full turn from the middle to the rim: open
+// ground stops after the first, and so does a point all eight find covered, in full
+// shadow without the count (most of a frame is one or the other; the dark end of the
+// widest edges eases in a little for it). −1 where no far caster reaches the point, or
+// only ones whose edge is no wider than `least`: the plain filter's shadow stands.
+fn far_sun_shadow(uv: vec2f, depth: f32, angle: f32, least: f32) -> f32 {
+    let reach = frame.penumbra.y;
+    let cone = frame.penumbra.x * 2.0;
+    let c = cos(angle);
+    let s = sin(angle);
+    let size = vec2f(textureDimensions(shadow_map));
+    let last = vec2i(size) - vec2i(1);
+    var casters = 0.0;
+    var gap = 0.0;
+    for (var lap = 0; lap < SEARCH_ROUNDS; lap++) {
+        for (var i = SEARCH_ROUNDS - 1 - lap; i < SEARCH_TAPS; i += SEARCH_ROUNDS) {
+            let d = SEARCH_DISK[i];
+            let offset = vec2f(d.x * c - d.y * s, d.x * s + d.y * c) * reach;
+            let over = depth - textureLoad(shadow_map, clamp(vec2i((uv + offset) * size), vec2i(0), last), 0);
+            if (over * cone >= d.z * reach) {
+                casters += 1.0;
+                gap += over;
+            }
+        }
+        if (casters == 0.0) {
+            return -1.0;
+        }
+        if (lap == 0 && casters == f32(SEARCH_TAPS / SEARCH_ROUNDS)) {
+            return 0.0;
+        }
+    }
+    let radius = min(gap / casters * frame.penumbra.x, reach);
+    if (radius <= least) {
+        return -1.0;
+    }
+    let wide = radius > reach * 0.25;
+    let taps = select(SPREAD_TAPS / 2, SPREAD_TAPS, wide);
+    let scale = select(1.41421356, 1.0, wide) * radius;
+    var lit = 0.0;
+    for (var i = 0; i < taps; i++) {
+        let d = SPREAD_DISK[i];
+        let offset = vec2f(d.x * c - d.y * s, d.x * s + d.y * c) * scale;
+        let over = depth - textureLoad(shadow_map, clamp(vec2i((uv + offset) * size), vec2i(0), last), 0);
+        lit += select(1.0, 0.0, over * cone >= d.z * scale);
+    }
+    return lit / f32(taps);
+}
+
+// Fraction of sunlight reaching a point of the sun's map: the plain filter's disk of
+// `radius`; under a sun with a width (`light.shadowSpread`) the far casters' wide edge
+// (`far_sun_shadow`) times the low casters' sharp one. Low casters show in the map only
+// where no far one covers them, on the lit half of a wide edge: their share of the
+// plain disk's open texels is their shadow, fading out towards the middle of the edge.
+fn sun_shadow(uv: vec2f, depth: f32, angle: f32, radius: f32) -> f32 {
+    if (frame.penumbra.x > 0.0) {
+        let far = far_sun_shadow(uv, depth, angle, radius);
+        if (far >= 0.0) {
+            let keep = clamp(far * 2.0 - 1.0, 0.0, 1.0);
+            if (keep <= 0.0) {
+                return far;
+            }
+            let all = disk_sun_shadow(uv, depth, angle, radius);
+            let open = disk_sun_shadow(uv, depth - radius / frame.penumbra.x, angle, radius);
+            let low = select(1.0, min(all / max(open, 0.001), 1.0), open > 0.0);
+            return far * mix(1.0, low, keep);
+        }
+    }
+    return disk_sun_shadow(uv, depth, angle, radius);
+}
+
 // The sun's shadow on water (1 lit, 0 shadowed; 1 without shadows or outside the map),
 // soft: eight filtered compares over a disk about five
 // shadow texels wide, so the jagged silhouettes of rock never print as cell-like steps
-// on the water's flat face.
+// on the water's flat face. Under a sun with a width its edge widens as on the ground.
 fn soft_sun_shadow_at(world: vec3f) -> f32 {
     if (frame.sun_direction.w < 0.5) {
         return 1.0;
@@ -336,6 +546,12 @@ fn soft_sun_shadow_at(world: vec3f) -> f32 {
         return 1.0;
     }
     let reach = frame.shadow.x * 5.0;
+    if (frame.penumbra.x > 0.0) {
+        // Turned by the place, a finger's width a step: water has no pixel of its own here.
+        let cell = floor(world.xz * 48.0);
+        let angle = fract(52.9829189 * fract(dot(cell, vec2f(0.06711056, 0.00583715)))) * 6.2831853;
+        return sun_shadow(uv, clip.z - frame.shadow.w * 2.0, angle, reach);
+    }
     var lit = 0.0;
     for (var k = 0; k < 8; k++) {
         let a = f32(k) * 2.3999632;
