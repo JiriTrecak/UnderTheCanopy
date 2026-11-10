@@ -211,6 +211,8 @@ struct Ground {
     nh: vec4f,
     om: vec2f,
     painted: f32,
+    // How much of it is painted over the biome's base ground (the cells' own layers).
+    cover: f32,
 }
 
 fn sample_tile(array_index: u32, tex: u32, uv: vec2f, dx: vec2f, dy: vec2f) -> vec4f {
@@ -315,6 +317,7 @@ fn ground_at(
     g.nh = vec4f(0.5, 0.5, 1.0, 0.5);
     g.om = vec2f(1.0, 0.0);
     g.painted = 0.0;
+    g.cover = 0.0;
 
     for (var s = 0u; s < 4u; s++) {
         let id = slots[s];
@@ -364,6 +367,7 @@ fn ground_at(
                 g.nh = lnh;
                 g.om = vec2f(1.0, 0.0);
                 g.painted = 0.0;
+                g.cover = select(1.0, 0.0, kind == KIND_BASE);
                 continue;
             }
             let blend = layer.params.y;
@@ -391,6 +395,7 @@ fn ground_at(
             g.nh = mix(g.nh, vec4f(lnh.rgb, select(0.5, lnh.a, blend >= 0.0)), k);
             g.om = mix(g.om, vec2f(1.0, 0.0), k);
             g.painted = mix(g.painted, 0.0, k);
+            g.cover = mix(g.cover, 1.0, k);
         } else if (kind == KIND_ATLAS) {
             let cols = layer.params.x;
             let rows = layer.params.y;
@@ -437,6 +442,7 @@ fn ground_at(
             g.nh = mix(g.nh, vec4f(lnh.rgb, 0.5), alpha);
             g.om = mix(g.om, lom, alpha);
             g.painted = mix(g.painted, layer.tint.a, alpha);
+            g.cover = mix(g.cover, 1.0, alpha);
         } else if (kind == KIND_CLIFF) {
             if (weight0 <= 0.0) {
                 continue;
@@ -795,6 +801,10 @@ struct RockInfo {
 
 // The most of the plateau's ground a plate's back takes: dust, never a cover.
 const PLATE_DUST: f32 = 0.45;
+// How up-facing kit rock must be for the ground painted under it to run over it: none
+// below the first, all above the second (normal's y).
+const OVER_FLAT: vec2f = vec2f(0.8, 0.95);
+
 // How much longer a plain face's texture runs down the face than across it.
 const SHEET_DRAW: f32 = 0.15;
 // How much lighter a plain face is than the pieces' mean colour, which carries their baked
@@ -1008,9 +1018,18 @@ fn fs_rock(in: RockOut, @builtin(front_facing) front: bool) -> SceneOut {
         let proud = smoothstep(0.02, 0.14, -in.below + 0.06 * fray);
         paint = facing_up * (1.0 - smoothstep(reach * 0.6, reach, in.below)) * (1.0 - proud);
     }
+    // Painting over the edge: where the cells under the rock are painted (any layer over
+    // the biome's base ground), that ground runs over its flat top, as the terrain draws
+    // it there, fading over the bevel with a frayed edge and never on a face, so the rim
+    // still reads; unpainted cells leave the rock bare.
+    let up = vec3f(0.0, 1.0, 0.0);
+    var g: Ground;
+    if (facing_up > 0.0) {
+        g = ground_at(world, in.at, up, dx.xz, dy.xz, dx.y, dy.y);
+        let flat = smoothstep(OVER_FLAT.x, OVER_FLAT.y, geo.y + 0.15 * fray + 0.08 * fray_fine);
+        paint = max(paint, g.cover * flat);
+    }
     if (paint > 0.0) {
-        let up = vec3f(0.0, 1.0, 0.0);
-        let g = ground_at(world, in.at, up, dx.xz, dy.xz, dx.y, dy.y);
         let tangent = 2.0 * (g.nh.rgb - 0.50196) * vec3f(1.0, 1.0, 0.55);
         let ground_normal = normalize(ground_basis(up) * tangent);
         // Tilted with the rock where it rounds over the lip.

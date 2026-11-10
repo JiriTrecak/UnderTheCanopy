@@ -20,7 +20,8 @@
       "Charred: dry ferns, a creeping vine and thorn reeds.",
       "Charred: pale straw grass.",
       "Charred: great rock masses, an arching overhang, slate spikes, shards and fallen plates.",
-      "Ground details: stones, pebbles, stains and fallen leaves lie on the ground, painted in the editor with the new Detail brush."
+      "Ground details: stones, pebbles, stains and fallen leaves lie on the ground, painted in the editor with the new Detail brush.",
+      "Ground and grass painted up to a cliff edge now run over the rim's rock tops."
     ],
     "improved": [
       "Big battles run steadier: the simulation and falling bodies get priority, and settled bodies cost nothing",
