@@ -16,7 +16,7 @@ use canopy_content::map::blocks::{BLOCK, BlockKind, Blocks, LEVEL_HEIGHT};
 use canopy_content::map::{MAP_HALO, PaintLayer, UtcMap, grid::Grid};
 use canopy_render::dressing::{CliffMesh, CliffVertex, DressingDesc};
 use canopy_render::environment::{BiomeConfig, BlockLook, CliffLook};
-use canopy_render::terrain::rocks::RockLayout;
+use canopy_render::terrain::rocks::{PLATE_TILT, RockLayout};
 use canopy_render::terrain::{CapVertex, WallCaps};
 use glam::{Vec2, Vec3};
 
@@ -207,7 +207,7 @@ pub fn generate(map: &UtcMap, biome: &BiomeConfig) -> Option<Generated> {
         .chunks_exact(4)
         .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
         .collect();
-    let (cliffs, caps, steep, rocks, lips) = cliffs(
+    let (cliffs, mut caps, steep, rocks, lips) = cliffs(
         &heights,
         &levels,
         &cells,
@@ -216,7 +216,12 @@ pub fn generate(map: &UtcMap, biome: &BiomeConfig) -> Option<Generated> {
     );
     let terrain = &mut out.authoring.terrain;
     behind_walls(&mut terrain.heights, &base, vertices, &steep);
-    under_plates(&mut terrain.heights, &lips, vertices);
+    let sunk = under_plates(&mut terrain.heights, &lips, vertices);
+    // The walls' tops sink with the ground round the plates, so no step shows at their
+    // edges.
+    for v in &mut caps.vertices {
+        v.position[1] -= sample(&sunk, vertices, v.position[0], v.position[2]);
+    }
     // The ground painted cell by cell, the cells the walls cross left out.
     let mut crossed = vec![false; span * span];
     for &((x, z), _) in &steep {
@@ -296,7 +301,7 @@ type Walls = (
 /// wall's top covers the ground there), the drawn ground sinks a few centimetres (the
 /// look only), so it never shows through the rock. Past the pieces it rises back over
 /// [`PLATE_FADE`], so no step runs along the rim behind them.
-fn under_plates(heights: &mut Grid, lips: &[Lip], side: usize) {
+fn under_plates(heights: &mut Grid, lips: &[Lip], side: usize) -> Vec<f32> {
     let halo = MAP_HALO as f32;
     let mut sink = vec![0.0f32; side * side];
     for lip in lips.iter().filter(|l| l.reach > LIP || l.tail) {
@@ -326,8 +331,16 @@ fn under_plates(heights: &mut Grid, lips: &[Lip], side: usize) {
                 let past_back = (back - depth).max(0.0);
                 let f =
                     smoothstep(PLATE_FADE, 0.0, past_ends) * smoothstep(PLATE_FADE, 0.0, past_back);
+                // Under a plate the ground leans back with it (`PLATE_TILT`), a little slower
+                // than the shortest plate does, so it stays under the rock and meets its
+                // back; past the plates' backs it rises again, over the longer ones' ends.
+                let lean = if lip.reach > LIP {
+                    0.6 * PLATE_TILT * (back / depth).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
                 let i = z * side + x;
-                sink[i] = sink[i].max(f * UNDER_PLATE);
+                sink[i] = sink[i].max(f * (UNDER_PLATE + lean));
             }
         }
     }
@@ -341,6 +354,24 @@ fn under_plates(heights: &mut Grid, lips: &[Lip], side: usize) {
         ]) - s;
         heights.0[at..at + 4].copy_from_slice(&h.to_le_bytes());
     }
+    sink
+}
+
+/// A grid of per-vertex values (`side` per row, the map's halo included) at world (x, z),
+/// bilinear.
+fn sample(grid: &[f32], side: usize, x: f32, z: f32) -> f32 {
+    let halo = MAP_HALO as f32;
+    let (gx, gz) = (
+        (x + halo).clamp(0.0, (side - 1) as f32),
+        (z + halo).clamp(0.0, (side - 1) as f32),
+    );
+    let (x0, z0) = (gx.floor() as usize, gz.floor() as usize);
+    let (x1, z1) = ((x0 + 1).min(side - 1), (z0 + 1).min(side - 1));
+    let (fx, fz) = (gx - x0 as f32, gz - z0 as f32);
+    let at = |x: usize, z: usize| grid.get(z * side + x).copied().unwrap_or(0.0);
+    let top = at(x0, z0) + (at(x1, z0) - at(x0, z0)) * fx;
+    let bottom = at(x0, z1) + (at(x1, z1) - at(x0, z1)) * fx;
+    top + (bottom - top) * fz
 }
 
 /// Over how many metres the ground sunk under the kit's plates rises back to its level.

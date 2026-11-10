@@ -368,6 +368,9 @@ pub struct RockVertex {
 /// Metres from a plate's back over which the plateau's ground dusts it.
 pub const PLATE_DUST: f32 = 0.5;
 
+/// How far a plate along a run sinks at its back, leaning back about its lip, metres.
+pub const PLATE_TILT: f32 = 0.2;
+
 /// A kit's baked rock: triangles over `vertices`, piece after piece along each run.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct RockMesh {
@@ -611,6 +614,11 @@ fn place(piece: &RockPiece, walks: &[Walk], lip: Lip, p: Vec3) -> (Vec3, Vec2, f
     let k = (drop / nominal).max(0.75);
     let mut y = if yy < 0.0 { top + yy * k } else { top + yy };
     y -= sink * smooth(-0.5, 0.05, z) * near_top;
+    // A plate along a run leans back about its lip, so its back end sinks into the ground
+    // (sunk to meet it, `under_plates`) rather than standing on it in a step.
+    if piece.plate > 0.0 && matches!(piece.place, RockPlace::Bent { .. }) {
+        y -= PLATE_TILT * (-p.z / piece.plate).clamp(0.0, 1.2);
+    }
     (Vec3::new(xz.x, y, xz.y), ground, top)
 }
 
