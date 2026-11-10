@@ -623,7 +623,13 @@ impl TerrainGpu {
                 desc.grid.cell_size,
                 super::selection_offset(desc),
             ],
-            counts: [cx, cz, layer_count, 0],
+            // The sheer ground behind kit pieces is drawn in the first kit's rock.
+            counts: [
+                cx,
+                cz,
+                layer_count,
+                rock_tiles.first().map_or(0, |t| t[0] + 1),
+            ],
             overlay: desc.overlay.as_ref().map_or([0.0; 4], |o| {
                 [o.rect[0], o.rect[1], 1.0 / o.rect[2], 1.0 / o.rect[3]]
             }),
