@@ -35,6 +35,14 @@ pub const BASE_HEIGHT: f32 = 0.0;
 /// under the lowest ground, so sight passes over it as over low ground and a void never
 /// lifts the ledges round it.
 pub const VOID_HEIGHT: f32 = BASE_HEIGHT - LEVEL_HEIGHT;
+/// How far every water surface lies under its column's level: a quarter of a level,
+/// shallow and deep alike, on every level (D141). The ground meets it the same way
+/// everywhere; nothing about a water body depends on its level.
+pub const WATER_BELOW: f32 = LEVEL_HEIGHT * 0.25;
+/// How deep shallow water stands over its bed (wading depth).
+pub const SHALLOW_DEPTH: f32 = 0.5;
+/// How far a deep water's bed lies under its column's level.
+pub const DEEP_BED: f32 = 4.0;
 
 /// What a column is for play.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -542,8 +550,8 @@ impl Blocks {
                     .and_then(|s| s.at(vx, vz))
                     .unwrap_or(top)
             }
-            BlockKind::Shallow => top - 0.7,
-            BlockKind::Deep => top - 4.0,
+            BlockKind::Shallow => top - WATER_BELOW - SHALLOW_DEPTH,
+            BlockKind::Deep => top - DEEP_BED,
             BlockKind::Ice => top - 0.15,
             BlockKind::Void => VOID_HEIGHT,
             _ => top,
@@ -555,8 +563,7 @@ impl Blocks {
         let block = self.sample(x, z, u, v);
         let top = BASE_HEIGHT + block.level as f32 * LEVEL_HEIGHT;
         match block.kind {
-            BlockKind::Shallow => Some(top - 0.2),
-            BlockKind::Deep => Some(top - 0.4),
+            BlockKind::Shallow | BlockKind::Deep => Some(top - WATER_BELOW),
             _ => None,
         }
     }

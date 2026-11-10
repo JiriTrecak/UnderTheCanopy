@@ -215,13 +215,7 @@ pub fn generate(map: &UtcMap, biome: &BiomeConfig) -> Option<Generated> {
         recipe,
     );
     let terrain = &mut out.authoring.terrain;
-    behind_walls(
-        &mut terrain.heights,
-        &mut terrain.water_heights,
-        &base,
-        vertices,
-        &steep,
-    );
+    behind_walls(&mut terrain.heights, &base, vertices, &steep);
     under_plates(&mut terrain.heights, &lips, vertices);
     // The ground painted cell by cell, the cells the walls cross left out.
     let mut crossed = vec![false; span * span];
@@ -300,28 +294,57 @@ type Walls = (
 
 /// Under kit pieces whose plates reach in past their lips, and under a tail's pieces (no
 /// wall's top covers the ground there), the drawn ground sinks a few centimetres (the
-/// look only), so it never shows through the rock.
+/// look only), so it never shows through the rock. Past the pieces it rises back over
+/// [`PLATE_FADE`], so no step runs along the rim behind them.
 fn under_plates(heights: &mut Grid, lips: &[Lip], side: usize) {
-    let mut sunk = std::collections::BTreeSet::new();
+    let halo = MAP_HALO as f32;
+    let mut sink = vec![0.0f32; side * side];
     for lip in lips.iter().filter(|l| l.reach > LIP || l.tail) {
         let depth = if lip.reach > LIP {
             lip.reach + 1.0
         } else {
             lip.reach
         };
-        sunk.extend(lip.vertices(depth, side));
+        let along = (lip.b - lip.a).normalize_or_zero();
+        let length = (lip.b - lip.a).length();
+        let reach = depth + PLATE_FADE + 1.0;
+        let lo = lip.a.min(lip.b) - Vec2::splat(reach);
+        let hi = lip.a.max(lip.b) + Vec2::splat(reach);
+        let range = |l: f32, h: f32| {
+            ((l + halo).floor().max(0.0) as usize)
+                ..=((h + halo).ceil().max(0.0) as usize).min(side - 1)
+        };
+        for z in range(lo.y, hi.y) {
+            for x in range(lo.x, hi.x) {
+                let p = Vec2::new(x as f32 - halo, z as f32 - halo);
+                let t = (p - lip.a).dot(along);
+                let back = (lip.a - p).dot(lip.down);
+                if back < -0.2 {
+                    continue;
+                }
+                let past_ends = (-0.5 - t).max(t - length - 0.5).max(0.0);
+                let past_back = (back - depth).max(0.0);
+                let f =
+                    smoothstep(PLATE_FADE, 0.0, past_ends) * smoothstep(PLATE_FADE, 0.0, past_back);
+                let i = z * side + x;
+                sink[i] = sink[i].max(f * UNDER_PLATE);
+            }
+        }
     }
-    for i in sunk {
+    for (i, &s) in sink.iter().enumerate().filter(|(_, s)| **s > 0.0) {
         let at = i * 4;
         let h = f32::from_le_bytes([
             heights.0[at],
             heights.0[at + 1],
             heights.0[at + 2],
             heights.0[at + 3],
-        ]) - UNDER_PLATE;
+        ]) - s;
         heights.0[at..at + 4].copy_from_slice(&h.to_le_bytes());
     }
 }
+
+/// Over how many metres the ground sunk under the kit's plates rises back to its level.
+const PLATE_FADE: f32 = 2.5;
 
 /// A cell a wall crosses (x, z in the terrain's grid) and the drop that made it a wall.
 type SteepCell = ((usize, usize), f32);
@@ -330,15 +353,10 @@ type SteepCell = ((usize, usize), f32);
 /// high corners sink to its low corners' height, so the ground slopes down only in the
 /// cell behind, under the wall's top, and no triangle of the ground (whichever way its
 /// cell is split) reaches out past the cells' edge in front of the wall (D125). `levels`
-/// tells high corners from low ones; the drawn heights `heights` sink, and the water
-/// there stays under them (it lies behind the wall: no waterbed paint shows on its top).
-fn behind_walls(
-    heights: &mut Grid,
-    water: &mut Grid,
-    levels: &[u8],
-    side: usize,
-    steep: &[SteepCell],
-) {
+/// tells high corners from low ones; the drawn heights `heights` sink. The water keeps
+/// its level (D141): where the ground sinks under it, its surface reaches on in under
+/// the wall's top, which hides it, so it meets the wall with no gap.
+fn behind_walls(heights: &mut Grid, levels: &[u8], side: usize, steep: &[SteepCell]) {
     let read = |b: &[u8], i: usize| {
         f32::from_le_bytes([b[i * 4], b[i * 4 + 1], b[i * 4 + 2], b[i * 4 + 3]])
     };
@@ -380,14 +398,7 @@ fn behind_walls(
             });
         }
     }
-    let mut wet: Vec<f32> = (0..side * side).map(|i| read(&water.0, i)).collect();
-    for i in 0..side * side {
-        if sunk[i] < drawn[i] {
-            wet[i] = wet[i].min(sunk[i] - 0.2);
-        }
-    }
     *heights = Grid(sunk.iter().flat_map(|v| v.to_le_bytes()).collect());
-    *water = Grid(wet.iter().flat_map(|v| v.to_le_bytes()).collect());
 }
 
 /// The voids fall away (the look only: the simulation keeps the void's low ground): every
@@ -734,7 +745,7 @@ fn soften_shallow_banks(
     side: usize,
 ) {
     // The least drop that is a wall or a deep bed: nothing beside one moves.
-    const SHEER: f32 = LEVEL_HEIGHT * 0.25;
+    const SHEER: f32 = LEVEL_HEIGHT * 0.5;
     // The thinnest sheet left over a bed that lay under water (metres).
     const SHEET: f32 = 0.12;
     let shallow = |vx: usize, vz: usize| cells.by(vx, vz, |k| k == BlockKind::Shallow);
@@ -1079,10 +1090,11 @@ fn mitre(segments: &mut [Segment]) {
 /// The walls along every steep drop of `base` (the ground before its sculpted shape, so a
 /// sculpted slope never becomes a wall), standing on `heights` (the surface).
 fn contours(heights: &Heights, base: &Heights, cells: &Cells, side: usize) -> Vec<Segment> {
-    // The least drop across a cell edge that makes a wall: deeper than a shallow water's
-    // bed lies; beside a ramp, steeper than a ramp ever falls (a level over two blocks at
-    // the most), so its sides keep their walls almost to its foot.
-    const STEP: f32 = LEVEL_HEIGHT * 0.25;
+    // The least drop across a cell edge that makes a wall: half a level, deeper than a
+    // shallow water's bed lies under its bank (D141); beside a ramp, steeper than a ramp
+    // ever falls (a level over two blocks at the most), so its sides keep their walls
+    // almost to its foot.
+    const STEP: f32 = LEVEL_HEIGHT * 0.5;
     let ramp = |vx: usize, vz: usize| cells.by_sloped(vx, vz);
     let halo = MAP_HALO as f32;
     let mut out = Vec::new();

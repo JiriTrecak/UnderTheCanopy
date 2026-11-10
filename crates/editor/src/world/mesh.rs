@@ -48,8 +48,7 @@ pub fn top(block: Block) -> f32 {
     BASE_HEIGHT
         + block.level as f32 * LEVEL_HEIGHT
         + match block.kind {
-            BlockKind::Shallow => -0.2,
-            BlockKind::Deep => -0.4,
+            BlockKind::Shallow | BlockKind::Deep => -canopy_content::map::blocks::WATER_BELOW,
             BlockKind::Ice => -0.15,
             _ => 0.0,
         }
