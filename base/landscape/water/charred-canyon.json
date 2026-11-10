@@ -2,7 +2,7 @@
   "id": "water.charred-canyon",
   "name": "Canyon river",
   "water": {
-    "shallowColor": "#3a8088",
+    "shallowColor": "#2a98a0",
     "deepColor": "#586080",
     "clarity": 0.7,
     "rippleScale": 0.05,
