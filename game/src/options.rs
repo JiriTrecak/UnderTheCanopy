@@ -234,6 +234,9 @@ pub struct Options {
     /// `--sequence <frames>,<step>`: after the shot, `frames − 1` more pictures, each `step`
     /// ticks later (`<out>-001.png`, …): effects and fights as animations.
     pub sequence: Option<(u32, u32)>,
+    /// `--tour <file>`: after the shot, one more picture of the same world per line of the
+    /// file (`x,z,zoom,yaw` and a name, `<out>-<name>.png`): a sweep without reloading.
+    pub tour: Option<std::path::PathBuf>,
     /// Another biome's look for the map (previews).
     pub biome: Option<String>,
     /// Another atmosphere for the map (previews, D118).
@@ -328,6 +331,7 @@ impl Options {
             fov: None,
             movers: 0,
             sequence: None,
+            tour: None,
             biome: None,
             atmosphere: None,
             without: Vec::new(),
@@ -467,6 +471,7 @@ impl Options {
                         step.trim().parse().context("--sequence step")?,
                     ));
                 }
+                "--tour" => options.tour = Some(value("--tour")?.into()),
                 "--biome" => options.biome = Some(value("--biome")?),
                 "--atmosphere" => options.atmosphere = Some(value("--atmosphere")?),
                 "--weather" => options.weather = Some(value("--weather")?),
