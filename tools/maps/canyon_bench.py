@@ -352,13 +352,35 @@ def f_reach(dx, dz):
     return math.hypot(far / F_FAR_STRETCH if far > 0 else far, across)
 
 
+# F's two natural hills (D128 slopes, no wall) where the reference's mesa runs down into the
+# dunes, on its right and its far side: (character, bearing in degrees from +x towards +z,
+# half its width in degrees). Each reaches from F_HILL[0] metres inside the rim to F_HILL[1]
+# outside it, two blocks a level across.
+F_HILLS = [('h', 61.0, 17.0), ('g', -6.0, 17.0)]
+F_HILL = (6.0, 15.0)
+
+
 def f_blocks():
-    """F's rows: the mesa's columns, less any with a single mesa neighbour (a spur)."""
-    mesa = {(i, j) for i in range(F_COLUMNS) for j in range(F_ROWS)
-            if f_reach((F_ORIGIN[0] + i) * 4 + 2 - F_CENTRE[0], (F_ORIGIN[1] + j) * 4 + 2 - F_CENTRE[1]) < F_RADIUS}
+    """F's rows: the mesa's columns, less any with a single mesa neighbour (a spur), and the
+    hills' columns."""
+    def reach(i, j):
+        return f_reach((F_ORIGIN[0] + i) * 4 + 2 - F_CENTRE[0], (F_ORIGIN[1] + j) * 4 + 2 - F_CENTRE[1])
+
+    def bearing(i, j):
+        return math.degrees(math.atan2((F_ORIGIN[1] + j) * 4 + 2 - F_CENTRE[1], (F_ORIGIN[0] + i) * 4 + 2 - F_CENTRE[0]))
+
+    mesa = {(i, j) for i in range(F_COLUMNS) for j in range(F_ROWS) if reach(i, j) < F_RADIUS}
     mesa = {(i, j) for i, j in mesa
             if sum((i + di, j + dj) in mesa for di, dj in ((1, 0), (-1, 0), (0, 1), (0, -1))) > 1}
-    return [''.join('m' if (i, j) in mesa else '1' for i in range(F_COLUMNS)) for j in range(F_ROWS)]
+    hills = {}
+    for i in range(F_COLUMNS):
+        for j in range(F_ROWS):
+            for char, towards, half in F_HILLS:
+                if (abs((bearing(i, j) - towards + 180) % 360 - 180) <= half
+                        and F_RADIUS - F_HILL[0] <= reach(i, j) < F_RADIUS + F_HILL[1]):
+                    hills[i, j] = char
+    return [''.join(hills.get((i, j), 'm' if (i, j) in mesa else '1') for i in range(F_COLUMNS))
+            for j in range(F_ROWS)]
 
 
 F_BLOCKS = f_blocks()
@@ -371,7 +393,7 @@ SPOTS = {
     'c': (C_ORIGIN, C_BLOCKS, C_CUTS, {'.': 2, 'f': 0, 'h': 0}),
     'd': (D_ORIGIN, D_BLOCKS, D_CUTS, {'.': 2, 'w': 0}),
     'e': (E_ORIGIN, E_BLOCKS, E_CUTS, {'.': 2, '1': 1, 'h': 1}),
-    'f': (F_ORIGIN, F_BLOCKS, F_CUTS, {'1': 1, 'm': 4}),
+    'f': (F_ORIGIN, F_BLOCKS, F_CUTS, {'1': 1, 'm': 4, 'h': 4, 'g': 4}),
 }
 
 
@@ -1066,44 +1088,48 @@ def e_ground(px, py, x, z, d, level):
 
 
 # Spot F's ground (the biome's extra layers, D147, D150) in its reference's pixels: the mesa
-# top a pale rock floor, with the rocky crust as one broad, soft area round its empty middle
-# reaching up and over its right, where the reference is darker, leaving a broad ring of
-# floor inside the rim, and a small light wash of dust on the left; dunes round the mesa's foot and on the low ground
+# top a pale rock floor over large areas (the left, the front round the platform, the far
+# band), the rocky crust in soft patches where the reference is darker (round and above its
+# empty middle, a little below it, and on its right); no dust wash fits (with the floor, the
+# crust and their wide fades a cell would blend too many layers), so `F_DUST` is empty; dunes round the mesa's foot and on the low ground
 # right of it, fine sand where they give out.
 FLOOR, FINE_SAND, DUNES, CRUST, DUST = 6, 7, 8, 11, 12
 F_EDGE = 4
-# The broad ring of floor inside the rim, cells, which the crust leaves bare.
-F_RING = 7
 # The dust's washes keep this far (cells) off the rim and the crust: its fade reaches 5 m,
 # and a cell reached by floor, crust, dust and the sand over the rim would blend too many.
 F_DUST_EDGE = 5
+F_DUST_CRUST = 9
 # How far (metres) round the mesa's foot the dunes lie alone.
-F_FOOT = 14.0
+F_FOOT = 19.0
 # The cells F paints (x0, z0, x1, z1): its dune ground and 8 cells round it.
 F_BOX = (F_ORIGIN[0] * 4 - 8, F_ORIGIN[1] * 4 - 8, (F_ORIGIN[0] + F_COLUMNS) * 4 + 8,
          (F_ORIGIN[1] + F_ROWS) * 4 + 8)
-F_CRUST = [(540, 80), (900, 40), (1250, 100), (1550, 380), (1640, 700), (1450, 900), (1150, 780),
-           (950, 720), (720, 720), (560, 580), (480, 300)]
-F_DUST = [[(180, 360), (360, 340), (380, 640), (200, 680)]]
+F_CRUST = [[(460, 220), (700, 190), (1000, 230), (1100, 320), (1000, 450), (820, 420), (620, 440),
+            (500, 450), (450, 350)],
+           [(650, 560), (880, 550), (950, 630), (700, 660)],
+           [(1100, 360), (1300, 330), (1520, 430), (1560, 700), (1400, 820), (1220, 720), (1100, 560)]]
+F_DUST = []
 F_DUNES = [(1250, -300), (2200, -300), (2200, 1600), (1250, 1600), (1500, 1100), (1650, 700), (1500, 300)]
 
 
 def f_crust(px, py, x, z):
-    """Whether a mesa cell lies in the crust (its edge wobbling broad and slow)."""
-    return within(F_CRUST, px + (fbm(x, z, 12, 211) - 0.5) * 260, py + (fbm(x, z, 12, 213) - 0.5) * 260)
+    """Whether a mesa cell lies in a patch of crust (its edge wobbling broad and slow)."""
+    px, py = px + (fbm(x, z, 12, 211) - 0.5) * 160, py + (fbm(x, z, 12, 213) - 0.5) * 160
+    return any(within(patch, px, py) for patch in F_CRUST)
 
 
 def f_ground(px, py, x, z, d, level):
     """The ground layer and grass kind of a cell of spot F, as `a_ground`."""
     if level >= 4:
         if d >= F_EDGE:
-            if d >= F_RING and f_crust(px, py, x, z):
+            # The crust keeps off the hills' heads too, where the dunes come up.
+            if f_reach(x - F_CENTRE[0], z - F_CENTRE[1]) < F_RADIUS - F_HILL[0] - 3 and f_crust(px, py, x, z):
                 return CRUST, NONE
             wx = px + (fbm(x, z, 5, 215) - 0.5) * 120
             wy = py + (fbm(x, z, 5, 217) - 0.5) * 120
             if d >= F_DUST_EDGE and any(within(o, wx, wy) for o in F_DUST) and not any(
-                    f_crust(*F.pixel(x + F_DUST_EDGE * math.cos(a), 12.0, z + F_DUST_EDGE * math.sin(a))[:2],
-                            x + F_DUST_EDGE * math.cos(a), z + F_DUST_EDGE * math.sin(a))
+                    f_crust(*F.pixel(x + F_DUST_CRUST * math.cos(a), 12.0, z + F_DUST_CRUST * math.sin(a))[:2],
+                            x + F_DUST_CRUST * math.cos(a), z + F_DUST_CRUST * math.sin(a))
                     for a in [k * math.pi / 8 for k in range(16)]):
                 return DUST, NONE
         return FLOOR, NONE
@@ -1152,17 +1178,18 @@ F_STONES = [([(400, 300), (470, 450)], 3.0, 0.45, 61), ([(440, 250), (520, 290)]
             ([(920, 330), (1130, 400)], 3.0, 0.45, 63), ([(700, 600), (900, 640)], 2.5, 0.4, 64),
             ([(1020, 270), (1100, 300)], 2.0, 0.35, 65), ([(480, 470), (560, 560)], 2.0, 0.35, 66),
             ([(840, 340), (900, 360)], 1.5, 0.35, 67)]
-# Smaller stones and pebbles strewn through the crust, thickest round its middle and lower
-# left, and a trail of pebbles along its edge: (set, group, points, radius, density, size,
+# Smaller stones and pebbles strewn through the crust, thickest in its patch round the
+# middle, sparse on the right, and trails of pebbles along its edges: (set, group, points, radius, density, size,
 # seed). The stones and pebbles are the mesa's own (D150's `charred-mesa`), the flat stones
 # Charred's.
-F_STREWN = [('charred', 'Flat stones', [(520, 360), (700, 330), (900, 420), (1000, 560)], 4.0, 0.35, 0.55, 71),
-            ('charred', 'Flat stones', [(560, 480), (640, 620), (820, 680), (980, 650)], 4.0, 0.4, 0.55, 72),
-            ('charred-mesa', 'Mesa pebbles', [(600, 400), (800, 500), (700, 640)], 4.0, 0.3, 1.0, 73),
-            ('charred-mesa', 'Mesa stones', [(560, 560), (660, 660), (860, 700)], 3.0, 0.25, 0.8, 74),
-            ('charred-mesa', 'Mesa pebbles', [(500, 320), (560, 560), (740, 700), (1000, 720), (1180, 770)],
+F_STREWN = [('charred', 'Flat stones', [(450, 280), (650, 250), (900, 300)], 4.0, 0.35, 0.55, 71),
+            ('charred', 'Flat stones', [(440, 400), (560, 450), (700, 420)], 3.0, 0.4, 0.55, 72),
+            ('charred-mesa', 'Mesa pebbles', [(500, 300), (800, 280), (1000, 330)], 4.0, 0.3, 1.0, 73),
+            ('charred-mesa', 'Mesa stones', [(680, 600), (900, 610)], 3.0, 0.3, 0.8, 74),
+            ('charred-mesa', 'Mesa pebbles', [(380, 350), (450, 460), (620, 440), (820, 420), (1000, 450)],
              1.5, 0.3, 1.0, 75),
-            ('charred-mesa', 'Mesa pebbles', [(540, 110), (900, 70), (1230, 130), (1520, 380)], 1.5, 0.25, 1.0, 76)]
+            ('charred-mesa', 'Mesa pebbles', [(1100, 360), (1100, 560), (1220, 720)], 1.5, 0.25, 1.0, 76),
+            ('charred-mesa', 'Mesa stones', [(1250, 450), (1400, 600)], 3.0, 0.15, 0.8, 77)]
 
 
 def cover(heights, water, span):
@@ -1316,10 +1343,17 @@ def author():
     # F's mesa rounded: every convex corner of its outline cut at 45°.
     blocks('round', from_=[F_CENTRE[0] - F_RADIUS - 4, F_CENTRE[1] - F_RADIUS - 4],
            to=[F_CENTRE[0] + F_RADIUS + 4, F_CENTRE[1] + F_RADIUS + 4])
+    # Its hills stood at the mesa's level while it was rounded, so no cut faces them; now
+    # they drop to the dunes, uncut, for the Slope tool to join the two.
+    for hill in 'hg':
+        for a, b, z in runs('f', hill):
+            blocks('unround', **box(a, b, z))
+            blocks('level', level=1, **box(a, b, z))
     # The hills: A's shelf, C's court and E's flat rise to the plateau with no wall.
     for view in SPOTS:
-        if runs(view, 'h'):
-            print(blocks('slope', points=outline(view, 'h'), fill=True))
+        for hill in 'hg':
+            if runs(view, hill):
+                print(blocks('slope', points=outline(view, hill), fill=True))
     # E's shallows, cell by cell.
     blocks('cells', kind='shallow', points=E.line(3.0, E_STREAM), radius=E_STREAM_REACH)
     blocks('cells', kind='shallow', points=E.line(3.0, E_SPREAD), radius=E_SPREAD_REACH)
