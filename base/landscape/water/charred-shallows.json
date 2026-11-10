@@ -1,0 +1,33 @@
+{
+  "id": "water.charred-shallows",
+  "name": "Sand shallows",
+  "water": {
+    "shallowColor": "#7a7068",
+    "deepColor": "#4a505a",
+    "clarity": 3.0,
+    "rippleScale": 0.2,
+    "rippleStrength": 0.03,
+    "foamStrength": 0.0,
+    "reflectionStrength": 0.5,
+    "causticStrength": 0.1,
+    "cloudStrength": 0.0,
+    "flowSpeed": 0.4,
+    "glint": 1.0,
+    "waves": {
+      "height": 0.0,
+      "length": 8,
+      "speed": 0.3,
+      "depthStart": 0.5,
+      "depthEnd": 3.0,
+      "shallowStrength": 0.05,
+      "shoreWidth": 0.0,
+      "crestStrength": 0.0
+    },
+    "sky": {
+      "zenith": "#465490",
+      "horizon": "#98a0d0",
+      "clouds": 0.3
+    },
+    "bankColor": "#1c100c"
+  }
+}
