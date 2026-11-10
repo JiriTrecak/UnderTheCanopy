@@ -10,7 +10,7 @@ use crate::map::Camera;
 use crate::reference_overlay::{Blend, Overlay, Picture};
 use crate::theme::*;
 use canopy_render::camera::{GAME_PITCH_DEGREES, Lens, game_fov_degrees};
-use egui::{Align2, Id, Order, Rect, RichText, Ui, vec2};
+use egui::{Rect, RichText, Ui, vec2};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -315,29 +315,12 @@ pub fn parse_preset(text: &str) -> Result<Camera, String> {
     })
 }
 
-/// The overlay's panel, floating at the top right of the view `full` while it is open.
-pub fn panel(ctx: &egui::Context, session: &mut crate::map::Session, full: Rect) {
-    if !session.blocks.reference.open {
-        return;
-    }
+/// The overlay's settings, in the Debug panel (D142): the picture, whether it shows,
+/// its opacity and blend, and the view as `canopy shot` arguments.
+pub(super) fn contents(ui: &mut Ui, session: &mut crate::map::Session) {
     let root = session.root.clone();
+    let root = root.as_str();
     let hour = session.scene.as_ref().map(|s| s.hour);
-    egui::Area::new(Id::new(("reference-panel", &root)))
-        .order(Order::Foreground)
-        .pivot(Align2::RIGHT_TOP)
-        .fixed_pos(full.right_top() + vec2(-12.0, 60.0))
-        .constrain_to(full)
-        .show(ctx, |ui| {
-            super::strip_frame()
-                .inner_margin(egui::Margin::same(12))
-                .show(ui, |ui| {
-                    ui.set_width(340.0);
-                    contents(ui, session, &root, hour);
-                });
-        });
-}
-
-fn contents(ui: &mut Ui, session: &mut crate::map::Session, root: &str, hour: Option<f32>) {
     let before = (
         session.blocks.reference.path.clone(),
         session.blocks.reference.opacity,
@@ -345,24 +328,12 @@ fn contents(ui: &mut Ui, session: &mut crate::map::Session, root: &str, hour: Op
         session.blocks.reference.shown,
     );
     let reference = &mut session.blocks.reference;
-    ui.horizontal(|ui| {
-        ui.label(RichText::new("Reference picture").size(13.0).color(TEXT));
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui
-                .small_button("Hide")
-                .on_hover_text("Hide this panel (the overlay stays as it is)")
-                .clicked()
-            {
-                reference.open = false;
-            }
-        });
-    });
     ui.add_space(4.0);
     ui.horizontal(|ui| {
         let field = ui.add(
             egui::TextEdit::singleline(&mut reference.path)
                 .hint_text("Picture file (PNG, JPEG, WebP)")
-                .desired_width(250.0),
+                .desired_width(ui.available_width() - 76.0),
         );
         if field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
             reference.load();
@@ -488,7 +459,7 @@ fn contents(ui: &mut Ui, session: &mut crate::map::Session, root: &str, hour: Op
         let field = ui.add(
             egui::TextEdit::singleline(&mut reference.paste)
                 .hint_text("Paste a view: --camera x,z,zoom,yaw --pitch --fov")
-                .desired_width(270.0),
+                .desired_width(ui.available_width() - 40.0),
         );
         go |= field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
         go |= ui

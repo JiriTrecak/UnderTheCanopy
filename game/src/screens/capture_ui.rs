@@ -753,6 +753,32 @@ fn load_map(ui: &mut Ui, search: &str, name: &str) -> bool {
     !ui.shows("Load a map")
 }
 
+/// Clicks the widget named `label` in the map's panel on the right (the rail has
+/// widgets of the same names: Buildings, Units).
+fn click_in_panel(ui: &mut Ui, label: &str) -> bool {
+    let edge = ui.rig.size[0] as f32 / ui.rig.scale - 340.0;
+    let found = ui.field(|w| {
+        w.rect.left() > edge
+            && CLICKABLE.contains(&w.role.as_str())
+            && (w.label == label || w.label.starts_with(label))
+    });
+    match found {
+        Some(w) => {
+            ui.click_at(w.rect.center(), egui::PointerButton::Primary);
+            true
+        }
+        None => {
+            ui.check(false, &format!("the panel has “{label}”"));
+            false
+        }
+    }
+}
+
+/// Whether the toolbar, flyout or panel shows `label` chosen.
+fn on(ui: &Ui, label: &str) -> bool {
+    ui.find(label).is_some_and(|w| w.on)
+}
+
 /// Undoes until nothing is unsaved (at most `n` steps).
 fn undo_all(ui: &mut Ui, n: usize) {
     for _ in 0..n {
@@ -774,6 +800,8 @@ fn atmosphere_flows(ui: &mut Ui) {
     ui.editor.open_first(1);
     ui.settle();
     ui.frames(20);
+    ui.click("Map");
+    ui.settle();
     let picker = ui.field(|w| w.role == "ComboBox" && w.label == "Atmosphere");
     if ui.check(picker.is_some(), "the map panel has an atmosphere picker") {
         ui.click_at(
@@ -949,47 +977,94 @@ fn map_flows(ui: &mut Ui) {
         );
     }
 
-    ui.flow("block tools");
+    ui.flow("toolbar");
+    for category in [
+        "Select", "Terrain", "Ground", "Foliage", "Doodads", "Map", "Debug",
+    ] {
+        ui.check(
+            ui.find(category).is_some(),
+            &format!("the toolbar has {category}"),
+        );
+    }
+    ui.check(on(ui, "Select"), "Select is the first tool");
+    let shots = [
+        ("Select", "editor-ui-category-select"),
+        ("Terrain", "editor-ui-category-terrain"),
+        ("Ground", "editor-ui-category-ground"),
+        ("Foliage", "editor-ui-category-foliage"),
+        ("Doodads", "editor-ui-category-doodads"),
+        ("Map", "editor-ui-category-map"),
+        ("Debug", "editor-ui-category-debug"),
+    ];
+    for (category, shot) in shots {
+        ui.click(category);
+        ui.settle();
+        ui.check(on(ui, category), &format!("a click picks {category}"));
+        let _ = ui.shoot(shot);
+    }
+    ui.click("Terrain");
+    for sub in ["Levels", "Edges", "Sculpt", "Kinds", "Water"] {
+        ui.check(
+            ui.find(sub).is_some(),
+            &format!("Terrain's flyout has {sub}"),
+        );
+    }
+    ui.click("Levels");
     ui.click("Raise");
-    ui.check(
-        ui.find("Raise").is_some_and(|w| w.on),
-        "a click picks the tool",
-    );
+    ui.check(on(ui, "Raise"), "the panel picks Raise");
     ui.drag(view, view + egui::vec2(60.0, 40.0), PointerButton::Primary);
     ui.settle();
     ui.check(unsaved(ui) > 0, "a raise drag edits the blocks");
     undo_all(ui, 5);
     ui.check(unsaved(ui) == 0, "undo takes the raise back");
-    for (key, tool) in [
-        (Key::W, "Level"),
-        (Key::E, "Paint"),
-        (Key::R, "Ramp"),
-        (Key::T, "Cut"),
-        (Key::O, "Round"),
-        (Key::C, "Cells"),
-        (Key::F, "Walls"),
-        (Key::A, "Grass"),
-        (Key::J, "Slope"),
-        (Key::P, "Place"),
-        (Key::Q, "Raise"),
+
+    ui.flow("keys");
+    for (key, modifiers, shown) in [
+        (Key::W, Modifiers::NONE, "Level"),
+        (Key::R, Modifiers::NONE, "Ramp"),
+        (Key::T, Modifiers::NONE, "Cut"),
+        (Key::O, Modifiers::NONE, "Round"),
+        (Key::J, Modifiers::NONE, "Slope"),
+        (Key::K, Modifiers::NONE, "Sculpt"),
+        (Key::C, Modifiers::NONE, "Cell by cell"),
+        (Key::C, Modifiers::SHIFT, "Whole blocks"),
+        (Key::D, Modifiers::NONE, "Soil"),
+        (Key::F, Modifiers::NONE, "Cliff face"),
+        (Key::A, Modifiers::NONE, "Grass"),
+        (Key::P, Modifiers::NONE, "Gameplay"),
+        (Key::Num6, Modifiers::NONE, "Map"),
+        (Key::Num7, Modifiers::NONE, "Debug"),
+        (Key::Num2, Modifiers::NONE, "Terrain"),
+        (Key::Z, Modifiers::NONE, "Raise"),
+        (Key::S, Modifiers::NONE, "Select"),
     ] {
         ui.send(vec![egui::Event::PointerMoved(view)]);
-        ui.key(key, Modifiers::NONE);
-        ui.check(
-            ui.find(tool).is_some_and(|w| w.on),
-            &format!("{key:?} picks {tool}"),
-        );
+        ui.key(key, modifiers);
+        ui.check(on(ui, shown), &format!("{key:?} picks {shown}"));
     }
-    ui.click("Paint");
-    // Another kind than the ground's (painting a kind over itself changes nothing).
-    ui.send(vec![egui::Event::PointerMoved(view)]);
-    ui.key(Key::Num4, Modifiers::NONE);
+
+    ui.flow("kinds and water");
+    ui.click("Terrain");
+    ui.click("Kinds");
+    ui.click("Whole blocks");
+    ui.check(
+        ui.find("Rock").is_some() && ui.find("Shallow water").is_none(),
+        "Kinds lays the ground's kinds",
+    );
+    ui.click("Rock");
+    ui.check(on(ui, "Rock"), "a tile picks the kind");
     ui.drag(view, view + egui::vec2(40.0, 40.0), PointerButton::Primary);
     ui.settle();
-    ui.check(unsaved(ui) > 0, "a paint drag edits the blocks");
+    ui.check(unsaved(ui) > 0, "a kinds drag edits the blocks");
     undo_all(ui, 5);
+    ui.click("Water");
+    ui.check(
+        ui.find("Shallow water").is_some() && ui.find("Ice").is_some() && ui.find("Rock").is_none(),
+        "Water lays water and ice",
+    );
 
     ui.flow("slope");
+    ui.click("Edges");
     ui.click("Slope");
     ui.settle();
     for mode in ["Upper sinks", "Meet halfway", "Lower rises"] {
@@ -1025,6 +1100,9 @@ fn map_flows(ui: &mut Ui) {
         ("Pathing", Key::H),
         ("Split", Key::V),
     ] {
+        if view_name == "Pathing" {
+            ui.click("Debug");
+        }
         ui.click(view_name);
         ui.frames(10);
         ui.check(
@@ -1043,41 +1121,33 @@ fn map_flows(ui: &mut Ui) {
     );
 
     ui.flow("place");
-    ui.click("Place");
+    ui.click("Doodads");
+    ui.click("Gameplay");
     ui.settle();
-    let picker = ui
-        .widgets()
-        .iter()
-        .find(|w| w.role == "Button" && w.rect.top() > 900.0 && w.label.contains("Start"))
-        .cloned();
-    if let Some(picker) = picker {
-        ui.click_at(picker.rect.center(), PointerButton::Primary);
-        ui.settle();
-        ui.check(
-            ui.shows("Search everything"),
-            "the picker opens its catalog",
-        );
-        // The catalog's Buildings, not the rail's.
-        let buildings = ui
-            .widgets()
-            .iter()
-            .find(|w| w.label == "Buildings" && w.rect.left() > 100.0)
-            .cloned();
-        match buildings {
-            Some(w) => ui.click_at(w.rect.center(), PointerButton::Primary),
-            None => {
-                ui.check(false, "the catalog has Buildings");
-            }
-        }
-        ui.click("Ants");
-        let spire = ui.find("Acid Spire");
-        ui.check(spire.is_some(), "the catalog lists a race's buildings");
-        ui.click("Acid Spire");
-        ui.settle();
-        ui.escape();
-    } else {
-        ui.check(false, "Place shows what it puts down");
-    }
+    ui.check(
+        ui.shows("Starts") && ui.shows("Breakables"),
+        "Gameplay's panel lists what plays",
+    );
+    click_in_panel(ui, "Buildings");
+    click_in_panel(ui, "Ants");
+    let spire = ui.find("Acid Spire");
+    ui.check(spire.is_some(), "the catalog lists a race's buildings");
+    ui.click("Acid Spire");
+    ui.settle();
+    ui.click("Scenery");
+    ui.check(
+        !ui.shows("Plants and trees") && ui.shows("Landmarks"),
+        "Scenery holds the scenery but its plants",
+    );
+    ui.click("Foliage");
+    ui.click("Plants");
+    ui.check(
+        on(ui, "Plants") && !ui.shows("Landmarks"),
+        "Plants holds the foliage alone",
+    );
+    ui.click("Doodads");
+    ui.click("Gameplay");
+    ui.settle();
     let spot = pos2(1000.0, 820.0);
     ui.send(vec![egui::Event::PointerMoved(spot)]);
     ui.frames(4);
@@ -1108,7 +1178,29 @@ fn map_flows(ui: &mut Ui) {
     ui.check(unsaved(ui) == 0, "undo brings it back");
     ui.escape();
 
+    ui.flow("turn with Q and E");
+    ui.drag(
+        pos2(300.0, 300.0),
+        pos2(1100.0, 900.0),
+        PointerButton::Primary,
+    );
+    ui.settle();
+    ui.send(vec![egui::Event::PointerMoved(view)]);
+    // Amber nodes are buildings: a quarter turn each, or why not beside the pointer.
+    ui.key(Key::E, Modifiers::NONE);
+    ui.settle();
+    let _ = ui.shoot("editor-ui-turn-buildings");
+    undo_all(ui, 3);
+    ui.check(unsaved(ui) == 0, "undo takes any turn back");
+    ui.escape();
+
     ui.flow("map settings");
+    ui.click("Map");
+    ui.settle();
+    ui.check(
+        ui.shows("Direction") && ui.find("Point").is_some(),
+        "Map's panel holds the sun and symmetry",
+    );
     ui.click("Snow");
     ui.settle();
     ui.check(unsaved(ui) > 0, "the weather is an edit");
@@ -1133,6 +1225,43 @@ fn map_flows(ui: &mut Ui) {
     );
     undo_all(ui, 6);
     ui.check(ui.shows("256 cells"), "undo restores the size");
+    click_in_panel(ui, "Point");
+    ui.check(on(ui, "Point"), "symmetry is set in the panel");
+    click_in_panel(ui, "Off");
+
+    ui.flow("mission script");
+    let script = |ui: &Ui| {
+        ui.widgets()
+            .iter()
+            .find(|w| w.role.contains("TextInput") && w.placeholder == "Mission script")
+            .cloned()
+    };
+    if click_in_panel(ui, "Lua") {
+        ui.settle();
+        ui.check(unsaved(ui) > 0, "Lua makes a script for a map without one");
+        ui.frames(4);
+        match script(ui) {
+            Some(field) => {
+                ui.click_at(field.rect.center(), PointerButton::Primary);
+                ui.type_text("-- the ui check");
+                ui.settle();
+                ui.check(
+                    script(ui).is_some_and(|w| w.value.contains("the ui check")),
+                    "typing edits the script",
+                );
+                let _ = ui.shoot("editor-ui-script");
+                ui.click("Close");
+                ui.settle();
+                ui.check(script(ui).is_none(), "Close closes the script");
+            }
+            None => {
+                ui.check(false, "the script opens");
+            }
+        }
+        undo_all(ui, 6);
+        ui.check(unsaved(ui) == 0, "undo takes the script away");
+    }
+    ui.click("Select");
 
     ui.flow("new map");
     ui.click("Load");
@@ -1201,6 +1330,8 @@ fn ramp_flows(ui: &mut Ui) {
     };
 
     ui.flow("ramp: settings");
+    ui.click("Terrain");
+    ui.click("Edges");
     ui.click("Ramp");
     ui.settle();
     ui.check(
@@ -1320,11 +1451,11 @@ fn reference_flows(ui: &mut Ui, scratch: &Path) {
     let view = pos2(690.0, 560.0);
 
     ui.flow("reference: the panel");
-    ui.click("Reference picture");
+    ui.click("Debug");
     ui.frames(2);
     ui.check(
         ui.shows("Picture file"),
-        "the view bar opens the reference panel",
+        "Debug's panel holds the reference picture",
     );
     let picture = scratch.join("maps/skirmish/frozen-dream.utcm/preview.webp");
     ui.type_into("Picture file", &picture.display().to_string());
@@ -1409,9 +1540,9 @@ fn reference_flows(ui: &mut Ui, scratch: &Path) {
     ui.flow("reference: off again");
     ui.send(vec![egui::Event::PointerMoved(view)]);
     ui.key(Key::I, Modifiers::NONE);
-    ui.click("Hide");
+    ui.click("Select");
     ui.frames(2);
-    ui.check(!ui.shows("Picture file"), "Hide closes the panel");
+    ui.check(!ui.shows("Picture file"), "Select's panel replaces Debug's");
     ui.click("Blocks");
     ui.frames(6);
 }
@@ -1496,6 +1627,38 @@ fn select_flows(ui: &mut Ui) {
         "one undo takes the nudges in a row back",
     );
 
+    ui.flow("select: Q and E");
+    let yaw = |ui: &mut Ui| -> Option<f64> {
+        let doc = ui
+            .editor
+            .run_tool("read_document", json!({"document": SCENERY}))
+            .ok()?;
+        doc["value"]["objects"]
+            .as_array()?
+            .iter()
+            .find(|o| o["id"] == "ui-mass")?["yaw"]
+            .as_f64()
+    };
+    ui.key(Key::E, Modifiers::NONE);
+    ui.settle();
+    let turned = yaw(ui);
+    ui.check(
+        turned.is_some_and(|y| (y - 15f64.to_radians()).abs() < 1e-9),
+        "E turns a piece of scenery 15°",
+    );
+    ui.key(Key::Q, Modifiers::SHIFT);
+    ui.settle();
+    let turned = yaw(ui);
+    ui.check(
+        turned.is_some_and(|y| (y - 285f64.to_radians()).abs() < 1e-9),
+        "Shift Q turns it a quarter back",
+    );
+    let _ = ui.shoot("editor-ui-select-turned-keys");
+    ui.key(Key::Z, Modifiers::COMMAND);
+    ui.settle();
+    let turned = yaw(ui);
+    ui.check(turned.is_none(), "one undo takes the turns in a row back");
+
     ui.flow("select: turn and scale");
     let stored = |ui: &mut Ui, field: &str| -> Option<f64> {
         let doc = ui
@@ -1575,7 +1738,7 @@ fn detail_flows(ui: &mut Ui) {
     ui.send(vec![egui::Event::PointerMoved(view)]);
     ui.key(Key::N, Modifiers::NONE);
     ui.frames(30);
-    ui.check(ui.find("Detail").is_some_and(|w| w.on), "N picks Detail");
+    ui.check(on(ui, "Details"), "N picks Details");
     ui.check(
         ui.find("Generated").is_some_and(|w| w.on),
         "the Detail brush turns to the dressed world",
@@ -1754,9 +1917,9 @@ fn light_flows(ui: &mut Ui) {
     );
 
     ui.flow("lights: the sun");
-    ui.click("Sun");
+    ui.click("Map");
     ui.settle();
-    ui.check(ui.shows("Direction"), "a click on the sun shows its panel");
+    ui.check(ui.shows("Direction"), "Map's panel holds the sun");
     if let Some(sun) = ui.find("Sun") {
         let at = sun.rect.center();
         ui.drag(at, at + egui::vec2(80.0, -30.0), PointerButton::Primary);
@@ -1769,7 +1932,8 @@ fn light_flows(ui: &mut Ui) {
         undo_all(ui, 3);
     }
     ui.check(unsaved(ui) == 0, "undo gives the sun back");
-    ui.click("Done");
+    ui.click("Doodads");
+    ui.click("Lights");
     ui.settle();
 
     ui.flow("lights: the budget");
@@ -1784,15 +1948,14 @@ fn light_flows(ui: &mut Ui) {
     ui.click("Select");
     ui.send(vec![egui::Event::PointerMoved(view)]);
     ui.key(Key::L, Modifiers::SHIFT);
+    ui.check(on(ui, "Select"), "Shift L keeps the tool");
+    ui.click("Debug");
     ui.check(
-        ui.find("The lights layer").is_some_and(|w| w.on),
+        on(ui, "Lights with every tool"),
         "Shift L shows the lights with every tool",
     );
-    ui.check(
-        ui.find("Select").is_some_and(|w| w.on),
-        "Shift L keeps the tool",
-    );
-    ui.key(Key::L, Modifiers::SHIFT);
+    ui.click("Lights with every tool");
+    ui.click("Select");
     undo_all(ui, 3);
 }
 

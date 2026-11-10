@@ -19,10 +19,12 @@ pub mod palette;
 pub mod picking;
 pub mod ramp;
 pub mod reference;
+pub mod script;
 pub mod sculpt;
 pub mod settings;
 pub mod slope;
 mod strip;
+pub mod toolbar;
 
 use crate::document::{Command, Sample};
 use crate::map::Session;
@@ -134,9 +136,11 @@ impl BlockTool {
 
     fn key(self) -> egui::Key {
         match self {
-            BlockTool::Raise => egui::Key::Q,
+            // Q and E turn Select's selection (D142).
+            BlockTool::Raise => egui::Key::Z,
             BlockTool::Level => egui::Key::W,
-            BlockTool::Paint => egui::Key::E,
+            // Shift C: Cells' kinds by whole blocks.
+            BlockTool::Paint => egui::Key::C,
             BlockTool::Ramp => egui::Key::R,
             BlockTool::Cut => egui::Key::T,
             BlockTool::Cells => egui::Key::C,
@@ -150,49 +154,6 @@ impl BlockTool {
             BlockTool::Grass => egui::Key::A,
             BlockTool::Slope => egui::Key::J,
             BlockTool::Detail => egui::Key::N,
-        }
-    }
-
-    fn hint(self) -> &'static str {
-        match self {
-            BlockTool::Raise => "Drag over blocks to raise them a level (Shift lowers)",
-            BlockTool::Level => "Drag from a block: the area takes its level",
-            BlockTool::Paint => "Drag over blocks to make them the chosen kind",
-            BlockTool::Ramp => {
-                "Click across a cliff to stamp a ramp falling the chosen way, joining its two levels (R turns it, Shift removes)"
-            }
-            BlockTool::Cut => "Click near a block's corner to cut it diagonally (again removes)",
-            BlockTool::Cells => {
-                "Paint kinds cell by cell, for outlines at any angle (Shift clears)"
-            }
-            BlockTool::Place => {
-                "Click to place what the picker holds: a building, unit, camp, start, resource node or scenery"
-            }
-            BlockTool::Round => {
-                "Drag over a plateau's edge to cut its corners at 45° (Shift uncuts)"
-            }
-            BlockTool::Select => {
-                "Click to select (Shift adds), drag a rectangle round several; drag the selection to move it, Delete removes it"
-            }
-            BlockTool::Shape => {
-                "Brush over the ground to sculpt hills, slopes and hollows within a level (Shift lowers)"
-            }
-            BlockTool::Lights => {
-                "Click a light or the sun to edit it, drag a box round several (Shift adds); Shift L shows the lights with every tool"
-            }
-            BlockTool::Ground => {
-                "Paint the ground cell by cell with the chosen soil (Shift: the base soil)"
-            }
-            BlockTool::Walls => {
-                "Paint the cells at a wall's top with the chosen wall (Shift: the biome's wall)"
-            }
-            BlockTool::Grass => "Paint grass cell by cell with the chosen kind (Shift: clears it)",
-            BlockTool::Slope => {
-                "Stroke across an edge to join its levels with a walkable hill (Shift: back to ground)"
-            }
-            BlockTool::Detail => {
-                "Brush stones, pebbles, stains and leaves onto the ground (Shift erases)"
-            }
         }
     }
 
@@ -391,6 +352,11 @@ impl Panels {
 #[derive(Debug, Clone)]
 pub struct State {
     pub tool: BlockTool,
+    /// The toolbar's category (D142), and what its categories and subtools last held.
+    pub category: toolbar::Category,
+    pub memory: toolbar::Memory,
+    /// The mission script's view is open (the Map panel's Lua).
+    pub script_open: bool,
     /// The kind Paint and Cells lay down.
     pub kind: BlockKind,
     pub cell_kind: BlockKind,
@@ -512,6 +478,9 @@ impl Default for State {
     fn default() -> Self {
         Self {
             tool: BlockTool::default(),
+            category: toolbar::Category::default(),
+            memory: toolbar::Memory::default(),
+            script_open: false,
             kind: BlockKind::default(),
             ground: 1,
             grounds: Vec::new(),
@@ -2224,6 +2193,165 @@ fn nudge(
     }
 }
 
+/// Turns everything Select holds by `by` degrees, each round its own origin (D142): a
+/// unit, a camera or a piece of scenery by `by`, a building and a start by a quarter turn
+/// its way, checked as the game checks them (one that would not stand stays, and the
+/// view says why). Presses in a row fold into one undo step.
+fn turn_selection(
+    session: &mut Session,
+    content: Option<&canopy_content::Content>,
+    docs: Option<&crate::map::view::Docs>,
+    by: f64,
+    time: f64,
+) -> Option<crate::tabs::Edit> {
+    let (Some(content), Some(docs)) = (content, docs) else {
+        return None;
+    };
+    let terrain = sim_terrain(session, content);
+    let map = session.map.clone()?;
+    let map_doc = session.path("map.json");
+    let set = |document: &str, pointer: String, value: serde_json::Value| Command::Set {
+        document: document.to_string(),
+        pointer,
+        value,
+        at: None,
+    };
+    let quarter = if by < 0.0 { -90.0 } else { 90.0 };
+    let mut commands = Vec::new();
+    let mut refused = None;
+    for (kind, id) in session.blocks.selection.clone() {
+        match kind {
+            Picked::Start => {
+                let Some((i, start)) = map
+                    .player_starts
+                    .iter()
+                    .enumerate()
+                    .find(|(_, s)| s.player.to_string() == id)
+                else {
+                    continue;
+                };
+                let rotation = (f64::from(start.rotation.unwrap_or(0)) + quarter).rem_euclid(360.0);
+                let mut turned = start_at(&map, content, start.player, start.x, start.z);
+                turned.rotation = (rotation != 0.0).then_some(rotation as u32);
+                if let Some(t) = &terrain
+                    && let Err(why) = canopy_sim::spawn::start_problem(&map, content, t, &turned)
+                {
+                    refused = Some(why);
+                    continue;
+                }
+                let current = &docs.map["playerStarts"][i];
+                commands.extend(turn_start(&map_doc, i, current, turned.rotation));
+            }
+            Picked::Entity => {
+                let Some((i, entity)) = map.entities.iter().enumerate().find(|(_, e)| e.id == id)
+                else {
+                    continue;
+                };
+                // Its place in map.json's entities, which edits address.
+                let index = docs.map["entities"]
+                    .as_array()
+                    .and_then(|list| list.iter().position(|e| e["id"] == id.as_str()))
+                    .unwrap_or(i);
+                let definition = content.definition(entity.definition.as_str());
+                let building =
+                    definition.is_some_and(|d| d.kind == canopy_content::game::Kind::Building);
+                if !building {
+                    let rotation = (entity.rotation + by).rem_euclid(360.0);
+                    commands.push(set(
+                        &map_doc,
+                        format!("/entities/{index}/rotation"),
+                        serde_json::json!(rotation),
+                    ));
+                    continue;
+                }
+                // A building turns by quarter turns, kept on the building lattice.
+                let rotation = (entity.rotation + quarter).rem_euclid(360.0);
+                let (mut x, mut z) = (entity.position.x, entity.position.y);
+                if let Some(f) = definition.and_then(|d| d.footprint.as_ref()) {
+                    let turned = (rotation / 90.0).round() as i64 % 2 == 1;
+                    let (w, d) = if turned {
+                        (f.depth, f.width)
+                    } else {
+                        (f.width, f.depth)
+                    };
+                    (x, z) = on_lattice(x, z, w, d);
+                }
+                let why = terrain.as_deref().and_then(|t| {
+                    problem(
+                        &map,
+                        content,
+                        t,
+                        &Placing::Definition(entity.definition.to_string()),
+                        &Landing {
+                            x,
+                            z,
+                            footprint: None,
+                            rotation,
+                        },
+                        &[(Picked::Entity, entity.id.clone())],
+                    )
+                });
+                if let Some(why) = why {
+                    refused = Some(why);
+                    continue;
+                }
+                commands.push(set(
+                    &map_doc,
+                    format!("/entities/{index}/rotation"),
+                    serde_json::json!(rotation),
+                ));
+                if (x, z) != (entity.position.x, entity.position.y) {
+                    commands.push(set(
+                        &map_doc,
+                        format!("/entities/{index}/position"),
+                        serde_json::json!({"x": x, "y": z}),
+                    ));
+                }
+            }
+            Picked::Object => {
+                if let Some((i, o)) = docs.scenery["objects"]
+                    .as_array()
+                    .and_then(|o| o.iter().enumerate().find(|(_, o)| o["id"] == id.as_str()))
+                {
+                    let yaw = o["yaw"].as_f64().unwrap_or(0.0);
+                    let turned = (yaw + by.to_radians()).rem_euclid(std::f64::consts::TAU);
+                    commands.push(set(
+                        &session.path("scenery.json"),
+                        format!("/objects/{i}/yaw"),
+                        serde_json::json!(turned),
+                    ));
+                }
+            }
+            Picked::Camera => {
+                if let Some((i, c)) = docs.map["mission"]["cameras"].as_array().and_then(|list| {
+                    list.iter()
+                        .enumerate()
+                        .find(|(_, c)| c["id"] == id.as_str())
+                }) {
+                    let yaw = c["yaw"].as_f64().unwrap_or(0.0) + by;
+                    // Within a turn either way of north.
+                    let yaw = (yaw + 180.0).rem_euclid(360.0) - 180.0;
+                    commands.push(set(
+                        &map_doc,
+                        format!("/mission/cameras/{i}/yaw"),
+                        serde_json::json!(yaw),
+                    ));
+                }
+            }
+        }
+    }
+    session.blocks.refused = refused.map(|why| (why, time));
+    if commands.is_empty() {
+        return None;
+    }
+    let mut edit = step(session, "Turn", commands);
+    edit.merge = Some(format!(
+        "turn {} {:?}",
+        session.root, session.blocks.selection
+    ));
+    Some(edit)
+}
+
 pub fn show(
     ui: &mut Ui,
     session: &mut Session,
@@ -2234,15 +2362,19 @@ pub fn show(
     package: Option<&std::path::Path>,
 ) -> Out {
     let mut out = Out::default();
+    let held = session.blocks.selection.clone();
     // A click that closes an open picker does nothing else on the map.
     if ui.input(|i| i.pointer.any_pressed()) {
         session.blocks.dismissing = egui::Popup::is_any_open(ui.ctx());
     }
-    // The map's one panel: its settings, or what is selected.
+    // The toolbar's category follows the tool, however it was picked.
+    toolbar::reconcile(&mut session.blocks);
+    // The map's one panel: the chosen tool's settings, what is selected, the map's own
+    // settings or the debug views (D142).
     if Panels::get(ui.ctx()).properties {
         let mut edits = Vec::new();
         egui::Panel::right(egui::Id::new(("map-panel", &session.root)))
-            .exact_size(300.0)
+            .exact_size(312.0)
             .resizable(false)
             .show_separator_line(true)
             .frame(
@@ -2416,6 +2548,10 @@ pub fn show(
             None
         } else if input.key_pressed(reference::KEY) {
             session.blocks.reference.toggle(&session.root);
+            // With no picture yet, Debug's panel asks for one.
+            if std::mem::take(&mut session.blocks.reference.open) {
+                toolbar::enter(&mut session.blocks, toolbar::Category::Debug);
+            }
             None
         } else if input.key_pressed(egui::Key::M) {
             let mut panels = Panels::get(ui.ctx());
@@ -2452,24 +2588,50 @@ pub fn show(
     }
     // The keys act over the map, never while a text field takes typing (a search, a name).
     let typing = ui.ctx().egui_wants_keyboard_input();
+    // Q or E pressed: how far to turn what Select holds (done once the view is drawn).
+    let mut turn = None;
     if response.hovered() && !input.modifiers.command && !typing {
         for tool in BlockTool::ALL {
-            if input.key_pressed(tool.key()) {
+            // Paint shares C with Cells (Shift C).
+            if tool != BlockTool::Paint && input.key_pressed(tool.key()) {
                 // The key's own modifiers: held Shift as the key went down.
                 let shifted = input.modifiers.shift
                     || input.events.iter().any(|e| {
                         matches!(e, egui::Event::Key { key, pressed: true, modifiers, .. }
                             if *key == tool.key() && modifiers.shift)
                     });
-                if tool == BlockTool::Lights && shifted {
+                if tool == BlockTool::Cells {
+                    // C: Kinds cell by cell, Shift C by whole blocks.
+                    session.blocks.memory.kinds_cells = !shifted;
+                    toolbar::enter_sub(&mut session.blocks, toolbar::Sub::Kinds);
+                } else if tool == BlockTool::Lights && shifted {
                     // Shift L: the light layer with every tool.
                     session.blocks.lights.shown = !session.blocks.lights.shown;
                 } else if tool == BlockTool::Ramp && session.blocks.tool == BlockTool::Ramp {
                     // R again turns the ramp an eighth clockwise, Shift R back.
                     let state = &mut session.blocks;
                     state.ramp = state.ramp.turned(if shifted { -1 } else { 1 });
+                } else if tool == BlockTool::Place {
+                    // P: Gameplay's placing.
+                    toolbar::enter_sub(&mut session.blocks, toolbar::Sub::Gameplay);
                 } else {
                     session.blocks.tool = tool;
+                    if tool == BlockTool::Select {
+                        session.blocks.category = toolbar::Category::Select;
+                    }
+                }
+            }
+        }
+        // Q and E turn what Select holds, 15° a press (Shift: a quarter turn).
+        if session.blocks.tool == BlockTool::Select && !session.blocks.selection.is_empty() {
+            for (key, sign) in [(egui::Key::Q, -1.0), (egui::Key::E, 1.0)] {
+                if input.key_pressed(key) {
+                    let shifted = input.modifiers.shift
+                        || input.events.iter().any(|e| {
+                            matches!(e, egui::Event::Key { key: k, pressed: true, modifiers, .. }
+                                if *k == key && modifiers.shift)
+                        });
+                    turn = Some(sign * if shifted { 90.0 } else { 15.0 });
                 }
             }
         }
@@ -2508,28 +2670,13 @@ pub fn show(
                 state.radius = (state.radius as i32 + grow).clamp(0, 8) as u8;
             }
         }
-        for (n, key) in [
-            egui::Key::Num1,
-            egui::Key::Num2,
-            egui::Key::Num3,
-            egui::Key::Num4,
-            egui::Key::Num5,
-            egui::Key::Num6,
-            egui::Key::Num7,
-            egui::Key::Num8,
-        ]
-        .iter()
-        .enumerate()
-        {
-            if input.key_pressed(*key) && BlockKind::ALL[n] != BlockKind::Ramp {
-                if session.blocks.tool == BlockTool::Cells {
-                    session.blocks.cell_kind = BlockKind::ALL[n];
-                } else {
-                    session.blocks.kind = BlockKind::ALL[n];
-                    session.blocks.tool = BlockTool::Paint;
-                }
+        // 1–7: the toolbar's categories (D142).
+        for category in toolbar::Category::ALL {
+            if input.key_pressed(category.key()) {
+                toolbar::enter(&mut session.blocks, category);
             }
         }
+        toolbar::reconcile(&mut session.blocks);
     }
     // Details lie on the dressed world: picking their brush turns the view to it.
     let brushing = session.blocks.tool == BlockTool::Detail;
@@ -3613,9 +3760,28 @@ pub fn show(
             list.extend(other, copies);
         });
     }
-    out.edits.extend(strip::show(ui.ctx(), session, full, docs));
+    if let Some(by) = turn
+        && let Some(edit) = turn_selection(session, content, docs, by, input.time)
+    {
+        out.edits.push(edit);
+    }
+    // The toolbar at the left of the view, the view switch at its top (D142).
+    let root = session.root.clone();
+    toolbar::show(ui.ctx(), &mut session.blocks, &root, full);
     strip::view_bar(ui.ctx(), session, full);
-    reference::panel(ui.ctx(), session, full);
+    if let Some(docs) = docs {
+        out.edits.extend(script::window(ui.ctx(), session, docs));
+    }
+    // Something selected while Map or Debug shows: Select's panel shows it.
+    if session.blocks.selection != held
+        && !session.blocks.selection.is_empty()
+        && matches!(
+            session.blocks.category,
+            toolbar::Category::Map | toolbar::Category::Debug
+        )
+    {
+        session.blocks.category = toolbar::Category::Select;
+    }
     minimap::show(ui.ctx(), session, full, rect, view_projection, eye);
     if let Some(op) = live
         && session.blocks.drag.is_some()

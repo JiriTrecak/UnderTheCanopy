@@ -211,16 +211,6 @@ fn view_on_ground(
 
 /// Draws the minimap in the bottom-left corner of `view` (when it is on), for the camera
 /// that draws `pane`.
-/// How far the minimap reaches into the view from its left edge while it shows: what a
-/// wide strip at the view's foot keeps clear of.
-pub(super) fn reach(ctx: &egui::Context) -> f32 {
-    if super::Panels::get(ctx).minimap {
-        GAP + SIDE + 2.0 * f32::from(MARGIN) + GAP
-    } else {
-        0.0
-    }
-}
-
 pub(super) fn show(
     ctx: &egui::Context,
     session: &mut Session,

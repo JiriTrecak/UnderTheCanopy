@@ -1,6 +1,9 @@
-//! The map editor's one panel, on the right: with nothing selected, the map's settings
-//! (its name, description and picture, its size, its biome, weather and time of day);
-//! with something selected, what that is.
+//! The map editor's one panel, on the right (D142): what the toolbar's category holds.
+//! Select: what is selected, with its turn, drops, wares and fields. Terrain, Ground,
+//! Foliage and Doodads: the chosen tool's settings (`strip.rs`), the lights' (`lights.rs`).
+//! Map: the map's own settings (its name, description and picture, its size, its biome,
+//! weather, time of day, atmosphere and sun, a mission's players and tech, symmetry, its
+//! script). Debug: the views and overlays for checking it.
 
 use super::{Picked, catalog, palette::Palette};
 use crate::document::{Command, Sample};
@@ -121,17 +124,24 @@ pub fn show(
                     .selection
                     .retain(|(kind, id)| super::selection_at(map, *kind, id).is_some());
             }
-            // The light layer's tool shows the lights and the sun it picks.
-            if session.blocks.tool == super::BlockTool::Lights
-                && let Some(content) = content
-            {
-                super::lights::panel(ui, session, content, docs, &mut edits);
-            } else if session.blocks.selection.is_empty()
-                || session.blocks.tool != super::BlockTool::Select
-            {
-                map_settings(ui, session, content, docs, package, &mut edits);
-            } else if let Some(content) = content {
-                selection(ui, session, content, docs, &mut edits);
+            use super::toolbar::{Category, Sub};
+            match session.blocks.category {
+                Category::Map => map_settings(ui, session, content, docs, package, &mut edits),
+                Category::Debug => debug(ui, session),
+                Category::Select => select(ui, session, content, docs, &mut edits),
+                _ => match super::toolbar::sub(&session.blocks) {
+                    Some(Sub::Lights) => {
+                        super::strip::heading(ui, "Doodads", "Lights");
+                        ui.add_space(6.0);
+                        super::lights::budget_switch(ui, session);
+                        ui.add_space(4.0);
+                        if let Some(content) = content {
+                            super::lights::panel(ui, session, content, docs, &mut edits);
+                        }
+                    }
+                    Some(sub) => super::strip::panel(ui, session, sub),
+                    None => {}
+                },
             }
         });
     edits
@@ -149,7 +159,7 @@ fn map_settings(
         ui.label(RichText::new("Loading the map…").color(FAINT));
         return;
     };
-    ui.label(RichText::new("Map").size(15.0).color(TEXT).strong());
+    super::strip::heading(ui, "Map", "Settings");
 
     // --- Meta ----------------------------------------------------------------------
     section(ui, "Meta");
@@ -391,6 +401,169 @@ fn map_settings(
             "Atmosphere",
             &[("atmosphere", chosen.map(Value::String))],
         ));
+    }
+
+    // --- Sun (the light layer's, M7) ---------------------------------------------------
+    section(ui, "Sun");
+    super::lights::sun_fields(ui, session, Some(docs), edits);
+
+    // --- Tech (a campaign mission's) -------------------------------------------------
+    if session.mission.as_ref().is_some_and(|m| m.step.is_some()) {
+        section(ui, "Tech");
+        let on = session.blocks.view == super::View::Tech;
+        if super::strip::toggle(ui, crate::icons::Icon::Tech, "Tech graph   U", on)
+            .on_hover_text(
+                "What the player may build, train and research in this mission, and in the campaign's others",
+            )
+            .clicked()
+        {
+            let next = session.blocks.toggle(super::View::Tech);
+            session.blocks.set_view(next);
+            session.stale = true;
+        }
+    }
+
+    // --- Symmetry ----------------------------------------------------------------------
+    section(ui, "Symmetry   Y");
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
+        let (rect, _) = ui.allocate_exact_size(vec2(20.0, 22.0), Sense::hover());
+        let mirrored = session.blocks.symmetry != super::Symmetry::None;
+        crate::icons::paint(
+            ui.painter(),
+            crate::icons::square(rect.center(), 16.0),
+            crate::icons::Icon::Symmetry,
+            if mirrored { ACCENT_TEXT } else { MUTED },
+        );
+        for symmetry in super::Symmetry::ALL {
+            if ui
+                .selectable_label(session.blocks.symmetry == symmetry, symmetry.name())
+                .clicked()
+            {
+                session.blocks.symmetry = symmetry;
+            }
+        }
+    });
+    ui.label(
+        RichText::new("Every tool's edits and placements are made in the mirror too.")
+            .size(11.0)
+            .color(MUTED),
+    );
+
+    // --- Script --------------------------------------------------------------------------
+    section(ui, "Script");
+    super::script::section(ui, session, docs, edits);
+}
+
+/// Debug's panel: the views and overlays for checking the map.
+fn debug(ui: &mut Ui, session: &mut Session) {
+    super::strip::heading(ui, "Debug", "Views and overlays");
+    section(ui, "Views");
+    let pathing = session.blocks.view == super::View::Pathing;
+    if super::strip::toggle(ui, crate::icons::Icon::Pathing, "Pathing   H", pathing)
+        .on_hover_text("Green where ground units can walk, grey where they cannot")
+        .clicked()
+    {
+        let next = session.blocks.toggle(super::View::Pathing);
+        session.blocks.set_view(next);
+        session.stale = true;
+    }
+    let lights = &mut session.blocks.lights;
+    if super::strip::toggle(
+        ui,
+        crate::icons::Icon::Light,
+        "Lights with every tool   Shift L",
+        lights.shown,
+    )
+    .on_hover_text("Each placed light with its reach, whatever the tool")
+    .clicked()
+    {
+        lights.shown = !lights.shown;
+    }
+    let mut panels = super::Panels::get(ui.ctx());
+    if super::strip::toggle(
+        ui,
+        crate::icons::Icon::Minimap,
+        "Minimap   M",
+        panels.minimap,
+    )
+    .on_hover_text("The whole map from above; click it to look there")
+    .clicked()
+    {
+        panels.minimap = !panels.minimap;
+        panels.set(ui.ctx());
+    }
+    section(ui, "Reference picture   I");
+    super::reference::contents(ui, session);
+}
+
+/// Select's panel: how to select with nothing selected; else what is selected, how to
+/// turn, snap and delete it, and its fields.
+fn select(
+    ui: &mut Ui,
+    session: &mut Session,
+    content: Option<&canopy_content::Content>,
+    docs: Option<&Docs>,
+    edits: &mut Vec<Edit>,
+) {
+    let items = session.blocks.selection.clone();
+    if items.is_empty() {
+        super::strip::heading(ui, "Select", "Nothing selected");
+        ui.label(
+            RichText::new(
+                "Click a start, unit, building, prop or camera; drag a box round several; Shift adds or removes.",
+            )
+            .size(11.5)
+            .color(MUTED),
+        );
+        section(ui, "Keys");
+        for (keys, what) in [
+            ("Q  E", "Turn 15°; Shift a quarter turn"),
+            ("Arrows", "Nudge a block; Shift a cell"),
+            ("Delete", "Remove"),
+        ] {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(keys).monospace().size(11.0).color(SOFT));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.label(RichText::new(what).size(11.5).color(MUTED));
+                });
+            });
+        }
+        ui.add_space(8.0);
+        super::strip::precision(ui, session);
+        return;
+    }
+    // What to do with it: turn, delete, how it snaps.
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
+        let time = ui.input(|i| i.time);
+        for (label, by, hint) in [
+            ("⟲ Turn", -15.0, "Turn left 15° (Q); Shift Q a quarter turn"),
+            ("Turn ⟳", 15.0, "Turn right 15° (E); Shift E a quarter turn"),
+        ] {
+            if ui.button(label).on_hover_text(hint).clicked()
+                && let Some(edit) = super::turn_selection(session, content, docs, by, time)
+            {
+                edits.push(edit);
+            }
+        }
+        if ui
+            .button("Delete")
+            .on_hover_text("Remove it (Delete)")
+            .clicked()
+            && let Some(docs) = docs
+        {
+            let commands = crate::map::view::delete_all(session, docs, &items);
+            if !commands.is_empty() {
+                edits.push(step(session, "Delete", commands));
+                session.blocks.selection.clear();
+            }
+        }
+    });
+    super::strip::precision(ui, session);
+    ui.add_space(10.0);
+    if let Some(content) = content {
+        selection(ui, session, content, docs, edits);
     }
 }
 

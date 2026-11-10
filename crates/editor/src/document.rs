@@ -371,6 +371,28 @@ pub fn format(value: &Value) -> String {
     text
 }
 
+/// Whether `path` is a text document (a mission's Lua script, D142): held as one JSON
+/// string and written as the text it holds.
+pub fn is_text(path: &str) -> bool {
+    path.ends_with(".lua")
+}
+
+/// A document's file as written: a text document's text, else [`format`].
+fn file_text(path: &str, value: &Value) -> String {
+    match value {
+        Value::String(text) if is_text(path) => text.clone(),
+        _ => format(value),
+    }
+}
+
+/// A file's text as a document's value: a text document's own, else its JSON.
+fn parse(path: &str, text: &str) -> Result<Value, serde_json::Error> {
+    if is_text(path) {
+        return Ok(Value::String(text.to_string()));
+    }
+    serde_json::from_str(text)
+}
+
 /// [`Store::file`] for borrows that hold the documents.
 fn mounted_file(root: &Path, mounts: &[(String, PathBuf)], document: &str) -> PathBuf {
     for (prefix, folder) in mounts {
@@ -416,7 +438,7 @@ impl Store {
                     document: document.into(),
                     message: e.to_string(),
                 })?;
-                Some(serde_json::from_str(&text).map_err(|e| Error::Read {
+                Some(parse(document, &text).map_err(|e| Error::Read {
                     document: document.into(),
                     message: e.to_string(),
                 })?)
@@ -564,7 +586,7 @@ impl Store {
                 .map(|(path, d)| {
                     (
                         path.clone(),
-                        d.value.as_ref().map(|v| format(v).into_bytes()),
+                        d.value.as_ref().map(|v| file_text(path, v).into_bytes()),
                     )
                 })
                 .collect(),
@@ -581,7 +603,7 @@ impl Store {
             .map(|(path, d)| {
                 (
                     path.clone(),
-                    d.value.as_ref().map(|v| format(v).into_bytes()),
+                    d.value.as_ref().map(|v| file_text(path, v).into_bytes()),
                 )
             });
         let grids = self
@@ -748,7 +770,7 @@ impl Store {
         };
         let file = self.file(document);
         let disk = match std::fs::read_to_string(&file) {
-            Ok(text) => match serde_json::from_str::<Value>(&text) {
+            Ok(text) => match parse(document, &text) {
                 Ok(value) => Some(value),
                 Err(error) => return Outside::Unreadable(format!("{document}: {error}")),
             },
@@ -853,7 +875,7 @@ impl Store {
                     if let Some(parent) = file.parent() {
                         std::fs::create_dir_all(parent).map_err(failed)?;
                     }
-                    std::fs::write(&file, format(value)).map_err(failed)?;
+                    std::fs::write(&file, file_text(path, value)).map_err(failed)?;
                 }
                 None => {
                     std::fs::remove_file(&file).map_err(failed)?;
@@ -1529,6 +1551,43 @@ mod tests {
         assert_eq!(store.dirty(), [KNIGHT, new]);
         store.save().unwrap();
         assert!(!folder.0.join(new).exists());
+    }
+
+    #[test]
+    fn a_script_is_edited_and_saved_as_its_text() {
+        let folder = Folder::new("script");
+        let script = "maps/m.utcm/mission.lua";
+        std::fs::create_dir_all(folder.0.join("maps/m.utcm")).unwrap();
+        std::fs::write(folder.0.join(script), "function on_start()\nend\n").unwrap();
+        let mut store = Store::new(&folder.0);
+        assert_eq!(
+            store.get(script).unwrap(),
+            Some(&json!("function on_start()\nend\n"))
+        );
+        let text = "-- \"quoted\"\nfunction on_start() end";
+        store
+            .run(
+                "Edit the script",
+                here(script),
+                vec![Command::Set {
+                    document: script.into(),
+                    pointer: String::new(),
+                    value: json!(text),
+                    at: None,
+                }],
+            )
+            .unwrap();
+        let overlay = store.overlay();
+        assert_eq!(overlay.0[script].as_deref(), Some(text.as_bytes()));
+        store.save().unwrap();
+        assert_eq!(
+            std::fs::read_to_string(folder.0.join(script)).unwrap(),
+            text
+        );
+        // The file changed on disk reads back as its text.
+        std::fs::write(folder.0.join(script), "x = 1").unwrap();
+        assert_eq!(store.outside_change(script), Outside::Reloaded);
+        assert_eq!(store.get(script).unwrap(), Some(&json!("x = 1")));
     }
 
     #[test]

@@ -110,7 +110,7 @@ pub fn empty(ui: &mut Ui, title: &str, body: &str) {
 pub fn eyebrow(text: &str) -> RichText {
     RichText::new(text.to_uppercase())
         .size(9.0)
-        .color(FAINT)
+        .color(TINT)
         .extra_letter_spacing(1.1)
 }
 
@@ -221,6 +221,14 @@ pub fn rail_item(ui: &mut Ui, icon: Icon, label: &str, selected: bool) -> Respon
         Color32::TRANSPARENT
     };
     painter.rect_filled(rect, CornerRadius::same(8), fill);
+    if selected {
+        // The open editor marked in the accent (D142).
+        let bar = Rect::from_min_size(
+            pos2(rect.left() - 6.0, rect.center().y - 10.0),
+            vec2(3.0, 20.0),
+        );
+        painter.rect_filled(bar, 2, ACCENT);
+    }
     let color = if selected {
         TEXT
     } else if hovered {
