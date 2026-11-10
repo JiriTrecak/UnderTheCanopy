@@ -740,7 +740,7 @@ impl Handler {
     }
 
     #[tool(
-        description = "A map's ground details (D133: flat stones, pebbles, stains, cracks, vines and leaves pressed onto the ground as pictures; shown only, no rule reads them), as the block editor's Detail brush lays them, one undo step: list the biome's sets and pieces, scatter a group or one piece along a stroke (radius, density, size, vary, turn, seed), place details exactly, or erase along a stroke. Keep them sparse: the ground should read calm at game zoom."
+        description = "A map's ground details (D133: stones, pebbles, cracked crust, sand ripples, stains, moss, wet sand and leaves pressed onto the ground as pictures; shown only, no rule reads them), as the block editor's Detail brush lays them, one undo step: list the biome's sets and pieces, scatter a group or one piece along a stroke (radius, density, size, vary, turn, seed), place details exactly, or erase along a stroke. Keep them sparse: the ground should read calm at game zoom."
     )]
     async fn map_details(
         &self,

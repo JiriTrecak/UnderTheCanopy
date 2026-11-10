@@ -193,9 +193,15 @@ fn aspect(piece: &DetailPiece) -> f32 {
     piece.span[1].max(1) as f32 / piece.span[0].max(1) as f32
 }
 
-/// The radius of the circle as large as a piece lying `size` wide.
+/// How much of a flat piece's square (a stain, wet sand) it reaches: its cover fades out
+/// well inside the square, and stains melt into each other where they meet.
+const FLAT_REACH: f32 = 0.45;
+
+/// The radius of the circle as large as a piece lying `size` wide (a flat one's visible
+/// middle).
 fn reach(piece: &DetailPiece, size: f32) -> f32 {
-    0.5 * size * aspect(piece).sqrt()
+    let flat = if piece.relief > 0.0 { 1.0 } else { FLAT_REACH };
+    0.5 * size * aspect(piece).sqrt() * flat
 }
 
 /// Chances that come the same on every machine (SplitMix64), one stream for each point
@@ -340,7 +346,9 @@ pub fn scatter(details: &mut Vec<Detail>, lay: &Lay, path: &[[f32; 2]]) -> usize
         let piece = &lay.set.pieces[i];
         let middle = (piece.size[0] + piece.size[1]) * 0.5 * lay.size;
         widest = widest.max(reach(piece, piece.size[1].max(piece.size[0]) * lay.size));
-        area += middle * middle * aspect(piece);
+        // The ground it covers: its circle's, as wide as the piece's square or a flat one's middle.
+        let across = 2.0 * reach(piece, middle);
+        area += across * across;
     }
     let area = (area / lay.pieces.len() as f32).max(1e-4);
     let mut field = Field::new(details, lay.set, widest);

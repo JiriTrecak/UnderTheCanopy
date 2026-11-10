@@ -8,6 +8,269 @@
       "name": "dust",
       "group": "Stains",
       "cell": [
+        8,
+        11
+      ],
+      "span": [
+        3,
+        3
+      ],
+      "size": [
+        6.47,
+        15.1
+      ]
+    },
+    {
+      "name": "soil",
+      "group": "Stains",
+      "cell": [
+        27,
+        19
+      ],
+      "span": [
+        3,
+        3
+      ],
+      "size": [
+        6.47,
+        15.1
+      ]
+    },
+    {
+      "name": "rust",
+      "group": "Stains",
+      "cell": [
+        4,
+        20
+      ],
+      "span": [
+        3,
+        3
+      ],
+      "size": [
+        6.06,
+        14.15
+      ]
+    },
+    {
+      "name": "moss-round",
+      "group": "Moss",
+      "cell": [
+        0,
+        8
+      ],
+      "span": [
+        4,
+        4
+      ],
+      "size": [
+        4.78,
+        8.6
+      ]
+    },
+    {
+      "name": "moss-long",
+      "group": "Moss",
+      "cell": [
+        25,
+        16
+      ],
+      "span": [
+        5,
+        3
+      ],
+      "size": [
+        4.17,
+        7.5
+      ]
+    },
+    {
+      "name": "moss-ring",
+      "group": "Moss",
+      "cell": [
+        27,
+        9
+      ],
+      "span": [
+        4,
+        4
+      ],
+      "size": [
+        4.35,
+        7.84
+      ]
+    },
+    {
+      "name": "bank-1",
+      "group": "Wet sand",
+      "cell": [
+        16,
+        22
+      ],
+      "span": [
+        8,
+        2
+      ],
+      "size": [
+        7.0,
+        12.0
+      ]
+    },
+    {
+      "name": "bank-2",
+      "group": "Wet sand",
+      "cell": [
+        24,
+        22
+      ],
+      "span": [
+        8,
+        2
+      ],
+      "size": [
+        6.69,
+        11.46
+      ]
+    },
+    {
+      "name": "bank-3",
+      "group": "Wet sand",
+      "cell": [
+        0,
+        23
+      ],
+      "span": [
+        8,
+        2
+      ],
+      "size": [
+        7.69,
+        13.18
+      ]
+    },
+    {
+      "name": "ripples-round",
+      "group": "Ripples",
+      "cell": [
+        17,
+        10
+      ],
+      "span": [
+        4,
+        4
+      ],
+      "size": [
+        4.38,
+        7.89
+      ],
+      "relief": 0.0068
+    },
+    {
+      "name": "ripples-along",
+      "group": "Ripples",
+      "cell": [
+        25,
+        13
+      ],
+      "span": [
+        6,
+        3
+      ],
+      "size": [
+        5.97,
+        10.94
+      ],
+      "relief": 0.006
+    },
+    {
+      "name": "ripples-across",
+      "group": "Ripples",
+      "cell": [
+        6,
+        17
+      ],
+      "span": [
+        5,
+        3
+      ],
+      "size": [
+        5.42,
+        9.94
+      ],
+      "relief": 0.0066
+    },
+    {
+      "name": "crust-round",
+      "group": "Crust",
+      "cell": [
+        5,
+        0
+      ],
+      "span": [
+        6,
+        7
+      ],
+      "size": [
+        2.34,
+        3.83
+      ],
+      "relief": 0.0075
+    },
+    {
+      "name": "crust-long",
+      "group": "Crust",
+      "cell": [
+        21,
+        5
+      ],
+      "span": [
+        9,
+        4
+      ],
+      "size": [
+        3.6,
+        5.52
+      ],
+      "relief": 0.0067
+    },
+    {
+      "name": "crust-crescent",
+      "group": "Crust",
+      "cell": [
+        0,
+        0
+      ],
+      "span": [
+        5,
+        8
+      ],
+      "size": [
+        1.7,
+        2.69
+      ],
+      "relief": 0.0113
+    },
+    {
+      "name": "sprinkle-1",
+      "group": "Pebbles",
+      "cell": [
+        4,
+        11
+      ],
+      "span": [
+        4,
+        4
+      ],
+      "size": [
+        1.01,
+        1.9
+      ],
+      "relief": 0.0237
+    },
+    {
+      "name": "sprinkle-2",
+      "group": "Pebbles",
+      "cell": [
         0,
         12
       ],
@@ -16,226 +279,390 @@
         4
       ],
       "size": [
-        2.53,
-        5.07
-      ]
+        1.02,
+        1.91
+      ],
+      "relief": 0.0236
     },
     {
-      "name": "scorch",
-      "group": "Stains",
+      "name": "sprinkle-3",
+      "group": "Pebbles",
       "cell": [
-        25,
+        21,
+        13
+      ],
+      "span": [
+        4,
+        4
+      ],
+      "size": [
+        1.02,
+        1.91
+      ],
+      "relief": 0.0236
+    },
+    {
+      "name": "trail-1",
+      "group": "Pebbles",
+      "cell": [
+        8,
         14
-      ],
-      "span": [
-        4,
-        4
-      ],
-      "size": [
-        2.53,
-        5.07
-      ]
-    },
-    {
-      "name": "damp",
-      "group": "Stains",
-      "cell": [
-        4,
-        15
-      ],
-      "span": [
-        4,
-        4
-      ],
-      "size": [
-        2.52,
-        5.04
-      ]
-    },
-    {
-      "name": "moss-round",
-      "group": "Moss",
-      "cell": [
-        17,
-        0
-      ],
-      "span": [
-        5,
-        5
-      ],
-      "size": [
-        3.15,
-        5.67
-      ]
-    },
-    {
-      "name": "moss-long",
-      "group": "Moss",
-      "cell": [
-        0,
-        19
       ],
       "span": [
         6,
         3
       ],
       "size": [
-        2.76,
-        4.97
-      ]
+        1.29,
+        2.37
+      ],
+      "relief": 0.0278
     },
     {
-      "name": "moss-ring",
-      "group": "Moss",
+      "name": "trail-2",
+      "group": "Pebbles",
       "cell": [
-        22,
-        0
-      ],
-      "span": [
-        5,
-        5
-      ],
-      "size": [
-        3.16,
-        5.69
-      ]
-    },
-    {
-      "name": "crack-1",
-      "group": "Cracks",
-      "cell": [
-        22,
-        21
-      ],
-      "span": [
-        6,
-        2
-      ],
-      "size": [
-        1.74,
-        3.25
-      ]
-    },
-    {
-      "name": "crack-2",
-      "group": "Cracks",
-      "cell": [
-        0,
-        22
-      ],
-      "span": [
-        6,
-        2
-      ],
-      "size": [
-        1.72,
-        3.22
-      ]
-    },
-    {
-      "name": "crack-3",
-      "group": "Cracks",
-      "cell": [
-        22,
-        23
-      ],
-      "span": [
-        6,
-        2
-      ],
-      "size": [
-        1.77,
-        3.32
-      ]
-    },
-    {
-      "name": "web-1",
-      "group": "Cracks",
-      "cell": [
-        27,
-        10
-      ],
-      "span": [
-        5,
-        4
-      ],
-      "size": [
-        1.88,
-        3.23
-      ]
-    },
-    {
-      "name": "web-2",
-      "group": "Cracks",
-      "cell": [
-        10,
+        14,
         14
       ],
       "span": [
-        5,
-        4
+        6,
+        3
       ],
       "size": [
-        1.7,
-        2.91
-      ]
+        1.29,
+        2.37
+      ],
+      "relief": 0.0279
     },
     {
-      "name": "paving-round",
-      "group": "Paving",
+      "name": "trail-3",
+      "group": "Pebbles",
       "cell": [
-        5,
-        0
+        0,
+        16
       ],
       "span": [
         6,
-        6
+        3
       ],
       "size": [
-        3.16,
-        4.86
+        1.29,
+        2.37
       ],
-      "relief": 0.0099
+      "relief": 0.0279
     },
     {
-      "name": "paving-long",
-      "group": "Paving",
+      "name": "slab-1",
+      "group": "Stones",
       "cell": [
-        10,
-        10
-      ],
-      "span": [
-        9,
-        4
-      ],
-      "size": [
-        3.37,
-        5.16
-      ],
-      "relief": 0.0107
-    },
-    {
-      "name": "paving-crescent",
-      "group": "Paving",
-      "cell": [
-        0,
-        0
-      ],
-      "span": [
         5,
         7
       ],
-      "size": [
-        2.13,
-        3.28
+      "span": [
+        6,
+        4
       ],
-      "relief": 0.0146
+      "size": [
+        0.92,
+        1.49
+      ],
+      "relief": 0.0957
     },
     {
-      "name": "cluster-1",
-      "group": "Pebbles",
+      "name": "slab-2",
+      "group": "Stones",
       "cell": [
-        27,
+        21,
+        9
+      ],
+      "span": [
+        6,
+        4
+      ],
+      "size": [
+        1.04,
+        1.69
+      ],
+      "relief": 0.0848
+    },
+    {
+      "name": "slab-3",
+      "group": "Stones",
+      "cell": [
+        11,
+        10
+      ],
+      "span": [
+        6,
+        4
+      ],
+      "size": [
+        0.92,
+        1.5
+      ],
+      "relief": 0.0954
+    },
+    {
+      "name": "rock-1",
+      "group": "Stones",
+      "cell": [
+        11,
+        17
+      ],
+      "span": [
+        4,
+        3
+      ],
+      "size": [
+        0.53,
+        0.95
+      ],
+      "relief": 0.0928
+    },
+    {
+      "name": "rock-2",
+      "group": "Stones",
+      "cell": [
+        15,
+        17
+      ],
+      "span": [
+        4,
+        3
+      ],
+      "size": [
+        0.53,
+        0.95
+      ],
+      "relief": 0.0928
+    },
+    {
+      "name": "rock-3",
+      "group": "Stones",
+      "cell": [
+        7,
+        20
+      ],
+      "span": [
+        3,
+        3
+      ],
+      "size": [
+        0.5,
+        0.88
+      ],
+      "relief": 0.0877
+    },
+    {
+      "name": "rock-4",
+      "group": "Stones",
+      "cell": [
+        10,
+        20
+      ],
+      "span": [
+        3,
+        3
+      ],
+      "size": [
+        0.51,
+        0.89
+      ],
+      "relief": 0.0865
+    },
+    {
+      "name": "rock-5",
+      "group": "Stones",
+      "cell": [
+        13,
+        20
+      ],
+      "span": [
+        3,
+        3
+      ],
+      "size": [
+        0.51,
+        0.88
+      ],
+      "relief": 0.0871
+    },
+    {
+      "name": "rock-6",
+      "group": "Stones",
+      "cell": [
+        30,
+        5
+      ],
+      "span": [
+        2,
+        3
+      ],
+      "size": [
+        0.35,
+        0.6
+      ],
+      "relief": 0.1109
+    },
+    {
+      "name": "stone-1",
+      "group": "Stones",
+      "cell": [
+        6,
+        15
+      ],
+      "span": [
+        2,
+        2
+      ],
+      "size": [
+        0.19,
+        0.44
+      ],
+      "relief": 0.0799
+    },
+    {
+      "name": "stone-2",
+      "group": "Stones",
+      "cell": [
+        30,
+        16
+      ],
+      "span": [
+        2,
+        2
+      ],
+      "size": [
+        0.18,
+        0.42
+      ],
+      "relief": 0.0834
+    },
+    {
+      "name": "stone-3",
+      "group": "Stones",
+      "cell": [
+        23,
+        17
+      ],
+      "span": [
+        2,
+        2
+      ],
+      "size": [
+        0.18,
+        0.42
+      ],
+      "relief": 0.0834
+    },
+    {
+      "name": "stone-4",
+      "group": "Stones",
+      "cell": [
+        30,
+        18
+      ],
+      "span": [
+        2,
+        2
+      ],
+      "size": [
+        0.19,
+        0.44
+      ],
+      "relief": 0.0799
+    },
+    {
+      "name": "stone-5",
+      "group": "Stones",
+      "cell": [
+        16,
+        20
+      ],
+      "span": [
+        2,
+        2
+      ],
+      "size": [
+        0.18,
+        0.42
+      ],
+      "relief": 0.0834
+    },
+    {
+      "name": "stone-6",
+      "group": "Stones",
+      "cell": [
+        18,
+        20
+      ],
+      "span": [
+        2,
+        2
+      ],
+      "size": [
+        0.19,
+        0.43
+      ],
+      "relief": 0.0816
+    },
+    {
+      "name": "stone-7",
+      "group": "Stones",
+      "cell": [
+        20,
+        20
+      ],
+      "span": [
+        2,
+        2
+      ],
+      "size": [
+        0.19,
+        0.43
+      ],
+      "relief": 0.0825
+    },
+    {
+      "name": "group-1",
+      "group": "Stones",
+      "cell": [
+        11,
+        0
+      ],
+      "span": [
+        5,
+        5
+      ],
+      "size": [
+        1.47,
+        2.44
+      ],
+      "relief": 0.0368
+    },
+    {
+      "name": "group-2",
+      "group": "Stones",
+      "cell": [
+        16,
+        0
+      ],
+      "span": [
+        5,
+        5
+      ],
+      "size": [
+        1.48,
+        2.47
+      ],
+      "relief": 0.0364
+    },
+    {
+      "name": "group-3",
+      "group": "Stones",
+      "cell": [
+        21,
         0
       ],
       "span": [
@@ -246,30 +673,30 @@
         1.49,
         2.48
       ],
-      "relief": 0.0121
+      "relief": 0.0363
     },
     {
-      "name": "cluster-2",
-      "group": "Pebbles",
+      "name": "group-4",
+      "group": "Stones",
       "cell": [
-        11,
-        5
+        26,
+        0
       ],
       "span": [
         5,
         5
       ],
       "size": [
-        1.49,
-        2.48
+        1.47,
+        2.44
       ],
-      "relief": 0.0121
+      "relief": 0.0368
     },
     {
-      "name": "cluster-3",
-      "group": "Pebbles",
+      "name": "group-5",
+      "group": "Stones",
       "cell": [
-        16,
+        11,
         5
       ],
       "span": [
@@ -280,81 +707,13 @@
         1.5,
         2.5
       ],
-      "relief": 0.012
+      "relief": 0.036
     },
     {
-      "name": "trail-1",
-      "group": "Pebbles",
-      "cell": [
-        8,
-        18
-      ],
-      "span": [
-        7,
-        3
-      ],
-      "size": [
-        1.92,
-        3.19
-      ],
-      "relief": 0.0141
-    },
-    {
-      "name": "trail-2",
-      "group": "Pebbles",
-      "cell": [
-        15,
-        18
-      ],
-      "span": [
-        7,
-        3
-      ],
-      "size": [
-        1.92,
-        3.2
-      ],
-      "relief": 0.0141
-    },
-    {
-      "name": "trail-3",
-      "group": "Pebbles",
-      "cell": [
-        22,
-        18
-      ],
-      "span": [
-        7,
-        3
-      ],
-      "size": [
-        1.92,
-        3.19
-      ],
-      "relief": 0.0141
-    },
-    {
-      "name": "slab-1",
+      "name": "group-6",
       "group": "Stones",
       "cell": [
-        4,
-        11
-      ],
-      "span": [
-        6,
-        4
-      ],
-      "size": [
-        1.32,
-        2.29
-      ],
-      "relief": 0.0374
-    },
-    {
-      "name": "slab-2",
-      "group": "Stones",
-      "cell": [
-        21,
+        16,
         5
       ],
       "span": [
@@ -362,384 +721,299 @@
         5
       ],
       "size": [
-        1.33,
-        2.3
+        1.48,
+        2.46
       ],
-      "relief": 0.0371
-    },
-    {
-      "name": "slab-3",
-      "group": "Stones",
-      "cell": [
-        26,
-        5
-      ],
-      "span": [
-        5,
-        5
-      ],
-      "size": [
-        1.34,
-        2.32
-      ],
-      "relief": 0.0368
-    },
-    {
-      "name": "slab-4",
-      "group": "Stones",
-      "cell": [
-        11,
-        0
-      ],
-      "span": [
-        6,
-        5
-      ],
-      "size": [
-        1.28,
-        2.22
-      ],
-      "relief": 0.0386
-    },
-    {
-      "name": "slab-5",
-      "group": "Stones",
-      "cell": [
-        5,
-        6
-      ],
-      "span": [
-        5,
-        5
-      ],
-      "size": [
-        1.34,
-        2.32
-      ],
-      "relief": 0.0368
-    },
-    {
-      "name": "slab-6",
-      "group": "Stones",
-      "cell": [
-        15,
-        14
-      ],
-      "span": [
-        5,
-        4
-      ],
-      "size": [
-        1.29,
-        2.24
-      ],
-      "relief": 0.0382
-    },
-    {
-      "name": "chip-1",
-      "group": "Stones",
-      "cell": [
-        6,
-        21
-      ],
-      "span": [
-        6,
-        3
-      ],
-      "size": [
-        0.56,
-        1.12
-      ],
-      "relief": 0.0401
-    },
-    {
-      "name": "chip-2",
-      "group": "Stones",
-      "cell": [
-        0,
-        7
-      ],
-      "span": [
-        4,
-        5
-      ],
-      "size": [
-        0.47,
-        0.95
-      ],
-      "relief": 0.0475
-    },
-    {
-      "name": "chip-3",
-      "group": "Stones",
-      "cell": [
-        0,
-        16
-      ],
-      "span": [
-        4,
-        3
-      ],
-      "size": [
-        0.59,
-        1.18
-      ],
-      "relief": 0.0381
-    },
-    {
-      "name": "chip-4",
-      "group": "Stones",
-      "cell": [
-        29,
-        14
-      ],
-      "span": [
-        3,
-        3
-      ],
-      "size": [
-        0.62,
-        1.24
-      ],
-      "relief": 0.0363
-    },
-    {
-      "name": "chip-5",
-      "group": "Stones",
-      "cell": [
-        29,
-        17
-      ],
-      "span": [
-        3,
-        3
-      ],
-      "size": [
-        0.62,
-        1.24
-      ],
-      "relief": 0.0363
-    },
-    {
-      "name": "chip-6",
-      "group": "Stones",
-      "cell": [
-        29,
-        20
-      ],
-      "span": [
-        3,
-        3
-      ],
-      "size": [
-        0.64,
-        1.27
-      ],
-      "relief": 0.0354
-    },
-    {
-      "name": "vine-1",
-      "group": "Vines",
-      "cell": [
-        12,
-        21
-      ],
-      "span": [
-        10,
-        2
-      ],
-      "size": [
-        2.3,
-        3.35
-      ],
-      "relief": 0.0057
-    },
-    {
-      "name": "vine-2",
-      "group": "Vines",
-      "cell": [
-        12,
-        23
-      ],
-      "span": [
-        10,
-        2
-      ],
-      "size": [
-        2.3,
-        3.35
-      ],
-      "relief": 0.0057
+      "relief": 0.0366
     },
     {
       "name": "leaf-1",
-      "group": "Leaves",
+      "group": "Litter",
       "cell": [
-        8,
+        30,
+        8
+      ],
+      "span": [
+        2,
+        1
+      ],
+      "size": [
+        0.18,
+        0.29
+      ],
+      "relief": 0.027
+    },
+    {
+      "name": "leaf-2",
+      "group": "Litter",
+      "cell": [
+        4,
         15
       ],
       "span": [
         2,
-        2
+        1
       ],
       "size": [
-        0.29,
-        0.45
-      ],
-      "relief": 0.0227
-    },
-    {
-      "name": "leaf-2",
-      "group": "Leaves",
-      "cell": [
-        6,
-        19
-      ],
-      "span": [
-        2,
-        2
-      ],
-      "size": [
-        0.29,
-        0.45
-      ],
-      "relief": 0.0225
-    },
-    {
-      "name": "leaf-3",
-      "group": "Leaves",
-      "cell": [
-        28,
-        23
-      ],
-      "span": [
-        2,
-        2
-      ],
-      "size": [
-        0.29,
-        0.44
-      ],
-      "relief": 0.023
-    },
-    {
-      "name": "leaf-4",
-      "group": "Leaves",
-      "cell": [
-        30,
-        23
-      ],
-      "span": [
-        2,
-        2
-      ],
-      "size": [
-        0.3,
-        0.46
+        0.22,
+        0.35
       ],
       "relief": 0.022
     },
     {
-      "name": "leaf-5",
-      "group": "Leaves",
+      "name": "leaf-3",
+      "group": "Litter",
       "cell": [
-        0,
-        24
+        4,
+        19
       ],
       "span": [
         2,
-        2
+        1
       ],
       "size": [
-        0.29,
-        0.44
+        0.18,
+        0.29
       ],
-      "relief": 0.023
+      "relief": 0.0272
+    },
+    {
+      "name": "leaf-4",
+      "group": "Litter",
+      "cell": [
+        30,
+        20
+      ],
+      "span": [
+        2,
+        1
+      ],
+      "size": [
+        0.24,
+        0.4
+      ],
+      "relief": 0.0197
+    },
+    {
+      "name": "leaf-5",
+      "group": "Litter",
+      "cell": [
+        30,
+        21
+      ],
+      "span": [
+        2,
+        1
+      ],
+      "size": [
+        0.24,
+        0.38
+      ],
+      "relief": 0.0204
     },
     {
       "name": "leaf-6",
-      "group": "Leaves",
+      "group": "Litter",
       "cell": [
-        2,
-        24
+        14,
+        23
       ],
       "span": [
         2,
-        2
+        1
       ],
       "size": [
-        0.29,
-        0.45
+        0.18,
+        0.29
       ],
-      "relief": 0.0227
+      "relief": 0.0272
     },
     {
       "name": "leaf-7",
-      "group": "Leaves",
+      "group": "Litter",
       "cell": [
-        4,
+        17,
         24
       ],
       "span": [
         2,
-        2
+        1
       ],
       "size": [
-        0.29,
-        0.44
+        0.23,
+        0.37
       ],
-      "relief": 0.023
+      "relief": 0.0211
     },
     {
       "name": "leaf-8",
-      "group": "Leaves",
+      "group": "Litter",
       "cell": [
-        6,
+        19,
         24
       ],
       "span": [
         2,
-        2
+        1
       ],
       "size": [
-        0.29,
-        0.45
+        0.18,
+        0.29
       ],
-      "relief": 0.0225
+      "relief": 0.0272
     },
     {
-      "name": "drift-1",
-      "group": "Leaves",
+      "name": "twig-1",
+      "group": "Litter",
+      "cell": [
+        0,
+        22
+      ],
+      "span": [
+        3,
+        1
+      ],
+      "size": [
+        0.27,
+        0.48
+      ],
+      "relief": 0.028
+    },
+    {
+      "name": "twig-2",
+      "group": "Litter",
+      "cell": [
+        8,
+        23
+      ],
+      "span": [
+        3,
+        1
+      ],
+      "size": [
+        0.4,
+        0.72
+      ],
+      "relief": 0.0188
+    },
+    {
+      "name": "twig-3",
+      "group": "Litter",
+      "cell": [
+        11,
+        23
+      ],
+      "span": [
+        3,
+        1
+      ],
+      "size": [
+        0.27,
+        0.49
+      ],
+      "relief": 0.0278
+    },
+    {
+      "name": "twig-4",
+      "group": "Litter",
+      "cell": [
+        8,
+        24
+      ],
+      "span": [
+        3,
+        1
+      ],
+      "size": [
+        0.27,
+        0.49
+      ],
+      "relief": 0.0278
+    },
+    {
+      "name": "twig-5",
+      "group": "Litter",
+      "cell": [
+        11,
+        24
+      ],
+      "span": [
+        3,
+        1
+      ],
+      "size": [
+        0.27,
+        0.49
+      ],
+      "relief": 0.0277
+    },
+    {
+      "name": "twig-6",
+      "group": "Litter",
+      "cell": [
+        14,
+        24
+      ],
+      "span": [
+        3,
+        1
+      ],
+      "size": [
+        0.27,
+        0.48
+      ],
+      "relief": 0.028
+    },
+    {
+      "name": "litter-1",
+      "group": "Litter",
       "cell": [
         19,
-        10
+        17
       ],
       "span": [
-        8,
-        4
+        4,
+        3
       ],
       "size": [
-        1.62,
-        2.37
+        1.08,
+        1.75
       ],
-      "relief": 0.0048
+      "relief": 0.0059
     },
     {
-      "name": "drift-2",
-      "group": "Leaves",
+      "name": "litter-2",
+      "group": "Litter",
       "cell": [
-        20,
-        14
+        0,
+        19
       ],
       "span": [
-        5,
-        4
+        4,
+        3
       ],
       "size": [
-        0.96,
-        1.43
+        1.0,
+        1.62
       ],
-      "relief": 0.0075
+      "relief": 0.0064
+    },
+    {
+      "name": "litter-3",
+      "group": "Litter",
+      "cell": [
+        23,
+        19
+      ],
+      "span": [
+        4,
+        3
+      ],
+      "size": [
+        1.06,
+        1.72
+      ],
+      "relief": 0.006
     }
   ]
 }
