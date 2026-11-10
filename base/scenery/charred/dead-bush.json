@@ -1,0 +1,7 @@
+{
+  "id": "scenery.charred-dead-bush",
+  "name": "Dead bush",
+  "category": "foliage",
+  "type": "prop",
+  "model": "asset.models.environment.charred-dead-bush"
+}

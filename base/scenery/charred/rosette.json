@@ -1,0 +1,7 @@
+{
+  "id": "scenery.charred-rosette",
+  "name": "Spiky rosette",
+  "category": "foliage",
+  "type": "prop",
+  "model": "asset.models.environment.charred-rosette"
+}

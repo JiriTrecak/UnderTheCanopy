@@ -1,0 +1,7 @@
+{
+  "id": "scenery.charred-twigs",
+  "name": "Dry twigs",
+  "category": "foliage",
+  "type": "prop",
+  "model": "asset.models.environment.charred-twigs"
+}

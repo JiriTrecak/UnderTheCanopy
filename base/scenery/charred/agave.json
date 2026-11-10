@@ -1,0 +1,7 @@
+{
+  "id": "scenery.charred-agave",
+  "name": "Flat rosette",
+  "category": "foliage",
+  "type": "prop",
+  "model": "asset.models.environment.charred-agave"
+}

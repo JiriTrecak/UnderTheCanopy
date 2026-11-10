@@ -1,0 +1,7 @@
+{
+  "id": "scenery.charred-sage-bush",
+  "name": "Sage bush",
+  "category": "foliage",
+  "type": "prop",
+  "model": "asset.models.environment.charred-sage-bush"
+}

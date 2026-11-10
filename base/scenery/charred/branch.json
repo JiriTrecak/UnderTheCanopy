@@ -1,0 +1,7 @@
+{
+  "id": "scenery.charred-branch",
+  "name": "Dead branch",
+  "category": "foliage",
+  "type": "prop",
+  "model": "asset.models.environment.charred-branch"
+}

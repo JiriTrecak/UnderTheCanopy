@@ -1,0 +1,7 @@
+{
+  "id": "scenery.charred-dry-shrub",
+  "name": "Dry shrub",
+  "category": "foliage",
+  "type": "prop",
+  "model": "asset.models.environment.charred-dry-shrub"
+}
