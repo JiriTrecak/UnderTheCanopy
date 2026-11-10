@@ -769,18 +769,19 @@ fn events(kit: &KitLook, line: &Line) -> Vec<Event> {
         // A right-angle turn between two diagonals: one slab square to the turn instead
         // of a corner piece standing at 45° to the cells it was made for.
         let (d_in, d_out) = (line.direction(k - 1), line.direction(k));
-        if !chamfer && role != KitRole::Diagonal && d_in.x.abs().min(d_in.y.abs()) > 0.3 {
-            if let Some((back, ahead, pieces)) = across(kit, node, origin, d_in, d_out) {
-                out.push(Event {
-                    from: first - back,
-                    to: last + ahead,
-                    pieces,
-                    first,
-                    last,
-                });
-                k += 1;
-                continue;
-            }
+        let slab = (!chamfer && role != KitRole::Diagonal && d_in.x.abs().min(d_in.y.abs()) > 0.3)
+            .then(|| across(kit, node, origin, d_in, d_out))
+            .flatten();
+        if let Some((back, ahead, pieces)) = slab {
+            out.push(Event {
+                from: first - back,
+                to: last + ahead,
+                pieces,
+                first,
+                last,
+            });
+            k += 1;
+            continue;
         }
         match rigid(kit, role, node, origin, along, snapped) {
             Some((arm, pieces)) => out.push(Event {
