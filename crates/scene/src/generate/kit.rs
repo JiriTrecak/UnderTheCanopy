@@ -45,9 +45,6 @@ const OVERLAP: f32 = 0.3;
 /// The longest chamfer a convex corner's two 45° turns enclose (a cell's diagonal and a
 /// little).
 const CHAMFER: f32 = 1.6;
-/// How far a wall's rock runs on under its foot (into the ground it stands on, or down
-/// through water deeper than its pieces reach), metres.
-const UNDER_FOOT: f32 = 3.0;
 /// How far a tall wall's plain face laps the pieces above and below it, metres.
 const SHEET_LAP: f32 = 0.3;
 /// How far a plain face runs on past either end of its stretch, metres.
@@ -65,6 +62,10 @@ pub(super) struct Input<'a> {
 pub(super) struct Placed {
     pub layout: RockLayout,
     pub covered: Vec<bool>,
+    /// Per segment, how far in the top plates of the pieces near each end reach (0: a
+    /// piece with no plate, such as a corner, stands there), so the wall's top meets
+    /// whatever rock is there.
+    pub plates: Vec<[f32; 2]>,
 }
 
 /// One point of a run: on the cells' edge at the wall's top.
@@ -487,9 +488,6 @@ struct Event {
     from: f32,
     to: f32,
     pieces: Vec<RockPiece>,
-    /// The vertices it stands on (a chamfer's two, or one twice).
-    first: f32,
-    last: f32,
 }
 
 impl Event {
@@ -498,8 +496,6 @@ impl Event {
             from: first,
             to: last,
             pieces: Vec::new(),
-            first,
-            last,
         }
     }
 }
@@ -720,7 +716,10 @@ fn events(kit: &KitLook, line: &Line) -> Vec<Event> {
                 d_in,
             )
         } else {
-            let role = if near(t.abs(), FRAC_PI_2, 0.26) {
+            // A right angle takes a corner, and so does a diagonal turning back along the
+            // cells (135°): the corner's arms meet the runs a little askew, but the rock
+            // runs on round it.
+            let role = if near(t.abs(), FRAC_PI_2, 0.26) || near(t.abs(), 3.0 * FRAC_PI_4, 0.2) {
                 Some(if t < 0.0 {
                     KitRole::Outer
                 } else {
@@ -741,7 +740,7 @@ fn events(kit: &KitLook, line: &Line) -> Vec<Event> {
                     t,
                     line.direction(k - 1),
                 ),
-                // Gentle turns bend; sharp ones break the run.
+                // Gentle turns bend; other sharp ones break the run.
                 None if t.abs() < 0.6 => {
                     k += 1;
                     continue;
@@ -766,21 +765,26 @@ fn events(kit: &KitLook, line: &Line) -> Vec<Event> {
             .iter()
             .map(|&s| line.at(s).drop)
             .fold(node.drop, f32::max);
-        // A right-angle turn between two diagonals: one slab square to the turn instead
-        // of a corner piece standing at 45° to the cells it was made for.
-        let (d_in, d_out) = (line.direction(k - 1), line.direction(k));
-        let slab = (!chamfer && role != KitRole::Diagonal && d_in.x.abs().min(d_in.y.abs()) > 0.3)
+        // A right angle takes one slab along the mean of its two runs instead of a corner
+        // piece, so the rim rounds it as a run of slabs would, with no notch or shard where
+        // a corner model met the slabs: just behind a convex corner's apex, across a
+        // concave one from edge to edge.
+        let (d_in, d_out) = (
+            line.direction(k - 1),
+            line.direction(if chamfer { k + 1 } else { k }),
+        );
+        let slab = (near(turned.abs(), FRAC_PI_2, 0.26)
+            && (role == KitRole::Outer || role == KitRole::Inner))
             .then(|| across(kit, node, origin, d_in, d_out))
             .flatten();
         if let Some((back, ahead, pieces)) = slab {
+            // Its reach is from the apex, which a chamfer's vertices stand short of.
             out.push(Event {
-                from: first - back,
-                to: last + ahead,
+                from: first + before - back,
+                to: last - after + ahead,
                 pieces,
-                first,
-                last,
             });
-            k += 1;
+            k += if chamfer { 2 } else { 1 };
             continue;
         }
         match rigid(kit, role, node, origin, along, snapped) {
@@ -788,8 +792,6 @@ fn events(kit: &KitLook, line: &Line) -> Vec<Event> {
                 from: first - (arm - before).max(0.0),
                 to: last + (arm - after).max(0.0),
                 pieces,
-                first,
-                last,
             }),
             // Without a piece a diagonal bends; a corner keeps the clean wall.
             None if role == KitRole::Diagonal => {}
@@ -985,8 +987,7 @@ fn fit(
 }
 
 /// The plain faces of `line`, for each run of one height: on a tall stretch what stands
-/// between the pieces along its top and those at its foot, and everywhere the rock on
-/// under the foot.
+/// between the pieces along its top and those at its foot.
 fn sheets(kit: &KitLook, line: &Line, path: usize, out: &mut Vec<RockSheet>) {
     let has_two = !pieces(kit, KitRole::Straight, 2, false).is_empty();
     let length = line.length();
@@ -1020,15 +1021,13 @@ fn sheets(kit: &KitLook, line: &Line, path: usize, out: &mut Vec<RockSheet>) {
                 nominal,
             };
             // The face between runs a little up into the pieces above and down into those
-            // below; the rock under the foot starts under the pieces' own feet, where the
-            // ground hides it.
+            // below. (A deep water's bed is a level down, D141: the pieces reach it.)
             if let Some((upper, lower)) = stack.bare() {
                 out.push(sheet(
                     f32::from(upper) * LEVEL - SHEET_LAP,
                     f32::from(lower) * LEVEL + SHEET_LAP,
                 ));
             }
-            out.push(sheet(nominal + SHEET_LAP, nominal + UNDER_FOOT));
         }
         open = here.map(|h| (cut, h));
     }
@@ -1039,6 +1038,7 @@ pub(super) fn place(input: &Input) -> Placed {
     let _span = tracing::info_span!("blocks_kits").entered();
     let segments = input.segments;
     let mut covered = vec![false; segments.len()];
+    let mut plates = vec![[0.0f32; 2]; segments.len()];
     let mut kits: Vec<RockKit> = input
         .kits
         .iter()
@@ -1085,28 +1085,19 @@ pub(super) fn place(input: &Input) -> Placed {
         let found = events(kit, &line);
         let rock = &mut kits[kit_index];
         let path = rock.paths.len();
-        let mut spans: Vec<(f32, f32)> = Vec::new();
+        // Each span pieces cover, with how far in their plates reach (the least of them).
+        let mut spans: Vec<(f32, f32, f32)> = Vec::new();
         let mut placed = Vec::new();
-        // Corner pieces, each only where it leaves room after the one before (otherwise
-        // a break: the clean wall at its corner).
-        let mut kept: Vec<Event> = Vec::new();
-        for e in found {
-            let clear = kept.last().is_none_or(|last| e.from >= last.to - 0.05);
-            let wraps = closed
-                && kept
-                    .first()
-                    .is_some_and(|first| e.to > first.from + length + 0.05);
-            let inside = closed || (e.from >= -0.05 && e.to <= length + 0.05);
-            if e.pieces.is_empty() || (clear && !wraps && inside) {
-                kept.push(e);
-            } else {
-                kept.push(Event::broken(e.first, e.last));
-            }
-        }
+        // Corner pieces, every one, even where it overlaps the one before or runs past
+        // the run's end (in a cove or round a bump a block wide): rock may overlap rock,
+        // and a gap would be a plain wall.
+        let kept: Vec<Event> = found;
         for e in &kept {
             placed.extend(e.pieces.iter().cloned());
+            // A corner's rock (a corner piece, or a slab turned across it) stands askew to
+            // both runs, so their tops keep to just behind the lips there, under it.
             if !e.pieces.is_empty() {
-                spans.push((e.from, e.to));
+                spans.push((e.from, e.to, 0.0));
             }
         }
         // The stretches between them (across the seam of a closed run).
@@ -1141,7 +1132,7 @@ pub(super) fn place(input: &Input) -> Placed {
         }
         for p in &placed[before..] {
             if let RockPlace::Bent { from, to, .. } = p.place {
-                spans.push((from, to));
+                spans.push((from, to, p.plate));
             }
         }
         if placed.is_empty() {
@@ -1151,13 +1142,32 @@ pub(super) fn place(input: &Input) -> Placed {
         rock.paths.push(bent_line.path());
         rock.pieces.extend(placed);
         // The segments the pieces cover: those whose middle lies inside one.
-        let inside = |x: f32| spans.iter().any(|&(f, t)| x >= f - 1e-3 && x <= t + 1e-3);
+        let inside = |x: f32| {
+            spans
+                .iter()
+                .any(|&(f, t, _)| x >= f - 1e-3 && x <= t + 1e-3)
+        };
+        let plate = |x: f32| {
+            spans
+                .iter()
+                .filter(|&&(f, t, _)| {
+                    (x >= f - 1e-3 && x <= t + 1e-3)
+                        || (closed && x + length >= f - 1e-3 && x + length <= t + 1e-3)
+                })
+                .map(|s| s.2)
+                .fold(f32::MAX, f32::min)
+        };
         for &i in &run {
             let seg = &segments[i];
             let (a, b) = (seg.face_at(0.0), seg.face_at(1.0));
             let along = project(&line, (a + b) * 0.5, b - a);
             if inside(along) || (closed && inside(along + length)) {
                 covered[i] = true;
+                // Near each end, a little in, where the piece standing there is.
+                plates[i] = [0.15, 0.85].map(|u| {
+                    let p = plate(project(&line, a + (b - a) * u, b - a));
+                    if p == f32::MAX { 0.0 } else { p }
+                });
             }
         }
     }
@@ -1166,6 +1176,7 @@ pub(super) fn place(input: &Input) -> Placed {
             kits: kits.into_iter().filter(|k| !k.pieces.is_empty()).collect(),
         },
         covered,
+        plates,
     }
 }
 
@@ -1297,11 +1308,21 @@ mod tests {
     }
 
     /// Every piece baked with the stand-ins: no point of a lip or top stands out past the
-    /// cells' edge.
+    /// cells' edge. (Not the slabs laid across convex corners: they round the corner off,
+    /// their ends reaching a little past both edges by design.)
     fn assert_behind_the_edge(blocks: &Blocks, layout: &RockLayout) {
         let mut models = |name: &str| Some(Arc::new(model(name)));
         for kit in &layout.kits {
-            let mesh = bake(kit, &mut models);
+            let kit = RockKit {
+                pieces: kit
+                    .pieces
+                    .iter()
+                    .filter(|p| !matches!(p.place, RockPlace::Rigid { turn, .. } if turn == 0.0))
+                    .cloned()
+                    .collect(),
+                ..kit.clone()
+            };
+            let mesh = bake(&kit, &mut models);
             assert!(!mesh.vertices.is_empty());
             for v in &mesh.vertices {
                 let [x, y, z] = v.position;

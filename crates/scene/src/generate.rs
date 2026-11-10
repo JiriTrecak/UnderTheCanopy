@@ -1458,18 +1458,6 @@ fn cliffs(
         .map(|(i, (s, &look))| kit_index[look].filter(|_| s.tail || stands[i]))
         .collect();
     kit::round(&mut segments, &kit_of);
-    // How far each look's pieces' plates reach in (the deepest of its pieces').
-    let plates: Vec<Option<f32>> = kit_looks
-        .iter()
-        .map(|k| {
-            k.and_then(|k| {
-                k.pieces
-                    .iter()
-                    .filter_map(|p| p.plate)
-                    .fold(None, |m: Option<f32>, p| Some(m.map_or(p, |m| m.max(p))))
-            })
-        })
-        .collect();
     let placed = (!kits.is_empty()).then(|| {
         kit::place(&kit::Input {
             segments: &segments,
@@ -1481,24 +1469,25 @@ fn cliffs(
         if (s.b - s.a).length() < 0.05 {
             continue;
         }
-        if placed.as_ref().is_some_and(|p| p.covered[i]) {
-            // The top stops short of the pieces' plates (a metre before their inner end).
-            let reach = plates[looks_of[i]].map_or(LIP, |p| (p - 1.0).max(LIP));
+        if let Some(placed) = placed.as_ref().filter(|p| p.covered[i]) {
+            // The top stops short of the plates of the pieces at each end (a metre
+            // before their inner end), or just behind the lips of pieces with none
+            // (corners), so it meets the rock there with no gap.
+            let reach = placed.plates[i].map(|p| (p - 1.0).max(LIP));
             lips.push(Lip {
                 a: s.face_at(0.0),
                 b: s.face_at(1.0),
                 down: s.down.normalize_or_zero(),
-                reach,
+                reach: reach[0].max(reach[1]),
                 tail: s.tail,
             });
             if s.tail {
                 continue;
             }
-            let k = reach / LIP;
-            let mut cut = s.clone();
-            for e in 0..2 {
-                cut.fronts[e] = s.faces[e] + (s.fronts[e] - s.faces[e]) * k;
-            }
+            let cut = Segment {
+                fronts: [0, 1].map(|e| s.faces[e] + (s.fronts[e] - s.faces[e]) * (reach[e] / LIP)),
+                ..s.clone()
+            };
             wall(None, &mut caps, &cut);
             continue;
         }

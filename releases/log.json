@@ -46,7 +46,8 @@
       "Canyon floors and wall feet fall into deeper, cooler shade, and long shadows soften with distance.",
       "Tall canyon walls read as single rock faces instead of stacked rows, and use far less memory.",
       "Editor: ramps are stamped in eight directions at a chosen width and length, joining two levels.",
-      "Editor: tools on a left toolbar with their settings in the side panel; maps load from a dialog and are renamed in place; selections turn with Q and E; mission scripts open from the map's settings."
+      "Editor: tools on a left toolbar with their settings in the side panel; maps load from a dialog and are renamed in place; selections turn with Q and E; mission scripts open from the map's settings.",
+      "Cliff and shore corners are rounded off with a single slab instead of jagged corner pieces."
     ],
     "fixed": [
       "Changing a map's weather or time of day in the editor no longer resets its atmosphere.",
@@ -56,7 +57,8 @@
       "Cliff tops over water no longer show a dark band of wet soil.",
       "Tall Charred cliffs no longer show stretched sand between their rocks, and a ledge's rim runs cleanly into a taller cliff.",
       "Cliff edges no longer form a spike where two diagonal walls meet at a right angle.",
-      "Water meets cliffs without gaps, and rims no longer show a line behind their edge stones."
+      "Water meets cliffs without gaps, and rims no longer show a line behind their edge stones.",
+      "Shores and cliff edges stay continuous rock: no water showing behind corners, no plain wall in narrow coves, no dark strip along wall feet beside ramps."
     ],
     "knownIssues": [
       "Maps no longer grow generated ground cover, rubble or scenery; hand-placed dressing comes next.",
