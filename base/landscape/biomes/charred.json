@@ -57,7 +57,7 @@
         "blend": 0.4,
         "breakup": 0.6,
         "fade": 4.0,
-        "tint": "#becfd7"
+        "tint": "#bacacf"
       },
       {
         "albedo": "asset.terrain.charred-fine-sand",
@@ -98,11 +98,11 @@
       {
         "albedo": "asset.terrain.charred-rocky-crust",
         "normal": "asset.terrain.charred-rocky-crust-normal",
-        "tiling": 1.25,
+        "tiling": 0.9,
         "blend": 0.4,
         "breakup": 0.6,
         "fade": 5.0,
-        "tint": "#aab7e8"
+        "tint": "#bab4d0"
       },
       {
         "albedo": "asset.terrain.charred-dust",
@@ -111,7 +111,7 @@
         "blend": 0.4,
         "breakup": 0.6,
         "fade": 5.0,
-        "tint": "#9c98b9"
+        "tint": "#9e94ad"
       }
     ]
   },
