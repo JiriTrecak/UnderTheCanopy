@@ -330,13 +330,32 @@ F = Frame(VIEWS['f'])
 # Spot F's blocks from column F_ORIGIN, made from a circle: `m` the round mesa three levels
 # over the dunes (level 4), its columns those whose centre lies within F_RADIUS metres of
 # F_CENTRE, its convex corners cut by the Round tool; `1` the dune ground round it (level 1),
-# reaching well past the frame so its edge stays out of sight. F looks south-west (yaw -55)
-# so the sun comes from behind its left shoulder, as the reference's shadows fall.
+# reaching well past the frame so its edge stays out of sight. F looks north-east (yaw -55)
+# so the sun comes from behind its left shoulder, as the reference's shadows fall. The mesa's
+# far half reaches F_FAR_STRETCH times further along F_FAR (away from the camera), since
+# its top falls away there (`f_tilt`) and the lower rim shows nearer on screen.
 F_CENTRE, F_RADIUS = (220.0, 84.0), 24.0
+F_FAR, F_FAR_STRETCH = (0.82, -0.58), 1.25
 F_ORIGIN, F_COLUMNS, F_ROWS = (44, 6), 24, 28
-F_BLOCKS = [''.join('m' if math.hypot((F_ORIGIN[0] + i) * 4 + 2 - F_CENTRE[0],
-                                      (F_ORIGIN[1] + j) * 4 + 2 - F_CENTRE[1]) < F_RADIUS else '1'
-                    for i in range(F_COLUMNS)) for j in range(F_ROWS)]
+
+
+def f_reach(dx, dz):
+    """How far (metres, the far half shrunk by F_FAR_STRETCH) an offset from F_CENTRE lies."""
+    far = dx * F_FAR[0] + dz * F_FAR[1]
+    across = -dx * F_FAR[1] + dz * F_FAR[0]
+    return math.hypot(far / F_FAR_STRETCH if far > 0 else far, across)
+
+
+def f_blocks():
+    """F's rows: the mesa's columns, less any with a single mesa neighbour (a spur)."""
+    mesa = {(i, j) for i in range(F_COLUMNS) for j in range(F_ROWS)
+            if f_reach((F_ORIGIN[0] + i) * 4 + 2 - F_CENTRE[0], (F_ORIGIN[1] + j) * 4 + 2 - F_CENTRE[1]) < F_RADIUS}
+    mesa = {(i, j) for i, j in mesa
+            if sum((i + di, j + dj) in mesa for di, dj in ((1, 0), (-1, 0), (0, 1), (0, -1))) > 1}
+    return [''.join('m' if (i, j) in mesa else '1' for i in range(F_COLUMNS)) for j in range(F_ROWS)]
+
+
+F_BLOCKS = f_blocks()
 F_CUTS = []
 
 # Each view's block map: its origin (block x, z), rows, cuts and each character's level.
@@ -544,9 +563,9 @@ ROCKS = [
     rock('slab-d', 41.3, 30.6, 75, at=0.0, ground=True),
     rock('slab-e', 43.2, 31.5, -30, at=0.0, ground=True),
     rock('slab-c', 42.2, 32.4, 140, 0.8, at=0.0, ground=True),
-    # F: lumpy rocks on the mesa's west cliff just under its rim, and a tall knob at the
-    # rim's north-west.
-    rock('mass-knob', 219.5, 59.5, 20, 1.6, 12.0),
+    # F: lumpy rocks on the mesa's west cliff just under its rim, and a tall knob on the
+    # sloping ground at the rim's north-west.
+    rock('mass-knob', 219.5, 59.5, 20, 1.6, at=0.0, ground=True),
     rock('mass-dome-b', 211.0, 60.1, 30, 1.0, 10.0),
     rock('mass-dome-c', 203.7, 64.4, 70, 1.1, 10.0),
     rock('mass-dome-d', 198.8, 69.9, 10, 1.1, 10.0),
@@ -1073,6 +1092,34 @@ def f_ground(px, py, x, z, d, level):
     return (DUNES if within(F_DUNES, px, py) else FINE_SAND), NONE
 
 
+# Spot F's tilt (D122's shape): the mesa top falls away towards its right and far rims,
+# as the reference's does, F_TILT centimetres at most, from F_TILT_START metres before
+# the mesa's middle to its rim along whichever of F_TILT_TOWARDS (the camera's right and
+# its far side) a corner lies further along. A rim's top and foot share their corners, so the cliff keeps its height and the
+# dunes at its foot dip with it, rising back to their level within F_TILT_FADE metres.
+F_TILT, F_TILT_START, F_TILT_FADE = 600, 4.0, 16.0
+F_TILT_TOWARDS = [(0.58, 0.82), F_FAR]
+
+
+def f_tilt():
+    """The shape offsets (cm, rows along x) of F_BOX's block corners."""
+    rows = []
+    for z in range(F_BOX[1], F_BOX[3] + 1, 4):
+        row = []
+        for x in range(F_BOX[0], F_BOX[2] + 1, 4):
+            dx, dz = x - F_CENTRE[0], z - F_CENTRE[1]
+            reach = f_reach(dx, dz)
+            # How far towards the rim along the tilt's directions (the far one stretched as
+            # the mesa is).
+            along = max((dx * ax + dz * az) / (F_FAR_STRETCH if (ax, az) == F_FAR and dx * ax + dz * az > 0
+                                               else 1.0) for ax, az in F_TILT_TOWARDS)
+            t = min(1.0, max(0.0, (along + F_TILT_START) / (F_RADIUS + F_TILT_START)))
+            fade = max(0.0, 1.0 - max(0.0, reach - F_RADIUS - 1) / F_TILT_FADE)
+            row.append(-round(F_TILT * t * t * (3 - 2 * t) * fade))
+        rows.append(row)
+    return rows
+
+
 # Spot F's ground details (D147): the two carved platforms, (piece, reference pixel x, y,
 # yaw in degrees, metres across), and the flat stones' clusters, strokes in reference
 # pixels on the mesa top: (points, radius in metres, density, seed).
@@ -1249,6 +1296,8 @@ def author():
                falloff=MOUND_FALLOFF, amount=MOUND)
     c.call('map_shape', map=M, op='roughen', points=B_ROUGH_STROKE, radius=B_ROUGH_REACH,
            falloff=0.5, amount=B_ROUGH, seed=7)
+    # F's mesa top tilted down towards its right and far rims.
+    c.call('map_shape', map=M, op='set', **{'from': [F_BOX[0], F_BOX[1]]}, values=f_tilt())
     # F's ground details: what lies on its mesa taken away, then its platforms and stones
     # laid again (the other details are the Detail brush's and stay as they are).
     c.call('map_details', map=M, op='erase', radius=12,
