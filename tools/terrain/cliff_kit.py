@@ -59,7 +59,8 @@ import materials  # noqa: E402
 SLAB = False        # spec "style": "slab": the top is a rock plate standing PROUD above y = 0
 CRISP = False       # piece "crisp": Tripo's fractured forms kept as they are (no remesh, no procedural
                     # plate or lip relief), shaded flat across sharp edges, coloured from its texture
-CRISP_END = 0.15    # a crisp piece's ends are cut this far past x = 0 and L, buried in its neighbours
+PLATE_BAND = 0.55   # a crisp slab's top this deep keeps the plan's scale (its plates' true thickness)
+UNDERCUT = 0.3      # a crisp slab's face stands this far behind its plates' rim above it
 PROUD = 0.06        # how far a slab's plate stands above the plateau (the contract allows 0.2)
 PLATE = 3.5         # how far a slab straight's plate reaches back from the edge (its `plate`)
 SINK = -0.06        # the plate's inner metre ends this far below the ground, so ground paint runs over it
@@ -93,14 +94,16 @@ def slab_top(Y, d, surface):
 def crisp_slab_top(Y, d, surface):
     """A crisp slab's top: Tripo's plates keep their own steps, tilts and cracks, the whole
     plate lifted so its median stands at PROUD, its relief squeezed to half and kept within
-    −0.15…0.2, and its inner metre sinking to SINK under the ground's paint."""
+    0.03…0.2 (the ground stops at the plate's back and sinks under it, so the top must cover
+    it), and its last half metre dipping to SINK, so its back rim goes under the ground."""
     top = (Y > -0.6) & (surface > 0.5) & (d > 0.3)
     mid = float(np.median(Y[top])) if top.any() else 0.0
     w = smoothstep(-1.0, -0.4, Y) * surface
     rel = (Y - mid) * 0.5
     soft = 0.2 * np.tanh(rel / 0.2)
     Y = np.where(Y > -1.0, Y + (PROUD + soft - Y) * w, Y)
-    inner = smoothstep(BACK - 1.2, BACK - 0.2, d) * smoothstep(-0.9, -0.3, Y) * surface
+    Y = np.where((w > 0.5) & (d > 0.0), np.maximum(Y, 0.03), Y)
+    inner = smoothstep(BACK - 0.5, BACK - 0.05, d) * smoothstep(-0.9, -0.3, Y) * surface
     Y = np.where(Y > -0.9, Y + (SINK + 0.5 * soft - Y) * inner, Y)
     return np.minimum(Y, 0.2)
 
@@ -221,7 +224,17 @@ def fit(obj, item):
     top, bottom = Y.max(), Y.min()
     crown = Y > top - 0.08 * (top - bottom)
     plateau = float(np.median(Y[crown]))
-    if SLAB:
+    if SLAB and CRISP and role == 'straight':
+        # The plates keep their modelled thickness (the plan's scale over the top 0.55 m),
+        # only the face below stretches to the drop: a low Tripo slab would otherwise come
+        # out with plates a metre thick.
+        s_plan = (L + 0.4) / (X.max() - X.min())
+        ub = min(PLATE_BAND / s_plan, 0.5 * (plateau - bottom))  # the plates' band, at the plan's scale
+        u = plateau - Y
+        t = PLATE_BAND / max(ub, 1e-6)
+        k = (depth + PROUD - ub * t) / (plateau - bottom - ub)
+        Y = PROUD - np.where(u <= ub, u * t, ub * t + (u - ub) * k)
+    elif SLAB:
         sy = (depth + PROUD) / (plateau - bottom)
         Y = (Y - plateau) * sy + PROUD
     else:
@@ -291,6 +304,8 @@ def fit(obj, item):
 
     # Over the drop: the lip stays behind the edge line, bulges within the contract.
     X, Z = clamp_drop(role, X, Y, Z)
+    if SLAB and CRISP and role == 'straight':
+        Z = undercut(X, Y, Z)
 
     # The top: flat at 0 behind the lip, its front LIP_FREE m keeping its relief; nothing above 0.
     # Only the top surface flattens (the highest rock of each 0.25 m column, not a cave's ceiling
@@ -318,6 +333,39 @@ def fit(obj, item):
         Y = np.minimum(Y, 0.0)
         Y = Y + lip_relief(item, role, X, Y, Z, d)
     put(obj, np.stack([X, Y, Z], axis=1))
+
+
+def undercut(X, Y, Z):
+    """A crisp slab's face starts UNDERCUT behind its plates' rim: along the run (0.25 m bins,
+    eased), the rim's front is the front-most rock in the plates' band; below the band the face
+    is held that far behind it, easing in over 0.25 m, so the plates overhang and throw a shadow
+    line onto the face."""
+    band = Y > PROUD - PLATE_BAND
+    ix = np.floor(X / 0.25).astype(np.int64)
+    lo = ix.min()
+    front = np.full(ix.max() - lo + 1, np.nan)
+    for i in np.unique(ix[band]):
+        front[i - lo] = Z[band & (ix == i)].max()
+    good = ~np.isnan(front)
+    if not good.any():
+        return Z
+    front = np.interp(np.arange(len(front)), np.flatnonzero(good), front[good])
+    front = np.convolve(np.pad(front, 1, mode='edge'), np.ones(3) / 3, mode='valid')
+    below = smoothstep(PROUD - PLATE_BAND, PROUD - PLATE_BAND - 0.25, Y)
+    # The face moves back as a whole (its blocks keep their relief), by how far its front-most
+    # rock in each bin stands past the line UNDERCUT behind the rim.
+    face = Y < PROUD - PLATE_BAND - 0.25
+    ffront = np.full(len(front), np.nan)
+    for i in np.unique(ix[face]):
+        ffront[i - lo] = Z[face & (ix == i)].max()
+    ok = ~np.isnan(ffront)
+    if not ok.any():
+        return Z
+    ffront = np.interp(np.arange(len(ffront)), np.flatnonzero(ok), ffront[ok])
+    push = np.maximum(ffront - (front - UNDERCUT), 0.0)
+    push = np.convolve(np.pad(push, 2, mode='edge'), np.ones(5) / 5, mode='valid')
+    shift = np.interp(X / 0.25 - lo - 0.5, np.arange(len(push)), push)
+    return Z - shift * below
 
 
 def clamp_drop(role, X, Y, Z):
@@ -478,9 +526,8 @@ def cut(obj, item):
     """Cuts the far ends and the back on their planes and closes the cuts."""
     role, L = item['role'], item.get('length', 4.0)
     # (game axis, value, keep side +1 = keep greater)
-    e = CRISP_END if CRISP else 0.0
     planes = {
-        'straight': [(0, -e, 1), (0, L + e, -1), (2, -BACK, 1)],
+        'straight': [(2, -BACK, 1)] if CRISP else [(0, 0.0, 1), (0, L, -1), (2, -BACK, 1)],
         'outer': [(0, -BACK, 1), (2, -BACK, 1)],
         'inner': [(0, -BACK, 1), (2, BACK, -1), (2, -BACK, 1), (0, BACK, -1)],
     }[role]
@@ -825,6 +872,9 @@ def close_mesh(obj):
             break
         fill_holes()
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    # recalc can settle on inward normals for a shell it can't close; a solid's volume is positive.
+    if bm.calc_volume(signed=True) < 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
     open_edges = sum(1 for e in bm.edges if len(e.link_faces) == 1)
     multi = sum(1 for e in bm.edges if len(e.link_faces) > 2)
     slivers = 0
@@ -933,11 +983,16 @@ def bake_vertex_colour(obj):
 
 def save_and_export(folder):
     os.makedirs(folder, exist_ok=True)
+    textured = any(n.type == 'TEX_IMAGE' for m in bpy.data.materials if m.users and m.node_tree
+                   for n in m.node_tree.nodes)
+    if textured:
+        materials.bake_occlusion()
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(folder, 'source.blend'))
     if os.path.exists(os.path.join(folder, 'source.blend1')):
         os.remove(os.path.join(folder, 'source.blend1'))
     bpy.ops.export_scene.gltf(filepath=os.path.join(folder, 'geometry.glb'), export_format='GLB',
-                              export_yup=True, export_apply=True, export_image_format='JPEG',
+                              export_yup=True, export_apply=True,
+                              export_image_format='AUTO' if textured else 'JPEG',
                               export_jpeg_quality=90, export_vertex_color='ACTIVE')
 
 
@@ -946,10 +1001,11 @@ def save_and_export(folder):
 VOXEL = 0.12          # remesh cell: chips and slivers smaller than this fuse into the mass
 TRIM = 0.3            # the remesh rounds a cut; this much is trimmed off each cut and stretched back
 BUDGET = {1: 2300, 2: 2900}   # triangles of a consolidated straight (corners take 1.15 of it)
-CRISP_BUDGET = {1: 2700, 2: 2900}  # a crisp straight: its fractures need the edges
+CRISP_BUDGET = {1: 5000, 2: 5000}  # a crisp straight: its chipped rims and bedded blocks are geometry
 ROCK = (0.46, 0.29, 0.21)     # the kit's sandstone in display values, under its occlusion (0.8x of the first set)
-SLAB_TOP = (0.52, 0.35, 0.27)  # a slab top cast by the form bake
-SLAB_FACE = (0.30, 0.17, 0.15) # the block below: dark maroon-brown
+SLAB_TOP = (0.28, 0.17, 0.13)  # a slab top: dusty mauve-brown, near the sand in value (target C)
+SLAB_FACE = (0.12, 0.065, 0.06) # the face below the plates: near-black maroon in game
+DUST = (0.25, 0.16, 0.10)      # sand settled in a plate's hollows
 
 
 def remesh_smooth(obj):
@@ -1104,10 +1160,11 @@ def vertex_texture_value(obj):
 
 
 def crisp_plates(obj, item):
-    """A crisp slab's top as real flagstones: Tripo's top is split into plates along its cracks
-    (dark in its texture or sunk in its form), each plate flattened onto its own plane (its
-    fitted tilt kept within 1–4°, a step of its own up to ±4 cm), and the cracks sunk 5 cm
-    below the plates either side, so they read as dark gaps, not soft grooves."""
+    """A crisp slab's top as real flagstones: Tripo's top is split into plates along its deep
+    cracks (dark in its texture or sunk in its form), each plate turned to its own tilt (1–4°)
+    and level (a step of up to ±4 cm) with its worn relief kept (dishes, crowns, flaked steps,
+    up to 7 cm), and the cracks sunk 5 cm below the plates either side, so they read as dark
+    gaps, not soft grooves."""
     bm = bmesh.new()
     bm.from_mesh(obj.data)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=5e-4)
@@ -1137,7 +1194,7 @@ def crisp_plates(obj, item):
     for _ in range(12):
         nb_sum = np.bincount(ev[:, 0], hy[ev[:, 1]], nv) + np.bincount(ev[:, 1], hy[ev[:, 0]], nv)
         hy = (hy + nb_sum) / (1 + nb_cnt)
-    crack = top & ((lum < 0.78 * local) | (Y < hy - 0.03))
+    crack = top & ((lum < 0.68 * local) | (Y < hy - 0.06))
     # Grow the cracks by one ring, so plates part cleanly.
     grow = crack.copy()
     a, b = ev[:, 0], ev[:, 1]
@@ -1182,8 +1239,10 @@ def crisp_plates(obj, item):
         f = min(max(slope, lo), hi) / slope
         gx, gz = gx * f, gz * f
         cx, cz = X[sel].mean(), Z[sel].mean()
+        fitted = coef[0] * X[sel] + coef[1] * Z[sel] + coef[2]
+        relief = np.clip(Y[sel] - fitted, -0.07, 0.07)  # dishes, crowns, flaked steps: kept
         c0 = float(np.median(Y[sel])) + rng.uniform(-0.04, 0.04)
-        newY[sel] = c0 + gx * (X[sel] - cx) + gz * (Z[sel] - cz)
+        newY[sel] = c0 + gx * (X[sel] - cx) + gz * (Z[sel] - cz) + relief
     # Cracks: below the lowest plate next to them.
     cr = np.flatnonzero(crack)
     floor = np.where(plate_id > 0, newY, np.inf)
@@ -1202,6 +1261,141 @@ def crisp_plates(obj, item):
     print('crisp plates: %d plates, %d crack vertices of %d on top' % (kept, int(crack.sum()), int(top.sum())))
 
 
+TEXTURE = 1024   # kit piece textures: exactly this square (the rock pass's tile arrays)
+
+
+# The kit's stone: the masses' shared palette (D129; tools/props/import_tripo.py), judged in game
+# under the Charred light against view A (lit top #774332, shoulder #5a2f27, face #2e1616).
+STONE_MEAN = '#3d1e15'
+STONE_DARK = '#301617'
+STONE_LIGHT = '#754831'
+STONE_CONTRAST = 1.3
+STONE_GRAIN = 0.06       # fine grain: texel value varies by about this much (weathered, pitted stone)
+
+
+def grade_stone(img):
+    """Regrades a baked base colour to the kit's stone (the masses' palette): the texture's own
+    light and dark kept round a new mean (`STONE_MEAN`, widened by `STONE_CONTRAST`), darker
+    texels leaning to `STONE_DARK`'s hue, lighter ones to `STONE_LIGHT`'s, and a fine grain of
+    about `STONE_GRAIN` in value, so Tripo's drifting colours (a lilac top, a blue-grey face)
+    become one warm dusty red-brown stone with weathered tops."""
+    px = materials.read(img)
+    h, w = px.shape[:2]
+    rgb = px[..., :3]
+    weights = np.array([0.2126, 0.7152, 0.0722], np.float32)
+    luma = np.maximum(rgb @ weights, 1e-4)
+
+    def colour(hex_):
+        return np.array([int(hex_[i:i + 2], 16) / 255 for i in (1, 3, 5)], np.float32)
+
+    mean = colour(STONE_MEAN)
+    # Tripo paints its cracks as hard, aliased dark lines: they stay dark, never black.
+    rel = np.maximum(np.log(luma / float(np.median(luma))) * STONE_CONTRAST, math.log(0.5))
+    lo, hi = np.percentile(rel, [5, 95])
+    t = np.clip((rel - lo) / max(hi - lo, 1e-4), 0.0, 1.0)[..., None]
+    dark, light = colour(STONE_DARK), colour(STONE_LIGHT)
+    chroma = (dark / float(dark @ weights)) * (1 - t) + (light / float(light @ weights)) * t
+    rng = np.random.default_rng(zlib.crc32(img.name.encode()))
+    grain = rng.normal(0.0, 1.0, (h, w)).astype(np.float32)
+    for _ in range(2):  # a fine grain, a texel or two across, not noise
+        grain = (grain + np.roll(grain, 1, 0) + np.roll(grain, 1, 1) + np.roll(grain, -1, 0) + np.roll(grain, -1, 1)) / 5
+    grain = 1.0 + STONE_GRAIN * grain / max(float(grain.std()), 1e-4) * 0.5
+    value = float(mean @ weights) * np.exp(rel) * grain
+    px[..., :3] = np.clip(chroma * value[..., None], 0.0, 1.0)
+    materials.write(img, px)
+
+
+def bake_textures(obj, high, item):
+    """A textured crisp piece (spec item "textured"): the reduced piece gets its own UV layout
+    (smart projection, islands packed with a margin, kept 16 px off the border) and one material
+    whose maps are baked from the full-detail fitted piece `high` (Tripo's material on it):
+    baseColor (its albedo), a tangent normal map (OpenGL +Y: the chipped rims and bedding
+    breaks the reduction loses) and an ORM (occlusion baked from `high`, roughness 0.85, metal
+    0), each exactly TEXTURE². The shared stone palette grades the base colour once
+    tools/assets/stone.py lands."""
+    me = obj.data
+    scene, layer = bpy.context.scene, bpy.context.view_layer
+    # Own UVs.
+    for uv in list(me.uv_layers):
+        me.uv_layers.remove(uv)
+    me.uv_layers.new(name='UVMap')
+    bpy.ops.object.select_all(action='DESELECT')
+    obj.select_set(True)
+    layer.objects.active = obj
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.01, area_weight=0.0,
+                             correct_aspect=True, scale_to_bounds=False)
+    bpy.ops.uv.pack_islands(rotate=True, margin=0.012)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    m = 16.0 / TEXTURE
+    uv = np.empty(len(me.loops) * 2, np.float32)
+    me.uv_layers.active.data.foreach_get('uv', uv)
+    me.uv_layers.active.data.foreach_set('uv', (m + uv * (1 - 2 * m)).astype(np.float32))
+    # One material, its maps baked from the full-detail piece.
+    mat = bpy.data.materials.new('rock')
+    mat.use_nodes = True
+    nt = mat.node_tree
+    bsdf = materials._bsdf(mat)
+    me.materials.clear()
+    me.materials.append(mat)
+
+    def image(name, colour):
+        img = bpy.data.images.new('%s-%s' % (obj.name, name), TEXTURE, TEXTURE, alpha=False)
+        if not colour:
+            img.colorspace_settings.name = 'Non-Color'
+        node = nt.nodes.new('ShaderNodeTexImage')
+        node.image = img
+        return node
+
+    base, normal, orm = image('base', True), image('normal', False), image('orm', False)
+    # Where a bake ray misses the full-detail piece the texel keeps what it held: a mid stone and
+    # a flat normal, so a miss reads as plain rock, never as a black seam.
+    fill = np.ones((TEXTURE, TEXTURE, 4), np.float32)
+    fill[..., :3] = (0.33, 0.2, 0.15)
+    materials.write(base.image, fill)
+    fill[..., :3] = (0.5, 0.5, 1.0)
+    materials.write(normal.image, fill)
+    materials._cycles(16)
+    bpy.ops.object.select_all(action='DESELECT')
+    high.select_set(True)
+    obj.select_set(True)
+    layer.objects.active = obj
+    reach = dict(use_selected_to_active=True, cage_extrusion=0.12, max_ray_distance=0.3, margin=16,
+                 margin_type='EXTEND', target='IMAGE_TEXTURES', use_clear=False)
+    nt.nodes.active = base
+    bpy.ops.object.bake(type='DIFFUSE', pass_filter={'COLOR'}, **reach)
+    grade_stone(base.image)
+    nt.nodes.active = normal
+    bpy.ops.object.bake(type='NORMAL', normal_space='TANGENT', **reach)
+    ao = bpy.data.images.new('%s-ao' % obj.name, TEXTURE, TEXTURE, alpha=False, float_buffer=True)
+    ao.colorspace_settings.name = 'Non-Color'
+    orm.image, keep = ao, orm.image
+    nt.nodes.active = orm
+    scene.world.light_settings.distance = 1.5
+    bpy.ops.object.bake(type='AO', **reach)
+    occ = np.clip(materials.read(ao)[..., 0], 0.0, 1.0)
+    px = np.ones((TEXTURE, TEXTURE, 4), np.float32)
+    px[..., 0] = 0.35 + 0.65 * occ
+    px[..., 1] = 0.85
+    px[..., 2] = 0.0
+    orm.image = keep
+    materials.write(keep, px)
+    bpy.data.images.remove(ao)
+    # Wire: base colour, normal map, ORM (roughness, metal and glTF occlusion).
+    nt.links.new(base.outputs['Color'], bsdf.inputs['Base Color'])
+    bump = nt.nodes.new('ShaderNodeNormalMap')
+    nt.links.new(normal.outputs['Color'], bump.inputs['Color'])
+    nt.links.new(bump.outputs['Normal'], bsdf.inputs['Normal'])
+    nt.nodes.remove(orm)  # the bake target; _wire adds the ORM's own node
+    materials._wire(mat, keep, True)
+    bpy.data.objects.remove(high, do_unlink=True)
+    for n in [n for n in nt.nodes if n.type == 'TEX_IMAGE' and n.image is not None]:
+        n.image.pack()
+    print('textures: %s' % ', '.join('%s %dx%d' % (n.image.name, *n.image.size)
+                                     for n in nt.nodes if n.type == 'TEX_IMAGE' and n.image))
+
+
 def sharp_edges(obj, angle=35.0):
     """Smooth shading within a fracture plane, hard across the fractures: edges whose faces
     meet at more than `angle` degrees are sharp (the glTF export splits them)."""
@@ -1209,9 +1403,6 @@ def sharp_edges(obj, angle=35.0):
     for p in me.polygons:
         p.use_smooth = True
     me.set_sharp_from_angle(angle=math.radians(angle))
-    for p in me.polygons:
-        if p.normal.z > 0.9:  # plate tops: flat, crisp slabs
-            p.use_smooth = False
     me.update()
 
 
@@ -1309,6 +1500,15 @@ def bake_crisp_colour(obj):
         base = base.copy()
         base[on, 0] *= 1 + warm[lid[on]]
         base[on, 2] *= 1 - warm[lid[on]]
+    if SLAB:
+        # A plate's broken side (steep, in the top 0.6 m): lighter than the face, catching sun.
+        side = (1 - top_w) * smoothstep(-0.75, -0.45, height) * smoothstep(0.55, 0.0, np.abs(up))
+        base = base * (1 - side[:, None]) + (0.92 * np.array(SLAB_TOP))[None, :] * side[:, None]
+        # On the tops: dust settles in the hollows (sand, not shadow), worn edges lighten.
+        dish = top_w * c
+        base = base * (1 - 0.55 * dish[:, None]) + np.array(DUST)[None, :] * (0.55 * dish)[:, None]
+        shade = shade / (1.0 - 0.4 * c) * (1.0 - 0.4 * c * (1 - top_w))
+        shade = shade * (1.0 + 0.1 * r * top_w)
     rgb = np.clip(base * (shade * ratio)[:, None], 0, 1)
     for att in [att for att in me.color_attributes if att.name == 'COLOR_0']:
         me.color_attributes.remove(att)
@@ -1502,12 +1702,22 @@ def finish(obj, item, folder, asset_id, title, tags, license_):
     if plated:
         slab_face(obj)
     close_mesh(obj)
+    textured = CRISP and item.get('textured', False)
+    if textured:
+        high = obj.copy()
+        high.data = obj.data.copy()
+        bpy.context.scene.collection.objects.link(high)
     if CRISP:
         to_budget(obj, item, keep_uv=True)
         close_mesh(obj)
         bake_crisp_colour(obj)
-        strip_to_rock(obj)
-        sharp_edges(obj)
+        # Hard breaks first: the normal map is baked against the shading the piece ships with
+        # (a textured piece breaks only at its big folds; its normal map carries the rest).
+        sharp_edges(obj, 60.0 if textured else 35.0)
+        if textured:
+            bake_textures(obj, high, item)
+        else:
+            strip_to_rock(obj)
     else:
         to_budget(obj, item)
         close_mesh(obj)
@@ -1580,7 +1790,9 @@ def run_fit(spec_path, source, only):
             obj = load(os.path.join(source, src['glb']), src.get('turn', 0))
             fit(obj, src)
             blend_ends(obj, src, canon)
-            if CRISP and SLAB and src['role'] == 'straight':
+            # Textured pieces keep Tripo's own plates (their normal map carries the cracks);
+            # untextured ones get their plates flattened along their cracks.
+            if CRISP and SLAB and src['role'] == 'straight' and not item.get('textured', False):
                 crisp_plates(obj, src)
             if not CRISP:
                 remesh_smooth(obj)
@@ -1743,8 +1955,25 @@ def run_preview(out, paths, strata=None, top=False, run=False, vcol=False):
                 for m in o.data.materials:
                     if m and m.use_nodes:
                         apply(m)
+        else:
+            # A textured piece as the rock pass draws it: its textures alone (the importer
+            # multiplies COLOR_0 in, which the pass ignores when a piece has a base colour).
+            for o in meshes:
+                for m in o.data.materials:
+                    if m and m.use_nodes:
+                        textures_only(m)
         x += spacing if run else (hi - lo) + 1.5
     stage_and_render(out, top)
+
+
+def textures_only(mat):
+    nt = mat.node_tree
+    for n in [n for n in nt.nodes if n.type == 'MIX']:
+        b = n.inputs['B'].links
+        a = n.inputs['A'].links
+        if b and b[0].from_node.type == 'VERTEX_COLOR' and a:
+            for link in list(n.outputs['Result'].links):
+                nt.links.new(a[0].from_socket, link.to_socket)
 
 
 def stage_and_render(out, top, floors=None):
