@@ -769,6 +769,57 @@ struct RockUniform {
     tiles: [u32; 4],
 }
 
+/// The most one buffer of a kit's rock holds: a map's rock is cut into parts of this size,
+/// far under the largest buffer a device must allow (WebGPU's 256 MiB).
+const PART_BYTES: u64 = 64 << 20;
+
+/// A stretch of a baked mesh that fits one pair of buffers: its vertices, and its
+/// triangles' indices (which count from the mesh's first vertex).
+#[derive(Debug, Clone, PartialEq)]
+struct Part {
+    vertices: Range<usize>,
+    indices: Range<usize>,
+}
+
+/// Cuts `mesh` into parts of at most `vertices` vertices and `indices` indices, in triangle
+/// order: pieces follow one another, each over its own vertices, so a part is a stretch of
+/// both lists. An error when a single triangle spans more vertices than a part holds.
+fn parts(mesh: &RockMesh, vertices: usize, indices: usize) -> Result<Vec<Part>> {
+    let mut out = Vec::new();
+    let mut first = 0;
+    // The part being gathered: its vertices from `from` up to `to`.
+    let (mut from, mut to) = (usize::MAX, 0);
+    for (t, triangle) in mesh.indices.chunks_exact(3).enumerate() {
+        let lo = triangle.iter().copied().min().unwrap_or(0) as usize;
+        let hi = triangle.iter().copied().max().unwrap_or(0) as usize + 1;
+        anyhow::ensure!(
+            hi <= mesh.vertices.len() && hi - lo <= vertices && indices >= 3,
+            "a cliff kit triangle spans {} vertices, more than one buffer holds ({vertices})",
+            hi - lo
+        );
+        let (grown_from, grown_to) = (from.min(lo), to.max(hi));
+        if t > first && (grown_to - grown_from > vertices || (t - first + 1) * 3 > indices) {
+            out.push(Part {
+                vertices: from..to,
+                indices: first * 3..t * 3,
+            });
+            first = t;
+            (from, to) = (lo, hi);
+        } else {
+            (from, to) = (grown_from, grown_to);
+        }
+    }
+    let end = mesh.indices.len() / 3;
+    if end > first {
+        out.push(Part {
+            vertices: from..to,
+            indices: first * 3..end * 3,
+        });
+    }
+    Ok(out)
+}
+
+/// One part of a kit's rock on the GPU (the kit's uniforms shared by its parts).
 struct GpuRockKit {
     vertices: wgpu::Buffer,
     indices: wgpu::Buffer,
@@ -870,29 +921,47 @@ impl RocksGpu {
                     resource: uniform.as_entire_binding(),
                 }],
             });
-            let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some("rock"),
-                contents: bytemuck::cast_slice(&mesh.vertices),
-                usage: wgpu::BufferUsages::VERTEX,
-            });
-            let indices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some("rock indices"),
-                contents: bytemuck::cast_slice(&mesh.indices),
-                usage: wgpu::BufferUsages::INDEX,
-            });
-            bytes += vertices.size() + indices.size();
-            let runs = runs_by(
-                |i| Vec3::from(mesh.vertices[i as usize].position),
-                &mesh.indices,
+            // No buffer larger than the device allows: the mesh in parts, each its own.
+            let room = PART_BYTES.min(device.limits().max_buffer_size);
+            let cut = parts(
+                &mesh,
+                (room / std::mem::size_of::<RockVertex>() as u64) as usize,
+                (room / 4) as usize,
+            )?;
+            tracing::info!(
+                vertices = mesh.vertices.len(),
+                triangles = mesh.indices.len() / 3,
+                parts = cut.len(),
+                "cliff kit rock"
             );
-            kits.push(GpuRockKit {
-                vertices,
-                indices,
-                group,
-                runs,
-                main: Vec::new(),
-                shadow: Vec::new(),
-            });
+            for part in cut {
+                let own = &mesh.vertices[part.vertices.clone()];
+                let base = part.vertices.start as u32;
+                let rebased: Vec<u32> = mesh.indices[part.indices]
+                    .iter()
+                    .map(|i| i - base)
+                    .collect();
+                let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                    label: Some("rock"),
+                    contents: bytemuck::cast_slice(own),
+                    usage: wgpu::BufferUsages::VERTEX,
+                });
+                let indices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                    label: Some("rock indices"),
+                    contents: bytemuck::cast_slice(&rebased),
+                    usage: wgpu::BufferUsages::INDEX,
+                });
+                bytes += vertices.size() + indices.size();
+                let runs = runs_by(|i| Vec3::from(own[i as usize].position), &rebased);
+                kits.push(GpuRockKit {
+                    vertices,
+                    indices,
+                    group: group.clone(),
+                    runs,
+                    main: Vec::new(),
+                    shadow: Vec::new(),
+                });
+            }
         }
         if kits.is_empty() {
             return Ok(None);
@@ -1065,6 +1134,48 @@ mod tests {
             lip_sink: 0.0,
             lip_bite: 0.0,
         }
+    }
+
+    /// A mesh too large for one buffer is cut into parts that each fit, together drawing
+    /// every triangle once over its own vertices; a triangle no part can hold is an error.
+    #[test]
+    fn a_large_mesh_is_cut_into_parts_that_fit() {
+        // Ten pieces of five vertices and two triangles, one after another.
+        let mut mesh = RockMesh::default();
+        for piece in 0..10u32 {
+            let base = piece * 5;
+            mesh.vertices.extend((0..5).map(|i| RockVertex {
+                position: [(base + i) as f32, 0.0, 0.0],
+                ..Zeroable::zeroed()
+            }));
+            mesh.indices.extend([0, 2, 1, 1, 2, 4].map(|i| base + i));
+        }
+        let whole = parts(&mesh, 1000, 3000).unwrap();
+        assert_eq!(
+            whole,
+            vec![Part {
+                vertices: 0..50,
+                indices: 0..60
+            }]
+        );
+        for (vertices, indices) in [(12, 3000), (1000, 9), (5, 3)] {
+            let cut = parts(&mesh, vertices, indices).unwrap();
+            assert!(cut.len() > 1);
+            let mut next = 0;
+            for part in &cut {
+                assert!(part.vertices.len() <= vertices && part.indices.len() <= indices);
+                assert_eq!(part.indices.start, next, "every triangle, in order");
+                next = part.indices.end;
+                for &i in &mesh.indices[part.indices.clone()] {
+                    assert!(part.vertices.contains(&(i as usize)));
+                }
+            }
+            assert_eq!(next, mesh.indices.len());
+        }
+        assert!(
+            parts(&mesh, 3, 3000).is_err(),
+            "a triangle spans four vertices"
+        );
     }
 
     /// A straight path bends a piece onto it: x along the path, scaled to fit, z out over
