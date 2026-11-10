@@ -57,7 +57,7 @@
         "blend": 0.4,
         "breakup": 0.6,
         "fade": 4.0,
-        "tint": "#bacacf"
+        "tint": "#acbbc3"
       },
       {
         "albedo": "asset.terrain.charred-fine-sand",
@@ -75,7 +75,7 @@
         "blend": 0.4,
         "breakup": 0.6,
         "fade": 3.0,
-        "tint": "#9a9fa8"
+        "tint": "#def7ff"
       },
       {
         "albedo": "asset.terrain.charred-rock-plates",
@@ -98,11 +98,11 @@
       {
         "albedo": "asset.terrain.charred-rocky-crust",
         "normal": "asset.terrain.charred-rocky-crust-normal",
-        "tiling": 0.9,
+        "tiling": 0.65,
         "blend": 0.4,
         "breakup": 0.6,
         "fade": 5.0,
-        "tint": "#bab4d0"
+        "tint": "#c3d8ff"
       },
       {
         "albedo": "asset.terrain.charred-dust",
@@ -111,7 +111,7 @@
         "blend": 0.4,
         "breakup": 0.6,
         "fade": 5.0,
-        "tint": "#9e94ad"
+        "tint": "#a09cb0"
       }
     ]
   },

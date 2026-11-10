@@ -8,7 +8,7 @@ Runs on Blender's bundled Python, which has numpy and OpenImageIO:
         tools/terrain/pack_ground.py <image> <asset name> \
         [--roughness 0.92] [--normal 2.5] [--blur 2] [--saturation 1] [--value 1] [--wrap blend|mend]
         [--flatten 0] [--level 0]
-        [--broad 0 --broad-size 48 --broad-shade 0] [--tags autumn] [--title "…"]
+        [--broad 0 --broad-size 48 --broad-shade 0] [--specks 0] [--tags autumn] [--title "…"]
 
 writes `base/assets/terrain/<asset name>/` (albedo.png, data.bin, source.png, asset.json) and
 `base/assets/terrain/<asset name>-normal/` (data.bin, asset.json), ids
@@ -136,6 +136,9 @@ def main():
                    help='texels: about how wide the broad relief\'s forms are')
     p.add_argument('--broad-shade', type=float, default=0.0,
                    help='0-1: how much darker the broad relief\'s hollows are in the albedo')
+    p.add_argument('--specks', type=float, default=0.0,
+                   help='lifts the fine light grain (a crust\'s lit lumps) by that much, the fine dark grain by '
+                        'half as much; 0 leaves it')
     p.add_argument('--tags', default='autumn')
     p.add_argument('--title', default=None)
     a = p.parse_args()
@@ -156,6 +159,11 @@ def main():
         albedo = np.clip(albedo - (broad - albedo.mean((0, 1))) * a.flatten, 0.0, 1.0)
     grey = albedo @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
     albedo = np.clip((grey[..., None] + (albedo - grey[..., None]) * a.saturation) * a.value, 0.0, 1.0)
+    if a.specks > 0:
+        fine_l = albedo @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
+        hp = fine_l - blur(fine_l, 2)
+        lift = np.where(hp > 0, hp, hp * 0.5) * a.specks
+        albedo = np.clip(albedo + lift[..., None], 0.0, 1.0)
     if relief is not None and a.broad_shade > 0:
         albedo = np.clip(albedo * (1.0 + np.clip(relief, -2.5, 2.5)[..., None] * 0.08 * a.broad_shade), 0.0, 1.0)
     lum = to_linear(albedo) @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
