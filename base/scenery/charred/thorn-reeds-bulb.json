@@ -1,0 +1,7 @@
+{
+  "id": "scenery.charred-thorn-reeds-bulb",
+  "name": "Bulb thorn reeds",
+  "category": "foliage",
+  "type": "prop",
+  "model": "asset.models.environment.charred-thorn-reeds-bulb"
+}
