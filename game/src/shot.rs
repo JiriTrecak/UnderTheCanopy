@@ -595,6 +595,16 @@ pub fn run(options: &Options, paths: &Paths, out: &Path, size: [u32; 2]) -> Resu
         renderer.statics().map(|s| s.stats),
         last.actors,
     );
+    if let Some(rocks) = renderer.terrain().and_then(|t| t.rocks.as_ref()) {
+        println!(
+            "  cliff rock {} vertices in {} buffers, {:.1} MiB | triangles drawn {}, into the sun's map {}",
+            rocks.vertices,
+            rocks.parts(),
+            rocks.bytes as f64 / 1048576.0,
+            rocks.triangles,
+            rocks.shadow_triangles
+        );
+    }
     if let Some(grass) = renderer.terrain().and_then(|t| t.grass()) {
         let blades = grass.read_blades(&gpu.device, &gpu.queue);
         println!(

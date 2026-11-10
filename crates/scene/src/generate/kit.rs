@@ -21,7 +21,9 @@
 
 use super::{Segment, corner};
 use canopy_render::environment::{KitLook, KitPieceLook, KitRole};
-use canopy_render::terrain::rocks::{RockKit, RockLayout, RockPath, RockPiece, RockPlace, Vary};
+use canopy_render::terrain::rocks::{
+    RockKit, RockLayout, RockPath, RockPiece, RockPlace, RockSheet, Vary,
+};
 use glam::Vec2;
 use std::collections::BTreeMap;
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4};
@@ -43,6 +45,13 @@ const OVERLAP: f32 = 0.3;
 /// The longest chamfer a convex corner's two 45° turns enclose (a cell's diagonal and a
 /// little).
 const CHAMFER: f32 = 1.6;
+/// How far a wall's rock runs on under its foot (into the ground it stands on, or down
+/// through water deeper than its pieces reach), metres.
+const UNDER_FOOT: f32 = 3.0;
+/// How far a tall wall's plain face laps the pieces above and below it, metres.
+const SHEET_LAP: f32 = 0.3;
+/// How far a plain face runs on past either end of its stretch, metres.
+const SHEET_OVERRUN: f32 = 0.75;
 
 /// What the wall's segments are for the kits: the kit each segment's look has (none: the
 /// clean wall), and whether it can take pieces at all (not falling into a void).
@@ -410,24 +419,66 @@ impl Line {
     }
 }
 
-/// The layers of a drop from the top: levels per piece, two-level pieces first where the
-/// kit has them. None for a low step.
-fn layers(drop: f32, has_two: bool) -> Option<Vec<u8>> {
+/// One layer of a wall's pieces: `levels` tall, its top `below` levels under the wall's.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Layer {
+    levels: u8,
+    below: u8,
+}
+
+/// The pieces down a drop of `levels` levels, from the top.
+#[derive(Debug, Clone, PartialEq)]
+struct Stack {
+    levels: u8,
+    layers: Vec<Layer>,
+}
+
+impl Stack {
+    /// The levels no piece stands on (from, to, under the wall's top): a tall wall's
+    /// plain face.
+    fn bare(&self) -> Option<(u8, u8)> {
+        self.layers.windows(2).find_map(|pair| {
+            let from = pair[0].below + pair[0].levels;
+            (from < pair[1].below).then_some((from, pair[1].below))
+        })
+    }
+}
+
+/// The layers of a drop: a one-level piece along the top (the kit's rim) over a foot of
+/// two levels, two-level pieces where the kit has them; on a wall taller than that the
+/// levels between stay bare, a plain face of rock ([`RockSheet`]). A drop of two levels
+/// is one piece (or two). None for a low step.
+fn layers(drop: f32, has_two: bool) -> Option<Stack> {
     // As many levels as the drop holds (a little short still counts); the pieces' height
     // scales to the rest, so a wall into deep water reaches its bed and a lower drop (a
     // ramp's side as it falls) sinks its feet, down to where only a low step is left.
     if drop < LOW_DROP {
         return None;
     }
-    let levels = ((drop + DROP_SLACK) / LEVEL).floor().max(1.0);
-    let mut left = levels as u8;
-    let mut out = Vec::new();
-    while left > 0 {
-        let take = if has_two && left >= 2 { 2 } else { 1 };
-        out.push(take);
-        left -= take;
+    let levels = ((drop + DROP_SLACK) / LEVEL).floor().clamp(1.0, 250.0) as u8;
+    let mut layers = Vec::new();
+    let mut fill = |from: u8, count: u8| {
+        let mut below = from;
+        while below < from + count {
+            let take = if has_two && from + count - below >= 2 {
+                2
+            } else {
+                1
+            };
+            layers.push(Layer {
+                levels: take,
+                below,
+            });
+            below += take;
+        }
+    };
+    if levels <= 2 {
+        fill(0, levels);
+    } else {
+        fill(0, 1);
+        fill(levels - 2, 2);
     }
-    Some(out)
+    Some(Stack { levels, layers })
 }
 
 /// Something at a vertex of a run that straight pieces don't run through: a corner piece
@@ -539,11 +590,10 @@ fn rigid(
 ) -> Option<(f32, Vec<RockPiece>)> {
     let has_two = !pieces(kit, role, 2, turn > 0.0).is_empty();
     let stack = layers(node.drop, has_two)?;
-    let nominal = stack.iter().map(|&l| f32::from(l) * LEVEL).sum::<f32>();
+    let nominal = f32::from(stack.levels) * LEVEL;
     let mut out = Vec::new();
-    let mut offset = 0.0;
     let mut arm = 0.0f32;
-    for (layer, &levels) in stack.iter().enumerate() {
+    for (layer, &Layer { levels, below }) in stack.layers.iter().enumerate() {
         let options = pieces(kit, role, levels, turn > 0.0);
         if options.is_empty() {
             return None;
@@ -560,13 +610,12 @@ fn rigid(
                 top: node.top,
                 drop: node.drop,
             },
-            offset,
+            offset: -f32::from(below) * LEVEL,
             height: f32::from(levels) * LEVEL,
             nominal,
             plate: piece.plate.unwrap_or(0.0),
             vary: vary(origin, layer as i64, false, piece.plate.is_some()),
         });
-        offset -= f32::from(levels) * LEVEL;
     }
     Some((arm, out))
 }
@@ -692,7 +741,7 @@ fn straights(
     let has_two = !pieces(kit, KitRole::Straight, 2, false).is_empty();
     // The drop's layers every half metre; a part runs while they stay the same.
     let steps = ((to - from) / 0.5).ceil().max(1.0) as usize;
-    let samples: Vec<(f32, Option<Vec<u8>>)> = (0..=steps)
+    let samples: Vec<(f32, Option<Stack>)> = (0..=steps)
         .map(|i| {
             let s = from + (to - from) * i as f32 / steps as f32;
             (s, layers(line.at(s).drop, has_two))
@@ -721,14 +770,13 @@ fn fit(
     path: usize,
     from: f32,
     to: f32,
-    stack: &[u8],
+    stack: &Stack,
     out: &mut Vec<RockPiece>,
 ) {
     let length = to - from;
-    let nominal = stack.iter().map(|&l| f32::from(l) * LEVEL).sum::<f32>();
+    let nominal = f32::from(stack.levels) * LEVEL;
     let mut layers_out = Vec::new();
-    let mut offset = 0.0;
-    for (layer, &levels) in stack.iter().enumerate() {
+    for (layer, &Layer { levels, below }) in stack.layers.iter().enumerate() {
         let options = pieces(kit, KitRole::Straight, levels, false);
         // Fitted by how far each piece advances (its length less the overlaps).
         let mut lengths: Vec<f32> = options
@@ -782,10 +830,13 @@ fn fit(
             .filter(|f| f.0 <= fewest + 1 && f.1 <= STRETCH * 0.7)
             .collect();
         let start = line.at(from).p;
+        // By the layer too: a wall's top row and its foot row then often differ in their
+        // count of pieces, and their seams don't stand over each other.
         let pick = hash(&[
             (start.x * 4.0).round() as i64,
             (start.y * 4.0).round() as i64,
             11,
+            layer as i64,
         ]);
         let list = if easy.is_empty() {
             fits.iter()
@@ -846,7 +897,7 @@ fn fit(
                     from: s - reach,
                     to: end + reach,
                 },
-                offset,
+                offset: -f32::from(below) * LEVEL,
                 height: f32::from(levels) * LEVEL,
                 nominal,
                 plate: piece.plate.unwrap_or(0.0),
@@ -854,9 +905,58 @@ fn fit(
             });
             s = end;
         }
-        offset -= f32::from(levels) * LEVEL;
     }
     out.extend(layers_out);
+}
+
+/// The plain faces of `line`, for each run of one height: on a tall stretch what stands
+/// between the pieces along its top and those at its foot, and everywhere the rock on
+/// under the foot.
+fn sheets(kit: &KitLook, line: &Line, path: usize, out: &mut Vec<RockSheet>) {
+    let has_two = !pieces(kit, KitRole::Straight, 2, false).is_empty();
+    let length = line.length();
+    let steps = (length / 0.5).ceil().max(1.0) as usize;
+    let at = |i: usize| length * i as f32 / steps as f32;
+    let stack = |i: usize| layers(line.at(at(i)).drop, has_two);
+    let mut open: Option<(f32, Stack)> = None;
+    for i in 0..=steps + 1 {
+        let here = if i <= steps { stack(i) } else { None };
+        if open.as_ref().map(|o| &o.1) == here.as_ref() {
+            continue;
+        }
+        // A cut falls halfway between two samples, as the pieces' own.
+        let cut = if i == 0 {
+            0.0
+        } else if i > steps {
+            length
+        } else {
+            (at(i - 1) + at(i)) * 0.5
+        };
+        if let Some((from, stack)) = open {
+            let nominal = f32::from(stack.levels) * LEVEL;
+            // Each runs on past its ends, behind its neighbour's (or straight on past the
+            // line's), so no gap opens between them.
+            let sheet = |upper: f32, lower: f32| RockSheet {
+                path,
+                from: from - SHEET_OVERRUN,
+                to: cut + SHEET_OVERRUN,
+                upper,
+                lower,
+                nominal,
+            };
+            // The face between runs a little up into the pieces above and down into those
+            // below; the rock under the foot starts under the pieces' own feet, where the
+            // ground hides it.
+            if let Some((upper, lower)) = stack.bare() {
+                out.push(sheet(
+                    f32::from(upper) * LEVEL - SHEET_LAP,
+                    f32::from(lower) * LEVEL + SHEET_LAP,
+                ));
+            }
+            out.push(sheet(nominal + SHEET_LAP, nominal + UNDER_FOOT));
+        }
+        open = here.map(|h| (cut, h));
+    }
 }
 
 /// Stands the kits' pieces along the walls.
@@ -871,6 +971,7 @@ pub(super) fn place(input: &Input) -> Placed {
             rock: k.rock.clone(),
             paths: Vec::new(),
             pieces: Vec::new(),
+            sheets: Vec::new(),
         })
         .collect();
     for (kit_index, run, closed) in chains(segments, &input.kit_of) {
@@ -971,6 +1072,7 @@ pub(super) fn place(input: &Input) -> Placed {
         if placed.is_empty() {
             continue;
         }
+        sheets(kit, &line, path, &mut rock.sheets);
         rock.paths.push(bent_line.path());
         rock.pieces.extend(placed);
         // The segments the pieces cover: those whose middle lies inside one.
@@ -1388,6 +1490,27 @@ mod tests {
         }
         let (segments, placed) = laid(&blocks);
         let kit = &placed.layout.kits[0];
+        // The mesa's wall (thirteen levels, twelve over the notch): pieces along its top
+        // level and its lowest two only, and a plain face over the levels between.
+        let mut tall = 0;
+        for p in kit.pieces.iter().filter(|p| p.nominal > 30.0) {
+            assert!(
+                (p.offset, p.height) == (0.0, 3.0)
+                    || (p.offset, p.height) == (6.0 - p.nominal, 6.0),
+                "a piece {} m down a wall of {} m",
+                -p.offset,
+                p.nominal
+            );
+            tall += 1;
+        }
+        assert!(tall > 20, "the mesa keeps its rim and its foot");
+        assert!(
+            kit.sheets.iter().any(|s| (s.upper, s.lower, s.nominal)
+                == (3.0 - SHEET_LAP, 33.0 + SHEET_LAP, 39.0)
+                && s.to - s.from > 20.0),
+            "{:?}",
+            kit.sheets
+        );
         let mut models = |name: &str| Some(Arc::new(model(name)));
         let mesh = bake(kit, &mut models);
         let triangles: Vec<[Vec3; 3]> = mesh
