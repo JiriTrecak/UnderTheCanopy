@@ -138,7 +138,7 @@ def main():
                    help='0-1: how much darker the broad relief\'s hollows are in the albedo')
     p.add_argument('--specks', type=float, default=0.0,
                    help='lifts the fine light grain (a crust\'s lit lumps) by that much, the fine dark grain by '
-                        'half as much; 0 leaves it')
+                        'half as much; below 0 evens the fine grain out instead; 0 leaves it')
     p.add_argument('--tags', default='autumn')
     p.add_argument('--title', default=None)
     a = p.parse_args()
@@ -159,7 +159,7 @@ def main():
         albedo = np.clip(albedo - (broad - albedo.mean((0, 1))) * a.flatten, 0.0, 1.0)
     grey = albedo @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
     albedo = np.clip((grey[..., None] + (albedo - grey[..., None]) * a.saturation) * a.value, 0.0, 1.0)
-    if a.specks > 0:
+    if a.specks != 0:
         fine_l = albedo @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
         hp = fine_l - blur(fine_l, 2)
         lift = np.where(hp > 0, hp, hp * 0.5) * a.specks
