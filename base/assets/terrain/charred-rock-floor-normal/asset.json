@@ -1,0 +1,19 @@
+{
+  "id": "asset.terrain.charred-rock-floor-normal",
+  "name": "Charred rock floor · normal/height",
+  "kind": "terrain-material",
+  "tags": [
+    "lookdev",
+    "imagegen",
+    "desert",
+    "charred"
+  ],
+  "resources": [
+    {
+      "role": "data",
+      "index": 1,
+      "format": "bin"
+    }
+  ],
+  "license": "Original ImageGen terrain texture for Under the Canopy (gpt-image-2), made seamless and packed by tools/terrain/pack_ground.py."
+}

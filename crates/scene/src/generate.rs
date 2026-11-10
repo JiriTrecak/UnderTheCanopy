@@ -927,7 +927,7 @@ fn cell_paint(
             let painted: Vec<bool> = (0..span * span)
                 .map(|i| same(ground.0[i]) && !crossed[i])
                 .collect();
-            weights = faded(&painted, span, layer.fade, index as u32);
+            weights = faded(&painted, crossed, span, layer.fade, index as u32);
         }
         out.push(PaintLayer {
             material: layer.albedo.clone(),
@@ -943,9 +943,14 @@ fn cell_paint(
 /// nearest one as a smoothstep of `1 − d / width`, the width wandering between half and one and a half
 /// times `fade` with large, gentle world noise (about 12 m across, seeded by the layer),
 /// so the edge fades over a few metres to a faint trace and never follows the cells.
+/// The fade keeps to the ground it was painted on (D147): walls (`crossed` cells) part the
+/// open cells into stretches of ground, and a vertex takes paint only from the stretches
+/// of the open cells around it, so a mesa's floor never spreads down its cliff onto the
+/// sand below, nor that sand up onto its rim (ramps and slopes join their levels' ground).
 /// Integer hashing and plain arithmetic only: the same weights on every machine.
-fn faded(painted: &[bool], span: usize, fade: f32, seed: u32) -> Vec<f32> {
+fn faded(painted: &[bool], crossed: &[bool], span: usize, fade: f32, seed: u32) -> Vec<f32> {
     let side = span + 1;
+    let ground = stretches(crossed, span);
     let reach = (fade * 1.5).ceil() as usize + 1;
     // Painted cells counted over every rectangle (a summed-area table), so vertices with
     // nothing painted within reach are skipped at once.
@@ -970,10 +975,28 @@ fn faded(painted: &[bool], span: usize, fade: f32, seed: u32) -> Vec<f32> {
             if count(x0, z0, x1, z1) == 0 {
                 continue;
             }
+            // The stretches of ground this vertex lies on: those of the open cells around
+            // it (none under a wall, which then takes the paint of any).
+            let mut own = [u32::MAX; 4];
+            for (slot, (cx, cz)) in [(0, 0), (1, 0), (0, 1), (1, 1)]
+                .into_iter()
+                .map(|(dx, dz)| ((vx + dx).checked_sub(1), (vz + dz).checked_sub(1)))
+                .enumerate()
+            {
+                if let (Some(cx), Some(cz)) = (cx, cz)
+                    && cx < span
+                    && cz < span
+                {
+                    own[slot] = ground[cz * span + cx];
+                }
+            }
+            let anywhere = own.iter().all(|&g| g == u32::MAX);
             let mut nearest = f32::MAX;
             for cz in z0..z1 {
                 for cx in x0..x1 {
-                    if !painted[cz * span + cx] {
+                    if !painted[cz * span + cx]
+                        || !(anywhere || own.contains(&ground[cz * span + cx]))
+                    {
                         continue;
                     }
                     let dx = (cx as f32 - vx as f32)
@@ -990,6 +1013,39 @@ fn faded(painted: &[bool], span: usize, fade: f32, seed: u32) -> Vec<f32> {
             let t = (1.0 - d / width).clamp(0.0, 1.0);
             out[vz * side + vx] = t * t * (3.0 - 2.0 * t);
         }
+    }
+    out
+}
+
+/// The stretches of ground the walls part: each open cell's stretch (cells joined edge to
+/// edge without crossing a wall share one), `u32::MAX` for a cell a wall crosses. Labelled
+/// in scan order, so the same on every machine.
+fn stretches(crossed: &[bool], span: usize) -> Vec<u32> {
+    let mut out = vec![u32::MAX; span * span];
+    let mut next = 0u32;
+    let mut stack = Vec::new();
+    for start in 0..span * span {
+        if crossed[start] || out[start] != u32::MAX {
+            continue;
+        }
+        out[start] = next;
+        stack.push(start);
+        while let Some(i) = stack.pop() {
+            let (x, z) = (i % span, i / span);
+            let around = [
+                (x > 0).then(|| i - 1),
+                (x + 1 < span).then(|| i + 1),
+                (z > 0).then(|| i - span),
+                (z + 1 < span).then(|| i + span),
+            ];
+            for j in around.into_iter().flatten() {
+                if !crossed[j] && out[j] == u32::MAX {
+                    out[j] = next;
+                    stack.push(j);
+                }
+            }
+        }
+        next += 1;
     }
     out
 }
@@ -1632,7 +1688,8 @@ mod tests {
         let side = span + 1;
         let painted: Vec<bool> = (0..span * span).map(|i| i == 12 * span + 12).collect();
         let fade = 4.0;
-        let w = faded(&painted, span, fade, 1);
+        let open = vec![false; span * span];
+        let w = faded(&painted, &open, span, fade, 1);
         for corner in [(12, 12), (13, 12), (12, 13), (13, 13)] {
             assert_eq!(w[corner.1 * side + corner.0], 1.0);
         }
@@ -1640,7 +1697,25 @@ mod tests {
         assert!(along.windows(2).all(|p| p[1] <= p[0]), "{along:?}");
         assert!(along[1] > 0.0 && along[1] < 1.0);
         assert_eq!(w[12 * side + 13 + 7], 0.0);
-        assert_eq!(w, faded(&painted, span, fade, 1));
+        assert_eq!(w, faded(&painted, &open, span, fade, 1));
+    }
+
+    /// Paint fades over the ground it was painted on, not across a wall onto the ground
+    /// on its other side.
+    #[test]
+    fn faded_paint_stops_at_walls() {
+        let span = 24;
+        let side = span + 1;
+        // A wall along column 10; paint on the cells just left of it.
+        let crossed: Vec<bool> = (0..span * span).map(|i| i % span == 10).collect();
+        let painted: Vec<bool> = (0..span * span).map(|i| i % span == 9).collect();
+        let w = faded(&painted, &crossed, span, 4.0, 1);
+        // Spreads left, over its own ground; nothing past the wall.
+        assert!(w[12 * side + 8] > 0.0);
+        assert!(w[12 * side + 7] > 0.0);
+        for x in 12..side {
+            assert_eq!(w[12 * side + x], 0.0, "vertex {x}");
+        }
     }
 
     /// A void in a plateau: its floor sinks to the abyss's depth under the rim, and the
