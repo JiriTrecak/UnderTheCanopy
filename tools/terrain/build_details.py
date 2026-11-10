@@ -156,7 +156,11 @@ def shapes(alpha, join, bands, grid=None):
         pad = 3
         x0, y0 = max(0, x0 - pad) * step, max(0, y0 - pad) * step
         x1, y1 = min(w, (x1 + pad) * step), min(h, (y1 + pad) * step)
-        mask = np.repeat(np.repeat(labels == index, step, 0), step, 1)[:h, :w]
+        # The labels cover whole steps only: a shape reaching the sheet's last few pixels
+        # keeps its full box.
+        mask = np.zeros((h, w), bool)
+        grown = np.repeat(np.repeat(labels == index, step, 0), step, 1)[:h, :w]
+        mask[:grown.shape[0], :grown.shape[1]] = grown
         out.append((mask[y0:y1, x0:x1], (x0, y0, x1, y1)))
     return out
 
