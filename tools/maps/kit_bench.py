@@ -53,7 +53,7 @@ c.call('map_blocks', map=M, op='round', **{'from': [16, 16]}, to=[40, 40])
 
 # The Mesa and its ramp down the south side.
 c.call('map_blocks', map=M, op='level', **{'from': [56, 16]}, to=[103.9, 43.9], level=2)
-c.call('map_blocks', map=M, op='ramp', **{'from': [74, 42]}, to=[74, 50], radius=1, level=2)
+c.call('map_blocks', map=M, op='ramp', at=[74, 44], direction='s', width=3, length=2)
 
 # The Slope at the Mesa's south-east.
 print(c.call('map_blocks', map=M, op='slope', points=[[92, 44], [102, 44]], radius=2, mode='rise'))

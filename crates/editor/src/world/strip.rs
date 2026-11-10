@@ -118,6 +118,38 @@ fn tool_button(ui: &mut Ui, tool: BlockTool, on: bool) -> bool {
         .clicked()
 }
 
+/// One of Ramp's eight directions: an arrow pointing the way the ramp falls (downhill),
+/// north up as the map is drawn.
+fn fall_button(ui: &mut Ui, dir: u8, on: bool, name: &str) -> bool {
+    let (rect, response) = ui.allocate_exact_size(vec2(24.0, 24.0), Sense::click());
+    let label = format!("Falls {name}");
+    response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, true, on, &label));
+    let hovered = response.hovered();
+    let painter = ui.painter();
+    if on {
+        painter.rect(
+            rect,
+            5,
+            SELECTED,
+            Stroke::new(1.0, SOFT),
+            egui::StrokeKind::Inside,
+        );
+    } else if hovered {
+        painter.rect_filled(rect, 5, RAISED);
+    }
+    let color = if on {
+        TEXT
+    } else if hovered {
+        SOFT
+    } else {
+        MUTED
+    };
+    let (dx, dz) = canopy_content::map::blocks::RAMP_DIRECTIONS[usize::from(dir - 1)];
+    let way = vec2(dx as f32, dz as f32).normalized() * 14.0;
+    painter.arrow(rect.center() - way * 0.5, way, Stroke::new(1.8, color));
+    response.on_hover_text(label).clicked()
+}
+
 /// A segment of a choice.
 fn segment(ui: &mut Ui, on: bool, text: &str) -> bool {
     ui.selectable_label(on, RichText::new(text).size(12.0))
@@ -766,11 +798,21 @@ fn settings(
             note(ui, "Shift clears the grass");
         }
         BlockTool::Ramp => {
-            let mut r = session.blocks.radius;
-            ui.add(egui::Slider::new(&mut r, 0..=8).text("blocks each side"));
-            session.blocks.radius = r;
+            let state = &mut session.blocks;
+            for (dir, _, name) in super::ramp::COMPASS {
+                if fall_button(ui, dir, state.ramp.dir == dir, name) {
+                    state.ramp.dir = dir;
+                }
+            }
             divider(ui);
-            note(ui, "drag from a cliff's top down to its foot");
+            let most = super::ramp::MOST;
+            ui.add(egui::Slider::new(&mut state.ramp.width, 1..=most).text("blocks wide"));
+            ui.add(egui::Slider::new(&mut state.ramp.length, 1..=most).text("blocks long"));
+            divider(ui);
+            match &state.ramp_note {
+                Some(why) => note(ui, why),
+                None => note(ui, "click across a cliff · R turns · Shift removes"),
+            }
         }
         BlockTool::Slope => {
             let options: &[(&str, bool)] = &[("Brush", false), ("Lasso", true)];

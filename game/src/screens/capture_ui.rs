@@ -932,6 +932,7 @@ fn map_flows(ui: &mut Ui) {
     );
     undo_all(ui, 5);
     ui.check(unsaved(ui) == 0, "undo takes the slope back");
+    ramp_flows(ui);
 
     ui.flow("views");
     for (view_name, key) in [
@@ -1061,6 +1062,159 @@ fn map_flows(ui: &mut Ui) {
             "undo takes the new map away, its tab too",
         );
     }
+}
+
+/// The Ramp stamp (D140) on Frozen Dream: a cliff and a diagonal cliff made through the
+/// tools, the direction arrows and the size sliders, an axis ramp and a diagonal one
+/// stamped by a click where they show, a spot with no cliff refused with its reason, and
+/// one undo taking a stamp back.
+fn ramp_flows(ui: &mut Ui) {
+    use egui::{Key, Modifiers, PointerButton};
+    use serde_json::json;
+    const MAP: &str = "frozen-dream";
+    ui.flow("ramp: a cliff to stamp across");
+    let blocks = |ui: &mut Ui, args: serde_json::Value| {
+        let mut args = args;
+        args["map"] = json!(MAP);
+        ui.editor.run_tool("map_blocks", args)
+    };
+    // The plain (level 1); a plateau (level 2) west of x = 128; another north-west of
+    // the diagonal x + z = 256.
+    let made = blocks(
+        ui,
+        json!({"op": "level", "from": [40, 40], "to": [215, 215], "level": 1}),
+    )
+    .and_then(|_| {
+        blocks(
+            ui,
+            json!({"op": "level", "from": [40, 40], "to": [127, 120], "level": 2}),
+        )
+    })
+    .and_then(|_| {
+        blocks(
+            ui,
+            json!({"op": "level", "fill": true, "level": 2,
+                "points": [[40, 136], [120, 136], [40, 216]]}),
+        )
+    });
+    ui.check(made.is_ok(), "the cliffs are made through the tools");
+    // Whether a ramp lies at `at`: taking it away works, and is undone again.
+    let ramp_at = |ui: &mut Ui, at: [f32; 2]| {
+        let there = blocks(ui, json!({"op": "unramp", "at": at})).is_ok();
+        if there {
+            ui.key(Key::Z, Modifiers::COMMAND);
+            ui.settle();
+        }
+        there
+    };
+
+    ui.flow("ramp: settings");
+    ui.click("Ramp");
+    ui.settle();
+    ui.check(
+        ui.find("blocks wide").is_some() && ui.find("blocks long").is_some(),
+        "Ramp's width and length are labelled sliders",
+    );
+    for name in ["Falls south-east", "Falls north", "Falls east"] {
+        ui.click(name);
+        ui.check(
+            ui.find(name).is_some_and(|w| w.on),
+            &format!("the direction picker picks {name}"),
+        );
+    }
+    // The camera close over each spot, the pointer on it (never over the tool strips).
+    let hover = |ui: &mut Ui, at: [f32; 2], height: f32| -> Option<egui::Pos2> {
+        ui.editor.set_map_camera(at, 60.0, 0.0, 0.8);
+        ui.frames(10);
+        let p = ui.editor.map_screen_point([at[0], height, at[1]])?;
+        if !(300.0..1600.0).contains(&p.x) || !(150.0..700.0).contains(&p.y) {
+            return None;
+        }
+        ui.send(vec![egui::Event::PointerMoved(p)]);
+        ui.frames(4);
+        Some(p)
+    };
+
+    ui.flow("ramp: an axis stamp");
+    let axis = [128.0, 80.0];
+    match hover(ui, axis, 4.5) {
+        Some(p) => {
+            ui.key(Key::R, Modifiers::NONE);
+            ui.check(
+                ui.find("Falls south-east").is_some_and(|w| w.on),
+                "R turns the ramp an eighth",
+            );
+            ui.key(Key::R, Modifiers::SHIFT);
+            ui.check(
+                ui.find("Falls east").is_some_and(|w| w.on),
+                "Shift R turns it back",
+            );
+            ui.frames(4);
+            ui.check(
+                ui.shows("click across a cliff"),
+                "across the cliff the stamp fits",
+            );
+            let _ = ui.shoot("editor-ui-ramp-axis");
+            ui.click_at(p, PointerButton::Primary);
+            ui.settle();
+            let laid = ramp_at(ui, axis);
+            ui.check(laid, "a click lays the ramp across the cliff");
+        }
+        None => {
+            ui.check(false, "the cliff is in view");
+        }
+    }
+
+    ui.flow("ramp: a diagonal stamp");
+    ui.click("Falls south-east");
+    let diagonal = [80.0, 176.0];
+    match hover(ui, diagonal, 4.5) {
+        Some(p) => {
+            ui.check(
+                ui.shows("click across a cliff"),
+                "across the diagonal cliff the stamp fits",
+            );
+            let _ = ui.shoot("editor-ui-ramp-diagonal");
+            ui.click_at(p, PointerButton::Primary);
+            ui.settle();
+            let laid = ramp_at(ui, diagonal);
+            ui.check(laid, "the diagonal ramp is laid");
+        }
+        None => {
+            ui.check(false, "the diagonal cliff is in view");
+        }
+    }
+
+    ui.flow("ramp: refused where nothing joins");
+    let flat = [180.0, 70.0];
+    match hover(ui, flat, 3.0) {
+        Some(p) => {
+            ui.check(
+                ui.shows("Its foot must be one level below its top"),
+                "on flat ground the stamp says why it does not fit",
+            );
+            let _ = ui.shoot("editor-ui-ramp-invalid");
+            ui.click_at(p, PointerButton::Primary);
+            ui.settle();
+            let laid = ramp_at(ui, flat);
+            ui.check(!laid, "a click there lays nothing");
+        }
+        None => {
+            ui.check(false, "the plain is in view");
+        }
+    }
+
+    ui.flow("ramp: one undo per stamp");
+    ui.send(vec![egui::Event::PointerMoved(egui::pos2(690.0, 560.0))]);
+    ui.key(Key::Z, Modifiers::COMMAND);
+    ui.settle();
+    let (diagonal_left, axis_left) = (ramp_at(ui, diagonal), ramp_at(ui, axis));
+    ui.check(
+        !diagonal_left && axis_left,
+        "one undo takes the diagonal stamp back and leaves the axis one",
+    );
+    undo_all(ui, 8);
+    ui.check(unsaved(ui) == 0, "undo takes the ramps and cliffs back");
 }
 
 /// The reference overlay on Frozen Dream: its panel, a picture from a path, I hiding and

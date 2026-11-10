@@ -1,7 +1,7 @@
 //! The block editor (D80): a map is shaped as columns of blocks, 4 × 4 cells each, and
 //! its heights, water and closed cells are made from them: raise and lower, set a level,
-//! paint a kind, ramps dragged from top to foot, diagonal cuts, kinds painted cell by
-//! cell, and the face each cliff takes. Block tools work on a dragged box or along a
+//! paint a kind, ramps stamped across a cliff (`ramp`), diagonal cuts, kinds painted cell
+//! by cell, and the face each cliff takes. Block tools work on a dragged box or along a
 //! brush stroke. The Generated view (G) shows the world the biome makes of the blocks.
 //!
 //! Every edit changes the blocks, makes the map's grids from them (`Blocks::apply`) and
@@ -17,6 +17,7 @@ pub mod mesh;
 mod minimap;
 pub mod palette;
 pub mod picking;
+pub mod ramp;
 pub mod reference;
 pub mod sculpt;
 pub mod settings;
@@ -29,9 +30,7 @@ use crate::map::tools::Picked;
 use crate::map::view::{Out, matrices, navigate, pick, project, step};
 use crate::theme::*;
 use canopy_content::map::MAP_HALO;
-use canopy_content::map::blocks::{
-    BLOCK, Block, BlockKind, Blocks, Cut, MAX_LEVEL, RAMP_DIRECTIONS, ramp_direction,
-};
+use canopy_content::map::blocks::{BLOCK, Block, BlockKind, Blocks, Cut, MAX_LEVEL};
 use egui::{Color32, Rect, RichText, Sense, Stroke as Line, Ui, pos2};
 use glam::{Vec2, Vec3};
 
@@ -44,7 +43,8 @@ pub enum BlockTool {
     Level,
     /// The dragged area to the chosen kind.
     Paint,
-    /// A ramp dragged from its top to its foot (Shift: back to ground).
+    /// A ramp stamped across a cliff, falling the chosen way at the chosen size (Shift:
+    /// the ramp under the pointer taken away).
     Ramp,
     /// A diagonal cut at the clicked corner (again or Shift: removed).
     Cut,
@@ -159,7 +159,7 @@ impl BlockTool {
             BlockTool::Level => "Drag from a block: the area takes its level",
             BlockTool::Paint => "Drag over blocks to make them the chosen kind",
             BlockTool::Ramp => {
-                "Drag from the top of a cliff down to its foot: the ramp falls that way, the brush wide (Shift removes)"
+                "Click across a cliff to stamp a ramp falling the chosen way, joining its two levels (R turns it, Shift removes)"
             }
             BlockTool::Cut => "Click near a block's corner to cut it diagonally (again removes)",
             BlockTool::Cells => {
@@ -199,15 +199,18 @@ impl BlockTool {
     /// Whether the tool works along a stroke rather than a box.
     fn strokes(self, brush: bool) -> bool {
         match self {
-            BlockTool::Ramp
-            | BlockTool::Cells
+            BlockTool::Cells
             | BlockTool::Ground
             | BlockTool::Walls
             | BlockTool::Grass
             | BlockTool::Shape
             | BlockTool::Slope
             | BlockTool::Detail => true,
-            BlockTool::Cut | BlockTool::Place | BlockTool::Select | BlockTool::Lights => false,
+            BlockTool::Ramp
+            | BlockTool::Cut
+            | BlockTool::Place
+            | BlockTool::Select
+            | BlockTool::Lights => false,
             _ => brush,
         }
     }
@@ -416,6 +419,9 @@ pub struct State {
     /// widened or refused).
     pub slope: slope::SlopeMode,
     pub slope_note: Option<String>,
+    /// What Ramp stamps, and why it does not fit where the pointer is.
+    pub ramp: ramp::Stamp,
+    pub ramp_note: Option<String>,
     /// The Detail brush (D133).
     pub detail: detail::Brush,
     pub drag: Option<Drag>,
@@ -523,6 +529,8 @@ impl Default for State {
             contours: true,
             slope: slope::SlopeMode::default(),
             slope_note: None,
+            ramp: ramp::Stamp::default(),
+            ramp_note: None,
             detail: detail::Brush::default(),
             drag: None,
             view: View::Blocks,
@@ -712,10 +720,11 @@ pub struct BlockOp {
     pub kind: BlockKind,
     /// Level: the level to set (default: the level where the drag began).
     pub level: Option<u8>,
-    /// Cut: the world point (x, z) whose nearest corner of `to` is cut.
+    /// Cut: the world point (x, z) whose nearest corner of `to` is cut; Ramp: where the
+    /// ramp is centred (or, removing, a point on it).
     pub point: Option<[f32; 2]>,
-    /// The stroke in world cells (x, z): a brush tool's line, a ramp from its top to its
-    /// foot, the cells painted (or with `fill`, the outline filled).
+    /// The stroke in world cells (x, z): a brush tool's line, the cells painted (or with
+    /// `fill`, the outline filled).
     pub path: Vec<[f32; 2]>,
     /// Block tools follow `path` instead of the box.
     pub brush: bool,
@@ -730,6 +739,8 @@ pub struct BlockOp {
     pub ground: u8,
     /// Slope: which side of the edge gives way.
     pub slope: slope::SlopeMode,
+    /// Ramp: what it stamps, centred on `point`.
+    pub ramp: ramp::Stamp,
 }
 
 impl BlockOp {
@@ -750,6 +761,7 @@ impl BlockOp {
             sculpt: None,
             ground: 0,
             slope: slope::SlopeMode::default(),
+            ramp: ramp::Stamp::default(),
         }
     }
 }
@@ -811,11 +823,7 @@ pub fn footprint(blocks: &Blocks, op: &BlockOp) -> Vec<(i32, i32)> {
         return area(op.from, op.to).collect();
     }
     let reach = op.radius.max(0.0) * BLOCK as f32 + BLOCK as f32 * 0.5;
-    let path = if op.tool == BlockTool::Ramp && op.path.len() > 1 {
-        vec![op.path[0], op.path[op.path.len() - 1]]
-    } else {
-        op.path.clone()
-    };
+    let path = &op.path;
     let (lo, hi) = path.iter().fold(
         (Vec2::splat(f32::MAX), Vec2::splat(f32::MIN)),
         |(lo, hi), p| (lo.min(Vec2::from_array(*p)), hi.max(Vec2::from_array(*p))),
@@ -823,7 +831,7 @@ pub fn footprint(blocks: &Blocks, op: &BlockOp) -> Vec<(i32, i32)> {
     let (x0, z0) = blocks.column_at(lo.x - reach, lo.y - reach);
     let (x1, z1) = blocks.column_at(hi.x + reach, hi.y + reach);
     area((x0, z0), (x1, z1))
-        .filter(|&(x, z)| blocks.get(x, z).is_some() && to_path(centre(x, z), &path) <= reach)
+        .filter(|&(x, z)| blocks.get(x, z).is_some() && to_path(centre(x, z), path) <= reach)
         .collect()
 }
 
@@ -879,7 +887,7 @@ pub fn apply(session: &mut Session, op: &BlockOp) -> Option<crate::tabs::Edit> {
         BlockTool::Raise => "Raise blocks",
         BlockTool::Level => "Level blocks",
         BlockTool::Paint => "Paint blocks",
-        BlockTool::Ramp if reverse => "Remove ramps",
+        BlockTool::Ramp if reverse => "Remove a ramp",
         BlockTool::Ramp => "Ramp",
         BlockTool::Cut => "Cut a block",
         BlockTool::Cells if reverse => "Clear painted cells",
@@ -990,6 +998,18 @@ fn change_mirrored(
     twin: Option<&BlockOp>,
     symmetry: Symmetry,
 ) {
+    // A ramp and its twin are checked together, then laid.
+    if op.tool == BlockTool::Ramp {
+        let side = blocks.side as i32;
+        let size = (side as u32 * BLOCK).saturating_sub(2 * MAP_HALO);
+        let symmetry = if twin.is_some() {
+            symmetry
+        } else {
+            Symmetry::None
+        };
+        ramp::stamp(blocks, op, symmetry, size);
+        return;
+    }
     // A stroke and its mirror sculpt as one (a corner both reach changes once).
     if op.tool == BlockTool::Shape {
         if let Some(brush) = &op.sculpt {
@@ -1069,7 +1089,9 @@ fn change(blocks: &mut Blocks, op: &BlockOp, start: Block) {
                 }
             }
         }
-        BlockTool::Ramp => ramp(blocks, op, &columns),
+        BlockTool::Ramp => {
+            ramp::stamp(blocks, op, Symmetry::None, 0);
+        }
         BlockTool::Cut => {
             let (x, z) = op.to;
             if let (Some(mut b), Some(p)) = (blocks.get(x, z), op.point) {
@@ -1114,20 +1136,14 @@ fn change(blocks: &mut Blocks, op: &BlockOp, start: Block) {
     }
 }
 
-/// Cuts the convex corners of `columns` at 45°: a corner where both neighbours beside it
-/// are lower (and the one across it no higher), so a plateau's outline rounds off; with
-/// `reverse`, takes those cuts away. Ramps and slopes keep their own.
-/// Cuts the teeth of the staircase a diagonal ramp's blocks make, as the Ramp tool does
-/// (the importers).
-pub(crate) fn ramp_teeth(blocks: &mut Blocks, columns: &[(i32, i32)], level: u8, dir: u8) {
-    teeth(blocks, columns, level, dir);
-}
-
 /// Cuts the turning corners of the plateaus among `columns` at 45° (the importers).
 pub(crate) fn round_columns(blocks: &mut Blocks, columns: &[(i32, i32)]) {
     round(blocks, columns, false);
 }
 
+/// Cuts the convex corners of `columns` at 45°: a corner where both neighbours beside it
+/// are lower (and the one across it no higher), so a plateau's outline rounds off; with
+/// `reverse`, takes those cuts away. Ramps and slopes keep their own.
 fn round(blocks: &mut Blocks, columns: &[(i32, i32)], reverse: bool) {
     let mut cuts = Vec::new();
     for &(x, z) in columns {
@@ -1256,84 +1272,6 @@ fn restore(session: &mut Session) {
     {
         map.authoring.terrain = *original;
         session.stale = true;
-    }
-}
-
-/// A ramp over `columns`: from the stroke's top (its first point) towards its foot, one
-/// level down, as one region; a diagonal ramp's outer corners are cut so its ends and
-/// sides run straight. A click makes one ramp block that finds its own way down.
-fn ramp(blocks: &mut Blocks, op: &BlockOp, columns: &[(i32, i32)]) {
-    if op.reverse {
-        for &(x, z) in columns {
-            if let Some(mut b) = blocks.get(x, z)
-                && b.kind == BlockKind::Ramp
-            {
-                b.kind = BlockKind::Ground;
-                b.ramp = 0;
-                b.cut = Cut::None;
-                blocks.set(x, z, b);
-            }
-        }
-        return;
-    }
-    let (first, last) = match op.path.as_slice() {
-        [first, .., last] => (Vec2::from_array(*first), Vec2::from_array(*last)),
-        _ => (centre(op.from.0, op.from.1), centre(op.to.0, op.to.1)),
-    };
-    let fall = last - first;
-    let dir = if fall.length() < BLOCK as f32 * 0.75 {
-        0
-    } else {
-        ramp_direction(fall.x, fall.y)
-    };
-    let (tx, tz) = blocks.column_at(first.x, first.y);
-    let level = op.level.unwrap_or(blocks.at(tx, tz).level).max(1);
-    for &(x, z) in columns {
-        if let Some(mut b) = blocks.get(x, z) {
-            b.kind = BlockKind::Ramp;
-            b.level = level;
-            b.ramp = dir;
-            b.cut = Cut::None;
-            blocks.set(x, z, b);
-        }
-    }
-    teeth(blocks, columns, level, dir);
-}
-
-fn teeth(blocks: &mut Blocks, columns: &[(i32, i32)], level: u8, dir: u8) {
-    if dir == 0 {
-        return;
-    }
-    let (dx, dz) = RAMP_DIRECTIONS[(dir - 1) as usize];
-    if dx == 0 || dz == 0 {
-        return;
-    }
-    let ours = |b: &Blocks, x: i32, z: i32| {
-        b.get(x, z)
-            .is_some_and(|n| n.kind == BlockKind::Ramp && n.level == level && n.ramp == dir)
-    };
-    let mut cuts = Vec::new();
-    for &(x, z) in columns {
-        // A corner where neither neighbour beside it is ramp is a tooth of the staircase
-        // the blocks make of a diagonal: those up and down the fall first, then the sides.
-        for (cx, cz) in [(dx, dz), (-dx, -dz), (dx, -dz), (-dx, dz)] {
-            if !ours(blocks, x + cx, z) && !ours(blocks, x, z + cz) {
-                let cut = match (cx, cz) {
-                    (-1, -1) => Cut::NorthWest,
-                    (1, -1) => Cut::NorthEast,
-                    (1, 1) => Cut::SouthEast,
-                    _ => Cut::SouthWest,
-                };
-                cuts.push((x, z, cut));
-                break;
-            }
-        }
-    }
-    for (x, z, cut) in cuts {
-        if let Some(mut b) = blocks.get(x, z) {
-            b.cut = cut;
-            blocks.set(x, z, b);
-        }
     }
 }
 
@@ -2526,6 +2464,10 @@ pub fn show(
                 if tool == BlockTool::Lights && shifted {
                     // Shift L: the light layer with every tool.
                     session.blocks.lights.shown = !session.blocks.lights.shown;
+                } else if tool == BlockTool::Ramp && session.blocks.tool == BlockTool::Ramp {
+                    // R again turns the ramp an eighth clockwise, Shift R back.
+                    let state = &mut session.blocks;
+                    state.ramp = state.ramp.turned(if shifted { -1 } else { 1 });
                 } else {
                     session.blocks.tool = tool;
                 }
@@ -2559,6 +2501,9 @@ pub fn show(
             } else if state.tool == BlockTool::Detail {
                 state.detail.radius =
                     (state.detail.radius + grow as f32 * 0.5).clamp(0.0, detail::WIDEST);
+            } else if state.tool == BlockTool::Ramp {
+                state.ramp.width =
+                    (state.ramp.width as i32 + grow).clamp(1, ramp::MOST as i32) as u8;
             } else {
                 state.radius = (state.radius as i32 + grow).clamp(0, 8) as u8;
             }
@@ -2768,6 +2713,7 @@ pub fn show(
             ),
         radius,
         slope: state.slope,
+        ramp: state.ramp,
         sculpt: (state.tool == BlockTool::Shape).then(|| {
             let mut s = state.sculpt.clone();
             if shift && s.brush == sculpt::Brush::Raise {
@@ -2778,6 +2724,7 @@ pub fn show(
         ..BlockOp::new(state.tool, (0, 0), (0, 0))
     };
     let mut ghost = None;
+    let mut ramp_note = None;
     let mut moved: Vec<(usize, Vec3)> = Vec::new();
     // The Detail brush's stroke under way: its path, the pointer, whether it erases.
     let mut stroke: Option<(Vec<[f32; 2]>, [f32; 2], bool)> = None;
@@ -2853,17 +2800,6 @@ pub fn show(
                         Color32::from_white_alpha(60),
                     );
                 }
-            }
-            if op.tool == BlockTool::Ramp
-                && let (Some(a), Some(b)) = (
-                    drag.path.first().and_then(|q| {
-                        let y = crate::map::tools::ground_at(map, q[0], q[1]) + 0.3;
-                        project(view_projection, rect, Vec3::new(q[0], y, q[1]))
-                    }),
-                    project(view_projection, rect, p + Vec3::Y * 0.3),
-                )
-            {
-                painter.arrow(a, b - a, Line::new(2.5, Color32::from_rgb(255, 214, 120)));
             }
             session.blocks.drag = Some(drag);
             // The map follows the drag (not for cuts and placements, which are clicks).
@@ -2975,7 +2911,25 @@ pub fn show(
                     }
                 }
             }
-            _ if strokes && state.tool != BlockTool::Ramp => {
+            // Ramp shows its stamp where it would land: the ramp's surface where it fits,
+            // its footprint in red with the reason where it does not.
+            BlockTool::Ramp => {
+                let to_screen = |q: Vec3| project(view_projection, rect, q);
+                ramp_note = ramp::preview(
+                    &painter,
+                    &to_screen,
+                    &blocks,
+                    state.ramp,
+                    [p.x, p.z],
+                    shift,
+                    symmetry,
+                    map_size,
+                );
+                if let (Some(why), Some(at)) = (ramp_note, response.hover_pos()) {
+                    reason(&painter, at, why);
+                }
+            }
+            _ if strokes => {
                 op.from = c;
                 op.to = c;
                 op.path = vec![[p.x, p.z]];
@@ -3136,6 +3090,7 @@ pub fn show(
     }
     session.overlay.ghost = ghost;
     session.overlay.moved = std::mem::take(&mut moved);
+    session.blocks.ramp_note = ramp_note.map(str::to_string);
     // The mirror's twin of what the pointer would change.
     if symmetry != Symmetry::None
         && let Some(o) = &shown
@@ -3165,7 +3120,10 @@ pub fn show(
         );
     }
 
+    // Ramp is a stamp: no drag, a click (or a press let go) lays it where it shows.
+    let stamping = session.blocks.tool == BlockTool::Ramp;
     if response.drag_started_by(egui::PointerButton::Primary)
+        && !stamping
         && !session.blocks.dismissing
         && let Some((c, p)) = column
     {
@@ -3202,9 +3160,10 @@ pub fn show(
         });
     }
     let mut finished = None;
-    if response.drag_stopped_by(egui::PointerButton::Primary) {
+    if response.drag_stopped_by(egui::PointerButton::Primary) && !stamping {
         finished = session.blocks.drag.take();
-    } else if response.clicked_by(egui::PointerButton::Primary)
+    } else if (response.clicked_by(egui::PointerButton::Primary)
+        || (stamping && response.drag_stopped_by(egui::PointerButton::Primary)))
         && !session.blocks.dismissing
         && let Some((c, p)) = column
     {
@@ -3456,17 +3415,7 @@ pub fn show(
             text += &format!("  ·  cell {}", kind.name());
         }
         if b.kind == BlockKind::Ramp && b.ramp > 0 {
-            const NAMES: [&str; 8] = [
-                "east",
-                "south-east",
-                "south",
-                "south-west",
-                "west",
-                "north-west",
-                "north",
-                "north-east",
-            ];
-            text += &format!("  ·  falls {}", NAMES[(b.ramp - 1) as usize]);
+            text += &format!("  ·  falls {}", ramp::falls(b.ramp));
         }
         painter.text(
             rect.left_top() + egui::vec2(12.0, 12.0),
@@ -3694,14 +3643,20 @@ mod tests {
         let mut blocks = Blocks::flat(256);
         let side = blocks.side as i32;
         let raise = op(BlockTool::Raise, (10, 12), (14, 15));
+        // A ramp down the plateau's east edge (columns 14 and 15, rows 13 and 14).
         let mut ramp = op(BlockTool::Ramp, (0, 0), (0, 0));
-        ramp.path = vec![[40.0, 30.0], [60.0, 50.0]];
-        ramp.level = Some(2);
+        ramp.point = Some([44.0, 40.0]);
+        ramp.ramp = ramp::Stamp {
+            dir: 1,
+            width: 2,
+            length: 2,
+        };
         for edit in [raise, ramp] {
             let start = blocks.at(edit.from.0, edit.from.1);
             let twin = Symmetry::Point.op(&edit, 256, side);
             change_mirrored(&mut blocks, &edit, start, Some(&twin), Symmetry::Point);
         }
+        assert_eq!(blocks.at(15, 14).kind, BlockKind::Ramp, "the ramp is laid");
         for z in 0..side {
             for x in 0..side {
                 let (a, b) = (blocks.at(x, z), blocks.at(side - 1 - x, side - 1 - z));

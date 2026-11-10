@@ -432,7 +432,7 @@ pub fn convert(
     crate::world::round_columns(&mut blocks, &all);
     // A diagonal ramp's staircase of blocks loses its teeth.
     for (ramp, columns) in ramps.iter().zip(&ramp_columns) {
-        crate::world::ramp_teeth(&mut blocks, columns, ramp.high, ramp.dir);
+        crate::world::ramp::teeth(&mut blocks, columns, ramp.high, ramp.dir);
     }
     let terrain = blocks.terrain(size);
     let mut map: UtcMap = serde_json::from_value(json!({

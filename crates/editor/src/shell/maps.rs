@@ -319,6 +319,47 @@ impl Shell {
         let mut note: Option<String> = None;
         let edit = if op == "flat" {
             crate::world::flatten(session)
+        } else if op == "ramp" || op == "unramp" {
+            use crate::world::ramp::{self, Footprint, Stamp};
+            let blocks = crate::world::blocks_of(session).ok_or("The map has no blocks")?;
+            let at = args
+                .at
+                .ok_or("ramp and unramp need at: the world point (x, z) of the ramp")?;
+            let reverse = op == "unramp";
+            let mut stamp = Stamp::default();
+            if let Some(name) = &args.direction {
+                stamp.dir = ramp::direction(name)
+                    .ok_or_else(|| format!("No direction {name}: n, ne, e, se, s, sw, w or nw"))?;
+            } else if !reverse {
+                return Err("ramp needs direction: n, ne, e, se, s, sw, w or nw".into());
+            }
+            stamp.width = args.width.unwrap_or(stamp.width).clamp(1, ramp::MOST);
+            stamp.length = args.length.unwrap_or(stamp.length).clamp(1, ramp::MOST);
+            let (x, z) = blocks.column_at(at[0], at[1]);
+            if reverse && ramp::region(&blocks, x, z).is_empty() {
+                return Err(format!("No ramp at {}, {}", at[0], at[1]));
+            }
+            if !reverse {
+                // Refused with the reason; a twin that does not fit is left out, and said.
+                ramp::check(&blocks, &Footprint::at(stamp, at)).map_err(str::to_string)?;
+                let symmetry = session.blocks.symmetry;
+                if symmetry != crate::world::Symmetry::None {
+                    let twin = Footprint::at(stamp, at).mirrored(symmetry, blocks.side as i32);
+                    if let Err(why) = ramp::check(&blocks, &twin) {
+                        note = Some(format!("The mirror's ramp was left out: {why}"));
+                    }
+                }
+            }
+            let column = blocks.column_at(at[0], at[1]);
+            crate::world::apply(
+                session,
+                &BlockOp {
+                    reverse,
+                    point: Some(at),
+                    ramp: stamp,
+                    ..BlockOp::new(BlockTool::Ramp, column, column)
+                },
+            )
         } else {
             let blocks = crate::world::blocks_of(session).ok_or("The map has no blocks")?;
             let column = |p: [f32; 2]| Blocks::column_at(&blocks, p[0], p[1]);
@@ -351,8 +392,6 @@ impl Shell {
                 "lower" => (BlockTool::Raise, true),
                 "level" => (BlockTool::Level, false),
                 "paint" => (BlockTool::Paint, false),
-                "ramp" => (BlockTool::Ramp, false),
-                "unramp" => (BlockTool::Ramp, true),
                 "cut" => (BlockTool::Cut, false),
                 "uncut" => (BlockTool::Cut, true),
                 "cells" | "fill" => (BlockTool::Cells, clear),
@@ -375,11 +414,7 @@ impl Shell {
             if tool == BlockTool::Slope && points.is_empty() {
                 return Err("slope and unslope need points (a stroke across an edge, or with fill an outline)".into());
             }
-            let path = if tool == BlockTool::Ramp {
-                vec![from, to]
-            } else {
-                points.clone()
-            };
+            let path = points.clone();
             if tool == BlockTool::Cells && path.is_empty() {
                 return Err("cells and fill need points".into());
             }
