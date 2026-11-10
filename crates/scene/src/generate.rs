@@ -728,8 +728,9 @@ fn ground(map: &mut UtcMap, cells: &Cells) {
 
 /// Painted shallows meet the ground in a soft, rounded bank: the bed and the ground two
 /// vertices each way of a shallow's rim are averaged, so the waterline runs as a curve
-/// and never as the cells' steps (the look only, as the ramps' sides). Walls and deep
-/// water keep their edges.
+/// and never as the cells' steps (the look only, as the ramps' sides); what lay under
+/// the water keeps a thin sheet over it, so a narrow stream keeps its surface. Walls and
+/// deep water keep their edges.
 fn soften_shallow_banks(
     terrain: &mut canopy_content::map::TerrainData,
     cells: &Cells,
@@ -737,6 +738,8 @@ fn soften_shallow_banks(
 ) {
     // The least drop that is a wall or a deep bed: nothing beside one moves.
     const SHEER: f32 = LEVEL_HEIGHT * 0.25;
+    // The thinnest sheet left over a bed that lay under water (metres).
+    const SHEET: f32 = 0.12;
     let shallow = |vx: usize, vz: usize| cells.by(vx, vz, |k| k == BlockKind::Shallow);
     if !cells.kind.contains(&BlockKind::Shallow) {
         return;
@@ -763,13 +766,20 @@ fn soften_shallow_banks(
             around(i, 2).any(|j| rim[j]) && around(i, 1).all(|j| (src[j] - src[i]).abs() < SHEER)
         })
         .collect();
-    let mut h = src;
+    let mut h = src.clone();
     for _ in 0..3 {
         let prev = h.clone();
         for i in (0..side * side).filter(|&i| soft[i]) {
             let (sum, n) = around(i, 1).fold((0.0, 0.0), |(s, n), j| (s + prev[j], n + 1.0));
             h[i] = sum / n;
         }
+    }
+    let level = |i: usize| {
+        let b = &terrain.water_heights.0[i * 4..i * 4 + 4];
+        f32::from_le_bytes([b[0], b[1], b[2], b[3]])
+    };
+    for i in (0..side * side).filter(|&i| soft[i] && level(i) > src[i] + SHEET) {
+        h[i] = h[i].min(level(i) - SHEET);
     }
     terrain.heights = Grid(h.iter().flat_map(|v| v.to_le_bytes()).collect());
 }

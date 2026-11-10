@@ -124,8 +124,9 @@ struct Lights {
 // The world's voids (shade.rs): r the rim of the ledge over a void, g 1 on and in a void;
 // per terrain vertex.
 @group(0) @binding(10) var abyss_map: texture_2d<f32>;
-// The water as a medium (shade.rs): r the water's level, g its profile slot; per terrain
-// vertex, the level reaching a little past the water's edge.
+// The water as a medium (shade.rs): r the water's level, g its profile slot, b the
+// distance to the nearest bank (metres); per terrain vertex, the level reaching a little
+// past the water's edge.
 @group(0) @binding(11) var water_medium: texture_2d<f32>;
 @group(0) @binding(12) var<storage, read> water_profiles: array<WaterProfile>;
 
@@ -374,14 +375,17 @@ fn water_shade_at(world: vec3f) -> f32 {
 // The light in a water's body, normalised to sunlit water: 1 in full sun, less in the
 // sun's shadow at `surface` (a point on the water's surface). Grey: the light scattered
 // in the water keeps the water's own colour (a violet dusk never turns it violet), and
-// a quarter of the sun's share reaches the shade from the open water around (D132).
+// a tenth of the sun's share reaches the shade from the open water around (D132).
 fn water_body_light(surface: vec3f) -> vec3f {
     let luma = vec3f(0.2126, 0.7152, 0.0722);
     let sun = dot(frame.sun.rgb, luma) * 0.31831 * max(frame.sun_direction.y, 0.0);
     let ambient = dot(frame.ambient.rgb, luma) * 0.6;
     let shade = water_shade_at(surface);
-    return vec3f((sun * mix(0.25, 1.0, shade) + ambient) / max(sun + ambient, 0.001));
+    return vec3f((sun * mix(0.1, 1.0, shade) + ambient) / max(sun + ambient, 0.001));
 }
+
+// How far from a bank its shallows pale the water (metres, to 1/e).
+const SHELF_REACH: f32 = 3.0;
 
 // How far over the waterline a surface is damp (metres).
 const WET_REACH: f32 = 0.12;
@@ -400,6 +404,13 @@ fn waterline_noise(p: vec2f) -> f32 {
     return mix(mix(h.x, h.y, u.x), mix(h.z, h.w, u.x), u.y);
 }
 
+struct Sunk {
+    color: vec3f,
+    // Where the eye's ray to the surface leaves the air: the point itself, or where the
+    // ray enters the water over it. The world's fog lies in the air, up to there.
+    air: vec3f,
+}
+
 // A surface at `world` seen through the water over it (D126, D132): along the view under
 // the level it fades towards the water's body colour, its own light dimmed by the water
 // over it and the water between it and the eye (half each, so a bed seen from above
@@ -407,15 +418,15 @@ fn waterline_noise(p: vec2f) -> f32 {
 // the water touches is wet, darker and deeper in colour, from a damp band just over the
 // waterline down, and on calm water foam or scum clings to it along the waterline. Well
 // above the water, or with none, the colour is as it was.
-fn under_water(world: vec3f, color: vec3f) -> vec3f {
+fn under_water(world: vec3f, color: vec3f) -> Sunk {
     if (frame.water.z < 0.5 || world.y >= frame.water.w + WET_REACH) {
-        return color;
+        return Sunk(color, world);
     }
     let uv = (world.xz - frame.water.x + 0.5) * frame.water.y;
     let medium = textureSampleLevel(water_medium, fog_sampler, uv, 0.0).rg;
     let below = medium.r - world.y;
     if (below <= -WET_REACH || any(uv < vec2f(0.0)) || any(uv > vec2f(1.0))) {
-        return color;
+        return Sunk(color, world);
     }
     let pr = water_profiles[min(u32(medium.g + 0.5), arrayLength(&water_profiles) - 1u)];
     let wet = smoothstep(-WET_REACH, 0.03, below);
@@ -433,7 +444,7 @@ fn under_water(world: vec3f, color: vec3f) -> vec3f {
         seen = mix(seen, foam, line * clamp(cling * 4.0, 0.0, 0.9));
     }
     if (below <= 0.0) {
-        return seen;
+        return Sunk(seen, world);
     }
     let ray = world - frame.eye.xyz;
     let down = max(-ray.y / max(length(ray), 0.001), 0.08);
@@ -445,14 +456,22 @@ fn under_water(world: vec3f, color: vec3f) -> vec3f {
     let clarity = max(0.2, pr.shallow.a);
     let through = exp(-path / clarity * vec3f(1.7, 0.9, 0.65));
     let surface = world - ray * (along / max(length(ray), 0.001));
-    let body = mix(pr.shallow.rgb, pr.deep.rgb, 1.0 - exp(-path / (clarity * 1.5))) * water_body_light(surface);
-    return seen * through + body * (1.0 - through);
+    // The shallows at a bank's foot: the body pales towards its shallow colour by the
+    // distance to the bank (so no cell or step shows), more along parts of a bank. In
+    // the body, so rock just under the surface still shows and sinks into the glow.
+    let bank = textureSampleLevel(water_medium, fog_sampler, (surface.xz - frame.water.x + 0.5) * frame.water.y, 0.0).b;
+    let shelf = exp(-bank / SHELF_REACH) * mix(0.4, 1.0, smoothstep(0.25, 0.6, waterline_noise(surface.xz * 0.085 + 23.0)));
+    let deep = mix(pr.shallow.rgb, pr.deep.rgb, 1.0 - exp(-path / (clarity * 1.5)));
+    let body = mix(deep, pr.shallow.rgb, shelf) * water_body_light(surface);
+    // Within the shelf the water is milky: rock deeper than a hand sinks into the glow.
+    let kept = through * (1.0 - shelf * (1.0 - exp(-path / 0.3)));
+    return Sunk(seen * kept + body * (1.0 - kept), surface);
 }
 
 fn scene_out(color: vec4f, world: vec3f) -> SceneOut {
     var out: SceneOut;
-    let seen = under_water(world, color.rgb * frame_shade(world));
-    out.color = vec4f(apply_fog(world, fogged(world, into_abyss(world, seen))), color.a);
+    let sunk = under_water(world, color.rgb * frame_shade(world));
+    out.color = vec4f(apply_fog(world, fogged(sunk.air, into_abyss(world, sunk.color))), color.a);
     out.depth = encode_depth(view_depth(world));
     return out;
 }
