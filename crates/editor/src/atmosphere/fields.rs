@@ -110,6 +110,24 @@ const SECTIONS: &[Section] = &[
                 "Shadow edge in texels",
             ),
             (
+                "/light/shadowSpread",
+                "Shadow spread",
+                Number(0.0, 12.0, 0.1),
+                "The sun's width in degrees: shadows widen away from their caster (0: one width)",
+            ),
+            (
+                "/light/canyonShade",
+                "Canyon shade",
+                Number(0.0, 32.0, 0.1),
+                "Darkens ambient light where terrain hides the sky (0: none)",
+            ),
+            (
+                "/light/canyonShadeTint",
+                "Canyon tint",
+                Color,
+                "What ambient light keeps deep in a canyon",
+            ),
+            (
                 "/light/frost",
                 "Frost",
                 Number(0.0, 1.0, 0.01),

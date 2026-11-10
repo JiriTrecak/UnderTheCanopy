@@ -14,6 +14,7 @@ pub mod foundations;
 pub mod gpu;
 pub mod grass;
 pub mod rocks;
+pub mod sky;
 
 use crate::camera::CameraView;
 use glam::{Vec3, Vec4};

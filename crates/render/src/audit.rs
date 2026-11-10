@@ -37,6 +37,8 @@ pub enum Term {
     CanopySky,
     /// The canopy's moving cloud shadow on the sun.
     CloudShadow,
+    /// The canyons' shade on the ambient light.
+    CanyonShade,
     /// Scenery, spell, effect and mark lights.
     PointLights,
     /// The atmosphere's unit light.
@@ -76,6 +78,7 @@ pub const TERMS: &[(&str, Term)] = &[
     ("canopy", Term::Canopy),
     ("canopy-sky", Term::CanopySky),
     ("cloud-shadow", Term::CloudShadow),
+    ("canyon-shade", Term::CanyonShade),
     ("point-lights", Term::PointLights),
     ("unit-light", Term::UnitLight),
     ("frame-shade", Term::FrameShade),
@@ -126,6 +129,7 @@ impl Term {
             Term::Canopy => l.canopy.strength = 0.0,
             Term::CanopySky => l.canopy.sky_shade = 0.0,
             Term::CloudShadow => l.canopy.cloud_shadow = 0.0,
+            Term::CanyonShade => l.canyon_shade = 0.0,
             Term::PointLights => return NO_POINT_LIGHTS,
             Term::UnitLight => l.units = None,
             Term::FrameShade => return NO_FRAME_SHADE,
