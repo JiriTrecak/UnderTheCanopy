@@ -90,6 +90,8 @@ VIEWS = {
           'size': '2000x1575', 'ground': 0.0, 'atmosphere': 'atmosphere.charred-low-sun'},
     'e': {'camera': (49.25, 36.0, 0.2123, -16), 'pitch': 50, 'fov': 16, 'hour': 16.5,
           'size': '1848x1512', 'ground': 3.0, 'atmosphere': 'atmosphere.charred-low-sun'},
+    'f': {'camera': (215.35, 90.06, 0.43, -55), 'pitch': 46, 'fov': 16, 'hour': 16.5,
+          'size': '1837x1290', 'ground': 12.0},
 }
 
 # The game's lens (crates/render/src/camera.rs): 128 cells across at zoom 1 and 16:9.
@@ -323,6 +325,20 @@ E_STREAM = [(1130, -60), (1170, 60), (1240, 200), (1340, 320), (1420, 420), (148
 E_SPREAD = [(1400, 880), (1500, 940), (1620, 1000), (1700, 1120), (1790, 1250), (1900, 1400)]
 E_STREAM_REACH, E_SPREAD_REACH = 0.7, 1.3
 
+F = Frame(VIEWS['f'])
+
+# Spot F's blocks from column F_ORIGIN, made from a circle: `m` the round mesa three levels
+# over the dunes (level 4), its columns those whose centre lies within F_RADIUS metres of
+# F_CENTRE, its convex corners cut by the Round tool; `1` the dune ground round it (level 1),
+# reaching well past the frame so its edge stays out of sight. F looks south-west (yaw -55)
+# so the sun comes from behind its left shoulder, as the reference's shadows fall.
+F_CENTRE, F_RADIUS = (220.0, 84.0), 24.0
+F_ORIGIN, F_COLUMNS, F_ROWS = (44, 6), 24, 28
+F_BLOCKS = [''.join('m' if math.hypot((F_ORIGIN[0] + i) * 4 + 2 - F_CENTRE[0],
+                                      (F_ORIGIN[1] + j) * 4 + 2 - F_CENTRE[1]) < F_RADIUS else '1'
+                    for i in range(F_COLUMNS)) for j in range(F_ROWS)]
+F_CUTS = []
+
 # Each view's block map: its origin (block x, z), rows, cuts and each character's level.
 SPOTS = {
     'a': (A_ORIGIN, A_BLOCKS, A_CUTS, {'.': 2, '1': 1, 'h': 1, 'w': 0}),
@@ -330,6 +346,7 @@ SPOTS = {
     'c': (C_ORIGIN, C_BLOCKS, C_CUTS, {'.': 2, 'f': 0, 'h': 0}),
     'd': (D_ORIGIN, D_BLOCKS, D_CUTS, {'.': 2, 'w': 0}),
     'e': (E_ORIGIN, E_BLOCKS, E_CUTS, {'.': 2, '1': 1, 'h': 1}),
+    'f': (F_ORIGIN, F_BLOCKS, F_CUTS, {'1': 1, 'm': 4}),
 }
 
 
@@ -527,6 +544,14 @@ ROCKS = [
     rock('slab-d', 41.3, 30.6, 75, at=0.0, ground=True),
     rock('slab-e', 43.2, 31.5, -30, at=0.0, ground=True),
     rock('slab-c', 42.2, 32.4, 140, 0.8, at=0.0, ground=True),
+    # F: lumpy rocks on the mesa's west cliff just under its rim, and a tall knob at the
+    # rim's north-west.
+    rock('mass-knob', 219.5, 59.5, 20, 1.6, 12.0),
+    rock('mass-dome-b', 211.0, 60.1, 30, 1.0, 10.0),
+    rock('mass-dome-c', 203.7, 64.4, 70, 1.1, 10.0),
+    rock('mass-dome-d', 198.8, 69.9, 10, 1.1, 10.0),
+    rock('mass-dome-c', 195.6, 76.6, 50, 1.0, 9.5),
+    rock('mass-dome-b', 194.6, 81.9, 80, 0.9, 8.5),
 ]
 # The plates along the rims of C, D and E (each line with the land on its right): wide
 # cracked plates reaching well back from the rim, with fragments strewn behind them.
@@ -622,6 +647,17 @@ PLANTS = [
     ('sage-bush', 49.2, 22.2, -1.79, 0.9),
     ('dry-shrub', 63.8, 29.0, 2.84, 0.9),
     ('branch', 42.0, 24.5, 2.72, 1.0),
+    # F: a trail of vines over the mesa's near edge, bushes at its near rim and on the low
+    # ground round it.
+    ('vine', 205.0, 86.4, -0.4, 1.0),
+    ('vine', 203.6, 89.6, -0.3, 0.9),
+    ('vine', 202.4, 92.4, -0.6, 0.8),
+    ('sage-bush', 213.4, 103.8, 1.2, 1.0),
+    ('dry-shrub', 211.8, 102.4, -0.7, 0.9),
+    ('dry-shrub', 220.7, 48.9, 0.4, 1.0),
+    ('sage-bush', 191.9, 80.6, 2.1, 0.9),
+    ('dead-bush', 252.9, 100.7, -1.9, 1.0),
+    ('dry-fern-small', 231.3, 85.4, 0.8, 0.9),
 ]
 # A loose stone gives way to a plant standing in its place (a plant on a plate stands on it).
 ROCKS = [r for r in ROCKS if not (r['loose'] and any(
@@ -1004,6 +1040,11 @@ def e_ground(px, py, x, z, d, level):
     return SAND, NONE
 
 
+def f_ground(px, py, x, z, d, level):
+    """Spot F's ground: bare sand until its own layers are painted."""
+    return SAND, NONE
+
+
 def cover(heights, water, span):
     """The ground and grass grids: the views' regions inside their frames, the rims' bands
     elsewhere, and the grass layer (its olive soil) under every cell grass grows on, so no
@@ -1021,8 +1062,8 @@ def cover(heights, water, span):
             # The renderer feathers grass a few cells past its painted cells, so the bare
             # sand of C, D and E is kept clear well outside their frames.
             for name, frame, soil_of in (('c', C, c_ground), ('d', D, d_ground), ('e', E, e_ground),
-                                         ('a', A, None), ('b', B, b_ground)):
-                margin = 480 if name in 'cde' else 160
+                                         ('a', A, None), ('b', B, b_ground), ('f', F, f_ground)):
+                margin = 480 if name in 'cdef' else 160
                 focus = VIEWS[name]['camera']
                 if abs(x - focus[0]) > 60 or abs(z - focus[1]) > 60:
                     continue
@@ -1140,6 +1181,9 @@ def author():
     for x, z, corner in [c for spot in SPOTS.values() for c in spot[2]] + A_MESA_CUTS:
         near = [x * 4 + (3.0 if 'e' in corner else 1.0), z * 4 + (3.0 if 's' in corner else 1.0)]
         blocks('cut', to=[x * 4 + 2.0, z * 4 + 2.0], corner=near)
+    # F's mesa rounded: every convex corner of its outline cut at 45°.
+    blocks('round', from_=[F_CENTRE[0] - F_RADIUS - 4, F_CENTRE[1] - F_RADIUS - 4],
+           to=[F_CENTRE[0] + F_RADIUS + 4, F_CENTRE[1] + F_RADIUS + 4])
     # The hills: A's shelf, C's court and E's flat rise to the plateau with no wall.
     for view in SPOTS:
         if runs(view, 'h'):
@@ -1159,7 +1203,7 @@ def author():
     c.call('map_shape', map=M, op='roughen', points=B_ROUGH_STROKE, radius=B_ROUGH_REACH,
            falloff=0.5, amount=B_ROUGH, seed=7)
     print(c.call('map_place', map=M, kind='start', x=38.5, z=222.5))
-    print(c.call('map_place', map=M, kind='start', x=222.5, z=46.5))
+    print(c.call('map_place', map=M, kind='start', x=150.5, z=122.5))
     print(c.call('problems'))
     print(c.call('save', force=True))
 

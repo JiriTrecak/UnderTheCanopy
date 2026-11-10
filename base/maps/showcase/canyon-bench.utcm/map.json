@@ -96,8 +96,8 @@
       },
       "owner": "none",
       "position": {
-        "x": 193.5,
-        "y": 49.5
+        "x": 125.5,
+        "y": 121.5
       },
       "rotation": 0.0,
       "appearance": {
@@ -113,8 +113,8 @@
       },
       "owner": "none",
       "position": {
-        "x": 197.5,
-        "y": 57.5
+        "x": 121.5,
+        "y": 125.5
       },
       "rotation": 0.0,
       "appearance": {
@@ -130,8 +130,8 @@
       },
       "owner": "none",
       "position": {
-        "x": 201.5,
-        "y": 61.5
+        "x": 121.5,
+        "y": 129.5
       },
       "rotation": 0.0,
       "appearance": {
@@ -147,8 +147,8 @@
       },
       "owner": "none",
       "position": {
-        "x": 205.5,
-        "y": 65.5
+        "x": 121.5,
+        "y": 133.5
       },
       "rotation": 0.0,
       "appearance": {
@@ -164,8 +164,8 @@
       },
       "owner": "none",
       "position": {
-        "x": 213.5,
-        "y": 69.5
+        "x": 125.5,
+        "y": 137.5
       },
       "rotation": 0.0,
       "appearance": {
@@ -186,8 +186,8 @@
       "mainFort": "start.player.2/main-fort",
       "player": 2,
       "setup": "setup.ants",
-      "x": 221.5,
-      "z": 45.5,
+      "x": 149.5,
+      "z": 121.5,
       "rotation": 270
     }
   ],
