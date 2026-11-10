@@ -38,6 +38,15 @@ pub const DIRTY: Color32 = hex(0xfbbf24);
 pub const ERROR: Color32 = hex(0xf87171);
 /// A running service (MCP).
 pub const LIVE: Color32 = hex(0x22c55e);
+/// The chosen tool, category and field in focus (D142): a clear blue, used sparingly on
+/// the zinc.
+pub const ACCENT: Color32 = hex(0x3b82f6);
+/// The accent's text and icons on dark ground.
+pub const ACCENT_TEXT: Color32 = hex(0x93c5fd);
+/// The accent as a fill behind what it marks.
+pub const ACCENT_FILL: Color32 = hex(0x1c2c4a);
+/// The accent's quieter fill: hover over accent things, section headers' tint.
+pub const ACCENT_HOVER: Color32 = hex(0x18223a);
 
 /// Header and assistant heading height.
 pub const HEADER: f32 = 56.0;

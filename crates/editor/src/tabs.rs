@@ -821,11 +821,12 @@ pub fn documents(ui: &mut Ui, kind: Kind, dock: &mut DockState<Doc>, viewer: &mu
         .frame(Frame::new().fill(MAIN))
         .show(ui, |ui| {
             if dock.iter_all_tabs().next().is_none() {
-                empty(
-                    ui,
-                    &format!("No {} open", kind.plural()),
-                    "Pick one in the library; it opens as a tab here.",
-                );
+                let hint = if kind == Kind::Maps {
+                    "Load one from the header; it opens as a tab here."
+                } else {
+                    "Pick one in the library; it opens as a tab here."
+                };
+                empty(ui, &format!("No {} open", kind.plural()), hint);
                 return;
             }
             DockArea::new(dock)
