@@ -46,7 +46,6 @@ pub struct WaterTextures {
 struct WaterInfo {
     grid: [f32; 4],
     ripples: [f32; 4],
-    ambient: [f32; 4],
     mirrored: [[f32; 4]; 4],
     mirror: [f32; 4],
 }
@@ -710,7 +709,6 @@ impl WaterGpu {
         camera: &CameraView,
         seconds: f32,
         ripples: &Ripples,
-        daylight_ambient: Vec3,
         mirrored: Option<glam::Mat4>,
     ) -> WaterStats {
         let _span = tracing::trace_span!("water_prepare").entered();
@@ -741,12 +739,6 @@ impl WaterGpu {
         let info = WaterInfo {
             grid: [origin, span as f32, (span + 1) as f32, 0.0],
             ripples: [focus[0], focus[1], 1.0 / ripples::SPAN, 0.0],
-            ambient: [
-                daylight_ambient.x,
-                daylight_ambient.y,
-                daylight_ambient.z,
-                0.0,
-            ],
             mirrored: mirrored.unwrap_or_default().to_cols_array_2d(),
             mirror: [
                 if mirrored.is_some() { 1.0 } else { 0.0 },

@@ -588,16 +588,22 @@ fn water_shade_at(world: vec3f) -> f32 {
     return lit / 16.0;
 }
 
-// The light in a water's body, normalised to sunlit water: 1 in full sun, less in the
-// sun's shadow at `surface` (a point on the water's surface). Grey: the light scattered
-// in the water keeps the water's own colour (a violet dusk never turns it violet), and
-// a tenth of the sun's share reaches the shade from the open water around (D132).
+// The daylight water profiles' colours are written for: the luminance of a desert
+// afternoon's sun on flat water and its ambient. Water is lit as every surface is, so
+// under dimmer light (a dusk, a night, an atmosphere that lowers its light and raises
+// the exposure) it is darker by as much (D132).
+const WATER_DAYLIGHT: f32 = 2.24;
+
+// The light in a water's body, relative to that daylight, at `surface` (a point on the
+// water's surface): less in the sun's shadow there. Grey: the light scattered in the
+// water keeps the water's own colour (a violet dusk never turns it violet), and a tenth
+// of the sun's share reaches the shade from the open water around (D132).
 fn water_body_light(surface: vec3f) -> vec3f {
     let luma = vec3f(0.2126, 0.7152, 0.0722);
     let sun = dot(frame.sun.rgb, luma) * 0.31831 * max(frame.sun_direction.y, 0.0);
     let ambient = dot(frame.ambient.rgb, luma) * 0.6;
     let shade = water_shade_at(surface);
-    return vec3f((sun * mix(0.1, 1.0, shade) + ambient) / max(sun + ambient, 0.001));
+    return vec3f((sun * mix(0.1, 1.0, shade) + ambient) / WATER_DAYLIGHT);
 }
 
 // How far from a bank its shallows pale the water (metres, to 1/e).

@@ -24,8 +24,8 @@
       "crestStrength": 0.0
     },
     "sky": {
-      "zenith": "#465490",
-      "horizon": "#98a0d0",
+      "zenith": "#5e7d8c",
+      "horizon": "#c7e9ca",
       "clouds": 0.3
     },
     "bankColor": "#1c100c"
