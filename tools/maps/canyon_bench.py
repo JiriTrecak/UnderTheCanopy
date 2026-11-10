@@ -1153,13 +1153,16 @@ F_STONES = [([(400, 300), (470, 450)], 3.0, 0.45, 61), ([(440, 250), (520, 290)]
             ([(1020, 270), (1100, 300)], 2.0, 0.35, 65), ([(480, 470), (560, 560)], 2.0, 0.35, 66),
             ([(840, 340), (900, 360)], 1.5, 0.35, 67)]
 # Smaller stones and pebbles strewn through the crust, thickest round its middle and lower
-# left, and a trail of pebbles along its edge: (group, points, radius, density, size, seed).
-F_STREWN = [('Flat stones', [(520, 360), (700, 330), (900, 420), (1000, 560)], 4.0, 0.35, 0.55, 71),
-            ('Flat stones', [(560, 480), (640, 620), (820, 680), (980, 650)], 4.0, 0.4, 0.55, 72),
-            ('Pebbles', [(600, 400), (800, 500), (700, 640)], 4.0, 0.3, 1.0, 73),
-            ('Stones', [(560, 560), (660, 660), (860, 700)], 3.0, 0.25, 0.8, 74),
-            ('Pebbles', [(500, 320), (560, 560), (740, 700), (1000, 720), (1180, 770)], 1.5, 0.3, 1.0, 75),
-            ('Pebbles', [(540, 110), (900, 70), (1230, 130), (1520, 380)], 1.5, 0.25, 1.0, 76)]
+# left, and a trail of pebbles along its edge: (set, group, points, radius, density, size,
+# seed). The stones and pebbles are the mesa's own (D150's `charred-mesa`), the flat stones
+# Charred's.
+F_STREWN = [('charred', 'Flat stones', [(520, 360), (700, 330), (900, 420), (1000, 560)], 4.0, 0.35, 0.55, 71),
+            ('charred', 'Flat stones', [(560, 480), (640, 620), (820, 680), (980, 650)], 4.0, 0.4, 0.55, 72),
+            ('charred-mesa', 'Mesa pebbles', [(600, 400), (800, 500), (700, 640)], 4.0, 0.3, 1.0, 73),
+            ('charred-mesa', 'Mesa stones', [(560, 560), (660, 660), (860, 700)], 3.0, 0.25, 0.8, 74),
+            ('charred-mesa', 'Mesa pebbles', [(500, 320), (560, 560), (740, 700), (1000, 720), (1180, 770)],
+             1.5, 0.3, 1.0, 75),
+            ('charred-mesa', 'Mesa pebbles', [(540, 110), (900, 70), (1230, 130), (1520, 380)], 1.5, 0.25, 1.0, 76)]
 
 
 def cover(heights, water, span):
@@ -1344,8 +1347,8 @@ def author():
     for points, radius, density, seed in F_STONES:
         c.call('map_details', map=M, op='scatter', set='charred', pick='Flat stones',
                points=F.line(12.0, points), radius=radius, density=density, seed=seed)
-    for pick, points, radius, density, size, seed in F_STREWN:
-        c.call('map_details', map=M, op='scatter', set='charred', pick=pick, points=F.line(12.0, points),
+    for kit, pick, points, radius, density, size, seed in F_STREWN:
+        c.call('map_details', map=M, op='scatter', set=kit, pick=pick, points=F.line(12.0, points),
                radius=radius, density=density, size=size, seed=seed)
     print(c.call('map_place', map=M, kind='start', x=38.5, z=222.5))
     print(c.call('map_place', map=M, kind='start', x=150.5, z=122.5))
