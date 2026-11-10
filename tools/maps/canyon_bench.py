@@ -1059,36 +1059,53 @@ def e_ground(px, py, x, z, d, level):
     return SAND, NONE
 
 
-# Spot F's ground (the biome's layers 6–10, D147) in its reference's pixels: the mesa top
-# rock plates, washed over with dust in broad areas, crusty rough ground round its empty
-# middle and on its right; plates alone within F_EDGE cells of the rim, so the kit's tops
-# run on into them, and no rough within two more (a cell blends at most four layers); dunes
-# on the low ground right of the mesa, fine sand where they give out.
-FINE_SAND, DUST, DUNES, ROCK_PLATES, ROUGH = 6, 7, 8, 9, 10
-F_EDGE = 3
+# Spot F's ground (the biome's extra layers, D147, D150) in its reference's pixels: the mesa
+# top a pale rock floor, with the rocky crust as one broad, soft area round its empty middle
+# and over its right, where the reference is darker, and a few small light washes of dust,
+# both kept F_EDGE cells off the rim; dunes round the mesa's foot and on the low ground
+# right of it, fine sand where they give out.
+FLOOR, FINE_SAND, DUNES, CRUST, DUST = 6, 7, 8, 11, 12
+F_EDGE = 4
+# The dust's washes keep this far (cells) off the rim and the crust: its fade reaches 5 m,
+# and a cell reached by floor, crust, dust and the sand over the rim would blend too many.
+F_DUST_EDGE = 5
+# How far (metres) round the mesa's foot the dunes lie alone.
+F_FOOT = 14.0
 # The cells F paints (x0, z0, x1, z1): its dune ground and 8 cells round it.
 F_BOX = (F_ORIGIN[0] * 4 - 8, F_ORIGIN[1] * 4 - 8, (F_ORIGIN[0] + F_COLUMNS) * 4 + 8,
          (F_ORIGIN[1] + F_ROWS) * 4 + 8)
-F_DUST = [[(300, 20), (1300, 20), (1420, 240), (1100, 330), (800, 290), (450, 330), (250, 300)],
-          [(180, 300), (420, 330), (440, 700), (260, 860), (170, 700)],
-          [(330, 680), (1250, 660), (1360, 850), (1100, 1010), (500, 1010), (300, 860)]]
-F_ROUGH = [[(500, 340), (1000, 320), (1080, 500), (950, 660), (620, 680), (470, 540)],
-           [(1200, 400), (1500, 450), (1560, 760), (1300, 800), (1180, 600)]]
+F_CRUST = [(600, 330), (900, 290), (1250, 310), (1550, 420), (1620, 700), (1450, 880), (1150, 760),
+           (950, 700), (720, 700), (580, 560)]
+F_DUST = [[(280, 120), (560, 100), (520, 260), (300, 300)],
+          [(180, 360), (360, 340), (380, 640), (200, 680)]]
 F_DUNES = [(1250, -300), (2200, -300), (2200, 1600), (1250, 1600), (1500, 1100), (1650, 700), (1500, 300)]
+
+
+def f_crust(px, py, x, z):
+    """Whether a mesa cell lies in the crust (its edge wobbling broad and slow)."""
+    return within(F_CRUST, px + (fbm(x, z, 12, 211) - 0.5) * 260, py + (fbm(x, z, 12, 213) - 0.5) * 260)
 
 
 def f_ground(px, py, x, z, d, level):
     """The ground layer and grass kind of a cell of spot F, as `a_ground`."""
+    if level >= 4:
+        if d >= F_EDGE:
+            if f_crust(px, py, x, z):
+                return CRUST, NONE
+            wx = px + (fbm(x, z, 5, 215) - 0.5) * 120
+            wy = py + (fbm(x, z, 5, 217) - 0.5) * 120
+            if d >= F_DUST_EDGE and any(within(o, wx, wy) for o in F_DUST) and not any(
+                    f_crust(*F.pixel(x + F_DUST_EDGE * math.cos(a), 12.0, z + F_DUST_EDGE * math.sin(a))[:2],
+                            x + F_DUST_EDGE * math.cos(a), z + F_DUST_EDGE * math.sin(a))
+                    for a in [k * math.pi / 8 for k in range(16)]):
+                return DUST, NONE
+        return FLOOR, NONE
+    # Round the mesa's foot one sand alone, the dunes, so no rim cell blends more than four
+    # layers.
+    if f_reach(x - F_CENTRE[0], z - F_CENTRE[1]) < F_RADIUS + F_FOOT:
+        return DUNES, NONE
     px += (fbm(x, z, 6, 211) - 0.5) * 140
     py += (fbm(x, z, 6, 213) - 0.5) * 140
-    if level >= 4:
-        if d < F_EDGE:
-            return ROCK_PLATES, NONE
-        if d >= F_EDGE + 2 and any(within(o, px, py) for o in F_ROUGH) and fbm(x, z, 4, 217) > 0.42:
-            return ROUGH, NONE
-        if any(within(o, px, py) for o in F_DUST) and fbm(x, z, 5, 219) > 0.25:
-            return DUST, NONE
-        return ROCK_PLATES, NONE
     return (DUNES if within(F_DUNES, px, py) else FINE_SAND), NONE
 
 
