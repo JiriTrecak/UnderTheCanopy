@@ -110,10 +110,11 @@ fn fs_main(in: DetailOut) -> SceneOut {
     if (alpha < 0.004) {
         discard;
     }
-    let seen = under_water(in.world, lit * frame_shade(in.world)) * cover * (1.0 - shadow);
+    let under = under_water(in.world, lit * frame_shade(in.world));
+    let seen = under.color * cover * (1.0 - shadow);
     let sunk = mix(seen, frame.abyss.rgb * alpha, abyss_depth(in.world));
     var out: SceneOut;
-    out.color = vec4f(apply_fog(in.world, fogged_premultiplied(in.world, sunk, alpha)), alpha);
+    out.color = vec4f(apply_fog(in.world, fogged_premultiplied(under.air, sunk, alpha)), alpha);
     out.depth = encode_depth(view_depth(in.world));
     return out;
 }
