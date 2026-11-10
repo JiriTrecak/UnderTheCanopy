@@ -53,6 +53,9 @@
   },
   "water": "water.charred-canyon",
   "shallowWater": "water.charred-shallows",
+  "details": [
+    "charred"
+  ],
   "surroundings": {
     "floorTexture": "asset.terrain.charred-sand",
     "floorColor": "#9a4d42",

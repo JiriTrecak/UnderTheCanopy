@@ -10,6 +10,7 @@
 
 pub mod cameras;
 pub mod catalog;
+pub mod detail;
 mod features;
 pub mod lights;
 pub mod mesh;
@@ -72,10 +73,12 @@ pub enum BlockTool {
     /// A natural hill joining two levels with no wall (D128), stroked across their edge
     /// (Shift: back to ground).
     Slope,
+    /// Ground details (D133) brushed on: stones, pebbles, stains, leaves (Shift: erases).
+    Detail,
 }
 
 impl BlockTool {
-    const ALL: [BlockTool; 15] = [
+    const ALL: [BlockTool; 16] = [
         BlockTool::Shape,
         BlockTool::Raise,
         BlockTool::Level,
@@ -91,6 +94,7 @@ impl BlockTool {
         BlockTool::Walls,
         BlockTool::Grass,
         BlockTool::Slope,
+        BlockTool::Detail,
     ];
 
     pub fn named(name: &str) -> Option<Self> {
@@ -116,6 +120,7 @@ impl BlockTool {
             BlockTool::Walls => "Walls",
             BlockTool::Grass => "Grass",
             BlockTool::Slope => "Slope",
+            BlockTool::Detail => "Detail",
         }
     }
 
@@ -144,6 +149,7 @@ impl BlockTool {
             BlockTool::Walls => egui::Key::F,
             BlockTool::Grass => egui::Key::A,
             BlockTool::Slope => egui::Key::J,
+            BlockTool::Detail => egui::Key::N,
         }
     }
 
@@ -184,6 +190,9 @@ impl BlockTool {
             BlockTool::Slope => {
                 "Stroke across an edge to join its levels with a walkable hill (Shift: back to ground)"
             }
+            BlockTool::Detail => {
+                "Brush stones, pebbles, stains and leaves onto the ground (Shift erases)"
+            }
         }
     }
 
@@ -196,7 +205,8 @@ impl BlockTool {
             | BlockTool::Walls
             | BlockTool::Grass
             | BlockTool::Shape
-            | BlockTool::Slope => true,
+            | BlockTool::Slope
+            | BlockTool::Detail => true,
             BlockTool::Cut | BlockTool::Place | BlockTool::Select | BlockTool::Lights => false,
             _ => brush,
         }
@@ -406,6 +416,8 @@ pub struct State {
     /// widened or refused).
     pub slope: slope::SlopeMode,
     pub slope_note: Option<String>,
+    /// The Detail brush (D133).
+    pub detail: detail::Brush,
     pub drag: Option<Drag>,
     /// What the view shows: the blocks, the world generated from them (G), or where
     /// ground units can walk (H).
@@ -511,6 +523,7 @@ impl Default for State {
             contours: true,
             slope: slope::SlopeMode::default(),
             slope_note: None,
+            detail: detail::Brush::default(),
             drag: None,
             view: View::Blocks,
             before: View::Blocks,
@@ -876,7 +889,8 @@ pub fn apply(session: &mut Session, op: &BlockOp) -> Option<crate::tabs::Edit> {
         | BlockTool::Lights
         | BlockTool::Ground
         | BlockTool::Walls
-        | BlockTool::Grass => {
+        | BlockTool::Grass
+        | BlockTool::Detail => {
             return None;
         }
         BlockTool::Round if reverse => "Uncut corners",
@@ -1091,7 +1105,8 @@ fn change(blocks: &mut Blocks, op: &BlockOp, start: Block) {
         | BlockTool::Lights
         | BlockTool::Ground
         | BlockTool::Walls
-        | BlockTool::Grass => {}
+        | BlockTool::Grass
+        | BlockTool::Detail => {}
         BlockTool::Round => round(blocks, &columns, reverse),
         BlockTool::Slope => {
             slope::stroke(blocks, op);
@@ -2541,6 +2556,9 @@ pub fn show(
                 state.cell_radius = (state.cell_radius as i32 + grow).clamp(1, 16) as u8;
             } else if state.tool == BlockTool::Shape {
                 state.shape_radius = (state.shape_radius + grow as f32 * 0.5).clamp(0.5, 16.0);
+            } else if state.tool == BlockTool::Detail {
+                state.detail.radius =
+                    (state.detail.radius + grow as f32 * 0.5).clamp(0.0, detail::WIDEST);
             } else {
                 state.radius = (state.radius as i32 + grow).clamp(0, 8) as u8;
             }
@@ -2568,6 +2586,14 @@ pub fn show(
             }
         }
     }
+    // Details lie on the dressed world: picking their brush turns the view to it.
+    let brushing = session.blocks.tool == BlockTool::Detail;
+    if brushing && !session.blocks.detail.entered && session.blocks.view == View::Blocks {
+        session.blocks.set_view(View::Generated);
+        session.stale = true;
+    }
+    session.blocks.detail.entered = brushing;
+    let dressed = matches!(session.blocks.view, View::Generated | View::Split);
     let Some(blocks) = blocks_of(session) else {
         painter.text(
             rect.center(),
@@ -2649,6 +2675,7 @@ pub fn show(
             state.cell_radius as f32
         }
         BlockTool::Shape => state.shape_radius,
+        BlockTool::Detail => state.detail.radius,
         _ => state.radius as f32,
     };
     // A ring on the ground around `at`, `r` cells across.
@@ -2752,6 +2779,8 @@ pub fn show(
     };
     let mut ghost = None;
     let mut moved: Vec<(usize, Vec3)> = Vec::new();
+    // The Detail brush's stroke under way: its path, the pointer, whether it erases.
+    let mut stroke: Option<(Vec<[f32; 2]>, [f32; 2], bool)> = None;
     match (&session.blocks.drag, column) {
         (Some(drag), Some((c, p))) => {
             let mut drag = drag.clone();
@@ -2770,6 +2799,10 @@ pub fn show(
             op.path = drag.path.clone();
             if op.tool == BlockTool::Lights {
                 // The light layer draws its own box.
+            } else if op.tool == BlockTool::Detail {
+                // The brush where it is; the map shows what it lays (`detail::show`).
+                ring(p, radius.max(0.15), Color32::from_white_alpha(200));
+                stroke = dressed.then(|| (op.path.clone(), [p.x, p.z], shift));
             } else if op.tool != BlockTool::Select {
                 if strokes {
                     preview(&op, SOFT);
@@ -2836,7 +2869,11 @@ pub fn show(
             // The map follows the drag (not for cuts and placements, which are clicks).
             if !matches!(
                 op.tool,
-                BlockTool::Place | BlockTool::Cut | BlockTool::Select | BlockTool::Lights
+                BlockTool::Place
+                    | BlockTool::Cut
+                    | BlockTool::Select
+                    | BlockTool::Lights
+                    | BlockTool::Detail
             ) {
                 live = Some(op.clone());
             }
@@ -2846,6 +2883,7 @@ pub fn show(
             BlockTool::Cells | BlockTool::Ground | BlockTool::Walls | BlockTool::Grass => {
                 ring(p, radius.max(0.5), Color32::from_white_alpha(200))
             }
+            BlockTool::Detail => ring(p, radius.max(0.15), Color32::from_white_alpha(200)),
             // Place shows where it will land and what it puts down (its ghost), red with
             // the reason where it may not stand.
             BlockTool::Place => {
@@ -3115,6 +3153,17 @@ pub fn show(
             outline(twin.from, twin.to, faint);
         }
     }
+    if symmetry != Symmetry::None
+        && session.blocks.tool == BlockTool::Detail
+        && let Some((_, p)) = column
+    {
+        let q = symmetry.point([p.x, p.z], map_size);
+        ring(
+            Vec3::new(q[0], 0.0, q[1]),
+            radius.max(0.15),
+            Color32::from_rgba_unmultiplied(255, 214, 120, 110),
+        );
+    }
 
     if response.drag_started_by(egui::PointerButton::Primary)
         && !session.blocks.dismissing
@@ -3168,6 +3217,7 @@ pub fn show(
     }
     if session.blocks.drag.is_none() && finished.is_none() {
         restore(session);
+        detail::abandon(session);
     }
     if let Some(drag) = finished {
         session.blocks.shown = restore_keeping(session);
@@ -3274,6 +3324,21 @@ pub fn show(
                         }
                     }
                 }
+            }
+        } else if op.tool == BlockTool::Detail {
+            // The stroke becomes a step; without the map's documents it is given up.
+            let pointer = column.map(|(_, p)| [p.x, p.z]).or(op.path.last().copied());
+            match (docs, pointer) {
+                (Some(docs), Some(pointer)) if dressed => {
+                    out.edits.extend(detail::finish(
+                        session,
+                        docs.details,
+                        &op.path,
+                        pointer,
+                        shift,
+                    ));
+                }
+                _ => detail::abandon(session),
             }
         } else if op.tool == BlockTool::Lights {
             // A click picks the nearest light, a drag every light in its box.
@@ -3607,6 +3672,11 @@ pub fn show(
         && session.blocks.drag.is_some()
     {
         live_preview(session, &op);
+    }
+    if let Some((path, pointer, erase)) = stroke
+        && session.blocks.drag.is_some()
+    {
+        detail::show(session, &path, pointer, erase);
     }
     out
 }

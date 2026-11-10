@@ -188,8 +188,10 @@ pub struct World {
     pub forest: Option<ForestDesc>,
     /// A blockout drawn as blocks (D80; the editor's block view, usually without terrain).
     pub blockout: Option<crate::blockout::BlockoutMesh>,
-    /// What the blocks are dressed with: generated cliffs and decals (D80).
+    /// What the blocks are dressed with: the generated cliffs (D80).
     pub dressing: Option<crate::dressing::DressingDesc>,
+    /// The ground details the map lays (D133).
+    pub details: Option<crate::details::DetailsDesc>,
 }
 
 /// A world's GPU resources ([`WorldUploader::build`]), for [`Renderer::install_world`].
@@ -200,6 +202,7 @@ pub struct WorldUpload {
     forest: Option<ForestGpu>,
     motes: Option<crate::motes::MotesGpu>,
     dressing: Option<crate::dressing::DressingGpu>,
+    details: Option<crate::details::DetailsGpu>,
     blockout: Option<crate::blockout::BlockoutGpu>,
     statics: StaticsGpu,
     actors: ActorsGpu,
@@ -385,6 +388,12 @@ impl WorldUploader {
         let (terrain, water, forest, motes) = ground??;
         let dressing = dressing??;
         let statics = statics??;
+        let details = match &world.details {
+            Some(desc) => crate::details::DetailsGpu::new(
+                device, queue, features, pack, desc, layout, &self.kept,
+            )?,
+            None => None,
+        };
         let blockout = world
             .blockout
             .as_ref()
@@ -394,6 +403,7 @@ impl WorldUploader {
             + forest.as_ref().map_or(0, |f| f.bytes)
             + motes.as_ref().map_or(0, |m| m.bytes)
             + dressing.as_ref().map_or(0, |d| d.bytes)
+            + details.as_ref().map_or(0, |d| d.bytes)
             + blockout.as_ref().map_or(0, |b| b.bytes)
             + statics.bytes
             + actors.bytes;
@@ -409,6 +419,7 @@ impl WorldUploader {
             forest,
             motes,
             dressing,
+            details,
             blockout,
             statics,
             actors,
@@ -668,6 +679,7 @@ pub struct Renderer {
     motes: Option<crate::motes::MotesGpu>,
     blockout: Option<crate::blockout::BlockoutGpu>,
     dressing: Option<crate::dressing::DressingGpu>,
+    details: Option<crate::details::DetailsGpu>,
     ripples: Ripples,
     ui: Option<crate::ui::UiLayer>,
     timer: Option<GpuTimer>,
@@ -865,6 +877,7 @@ impl Renderer {
             motes: None,
             blockout: None,
             dressing: None,
+            details: None,
             ripples: Ripples::new(),
             ui: None,
             timer: None,
@@ -1032,6 +1045,7 @@ impl Renderer {
         self.motes = None;
         self.blockout = None;
         self.dressing = None;
+        self.details = None;
         self.actors = None;
         self.model_textures = None;
     }
@@ -1050,6 +1064,7 @@ impl Renderer {
         self.forest = upload.forest;
         self.motes = upload.motes;
         self.dressing = upload.dressing;
+        self.details = upload.details;
         self.blockout = upload.blockout;
         self.statics = Some(upload.statics);
         self.actors = Some(upload.actors);
@@ -1078,6 +1093,38 @@ impl Renderer {
         }
         let after = self.blockout.as_ref().map_or(0, |b| b.bytes);
         self.world_bytes = self.world_bytes - before.min(self.world_bytes) + after;
+    }
+
+    /// Replaces the ground details alone, the rest of the world staying as loaded: the
+    /// editor's detail brush lays them again every step of a stroke. The textures of the
+    /// sets still in use stay.
+    pub fn set_details(
+        &mut self,
+        gpu: &Gpu,
+        pack: &canopy_assets::Pack,
+        desc: Option<&crate::details::DetailsDesc>,
+    ) -> Result<()> {
+        let before = self.details.as_ref().map_or(0, |d| d.bytes);
+        match (&mut self.details, desc.filter(|d| !d.is_empty())) {
+            (Some(details), Some(desc)) => {
+                details.replace(&gpu.device, &gpu.queue, gpu.features, pack, desc)?
+            }
+            (_, None) => self.details = None,
+            (None, Some(desc)) => {
+                self.details = crate::details::DetailsGpu::new(
+                    &gpu.device,
+                    &gpu.queue,
+                    gpu.features,
+                    pack,
+                    desc,
+                    &self.frame_layout,
+                    &gpu.kept,
+                )?
+            }
+        }
+        let after = self.details.as_ref().map_or(0, |d| d.bytes);
+        self.world_bytes = self.world_bytes - before.min(self.world_bytes) + after;
+        Ok(())
     }
 
     /// Loads the textures effect draws refer to by position (pack entry names).
@@ -1613,6 +1660,9 @@ impl Renderer {
         } else {
             &self.cutaway_subjects
         };
+        if let Some(details) = &mut self.details {
+            details.prepare(&camera.frustum());
+        }
         let (cutaway, dressing, terrain) =
             (&mut self.cutaway, &mut self.dressing, &mut self.terrain);
         let shadows = self.shadows;
@@ -1637,6 +1687,9 @@ impl Renderer {
         if let Some(rocks) = self.terrain.as_ref().and_then(|t| t.rocks.as_ref()) {
             report.triangles.dressing += rocks.triangles;
             report.triangles.shadow += rocks.shadow_triangles;
+        }
+        if let Some(details) = &self.details {
+            report.triangles.dressing += details.triangles;
         }
         if let Some(rows) = cutaway_changed {
             crate::cutaway::upload(queue, &self.cutaway_texture, &self.cutaway, rows);
@@ -2045,7 +2098,9 @@ impl Renderer {
                     }
                     if let Some(dressing) = &self.dressing {
                         report.draws += dressing.draw_cliffs(&mut rp, &self.frame_group);
-                        report.draws += dressing.draw_decals(&mut rp, &self.frame_group);
+                    }
+                    if let Some(details) = &self.details {
+                        report.draws += details.draw(&mut rp, &self.frame_group);
                     }
                     if let Some(statics) = &self.statics {
                         report.draws +=

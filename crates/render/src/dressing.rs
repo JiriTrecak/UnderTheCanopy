@@ -1,8 +1,7 @@
 //! What a map's blocks are dressed with beyond the terrain (D80): the generated cliff
-//! faces and rubble, one textured mesh lit like scenery and casting shadows, and decals,
-//! flat cut-outs pressed onto the ground in one instanced draw per atlas. The scene
-//! (`canopy_scene::generate`) builds both from the blocks; the renderer only draws them.
-//! Render only.
+//! faces and rubble, one textured mesh lit like scenery and casting shadows. The scene
+//! (`canopy_scene::generate`) builds it from the blocks; the renderer only draws it.
+//! Render only. (Flat cut-outs on the ground are [`crate::details`].)
 //!
 //! A map's cliff meshes hold every cliff, rock and stone of the map (about 900,000
 //! triangles on frozen-dream). Their index lists are cut into runs of consecutive,
@@ -58,54 +57,17 @@ pub struct CliffMesh {
     pub frost: f32,
 }
 
-/// One decal: a flat cut-out on the ground.
-#[repr(C)]
-#[derive(Debug, Clone, Copy, PartialEq, Pod, Zeroable)]
-pub struct Decal {
-    pub position: [f32; 3],
-    pub yaw: f32,
-    pub size: f32,
-    /// Atlas cell.
-    pub cell: f32,
-    /// How much ice covers it (0–1).
-    pub under: f32,
-    /// How much rime lies on it (0–1).
-    pub frost: f32,
-    pub tint: [f32; 4],
-    /// How the ground under it rises along x and z (metres a metre): it lies tilted on
-    /// sculpted slopes (D122), flat at zero.
-    pub slope: [f32; 2],
-    pub pad: [f32; 2],
-}
-
-/// Decals of one atlas.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct DecalBatch {
-    /// Pack texture entry (RGBA cut-outs, `cells` × `cells`).
-    pub atlas: String,
-    pub cells: u32,
-    pub decals: Vec<Decal>,
-}
-
 /// A world's dressing.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct DressingDesc {
     /// One mesh per face material.
     pub cliffs: Vec<CliffMesh>,
-    pub decals: Vec<DecalBatch>,
 }
 
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Pod, Zeroable)]
 struct CliffUniform {
     /// 1 / tile, roughness, has normal map, frost share.
-    params: [f32; 4],
-}
-
-#[repr(C)]
-#[derive(Debug, Clone, Copy, Pod, Zeroable)]
-struct DecalUniform {
-    /// cells, 1 / cells, 0, 0.
     params: [f32; 4],
 }
 
@@ -183,20 +145,13 @@ pub(crate) fn box_visible(planes: &[Vec4], lo: Vec3, hi: Vec3) -> bool {
     })
 }
 
-struct GpuDecals {
-    count: u32,
-    group: wgpu::BindGroup,
-}
-
 pub struct DressingGpu {
     cliffs: Vec<GpuCliff>,
     /// Cliff triangles the latest frame draws for the camera and into the sun's map.
     pub triangles: u64,
     pub shadow_triangles: u64,
-    decals: Vec<GpuDecals>,
     cliff_pipeline: wgpu::RenderPipeline,
     cliff_shadow: wgpu::RenderPipeline,
-    decal_pipeline: wgpu::RenderPipeline,
     pub bytes: u64,
 }
 
@@ -278,13 +233,6 @@ impl DressingGpu {
             anisotropy_clamp: 8,
             ..Default::default()
         });
-        let clamp = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("decals"),
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            mipmap_filter: wgpu::MipmapFilterMode::Linear,
-            ..Default::default()
-        });
         let uniform = wgpu::BindingType::Buffer {
             ty: wgpu::BufferBindingType::Uniform,
             has_dynamic_offset: false,
@@ -296,22 +244,6 @@ impl DressingGpu {
             entries: &[
                 entry(0, uniform),
                 texture_entry(1),
-                texture_entry(2),
-                entry(3, sampler_ty),
-            ],
-        });
-        let decal_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("decals"),
-            entries: &[
-                entry(0, uniform),
-                entry(
-                    1,
-                    wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Storage { read_only: true },
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                ),
                 texture_entry(2),
                 entry(3, sampler_ty),
             ],
@@ -386,55 +318,6 @@ impl DressingGpu {
             }
         }
 
-        let mut decals = Vec::new();
-        for batch in &desc.decals {
-            if batch.decals.is_empty() {
-                continue;
-            }
-            let (atlas, b) = upload(device, queue, features, pack, &batch.atlas)?;
-            bytes += b;
-            let cells = batch.cells.max(1) as f32;
-            let params = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some("decals"),
-                contents: bytemuck::bytes_of(&DecalUniform {
-                    params: [cells, 1.0 / cells, 0.0, 0.0],
-                }),
-                usage: wgpu::BufferUsages::UNIFORM,
-            });
-            let storage = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some("decals"),
-                contents: bytemuck::cast_slice(&batch.decals),
-                usage: wgpu::BufferUsages::STORAGE,
-            });
-            bytes += storage.size();
-            let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("decals"),
-                layout: &decal_layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: params.as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: storage.as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: wgpu::BindingResource::TextureView(&atlas),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 3,
-                        resource: wgpu::BindingResource::Sampler(&clamp),
-                    },
-                ],
-            });
-            decals.push(GpuDecals {
-                count: batch.decals.len() as u32,
-                group,
-            });
-        }
-
         let module = crate::shader::module(
             device,
             "dressing",
@@ -445,12 +328,6 @@ impl DressingGpu {
             device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: Some("cliff"),
                 bind_group_layouts: &[Some(frame_layout), Some(&cliff_layout)],
-                immediate_size: 0,
-            });
-        let decal_pipeline_layout =
-            device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some("decals"),
-                bind_group_layouts: &[Some(frame_layout), Some(&decal_layout)],
                 immediate_size: 0,
             });
         let attributes =
@@ -500,50 +377,12 @@ impl DressingGpu {
             multiview_mask: None,
             cache: None,
         });
-        let blend = wgpu::BlendState {
-            color: wgpu::BlendComponent {
-                src_factor: wgpu::BlendFactor::One,
-                dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
-                operation: wgpu::BlendOperation::Add,
-            },
-            alpha: wgpu::BlendComponent::OVER,
-        };
-        let decal_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("decals"),
-            layout: Some(&decal_pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &module,
-                entry_point: Some("vs_decal"),
-                compilation_options: Default::default(),
-                buffers: &[],
-            },
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: Some(wgpu::DepthStencilState {
-                bias: wgpu::DepthBiasState {
-                    constant: 4,
-                    slope_scale: 1.0,
-                    clamp: 0.0,
-                },
-                ..targets::scene_depth(false)
-            }),
-            multisample: targets::scene_multisample(false),
-            fragment: Some(wgpu::FragmentState {
-                module: &module,
-                entry_point: Some("fs_decal"),
-                compilation_options: Default::default(),
-                targets: &targets::forward_targets(Some(blend), false),
-            }),
-            multiview_mask: None,
-            cache: None,
-        });
         Ok(Self {
             cliffs,
             triangles: 0,
             shadow_triangles: 0,
-            decals,
             cliff_pipeline,
             cliff_shadow,
-            decal_pipeline,
             bytes,
         })
     }
@@ -623,24 +462,6 @@ impl DressingGpu {
             }
         }
         draws
-    }
-
-    /// The decals (blended over the ground, after the opaque ground); the draw count.
-    pub fn draw_decals<'a>(
-        &'a self,
-        pass: &mut wgpu::RenderPass<'a>,
-        frame: &'a wgpu::BindGroup,
-    ) -> u32 {
-        if self.decals.is_empty() {
-            return 0;
-        }
-        pass.set_pipeline(&self.decal_pipeline);
-        pass.set_bind_group(0, frame, &[]);
-        for d in &self.decals {
-            pass.set_bind_group(1, &d.group, &[]);
-            pass.draw(0..6, 0..d.count);
-        }
-        self.decals.len() as u32
     }
 }
 

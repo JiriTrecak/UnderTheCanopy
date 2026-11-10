@@ -6,6 +6,7 @@
 
 pub mod animation;
 pub mod damage;
+pub mod details;
 pub mod effects;
 pub mod fog;
 pub mod generate;
@@ -438,6 +439,11 @@ pub fn build(
     let colors = player_colors(&look.players, map);
     let mut sockets = socket_finder(pack);
     let scene = statics::build(world, content, map, &scenery, &surface, &mut sockets);
+    let details = details::of_map(
+        map,
+        generated.as_ref().map(|g| g.standing.as_slice()),
+        &look.biome.details,
+    );
     let mut dressing = None;
     if let Some(generated) = generated {
         dressing = Some(generated.dressing);
@@ -461,6 +467,7 @@ pub fn build(
             forest,
             blockout: None,
             dressing,
+            details,
         },
         hour,
         size: map.size,

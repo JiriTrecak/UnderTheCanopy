@@ -247,6 +247,7 @@ impl Shell {
                 | Tool::MapPicture { .. }
                 | Tool::MapBlocks(_)
                 | Tool::MapShape(_)
+                | Tool::MapDetails(_)
                 | Tool::MapLights(_)
                 | Tool::MapPlace(_)
                 | Tool::MapRemove(_)

@@ -427,6 +427,7 @@ pub(super) fn editor_ui(rig: &mut Rig, paths: &Paths) -> Result<()> {
     reference_flows(&mut ui, &scratch);
     select_flows(&mut ui);
     light_flows(&mut ui);
+    detail_flows(&mut ui);
     workbench_flows(&mut ui);
     atmosphere_flows(&mut ui);
     outline_flows(&mut ui, &scratch);
@@ -1311,6 +1312,128 @@ fn select_flows(ui: &mut Ui) {
     undo_all(ui, 6);
     ui.check(unsaved(ui) == 0, "undo takes the mass away");
     ui.escape();
+    ui.click("Blocks");
+    ui.frames(6);
+}
+
+/// The Detail brush (D133) on the canyon bench: the tool by key and the dressed world it
+/// turns to, a stroke that lays details, the Eraser taking them away, undo, and the same
+/// brush through its tool, where the same call lays the same details.
+fn detail_flows(ui: &mut Ui) {
+    use egui::{Key, Modifiers, PointerButton, pos2};
+    use serde_json::json;
+    const DETAILS: &str = "maps/showcase/canyon-bench.utcm/details.json";
+    ui.flow("details: open the canyon bench");
+    let search = ui
+        .widgets()
+        .iter()
+        .find(|w| w.role.contains("TextInput") && w.placeholder.contains("Search maps"))
+        .cloned();
+    if let Some(search) = search {
+        ui.click_at(search.rect.center(), PointerButton::Primary);
+        ui.select_all();
+        ui.type_text("Canyon");
+        ui.settle();
+    }
+    ui.click("Canyon Bench");
+    ui.settle();
+    ui.frames(30);
+    ui.check(ui.shows("Canyon Bench"), "the canyon bench opens");
+    let laid = |ui: &mut Ui| -> Vec<serde_json::Value> {
+        ui.editor
+            .run_tool("read_document", json!({"document": DETAILS}))
+            .ok()
+            .and_then(|d| d["value"]["details"].as_array().cloned())
+            .unwrap_or_default()
+    };
+    let had = laid(ui).len();
+    let view = pos2(900.0, 520.0);
+
+    ui.flow("details: the brush");
+    ui.send(vec![egui::Event::PointerMoved(view)]);
+    ui.key(Key::N, Modifiers::NONE);
+    ui.frames(30);
+    ui.check(ui.find("Detail").is_some_and(|w| w.on), "N picks Detail");
+    ui.check(
+        ui.find("Generated").is_some_and(|w| w.on),
+        "the Detail brush turns to the dressed world",
+    );
+    ui.check(
+        ["radius", "density", "size", "vary", "turn"]
+            .iter()
+            .all(|label| ui.find(label).is_some()),
+        "the brush's five sliders are labelled",
+    );
+    ui.editor.set_map_camera([52.0, 32.0], 26.0, 0.0, 0.9);
+    ui.frames(20);
+    ui.drag(view, view + egui::vec2(160.0, 30.0), PointerButton::Primary);
+    ui.frames(4);
+    let stroke = laid(ui).len();
+    ui.check(stroke > had, "a stroke lays details");
+    ui.check(unsaved(ui) > 0, "the stroke is an edit");
+    ui.frames(10);
+    let _ = ui.shoot("editor-ui-details");
+    let listed = ui
+        .editor
+        .run_tool("map_details", json!({"map": "canyon-bench", "op": "list"}));
+    let groups: Vec<String> = listed
+        .as_ref()
+        .ok()
+        .and_then(|l| l["sets"][0]["groups"].as_array().cloned())
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|g| g["group"].as_str().map(str::to_string))
+        .collect();
+    ui.check(!groups.is_empty(), "the tool lists the biome's kinds");
+    // The kind's picker is named for what it holds.
+    let picker = groups.iter().find_map(|g| ui.find(g));
+    match picker {
+        Some(picker) => {
+            ui.click_at(picker.rect.center(), PointerButton::Primary);
+            ui.settle();
+            ui.check(
+                groups.iter().all(|g| ui.find(g).is_some()),
+                "the picker offers every kind",
+            );
+            ui.click("Eraser");
+            ui.settle();
+            ui.check(
+                ui.shows("takes away what lies under it"),
+                "the Eraser is picked",
+            );
+            ui.drag(view, view + egui::vec2(160.0, 30.0), PointerButton::Primary);
+            ui.frames(4);
+            let left = laid(ui).len();
+            ui.check(left < stroke, "the Eraser takes details away");
+        }
+        None => {
+            ui.check(false, "the strip shows the kind the brush lays");
+        }
+    }
+    undo_all(ui, 4);
+    let back = laid(ui).len() == had && unsaved(ui) == 0;
+    ui.check(back, "undo takes the strokes back, one each");
+
+    ui.flow("details: by tool");
+    let scatter = json!({
+        "map": "canyon-bench", "op": "scatter", "pick": groups.first(),
+        "points": [[76.0, 94.0], [82.0, 96.0]], "radius": 3.0, "density": 0.3, "seed": 7,
+    });
+    let first = ui.editor.run_tool("map_details", scatter.clone());
+    ui.settle();
+    let once = laid(ui);
+    ui.check(
+        first.is_ok() && once.len() > had,
+        "map_details scatters along its points",
+    );
+    undo_all(ui, 2);
+    let _ = ui.editor.run_tool("map_details", scatter);
+    ui.settle();
+    let again = laid(ui);
+    ui.check(again == once, "the same call lays the same details");
+    undo_all(ui, 2);
+    let clean = unsaved(ui) == 0;
+    ui.check(clean, "undo takes the tool's details back");
     ui.click("Blocks");
     ui.frames(6);
 }

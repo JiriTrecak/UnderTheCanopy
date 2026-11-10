@@ -308,6 +308,15 @@ impl TabViewer for Viewer<'_> {
                             .flatten()
                             .cloned()
                             .unwrap_or_default(),
+                        details: self
+                            .store
+                            .get(&format!(
+                                "{root}/{}",
+                                canopy_content::map::package::DETAILS_FILE
+                            ))
+                            .ok()
+                            .flatten()
+                            .is_some(),
                     }),
                     _ => None,
                 };

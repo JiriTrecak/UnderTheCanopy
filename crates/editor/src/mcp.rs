@@ -76,6 +76,7 @@ pub enum Tool {
     },
     MapBlocks(MapBlocksArgs),
     MapShape(MapShapeArgs),
+    MapDetails(MapDetailsArgs),
     MapLights(MapLightsArgs),
     MapPlace(MapPlaceArgs),
     MapRemove(MapRemoveArgs),
@@ -352,6 +353,59 @@ pub struct MapShapeArgs {
     /// set: rows of centimetres, each along x, the rows along z.
     pub values: Option<Vec<Vec<i16>>>,
     /// Makes this and later edits in the mirror too: off, point, x or z.
+    pub symmetry: Option<String>,
+}
+
+/// One ground detail `map_details` places exactly.
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct MapDetailItem {
+    /// The piece's name in the set.
+    pub piece: String,
+    /// World cells.
+    pub x: f64,
+    pub z: f64,
+    /// Its turn in degrees (default 0).
+    pub yaw: Option<f64>,
+    /// Metres across (default: the middle of the piece's own range).
+    pub size: Option<f64>,
+}
+
+/// The Detail brush's tool (D133): ground details laid and taken away as one undo step.
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct MapDetailsArgs {
+    /// The map: its id or its package path.
+    pub map: String,
+    /// - list: the detail sets of the map's biome (their groups, each piece's name and
+    ///   range of sizes in metres) and how many details the map holds;
+    /// - scatter: lays `pick` along the stroke `points` as the Detail brush does (a
+    ///   `radius` under 0.25 lays one piece at the first point, turned towards the last);
+    /// - place: lays `items` exactly where they say;
+    /// - erase: takes away what lies within `radius` of the stroke `points`: `pick`'s
+    ///   kind, or every detail without one.
+    pub op: String,
+    /// The detail set (default: the biome's first).
+    pub set: Option<String>,
+    /// scatter: a group (its pieces mixed) or one piece by name. erase: only that group.
+    pub pick: Option<String>,
+    /// The stroke in world cells (x, z): one point dabs, several draw a line.
+    pub points: Option<Vec<[f32; 2]>>,
+    /// The brush's radius in metres (default 2, at most 12 when scattering).
+    pub radius: Option<f32>,
+    /// scatter: how much of the ground under the brush the pieces cover, 0–1 (default
+    /// 0.2; pebble trails 0.1–0.3, a paved patch 0.6).
+    pub density: Option<f32>,
+    /// scatter: the pieces' size against their own (default 1).
+    pub size: Option<f32>,
+    /// scatter: how much of each piece's own range of sizes is used, 0–1 (default 1).
+    pub vary: Option<f32>,
+    /// scatter: how far a piece turns from the stroke's direction, degrees either way
+    /// (default 180: any way).
+    pub turn: Option<f32>,
+    /// scatter: its seed (default 1): the same call lays the same details.
+    pub seed: Option<u64>,
+    /// place: the details.
+    pub items: Option<Vec<MapDetailItem>>,
+    /// scatter, erase: makes this and later edits in the mirror too: off, point, x or z.
     pub symmetry: Option<String>,
 }
 
@@ -683,6 +737,16 @@ impl Handler {
         Parameters(args): Parameters<MapShapeArgs>,
     ) -> Result<CallToolResult, ErrorData> {
         self.ask(Tool::MapShape(args)).await
+    }
+
+    #[tool(
+        description = "A map's ground details (D133: flat stones, pebbles, stains, cracks, vines and leaves pressed onto the ground as pictures; shown only, no rule reads them), as the block editor's Detail brush lays them, one undo step: list the biome's sets and pieces, scatter a group or one piece along a stroke (radius, density, size, vary, turn, seed), place details exactly, or erase along a stroke. Keep them sparse: the ground should read calm at game zoom."
+    )]
+    async fn map_details(
+        &self,
+        Parameters(args): Parameters<MapDetailsArgs>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.ask(Tool::MapDetails(args)).await
     }
 
     #[tool(
@@ -1091,6 +1155,7 @@ pub fn parse(name: &str, args: Value) -> Result<Tool, String> {
         }
         "map_blocks" => Tool::MapBlocks(arg(args)?),
         "map_shape" => Tool::MapShape(arg(args)?),
+        "map_details" => Tool::MapDetails(arg(args)?),
         "map_lights" => Tool::MapLights(arg(args)?),
         "map_place" => Tool::MapPlace(arg(args)?),
         "map_remove" => Tool::MapRemove(arg(args)?),
@@ -1151,7 +1216,7 @@ pub fn needs_approval(name: &str, args: &Value) -> bool {
 
 #[tool_handler(
     name = "Under the Canopy editor",
-    instructions = "Edits the game's base package (units, buildings, items, abilities, effects, races, rules, assets, maps) through the open editor. Find documents with list_elements, read them with read_document and their shape with document_schema, change them with edit (one undo step per call), check with problems, then save. Maps have their own tools: create_map, map_blocks (the block editor, D80), map_shape (its Shape brushes, D122), map_lights (its lights and the sun), map_place, map_remove, map_info, map_picture and map_atmosphere; atmosphere_info reads an atmosphere (D124). Campaigns too: create_campaign, campaign_steps, add_campaign_step, move_campaign_step, remove_campaign_step, set_campaign_step, set_mission_tech, mission_tech_tree, set_mission_players, campaign_outline, set_campaign_outline and campaign_read_through (docs/campaign.md); outline pictures: generate_image and view_image (skill canopy-outlines for ideation). Sounds: sound_events, generate_sound, pick_sound and keep_voice (D97, skill canopy-sounds). The Combat Lab: lab_run (scenarios are documents under @labs/). open shows a document to the user. read_skill lists and reads the repository's skills (canopy-editor covers the editor and these tools; the canopy-* skills the formats); read_doc reads docs/*.md."
+    instructions = "Edits the game's base package (units, buildings, items, abilities, effects, races, rules, assets, maps) through the open editor. Find documents with list_elements, read them with read_document and their shape with document_schema, change them with edit (one undo step per call), check with problems, then save. Maps have their own tools: create_map, map_blocks (the block editor, D80), map_shape (its Shape brushes, D122), map_details (its Detail brush: stones, pebbles, stains and leaves on the ground, D133), map_lights (its lights and the sun), map_place, map_remove, map_info, map_picture and map_atmosphere; atmosphere_info reads an atmosphere (D124). Campaigns too: create_campaign, campaign_steps, add_campaign_step, move_campaign_step, remove_campaign_step, set_campaign_step, set_mission_tech, mission_tech_tree, set_mission_players, campaign_outline, set_campaign_outline and campaign_read_through (docs/campaign.md); outline pictures: generate_image and view_image (skill canopy-outlines for ideation). Sounds: sound_events, generate_sound, pick_sound and keep_voice (D97, skill canopy-sounds). The Combat Lab: lab_run (scenarios are documents under @labs/). open shows a document to the user. read_skill lists and reads the repository's skills (canopy-editor covers the editor and these tools; the canopy-* skills the formats); read_doc reads docs/*.md."
 )]
 impl ServerHandler for Handler {}
 

@@ -18,7 +18,9 @@
       "Map editor: Slope joins two cliff levels with a walkable hill, drawn in one stroke.",
       "Charred: desert rosettes, dry shrubs, twigs and dead branches.",
       "Charred: dry ferns, a creeping vine and thorn reeds.",
-      "Charred: pale straw grass."
+      "Charred: pale straw grass.",
+      "Charred: great rock masses, an arching overhang, slate spikes, shards and fallen plates.",
+      "Ground details: stones, pebbles, stains and fallen leaves lie on the ground, painted in the editor with the new Detail brush."
     ],
     "improved": [
       "Big battles run steadier: the simulation and falling bodies get priority, and settled bodies cost nothing",
@@ -38,7 +40,8 @@
       "Charred: warmer shade, straw-coloured grass and rust soil along the banks.",
       "Map editor: turn and scale a picked scenery piece in its panel.",
       "Charred water: softer shade, a glow at the banks, thin sheets over sand.",
-      "Charred: paler dry ferns."
+      "Charred: paler dry ferns.",
+      "Water mirrors the rocks and plants standing over it, and the open sky even in shade."
     ],
     "fixed": [
       "Changing a map's weather or time of day in the editor no longer resets its atmosphere.",

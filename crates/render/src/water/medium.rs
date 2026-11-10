@@ -1,7 +1,7 @@
 //! The water as a medium and the banks around it, computed once per world.
 //!
-//! - **Medium** ([`WaterMedium`]): per terrain vertex the water's level and its profile
-//!   slot. `scene_out` (`frame.wgsl`) reads it for every opaque surface: whatever lies
+//! - **Medium** ([`WaterMedium`]): per terrain vertex the water's level, its profile
+//!   slot and the distance to the nearest bank. `scene_out` (`frame.wgsl`) reads it for every opaque surface: whatever lies
 //!   under the level is seen through the water along the view, so a bed, a wall standing
 //!   into the water or a wading unit darkens with its real depth behind the surface.
 //!   Levels reach three vertices past the wet ones, so walls and banks standing on the
@@ -26,6 +26,8 @@ pub struct WaterMedium {
     pub texels: Vec<[f32; 2]>,
     /// The highest water level: surfaces above it are never under water.
     pub top: f32,
+    /// [`banks`] of the terrain: the water's body pales towards a bank's foot (D132).
+    pub banks: Vec<[f32; 2]>,
 }
 
 fn wet(terrain: &TerrainDesc, i: usize) -> bool {
@@ -85,14 +87,26 @@ impl WaterMedium {
                 }
             }
         }
-        Some(Self { texels, top })
+        Some(Self {
+            texels,
+            top,
+            banks: banks(terrain),
+        })
     }
 
-    /// The texels as RG16F bits.
+    /// The texels as RGBA16F bits: level, slot, the distance to the nearest bank.
     pub fn bits(&self) -> Vec<u16> {
         self.texels
             .iter()
-            .flat_map(|t| [super::f16_bits(t[0]), super::f16_bits(t[1])])
+            .zip(&self.banks)
+            .flat_map(|(t, b)| {
+                [
+                    super::f16_bits(t[0]),
+                    super::f16_bits(t[1]),
+                    super::f16_bits(b[0]),
+                    0,
+                ]
+            })
             .collect()
     }
 }
@@ -318,5 +332,12 @@ mod tests {
         assert_eq!(m.texels[16 * n + 11][0], 0.0);
         assert_eq!(m.texels[16 * n + 12][0], 0.0);
         assert_eq!(m.texels[16 * n + 14][0], NO_WATER);
+        // And the banks ride along: level, slot, distance to the bank.
+        let bits = m.bits();
+        let at = (16 * n + 6) * 4;
+        assert_eq!(
+            bits[at..at + 3],
+            [0.0, 0.0, 4.0].map(crate::water::f16_bits)
+        );
     }
 }
