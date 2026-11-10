@@ -296,7 +296,9 @@ pub struct MapBlocksArgs {
     ///   stroke `points` crosses (or, with `fill`, inside the outline `points`), its blocks
     ///   within `radius` blocks each side; `mode` picks which side gives way. Too narrow a
     ///   stroke is widened to 2 blocks across per level (the result's `note` says so); a
-    ///   too narrow outline is refused. unslope: slopes along `points` back to ground.
+    ///   too narrow outline is refused. unslope: levels every hill (slope region) that
+    ///   `points` (or the one point `at`) touch, whole, flat at the lower of the levels it
+    ///   joined, its sculpted shape cleared (`radius` defaults to 0 there).
     /// - cells, uncells: kinds painted cell by cell within `radius` cells of `points`;
     ///   fill: the cells inside the outline `points`, painted `kind` (`none` clears).
     pub op: String,
@@ -313,7 +315,8 @@ pub struct MapBlocksArgs {
     pub radius: Option<f32>,
     /// level: the level (0–15; flat ground is 1, one level is 3 m).
     pub level: Option<u8>,
-    /// ramp, unramp: the world point (x, z) the ramp is centred on, or a point on it.
+    /// ramp, unramp: the world point (x, z) the ramp is centred on, or a point on it;
+    /// unslope: a point on the hill.
     pub at: Option<[f32; 2]>,
     /// ramp: the way it falls (downhill): n, ne, e, se, s, sw, w or nw (north is z = 0).
     pub direction: Option<String>,

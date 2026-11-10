@@ -22,7 +22,8 @@
       "Charred: great rock masses, an arching overhang, slate spikes, shards and fallen plates.",
       "Ground details: stones, pebbles, stains and fallen leaves lie on the ground, painted in the editor with the new Detail brush.",
       "Cliff rims are lighter on top, and ground painted up to them runs on over the rock, its cracks still showing.",
-      "Charred: fine sand, dust, dunes, rock plates and rough crust to paint; carved platforms and flat stone clusters to lay."
+      "Charred: fine sand, dust, dunes, rock plates and rough crust to paint; carved platforms and flat stone clusters to lay.",
+      "Map editor: Slope's Remove hill highlights a whole hill and levels it flat with one click."
     ],
     "improved": [
       "Big battles run steadier: the simulation and falling bodies get priority, and settled bodies cost nothing",

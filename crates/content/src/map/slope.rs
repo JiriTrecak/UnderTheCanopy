@@ -101,6 +101,100 @@ impl Blocks {
         self.columns.iter().any(|b| b.kind == BlockKind::Slope)
     }
 
+    /// The slope region holding column (`x`, `z`): its columns joined along sides, in the
+    /// order a flood from it finds them (empty off slopes).
+    pub fn slope_region(&self, x: i32, z: i32) -> Vec<(i32, i32)> {
+        let slope = |x: i32, z: i32| self.get(x, z).is_some_and(|b| b.kind == BlockKind::Slope);
+        if !slope(x, z) {
+            return Vec::new();
+        }
+        let side = self.side as i32;
+        let mut seen = vec![false; self.columns.len()];
+        seen[(z * side + x) as usize] = true;
+        let mut region = vec![(x, z)];
+        let mut k = 0;
+        while k < region.len() {
+            let (x, z) = region[k];
+            for (dx, dz) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                let (nx, nz) = (x + dx, z + dz);
+                if slope(nx, nz) && !seen[(nz * side + nx) as usize] {
+                    seen[(nz * side + nx) as usize] = true;
+                    region.push((nx, nz));
+                }
+            }
+            k += 1;
+        }
+        region
+    }
+
+    /// The lowest and highest level round a slope region's `columns` (the columns round
+    /// them that are neither slopes nor voids, corners included), when any.
+    pub fn slope_levels(&self, columns: &[(i32, i32)]) -> Option<(u8, u8)> {
+        let mut out: Option<(u8, u8)> = None;
+        for &(x, z) in columns {
+            for dz in -1..=1 {
+                for dx in -1..=1 {
+                    if let Some(n) = self
+                        .get(x + dx, z + dz)
+                        .filter(|n| n.kind != BlockKind::Slope && n.kind != BlockKind::Void)
+                    {
+                        out = Some(out.map_or((n.level, n.level), |(lo, hi)| {
+                            (lo.min(n.level), hi.max(n.level))
+                        }));
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// Levels the slope region holding column (`x`, `z`) flat: every column of it becomes
+    /// plain ground at the lower of the levels it joined (its columns' lowest when nothing
+    /// is round it), uncut, and the sculpted shape on its corners is cleared, so the hill
+    /// is gone and the ground there is flat. Returns the columns it levelled and their
+    /// level (none off slopes).
+    pub fn level_slope(&mut self, x: i32, z: i32) -> Option<(Vec<(i32, i32)>, u8)> {
+        let region = self.slope_region(x, z);
+        if region.is_empty() {
+            return None;
+        }
+        let floor = match self.slope_levels(&region) {
+            Some((low, _)) => low,
+            None => region
+                .iter()
+                .filter_map(|&(x, z)| self.get(x, z))
+                .map(|b| b.level)
+                .min()
+                .unwrap_or(1),
+        };
+        for &(x, z) in &region {
+            if let Some(b) = self.get(x, z) {
+                self.set(
+                    x,
+                    z,
+                    super::blocks::Block {
+                        level: floor,
+                        kind: BlockKind::Ground,
+                        cut: super::blocks::Cut::None,
+                        ramp: 0,
+                        ..b
+                    },
+                );
+            }
+        }
+        let n = self.corners() as i32;
+        if let Some(cm) = self.shape.as_mut() {
+            for &(x, z) in &region {
+                for (i, j) in [(x, z), (x + 1, z), (x, z + 1), (x + 1, z + 1)] {
+                    if i >= 0 && j >= 0 && i < n && j < n {
+                        cm[(j * n + i) as usize] = 0;
+                    }
+                }
+            }
+        }
+        Some((region, floor))
+    }
+
     /// The slopes' surface, when the map has any slope.
     pub fn slopes(&self) -> Option<Slopes> {
         if !self.has_slope() {
@@ -150,18 +244,11 @@ impl Blocks {
                 self.get(x, z)
                     .filter(|n| n.kind != BlockKind::Slope && n.kind != BlockKind::Void)
             };
-            let (mut low, mut high) = (u8::MAX, 0u8);
-            for &i in &region {
-                let (x, z) = (i as i32 % side, i as i32 / side);
-                for dz in -1..=1 {
-                    for dx in -1..=1 {
-                        if let Some(n) = neighbour(x + dx, z + dz) {
-                            low = low.min(n.level);
-                            high = high.max(n.level);
-                        }
-                    }
-                }
-            }
+            let columns: Vec<(i32, i32)> = region
+                .iter()
+                .map(|&i| (i as i32 % side, i as i32 / side))
+                .collect();
+            let (low, high) = self.slope_levels(&columns).unwrap_or((u8::MAX, 0));
             let mut info = SlopeRegion {
                 first,
                 columns: region.len(),

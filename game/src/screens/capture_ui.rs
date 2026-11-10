@@ -1096,6 +1096,7 @@ fn map_flows(ui: &mut Ui) {
     );
     undo_all(ui, 5);
     ui.check(unsaved(ui) == 0, "undo takes the slope back");
+    hill_removal_flows(ui);
     ramp_flows(ui);
 
     ui.flow("views");
@@ -1293,6 +1294,99 @@ fn map_flows(ui: &mut Ui) {
 /// tools, the direction arrows and the size sliders, an axis ramp and a diagonal one
 /// stamped by a click where they show, a spot with no cliff refused with its reason, and
 /// one undo taking a stamp back.
+/// Slope's Remove hill on Frozen Dream: a hill made through the tools, the whole of it
+/// highlighted under the pointer, a click levelling it flat as one step, undo bringing it
+/// back.
+fn hill_removal_flows(ui: &mut Ui) {
+    use egui::{Key, Modifiers, PointerButton};
+    use serde_json::json;
+    const MAP: &str = "frozen-dream";
+    ui.flow("slope: a hill to remove");
+    let blocks = |ui: &mut Ui, args: serde_json::Value| {
+        let mut args = args;
+        args["map"] = json!(MAP);
+        ui.editor.run_tool("map_blocks", args)
+    };
+    // The plain (level 1), a plateau (level 2) west of x = 128, and a hill rising from
+    // the plain onto it along the middle of its edge.
+    let made = blocks(
+        ui,
+        json!({"op": "level", "from": [40, 40], "to": [215, 215], "level": 1}),
+    )
+    .and_then(|_| {
+        blocks(
+            ui,
+            json!({"op": "level", "from": [40, 40], "to": [127, 160], "level": 2}),
+        )
+    })
+    .and_then(|_| {
+        blocks(
+            ui,
+            json!({"op": "slope", "points": [[128, 80], [128, 120]], "radius": 1, "mode": "rise"}),
+        )
+    });
+    ui.check(made.is_ok(), "the hill is made through the tools");
+    // Whether a hill lies at `at`: levelling it works, and is undone again.
+    let hill_at = |ui: &mut Ui, at: [f32; 2]| {
+        let there = blocks(ui, json!({"op": "unslope", "at": at}))
+            .is_ok_and(|r| r.get("done").and_then(|d| d.as_str()) != Some("nothing changed"));
+        if there {
+            // Undo goes to the view under the pointer.
+            ui.send(vec![egui::Event::PointerMoved(egui::pos2(690.0, 560.0))]);
+            ui.key(Key::Z, Modifiers::COMMAND);
+            ui.settle();
+        }
+        there
+    };
+    let foot = [134.0, 100.0];
+    let there = hill_at(ui, foot);
+    ui.check(there, "the hill is there");
+
+    ui.flow("slope: remove hill");
+    ui.click("Terrain");
+    ui.click("Edges");
+    ui.click("Slope");
+    ui.click("Remove hill");
+    ui.check(on(ui, "Remove hill"), "Slope's Remove hill is a toggle");
+    ui.check(
+        ui.find("blocks each side").is_none() && ui.find("Lower rises").is_none(),
+        "removing has no width and no mode",
+    );
+    ui.editor.set_map_camera([128.0, 100.0], 70.0, 0.0, 0.8);
+    ui.frames(10);
+    let Some(p) = ui
+        .editor
+        .map_screen_point([foot[0], 5.0, foot[1]])
+        .filter(|p| (300.0..1600.0).contains(&p.x) && (150.0..700.0).contains(&p.y))
+    else {
+        ui.check(false, "the hill is in view");
+        return;
+    };
+    ui.send(vec![egui::Event::PointerMoved(p)]);
+    ui.frames(4);
+    ui.check(
+        ui.shows("Levels the hill flat at level 1"),
+        "over the hill the tool says what a click does",
+    );
+    let _ = ui.shoot("editor-ui-slope-remove-hover");
+    ui.click_at(p, PointerButton::Primary);
+    ui.settle();
+    let gone = !hill_at(ui, foot) && !hill_at(ui, [130.0, 82.0]);
+    ui.check(gone, "the whole hill is gone, not only where the click was");
+    ui.send(vec![egui::Event::PointerMoved(p)]);
+    ui.frames(4);
+    let _ = ui.shoot("editor-ui-slope-removed");
+    ui.send(vec![egui::Event::PointerMoved(p)]);
+    ui.key(Key::Z, Modifiers::COMMAND);
+    ui.settle();
+    let back = hill_at(ui, foot);
+    ui.check(back, "one undo brings the whole hill back");
+    ui.click("Make hill");
+    ui.check(on(ui, "Make hill"), "back to making hills");
+    undo_all(ui, 8);
+    ui.check(unsaved(ui) == 0, "undo takes the hill and the plateau back");
+}
+
 fn ramp_flows(ui: &mut Ui) {
     use egui::{Key, Modifiers, PointerButton};
     use serde_json::json;
