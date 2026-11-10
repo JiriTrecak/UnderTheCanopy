@@ -98,13 +98,22 @@ pub struct WaterProfile {
     pub clarity: f64,
     pub ripple_scale: f64,
     pub ripple_strength: f64,
+    /// Foam along banks and at the foot of rock standing in the water, on swell crests
+    /// and on painted flow (0 none).
     pub foam_strength: f64,
     pub reflection_strength: f64,
     pub caustic_strength: f64,
+    /// Cloudy patches drifting on the surface, pale with the sky they reflect (0 none).
     pub cloud_strength: f64,
     pub flow_speed: f64,
-    /// Sun glitter: sparkles on the ripples, seen from any angle (0 none).
+    /// The sun's sparkle: glints on the ripples where the surface mirrors the sun, so
+    /// the band moves with the camera and the hour (0 none).
     pub glint: Option<f64>,
+    /// `#rrggbb`: the foam's colour (pale by default); a dark or rusty one reads as scum
+    /// clinging to the rock at the waterline.
+    pub foam_color: Option<String>,
+    /// Bright specks floating on the surface (0 or absent: none, 1 many).
+    pub motes: Option<f64>,
     pub waves: Option<WaterWaves>,
     /// Frozen water: an ice shelf along the shore and floes drifting near it.
     pub ice: Option<WaterIce>,

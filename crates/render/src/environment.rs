@@ -474,6 +474,10 @@ pub struct BiomeConfig {
     pub terrain: TerrainLayers,
     /// Catalogue water profile of wet cells without their own.
     pub water: String,
+    /// Catalogue water profile of painted shallows without their own; the biome's water
+    /// when absent.
+    #[serde(default)]
+    pub shallow_water: Option<String>,
     pub surroundings: Surroundings,
     /// Grass coverage added around foliage (and trees) when the map is compiled.
     pub ground_cover: GroundCover,
@@ -1952,6 +1956,7 @@ mod tests {
                 extra: Vec::new(),
             },
             water: "w".into(),
+            shallow_water: None,
             surroundings: Surroundings {
                 floor_texture: "f".into(),
                 floor_color: white(),
