@@ -173,6 +173,7 @@ impl Glows {
 }
 
 /// The configuration a map's look needs.
+#[derive(Clone)]
 pub struct Look {
     pub lighting: LightingConfig,
     pub biome: BiomeConfig,

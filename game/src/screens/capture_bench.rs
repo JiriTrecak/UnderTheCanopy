@@ -174,6 +174,86 @@ fn largest(base: &Path, list: &[Value], pick: impl Fn(&Value) -> bool) -> Option
         .cloned()
 }
 
+/// Frames until the map's world is built again and shown (at most `limit`).
+fn until_built(b: &mut Bench, limit: Duration) {
+    let started = Instant::now();
+    b.ui.frames(3);
+    while b.ui.editor.map_building() && started.elapsed() < limit {
+        b.ui.frames(1);
+    }
+    b.ui.frames(2);
+    println!("    shown after {:.0} ms", ms(started.elapsed()));
+}
+
+/// The map at `root` in the Generated view (under `biome`, else its own): tool clicks, a
+/// Raise click and a stroke, each measured until the world shows it.
+fn world_rows(b: &mut Bench, root: &str, name: &str, biome: Option<&str>) {
+    let document = format!("{root}/map.json");
+    b.ui.editor.select(Kind::Maps);
+    b.ui.editor.open_document(&document);
+    b.ui.settle();
+    if let Some(biome) = biome {
+        let _ = b.ui.editor.run_step(
+            "bench biome",
+            vec![canopy_editor::Command::Set {
+                document: document.clone(),
+                pointer: "/biome".into(),
+                value: json!(biome),
+                at: None,
+            }],
+        );
+        b.ui.settle();
+    }
+    b.ui.editor.set_block_view("generated");
+    b.begin(&format!("{name} open generated"));
+    until_built(b, Duration::from_secs(60));
+    b.end();
+    b.idle(&format!("{name} generated idle"), 30);
+    let view = egui::pos2(690.0, 560.0);
+    b.begin(&format!("{name} tool clicks"));
+    for category in ["Terrain", "Ground", "Doodads", "Map", "Select"] {
+        b.ui.click(category);
+        b.ui.frames(4);
+    }
+    until_built(b, Duration::from_secs(60));
+    b.end();
+    b.ui.editor.set_block_tool("raise");
+    b.ui.frames(4);
+    until_built(b, Duration::from_secs(60));
+    b.begin(&format!("{name} raise click"));
+    b.ui.click_at(view, egui::PointerButton::Primary);
+    until_built(b, Duration::from_secs(60));
+    b.end();
+    b.begin(&format!("{name} raise stroke"));
+    b.ui.drag(
+        view,
+        view + egui::vec2(160.0, 40.0),
+        egui::PointerButton::Primary,
+    );
+    until_built(b, Duration::from_secs(60));
+    b.end();
+    b.ui.editor.undo_all();
+    b.ui.settle();
+    until_built(b, Duration::from_secs(60));
+    // The same in the blocks.
+    b.ui.editor.set_block_view("blocks");
+    b.ui.settle();
+    b.begin(&format!("{name} blocks raise click"));
+    b.ui.click_at(view, egui::PointerButton::Primary);
+    until_built(b, Duration::from_secs(60));
+    b.end();
+    b.begin(&format!("{name} blocks raise stroke"));
+    b.ui.drag(
+        view,
+        view + egui::vec2(160.0, 40.0),
+        egui::PointerButton::Primary,
+    );
+    until_built(b, Duration::from_secs(60));
+    b.end();
+    b.ui.editor.undo_all();
+    b.ui.settle();
+}
+
 pub(super) fn editor_bench(rig: &mut Rig, paths: &Paths) -> Result<()> {
     telemetry::time_spans(true);
     let scratch = paths.user.join("bench-base");
@@ -410,6 +490,26 @@ pub(super) fn editor_bench(rig: &mut Rig, paths: &Paths) -> Result<()> {
             b.ui.editor.set_block_view("blocks");
         }
         Err(error) => println!("  create_map: {error}"),
+    }
+
+    // The generated world of the shipped maps (`world`): tool clicks, a Raise click and a
+    // stroke in the Generated view, the world regenerating after each.
+    if on("world") {
+        let maps = elements(&mut b.ui, "maps");
+        for (search, biome) in [("wood-grave", Some("charred")), ("canyon-bench", None)] {
+            let Some(map) = maps
+                .iter()
+                .find(|m| field(m, "document").contains(&format!("/{search}.utcm/")))
+            else {
+                println!("  no map {search}");
+                continue;
+            };
+            let root = field(map, "document")
+                .rsplit_once('/')
+                .map_or("", |(root, _)| root)
+                .to_string();
+            world_rows(b, &root, search, biome);
+        }
     }
 
     let table = table(&bench.rows);

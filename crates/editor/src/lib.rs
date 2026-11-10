@@ -360,6 +360,18 @@ impl Editor {
         self.shell.run_step(label, commands)
     }
 
+    /// Whether an open map's world waits to be built again or shown (captures).
+    pub fn map_building(&self) -> bool {
+        self.shell.map_building() || self.uploading()
+    }
+
+    /// Whether a map viewport's world is uploading on another thread.
+    fn uploading(&self) -> bool {
+        [&self.stage_scene, &self.stage_generated]
+            .into_iter()
+            .any(|s| matches!(s, Some(Ok(stage)) if stage.uploading()))
+    }
+
     /// Whether the check of the latest edits is still running (captures wait for it).
     pub fn checking(&self) -> bool {
         self.shell.checking()
@@ -802,7 +814,7 @@ impl Editor {
         let asked = viewport_output
             .get(&egui::ViewportId::ROOT)
             .map_or(std::time::Duration::ZERO, |v| v.repaint_delay);
-        let repaint = if playing || previews || self.shell.busy() {
+        let repaint = if playing || previews || self.shell.busy() || self.uploading() {
             Some(std::time::Duration::ZERO)
         } else {
             (asked != std::time::Duration::MAX).then_some(asked)
