@@ -385,7 +385,7 @@ fn water_body_light(surface: vec3f) -> vec3f {
 }
 
 // How far from a bank its shallows pale the water (metres, to 1/e).
-const SHELF_REACH: f32 = 3.0;
+const SHELF_REACH: f32 = 2.2;
 
 // How far over the waterline a surface is damp (metres).
 const WET_REACH: f32 = 0.12;
@@ -456,11 +456,11 @@ fn under_water(world: vec3f, color: vec3f) -> Sunk {
     let clarity = max(0.2, pr.shallow.a);
     let through = exp(-path / clarity * vec3f(1.7, 0.9, 0.65));
     let surface = world - ray * (along / max(length(ray), 0.001));
-    // The shallows at a bank's foot: the body pales towards its shallow colour by the
-    // distance to the bank (so no cell or step shows), more along parts of a bank. In
-    // the body, so rock just under the surface still shows and sinks into the glow.
+    // The shallows at a bank's foot: along parts of a bank the body turns to its shallow
+    // colour by the distance to the bank (so no cell or step shows). In the body, so
+    // rock just under the surface still shows and sinks into the glow.
     let bank = textureSampleLevel(water_medium, fog_sampler, (surface.xz - frame.water.x + 0.5) * frame.water.y, 0.0).b;
-    let shelf = exp(-bank / SHELF_REACH) * mix(0.4, 1.0, smoothstep(0.25, 0.6, waterline_noise(surface.xz * 0.085 + 23.0)));
+    let shelf = exp(-bank / SHELF_REACH) * smoothstep(0.3, 0.6, waterline_noise(surface.xz * 0.15 + 23.0));
     let deep = mix(pr.shallow.rgb, pr.deep.rgb, 1.0 - exp(-path / (clarity * 1.5)));
     let body = mix(deep, pr.shallow.rgb, shelf) * water_body_light(surface);
     // Within the shelf the water is milky: rock deeper than a hand sinks into the glow.
