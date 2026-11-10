@@ -284,8 +284,13 @@ pub struct MapBlocksArgs {
     /// unramp, cut, uncut, cells, uncells, fill, round, unround, slope, unslope.
     /// - raise, lower, level, paint: the blocks of the box `from`–`to`, or
     ///   with `points`, those within `radius` blocks of that line.
-    /// - ramp: from its top (`from`) to its foot (`to`), `radius` blocks to each side
-    ///   (default 1); it falls one level that way. A diagonal ramp's teeth are cut.
+    /// - ramp: stamps a ramp centred on `at`, falling `direction`, `width` blocks across
+    ///   and `length` blocks down its fall (defaults 4 and 3; a diagonal counts the blocks
+    ///   along its edges, each a block's diagonal). It fits only where the ground beyond
+    ///   its top is open and one level higher than the open ground beyond its foot, and
+    ///   joins the two; anywhere else it is refused with the reason.
+    /// - unramp: takes the ramp at `at` away (its upper half back to its top's level, the
+    ///   rest to its foot's).
     /// - round, unround: cuts (or uncuts) the plateaus' turning corners at 45°.
     /// - slope (D128): a natural, walkable hill joining the two levels of the edge the
     ///   stroke `points` crosses (or, with `fill`, inside the outline `points`), its blocks
@@ -306,8 +311,15 @@ pub struct MapBlocksArgs {
     pub fill: Option<bool>,
     /// Brush radius: blocks for block ops, cells for cells.
     pub radius: Option<f32>,
-    /// level: the level (0–15; flat ground is 1, one level is 3 m); ramp: its top level.
+    /// level: the level (0–15; flat ground is 1, one level is 3 m).
     pub level: Option<u8>,
+    /// ramp, unramp: the world point (x, z) the ramp is centred on, or a point on it.
+    pub at: Option<[f32; 2]>,
+    /// ramp: the way it falls (downhill): n, ne, e, se, s, sw, w or nw (north is z = 0).
+    pub direction: Option<String>,
+    /// ramp: blocks across its fall (1–16, default 4), and along it (1–16, default 3).
+    pub width: Option<u8>,
+    pub length: Option<u8>,
     /// paint, cells, fill: ground, wall (forest floor), rock, shallow, deep, ice, void (a
     /// bottomless chasm: nothing walks, builds or is drawn there) or none.
     pub kind: Option<String>,
@@ -720,7 +732,7 @@ impl Handler {
     }
 
     #[tool(
-        description = "Edits a map's blocks (D80) as the block editor's tools do, one undo step: raise, lower, level, paint a kind, add or remove ramps, slopes (natural hills joining two levels, D128) and diagonal cuts over an area. Heights, cliffs, water and closed ground follow from the blocks; the world is generated from them."
+        description = "Edits a map's blocks (D80) as the block editor's tools do, one undo step: raise, lower, level, paint a kind, stamp a ramp across a cliff (eight directions, a width and length in blocks; refused where the ground at its ends is not one level apart) or remove one, slopes (natural hills joining two levels, D128) and diagonal cuts over an area. Heights, cliffs, water and closed ground follow from the blocks; the world is generated from them."
     )]
     async fn map_blocks(
         &self,
