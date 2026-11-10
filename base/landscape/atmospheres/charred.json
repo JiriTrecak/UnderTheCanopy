@@ -203,7 +203,7 @@
     "environmentStrength": 0.4,
     "sunStrength": 1.1,
     "shadowSpread": 3,
-    "canyonShade": 10,
-    "canyonShadeTint": "#8cb4ff"
+    "canyonShade": 13,
+    "canyonShadeTint": "#e1999b"
   }
 }

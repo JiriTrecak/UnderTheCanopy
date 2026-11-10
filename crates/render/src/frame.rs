@@ -62,7 +62,7 @@ pub struct FrameUniform {
     /// in the sun map's uv, a shadow gains per unit of the map's depth between a caster
     /// and what it shades (0: one width everywhere); y the widest radius, uv.
     pub penumbra: [f32; 4],
-    /// The canyons' shade ([`Lighting::canyon_shade`], `sky_light` in `lighting.wgsl`):
+    /// The canyons' shade ([`Lighting::canyon_shade`], `canyon_light` in `frame.wgsl`):
     /// rgb what the ambient light keeps where the terrain hides the whole sky (linear),
     /// w its strength (0: none, or no terrain to read the sky's cover from).
     pub canyon: [f32; 4],
