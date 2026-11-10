@@ -17,7 +17,7 @@
       "tiling": 2.4,
       "blend": 1.0,
       "breakup": 0.6,
-      "tint": "#c4c48c",
+      "tint": "#f0ecb4",
       "fade": 4.0
     },
     "dirt": {
@@ -26,7 +26,8 @@
       "tiling": 1.8,
       "blend": 0.4,
       "breakup": 0.6,
-      "fade": 1.0
+      "fade": 1.0,
+      "tint": "#bcc2bc"
     },
     "waterbed": {
       "albedo": "asset.terrain.charred-wet-soil",
@@ -39,7 +40,8 @@
       "albedo": "asset.terrain.charred-rim-rock",
       "normal": "asset.terrain.charred-rim-rock-normal",
       "tiling": 1.8,
-      "blend": 0.35
+      "blend": 0.35,
+      "tint": "#bcc2bc"
     },
     "rock": {
       "albedo": "asset.terrain.charred-rim-rock",
@@ -94,8 +96,8 @@
       ],
       "width": 0.075,
       "density": 160,
-      "color": "#1e280c",
-      "tip": "#7c8832",
+      "color": "#3c3218",
+      "tip": "#7a6d43",
       "root": 0.25,
       "variation": 0.3,
       "lean": 0.65,
@@ -110,8 +112,8 @@
       ],
       "width": 0.06,
       "density": 140,
-      "color": "#2a3612",
-      "tip": "#888e3c",
+      "color": "#3a2f14",
+      "tip": "#c8ac66",
       "root": 0.2,
       "variation": 0.25,
       "lean": 0.6,
@@ -126,8 +128,8 @@
       ],
       "width": 0.09,
       "density": 50,
-      "color": "#18200a",
-      "tip": "#6e792c",
+      "color": "#322a12",
+      "tip": "#74683c",
       "root": 0.12,
       "variation": 0.2,
       "lean": 0.45,
@@ -142,8 +144,8 @@
       ],
       "width": 0.075,
       "density": 160,
-      "color": "#1e280c",
-      "tip": "#7c8832",
+      "color": "#3c3218",
+      "tip": "#7a6d43",
       "root": 0.25,
       "variation": 0.3,
       "lean": 0.65,
