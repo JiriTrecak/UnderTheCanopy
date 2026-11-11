@@ -251,11 +251,17 @@ def main():
                 out[i] = a.damp
             else:
                 out[i] = levels.get(level[i], a.open)
-                if a.patch_levels is None or level[i] in a.patch_levels:
-                    for k, t in enumerate(patches):
-                        seed = int(t[3]) if len(t) > 3 else 401 + 17 * k
-                        if noise(x, z, t[1], seed) > 1.0 - t[2]:
-                            out[i] = int(t[0])
+                for k, t in enumerate(patches):
+                    # layer,scale,share[,seed[,level]]: a patch on one level, or on the
+                    # patch levels.
+                    if len(t) > 4:
+                        if level[i] != int(t[4]):
+                            continue
+                    elif a.patch_levels is not None and level[i] not in a.patch_levels:
+                        continue
+                    seed = int(t[3]) if len(t) > 3 else 401 + 17 * k
+                    if noise(x, z, t[1], seed) > 1.0 - t[2]:
+                        out[i] = int(t[0])
                 if on_path[i] and (a.patch_levels is None or level[i] in a.patch_levels or level[i] in (1,)):
                     out[i] = int(a.path.split(',')[0])
                 for t in nears:
