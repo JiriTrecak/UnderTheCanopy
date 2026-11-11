@@ -1,0 +1,35 @@
+{
+  "id": "scatter.rim-bead",
+  "name": "Rim bead",
+  "pieces": [
+    {
+      "scenery": "scenery.giants-pebbles",
+      "weight": 3,
+      "radius": 4.5
+    },
+    {
+      "scenery": "scenery.giants-mossy-stone",
+      "weight": 3,
+      "radius": 4.2
+    },
+    {
+      "scenery": "scenery.giants-moss",
+      "weight": 2,
+      "radius": 3.4
+    },
+    {
+      "scenery": "scenery.wood-grave-rock-boulder-a",
+      "weight": 1,
+      "radius": 2.0
+    },
+    {
+      "scenery": "scenery.wood-grave-rock-boulder-c",
+      "weight": 1,
+      "radius": 2.0
+    }
+  ],
+  "scale": [
+    0.3,
+    0.55
+  ]
+}

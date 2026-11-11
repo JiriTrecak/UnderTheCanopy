@@ -205,6 +205,25 @@
         "normal": "asset.terrain.forest-soil-32-calm-earth-normal",
         "tiling": 0.1667,
         "blend": 0.3
+      },
+      {
+        "albedo": "asset.terrain.forest-soil-33-paving",
+        "normal": "asset.terrain.forest-soil-33-paving-normal",
+        "tiling": 0.125,
+        "blend": 0.3,
+        "tint": "#e8d2b8"
+      },
+      {
+        "albedo": "asset.terrain.forest-soil-34-clover-carpet",
+        "normal": "asset.terrain.forest-soil-34-clover-carpet-normal",
+        "tiling": 0.1,
+        "blend": 0.3
+      },
+      {
+        "albedo": "asset.terrain.forest-soil-35-rim-stones",
+        "normal": "asset.terrain.forest-soil-35-rim-stones-normal",
+        "tiling": 0.1667,
+        "blend": 0.3
       }
     ]
   },

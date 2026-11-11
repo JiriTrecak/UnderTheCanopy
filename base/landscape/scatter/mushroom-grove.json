@@ -4,12 +4,12 @@
   "pieces": [
     {
       "scenery": "scenery.wood-grave-mushroom-large-dome",
-      "weight": 1,
+      "weight": 2,
       "radius": 4.5
     },
     {
       "scenery": "scenery.wood-grave-mushroom-large-flat",
-      "weight": 1,
+      "weight": 2,
       "radius": 5
     },
     {

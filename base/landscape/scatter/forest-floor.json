@@ -1,0 +1,86 @@
+{
+  "id": "scatter.forest-floor",
+  "name": "Forest floor",
+  "pieces": [
+    {
+      "scenery": "scenery.giants-clover",
+      "weight": 4,
+      "radius": 4.3
+    },
+    {
+      "scenery": "scenery.giants-sorrel",
+      "weight": 2,
+      "radius": 5.5
+    },
+    {
+      "scenery": "scenery.giants-moss",
+      "weight": 3,
+      "radius": 3.5
+    },
+    {
+      "scenery": "scenery.giants-bracken",
+      "weight": 2,
+      "radius": 12
+    },
+    {
+      "scenery": "scenery.giants-harts-tongue",
+      "weight": 1,
+      "radius": 11
+    },
+    {
+      "scenery": "scenery.giants-mossy-stone",
+      "weight": 1,
+      "radius": 4.5
+    },
+    {
+      "scenery": "scenery.giants-pebbles",
+      "weight": 1,
+      "radius": 5
+    },
+    {
+      "scenery": "scenery.giants-leaf-oak",
+      "weight": 1,
+      "radius": 14
+    },
+    {
+      "scenery": "scenery.giants-leaf-beech",
+      "weight": 1,
+      "radius": 11
+    },
+    {
+      "scenery": "scenery.giants-twig",
+      "weight": 1,
+      "radius": 9
+    },
+    {
+      "scenery": "scenery.giants-pine-needles-b",
+      "weight": 1,
+      "radius": 7
+    },
+    {
+      "scenery": "scenery.giants-bilberries",
+      "weight": 1,
+      "radius": 2.2
+    },
+    {
+      "scenery": "scenery.giants-fiddleheads",
+      "weight": 1,
+      "radius": 4
+    },
+    {
+      "scenery": "scenery.wood-grave-clover-wide",
+      "weight": 3,
+      "radius": 2.5
+    },
+    {
+      "scenery": "scenery.wood-grave-fern-fronds",
+      "weight": 2,
+      "radius": 2.1
+    },
+    {
+      "scenery": "scenery.wood-grave-moss-patch",
+      "weight": 2,
+      "radius": 2.5
+    }
+  ]
+}

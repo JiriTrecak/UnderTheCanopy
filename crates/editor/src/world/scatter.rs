@@ -4,8 +4,9 @@
 //! What it lays is ordinary scenery (`scenery.json` objects), each turned any way and
 //! scaled within the set's range, so Select picks, moves and deletes them like any other.
 //! A piece keeps its distance from the set's other pieces (by its footprint), stays out
-//! of other scenery's blockers, off ramps, hills, cliff faces, closed ground, water and
-//! ice, and clear of starts, buildings, units and camps. **Edge modes** keep it within a
+//! of other scenery's blockers, off ramps, hills, cliff faces, rock, water and ice, and
+//! never across the edge between play and the forest-floor frame (which it dresses), and
+//! clear of starts, buildings, units and camps. **Edge modes** keep it within a
 //! few cells of a cliff's rim, a cliff's foot or a bank, so a stroke dresses an edge.
 //! A set of water pieces (lily pads, leaves: scenery of `type` `water`) lays only on
 //! water, densest at the banks and thinning towards open water.
@@ -272,7 +273,10 @@ enum Cell {
     Open(u8),
     /// Shallow or deep water at a level.
     Water(u8),
-    /// Forest floor, rock or ice: closed to pieces, a level for edges.
+    /// Forest floor: the impassable frame, dressed like open ground but never mixed with
+    /// it under one piece, so nothing laid there reaches into play.
+    Frame(u8),
+    /// Rock or ice: closed to pieces, a level for edges.
     Closed(u8),
     /// A ramp, a hill: no piece, no edge.
     Sloped,
@@ -445,7 +449,8 @@ impl Ground {
         match block.kind {
             BlockKind::Ground => Cell::Open(block.level),
             BlockKind::Shallow | BlockKind::Deep => Cell::Water(block.level),
-            BlockKind::Wall | BlockKind::Rock | BlockKind::Ice => Cell::Closed(block.level),
+            BlockKind::Wall => Cell::Frame(block.level),
+            BlockKind::Rock | BlockKind::Ice => Cell::Closed(block.level),
             BlockKind::Void => Cell::Void,
             BlockKind::Ramp | BlockKind::Slope => Cell::Sloped,
         }
@@ -481,21 +486,21 @@ impl Ground {
                 Some(OPEN_WATER + (1.0 - OPEN_WATER) * near)
             }
             (Mode::Water, _) | (_, Cell::Water(_)) => None,
-            (Mode::Area, Cell::Open(_)) => Some(1.0),
-            (Mode::Rim, Cell::Open(level)) => self
+            (Mode::Area, Cell::Open(_) | Cell::Frame(_)) => Some(1.0),
+            (Mode::Rim, Cell::Open(level) | Cell::Frame(level)) => self
                 .nearest(x, z, lay.reach, |c| match c {
-                    Cell::Open(l) | Cell::Water(l) | Cell::Closed(l) => l < level,
+                    Cell::Open(l) | Cell::Frame(l) | Cell::Water(l) | Cell::Closed(l) => l < level,
                     Cell::Void => true,
                     _ => false,
                 })
                 .map(|_| 1.0),
-            (Mode::Foot, Cell::Open(level)) => self
+            (Mode::Foot, Cell::Open(level) | Cell::Frame(level)) => self
                 .nearest(x, z, lay.reach, |c| match c {
-                    Cell::Open(l) | Cell::Closed(l) => l > level,
+                    Cell::Open(l) | Cell::Frame(l) | Cell::Closed(l) => l > level,
                     _ => false,
                 })
                 .map(|_| 1.0),
-            (Mode::Bank, Cell::Open(_)) => self
+            (Mode::Bank, Cell::Open(_) | Cell::Frame(_)) => self
                 .nearest(x, z, lay.reach, |c| matches!(c, Cell::Water(_)))
                 .map(|_| 1.0),
             _ => None,
@@ -1092,6 +1097,40 @@ mod tests {
             for b in &long[i + 1..] {
                 let near = SPACING * (ra + radius_of(&lay, b));
                 assert!((a.x - b.x).hypot(a.z - b.z) > near - 0.03);
+            }
+        }
+    }
+
+    #[test]
+    fn the_forest_floor_frame_takes_pieces_but_none_reach_into_play() {
+        let mut blocks = blocks();
+        let column = |w: i32| (w + MAP_HALO as i32) / BLOCK as i32;
+        for cz in column(0)..column(32) {
+            for cx in column(0)..column(64) {
+                blocks.set(
+                    cx,
+                    cz,
+                    Block {
+                        kind: BlockKind::Wall,
+                        ..Block::ground(1)
+                    },
+                );
+            }
+        }
+        let ground = Ground::new(128, blocks, Vec::new(), Vec::new(), Vec::new());
+        let lay = Lay {
+            density: 1.0,
+            radius: 20.0,
+            ..lay(false, Mode::Area)
+        };
+        // A stroke along the frame's edge with play.
+        let laid = scatter(&ground, &lay, &[[10.0, 32.0], [50.0, 32.0]]);
+        assert!(laid.iter().any(|l| ground.cell(l.x, l.z) == Cell::Frame(1)));
+        for l in &laid {
+            let r = radius_of(&lay, l) * 0.6;
+            let here = ground.cell(l.x, l.z);
+            for (dx, dz) in [(r, 0.0), (-r, 0.0), (0.0, r), (0.0, -r)] {
+                assert_eq!(ground.cell(l.x + dx, l.z + dz), here, "{l:?}");
             }
         }
     }

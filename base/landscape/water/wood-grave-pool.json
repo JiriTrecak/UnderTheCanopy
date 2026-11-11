@@ -2,13 +2,13 @@
   "id": "water.wood-grave-pool",
   "name": "Wood Grave pool",
   "water": {
-    "shallowColor": "#173c42",
-    "deepColor": "#02191f",
+    "shallowColor": "#26392f",
+    "deepColor": "#1b2b27",
     "clarity": 0.6,
     "rippleScale": 0.15,
     "rippleStrength": 0.035,
     "foamStrength": 0.02,
-    "reflectionStrength": 0.45,
+    "reflectionStrength": 0.55,
     "causticStrength": 0.1,
     "cloudStrength": 0.02,
     "flowSpeed": 0.3,
@@ -24,8 +24,8 @@
       "crestStrength": 0.0
     },
     "sky": {
-      "zenith": "#24505e",
-      "horizon": "#4f7e80",
+      "zenith": "#46524a",
+      "horizon": "#69705c",
       "clouds": 0.1
     },
     "bankColor": "#14110c",

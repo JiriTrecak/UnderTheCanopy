@@ -1,0 +1,56 @@
+{
+  "id": "scatter.forest-giants",
+  "name": "Forest giants",
+  "pieces": [
+    {
+      "scenery": "scenery.giants-porcini",
+      "weight": 3,
+      "radius": 10
+    },
+    {
+      "scenery": "scenery.giants-inkcap",
+      "weight": 2,
+      "radius": 6
+    },
+    {
+      "scenery": "scenery.giants-mycena",
+      "weight": 2,
+      "radius": 6
+    },
+    {
+      "scenery": "scenery.giants-puffballs",
+      "weight": 1,
+      "radius": 6
+    },
+    {
+      "scenery": "scenery.wood-grave-mushroom-giant",
+      "weight": 2,
+      "radius": 8
+    },
+    {
+      "scenery": "scenery.wood-grave-mushroom-giant-twin",
+      "weight": 2,
+      "radius": 8.4
+    },
+    {
+      "scenery": "scenery.giants-fern-crown",
+      "weight": 2,
+      "radius": 23
+    },
+    {
+      "scenery": "scenery.giants-fern-frond",
+      "weight": 1,
+      "radius": 11
+    },
+    {
+      "scenery": "scenery.giants-root",
+      "weight": 1,
+      "radius": 20
+    },
+    {
+      "scenery": "scenery.giants-bark-slab",
+      "weight": 1,
+      "radius": 8
+    }
+  ]
+}

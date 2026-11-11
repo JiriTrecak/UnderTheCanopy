@@ -1,0 +1,425 @@
+"""Dresses Wood Grave Look (`base/maps/showcase/wood-grave-look.utcm`, D163) towards the
+whole-map target (`art/styles/target-wood-grave.webp`, its groves take
+`target-wood-grave-groves.webp`), through the editor's MCP tools: the Scatter brush
+(`map_scatter`, D164) and scenery placements, so everything it lays is ordinary scenery the
+editor selects, moves and deletes.
+
+    CANOPY_MCP_PORT=<port> just mcp          # or ./target/release/canopy mcp --data "$PWD"
+    CANOPY_MCP_PORT=<port> python3 tools/maps/wood_grave_look.py [phase ...] [--no-save]
+
+Phases (all, in this order, when none is named): `landmarks` (the giant tree and the hand
+placed pieces), `frame` (the forest floor round the play area), `giants` (the frame's giant
+mushrooms and ferns), `rims` (moss, clover and stones along every cliff's top and foot),
+`banks` (reeds and ferns along the shores), `water` (lily pads and floating leaves),
+`groves` (the mushroom pockets on islands and corners). Each phase first takes its own
+sets' pieces away, so it can run again.
+
+    python3 tools/maps/wood_grave_look.py shot [--out <png>] [extra shot arguments]
+
+renders the target's view."""
+import json, math, os, subprocess, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'terrain'))
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+M = 'wood-grave-look'
+PACKAGE = os.path.join(ROOT, 'base', 'maps', 'showcase', f'{M}.utcm')
+SCENERY = f'maps/showcase/{M}.utcm/scenery.json'
+HALO, BLOCK = 16, 4
+# The target's view: the whole map from the south, the frame round it.
+VIEW = {'camera': '420,560,5.9', 'pitch': '53', 'hour': '12', 'size': '2000x1250'}
+
+# Block kinds (canopy_content::map::blocks::BlockKind).
+GROUND, RAMP, WALL, ROCK, SHALLOW, DEEP = 0, 1, 2, 3, 4, 5
+
+
+class Columns:
+    """The map's block columns: what each is (frame, open ground at a level, water,
+    sloped), and distances over them."""
+
+    def __init__(self):
+        import grids
+        _, side, _, raw = grids.read(os.path.join(PACKAGE, 'terrain', 'blocks.grid'))
+        self.side = side
+        self.level = [raw[4 * i] for i in range(side * side)]
+        self.kind = [raw[4 * i + 1] for i in range(side * side)]
+        m = json.load(open(os.path.join(PACKAGE, 'map.json')))
+        self.size = m['size']
+        self.playable = m['playable']
+
+    def at(self, i, j):
+        if not (0 <= i < self.side and 0 <= j < self.side):
+            return None
+        return self.kind[j * self.side + i], self.level[j * self.side + i]
+
+    def centre(self, i, j):
+        return (-HALO + BLOCK * i + 2.0, -HALO + BLOCK * j + 2.0)
+
+    def column(self, x, z):
+        return int((x + HALO) // BLOCK), int((z + HALO) // BLOCK)
+
+    def frame(self, i, j):
+        c = self.at(i, j)
+        return c is not None and c[0] == WALL
+
+    def water(self, i, j):
+        c = self.at(i, j)
+        return c is not None and c[0] in (SHALLOW, DEEP)
+
+    def open(self, i, j):
+        c = self.at(i, j)
+        return c is not None and c[0] == GROUND
+
+    def distance(self, inside):
+        """Columns' chamfer distance (in columns) to the nearest column outside `inside`."""
+        n = self.side
+        INF = 10 ** 6
+        d = [0 if not inside(i % n, i // n) else INF for i in range(n * n)]
+        for order, steps in ((range(n), ((-1, 0, 1), (0, -1, 1), (-1, -1, 1.4), (1, -1, 1.4))),
+                             (range(n - 1, -1, -1), ((1, 0, 1), (0, 1, 1), (1, 1, 1.4), (-1, 1, 1.4)))):
+            for j in order:
+                for i in order:
+                    k = j * n + i
+                    if d[k] == 0:
+                        continue
+                    for di, dj, w in steps:
+                        a, b = i + di, j + dj
+                        if 0 <= a < n and 0 <= b < n:
+                            d[k] = min(d[k], d[b * n + a] + w)
+        return d
+
+    def edges(self, test):
+        """Columns where `test(here, neighbour)` holds for a 4-neighbour: edge columns."""
+        out = []
+        for j in range(self.side):
+            for i in range(self.side):
+                for di, dj in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    if test((i, j), (i + di, j + dj)):
+                        out.append((i, j))
+                        break
+        return out
+
+
+def chains(points, gap):
+    """Orders points into polylines, nearest next, breaking where the next is over `gap`."""
+    left = list(points)
+    out = []
+    while left:
+        chain = [left.pop(0)]
+        while left:
+            x, z = chain[-1]
+            k = min(range(len(left)), key=lambda n: (left[n][0] - x) ** 2 + (left[n][1] - z) ** 2)
+            if math.hypot(left[k][0] - x, left[k][1] - z) > gap:
+                break
+            chain.append(left.pop(k))
+        out.append(chain)
+    return out
+
+
+def thin(points, spacing):
+    kept = []
+    for p in points:
+        if all(math.hypot(p[0] - q[0], p[1] - q[1]) >= spacing for q in kept):
+            kept.append(p)
+    return kept
+
+
+class Dresser:
+    def __init__(self):
+        import mcp
+        self.c = mcp.Client()
+        self.cols = Columns()
+        self.seed = 1
+
+    def scatter(self, set_, points, **kw):
+        self.seed += 1
+        args = dict(map=M, op='scatter', set=set_, points=[[round(x, 2), round(z, 2)] for x, z in points],
+                    seed=kw.pop('seed', self.seed), **kw)
+        try:
+            return self.c.call('map_scatter', **args).get('laid', 0)
+        except RuntimeError as e:
+            if 'nothing' in str(e).lower() or 'no piece' in str(e).lower():
+                return 0
+            raise
+
+    def erase(self, set_):
+        """Takes the set's pieces away over the whole map (a serpentine stroke)."""
+        lo, hi = -HALO, self.cols.size + HALO
+        path, row = [], 0
+        z = lo
+        while z <= hi:
+            xs = (lo, hi) if row % 2 == 0 else (hi, lo)
+            path += [[xs[0], z], [xs[1], z]]
+            z += 56
+            row += 1
+        r = self.c.call('map_scatter', map=M, op='erase', set=set_, points=path, radius=32)
+        return r.get('erased', 0)
+
+    def objects(self):
+        return self.c.call('read_document', document=SCENERY)['value']['objects']
+
+    # ---- phases ---------------------------------------------------------------------
+
+    def landmarks(self):
+        """The giant tree in the frame's top-left corner, its roots reaching onto play
+        (D163: the axis 112 m or more from the play area's edge keeps them low there)."""
+        objs = [o for o in self.objects() if not o.get('id', '').startswith('look-')]
+        p = self.cols.playable
+        # Beside the play area's left edge near its top, as large as the target draws it
+        # (its trunk about 120 m across); the trunk's axis sits (−6, −11) m × scale from the
+        # model's pivot.
+        scale = 2.2
+        axis = (p['x'] - 135.0, p['z'] + 20.0)
+        placed = [
+            {'id': 'look-giant-tree', 'asset': 'scenery.wood-grave-giant-tree', 'x': axis[0] + 6.0 * scale,
+             'z': axis[1] + 11.0 * scale, 'elevation': 0, 'yaw': 0.6, 'scale': scale, 'heightMode': 'terrain',
+             'visible': True, 'locked': False},
+        ]
+        # The target's other landmarks: giant trunks receding into the light at the top
+        # right, a cluster of big pale mushrooms in the frame's bottom middle.
+        def piece(name, asset, x, z, scale, yaw):
+            return {'id': f'look-{name}', 'asset': asset, 'x': x, 'z': z, 'elevation': 0, 'yaw': yaw,
+                    'scale': scale, 'heightMode': 'terrain', 'visible': True, 'locked': False}
+        size = self.cols.size
+        right, bottom = p['x'] + p['width'], p['z'] + p['height']
+        placed += [
+            piece('trunk-a', 'scenery.giants-beech-trunk', right + 95, p['z'] - 120, 0.75, 0.4),
+            piece('trunk-b', 'scenery.giants-beech-trunk', right + 120, p['z'] + 40, 0.6, 2.1),
+            piece('trunk-c', 'scenery.giants-beech-trunk', right - 60, p['z'] - 150, 0.55, 4.0),
+            piece('mushroom-a', 'scenery.giants-porcini', p['x'] + 240, bottom + 70, 0.75, 0.3),
+            piece('mushroom-b', 'scenery.giants-porcini', p['x'] + 268, bottom + 84, 0.55, 1.9),
+            piece('mushroom-c', 'scenery.wood-grave-mushroom-giant-twin', p['x'] + 300, bottom + 62, 0.6, 3.3),
+            piece('mushroom-d', 'scenery.giants-porcini', right + 40, p['z'] + 260, 0.7, 5.1),
+            piece('mushroom-e', 'scenery.wood-grave-mushroom-giant', right + 55, p['z'] + 300, 0.8, 0.9),
+            piece('mushroom-f', 'scenery.giants-porcini', p['x'] - 60, p['z'] + 330, 0.65, 2.6),
+        ]
+        placed = [o for o in placed if -16 < o['x'] < size + 16 and -16 < o['z'] < size + 16]
+        self.c.call('edit', label='Wood Grave Look: landmarks', commands=[
+            {'op': 'set', 'document': SCENERY, 'pointer': '/objects', 'value': objs + placed}])
+        print('landmarks', len(placed))
+
+    def frame_dabs(self, radii=(32, 18, 10, 6)):
+        """Dabs that cover the frame, each wholly on it: the largest brush that fits, then
+        smaller ones nearer play."""
+        cols = self.cols
+        dist = cols.distance(cols.frame)
+        dabs = []
+        for r in radii:
+            step = r * 1.5
+            z = -HALO + r
+            while z < cols.size + HALO - r * 0.5:
+                x = -HALO + r
+                while x < cols.size + HALO - r * 0.5:
+                    i, j = cols.column(x, z)
+                    if cols.frame(i, j):
+                        d = dist[j * cols.side + i] * BLOCK - 2.0
+                        if d >= r and all(math.hypot(x - a, z - b) >= ra * 0.95 for a, b, ra in dabs):
+                            dabs.append((x, z, r))
+                    x += step
+                z += step
+        return dabs
+
+    def frame(self):
+        n = self.erase('scatter.forest-floor')
+        laid = 0
+        for x, z, r in self.frame_dabs():
+            laid += self.scatter('scatter.forest-floor', [(x, z)], radius=r, density=0.9, scale=[1.0, 2.2])
+        print('frame: erased', n, 'laid', laid)
+
+    def giants(self):
+        n = self.erase('scatter.forest-giants')
+        laid = 0
+        bottom = self.cols.playable['z'] + self.cols.playable['height']
+        for x, z, r in self.frame_dabs(radii=(32,)):
+            # Nothing tall in the strip between play and the camera: it would stand in front.
+            if z > bottom - 10:
+                continue
+            laid += self.scatter('scatter.forest-giants', [(x, z)], radius=r, density=0.3, scale=[0.75, 1.3])
+        print('giants: erased', n, 'laid', laid)
+
+    def rim_chains(self):
+        cols = self.cols
+        tops =cols.edges(lambda a, b: (cols.at(*a) or (9, 0))[0] == GROUND and cols.at(*b) is not None
+                          and cols.at(*b)[0] != RAMP and cols.at(*b)[1] < cols.at(*a)[1])
+        feet = cols.edges(lambda a, b: (cols.at(*a) or (9, 0))[0] == GROUND and cols.at(*b) is not None
+                          and cols.at(*b)[0] in (GROUND, WALL) and cols.at(*b)[1] > cols.at(*a)[1])
+        pts = lambda cs: thin([cols.centre(i, j) for i, j in cs], 6.0)
+        return chains(pts(tops), 14.0), chains(pts(feet), 14.0)
+
+    def rims(self):
+        for s in ('scatter.mossy-rim', 'scatter.rim-stones', 'scatter.clover', 'scatter.rim-bead'):
+            self.erase(s)
+        tops, feet = self.rim_chains()
+        laid = {}
+        for chain in tops:
+            laid['moss'] = laid.get('moss', 0) + self.scatter('scatter.mossy-rim', chain, radius=7, density=0.6, mode='rim', reach=3, scale=[1.0, 1.8])
+            laid['stones'] = laid.get('stones', 0) + self.scatter('scatter.rim-stones', chain, radius=6, density=0.7, mode='rim', reach=2, scale=[1.2, 2.4])
+            laid['bead'] = laid.get('bead', 0) + self.scatter('scatter.rim-bead', chain, radius=5, density=0.85, mode='rim', reach=1.2)
+        for chain in feet:
+            laid['foot stones'] = laid.get('foot stones', 0) + self.scatter('scatter.rim-stones', chain, radius=7, density=0.7, mode='foot', reach=3, scale=[1.2, 2.4])
+            laid['clover'] = laid.get('clover', 0) + self.scatter('scatter.clover', chain, radius=8, density=0.3, mode='foot', reach=5)
+        print('rims', laid, len(tops), 'top chains', len(feet), 'foot chains')
+
+    def shore_chains(self):
+        cols = self.cols
+        shore = cols.edges(lambda a, b: cols.water(*a) and cols.at(*b) is not None and not cols.water(*b))
+        return chains(thin([cols.centre(i, j) for i, j in shore], 6.0), 14.0)
+
+    def banks(self):
+        self.erase('scatter.bank')
+        cols = self.cols
+        # Every bank: play's and the frame's.
+        land = cols.edges(lambda a, b: (cols.open(*a) or cols.frame(*a)) and cols.water(*b))
+        laid = 0
+        for chain in chains(thin([cols.centre(i, j) for i, j in land], 6.0), 14.0):
+            laid += self.scatter('scatter.bank', chain, radius=6, density=0.3, mode='bank', reach=3)
+            laid += self.scatter('scatter.rim-stones', chain, radius=6, density=0.5, mode='bank', reach=2, scale=[1.2, 2.2])
+        print('banks laid', laid)
+
+    def water(self):
+        for s in ('scatter.lily-pads', 'scatter.floating-leaves'):
+            self.erase(s)
+        laid = {'pads': 0, 'leaves': 0}
+        for chain in self.shore_chains():
+            laid['pads'] += self.scatter('scatter.lily-pads', chain, radius=8, density=0.1, scale=[1.6, 3.2])
+            laid['leaves'] += self.scatter('scatter.floating-leaves', chain, radius=10, density=0.012, scale=[1.0, 1.8])
+        print('water', laid)
+
+    def components(self):
+        """Connected open ground of one level: (level, columns)."""
+        cols, n = self.cols, self.cols.side
+        seen, out = set(), []
+        for j in range(n):
+            for i in range(n):
+                if (i, j) in seen or not cols.open(i, j):
+                    continue
+                level = cols.at(i, j)[1]
+                stack, comp = [(i, j)], []
+                seen.add((i, j))
+                while stack:
+                    a, b = stack.pop()
+                    comp.append((a, b))
+                    for da, db in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                        q = (a + da, b + db)
+                        if q not in seen and cols.open(*q) and cols.at(*q)[1] == level:
+                            seen.add(q)
+                            stack.append(q)
+                out.append((level, comp))
+        return out
+
+    def avoid(self):
+        """What a pocket keeps away from: the starts, the mines and the camps' places."""
+        m = json.load(open(os.path.join(PACKAGE, 'map.json')))
+        pts = [(s['x'], s['z'], 48.0) for s in m['playerStarts']]
+        pts += [(e['position']['x'], e['position']['y'], 14.0) for e in m['entities']]
+        return pts
+
+    def groves(self):
+        """The target's pockets (its groves picture): a stump on every round island, and
+        mushroom groves with clover, saplings and the odd log tucked against cliff feet."""
+        for s in ('scatter.mushroom-grove',):
+            self.erase(s)
+        placed = []
+        # Round islands: an overgrown stump filling each.
+        for level, comp in self.components():
+            if level >= 2 and 12 <= len(comp) <= 30:
+                xs = [self.cols.centre(*p) for p in comp]
+                cx, cz = sum(p[0] for p in xs) / len(xs), sum(p[1] for p in xs) / len(xs)
+                diameter = 2 * math.sqrt(len(comp) * BLOCK * BLOCK / math.pi)
+                placed.append({'id': f'look-grove-stump-{len(placed)}', 'asset': 'scenery.wood-grave-stump',
+                               'x': round(cx, 2), 'z': round(cz, 2), 'elevation': 0,
+                               'yaw': round((cx * 0.37 + cz * 0.11) % 6.28, 3),
+                               'scale': round(min(1.0, diameter / 26.0), 3), 'heightMode': 'terrain',
+                               'visible': True, 'locked': False})
+        # Pockets at cliff feet, spaced out, clear of starts and mines.
+        avoid = self.avoid()
+        _, feet = self.rim_chains()
+        spots = []
+        cols = self.cols
+        for chain in feet:
+            for x, z in chain[::3]:
+                # Out from the cliff onto open ground, so big caps fit.
+                i, j = cols.column(x, z)
+                here = cols.at(i, j)
+                ux = uz = 0.0
+                for di, dj in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    c = cols.at(i + di, j + dj)
+                    if c is not None and c[1] > here[1]:
+                        ux, uz = ux - di, uz - dj
+                norm = math.hypot(ux, uz)
+                if norm == 0:
+                    continue
+                x, z = x + 13 * ux / norm, z + 13 * uz / norm
+                ni, nj = cols.column(x, z)
+                if not cols.open(ni, nj) or cols.at(ni, nj)[1] != here[1]:
+                    continue
+                if any(math.hypot(x - a, z - b) < r for a, b, r in avoid):
+                    continue
+                if all(math.hypot(x - a, z - b) >= 105 for a, b in spots):
+                    spots.append((x, z))
+        laid = 0
+        for k, (x, z) in enumerate(spots):
+            laid += self.scatter('scatter.mushroom-grove', [(x, z)], radius=10, density=0.75, scale=[0.9, 1.6])
+            laid += self.scatter('scatter.clover', [(x, z)], radius=12, density=0.4, scale=[0.9, 1.6])
+            extra = ['scenery.wood-grave-sapling', 'scenery.wood-grave-log-short', 'scenery.wood-grave-sapling-forked',
+                     'scenery.wood-grave-fern-crown'][k % 4]
+            placed.append({'id': f'look-grove-{k}', 'asset': extra, 'x': round(x + 6, 2), 'z': round(z - 4, 2),
+                           'elevation': 0, 'yaw': round(k * 1.7 % 6.28, 3), 'scale': 1.0,
+                           'heightMode': 'terrain', 'visible': True, 'locked': False})
+            # One or two big caps, so the pocket reads from the whole map's view.
+            for n, (dx, dz, sc) in enumerate([(-3, 2, 0.5 + 0.1 * (k % 3))] if k % 3 == 0 else []):
+                giant = ['scenery.wood-grave-mushroom-giant', 'scenery.wood-grave-mushroom-giant-twin'][(k + n) % 2]
+                placed.append({'id': f'look-grove-{k}-cap-{n}', 'asset': giant, 'x': round(x + dx, 2),
+                               'z': round(z + dz, 2), 'elevation': 0, 'yaw': round((k + n) * 2.3 % 6.28, 3),
+                               'scale': round(sc, 2), 'heightMode': 'terrain', 'visible': True, 'locked': False})
+        # Read after the brush has laid, so the hand placements join what it laid.
+        objs = [o for o in self.objects() if not o.get('id', '').startswith('look-grove-')]
+        kept = self.keep_playable(objs, placed, 'Wood Grave Look: groves')
+        print('groves:', len(spots), 'pockets,', laid, 'pieces,', len(kept), 'placed,', len(placed) - len(kept), 'dropped')
+
+    def keep_playable(self, objs, placed, label):
+        """Adds the placements one by one, dropping any the map check refuses (one that
+        closes a way between starts)."""
+        kept = []
+        for o in placed:
+            self.c.call('edit', label=label, commands=[
+                {'op': 'set', 'document': SCENERY, 'pointer': '/objects', 'value': objs + kept + [o]}])
+            if self.c.call('problems')['problems']:
+                continue
+            kept.append(o)
+        self.c.call('edit', label=label, commands=[
+            {'op': 'set', 'document': SCENERY, 'pointer': '/objects', 'value': objs + kept}])
+        return kept
+
+
+PHASES = ['landmarks', 'frame', 'giants', 'rims', 'banks', 'water', 'groves']
+
+
+def shot(argv):
+    import argparse
+    p = argparse.ArgumentParser()
+    p.add_argument('--out', default=os.path.join(ROOT, 'target', 'shots', 'wood-grave-look.png'))
+    p.add_argument('extra', nargs='*')
+    a = p.parse_args(argv)
+    os.makedirs(os.path.dirname(a.out), exist_ok=True)
+    cmd = [os.path.join(ROOT, 'target', 'release', 'canopy'), 'shot', '--data', ROOT, '--map', M,
+           '--camera', VIEW['camera'], '--pitch', VIEW['pitch'], '--hour', VIEW['hour'],
+           '--size', VIEW['size'], '--out', a.out] + a.extra
+    subprocess.run(cmd, cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
+    print(a.out)
+
+
+if __name__ == '__main__':
+    args = sys.argv[1:]
+    if args[:1] == ['shot']:
+        shot(args[1:])
+        sys.exit()
+    save = '--no-save' not in args
+    phases = [a for a in args if not a.startswith('--')] or PHASES
+    d = Dresser()
+    for ph in phases:
+        getattr(d, ph)()
+    problems = d.c.call('problems')
+    print(problems)
+    if save:
+        print(d.c.call('save', force=False))

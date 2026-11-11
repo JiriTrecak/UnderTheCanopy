@@ -3,12 +3,14 @@ reference lays its soils (D161, D163): a starting point to paint over by hand in
 editor.
 
     python3 tools/terrain/paint_soils.py <map package> [--open 0] [--damp 19] [--tops 20] [--wet 3]
-        [--damp-reach 3] [--cliff-reach 1.6] [--tops-reach 6]
+        [--damp-reach 3] [--cliff-reach 1.6] [--tops-reach 6] [--level 1=1 3=2 ...] [--frame 29]
 
 - the waterbed under water;
 - the tops' soil in a wandering band back from every rim, so a narrow island is all of it;
 - the damp soil in a wandering band out from every shore and every cliff's foot;
-- the open soil everywhere else.
+- the open soil everywhere else, or the level's own (`--level n=layer`);
+- the forest-floor frame its own soil (`--frame`), the rest of it untouched by the bands;
+- with `--edge`, a wandering band of that soil along every rim, cliff foot and shore first.
 
 Values are the biome's ground layers (0 the base soil, n its terrain layer n in order:
 soil, grass, dirt, waterbed, stones, rock, extras); the defaults are the `wood-grave`
@@ -75,6 +77,10 @@ def main():
     p.add_argument('--damp-reach', type=float, default=3.0)
     p.add_argument('--cliff-reach', type=float, default=1.6)
     p.add_argument('--tops-reach', type=float, default=6.0)
+    p.add_argument('--level', nargs='*', default=[], help="level=layer: a level's own open soil")
+    p.add_argument('--frame', type=int, help="the forest-floor frame's soil")
+    p.add_argument('--edge', type=int, help='the soil of a band along every rim, cliff foot and shore')
+    p.add_argument('--edge-reach', type=float, default=2.5)
     a = p.parse_args()
     terrain = os.path.join(a.map, 'terrain')
     _, side, _, raw = grids.read(os.path.join(terrain, 'heights.grid'))
@@ -83,6 +89,15 @@ def main():
     water = struct.unpack(f'<{side * side}f', raw)
     span = side - 1
     n = span * span
+    levels = {int(k): int(v) for k, v in (r.split('=') for r in a.level)}
+    # The forest-floor frame (block kind 2), cell by cell from its columns.
+    _, bside, _, braw = grids.read(os.path.join(terrain, 'blocks.grid'))
+    frame = [False] * n
+    if a.frame is not None:
+        for cz in range(span):
+            for cx in range(span):
+                bi, bj = cx // 4, cz // 4
+                frame[cz * span + cx] = braw[4 * (bj * bside + bi) + 1] == 2
     level, wet = [0] * n, [False] * n
     for cz in range(span):
         for cx in range(span):
@@ -121,14 +136,20 @@ def main():
             if wet[i]:
                 out[i] = a.wet
                 continue
+            if frame[i]:
+                out[i] = a.frame
+                continue
             band = a.tops_reach * (0.6 + 0.8 * noise(x, z, 9, 211))
             wander = 0.5 + noise(x, z, 7, 223)
-            if to_rim[i] < band:
+            edge = a.edge_reach * (0.6 + 0.8 * noise(x, z, 5, 239))
+            if a.edge is not None and min(to_rim[i], to_foot[i], to_shore[i]) < edge:
+                out[i] = a.edge
+            elif to_rim[i] < band:
                 out[i] = a.tops
             elif to_shore[i] < a.damp_reach * wander or to_foot[i] < a.cliff_reach * wander:
                 out[i] = a.damp
             else:
-                out[i] = a.open
+                out[i] = levels.get(level[i], a.open)
     grids.write(os.path.join(terrain, 'ground.grid'), 2, span, span, bytes(out))
     print('painted', span, 'x', span, 'cells')
 
