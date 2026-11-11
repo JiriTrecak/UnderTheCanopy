@@ -1,0 +1,39 @@
+{
+  "kit": "wood-grave",
+  "out": "base/assets/models/environment/wood-grave",
+  "manifest": "base/landscape/kits/wood-grave.json",
+  "prefix": "wood-grave-",
+  "tags": ["wood-grave", "cliff-kit", "tripo"],
+  "crisp": true,
+  "plateau": "grid",
+  "back": 3.2,
+  "palette": {
+    "mean": "#4d463b", "dark": "#2c2721", "light": "#73685a",
+    "contrast": 1.3, "strength": 0.85, "top": 1.1, "cracks": 0.5,
+    "moss": {"color": "#434a22", "dark": "#262c14", "light": "#5c642e", "hue": [55, 165],
+             "saturation": 0.25, "amount": 0.6, "up": 0.5, "contrast": 0.8}
+  },
+  "top": {"tint": "#5a5a3a", "strength": 0.8},
+  "pieces": [
+    {"name": "edge-1l-straight-a1", "title": "Wood Grave bank, round boulders 1", "glb": "k-straight-a.glb", "span": [0.0, 0.34], "role": "straight", "textured": true, "levels": 1, "length": 3.6},
+    {"name": "edge-1l-straight-a2", "title": "Wood Grave bank, round boulders 2", "glb": "k-straight-a.glb", "span": [0.33, 0.67], "role": "straight", "textured": true, "levels": 1, "length": 3.6},
+    {"name": "edge-1l-straight-a3", "title": "Wood Grave bank, round boulders 3", "glb": "k-straight-a.glb", "span": [0.66, 1.0], "role": "straight", "textured": true, "levels": 1, "length": 3.6},
+    {"name": "edge-1l-straight-b1", "title": "Wood Grave bank, boulders and pebbles", "glb": "k-straight-b.glb", "span": [0.0, 0.5], "role": "straight", "textured": true, "levels": 1, "length": 4.5},
+    {"name": "edge-1l-straight-b2", "title": "Wood Grave bank, broken pointed stone", "glb": "k-straight-b.glb", "span": [0.5, 1.0], "role": "straight", "textured": true, "levels": 1, "length": 4.5},
+    {"name": "edge-1l-straight-c1", "title": "Wood Grave bank, split blocks 1", "glb": "k-straight-c.glb", "span": [0.0, 0.5], "role": "straight", "textured": true, "levels": 1, "length": 3.2},
+    {"name": "edge-1l-straight-c2", "title": "Wood Grave bank, split blocks 2", "glb": "k-straight-c.glb", "span": [0.5, 1.0], "role": "straight", "textured": true, "levels": 1, "length": 3.2},
+    {"name": "edge-1l-straight-d1", "title": "Wood Grave bank, mixed stones", "glb": "k-straight-d.glb", "span": [0.0, 0.5], "role": "straight", "textured": true, "levels": 1, "length": 4.0},
+    {"name": "edge-1l-straight-d2", "title": "Wood Grave bank, leaning slab", "glb": "k-straight-d.glb", "span": [0.5, 1.0], "role": "straight", "textured": true, "levels": 1, "length": 4.0},
+    {"name": "edge-1l-straight-e1", "title": "Wood Grave bank, small boulders", "glb": "k-straight-e.glb", "span": [0.0, 0.34], "role": "straight", "textured": true, "levels": 1, "length": 3.3},
+    {"name": "edge-1l-straight-e2", "title": "Wood Grave bank, great boulder", "glb": "k-straight-e.glb", "span": [0.33, 0.67], "role": "straight", "textured": true, "levels": 1, "length": 3.3},
+    {"name": "edge-1l-straight-e3", "title": "Wood Grave bank, low boulders", "glb": "k-straight-e.glb", "span": [0.66, 1.0], "role": "straight", "textured": true, "levels": 1, "length": 3.3},
+    {"name": "edge-1l-straight-f1", "title": "Wood Grave bank, broken blocks 1", "glb": "k-straight-f.glb", "span": [0.0, 0.5], "role": "straight", "textured": true, "levels": 1, "length": 4.2},
+    {"name": "edge-1l-straight-f2", "title": "Wood Grave bank, broken blocks 2", "glb": "k-straight-f.glb", "span": [0.5, 1.0], "role": "straight", "textured": true, "levels": 1, "length": 4.2},
+    {"name": "edge-1l-outer-a", "title": "Wood Grave bank, outer corner A", "glb": "k-outer-a.glb", "crop": 0.42, "role": "outer", "textured": true, "levels": 1, "length": 4.0, "turn": 0},
+    {"name": "edge-1l-outer-b", "title": "Wood Grave bank, outer corner B", "glb": "k-outer-b.glb", "crop": 0.42, "role": "outer", "textured": true, "levels": 1, "length": 4.0, "turn": 90},
+    {"name": "edge-1l-inner-a", "title": "Wood Grave bank, inner corner A", "glb": "k-inner-a.glb", "crop": 0.75, "role": "inner", "textured": true, "levels": 1, "length": 4.0, "turn": -90},
+    {"name": "edge-1l-inner-b", "title": "Wood Grave bank, inner corner B", "glb": "k-inner-b.glb", "crop": 0.75, "role": "inner", "textured": true, "levels": 1, "length": 4.0, "turn": -90},
+    {"name": "edge-1l-diagonal-outer", "title": "Wood Grave bank, 45° outer turn", "from": "edge-1l-straight-a2", "role": "diagonal", "textured": true, "turn": "outer", "levels": 1, "length": 4.0},
+    {"name": "edge-1l-diagonal-inner", "title": "Wood Grave bank, 45° inner turn", "from": "edge-1l-straight-f1", "role": "diagonal", "textured": true, "turn": "inner", "levels": 1, "length": 4.0}
+  ]
+}

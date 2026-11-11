@@ -1,0 +1,16 @@
+{
+  "id": "scenery.wood-grave-rock-spire-c",
+  "name": "Stone shards",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.environment.wood-grave-rock-spire-c",
+  "blockers": [
+    {
+      "width": 2.11,
+      "depth": 1.63,
+      "shape": "ellipse",
+      "x": -0.0,
+      "z": -0.0
+    }
+  ]
+}

@@ -1,0 +1,145 @@
+{
+  "kit": "wood-grave",
+  "top": {
+    "tint": "#5a5a3a",
+    "strength": 0.8
+  },
+  "pieces": [
+    {
+      "model": "asset.models.environment.wood-grave-edge-1l-straight-a1",
+      "role": "straight",
+      "levels": 1,
+      "length": 3.6,
+      "plate": 3.2
+    },
+    {
+      "model": "asset.models.environment.wood-grave-edge-1l-straight-a2",
+      "role": "straight",
+      "levels": 1,
+      "length": 3.6,
+      "plate": 3.2
+    },
+    {
+      "model": "asset.models.environment.wood-grave-edge-1l-straight-a3",
+      "role": "straight",
+      "levels": 1,
+      "length": 3.6,
+      "plate": 3.2
+    },
+    {
+      "model": "asset.models.environment.wood-grave-edge-1l-straight-b1",
+      "role": "straight",
+      "levels": 1,
+      "length": 4.5,
+      "plate": 3.2
+    },
+    {
+      "model": "asset.models.environment.wood-grave-edge-1l-straight-b2",
+      "role": "straight",
+      "levels": 1,
+      "length": 4.5,
+      "plate": 3.2
+    },
+    {
+      "model": "asset.models.environment.wood-grave-edge-1l-straight-c1",
+      "role": "straight",
+      "levels": 1,
+      "length": 3.2,
+      "plate": 3.2
+    },
+    {
+      "model": "asset.models.environment.wood-grave-edge-1l-straight-c2",
+      "role": "straight",
+      "levels": 1,
+      "length": 3.2,
+      "plate": 3.2
+    },
+    {
+      "model": "asset.models.environment.wood-grave-edge-1l-straight-d1",
+      "role": "straight",
+      "levels": 1,
+      "length": 4.0,
+      "plate": 3.2
+    },
+    {
+      "model": "asset.models.environment.wood-grave-edge-1l-straight-d2",
+      "role": "straight",
+      "levels": 1,
+      "length": 4.0,
+      "plate": 3.2
+    },
+    {
+      "model": "asset.models.environment.wood-grave-edge-1l-straight-e1",
+      "role": "straight",
+      "levels": 1,
+      "length": 3.3,
+      "plate": 3.2
+    },
+    {
+      "model": "asset.models.environment.wood-grave-edge-1l-straight-e2",
+      "role": "straight",
+      "levels": 1,
+      "length": 3.3,
+      "plate": 3.2
+    },
+    {
+      "model": "asset.models.environment.wood-grave-edge-1l-straight-e3",
+      "role": "straight",
+      "levels": 1,
+      "length": 3.3,
+      "plate": 3.2
+    },
+    {
+      "model": "asset.models.environment.wood-grave-edge-1l-straight-f1",
+      "role": "straight",
+      "levels": 1,
+      "length": 4.2,
+      "plate": 3.2
+    },
+    {
+      "model": "asset.models.environment.wood-grave-edge-1l-straight-f2",
+      "role": "straight",
+      "levels": 1,
+      "length": 4.2,
+      "plate": 3.2
+    },
+    {
+      "model": "asset.models.environment.wood-grave-edge-1l-outer-a",
+      "role": "outer",
+      "levels": 1,
+      "length": 4.0
+    },
+    {
+      "model": "asset.models.environment.wood-grave-edge-1l-outer-b",
+      "role": "outer",
+      "levels": 1,
+      "length": 4.0
+    },
+    {
+      "model": "asset.models.environment.wood-grave-edge-1l-inner-a",
+      "role": "inner",
+      "levels": 1,
+      "length": 4.0
+    },
+    {
+      "model": "asset.models.environment.wood-grave-edge-1l-inner-b",
+      "role": "inner",
+      "levels": 1,
+      "length": 4.0
+    },
+    {
+      "model": "asset.models.environment.wood-grave-edge-1l-diagonal-outer",
+      "role": "diagonal",
+      "turn": "outer",
+      "levels": 1,
+      "length": 4.0
+    },
+    {
+      "model": "asset.models.environment.wood-grave-edge-1l-diagonal-inner",
+      "role": "diagonal",
+      "turn": "inner",
+      "levels": 1,
+      "length": 4.0
+    }
+  ]
+}

@@ -41,6 +41,21 @@ then 2 m along the turned direction).
    source.blend, asset.json) and the kit manifest (`manifest`, base/landscape/kits/<kit>.json: an
    asset folder may hold only element folders).
 
+Kits of heaped stones (Wood Grave, `tools/terrain/wood_grave_kit.json`) add, in the spec:
+- `"plateau": "grid"`: the top is measured over the whole plan (the 70th percentile of each
+  cell's highest rock) and everything above it is cut off, so a tall stone or a clover tuft is
+  not taken for the plateau;
+- `"palette"`: the stone of tools/assets/stone.py's `palette_image`, moss included, shared with
+  the biome's loose rocks (tools/props/*.json), instead of Charred's graded plate stone; its
+  COLOR_0 fallback takes the palette's colours;
+- `"top"`, `"face"`: copied into the manifest (the rock pass's top colour and face grade);
+and per piece:
+- `"span": [from, to]`: only that share of a long Tripo bank (along +X after `turn`) is the
+  piece, so its stones keep their proportions when fitted to the drop (a bank generated 12 m
+  long and fitted to 4 m stood its boulders three times as tall as wide); `fit` prints each
+  straight's length at its own proportions;
+- `"crop"`: a corner keeps only that share of its plan round the point where its arms meet.
+
 `recolour <spec> [names]` closes the pieces already written and bakes their COLOR_0, from
 their source.blend, without the Tripo exports.
 
@@ -56,6 +71,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, 'tools', 'assets'))
 import materials  # noqa: E402
+import stone  # noqa: E402
 
 SLAB = False        # spec "style": "slab": the top is a rock plate standing PROUD above y = 0
 CRISP = False       # piece "crisp": Tripo's fractured forms kept as they are (no remesh, no procedural
@@ -65,21 +81,40 @@ UNDERCUT = 0.3      # a crisp slab's face stands this far behind its plates' rim
 PROUD = 0.06        # how far a slab's plate stands above the plateau (the contract allows 0.2)
 PLATE = 3.5         # how far a slab straight's plate reaches back from the edge (its `plate`)
 SINK = -0.06        # the plate's inner metre ends this far below the ground, so ground paint runs over it
+GRID_TOP = False    # spec or piece "plateau": "grid": the top measured over the whole plan
+                    # (`plateau_of`) and everything above it cut off, for heaped tops whose
+                    # highest stone is no plateau (a stone standing proud is cut at the top)
+PALETTE = None      # spec "palette": the kit's stone as tools/assets/stone.py's palette (moss
+                    # included), instead of Charred's graded plate stone (`grade_stone`)
+
+
+DEEP = None         # spec "back": how far a heaped kit's straights reach back (metres), so the
+                    # sheet behind a turn's slab stays under rock; written to the manifest as
+                    # their `plate`, so the wall's top and the ground give way to them
 
 
 def set_back(role, plate=None):
     """The depth the top reaches back for this role: a slab straight's deep plate (the piece's own
-    `plate`, so neighbours' inner edges differ, else PLATE), else 2 m."""
+    `plate`, so neighbours' inner edges differ, else PLATE), a heaped kit's straight its `back`,
+    else 2 m."""
     global BACK
-    BACK = (plate or PLATE) if SLAB and role in ('straight', 'diagonal') else 2.0
+    if SLAB and role in ('straight', 'diagonal'):
+        BACK = plate or PLATE
+    elif DEEP and role == 'straight':
+        BACK = DEEP
+    else:
+        BACK = 2.0
 
 
 def set_style(item, spec):
     """A piece's style (its own "style", else the spec's): "slab" pieces carry a plate; "crisp"
     pieces keep Tripo's fractured forms."""
-    global SLAB, CRISP
+    global SLAB, CRISP, PALETTE, GRID_TOP, DEEP
     SLAB = item.get('style', spec.get('style')) == 'slab'
     CRISP = bool(item.get('crisp', spec.get('crisp', False)))
+    GRID_TOP = item.get('plateau', spec.get('plateau')) == 'grid'
+    PALETTE = spec.get('palette')
+    DEEP = spec.get('back')
     set_back(item['role'], item.get('plate'))
 
 
@@ -145,6 +180,16 @@ def smoothstep(a, b, x):
     return t * t * (3 - 2 * t)
 
 
+def plateau_of(X, Y, Z):
+    """The height of a heaped piece's top: the 70th percentile of the highest rock in each cell
+    of a 16 × 6 grid over its plan, so a stone standing proud of it does not count."""
+    gx = np.clip(((X - X.min()) / max(np.ptp(X), 1e-6) * 16).astype(np.int64), 0, 15)
+    gz = np.clip(((Z - Z.min()) / max(np.ptp(Z), 1e-6) * 6).astype(np.int64), 0, 5)
+    key = gx * 6 + gz
+    tops = [float(Y[key == k].max()) for k in np.unique(key)]
+    return float(np.percentile(tops, 70))
+
+
 # --- faces of each role --------------------------------------------------------------------------
 # A face: its outward axis (index into X, Z of the plan: 0 = X, 1 = Z) and sign, the plan region
 # whose top rock sets its lip, and its far end (axis, value, which side is inside).
@@ -194,7 +239,9 @@ def allowed(Y):
 
 # --- fitting -----------------------------------------------------------------------------------
 
-def load(path, turn):
+def load(path, turn, item=None):
+    """Imports a Tripo GLB as one mesh, turned `turn` degrees about the vertical; with the
+    piece's `span` or `crop`, only that part of it (`take_part`)."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     materials.import_glb(path)
     meshes = [o for o in bpy.context.scene.objects if o.type == 'MESH']
@@ -212,7 +259,47 @@ def load(path, turn):
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     if turn:
         obj.data.transform(mathutils.Matrix.Rotation(math.radians(turn), 4, 'Z'))
+    if item and ('span' in item or 'crop' in item):
+        take_part(obj, item)
     return obj
+
+
+def take_part(obj, item):
+    """One part of a long Tripo bank as a piece of its own, so its stones keep their
+    proportions when it is fitted to the drop (a bank generated 12 m long fitted to 4 m stood
+    its boulders three times as tall as wide):
+    - `span`: [from, to], shares of a straight's length (along +X) kept;
+    - `crop`: the share of a corner's plan kept round the corner where its arms meet (an outer
+      corner's apex at +X +Z, an inner corner's at +X −Z), each side cut square.
+    The cuts are closed with the piece (`close_mesh`)."""
+    me = obj.data
+    co = np.empty(len(me.vertices) * 3)
+    me.vertices.foreach_get('co', co)
+    co = co.reshape(-1, 3)
+    lo, hi = co.min(axis=0), co.max(axis=0)
+    span = hi - lo
+    cuts = []  # (point, normal): what lies on the normal's side is removed (Blender axes)
+    if 'span' in item:
+        a, b = item['span']
+        if a > 0.0:
+            cuts.append(((lo[0] + a * span[0], 0, 0), (-1, 0, 0)))
+        if b < 1.0:
+            cuts.append(((lo[0] + b * span[0], 0, 0), (1, 0, 0)))
+    if 'crop' in item:
+        c = item['crop']
+        cuts.append(((hi[0] - c * span[0], 0, 0), (-1, 0, 0)))
+        if item['role'] == 'outer':   # game +Z is Blender −Y
+            cuts.append(((0, lo[1] + c * span[1], 0), (0, 1, 0)))
+        else:
+            cuts.append(((0, hi[1] - c * span[1], 0), (0, -1, 0)))
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    for point, normal in cuts:
+        geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
+        bmesh.ops.bisect_plane(bm, geom=geom, plane_co=point, plane_no=normal, clear_outer=True)
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
 
 
 def fit(obj, item):
@@ -225,7 +312,7 @@ def fit(obj, item):
     # Height: the plateau (the median of the top rock) at 0, the foot at −depth.
     top, bottom = Y.max(), Y.min()
     crown = Y > top - 0.08 * (top - bottom)
-    plateau = float(np.median(Y[crown]))
+    plateau = plateau_of(X, Y, Z) if GRID_TOP else float(np.median(Y[crown]))
     if SLAB and CRISP and role == 'straight':
         # The plates keep their modelled thickness (the plan's scale over the top 0.55 m),
         # only the face below stretches to the drop: a low Tripo slab would otherwise come
@@ -242,9 +329,14 @@ def fit(obj, item):
     else:
         sy = depth / (plateau - bottom)
         Y = (Y - plateau) * sy
+        if GRID_TOP:
+            Y = np.minimum(Y, 0.0)
 
     # Plan: the same scale both ways, from the piece's footprint.
     span = np.array([X.max() - X.min(), Z.max() - Z.min()])
+    if role == 'straight' and not SLAB:
+        natural = span[0] * depth / max(plateau - bottom, 1e-6) - 0.4
+        print('%s: %.1f m long at its own proportions (fitted to %.1f m)' % (item['name'], natural, L))
     if role == 'straight':
         s = (L + 0.4) / span[0]
         X = (X - X.min()) * s - 0.2
@@ -1738,7 +1830,12 @@ def bake_textures(obj, high, item):
     occ = np.clip(materials.read(work.image)[..., 0], 0.0, 1.0)
     detail = stone_detail(obj, obj.name, TEXTURE, facing[..., 2], missed, occ)
     print('texture: %.0f %% of the texels used' % (100.0 * float(detail['cover'].mean())))
-    grade_stone(base.image, obj, detail)
+    if PALETTE:
+        # The kit's stone from the palette it shares with its biome's loose rocks (moss kept in
+        # its own colour); the occlusion bake stands in for the crevice mask.
+        stone.palette_image(obj, base.image, PALETTE, (occ, np.zeros_like(occ)), detail['seed'])
+    else:
+        grade_stone(base.image, obj, detail)
     detail_normals(normal.image, detail)
     px = np.ones((TEXTURE, TEXTURE, 4), np.float32)
     px[..., 0] = 0.35 + 0.65 * occ
@@ -1999,6 +2096,11 @@ def bake_crisp_colour(obj, per_vertex=False):
     up = np.repeat(fno.reshape(-1, 3)[:, 2], counts)
     height = co[loop_vert, 2]
     top_w = smoothstep(0.55, 0.85, up)
+    rock, slab_top = ROCK, SLAB_TOP
+    if PALETTE:
+        # The palette's stone: its mean on the faces, a little lighter on what faces up.
+        rock = tuple(float(c) for c in stone.to_display(stone.hex_linear(PALETTE['mean'])) * 0.85)
+        slab_top = tuple(float(c) for c in stone.to_display(stone.hex_linear(PALETTE.get('light', PALETTE['mean']))) * 0.85)
     if SLAB:
         band = smoothstep(-1.0, -0.6, height)
         face = np.array(SLAB_FACE)[None, :] * (1 - band[:, None]) + \
@@ -2006,8 +2108,8 @@ def bake_crisp_colour(obj, per_vertex=False):
     else:
         # The wall: its red-brown, a little darker toward the foot.
         low = smoothstep(-1.5, -6.0, height)
-        face = np.array(ROCK)[None, :] * (1.0 - 0.18 * low)[:, None]
-    base = face * (1 - top_w[:, None]) + np.array(SLAB_TOP)[None, :] * top_w[:, None]
+        face = np.array(rock)[None, :] * (1.0 - 0.18 * low)[:, None]
+    base = face * (1 - top_w[:, None]) + np.array(slab_top)[None, :] * top_w[:, None]
     a, c, r = ao[loop_vert], cleft[loop_vert], ridge[loop_vert]
     shade = (0.35 + 0.65 * np.clip(a, 0, 1) ** 2.0) * (1.0 - 0.4 * c) * (1.0 + 0.08 * r)
     pid = me.attributes.get('kit_plate')
@@ -2300,7 +2402,8 @@ def run_fit(spec_path, source, only):
         envs = []
         for item in family:
             set_style(item, spec)
-            obj = load(os.path.join(source, item['glb']), item.get('turn', 0))
+            print('measuring', item['name'])
+            obj = load(os.path.join(source, item['glb']), item.get('turn', 0), item)
             fit(obj, item)
             envs += end_profiles(obj, item)
         stack = np.array(envs)
@@ -2322,7 +2425,7 @@ def run_fit(spec_path, source, only):
             else:
                 src = next(p for p in family if p['name'] == item['from'])
             set_style(src, spec)
-            obj = load(os.path.join(source, src['glb']), src.get('turn', 0))
+            obj = load(os.path.join(source, src['glb']), src.get('turn', 0), src)
             fit(obj, src)
             blend_ends(obj, src, canon)
             # Textured pieces keep Tripo's own plates (their normal map carries the cracks);
@@ -2343,6 +2446,8 @@ def run_fit(spec_path, source, only):
             built[item['name']] = tris
     manifest = {
         'kit': spec['kit'],
+        # The kit's look in the rock pass, kept from the spec (the manifest is rewritten).
+        **{k: spec[k] for k in ('top', 'face') if k in spec},
         'pieces': [
             {k: v for k, v in {
                 'model': 'asset.models.environment.' + prefix + p['name'],
@@ -2351,8 +2456,8 @@ def run_fit(spec_path, source, only):
                 'levels': p['levels'],
                 'length': p.get('length', 4.0),
                 # How deep a slab straight's top plate reaches in (the engine keeps grass off it).
-                'plate': p.get('plate', PLATE) if p.get('style', spec.get('style')) == 'slab'
-                and p['role'] == 'straight' else None,
+                'plate': (p.get('plate', PLATE) if p.get('style', spec.get('style')) == 'slab'
+                          else spec.get('back')) if p['role'] == 'straight' else None,
             }.items() if v is not None}
             for p in pieces
         ],

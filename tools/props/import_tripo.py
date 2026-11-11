@@ -41,6 +41,8 @@ Optional per item, applied in this order before sizing:
   "broken": 0.6} lays fine bedding over the piece: beds `spacing` metres apart, tilted and
   wavy, each a share `value` lighter or darker and up to `relief` metres proud in the normal
   map, fading in and out (`broken`), so a rock's strata are banding on big forms, not steps;
+  "moss": {"color", "dark", "light", "hue", "saturation", "amount", "up", "contrast"} keeps
+  the moss the texture painted in a quieter colour of its own (tools/assets/stone.py);
 - "sharp": degrees: edges bent more than this keep a hard shading break, so the broken planes
   of a rock stay crisp instead of shading as one soft lump;
 - "detail": true or {"reach": 0.02, "crevice": 0.025, "samples": 24}: for a piece that comes

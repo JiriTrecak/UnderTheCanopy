@@ -1,0 +1,16 @@
+{
+  "id": "scenery.wood-grave-rock-spire-a",
+  "name": "Stone spire",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.environment.wood-grave-rock-spire-a",
+  "blockers": [
+    {
+      "width": 1.72,
+      "depth": 1.77,
+      "shape": "ellipse",
+      "x": 0.07,
+      "z": 0.0
+    }
+  ]
+}

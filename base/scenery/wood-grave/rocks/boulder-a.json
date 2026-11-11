@@ -1,0 +1,16 @@
+{
+  "id": "scenery.wood-grave-rock-boulder-a",
+  "name": "Mossy boulder, broad",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.environment.wood-grave-rock-boulder-a",
+  "blockers": [
+    {
+      "width": 2.95,
+      "depth": 2.29,
+      "shape": "ellipse",
+      "x": 0.05,
+      "z": 0.07
+    }
+  ]
+}

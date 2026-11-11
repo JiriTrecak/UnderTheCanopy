@@ -7,6 +7,11 @@ paths for static rock (tools/props/import_tripo.py, the cliff kit's build). Runs
 - `bake_detail` bakes a full-detail model onto its reduced copy: the relief as a tangent normal
   map, and per texel the crevices and convex broken rims the palette colours.
 - `texel_up` gives per texel how far the surface faces up.
+- A palette's "moss" keeps the moss and clover the texture painted (its green, saturated
+  texels) in a colour of its own instead of turning it to stone: {"color", "dark", "light"}
+  display colours, "hue" ([from, to] degrees), "saturation" (the least that counts),
+  "amount" (the share of it kept, the faintest dropped first), "up" (how much of it a
+  sideways face keeps) and "contrast" (`moss_over`).
 - A palette's "strata" lays fine bedding over the piece (`strata_field`): beds a little lighter
   or darker in the colour and in shallow relief in the normal map, so a rock's strata are
   banding on its big forms and never geometry."""
@@ -338,5 +343,54 @@ def palette_image(obj, img, palette, detail=None, seed=0):
     share = palette.get('strength', 1.0)
     out = own * (1 - share) * np.exp(top * math.log(palette.get('top', 1.0)))[:, :, None] + graded * share
     out *= mean / out[cover].mean(axis=0)
+    if palette.get('moss'):
+        out = moss_over(out, px[:, :, :3], cover, up, palette['moss'], seed)
     px[:, :, :3] = np.clip(to_display(out), 0.0, 1.0)
     img.pixels[:] = px.ravel()
+
+
+def moss_mask(display, cover, up, moss, seed=0):
+    """Where the texture painted moss or clover (green, saturated texels of the source colour),
+    as a weight 0-1: only what is clearly green (`saturation`, the hue band `hue` in degrees),
+    thinned by `amount` (0-1: a share of the green kept, the faintest first) and kept to what
+    faces up and the gaps (`up`, 0-1: how much a texel facing sideways keeps)."""
+    r, g, b = display[..., 0], display[..., 1], display[..., 2]
+    hi, lo = np.maximum(np.maximum(r, g), b), np.minimum(np.minimum(r, g), b)
+    sat = (hi - lo) / np.maximum(hi, 1e-4)
+    d = np.maximum(hi - lo, 1e-4)
+    hue = np.where(hi == r, ((g - b) / d) % 6, np.where(hi == g, (b - r) / d + 2, (r - g) / d + 4)) * 60
+    h0, h1 = moss.get('hue', [55, 165])
+    green = np.clip((hue - (h0 - 12)) / 12, 0, 1) * np.clip(((h1 + 12) - hue) / 12, 0, 1)
+    s0 = moss.get('saturation', 0.22)
+    weight = green * np.clip((sat - s0) / 0.15, 0, 1)
+    facing = np.clip((up + 0.2) / 0.8, 0, 1)
+    weight *= moss.get('up', 0.5) + (1 - moss.get('up', 0.5)) * facing
+    amount = moss.get('amount', 1.0)
+    if amount < 1.0 and (weight[cover] > 0.05).any():
+        # Keep the strongest share of the moss: a threshold at that quantile, eased over 0.2.
+        cut = float(np.quantile(weight[cover & (weight > 0.05)], 1.0 - amount))
+        weight = np.clip((weight - cut) / 0.2, 0, 1) * (weight > 0.05)
+    return weight * cover
+
+
+def moss_over(out, display, cover, up, moss, seed=0):
+    """Lays the moss (`moss_mask`) back over a regraded stone in the moss's own colour (`color`,
+    `dark`, `light`: display colours, the texture's own light and dark kept round `color` by
+    `contrast`), so a mossy stone keeps its moss, darker and quieter than Tripo paints it."""
+    weight = moss_mask(display, cover, up, moss, seed)
+    if not (weight > 0.01).any():
+        return out
+    lin = to_linear(display)
+    luma = lin @ LUMA
+    sel = weight > 0.5
+    ref = float(np.median(luma[sel])) if sel.any() else float(luma[cover].mean())
+    rel = np.log(np.maximum(luma / max(ref, 1e-4), 1e-3)) * moss.get('contrast', 0.8)
+    rel = np.clip(rel, -1.2, 0.8)
+    colour = hex_linear(moss['color'])
+    dark, light = (hex_linear(moss.get(k, moss['color'])) for k in ('dark', 'light'))
+    lean = np.clip(rel / 0.6, -1, 1)[..., None]
+    chroma = np.where(lean < 0, colour + (dark / max(float(dark @ LUMA), 1e-4) * float(colour @ LUMA) - colour) * -lean,
+                      colour + (light / max(float(light @ LUMA), 1e-4) * float(colour @ LUMA) - colour) * lean)
+    graded = chroma * np.exp(rel)[..., None]
+    w = weight[..., None]
+    return out * (1 - w) + graded * w
