@@ -651,7 +651,14 @@ impl TerrainGpu {
             overlay: desc.overlay.as_ref().map_or([0.0; 4], |o| {
                 [o.rect[0], o.rect[1], 1.0 / o.rect[2], 1.0 / o.rect[3]]
             }),
-            under: [under.as_ref().map_or(0, |_| layer_count + 1), 0, 0, 0],
+            // `CANOPY_SHOW_BACKING` (a debug view, D159): the sheer ground behind kit rock
+            // drawn pure magenta, so any of it that shows can be seen and counted.
+            under: [
+                under.as_ref().map_or(0, |_| layer_count + 1),
+                u32::from(std::env::var_os("CANOPY_SHOW_BACKING").is_some()),
+                0,
+                0,
+            ],
             layers: layer_uniforms,
         };
         let uniform_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
