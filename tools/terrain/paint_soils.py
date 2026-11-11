@@ -70,6 +70,86 @@ def chamfer(span, seeds, group):
     return dist
 
 
+def track(a, span, n, wet, frame, to_edge, dry):
+    """The worn track: A* over the cells nothing blocks (`terrain/blocked.grid`), from start
+    to start through each substance deposit outside the bases, dearer near any edge so it
+    keeps to the lanes' middle; then a wandering band `width` cells round it."""
+    import heapq, json
+    _, w, _, blocked = grids.read(os.path.join(a.map, 'terrain', 'blocked.grid'))
+    m = json.load(open(os.path.join(a.map, 'map.json')))
+    starts = [(s['x'], s['z']) for s in m['playerStarts']]
+    wells = [(e['position']['x'], e['position']['y']) for e in m['entities']
+             if e['definition'] == 'building.neutral.corrupted-root'
+             and min(math.hypot(e['position']['x'] - x, e['position']['y'] - z) for x, z in starts) > 120]
+
+    def cell(x, z):
+        return int(z + HALO) * span + int(x + HALO)
+
+    def free(i):
+        return not blocked[i] and not wet[i] and not frame[i]
+
+    def nearest_free(i):
+        cz, cx = divmod(i, span)
+        for r in range(0, 30):
+            for dz in range(-r, r + 1):
+                for dx in range(-r, r + 1):
+                    j = (cz + dz) * span + cx + dx
+                    if 0 <= j < n and free(j):
+                        return j
+        return i
+
+    def route(s, t):
+        s, t = nearest_free(s), nearest_free(t)
+        tz, tx = divmod(t, span)
+        best = {s: 0.0}
+        came = {}
+        heap = [(0.0, s)]
+        steps = [(1, 0, 1.0), (-1, 0, 1.0), (0, 1, 1.0), (0, -1, 1.0), (1, 1, 1.414), (1, -1, 1.414), (-1, 1, 1.414), (-1, -1, 1.414)]
+        while heap:
+            f, i = heapq.heappop(heap)
+            if i == t:
+                break
+            cz, cx = divmod(i, span)
+            g = best[i]
+            for dx, dz, wgt in steps:
+                x, z = cx + dx, cz + dz
+                if not (0 <= x < span and 0 <= z < span):
+                    continue
+                j = z * span + x
+                if not free(j):
+                    continue
+                # Dearer near edges, and by large smooth noise, so it meanders like a track.
+                cost = g + wgt * (1.0 + 3.0 * max(0.0, 8.0 - to_edge[j]) / 8.0
+                                  + 2.5 * noise(x - HALO, z - HALO, 38, 467))
+                if cost < best.get(j, 1e18):
+                    best[j] = cost
+                    came[j] = i
+                    heapq.heappush(heap, (cost + math.hypot(x - tx, z - tz), j))
+        out, i = [], t
+        while i in came:
+            out.append(i)
+            i = came[i]
+        return out
+
+    # One track: from the first start through the wells, nearest first, to the other.
+    legs, left = [starts[0]], list(wells)
+    while left:
+        k = min(range(len(left)), key=lambda n: math.hypot(left[n][0] - legs[-1][0], left[n][1] - legs[-1][1]))
+        legs.append(left.pop(k))
+    legs.append(starts[1])
+    seeds = [False] * n
+    for (x0, z0), (x1, z1) in zip(legs, legs[1:]):
+        for i in route(cell(x0, z0), cell(x1, z1)):
+            seeds[i] = True
+    near = chamfer(span, seeds, [0 if v is not None else None for v in dry])
+    width = float(a.path.split(',')[1])
+    out = [False] * n
+    for i in range(n):
+        cz, cx = divmod(i, span)
+        out[i] = near[i] < width * (0.6 + 0.8 * noise(cx - HALO, cz - HALO, 13, 457))
+    return out
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('map')
@@ -87,6 +167,8 @@ def main():
     p.add_argument('--patch', nargs='*', default=[],
                    help='layer,scale,share[,seed]: soft patches of a soil over the open ground (scale in cells)')
     p.add_argument('--patch-levels', nargs='*', type=int, default=None, help='the levels patches go on (all)')
+    p.add_argument('--path', help='layer,width: a worn track from start to start through each substance '
+                   'deposit in neither base, along the middle of the lanes')
     p.add_argument('--near', nargs='*', default=[],
                    help='layer,reach: a wandering band of a soil out from every cliff foot, shore and the frame')
     a = p.parse_args()
@@ -142,6 +224,10 @@ def main():
             edge_of_frame[i] = True
     to_frame = chamfer(span, edge_of_frame, [None if wet[i] or frame[i] else level[i] for i in range(n)])
     patches = [[float(v) for v in t.split(',')] for t in a.patch]
+    on_path = [False] * n
+    if a.path:
+        on_path = track(a, span, n, wet, frame, [min(to_rim[i], to_foot[i], to_shore[i], to_frame[i]) for i in range(n)],
+                        dry)
     nears = [[float(v) for v in t.split(',')] for t in a.near]
     out = bytearray(n)
     for cz in range(span):
@@ -170,6 +256,8 @@ def main():
                         seed = int(t[3]) if len(t) > 3 else 401 + 17 * k
                         if noise(x, z, t[1], seed) > 1.0 - t[2]:
                             out[i] = int(t[0])
+                if on_path[i] and (a.patch_levels is None or level[i] in a.patch_levels or level[i] in (1,)):
+                    out[i] = int(a.path.split(',')[0])
                 for t in nears:
                     reach = t[1] * (0.5 + noise(x, z, 11, 431))
                     if min(to_foot[i], to_shore[i], to_frame[i]) < reach:
