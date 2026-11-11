@@ -238,6 +238,10 @@ pub struct TerrainData {
     /// means flat levels.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shape: Option<Grid>,
+    /// The ramps placed over the blocks (D160, [`super::ramp`]): each one object the
+    /// ground is made from. Optional (`terrain/ramps.json`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ramps: Vec<super::ramp::Ramp>,
 }
 
 /// The saved scene: committed terrain plus placed objects. Procedural layers are editor-only

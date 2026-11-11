@@ -348,6 +348,14 @@ impl Blocks {
                 }
             }
         }
+        // A placed ramp's ground (D160) is its own: the shape does not lift it.
+        if let Some(ground) = self.ramp_ground() {
+            for (o, &h) in out.iter_mut().zip(&ground.heights) {
+                if h > f32::NEG_INFINITY {
+                    *o = 0;
+                }
+            }
+        }
         Some(out)
     }
 }

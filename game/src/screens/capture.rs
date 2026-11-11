@@ -765,17 +765,19 @@ fn lab(rig: &mut Rig, paths: &Paths) -> Result<()> {
     Ok(())
 }
 
-/// The block editor's Shape mode (D122) on the Shape Bench: its brushes and settings, the
-/// brush on the surface with the contours and where houses cannot stand, a few strokes
-/// before and after, and the world generated from them.
-/// Slopes (D128) on Slope Bench: the plateau's edge as a cliff (its slopes taken back), and
-/// the bank rising into it as a hill, in the blocks, the generated world and the pathing
-/// view; the Slope tool's strip over the edge.
+/// Ramps as objects (D160) on a bench built in memory (never saved): a plateau two levels
+/// over the plain in the Charred biome, its edge with four ramps laid by the editor's own
+/// command, each falling west: glued to the face, cut into the plateau, half and half,
+/// and a natural one; then the natural one a block wider through the panel's command.
+/// Each in the generated world at the game's pitch and from straight above
+/// (`editor-ramp-<case>-game`, `-above`), the four in the blocks and the Ramp tool's
+/// preview in Split. With `CANOPY_SHOW_BACKING=1` the terrain's backing is magenta, so
+/// any sheer ground with no rock before it shows and can be counted.
 fn slope(rig: &mut Rig, paths: &Paths) -> Result<()> {
     use canopy_editor::{Editor, Kind};
+    use serde_json::json;
     let format = CAPTURE_FORMAT.remove_srgb_suffix();
     let mut editor = Editor::headless(&rig.gpu, format, crate::app::editor_setup(paths));
-    let ui_scale = rig.scale;
     let frame = |editor: &mut Editor, rig: &mut Rig, events: Vec<egui::Event>| {
         editor.run_headless_with(rig.size, rig.scale, &rig.gpu, events);
         std::thread::sleep(Duration::from_millis(20));
@@ -795,82 +797,120 @@ fn slope(rig: &mut Rig, paths: &Paths) -> Result<()> {
         rig.gpu.queue.submit([encoder.finish()]);
         rig.save(name)
     };
-    let point = move |x: f32, y: f32| egui::pos2(x / ui_scale, y / ui_scale);
-    let (w, h) = (rig.size[0] as f32, rig.size[1] as f32);
+    const MAP: &str = "ramp-bench";
     editor.select(Kind::Maps);
-    editor.open_document("maps/showcase/slope-bench.utcm/map.json");
-    settle(&mut editor, rig, 60);
-    editor.set_map_camera([52.0, 62.0], 70.0, 0.35, 0.75);
-    let views = |editor: &mut Editor, rig: &mut Rig, when: &str| -> Result<()> {
-        for view in ["blocks", "generated", "pathing"] {
-            editor.set_block_view(view);
-            settle(editor, rig, if view == "blocks" { 20 } else { 60 });
-            shoot(editor, rig, &format!("editor-slope-{when}-{view}"))?;
+    settle(&mut editor, rig, 10);
+    let tool = |editor: &mut Editor, name: &str, mut args: serde_json::Value| {
+        args["map"] = json!(MAP);
+        editor
+            .run_tool(name, args)
+            .map_err(|e| anyhow::anyhow!("{name}: {e}"))
+    };
+    editor
+        .run_tool(
+            "create_map",
+            json!({"id": MAP, "name": "Ramp Bench", "size": 256, "biome": "charred", "folder": "showcase"}),
+        )
+        .map_err(|e| anyhow::anyhow!("create_map: {e}"))?;
+    editor.open_document(&format!("maps/showcase/{MAP}.utcm/map.json"));
+    settle(&mut editor, rig, 30);
+    // The plain at level 1, the plateau at level 3 east of x = 128.
+    tool(
+        &mut editor,
+        "map_blocks",
+        json!({"op": "level", "from": [0, 0], "to": [255, 255], "level": 1}),
+    )?;
+    tool(
+        &mut editor,
+        "map_blocks",
+        json!({"op": "level", "from": [128, 0], "to": [255, 255], "level": 3}),
+    )?;
+    // Its ground all fine sand (Charred's base is a marker colour), in a low sun so the
+    // ground's relief reads.
+    {
+        use base64::Engine;
+        let span = 256 + 2 * canopy_content::map::MAP_HALO;
+        let sand = vec![7u8; (span * span) as usize];
+        tool(
+            &mut editor,
+            "edit",
+            json!({"label": "Sand", "commands": [{"op": "grid",
+                "document": format!("maps/showcase/{MAP}.utcm/terrain/ground.grid"),
+                "element": "u8", "width": span, "height": span,
+                "bytes": base64::engine::general_purpose::STANDARD.encode(sand)}]}),
+        )?;
+        tool(
+            &mut editor,
+            "map_atmosphere",
+            json!({"atmosphere": "atmosphere.charred-low-sun"}),
+        )?;
+    }
+    // The four ramps: case, where along the edge, width, length, cut, edges.
+    type Case<'a> = (&'a str, f32, u8, u8, u8, &'a str);
+    let cases: [Case; 4] = [
+        ("glued", 42.0, 3, 4, 0, "straight"),
+        ("cut", 90.0, 3, 4, 4, "straight"),
+        ("half", 138.0, 3, 4, 2, "straight"),
+        ("natural", 194.0, 3, 4, 2, "natural"),
+    ];
+    for (case, z, width, length, cut, edges) in cases {
+        tool(
+            &mut editor,
+            "map_ramps",
+            json!({"op": "place", "at": [126, z], "width": width, "length": length,
+                "cut": cut, "edges": edges}),
+        )
+        .map_err(|e| anyhow::anyhow!("{case}: {e}"))?;
+    }
+    settle(&mut editor, rig, 10);
+    let game = canopy_render::camera::GAME_PITCH_DEGREES.to_radians();
+    let above = 89.0f32.to_radians();
+    // From the plain, looking east at the plateau's face (the eye west of the focus).
+    let west = -std::f32::consts::FRAC_PI_2;
+    let views = |editor: &mut Editor, rig: &mut Rig, case: &str, z: f32| -> Result<()> {
+        editor.set_block_view("generated");
+        for (name, pitch, distance) in [("game", game, 70.0), ("above", above, 80.0)] {
+            editor.set_map_camera([124.0, z], distance, west, pitch);
+            settle(editor, rig, 60);
+            shoot(editor, rig, &format!("editor-ramp-{case}-{name}"))?;
         }
-        editor.set_block_view("blocks");
         Ok(())
     };
-    // Before: the edge a cliff all along.
-    let taken = editor.run_tool(
-        "map_blocks",
-        serde_json::json!({"map": "slope-bench", "op": "unslope",
-            "points": [[0, 60], [80, 60]], "radius": 3}),
-    );
-    if let Err(error) = taken {
-        anyhow::bail!("unslope: {error}");
+    for (case, z, ..) in cases {
+        views(&mut editor, rig, case, z)?;
     }
-    views(&mut editor, rig, "before")?;
-    // After: the bench as saved, the bank rising into the plateau.
-    editor.undo_all();
-    settle(&mut editor, rig, 10);
-    views(&mut editor, rig, "after")?;
-    // The Slope tool over the edge: its modes, its width, what it says.
-    editor.set_block_tool("slope");
-    frame(
+    // The natural one a block wider, through the panel's command.
+    let widened = tool(
         &mut editor,
-        rig,
-        vec![egui::Event::PointerMoved(point(w * 0.5, h * 0.45))],
-    );
-    settle(&mut editor, rig, 6);
-    shoot(&mut editor, rig, "editor-slope-tool")?;
-    // The hills' ends where they meet a cliff: Slope Bench's east end, and Canyon Bench's
-    // spot F (D155), up close in the blocks and the generated world.
-    editor.set_block_tool("select");
-    // Map, name, focus, distance, yaw, pitch.
-    type End<'a> = (&'a str, &'a str, [f32; 2], f32, f32, f32);
-    let ends: [End; 4] = [
-        ("slope-bench", "bench", [76.0, 62.0], 38.0, 0.6, 0.7),
-        ("canyon-bench", "f-right", [238.0, 103.0], 38.0, 2.4, 0.7),
-        ("canyon-bench", "f-left", [224.0, 110.0], 38.0, 1.2, 0.7),
-        ("canyon-bench", "f", [238.0, 94.0], 85.0, 2.4, 1.1),
-    ];
-    for (map, name, focus, distance, yaw, pitch) in ends {
-        editor.open_document(&format!("maps/showcase/{map}.utcm/map.json"));
-        settle(&mut editor, rig, 60);
-        // Its hills as the Slope tool makes them now (a map saved before keeps its old).
-        if let Err(error) = editor.run_tool(
-            "map_blocks",
-            serde_json::json!({"map": map, "op": "rebuild"}),
-        ) {
-            anyhow::bail!("rebuild: {error}");
-        }
-        settle(&mut editor, rig, 10);
-        editor.set_map_camera(focus, distance, yaw, pitch);
-        let views: &[&str] = if name == "f" {
-            &["blocks", "generated", "pathing"]
-        } else {
-            &["blocks", "generated"]
-        };
-        for &view in views {
-            editor.set_block_view(view);
-            settle(&mut editor, rig, if view == "blocks" { 20 } else { 60 });
-            shoot(&mut editor, rig, &format!("editor-slope-end-{name}-{view}"))?;
-        }
-        editor.set_block_view("blocks");
+        "map_ramps",
+        json!({"op": "change", "index": 3, "width": 4}),
+    )?;
+    println!("  widened: {}", widened["done"]);
+    settle(&mut editor, rig, 10);
+    views(&mut editor, rig, "natural-wide", 196.0)?;
+    // The four in the blocks.
+    editor.set_block_view("blocks");
+    editor.set_map_camera([118.0, 118.0], 190.0, west, 0.95);
+    settle(&mut editor, rig, 20);
+    shoot(&mut editor, rig, "editor-ramp-blocks")?;
+    // The Ramp tool's preview over the edge between two ramps, in Split.
+    editor.set_block_view("split");
+    editor.set_block_tool("ramp");
+    editor.set_map_camera([124.0, 66.0], 70.0, west, 0.9);
+    settle(&mut editor, rig, 60);
+    if let Some(p) = editor.map_screen_point([127.0, 9.0, 66.0]) {
+        frame(&mut editor, rig, vec![egui::Event::PointerMoved(p)]);
+        settle(&mut editor, rig, 6);
     }
+    shoot(&mut editor, rig, "editor-ramp-tool")?;
+    editor.set_block_tool("select");
+    editor.set_block_view("blocks");
     Ok(())
 }
 
+/// The block editor's Shape mode (D122) on the Shape Bench: its brushes and settings, the
+/// brush on the surface with the contours and where houses cannot stand, a few strokes
+/// before and after, and the world generated from them.
 fn shape(rig: &mut Rig, paths: &Paths) -> Result<()> {
     use canopy_editor::{Editor, Kind};
     let format = CAPTURE_FORMAT.remove_srgb_suffix();

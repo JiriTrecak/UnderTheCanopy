@@ -78,6 +78,9 @@ const _: () = {
     assert!(RAMP_STEP < SLOPE_STEP);
     assert!(TAIL_END < RAMP_STEP);
     assert!(TAIL_FALL < SLOPE_STEP);
+    // A placed ramp (D160) falls gentler than a wall along its middle.
+    use canopy_content::map::ramp::BLOCKS_PER_LEVEL;
+    assert!(LEVEL_HEIGHT / (BLOCK as f32 * BLOCKS_PER_LEVEL as f32) < RAMP_STEP);
 };
 
 /// What the generator made: the map with its ground and the walls the renderer draws.
@@ -1012,14 +1015,20 @@ fn currents(map: &mut UtcMap, cells: &Cells) {
     terrain.water_flow = Grid(bytes);
 }
 
+/// What each cell is: its block's kind, or what a placed ramp makes of it (D160): its
+/// middle a ramp's, its spill a hill's, so its walls and ground follow the rules every
+/// ramp and hill does.
 pub(crate) fn classify(blocks: &Blocks, span: usize) -> Cells {
     let b = BLOCK as usize;
+    let ramps = blocks.ramp_ground();
     let mut kind = Vec::with_capacity(span * span);
     for cz in 0..span {
         for cx in 0..span {
             let u = ((cx % b) as f32 + 0.5) / b as f32;
             let v = ((cz % b) as f32 + 0.5) / b as f32;
-            kind.push(blocks.sample((cx / b) as i32, (cz / b) as i32, u, v).kind);
+            let own = blocks.sample((cx / b) as i32, (cz / b) as i32, u, v).kind;
+            let laid = ramps.as_ref().and_then(|g| g.kind(cx as i32, cz as i32));
+            kind.push(laid.unwrap_or(own));
         }
     }
     Cells { span, kind }
@@ -2141,6 +2150,58 @@ mod tests {
         assert!(bare.is_empty(), "sheer with no rock before it: {bare:?}");
         assert!(shaped.rock.iter().any(|&t| t > f32::NEG_INFINITY));
         assert_ne!(before, terrain.heights, "the walls' drop moved behind them");
+    }
+
+    /// Placed ramps (D160) go through the same one decision: glued to a plateau's face,
+    /// cut into it, half and half, and a natural one spilling sand, each laid with a cliff
+    /// kit, and no triangle of their ground stands sheer with no rock before it.
+    #[test]
+    fn placed_ramps_leave_no_sheer_ground_without_rock() {
+        use canopy_content::map::blocks::Block;
+        use canopy_content::map::ramp::{self, Edges, Fall, Ramp};
+        let mut blocks = Blocks::flat(128);
+        let side = blocks.side as i32;
+        for z in 0..side {
+            for x in 20..side {
+                blocks.set(x, z, Block::ground(2));
+            }
+        }
+        // The plateau's edge at world x 64, every ramp falling west from it.
+        let at = |z: i32, width: u8, length: u8, cut: u8, edges: Edges| Ramp {
+            x: 64,
+            z,
+            fall: Fall::W,
+            width,
+            length,
+            cut,
+            edges,
+        };
+        for r in [
+            at(18, 3, 3, 0, Edges::Straight),
+            at(42, 3, 3, 3, Edges::Straight),
+            at(66, 3, 4, 2, Edges::Straight),
+            at(96, 2, 4, 1, Edges::Natural),
+        ] {
+            let fits = ramp::fit(&blocks, &r, &ramp::occupied(&blocks, None));
+            assert_eq!(fits, Ok((2, 1)), "{r:?}");
+            blocks.ramps.push(r);
+        }
+        let recipe = kit::tests::recipe();
+        let mut terrain = blocks.terrain(128);
+        let span = terrain.span() as usize;
+        let cells = classify(&blocks, span);
+        assert!(cells.kind.contains(&BlockKind::Ramp));
+        assert!(
+            cells.kind.contains(&BlockKind::Slope),
+            "the natural one spills"
+        );
+        ground(&mut terrain, &cells);
+        let shaped = shape(&mut terrain, &blocks, &cells, &recipe);
+        let vertices = terrain.vertices() as usize;
+        assert!(shaped.rocks.is_some(), "the kit stands along the walls");
+        let void: Vec<bool> = cells.kind.iter().map(|&k| k == BlockKind::Void).collect();
+        let bare = bare_sheer(&terrain.heights, &shaped.rock, &void, vertices);
+        assert!(bare.is_empty(), "sheer with no rock before it: {bare:?}");
     }
 
     #[test]

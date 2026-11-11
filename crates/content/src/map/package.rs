@@ -7,9 +7,9 @@
 //! │                    (without its script)
 //! ├─ scenery.json      {"objects": […]}: placed scenery, in placement order
 //! ├─ details.json      {"details": […]}: ground details (D133), when the map has any
-//! ├─ terrain/          blocks, (block-paint) and (shape), what the map is made of (D80,
-//! │                    D122), and what they make: heights, water-heights, water-flow
-//! │                    and (blocked)
+//! ├─ terrain/          blocks, (block-paint), (shape) and (ramps.json), what the map is
+//! │                    made of (D80, D122, D160), and what they make: heights,
+//! │                    water-heights, water-flow and (blocked)
 //! │                    (.grid, see [`super::grid`])
 //! ├─ mission.lua       the mission script, when there is a mission
 //! ├─ autoplay.lua      a mission's autoplay plan, when it has one (not in the identity)
@@ -41,6 +41,8 @@ pub const MISSION_SCRIPT: &str = "mission.lua";
 pub const AUTOPLAY_SCRIPT: &str = "autoplay.lua";
 pub const PREVIEW_FILE: &str = "preview.webp";
 pub const TERRAIN_DIR: &str = "terrain";
+/// The map's ramps (D160): `{"ramps": […]}`, absent without any.
+pub const RAMPS_FILE: &str = "terrain/ramps.json";
 
 /// The grids the blocks make: (file stem, key in the terrain document, element, per
 /// vertex).
@@ -212,6 +214,22 @@ pub fn load_package(package: &Package) -> Result<UtcMap, Errors> {
         let corners = columns + 1;
         terrain.shape = Some(read_grid("shape", Element::I16, (corners, corners)));
     }
+    // The ramps placed over the blocks (D160), when the map has any.
+    if package.is_file(RAMPS_FILE) {
+        match read_json(&package, RAMPS_FILE).and_then(|value| {
+            parse::<Vec<super::ramp::Ramp>>(
+                value
+                    .get("ramps")
+                    .cloned()
+                    .unwrap_or(Value::Array(Vec::new())),
+                &package.label(RAMPS_FILE),
+                "ramps",
+            )
+        }) {
+            Ok(ramps) => terrain.ramps = ramps,
+            Err(error) => errors.push(error),
+        }
+    }
     // No painted ground until the biome generates it.
     let zeros = Grid(vec![0; (vertices * vertices * 4) as usize]);
     terrain.grass = zeros.clone();
@@ -344,6 +362,17 @@ pub fn write(map: &UtcMap, id: &str, version: &str, dir: &Path) -> std::io::Resu
     }
     if let Some(shape) = &terrain.shape {
         write_grid("shape", shape, Element::I16, (columns + 1, columns + 1))?;
+    }
+    if terrain.ramps.is_empty() {
+        match std::fs::remove_file(dir.join(RAMPS_FILE)) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
+            _ => {}
+        }
+    } else {
+        std::fs::write(
+            dir.join(RAMPS_FILE),
+            pretty(&json!({"ramps": terrain.ramps})),
+        )?;
     }
     Ok(())
 }

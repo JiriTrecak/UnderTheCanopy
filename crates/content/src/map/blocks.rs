@@ -19,6 +19,9 @@
 //!
 //! A slope (D128, [`super::slope`]) is a region too: connected slope columns rise as a
 //! smooth hill from the lowest level round them to the highest, with no wall.
+//!
+//! Ramps placed as objects (D160, [`super::ramp`]) lie over the blocks: their ground is
+//! made from them, the blocks under them unchanged.
 
 use super::{DRY_WATER_HEIGHT, MAP_HALO, TerrainData, grid::Grid};
 
@@ -240,13 +243,16 @@ pub struct Blocks {
     /// The sculpted ground (D122, [`super::shape`]): centimetres per block corner
     /// (`(side + 1)²`), when the map has a shape.
     pub shape: Option<Vec<i16>>,
+    /// The ramps placed on them (D160, [`super::ramp`]), in the order they were laid.
+    pub ramps: Vec<super::ramp::Ramp>,
 }
 
-/// What the blocks' regions make before their vertices are: the ramps' planes and the
-/// slopes' surface.
+/// What the blocks' regions make before their vertices are: the ramps' planes, the
+/// slopes' surface and the placed ramps' ground.
 struct Made {
     planes: Vec<Option<RampPlane>>,
     slopes: Option<super::slope::Slopes>,
+    ramps: Option<super::ramp::Ground>,
 }
 
 /// One ramp region's plane: heights fall one level from `s0` to `s1` along `dir` (in
@@ -276,6 +282,7 @@ impl Blocks {
             columns: vec![Block::ground(1); (side * side) as usize],
             paint: None,
             shape: None,
+            ramps: Vec::new(),
         }
     }
 
@@ -290,6 +297,7 @@ impl Blocks {
             if let Some(shape) = &terrain.shape {
                 blocks.shape = Some(super::shape::decode(shape, terrain.size)?);
             }
+            blocks.ramps = terrain.ramps.clone();
             Ok(blocks)
         }))
     }
@@ -337,6 +345,7 @@ impl Blocks {
                 .collect(),
             paint: None,
             shape: None,
+            ramps: Vec::new(),
         })
     }
 
@@ -417,6 +426,7 @@ impl Blocks {
         Made {
             planes: self.ramp_planes(),
             slopes: self.slopes(),
+            ramps: self.ramp_ground(),
         }
     }
 
@@ -599,6 +609,7 @@ impl Blocks {
             walls: None,
             grass_cover: None,
             shape: None,
+            ramps: Vec::new(),
         };
         self.apply(&mut terrain);
         terrain
@@ -631,6 +642,7 @@ impl Blocks {
         terrain.blocks = Some(self.encode());
         terrain.block_paint = self.paint.as_ref().map(|p| Grid(p.clone()));
         terrain.shape = self.shape_normalised().map(|s| super::shape::encode(&s));
+        terrain.ramps = self.ramps.clone();
     }
 
     /// Like [`Blocks::apply`] on `terrain` that holds what `before` applied, writing only
@@ -703,6 +715,34 @@ impl Blocks {
                 }
             }
         }
+        // The columns whose placed ramps' ground differs (D160).
+        if made.ramps.is_some() || old.ramps.is_some() {
+            let b = BLOCK as i32;
+            let n = vertices as usize;
+            let at = |g: &Option<super::ramp::Ground>, i: usize| {
+                g.as_ref()
+                    .map_or((f32::NEG_INFINITY, false), |g| (g.heights[i], g.replace[i]))
+            };
+            let cells =
+                |g: &Option<super::ramp::Ground>, i: usize| g.as_ref().map_or(0, |g| g.cells[i]);
+            let span = span as usize;
+            for i in 0..n * n {
+                let cell = i % n < span && i / n < span && {
+                    let c = (i / n) * span + i % n;
+                    cells(&made.ramps, c) != cells(&old.ramps, c)
+                };
+                if cell || at(&made.ramps, i) != at(&old.ramps, i) {
+                    let (x, z) = (
+                        ((i % n) as i32 / b).min(side - 1),
+                        ((i / n) as i32 / b).min(side - 1),
+                    );
+                    changed = Some(match changed {
+                        Some((x0, z0, x1, z1)) => (x0.min(x), z0.min(z), x1.max(x), z1.max(z)),
+                        None => (x, z, x, z),
+                    });
+                }
+            }
+        }
         if let Some((x0, z0, x1, z1)) = changed {
             // A cut column takes its fill from its neighbours: theirs follow too.
             let (x0, z0) = ((x0 - 1).max(0), (z0 - 1).max(0));
@@ -731,6 +771,7 @@ impl Blocks {
         terrain.blocks = Some(self.encode());
         terrain.block_paint = self.paint.as_ref().map(|p| Grid(p.clone()));
         terrain.shape = self.shape_normalised().map(|s| super::shape::encode(&s));
+        terrain.ramps = self.ramps.clone();
     }
 
     /// The height and water surface of vertex (`vx`, `vz`): the highest surface of the
@@ -786,6 +827,10 @@ impl Blocks {
                     self.surface(made, cx, cz, u.clamp(0.02, 0.98), v.clamp(0.02, 0.98), u, v)
                 })
                 .fold(f32::MAX, f32::min);
+        } else if let Some(ground) = &made.ramps {
+            // A placed ramp's ground (D160): its middle in place of the blocks', its spill
+            // over them.
+            h = ground.over(vx, vz, h);
         }
         (h, w.unwrap_or(DRY_WATER_HEIGHT as f32))
     }
@@ -1015,6 +1060,7 @@ mod tests {
             walls: None,
             grass_cover: None,
             shape: None,
+            ramps: Vec::new(),
         }
     }
 
