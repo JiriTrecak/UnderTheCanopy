@@ -1,0 +1,210 @@
+{
+  "id": "atmosphere.wood-grave",
+  "name": "Wood Grave",
+  "description": "Low golden sun over calm soil, long soft shadows, cool open shade.",
+  "daylight": {
+    "keys": [
+      {
+        "hour": 1.0,
+        "until": 4.5,
+        "mood": "night",
+        "sun": {
+          "rgb": [
+            70,
+            82,
+            150
+          ],
+          "multiplier": 0.25
+        },
+        "ambient": {
+          "rgb": [
+            60,
+            74,
+            140
+          ],
+          "multiplier": 0.3
+        },
+        "sky": {
+          "rgb": [
+            60,
+            74,
+            140
+          ],
+          "multiplier": 0.2
+        }
+      },
+      {
+        "hour": 6.3,
+        "mood": "dawn",
+        "sun": {
+          "rgb": [
+            255,
+            170,
+            110
+          ],
+          "multiplier": 4.0
+        },
+        "ambient": {
+          "rgb": [
+            150,
+            150,
+            200
+          ],
+          "multiplier": 1.2
+        },
+        "sky": {
+          "rgb": [
+            150,
+            150,
+            200
+          ],
+          "multiplier": 1.0
+        }
+      },
+      {
+        "hour": 9.0,
+        "until": 17.0,
+        "mood": "day",
+        "sun": {
+          "rgb": [
+            255,
+            218,
+            152
+          ],
+          "multiplier": 8.5
+        },
+        "ambient": {
+          "rgb": [
+            183,
+            213,
+            255
+          ],
+          "multiplier": 1.03
+        },
+        "sky": {
+          "rgb": [
+            183,
+            213,
+            255
+          ],
+          "multiplier": 0.91
+        }
+      },
+      {
+        "hour": 18.6,
+        "mood": "dusk",
+        "sun": {
+          "rgb": [
+            255,
+            128,
+            70
+          ],
+          "multiplier": 3.0
+        },
+        "ambient": {
+          "rgb": [
+            150,
+            110,
+            170
+          ],
+          "multiplier": 1.0
+        },
+        "sky": {
+          "rgb": [
+            150,
+            110,
+            170
+          ],
+          "multiplier": 0.8
+        }
+      },
+      {
+        "hour": 20.9,
+        "sun": {
+          "rgb": [
+            70,
+            82,
+            150
+          ],
+          "multiplier": 0.25
+        },
+        "ambient": {
+          "rgb": [
+            60,
+            74,
+            140
+          ],
+          "multiplier": 0.3
+        },
+        "sky": {
+          "rgb": [
+            60,
+            74,
+            140
+          ],
+          "multiplier": 0.2
+        }
+      }
+    ]
+  },
+  "light": {
+    "sunTint": "#ffffff",
+    "sunStrength": 1.0,
+    "sunDirection": 145,
+    "sunHeight": 22,
+    "ambientTint": "#ffffff",
+    "ambientStrength": 1.0,
+    "skyTint": "#ffffff",
+    "fillStrength": 1.0,
+    "shadowSoftness": 4.5,
+    "shadowSpread": 3,
+    "frost": 0,
+    "shadowCeiling": 30
+  },
+  "canopy": {
+    "height": 150,
+    "scale": 100,
+    "coverage": 0.45,
+    "softness": 0.12,
+    "strength": 0,
+    "skyShade": 0.35,
+    "sway": 1.2,
+    "speed": 0.3,
+    "seed": 517
+  },
+  "grade": {
+    "exposure": 1.0,
+    "contrast": 1.05,
+    "saturation": 1.0,
+    "highlightShoulder": 0.5,
+    "shadowTint": "#2e3440",
+    "highlightTint": "#fff4e4",
+    "splitStrength": 0,
+    "vignette": 0.25
+  },
+  "contact": {
+    "strength": 1.0,
+    "radius": 1.5,
+    "bias": 0.05
+  },
+  "shafts": {
+    "enabled": false,
+    "color": "#8b9478",
+    "sunTint": "#ffd9a0",
+    "density": 0.0004,
+    "shaftDensity": 0.0012,
+    "baseHeight": 0.5,
+    "heightFalloff": 24,
+    "sunStrength": 1.6,
+    "noiseScale": 0.05,
+    "noiseStrength": 0.8,
+    "driftSpeed": 0.3,
+    "overheadStrength": 0.08,
+    "shaftElevation": 70
+  },
+  "haze": {
+    "color": "#5a5244",
+    "start": 150,
+    "end": 850
+  }
+}

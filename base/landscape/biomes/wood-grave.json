@@ -2,13 +2,15 @@
   "base": "forest-floor",
   "name": "Wood Grave",
   "description": "Warm forest soil, mossy fieldstone, clover heights, dark water.",
-  "atmosphere": "atmosphere.underleaf",
+  "atmosphere": "atmosphere.wood-grave",
+  "water": "water.wood-grave-pool",
   "terrain": {
     "soil": {
-      "albedo": "asset.terrain.forest-soil-01-warm-brown",
-      "normal": "asset.terrain.forest-soil-01-warm-brown-normal",
+      "albedo": "asset.terrain.forest-soil-15-fine-litter",
+      "normal": "asset.terrain.forest-soil-15-fine-litter-normal",
       "tiling": 0.25,
-      "blend": -1
+      "blend": -1,
+      "tint": "#fff4f2"
     },
     "grass": {
       "albedo": "asset.terrain.forest-soil-02-damp-brown",
@@ -115,13 +117,16 @@
         "albedo": "asset.terrain.forest-soil-18-moss-flecks",
         "normal": "asset.terrain.forest-soil-18-moss-flecks-normal",
         "tiling": 0.25,
-        "blend": 0.3
+        "blend": 0.3,
+        "tint": "#bcbdc7",
+        "breakup": 0.6
       },
       {
         "albedo": "asset.terrain.forest-soil-19-moss-carpet",
         "normal": "asset.terrain.forest-soil-19-moss-carpet-normal",
         "tiling": 0.25,
-        "blend": 0.3
+        "blend": 0.3,
+        "breakup": 0.4
       },
       {
         "albedo": "asset.terrain.forest-soil-20-clover-soil",
@@ -186,6 +191,12 @@
       {
         "albedo": "asset.terrain.forest-soil-30-olive-humus",
         "normal": "asset.terrain.forest-soil-30-olive-humus-normal",
+        "tiling": 0.25,
+        "blend": 0.3
+      },
+      {
+        "albedo": "asset.terrain.forest-soil-01-warm-brown",
+        "normal": "asset.terrain.forest-soil-01-warm-brown-normal",
         "tiling": 0.25,
         "blend": 0.3
       }

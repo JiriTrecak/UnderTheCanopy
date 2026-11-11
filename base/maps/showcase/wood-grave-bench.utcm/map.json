@@ -1,0 +1,34 @@
+{
+  "biome": "wood-grave",
+  "camps": [],
+  "entities": [],
+  "playerStarts": [
+    {
+      "player": 1,
+      "x": 65.5,
+      "z": 93.5,
+      "setup": "setup.ants",
+      "mainFort": "start.player.1/main-fort"
+    },
+    {
+      "player": 2,
+      "x": 153.5,
+      "z": 161.5,
+      "setup": "setup.ants",
+      "mainFort": "start.player.2/main-fort"
+    }
+  ],
+  "size": 192,
+  "playable": {
+    "x": 8,
+    "z": 8,
+    "width": 176,
+    "height": 176
+  },
+  "landscape": {
+    "environment": {
+      "hour": 12,
+      "playing": false
+    }
+  }
+}
