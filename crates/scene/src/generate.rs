@@ -1661,7 +1661,11 @@ fn contours(heights: &Heights, base: &Heights, cells: &Cells, side: usize) -> Ve
             let at = |e: usize| ((corners[e] + corners[(e + 1) % 4]) * 0.5, ends(e));
             // Each wall a pair of crossings. Where three heights meet in one cell (a cliff
             // above both ground and water), the wall from the highest runs on through it
-            // and the lower one's wall ends against it, a T, so neither breaks off.
+            // and the lower one's wall ends against it, a T, so neither breaks off. Where
+            // a ramp's side crosses the cliff's line a wall's height under the plateau (a
+            // ramp standing half before a cliff, D160), the walls down to the lowest ground
+            // run on instead: the cliff turns into the ramp's side as it does beside a
+            // glued ramp, and the wall above the ramp, its notch's, ends against them.
             let stemmed = crossed.len() == 3;
             // The stem's way down, known from its own edge (the high wall beside it
             // would mislead any sample of the ground).
@@ -1672,9 +1676,32 @@ fn contours(heights: &Heights, base: &Heights, cells: &Cells, side: usize) -> Ve
                     .map(|p| [at(p[0]), at(p[1])])
                     .collect(),
                 3 => {
-                    let stem = (0..3)
-                        .min_by(|&i, &j| ends(crossed[i]).0.total_cmp(&ends(crossed[j]).0))
+                    // A ramp's side crossing the cliff's line: the cell half the ramp's
+                    // (two corners between the highest and the lowest, both a ramp's), the
+                    // rest the plateau's and the lower ground's, the plateau a wall
+                    // ([`WALL_STEP`]) over the ramp. A ramp's top or foot touching a cliff
+                    // (one corner of it), or a ramp reaching to the plateau's lip, keeps
+                    // the rule.
+                    let vertex = [(x, z), (x + 1, z), (x + 1, z + 1), (x, z + 1)];
+                    let middle: Vec<usize> = (0..4)
+                        .filter(|&c| h[c] > lo + 0.05 && h[c] < hi - 0.05)
+                        .collect();
+                    let over_ramp = middle.len() == 2
+                        && middle
+                            .iter()
+                            .all(|&c| cells.by_ramp(vertex[c].0, vertex[c].1));
+                    // The wall standing on the highest ground beside it: over the ramp.
+                    let above = (0..3)
+                        .max_by(|&i, &j| ends(crossed[i]).1.total_cmp(&ends(crossed[j]).1))
                         .unwrap_or(0);
+                    let (top, foot) = ends(crossed[above]);
+                    let stem = if over_ramp && steep(top - foot, WALL_STEP) {
+                        above
+                    } else {
+                        (0..3)
+                            .min_by(|&i, &j| ends(crossed[i]).0.total_cmp(&ends(crossed[j]).0))
+                            .unwrap_or(0)
+                    };
                     let main: Vec<usize> =
                         (0..3).filter(|&i| i != stem).map(|i| crossed[i]).collect();
                     let e = crossed[stem];
