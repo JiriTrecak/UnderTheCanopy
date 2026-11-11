@@ -1150,7 +1150,7 @@ fn project(line: &Line, p: Vec2, direction: Vec2) -> f32 {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::super::{Heights, classify, cliffs, contours, mitre, tails};
     use super::*;
     use canopy_content::map::blocks::{Block, BlockKind, Blocks, Cut};
@@ -1159,7 +1159,7 @@ mod tests {
     use glam::Vec3;
 
     /// A kit of straight pieces (4 m and 3 m, one and two levels) and corners.
-    fn recipe() -> BlockLook {
+    pub(in super::super) fn recipe() -> BlockLook {
         let mut pieces = Vec::new();
         for levels in [1, 2] {
             for (length, name) in [(4.0, "a"), (4.0, "b"), (3.0, "c")] {
@@ -1240,7 +1240,7 @@ mod tests {
             side,
         };
         let cells = classify(blocks, terrain.span() as usize);
-        let (meshes, _, _, rocks, _) = cliffs(&heights, &heights, &cells, None, &recipe());
+        let (meshes, _, _, rocks, _, _) = cliffs(&heights, &heights, &cells, None, &recipe());
         let clean = meshes.iter().map(|m| m.indices.len() / 3).sum();
         (clean, rocks.unwrap_or_default())
     }
