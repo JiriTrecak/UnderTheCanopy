@@ -1,0 +1,16 @@
+{
+  "id": "scenery.wood-grave-giant-tree",
+  "name": "Giant tree",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.environment.wood-grave-giant-tree",
+  "blockers": [
+    {
+      "width": 121.48,
+      "depth": 126.57,
+      "shape": "ellipse",
+      "x": -0.78,
+      "z": -5.67
+    }
+  ]
+}

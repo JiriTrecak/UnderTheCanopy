@@ -23,6 +23,9 @@
     {"name": "wood-grave-stump", "title": "Overgrown stump", "glb": "stump.glb", "kind": "tree", "width": 24, "sink": {"metres": 0.4}, "weld": true, "triangles": 6000, "texture": 2048, "tone": 0.84, "saturation": 0.9, "tags": ["stump", "landmark", "ivy"],
      "scenery": {"group": "landmarks", "label": "Overgrown stump", "category": "landmark", "blocker": "body", "share": 0.55}},
 
+    {"name": "wood-grave-giant-tree", "title": "Giant tree", "glb": "giant-tree.glb", "kind": "tree", "width": 260, "flatten": {"from": 0.25, "to": 0.45, "keep": 0.08}, "sink": {"metres": 1.5}, "weld": true, "fill": false, "smooth": 50, "triangles": 100000, "texture": 4096, "tone": 0.72, "saturation": 0.82, "tags": ["tree", "landmark", "giant", "moss"],
+     "scenery": {"group": "landmarks", "label": "Giant tree", "category": "landmark", "blocker": "trunk", "at": 30}},
+
     {"name": "wood-grave-log", "title": "Fallen log", "glb": "log-long.glb", "kind": "prop", "width": 18, "sink": 0.12, "weld": true, "triangles": 5000, "texture": 1024, "tone": 0.84, "saturation": 0.9, "tags": ["log", "wood"],
      "scenery": {"group": "logs", "label": "Fallen log", "category": "landmark", "type": "ground", "blocker": "length", "share": 0.85}},
     {"name": "wood-grave-log-short", "title": "Short log", "glb": "log-short.glb", "pick": {"y": [0.5, 1]}, "kind": "prop", "width": 8, "sink": 0.12, "weld": true, "triangles": 1500, "texture": 1024, "tone": 0.84, "saturation": 0.9, "tags": ["log", "wood"],
