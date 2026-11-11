@@ -29,6 +29,24 @@ HALO, BLOCK = 16, 4
 # The target's view: the whole map from the south, the frame round it.
 VIEW = {'camera': '420,560,5.9', 'pitch': '53', 'hour': '12', 'size': '2000x1250'}
 
+# How far round each giant tree's axis the ground is the forest floor's (its roots).
+ROOTS = 205.0
+# Substance: the base's deposit nearest player 1's way out of its base, and a contested well
+# in each middle basin (player 1's side; each mirrors through the map's middle).
+WELL_EXIT = (290.0, 664.0)
+WELLS_MIDDLE = [(351.5, 539.5)]
+# Creep camps on player 1's side (x, z, tier); each mirrors through the map's middle.
+CAMPS = [
+    (300.0, 690.0, 'easy'),      # the south pocket natural
+    (284.0, 600.0, 'medium'),    # the north pocket natural
+    (212.0, 486.0, 'medium'),    # the third
+    (440.0, 712.0, 'medium'),    # the south expansion
+    (300.0, 370.0, 'medium'),    # the four-mine site
+    (506.0, 682.0, 'hard'),      # the far expansion
+    (366.0, 552.0, 'hard'),      # the middle well
+    (340.0, 640.0, 'easy'),      # creeping, off the road
+    (250.0, 540.0, 'easy'),      # creeping, off the road
+]
 # Block kinds (canopy_content::map::blocks::BlockKind).
 GROUND, RAMP, WALL, ROCK, SHALLOW, DEEP = 0, 1, 2, 3, 4, 5
 
@@ -212,7 +230,16 @@ class Dresser:
         self.c.call('edit', label='Wood Grave Look: landmarks', commands=[
             {'op': 'set', 'document': SCENERY, 'pointer': '/objects', 'value': objs + placed},
             {'op': 'set', 'document': D, 'pointer': '/entities', 'value': kept}])
+        # The ground under the roots is the forest floor's, so nothing walks under them
+        # (Jiri: a great division between what is walkable and what is not).
+        for a, b in axes:
+            ring = [[round(a + ROOTS * math.cos(t * math.pi / 24), 1), round(b + ROOTS * math.sin(t * math.pi / 24), 1)]
+                    for t in range(48)]
+            self.c.call('map_blocks', map=M, op='paint', kind='wall', points=ring, fill=True)
         print('landmarks', len(placed), 'placed;', len(entities) - len(kept), 'entities under the roots removed')
+        problems = self.c.call('problems')['problems']
+        if problems:
+            raise RuntimeError(f'the roots close the map: {problems}')
 
     def frame_dabs(self, radii=(32, 18, 10, 6)):
         """Dabs that cover the frame, each wholly on it: the largest brush that fits, then
@@ -289,6 +316,79 @@ class Dresser:
             laid['trees'] += self.scatter('scatter.edge-trees', chain, radius=10, density=0.55)
             laid['ferns'] += self.scatter('scatter.big-ferns', chain, radius=12, density=0.3)
         print('edge', laid)
+
+    def mirror(self):
+        """The point the map's starts mirror through: (x, z) -> (mx - x, mz - z)."""
+        m = json.load(open(os.path.join(PACKAGE, 'map.json')))
+        s1, s2 = m['playerStarts'][0], m['playerStarts'][1]
+        return s1['x'] + s2['x'], s1['z'] + s2['z']
+
+    def wells(self):
+        """Substance (Jiri): one deposit in each base, near its entrance, and a contested
+        well in each of the two middle basins; every other deposit goes."""
+        D = f'maps/showcase/{M}.utcm/map.json'
+        m = self.c.call('read_document', document=D)['value']
+        mx, mz = self.mirror()
+        s1 = m['playerStarts'][0]
+        deposits = [e for e in m['entities'] if e['definition'] == 'building.neutral.corrupted-root']
+        others = [e for e in m['entities'] if e['definition'] != 'building.neutral.corrupted-root']
+        # The base's: the deposit inside player 1's base nearest its way out (its ramp down
+        # towards the middle), and its mirror.
+        def dist(e, x, z):
+            return math.hypot(e['position']['x'] - x, e['position']['y'] - z)
+        exit_ = WELL_EXIT
+        own = min((e for e in deposits if dist(e, s1['x'], s1['z']) < 70), key=lambda e: dist(e, *exit_))
+        template = dict(own)
+        def deposit(n, x, z):
+            return dict(template, id=f'deposit.well-{n}', position={'x': x, 'y': z})
+        x, z = own['position']['x'], own['position']['y']
+        kept = [deposit(1, x, z), deposit(2, mx - x, mz - z)]
+        for n, (x, z) in enumerate(WELLS_MIDDLE):
+            kept += [deposit(3 + 2 * n, x, z), deposit(4 + 2 * n, mx - x, mz - z)]
+        self.c.call('edit', label='Wood Grave Look: substance wells', commands=[
+            {'op': 'set', 'document': D, 'pointer': '/entities', 'value': others + kept}])
+        problems = self.c.call('problems')['problems']
+        if problems:
+            raise RuntimeError(f'wells: {problems}')
+        print('wells: kept', len(kept), 'of', len(deposits) + 0, 'deposits')
+
+    def camps(self):
+        """Creep camps as a Warcraft III 1v1 map has them (Blizzard's melee guidelines: easy
+        near the start, harder towards the contested middle, tucked off the roads, every
+        expansion guarded, the same for both players): two easy camps for each player to
+        creep, a guard at every expansion, hard camps at the far expansions and the middle
+        wells. Laid with the editor's camp tool, mirrored through the map's middle."""
+        D = f'maps/showcase/{M}.utcm/map.json'
+        m = self.c.call('read_document', document=D)['value']
+        camp_ids = {c['id'] for c in m.get('camps', [])}
+        members = {mm for c in m.get('camps', []) for mm in c['members']}
+        self.c.call('edit', label='Wood Grave Look: camps cleared', commands=[
+            {'op': 'set', 'document': D, 'pointer': '/camps', 'value': []},
+            {'op': 'set', 'document': D, 'pointer': '/entities',
+             'value': [e for e in m['entities'] if e['id'] not in members]}])
+        mx, mz = self.mirror()
+        placed = 0
+        cx, cz = mx / 2, mz / 2
+        for x, z, tier in CAMPS:
+            for px, pz in ((x, z), (mx - x, mz - z)):
+                # Where its creeps overlap a mine or close a way, nudge it towards the middle.
+                for step in range(8):
+                    d = math.hypot(cx - px, cz - pz) or 1
+                    tx, tz = px + (cx - px) / d * 4 * step, pz + (cz - pz) / d * 4 * step
+                    try:
+                        self.c.call('map_place', map=M, kind='camp', x=tx, z=tz, tier=tier)
+                    except RuntimeError as e:
+                        continue
+                    if not self.c.call('problems')['problems']:
+                        placed += 1
+                        break
+                    self.c.call('undo')
+                else:
+                    print('  no camp near', (px, pz), tier)
+        problems = self.c.call('problems')['problems']
+        if problems:
+            raise RuntimeError(f'camps: {problems}')
+        print('camps:', placed, 'placed')
 
     def shore_chains(self):
         cols = self.cols
@@ -391,7 +491,7 @@ class Dresser:
         return kept
 
 
-PHASES = ['landmarks', 'frame', 'giants', 'edge', 'rims', 'banks', 'water', 'groves']
+PHASES = ['landmarks', 'wells', 'camps', 'frame', 'giants', 'edge', 'rims', 'banks', 'water', 'groves']
 
 
 def shot(argv):
