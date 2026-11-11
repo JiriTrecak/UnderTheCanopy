@@ -295,16 +295,16 @@ pub(super) fn round(segments: &mut [Segment], kit_of: &[Option<usize>]) {
 }
 
 /// A run's points: each segment's face from start to end, with consecutive duplicates
-/// (a concave corner's zero-length face) merged.
+/// (a concave corner's zero-length face) merged, taking the higher wall's top and drop
+/// whichever way the run goes (where a ramp's side leaves a cliff, the cliff's).
 fn nodes(segments: &[Segment], run: &[usize]) -> Vec<Node> {
     let mut out: Vec<Node> = Vec::with_capacity(run.len() + 1);
-    let mut push = |node: Node| {
-        if out
-            .last()
-            .is_none_or(|last| (last.p - node.p).length() > 1e-3)
-        {
-            out.push(node);
+    let mut push = |node: Node| match out.last_mut() {
+        Some(last) if (last.p - node.p).length() <= 1e-3 => {
+            last.top = last.top.max(node.top);
+            last.drop = last.drop.max(node.drop);
         }
+        _ => out.push(node),
     };
     for &i in run {
         let s = &segments[i];
@@ -1433,6 +1433,92 @@ pub(super) mod tests {
         assert_behind_the_edge(&blocks, &layout);
         let (_, again) = walls(&blocks);
         assert_eq!(layout, again, "the same blocks give the same pieces");
+    }
+
+    /// A placed ramp (D160) standing before a cliff, glued to its face or half cut into
+    /// it: each of its sides takes the cliff on round it as one run of rock, from the
+    /// plateau's edge to the ramp's foot, pieces standing along the side's whole length.
+    #[test]
+    fn ramps_before_a_cliff_take_its_rock_round_onto_their_sides() {
+        use canopy_content::map::ramp::{self, Edges, Fall, Ramp};
+        let mut blocks = Blocks::flat(128);
+        let side = blocks.side as i32;
+        // A plateau two levels up, its edge at world x 64.
+        for z in 0..side {
+            for x in 20..side {
+                blocks.set(x, z, Block::ground(3));
+            }
+        }
+        // Glued (its foot 16 cells out) and half cut in (8 out), each 12 cells wide.
+        let cases = [(26, 0, 48.0), (74, 2, 56.0)];
+        for (z, cut, _) in cases {
+            let r = Ramp {
+                x: 64,
+                z,
+                fall: Fall::W,
+                width: 3,
+                length: 4,
+                cut,
+                edges: Edges::Straight,
+            };
+            assert_eq!(
+                ramp::fit(&blocks, &r, &ramp::occupied(&blocks, None)),
+                Ok((3, 1))
+            );
+            blocks.ramps.push(r);
+        }
+        let (_, placed) = laid(&blocks);
+        let kit = &placed.layout.kits[0];
+        for (z, cut, foot) in cases {
+            // Each side's face, a cell outside the ramp.
+            for face in [z as f32 - 7.0, z as f32 + 7.0] {
+                let along = |p: Vec2| (p.y - face).abs() < 0.3;
+                let joined = kit.paths.iter().enumerate().find_map(|(i, path)| {
+                    let line = Line::new(
+                        (0..path.points.len())
+                            .map(|k| Node {
+                                p: path.points[k],
+                                top: path.top[k],
+                                drop: path.drop[k],
+                            })
+                            .collect(),
+                    );
+                    // The corner where the side leaves the cliff (its face a cell before
+                    // the plateau's edge, its whole drop beside it), and the side's foot.
+                    let face_x = |n: &Node| (n.p.x - 63.0).abs() < 0.3;
+                    let corner = (0..line.nodes.len()).find(|&k| {
+                        let n = line.nodes[k];
+                        along(n.p)
+                            && face_x(&n)
+                            && line
+                                .nodes
+                                .iter()
+                                .any(|c| face_x(c) && c.drop > 5.5 && (c.p - n.p).length() < 1.5)
+                    })?;
+                    let end = (0..line.nodes.len())
+                        .find(|&k| along(line.nodes[k].p) && line.nodes[k].p.x <= foot + 0.3)?;
+                    Some((i, line.arc[corner], line.arc[end]))
+                });
+                let Some((path, corner, end)) = joined else {
+                    panic!("ramp {z} (cut {cut}): its side at z {face} is no run with the cliff");
+                };
+                // Rock along the side's whole length, from past the corner's slab (a 4 m
+                // piece's half, and its reach) to the foot.
+                let way = (end - corner).signum();
+                let mut s = corner + way * 2.5;
+                while (end - s) * way > 1.0 {
+                    let stands = kit.pieces.iter().any(|p| {
+                        matches!(p.place, RockPlace::Bent { path: q, from: f, to: t }
+                            if q == path && s >= f && s <= t)
+                    });
+                    assert!(
+                        stands,
+                        "ramp {z} (cut {cut}): no rock along its side at {s}"
+                    );
+                    s += way * 0.5;
+                }
+            }
+        }
     }
 
     /// A cliff meeting a slope (D128): its pieces run on into the slope's rows, sinking
