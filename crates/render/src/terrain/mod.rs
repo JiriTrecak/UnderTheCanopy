@@ -28,7 +28,7 @@ pub const MAX_CELL_LAYERS: usize = 4;
 /// Marks an empty slot in a cell's layer list.
 pub const NO_LAYER: u8 = 255;
 /// Most layers a terrain may have.
-pub const MAX_LAYERS: usize = 32;
+pub const MAX_LAYERS: usize = 64;
 
 /// How a layer covers the ground.
 #[derive(Debug, Clone, PartialEq)]

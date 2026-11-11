@@ -36,7 +36,7 @@ struct TerrainInfo {
     overlay: vec4f,
     // x: the first of the four ground-under-grass mask slices + 1 (0: no grass)
     under: vec4u,
-    layers: array<Layer, 32>,
+    layers: array<Layer, 64>, // MAX_LAYERS
 }
 
 struct Chunk {

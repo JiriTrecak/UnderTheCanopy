@@ -1243,6 +1243,11 @@ fn calm_wind() -> [f32; 2] {
 /// The old game's warm shaft tint when a biome names none.
 pub const DEFAULT_SHAFT_TINT: Hex = Hex([0xff, 0xe3, 0xb8]);
 
+/// Most extra ground layers a biome may carry (`terrain.extra`). With the six built-in
+/// ones and the map's painted walls they stay under the renderer's
+/// [`crate::terrain::MAX_LAYERS`]; only the layers a map paints upload their textures.
+pub const MAX_EXTRA_GROUNDS: usize = 32;
+
 /// The six built-in ground layers. Which grid drives each is the renderer's rule (old
 /// `authoredTerrain`): soil is the base, grass follows the grass coverage, dirt and stones
 /// paint channels, waterbed the water depth and rock the rock coverage and slope.
@@ -1477,8 +1482,10 @@ impl BiomeConfig {
         range("grade.highlightShoulder", g.highlight_shoulder, 0.0, 0.99)?;
         range("grade.splitStrength", g.split_strength, 0.0, 1.0)?;
         range("grade.vignette", g.vignette, 0.0, 1.0)?;
-        if self.terrain.extra.len() > 8 {
-            return Err("terrain.extra takes at most 8 layers".into());
+        if self.terrain.extra.len() > MAX_EXTRA_GROUNDS {
+            return Err(format!(
+                "terrain.extra takes at most {MAX_EXTRA_GROUNDS} layers"
+            ));
         }
         let names = ["soil", "grass", "dirt", "waterbed", "stones", "rock"]
             .iter()
