@@ -11,6 +11,9 @@ Each item's `scenery` says `group` (the folder: mushrooms, landmarks, logs, cove
 - `body`: an ellipse over the whole footprint, shrunk by `share` (the stump's mass);
 - `length`: a rectangle along the piece's long axis over what lies in its lowest half (a
   log), shrunk across by `share`;
+- `trunk`: an ellipse over the trunk's cross-section at `at` metres up (a giant tree whose
+  roots reach onto playable ground: only the trunk blocks, the low roots are walked over),
+  spanning the middle 90 % of what stands there so a buttress or root does not widen it;
 - none: ground cover, flowers and reeds are walked through.
 `type` is `prop` unless given (`ground` for a log that may lie across water)."""
 import json, math, os, struct
@@ -50,6 +53,16 @@ def ellipse(points, share):
     w, d = (max(xs) - min(xs)) * share, (max(zs) - min(zs)) * share
     return {'width': round(max(w, 0.6), 2), 'depth': round(max(d, 0.6), 2), 'shape': 'ellipse',
             'x': round((max(xs) + min(xs)) / 2, 2), 'z': round((max(zs) + min(zs)) / 2, 2)}
+
+
+def cross_section(points, share):
+    """An ellipse over the middle 90 % of the points' x and z, shrunk by `share`."""
+    xs = sorted(p[0] for p in points)
+    zs = sorted(p[2] for p in points)
+    lo, hi = len(xs) // 20, len(xs) - 1 - len(xs) // 20
+    w, d = (xs[hi] - xs[lo]) * share, (zs[hi] - zs[lo]) * share
+    return {'width': round(w, 2), 'depth': round(d, 2), 'shape': 'ellipse',
+            'x': round((xs[hi] + xs[lo]) / 2, 2), 'z': round((zs[hi] + zs[lo]) / 2, 2)}
 
 
 def along(points, share):
@@ -94,6 +107,9 @@ def main():
                 piece['blockers'] = [ellipse(pts, share)]
             elif mode == 'length':
                 piece['blockers'] = [along([p for p in pts if p[1] <= top * 0.5], share)]
+            elif mode == 'trunk':
+                at = scenery['at']
+                piece['blockers'] = [cross_section([p for p in pts if abs(p[1] - at) < 1.5], share)]
         folder = os.path.join(OUT, scenery['group'])
         os.makedirs(folder, exist_ok=True)
         with open(os.path.join(folder, name.removeprefix('wood-grave-') + '.json'), 'w') as f:

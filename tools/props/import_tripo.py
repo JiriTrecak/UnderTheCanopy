@@ -26,7 +26,9 @@ Optional per item, applied in this order before sizing:
   rock can be placed sunk and on sloping ground without its cut bottom or a gap showing;
 - "weld": true merges the vertices Tripo split along its UV seams before reducing, and fills
   the holes left after it (a slit too narrow to fill is drawn shut), so a piece reduced
-  here comes out as one closed body;
+  here comes out as one closed body; "fill": false welds without filling (a piece kept at
+  Tripo's full detail, whose few slits lie across UV seams: a filled one would stretch its
+  texture into a dark mark);
 - "sway": metres the top of a piece with `capabilities.wind` sways (default 0.5);
 - "glow": {"color": [r, g, b], "strength", "hue": "violet" | "amber"}: makes the texels of
   that hue self-lit (bioluminescent gills, a burning lantern), the rest stays unlit;
@@ -41,8 +43,15 @@ Optional per item, applied in this order before sizing:
   "broken": 0.6} lays fine bedding over the piece: beds `spacing` metres apart, tilted and
   wavy, each a share `value` lighter or darker and up to `relief` metres proud in the normal
   map, fading in and out (`broken`), so a rock's strata are banding on big forms, not steps;
+- "flatten": {"from": 0.25, "to": 0.48, "keep": 0.1}: lays what reaches far from the trunk
+  low (a giant tree's roots running onto playable ground): heights shrink towards the ground
+  with the distance from the trunk's axis (the middle of its top), along a smoothstep from
+  `from` to `to` (shares of the width), down to `keep` of their height;
 - "sharp": degrees: edges bent more than this keep a hard shading break, so the broken planes
   of a rock stay crisp instead of shading as one soft lump;
+- "smooth": degrees: drops Tripo's own normals and shades from the final mesh, smooth except
+  across edges bent more than this, so a piece reshaped here (flattened, stretched) shows no
+  facets or stale shading;
 - "detail": true or {"reach": 0.02, "crevice": 0.025, "samples": 24}: for a piece that comes
   at Tripo's full detail and is reduced here (big rock masses: Tripo's Retopo melts their
   fractures, D119's budgets still hold). The full-detail surface is baked onto the reduced
@@ -253,6 +262,15 @@ def process(item):
         for v in obj.data.vertices:
             if v.co.z > cut:
                 v.co.z = cut + (v.co.z - cut) * by
+    if 'flatten' in item:
+        co = np.array([v.co[:] for v in obj.data.vertices])
+        z0, z1 = co[:, 2].min(), co[:, 2].max()
+        axis = co[co[:, 2] > z1 - 0.1 * (z1 - z0), :2].mean(axis=0)
+        width = max(np.ptp(co[:, 0]), np.ptp(co[:, 1]))
+        f = item['flatten']
+        t = np.clip((np.hypot(*(co[:, :2] - axis).T) / width - f['from']) / (f['to'] - f['from']), 0, 1)
+        co[:, 2] = z0 + (co[:, 2] - z0) * (1 - t * t * (3 - 2 * t) * (1 - f['keep']))
+        obj.data.vertices.foreach_set('co', co.ravel())
 
     # Pivot: centre of the footprint, lowest point on the ground (Blender is Z-up).
     co = np.array([v.co[:] for v in obj.data.vertices])
@@ -300,10 +318,15 @@ def process(item):
         mod.ratio = budget / tris
         mod.use_collapse_triangulate = True
         bpy.ops.object.modifier_apply(modifier=mod.name)
-    if item.get('weld', False):
+    if item.get('weld', False) and item.get('fill', True):
         close_holes(obj)
     for p in obj.data.polygons:
         p.use_smooth = True
+    if item.get('smooth'):
+        if obj.data.has_custom_normals:
+            bpy.context.view_layer.objects.active = obj
+            bpy.ops.mesh.customdata_custom_splitnormals_clear()
+        obj.data.set_sharp_from_angle(angle=math.radians(item['smooth']))
     if item.get('sharp'):
         obj.data.set_sharp_from_angle(angle=math.radians(item['sharp']))
 
