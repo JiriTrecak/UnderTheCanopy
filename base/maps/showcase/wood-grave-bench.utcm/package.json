@@ -1,0 +1,10 @@
+{
+  "format": 1,
+  "id": "wood-grave-bench",
+  "kind": "map",
+  "name": "Wood Grave Bench",
+  "version": "1.0.0",
+  "dependencies": {
+    "base": ">=0.5.2"
+  }
+}
