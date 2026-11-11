@@ -97,22 +97,13 @@ START = (65.5, 93.5)
 # order: its west and north-west sides, left of the frame.
 RAMPS = [(42.0, 92.0), (44.0, 84.0), (40.0, 100.0), (52.0, 72.0)]
 
-# The ground layers (base/landscape/biomes/wood-grave.json, D162): 0 the base soil, then
-# grass, dirt, waterbed, stones, rock and the extras in order. The base is the open soil's
-# pick (trial soil 15, also still at its own place); soils 02–04 are grass, dirt and stones,
-# soil NN from 05 is layer NN + 1, and soil 01 is the last extra.
-WET = 3  # the waterbed
-
-
-def soil(nn):
-    """The ground layer of trial soil NN."""
-    return {1: 32, 2: 1, 3: 2, 4: 4}.get(nn, nn + 1)
-
-
-# The picks (measured against the reference, docs/decisions.md): the open soil (the base),
-# the damp soil beside cliffs and water, and what shows on the islands' and the plateau's
-# tops under the clover; the plateau's middle, where the base stands, is open soil.
-OPEN, DAMP, TOPS = 0, soil(18), soil(19)
+# The ground layers (base/landscape/biomes/wood-grave.json, D166's eight soils): 0 the open
+# earth, 1 damp brown, 2 trodden, 3 the waterbed, 4 rim stones, then leaf litter (6), moss
+# ground (7), paving (8) and the clover carpet (9).
+WET = 3
+# The picks: the open soil, the damp soil beside cliffs and water, and what shows on the
+# islands' and the plateau's tops; the plateau's middle, where the base stands, is open soil.
+OPEN, DAMP, TOPS = 0, 7, 9
 # Damp soil reaches DAMP_REACH cells (wandering) from the water and CLIFF_REACH from a cliff's
 # foot: the reference's soil in an island's shadow stays the open soil a few metres out.
 DAMP_REACH, CLIFF_REACH = 3.0, 1.6

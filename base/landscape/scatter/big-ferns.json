@@ -1,0 +1,30 @@
+{
+  "id": "scatter.big-ferns",
+  "name": "Big ferns",
+  "pieces": [
+    {
+      "scenery": "scenery.giants-fern-crown",
+      "weight": 3,
+      "radius": 22
+    },
+    {
+      "scenery": "scenery.giants-fern-frond",
+      "weight": 2,
+      "radius": 10
+    },
+    {
+      "scenery": "scenery.giants-harts-tongue",
+      "weight": 2,
+      "radius": 10
+    },
+    {
+      "scenery": "scenery.giants-bracken",
+      "weight": 2,
+      "radius": 11
+    }
+  ],
+  "scale": [
+    0.4,
+    0.7
+  ]
+}

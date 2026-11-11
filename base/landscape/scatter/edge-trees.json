@@ -1,0 +1,40 @@
+{
+  "id": "scatter.edge-trees",
+  "name": "Edge trees",
+  "pieces": [
+    {
+      "scenery": "scenery.canopy-ancient-tree",
+      "weight": 1,
+      "radius": 9
+    },
+    {
+      "scenery": "scenery.canopy-oak",
+      "weight": 2,
+      "radius": 2.8
+    },
+    {
+      "scenery": "scenery.wood-grave-sapling",
+      "weight": 4,
+      "radius": 2.6
+    },
+    {
+      "scenery": "scenery.wood-grave-sapling-forked",
+      "weight": 4,
+      "radius": 2.4
+    },
+    {
+      "scenery": "scenery.lookdev-fern",
+      "weight": 3,
+      "radius": 3
+    },
+    {
+      "scenery": "scenery.wood-grave-fern-crown",
+      "weight": 3,
+      "radius": 3
+    }
+  ],
+  "scale": [
+    0.9,
+    1.5
+  ]
+}

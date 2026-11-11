@@ -166,7 +166,7 @@
     "scale": 240,
     "coverage": 0.5,
     "softness": 0.3,
-    "strength": 0.55,
+    "strength": 0.3,
     "skyShade": 0.35,
     "sway": 1.2,
     "speed": 0.3,

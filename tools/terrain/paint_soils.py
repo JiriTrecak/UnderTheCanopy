@@ -10,7 +10,10 @@ editor.
 - the damp soil in a wandering band out from every shore and every cliff's foot;
 - the open soil everywhere else, or the level's own (`--level n=layer`);
 - the forest-floor frame its own soil (`--frame`), the rest of it untouched by the bands;
-- with `--edge`, a wandering band of that soil along every rim, cliff foot and shore first.
+- with `--edge`, a wandering band of that soil along every rim, cliff foot and shore first;
+- `--patch layer,scale,share` soft patches of a soil over the open ground (where its smooth
+  noise at that scale is in the top `share`), `--near layer,reach` a wandering band out from
+  every cliff foot, shore and the frame's edge: the soft brushes a readable map is made with.
 
 Values are the biome's ground layers (0 the base soil, n its terrain layer n in order:
 soil, grass, dirt, waterbed, stones, rock, extras); the defaults are the `wood-grave`
@@ -81,6 +84,11 @@ def main():
     p.add_argument('--frame', type=int, help="the forest-floor frame's soil")
     p.add_argument('--edge', type=int, help='the soil of a band along every rim, cliff foot and shore')
     p.add_argument('--edge-reach', type=float, default=2.5)
+    p.add_argument('--patch', nargs='*', default=[],
+                   help='layer,scale,share[,seed]: soft patches of a soil over the open ground (scale in cells)')
+    p.add_argument('--patch-levels', nargs='*', type=int, default=None, help='the levels patches go on (all)')
+    p.add_argument('--near', nargs='*', default=[],
+                   help='layer,reach: a wandering band of a soil out from every cliff foot, shore and the frame')
     a = p.parse_args()
     terrain = os.path.join(a.map, 'terrain')
     _, side, _, raw = grids.read(os.path.join(terrain, 'heights.grid'))
@@ -128,6 +136,13 @@ def main():
     to_rim = chamfer(span, rim, dry)
     to_foot = chamfer(span, foot, dry)
     to_shore = chamfer(span, shore, dry)
+    edge_of_frame = [False] * n
+    for i in range(n):
+        if not wet[i] and not frame[i] and any(frame[j] for j in neighbours(i)):
+            edge_of_frame[i] = True
+    to_frame = chamfer(span, edge_of_frame, [None if wet[i] or frame[i] else level[i] for i in range(n)])
+    patches = [[float(v) for v in t.split(',')] for t in a.patch]
+    nears = [[float(v) for v in t.split(',')] for t in a.near]
     out = bytearray(n)
     for cz in range(span):
         for cx in range(span):
@@ -150,6 +165,15 @@ def main():
                 out[i] = a.damp
             else:
                 out[i] = levels.get(level[i], a.open)
+                if a.patch_levels is None or level[i] in a.patch_levels:
+                    for k, t in enumerate(patches):
+                        seed = int(t[3]) if len(t) > 3 else 401 + 17 * k
+                        if noise(x, z, t[1], seed) > 1.0 - t[2]:
+                            out[i] = int(t[0])
+                for t in nears:
+                    reach = t[1] * (0.5 + noise(x, z, 11, 431))
+                    if min(to_foot[i], to_shore[i], to_frame[i]) < reach:
+                        out[i] = int(t[0])
     grids.write(os.path.join(terrain, 'ground.grid'), 2, span, span, bytes(out))
     print('painted', span, 'x', span, 'cells')
 

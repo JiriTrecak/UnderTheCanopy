@@ -9,7 +9,7 @@ editor selects, moves and deletes.
 
 Phases (all, in this order, when none is named): `landmarks` (the giant tree and the hand
 placed pieces), `frame` (the forest floor round the play area), `giants` (the frame's giant
-mushrooms and ferns), `rims` (moss, clover and stones along every cliff's top and foot),
+mushrooms and ferns), `edge` (a wall of young trees and big ferns along the play area's edge), `rims` (moss, clover and stones along every cliff's top and foot),
 `banks` (reeds and ferns along the shores), `water` (lily pads and floating leaves),
 `groves` (the mushroom pockets on islands and corners). Each phase first takes its own
 sets' pieces away, so it can run again.
@@ -257,8 +257,22 @@ class Dresser:
             laid['bead'] = laid.get('bead', 0) + self.scatter('scatter.rim-bead', chain, radius=5, density=0.85, mode='rim', reach=1.2)
         for chain in feet:
             laid['foot stones'] = laid.get('foot stones', 0) + self.scatter('scatter.rim-stones', chain, radius=7, density=0.7, mode='foot', reach=3, scale=[1.2, 2.4])
-            laid['clover'] = laid.get('clover', 0) + self.scatter('scatter.clover', chain, radius=8, density=0.3, mode='foot', reach=5)
         print('rims', laid, len(tops), 'top chains', len(feet), 'foot chains')
+
+    def edge(self):
+        """A wall of growth along the play area's edge, on the frame's side: young trees,
+        saplings and big ferns 10–20 m in, so the frame reads as closed from far away."""
+        for s in ('scatter.edge-trees', 'scatter.big-ferns'):
+            self.erase(s)
+        cols = self.cols
+        dist = cols.distance(cols.frame)
+        band = [cols.centre(i, j) for j in range(cols.side) for i in range(cols.side)
+                if cols.frame(i, j) and 2.5 <= dist[j * cols.side + i] <= 4.5]
+        laid = {'trees': 0, 'ferns': 0}
+        for chain in chains(thin(band, 8.0), 20.0):
+            laid['trees'] += self.scatter('scatter.edge-trees', chain, radius=10, density=0.55)
+            laid['ferns'] += self.scatter('scatter.big-ferns', chain, radius=12, density=0.3)
+        print('edge', laid)
 
     def shore_chains(self):
         cols = self.cols
@@ -331,51 +345,20 @@ class Dresser:
                                'yaw': round((cx * 0.37 + cz * 0.11) % 6.28, 3),
                                'scale': round(min(1.0, diameter / 26.0), 3), 'heightMode': 'terrain',
                                'visible': True, 'locked': False})
-        # Pockets at cliff feet, spaced out, clear of starts and mines.
-        avoid = self.avoid()
-        _, feet = self.rim_chains()
-        spots = []
-        cols = self.cols
-        for chain in feet:
-            for x, z in chain[::3]:
-                # Out from the cliff onto open ground, so big caps fit.
-                i, j = cols.column(x, z)
-                here = cols.at(i, j)
-                ux = uz = 0.0
-                for di, dj in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                    c = cols.at(i + di, j + dj)
-                    if c is not None and c[1] > here[1]:
-                        ux, uz = ux - di, uz - dj
-                norm = math.hypot(ux, uz)
-                if norm == 0:
-                    continue
-                x, z = x + 13 * ux / norm, z + 13 * uz / norm
-                ni, nj = cols.column(x, z)
-                if not cols.open(ni, nj) or cols.at(ni, nj)[1] != here[1]:
-                    continue
-                if any(math.hypot(x - a, z - b) < r for a, b, r in avoid):
-                    continue
-                if all(math.hypot(x - a, z - b) >= 105 for a, b in spots):
-                    spots.append((x, z))
+        # The islands' own growth: the play area's lanes stay clean (Jiri: a great division
+        # between what is walkable and what is not), so pockets live where nothing walks.
         laid = 0
-        for k, (x, z) in enumerate(spots):
-            laid += self.scatter('scatter.mushroom-grove', [(x, z)], radius=10, density=0.75, scale=[0.9, 1.6])
-            laid += self.scatter('scatter.clover', [(x, z)], radius=12, density=0.4, scale=[0.9, 1.6])
-            extra = ['scenery.wood-grave-sapling', 'scenery.wood-grave-log-short', 'scenery.wood-grave-sapling-forked',
-                     'scenery.wood-grave-fern-crown'][k % 4]
-            placed.append({'id': f'look-grove-{k}', 'asset': extra, 'x': round(x + 6, 2), 'z': round(z - 4, 2),
-                           'elevation': 0, 'yaw': round(k * 1.7 % 6.28, 3), 'scale': 1.0,
-                           'heightMode': 'terrain', 'visible': True, 'locked': False})
-            # One or two big caps, so the pocket reads from the whole map's view.
-            for n, (dx, dz, sc) in enumerate([(-3, 2, 0.5 + 0.1 * (k % 3))] if k % 3 == 0 else []):
-                giant = ['scenery.wood-grave-mushroom-giant', 'scenery.wood-grave-mushroom-giant-twin'][(k + n) % 2]
-                placed.append({'id': f'look-grove-{k}-cap-{n}', 'asset': giant, 'x': round(x + dx, 2),
-                               'z': round(z + dz, 2), 'elevation': 0, 'yaw': round((k + n) * 2.3 % 6.28, 3),
-                               'scale': round(sc, 2), 'heightMode': 'terrain', 'visible': True, 'locked': False})
+        for level, comp in self.components():
+            if level >= 2 and 12 <= len(comp) <= 30:
+                xs = [self.cols.centre(*p) for p in comp]
+                cx, cz = sum(p[0] for p in xs) / len(xs), sum(p[1] for p in xs) / len(xs)
+                r = math.sqrt(len(comp) * BLOCK * BLOCK / math.pi)
+                laid += self.scatter('scatter.mushroom-grove', [(cx, cz)], radius=r + 2, density=0.7, scale=[0.7, 1.3])
+                laid += self.scatter('scatter.edge-trees', [(cx, cz)], radius=r + 2, density=0.35, scale=[0.7, 1.1])
         # Read after the brush has laid, so the hand placements join what it laid.
         objs = [o for o in self.objects() if not o.get('id', '').startswith('look-grove-')]
         kept = self.keep_playable(objs, placed, 'Wood Grave Look: groves')
-        print('groves:', len(spots), 'pockets,', laid, 'pieces,', len(kept), 'placed,', len(placed) - len(kept), 'dropped')
+        print('groves:', laid, 'pieces on islands,', len(kept), 'placed,', len(placed) - len(kept), 'dropped')
 
     def keep_playable(self, objs, placed, label):
         """Adds the placements one by one, dropping any the map check refuses (one that
@@ -392,7 +375,7 @@ class Dresser:
         return kept
 
 
-PHASES = ['landmarks', 'frame', 'giants', 'rims', 'banks', 'water', 'groves']
+PHASES = ['landmarks', 'frame', 'giants', 'edge', 'rims', 'banks', 'water', 'groves']
 
 
 def shot(argv):

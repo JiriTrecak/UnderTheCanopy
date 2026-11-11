@@ -10,7 +10,7 @@
       "normal": "asset.terrain.forest-soil-31-reference-earth-normal",
       "tiling": 0.2,
       "blend": -1,
-      "tint": "#e4e5fc"
+      "tint": "#f2eefc"
     },
     "grass": {
       "albedo": "asset.terrain.forest-soil-02-damp-brown",
@@ -18,193 +18,42 @@
       "tiling": 0.25,
       "blend": 0.3,
       "breakup": 0,
-      "edge": 0
+      "edge": 0,
+      "tint": "#d0d4e0"
     },
     "dirt": {
-      "albedo": "asset.terrain.forest-soil-03-warm-crumb",
-      "normal": "asset.terrain.forest-soil-03-warm-crumb-normal",
+      "albedo": "asset.terrain.forest-soil-24-trodden",
+      "normal": "asset.terrain.forest-soil-24-trodden-normal",
       "tiling": 0.25,
       "blend": 0.3,
-      "breakup": 0,
-      "edge": 0
+      "fade": 8,
+      "breakup": 0.6,
+      "tint": "#fde6d8"
     },
     "stones": {
-      "albedo": "asset.terrain.forest-soil-04-golden-loam",
-      "normal": "asset.terrain.forest-soil-04-golden-loam-normal",
-      "tiling": 0.25,
-      "blend": 0.3
+      "albedo": "asset.terrain.forest-soil-35-rim-stones",
+      "normal": "asset.terrain.forest-soil-35-rim-stones-normal",
+      "tiling": 0.1667,
+      "blend": 0.3,
+      "breakup": 0.7
     },
     "extra": [
       {
-        "albedo": "asset.terrain.forest-soil-05-cocoa",
-        "normal": "asset.terrain.forest-soil-05-cocoa-normal",
-        "tiling": 0.25,
-        "blend": 0.3
-      },
-      {
-        "albedo": "asset.terrain.forest-soil-06-wet-dark",
-        "normal": "asset.terrain.forest-soil-06-wet-dark-normal",
-        "tiling": 0.25,
-        "blend": 0.3
-      },
-      {
-        "albedo": "asset.terrain.forest-soil-07-bank-silt",
-        "normal": "asset.terrain.forest-soil-07-bank-silt-normal",
-        "tiling": 0.25,
-        "blend": 0.3
-      },
-      {
-        "albedo": "asset.terrain.forest-soil-08-cliff-foot",
-        "normal": "asset.terrain.forest-soil-08-cliff-foot-normal",
-        "tiling": 0.25,
-        "blend": 0.3
-      },
-      {
-        "albedo": "asset.terrain.forest-soil-09-humus",
-        "normal": "asset.terrain.forest-soil-09-humus-normal",
-        "tiling": 0.25,
-        "blend": 0.3
-      },
-      {
-        "albedo": "asset.terrain.forest-soil-10-peat-crumb",
-        "normal": "asset.terrain.forest-soil-10-peat-crumb-normal",
-        "tiling": 0.25,
-        "blend": 0.3
-      },
-      {
-        "albedo": "asset.terrain.forest-soil-11-humus-leaves",
-        "normal": "asset.terrain.forest-soil-11-humus-leaves-normal",
-        "tiling": 0.25,
-        "blend": 0.3
-      },
-      {
-        "albedo": "asset.terrain.forest-soil-12-humus-needles",
-        "normal": "asset.terrain.forest-soil-12-humus-needles-normal",
-        "tiling": 0.25,
-        "blend": 0.3
-      },
-      {
-        "albedo": "asset.terrain.forest-soil-13-humus-twigs",
-        "normal": "asset.terrain.forest-soil-13-humus-twigs-normal",
-        "tiling": 0.25,
-        "blend": 0.3
-      },
-      {
-        "albedo": "asset.terrain.forest-soil-14-leaf-dust",
-        "normal": "asset.terrain.forest-soil-14-leaf-dust-normal",
-        "tiling": 0.25,
-        "blend": 0.3
-      },
-      {
-        "albedo": "asset.terrain.forest-soil-15-fine-litter",
-        "normal": "asset.terrain.forest-soil-15-fine-litter-normal",
-        "tiling": 0.25,
-        "blend": 0.3
-      },
-      {
-        "albedo": "asset.terrain.forest-soil-16-mossy-earth",
-        "normal": "asset.terrain.forest-soil-16-mossy-earth-normal",
-        "tiling": 0.25,
-        "blend": 0.3
-      },
-      {
-        "albedo": "asset.terrain.forest-soil-17-moss-patches",
-        "normal": "asset.terrain.forest-soil-17-moss-patches-normal",
-        "tiling": 0.25,
-        "blend": 0.3
-      },
-      {
-        "albedo": "asset.terrain.forest-soil-18-moss-flecks",
-        "normal": "asset.terrain.forest-soil-18-moss-flecks-normal",
-        "tiling": 0.25,
-        "blend": 0.3,
-        "tint": "#bcbdc7",
-        "breakup": 0.6
-      },
-      {
-        "albedo": "asset.terrain.forest-soil-19-moss-carpet",
-        "normal": "asset.terrain.forest-soil-19-moss-carpet-normal",
-        "tiling": 0.25,
-        "blend": 0.3,
-        "breakup": 0.4
-      },
-      {
-        "albedo": "asset.terrain.forest-soil-20-clover-soil",
-        "normal": "asset.terrain.forest-soil-20-clover-soil-normal",
-        "tiling": 0.25,
-        "blend": 0.3
-      },
-      {
-        "albedo": "asset.terrain.forest-soil-21-packed-grey",
-        "normal": "asset.terrain.forest-soil-21-packed-grey-normal",
-        "tiling": 0.25,
-        "blend": 0.3
-      },
-      {
-        "albedo": "asset.terrain.forest-soil-22-packed-pebbles",
-        "normal": "asset.terrain.forest-soil-22-packed-pebbles-normal",
-        "tiling": 0.25,
-        "blend": 0.3
-      },
-      {
-        "albedo": "asset.terrain.forest-soil-23-grit",
-        "normal": "asset.terrain.forest-soil-23-grit-normal",
-        "tiling": 0.25,
-        "blend": 0.3
-      },
-      {
-        "albedo": "asset.terrain.forest-soil-24-trodden",
-        "normal": "asset.terrain.forest-soil-24-trodden-normal",
-        "tiling": 0.25,
-        "blend": 0.3
-      },
-      {
-        "albedo": "asset.terrain.forest-soil-25-pale-sand",
-        "normal": "asset.terrain.forest-soil-25-pale-sand-normal",
-        "tiling": 0.25,
-        "blend": 0.3
-      },
-      {
-        "albedo": "asset.terrain.forest-soil-26-sandy-loam",
-        "normal": "asset.terrain.forest-soil-26-sandy-loam-normal",
-        "tiling": 0.25,
-        "blend": 0.3
-      },
-      {
-        "albedo": "asset.terrain.forest-soil-27-bank-sand",
-        "normal": "asset.terrain.forest-soil-27-bank-sand-normal",
-        "tiling": 0.25,
-        "blend": 0.3
-      },
-      {
-        "albedo": "asset.terrain.forest-soil-28-olive-soil",
-        "normal": "asset.terrain.forest-soil-28-olive-soil-normal",
-        "tiling": 0.25,
-        "blend": 0.3
-      },
-      {
-        "albedo": "asset.terrain.forest-soil-29-cool-umber",
-        "normal": "asset.terrain.forest-soil-29-cool-umber-normal",
-        "tiling": 0.25,
-        "blend": 0.3
-      },
-      {
-        "albedo": "asset.terrain.forest-soil-30-olive-humus",
-        "normal": "asset.terrain.forest-soil-30-olive-humus-normal",
-        "tiling": 0.25,
-        "blend": 0.3
-      },
-      {
-        "albedo": "asset.terrain.forest-soil-01-warm-brown",
-        "normal": "asset.terrain.forest-soil-01-warm-brown-normal",
-        "tiling": 0.25,
-        "blend": 0.3
-      },
-      {
-        "albedo": "asset.terrain.forest-soil-32-calm-earth",
-        "normal": "asset.terrain.forest-soil-32-calm-earth-normal",
+        "albedo": "asset.terrain.forest-soil-36-leaf-litter",
+        "normal": "asset.terrain.forest-soil-36-leaf-litter-normal",
         "tiling": 0.1667,
-        "blend": 0.3
+        "blend": 0.3,
+        "breakup": 0.6,
+        "fade": 8,
+        "tint": "#f6f2ff"
+      },
+      {
+        "albedo": "asset.terrain.forest-soil-37-moss-ground",
+        "normal": "asset.terrain.forest-soil-37-moss-ground-normal",
+        "tiling": 0.1667,
+        "blend": 0.3,
+        "breakup": 0.6,
+        "fade": 8
       },
       {
         "albedo": "asset.terrain.forest-soil-33-paving",
@@ -217,12 +66,6 @@
         "albedo": "asset.terrain.forest-soil-34-clover-carpet",
         "normal": "asset.terrain.forest-soil-34-clover-carpet-normal",
         "tiling": 0.1,
-        "blend": 0.3
-      },
-      {
-        "albedo": "asset.terrain.forest-soil-35-rim-stones",
-        "normal": "asset.terrain.forest-soil-35-rim-stones-normal",
-        "tiling": 0.1667,
         "blend": 0.3
       }
     ]
