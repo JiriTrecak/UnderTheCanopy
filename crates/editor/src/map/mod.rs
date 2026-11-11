@@ -189,7 +189,7 @@ pub fn build_world(
         .then(|| canopy_scene::generate::generate(map, &look.biome))
         .flatten();
     let ground_map = generated.as_ref().map_or(map, |g| &g.map);
-    let (terrain, water, forest) = if blockout.is_some() {
+    let (terrain, mut water, forest) = if blockout.is_some() {
         (None, None, None)
     } else {
         let (mut terrain, water) =
@@ -275,6 +275,36 @@ pub fn build_world(
         let Some(prototype) = scenery.get(id) else {
             continue;
         };
+        let entry = entries.get(id.as_str()).copied();
+        if canopy_scene::statics::on_water(entry)
+            && let Some(entry) = entry
+        {
+            // A water piece lies on the surface, drawn with the water (D163); Select
+            // picks it by its card there.
+            if let Some(water) = &mut water {
+                water.decals.push(canopy_scene::statics::water_decal(
+                    entry,
+                    object.x,
+                    object.z,
+                    object.yaw,
+                    object.scale,
+                ));
+            }
+            let y = field
+                .water_at(object.x, object.z)
+                .max(ground(object.x, object.z));
+            let transform = Mat4::from_scale_rotation_translation(
+                Vec3::splat(object.scale as f32),
+                Quat::from_rotation_y(object.yaw as f32),
+                Vec3::new(object.x as f32, y as f32, object.z as f32),
+            );
+            bounds.extend(boxed(
+                (tools::Picked::Object, object.id.clone()),
+                &prototype.model,
+                transform,
+            ));
+            continue;
+        }
         let y = match object.height_mode {
             canopy_content::map::HeightMode::Absolute => object.elevation,
             _ => ground(object.x, object.z) + object.elevation,

@@ -293,7 +293,23 @@ pub fn index(packages: &[Package], files: Files, errors: &mut Vec<Error>) -> Ass
         }
     }
     for element in elements(&SCENERY, packages, &mut paths, errors) {
+        let file = element.file.clone();
         if let Some(scenery) = element.parse::<SceneryDefinition>(errors) {
+            // A water piece (D163) lies on the water's surface: it closes nothing, carries
+            // nothing and is no resource.
+            let water = scenery.kind == SceneryType::Water;
+            if water
+                && (scenery.blocker.is_some()
+                    || scenery.blockers.is_some()
+                    || scenery.deck.is_some()
+                    || scenery.harvesting.is_some())
+            {
+                errors.push(Error::new(
+                    &file,
+                    "type",
+                    "a water piece has no blockers, deck or harvesting",
+                ));
+            }
             out.scenery.push(scenery);
         }
     }

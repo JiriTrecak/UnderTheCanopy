@@ -181,6 +181,23 @@ pub struct WaterDesc {
     pub profiles: Vec<WaterProfile>,
     /// Per cell (`span²`, row index z): flow x and z (128 still), foam, profile slot.
     pub flow: Vec<[u8; 4]>,
+    /// The flat pieces lying on the surface (D163): lily pads, floating leaves.
+    pub decals: Vec<WaterDecal>,
+}
+
+/// A flat piece lying on the water's surface (D163): a lily pad, a floating leaf. It
+/// rides the swells where it lies and is lit as a surface there; render only.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WaterDecal {
+    /// Pack texture entry: straight colour, its coverage in alpha.
+    pub image: String,
+    /// Its middle, world units.
+    pub x: f32,
+    pub z: f32,
+    /// Radians, as a placed model's yaw.
+    pub yaw: f32,
+    /// Metres across.
+    pub size: f32,
 }
 
 impl WaterDesc {
@@ -189,6 +206,7 @@ impl WaterDesc {
         Self {
             profiles: vec![profile],
             flow: vec![[128, 128, 0, 0]; (span * span) as usize],
+            decals: Vec::new(),
         }
     }
 

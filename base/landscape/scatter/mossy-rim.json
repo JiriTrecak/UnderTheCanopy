@@ -1,0 +1,25 @@
+{
+  "id": "scatter.mossy-rim",
+  "name": "Mossy rim",
+  "pieces": [
+    {
+      "scenery": "scenery.giants-moss",
+      "weight": 1
+    },
+    {
+      "scenery": "scenery.woodland-moss-boulder",
+      "weight": 1,
+      "radius": 1.8
+    },
+    {
+      "scenery": "scenery.pl-clover-sorrel",
+      "weight": 4,
+      "radius": 0.65
+    },
+    {
+      "scenery": "scenery.woodland-mushrooms-button",
+      "weight": 1,
+      "radius": 0.9
+    }
+  ]
+}

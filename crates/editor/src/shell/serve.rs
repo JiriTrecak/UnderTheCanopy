@@ -249,6 +249,7 @@ impl Shell {
                 | Tool::MapRamps(_)
                 | Tool::MapShape(_)
                 | Tool::MapDetails(_)
+                | Tool::MapScatter(_)
                 | Tool::MapLights(_)
                 | Tool::MapPlace(_)
                 | Tool::MapRemove(_)

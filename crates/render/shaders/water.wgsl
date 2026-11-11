@@ -721,3 +721,95 @@ fn fs_main(in: VsOut) -> SceneOut {
     let edge_fade = smoothstep(0.0, 0.15, column);
     return scene_out_premultiplied(vec4f(a * edge_fade, 1.0 - mix(1.0, m, edge_fade)), in.world);
 }
+
+// --- Pieces on the surface (D163) ---------------------------------------------------
+//
+// Lily pads and floating leaves: flat cut-outs lying on the water where they are
+// placed, riding its swells (each corner at the surface's height there) and lit as a
+// surface, drawn over the water so its reflections and depth show round them. Their
+// slow sway is the shader's alone; nothing else reads it.
+
+struct Decal {
+    // x, 0, z, yaw
+    place: vec4f,
+    // metres across, the sway's phase, 0, 0
+    size: vec4f,
+}
+
+@group(3) @binding(0) var<storage, read> decals: array<Decal>;
+@group(3) @binding(1) var decal_image: texture_2d<f32>;
+@group(3) @binding(2) var decal_sampler: sampler;
+
+// How far a piece lies over the surface, so the surface never shows through it.
+const DECAL_LIFT: f32 = 0.025;
+// How far a piece sways either way about its middle, radians.
+const DECAL_SWAY: f32 = 0.06;
+
+struct DecalOut {
+    @builtin(position) clip: vec4f,
+    @location(0) world: vec3f,
+    @location(1) uv: vec2f,
+    @location(2) normal: vec3f,
+}
+
+// The swells' height at a world point, as the surface's vertices take it.
+fn swell_at(xz: vec2f) -> f32 {
+    let pr = profile_at(xz);
+    let flow = flow_at(xz).rg * 2.0 - 1.0;
+    return swell_field(xz, flow, pr) * swell_amplitude(max(depth_at(xz), 0.0), pr);
+}
+
+@vertex
+fn vs_decal(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) -> DecalOut {
+    let d = decals[iid];
+    // Two triangles over the unit square.
+    var corners = array<vec2f, 6>(
+        vec2f(0.0, 0.0), vec2f(1.0, 0.0), vec2f(0.0, 1.0),
+        vec2f(0.0, 1.0), vec2f(1.0, 0.0), vec2f(1.0, 1.0),
+    );
+    let c = corners[vid];
+    let yaw = d.place.w + sin(water_time() * 0.13 + d.size.y) * DECAL_SWAY;
+    let cs = cos(yaw);
+    let sn = sin(yaw);
+    let local = (c - 0.5) * d.size.x;
+    // Turned as a placed model is (`Ry(yaw)`).
+    let xz = vec2f(d.place.x, d.place.z)
+        + vec2f(local.x * cs + local.y * sn, -local.x * sn + local.y * cs);
+    // The still surface under its middle (the surface's own levels), and the swells.
+    let last = i32(water.grid.z) - 1;
+    let cell = clamp(vec2i(round(vec2f(d.place.x, d.place.z) - water.grid.x)), vec2i(0), vec2i(last));
+    let level = textureLoad(levels, cell, 0).r;
+    let h = swell_at(xz);
+    let e = 0.3;
+    let hx = swell_at(xz + vec2f(e, 0.0));
+    let hz = swell_at(xz + vec2f(0.0, e));
+    var out: DecalOut;
+    out.world = vec3f(xz.x, level + h + DECAL_LIFT, xz.y);
+    out.uv = c;
+    out.normal = normalize(vec3f(-(hx - h) / e, 1.0, -(hz - h) / e));
+    out.clip = frame.view_proj * vec4f(out.world, 1.0);
+    return out;
+}
+
+@fragment
+fn fs_decal(in: DecalOut) -> SceneOut {
+    let texel = textureSample(decal_image, decal_sampler, in.uv);
+    // A soft cut at the edge: crisp up close, no shimmer far off.
+    let aa = max(fwidth(texel.a), 0.02);
+    let cover = smoothstep(0.5 - aa, 0.5 + aa, texel.a);
+    if (cover < 0.004) {
+        discard;
+    }
+    var surface: Surface;
+    surface.position = in.world;
+    surface.normal = normalize(in.normal);
+    surface.albedo = texel.rgb;
+    surface.roughness = 0.55;
+    surface.metalness = 0.0;
+    surface.occlusion = 1.0;
+    surface.backside = 0.0;
+    surface.specular = 1.0;
+    surface.model = LIGHT_GROUND;
+    let lit = surface_light(surface, normalize(frame.eye.xyz - in.world), in.clip.xy);
+    return scene_out_premultiplied(vec4f(lit * cover, cover), in.world);
+}

@@ -1204,6 +1204,11 @@ impl Shell {
                 crate::atmosphere::infos(&content, &resources.looks[&key].lighting);
             session.blocks.atmospheres_source = source;
         }
+        // The Scatter brush's sets (D163).
+        if session.blocks.scatter.sets_source != source {
+            session.blocks.scatter.sets = crate::world::scatter::infos(&content);
+            session.blocks.scatter.sets_source = source;
+        }
         // What Place can put down, from the content of the last passing check.
         if session.blocks.catalog.source != source {
             session.blocks.catalog = crate::world::catalog::Catalog::new(&content);

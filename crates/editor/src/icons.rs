@@ -63,6 +63,8 @@ pub enum Icon {
     Grass,
     // The Detail brush (D133): flat stones lying on the ground.
     Detail,
+    // The Scatter brush (D163): three-leaved sprigs strewn about.
+    Scatter,
     // Campaign outlines (D110): the early access line, the tabletop's eraser and springs.
     Lock,
     Eraser,
@@ -566,6 +568,16 @@ fn parts(icon: Icon) -> Vec<Part> {
             ]),
         ],
         // Five blades from one root, curving outward.
+        Icon::Scatter => vec![
+            circle([7.0, 7.0], 2.5),
+            circle([11.0, 9.5], 2.5),
+            circle([6.5, 11.5], 2.5),
+            circle([17.0, 14.0], 2.0),
+            circle([14.5, 18.0], 2.0),
+            circle([19.0, 18.5], 2.0),
+            circle([5.0, 19.5], 1.2),
+            circle([19.5, 5.5], 1.2),
+        ],
         Icon::Grass => vec![
             Open(vec![[3.0, 20.0], [21.0, 20.0]]),
             Open(vec![[12.0, 20.0], [11.5, 12.0], [12.0, 3.0]]),

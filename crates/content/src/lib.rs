@@ -19,6 +19,7 @@ pub mod outline;
 pub mod package;
 pub mod placement;
 pub mod reach;
+pub mod scatter;
 pub mod schema;
 pub mod sounds;
 #[cfg(feature = "testing")]

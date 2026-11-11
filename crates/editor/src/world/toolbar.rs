@@ -77,7 +77,7 @@ impl Category {
             }
             Category::Terrain => "Levels, edges, sculpting, kinds of ground and water",
             Category::Ground => "The ground's soils, the cliffs' faces and ground details",
-            Category::Foliage => "Grass and plants",
+            Category::Foliage => "Grass, plants and scattered ground cover",
             Category::Doodads => "Starts, resources, camps, units, scenery, lights and cameras",
             Category::Map => "The map's name, size, look, sun, players, symmetry and script",
             Category::Debug => "Pathing, a reference picture, the lights and the minimap",
@@ -105,7 +105,7 @@ impl Category {
         match self {
             Category::Terrain => &[Sub::Levels, Sub::Edges, Sub::Sculpt, Sub::Kinds, Sub::Water],
             Category::Ground => &[Sub::Soil, Sub::CliffFace, Sub::Details],
-            Category::Foliage => &[Sub::Grass, Sub::Plants],
+            Category::Foliage => &[Sub::Grass, Sub::Plants, Sub::Scatter],
             Category::Doodads => &[Sub::Gameplay, Sub::Scenery, Sub::Lights, Sub::Cameras],
             Category::Select | Category::Map | Category::Debug => &[],
         }
@@ -142,6 +142,8 @@ pub enum Sub {
     Grass,
     /// Place with foliage scenery.
     Plants,
+    /// The Scatter brush (D163): a set's scenery at a density.
+    Scatter,
     /// Place with what plays: starts, nodes, camps, units, buildings, items, breakables.
     Gameplay,
     /// Place with the other scenery.
@@ -164,6 +166,7 @@ impl Sub {
             Sub::Details => "Details",
             Sub::Grass => "Grass",
             Sub::Plants => "Plants",
+            Sub::Scatter => "Scatter",
             Sub::Gameplay => "Gameplay",
             Sub::Scenery => "Scenery",
             Sub::Lights => "Lights",
@@ -183,6 +186,7 @@ impl Sub {
             Sub::Details => Icon::Detail,
             Sub::Grass => Icon::Grass,
             Sub::Plants => Icon::Foliage,
+            Sub::Scatter => Icon::Scatter,
             Sub::Gameplay => Icon::Place,
             Sub::Scenery => Icon::World,
             Sub::Lights => Icon::Light,
@@ -201,6 +205,7 @@ impl Sub {
             Sub::CliffFace => "F",
             Sub::Details => "N",
             Sub::Grass => "A",
+            Sub::Scatter => "U",
             Sub::Gameplay => "P",
             Sub::Lights => "L",
             Sub::Water | Sub::Plants | Sub::Scenery | Sub::Cameras => "",
@@ -221,6 +226,7 @@ impl Sub {
             Sub::Details => "Stones, pebbles, stains and leaves on the ground (N)",
             Sub::Grass => "The biome's grass, cell by cell (A)",
             Sub::Plants => "Trees, ferns, reeds and vines",
+            Sub::Scatter => "Clover, moss, lily pads: a set's scenery brushed on (U)",
             Sub::Gameplay => {
                 "Starts, resource nodes, camps, buildings, units, items, breakables (P)"
             }
@@ -253,6 +259,7 @@ impl Sub {
             Sub::CliffFace => &[BlockTool::Walls],
             Sub::Details => &[BlockTool::Detail],
             Sub::Grass => &[BlockTool::Grass],
+            Sub::Scatter => &[BlockTool::Scatter],
             Sub::Plants | Sub::Gameplay | Sub::Scenery | Sub::Cameras => &[BlockTool::Place],
             Sub::Lights => &[BlockTool::Lights],
         }
@@ -321,6 +328,7 @@ pub fn home(state: &State) -> (Category, Option<Sub>) {
         BlockTool::Walls => Sub::CliffFace,
         BlockTool::Detail => Sub::Details,
         BlockTool::Grass => Sub::Grass,
+        BlockTool::Scatter => Sub::Scatter,
         BlockTool::Lights => Sub::Lights,
         BlockTool::Place => match state.catalog.section_of(&state.placing) {
             Some(Section::Plants) => Sub::Plants,

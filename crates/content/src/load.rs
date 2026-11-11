@@ -104,6 +104,8 @@ pub struct Content {
     /// Every atmosphere (D118, [`crate::atmosphere`]) by id, its document layered over
     /// the packages; its file is in `files`. The renderer reads them.
     pub atmospheres: BTreeMap<String, Value>,
+    /// The Scatter brush's sets (D163, [`crate::scatter`]) by id.
+    pub scatter: BTreeMap<String, crate::scatter::ScatterSet>,
     definition_index: BTreeMap<String, usize>,
     asset_index: BTreeMap<String, usize>,
 }
@@ -690,6 +692,7 @@ impl Content {
         let atmospheres = atmospheres(packages, &mut files, errors);
         let biomes = biome_files(packages, errors);
         check_biomes(&biomes, &atmospheres, errors);
+        let scatter = crate::scatter::read(packages, &index.scenery, &mut files, errors);
         Some(Self {
             definitions,
             rules: rules?,
@@ -707,6 +710,7 @@ impl Content {
             files,
             biomes,
             atmospheres,
+            scatter,
             definition_index,
             asset_index,
         })

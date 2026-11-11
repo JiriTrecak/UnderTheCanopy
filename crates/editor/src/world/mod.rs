@@ -20,6 +20,7 @@ pub mod picking;
 pub mod ramp;
 pub mod ramps;
 pub mod reference;
+pub mod scatter;
 pub mod script;
 pub mod sculpt;
 pub mod settings;
@@ -78,10 +79,13 @@ pub enum BlockTool {
     Slope,
     /// Ground details (D133) brushed on: stones, pebbles, stains, leaves (Shift: erases).
     Detail,
+    /// A scatter set's scenery brushed on at a density (D163): clover, moss, lily pads
+    /// (Shift: takes the set's pieces away).
+    Scatter,
 }
 
 impl BlockTool {
-    const ALL: [BlockTool; 16] = [
+    const ALL: [BlockTool; 17] = [
         BlockTool::Shape,
         BlockTool::Raise,
         BlockTool::Level,
@@ -98,6 +102,7 @@ impl BlockTool {
         BlockTool::Grass,
         BlockTool::Slope,
         BlockTool::Detail,
+        BlockTool::Scatter,
     ];
 
     pub fn named(name: &str) -> Option<Self> {
@@ -124,6 +129,7 @@ impl BlockTool {
             BlockTool::Grass => "Grass",
             BlockTool::Slope => "Slope",
             BlockTool::Detail => "Detail",
+            BlockTool::Scatter => "Scatter",
         }
     }
 
@@ -155,6 +161,7 @@ impl BlockTool {
             BlockTool::Grass => egui::Key::A,
             BlockTool::Slope => egui::Key::J,
             BlockTool::Detail => egui::Key::N,
+            BlockTool::Scatter => egui::Key::U,
         }
     }
 
@@ -167,7 +174,8 @@ impl BlockTool {
             | BlockTool::Grass
             | BlockTool::Shape
             | BlockTool::Slope
-            | BlockTool::Detail => true,
+            | BlockTool::Detail
+            | BlockTool::Scatter => true,
             BlockTool::Ramp
             | BlockTool::Cut
             | BlockTool::Place
@@ -404,6 +412,8 @@ pub struct State {
     pub ramp_refused: Option<String>,
     /// The Detail brush (D133).
     pub detail: detail::Brush,
+    /// The Scatter brush (D163).
+    pub scatter: scatter::Brush,
     pub drag: Option<Drag>,
     /// What the view shows: the blocks, the world generated from them (G), or where
     /// ground units can walk (H).
@@ -518,6 +528,7 @@ impl Default for State {
             ramp_selected: None,
             ramp_refused: None,
             detail: detail::Brush::default(),
+            scatter: scatter::Brush::default(),
             drag: None,
             view: View::Blocks,
             before: View::Blocks,
@@ -969,7 +980,8 @@ pub fn apply(session: &mut Session, op: &BlockOp) -> Option<crate::tabs::Edit> {
         | BlockTool::Ground
         | BlockTool::Walls
         | BlockTool::Grass
-        | BlockTool::Detail => {
+        | BlockTool::Detail
+        | BlockTool::Scatter => {
             return None;
         }
         BlockTool::Round if reverse => "Uncut corners",
@@ -1199,7 +1211,8 @@ fn change(blocks: &mut Blocks, op: &BlockOp, start: Block) {
         | BlockTool::Ground
         | BlockTool::Walls
         | BlockTool::Grass
-        | BlockTool::Detail => {}
+        | BlockTool::Detail
+        | BlockTool::Scatter => {}
         BlockTool::Round => round(blocks, &columns, reverse),
         BlockTool::Slope => {
             slope::stroke(blocks, op);
@@ -2769,6 +2782,9 @@ pub fn show(
             } else if state.tool == BlockTool::Detail {
                 state.detail.radius =
                     (state.detail.radius + grow as f32 * 0.5).clamp(0.0, detail::WIDEST);
+            } else if state.tool == BlockTool::Scatter {
+                state.scatter.radius =
+                    (state.scatter.radius + grow as f32).clamp(1.0, scatter::WIDEST);
             } else if state.tool == BlockTool::Ramp {
                 use canopy_content::map::ramp::MOST;
                 state.ramp.width = (state.ramp.width as i32 + grow).clamp(1, MOST as i32) as u8;
@@ -2784,8 +2800,9 @@ pub fn show(
         }
         toolbar::reconcile(&mut session.blocks);
     }
-    // Details lie on the dressed world: picking their brush turns the view to it.
-    let brushing = session.blocks.tool == BlockTool::Detail;
+    // Details and scenery lie on the dressed world: picking their brushes turns the view
+    // to it.
+    let brushing = matches!(session.blocks.tool, BlockTool::Detail | BlockTool::Scatter);
     if brushing && !session.blocks.detail.entered && session.blocks.view == View::Blocks {
         session.blocks.set_view(View::Generated);
         session.stale = true;
@@ -2874,6 +2891,7 @@ pub fn show(
         }
         BlockTool::Shape => state.shape_radius,
         BlockTool::Detail => state.detail.radius,
+        BlockTool::Scatter => state.scatter.radius,
         _ => state.radius as f32,
     };
     // A ring on the ground around `at`, `r` cells across.
@@ -3019,6 +3037,30 @@ pub fn show(
                 // The brush where it is; the map shows what it lays (`detail::show`).
                 ring(p, radius.max(0.15), Color32::from_white_alpha(200));
                 stroke = dressed.then(|| (op.path.clone(), [p.x, p.z], shift));
+            } else if op.tool == BlockTool::Scatter {
+                // The brush where it is, and where the stroke lays its pieces (or, with
+                // Shift, the pieces it takes away): they become scenery when it ends.
+                ring(p, radius, Color32::from_white_alpha(200));
+                if let Some(content) = content {
+                    let color = if shift {
+                        Color32::from_rgb(240, 90, 80)
+                    } else {
+                        Color32::from_rgb(140, 220, 120)
+                    };
+                    let symmetry = session.blocks.symmetry;
+                    let shown = scatter::preview(
+                        map,
+                        &mut session.blocks.scatter,
+                        symmetry,
+                        content,
+                        &op.path,
+                        shift,
+                    );
+                    for [x, z, r] in shown {
+                        let y = crate::map::tools::ground_at(map, x, z);
+                        ring(Vec3::new(x, y, z), r.max(0.3), color);
+                    }
+                }
             } else if op.tool != BlockTool::Select {
                 if strokes {
                     preview(&op, SOFT);
@@ -3079,6 +3121,7 @@ pub fn show(
                     | BlockTool::Select
                     | BlockTool::Lights
                     | BlockTool::Detail
+                    | BlockTool::Scatter
             ) {
                 live = Some(op.clone());
             }
@@ -3089,6 +3132,7 @@ pub fn show(
                 ring(p, radius.max(0.5), Color32::from_white_alpha(200))
             }
             BlockTool::Detail => ring(p, radius.max(0.15), Color32::from_white_alpha(200)),
+            BlockTool::Scatter => ring(p, radius, Color32::from_white_alpha(200)),
             // Place shows where it will land and what it puts down (its ghost), red with
             // the reason where it may not stand.
             BlockTool::Place => {
@@ -3432,7 +3476,7 @@ pub fn show(
         }
     }
     if symmetry != Symmetry::None
-        && session.blocks.tool == BlockTool::Detail
+        && matches!(session.blocks.tool, BlockTool::Detail | BlockTool::Scatter)
         && let Some((_, p)) = column
     {
         let q = symmetry.point([p.x, p.z], map_size);
@@ -3500,6 +3544,7 @@ pub fn show(
     if session.blocks.drag.is_none() && finished.is_none() {
         restore(session);
         detail::abandon(session);
+        session.blocks.scatter.preview = None;
     }
     if let Some(drag) = finished {
         session.blocks.shown = restore_keeping(session);
@@ -3618,6 +3663,12 @@ pub fn show(
                         }
                     }
                 }
+            }
+        } else if op.tool == BlockTool::Scatter {
+            // The stroke becomes one step of scenery.
+            if let (Some(content), Some(docs)) = (content, docs) {
+                out.edits
+                    .extend(scatter::finish(session, content, docs, &op.path, shift));
             }
         } else if op.tool == BlockTool::Detail {
             // The stroke becomes a step; without the map's documents it is given up.

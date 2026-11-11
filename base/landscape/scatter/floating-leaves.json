@@ -1,0 +1,19 @@
+{
+  "id": "scatter.floating-leaves",
+  "name": "Floating leaves",
+  "pieces": [
+    {
+      "scenery": "scenery.water-leaf-a"
+    },
+    {
+      "scenery": "scenery.water-leaf-b"
+    },
+    {
+      "scenery": "scenery.water-leaf-c"
+    }
+  ],
+  "scale": [
+    0.6,
+    1.1
+  ]
+}

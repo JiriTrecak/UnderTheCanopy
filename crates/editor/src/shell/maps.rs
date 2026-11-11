@@ -24,6 +24,7 @@ impl Shell {
             Tool::MapRamps(args) => self.map_ramps(args),
             Tool::MapShape(args) => self.map_shape(args),
             Tool::MapDetails(args) => self.map_details(args),
+            Tool::MapScatter(args) => self.map_scatter(args),
             Tool::MapLights(args) => self.map_lights(args),
             Tool::MapPreview { map } => {
                 let root = self.map_root(&map)?;
@@ -777,6 +778,136 @@ impl Shell {
                 fields.insert("laid".into(), json!(now - was));
             } else {
                 fields.insert("erased".into(), json!(was - now));
+            }
+        }
+        Ok(result)
+    }
+
+    /// The Scatter brush's tool (D163): the sets, or a stroke laid or erased as the brush
+    /// does; one undo step.
+    fn map_scatter(&mut self, args: crate::mcp::MapScatterArgs) -> Result<Value, String> {
+        use crate::world::Symmetry;
+        use crate::world::scatter::{self, Brush, Ground, Lay, Mode};
+        let content = self.content()?;
+        let op = args.op.to_lowercase();
+        let infos = scatter::infos(&content);
+        if op == "list" {
+            let sets: Vec<Value> = infos
+                .iter()
+                .map(|s| {
+                    let set = &content.scatter[&s.id];
+                    json!({
+                        "id": s.id,
+                        "name": s.name,
+                        "water": s.water,
+                        "scale": set.scale(),
+                        "pieces": set.pieces.iter().map(|p| json!({
+                            "scenery": p.scenery,
+                            "weight": p.weight(),
+                        })).collect::<Vec<_>>(),
+                    })
+                })
+                .collect();
+            return Ok(json!({ "sets": sets }));
+        }
+        if op != "scatter" && op != "erase" {
+            return Err(format!("No op {op}: list, scatter or erase"));
+        }
+        let wanted = args
+            .set
+            .as_deref()
+            .ok_or("set is needed (list names them)")?;
+        let set = content
+            .scatter
+            .values()
+            .find(|s| s.id == wanted || s.name.eq_ignore_ascii_case(wanted))
+            .ok_or_else(|| {
+                let known: Vec<&str> = content.scatter.keys().map(String::as_str).collect();
+                format!("No scatter set {wanted}: {}", known.join(", "))
+            })?;
+        let water = infos.iter().any(|i| i.id == set.id && i.water);
+        let mode = match args.mode.as_deref() {
+            None => {
+                if water {
+                    Mode::Water
+                } else {
+                    Mode::Area
+                }
+            }
+            Some(name) => Mode::named(name)
+                .ok_or_else(|| format!("No mode {name}: area, rim, foot, bank or water"))?,
+        };
+        if water != (mode == Mode::Water) {
+            return Err(if water {
+                format!("{} lays on water only (mode water)", set.id)
+            } else {
+                format!("{} lays on the ground: area, rim, foot or bank", set.id)
+            });
+        }
+        let points = args.points.clone().unwrap_or_default();
+        if points.is_empty() {
+            return Err("points (the stroke) are needed".into());
+        }
+        let root = self.map_root(&args.map)?;
+        self.loaded_map(&root)?;
+        let docs = self.map_docs(&root)?;
+        let session = self.maps.get_mut(&root).expect("loaded");
+        if let Some(symmetry) = &args.symmetry {
+            session.blocks.symmetry = match symmetry.as_str() {
+                "off" | "none" => Symmetry::None,
+                "point" => Symmetry::Point,
+                "x" => Symmetry::MirrorX,
+                "z" => Symmetry::MirrorZ,
+                other => return Err(format!("No symmetry {other}: off, point, x or z")),
+            };
+        }
+        let map = session.map.as_ref().ok_or("The map does not load")?;
+        let brush = Brush {
+            set: set.id.clone(),
+            radius: args.radius.unwrap_or(6.0).clamp(0.5, scatter::WIDEST),
+            density: args.density.unwrap_or(0.5).clamp(0.0, 1.0),
+            mode,
+            reach: args.reach.unwrap_or(3.0).clamp(1.0, scatter::REACH_MOST),
+            scale: args.scale,
+            seed: args.seed.unwrap_or(1),
+            ..Brush::default()
+        };
+        let lay = Lay::of(&brush, set, &content)?;
+        let ground = Ground::of(map, &content)?;
+        let (symmetry, size) = (session.blocks.symmetry, map.size);
+        let mirror = |p: [f32; 2]| (symmetry != Symmetry::None).then(|| symmetry.point(p, size));
+        let objects = docs.scenery["objects"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        let erase = op == "erase";
+        let stroke = scatter::stroke(&ground, &objects, &content, &lay, &points, erase, mirror);
+        let (laid, erased) = (stroke.laid.len(), stroke.erased.len());
+        if laid == 0 && erased == 0 {
+            return Ok(json!({
+                "done": "nothing changed",
+                "why": if erase { "none of the set's pieces lie under the stroke" } else { "nothing fits under the stroke: ramps, water, closed ground, starts and other pieces refuse it, or the edge is out of reach" },
+            }));
+        }
+        let mut counts: std::collections::BTreeMap<&str, usize> = Default::default();
+        for l in &stroke.laid {
+            *counts.entry(l.scenery.as_str()).or_default() += 1;
+        }
+        let counts = json!(counts);
+        let label = if erase {
+            "Erase scenery"
+        } else {
+            "Scatter scenery"
+        };
+        let after = scatter::objects_after(&objects, &stroke);
+        let edit = scatter::step(session, label, after);
+        let mut result = self.run_map_edit(&root, edit, false)?;
+        if let Value::Object(fields) = &mut result {
+            if erase {
+                fields.insert("erased".into(), json!(erased));
+            } else {
+                fields.insert("laid".into(), json!(laid));
+                fields.insert("pieces".into(), counts);
             }
         }
         Ok(result)

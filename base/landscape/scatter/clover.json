@@ -1,0 +1,21 @@
+{
+  "id": "scatter.clover",
+  "name": "Clover",
+  "pieces": [
+    {
+      "scenery": "scenery.pl-clover-a",
+      "weight": 3,
+      "radius": 0.45
+    },
+    {
+      "scenery": "scenery.pl-clover-sorrel",
+      "weight": 2,
+      "radius": 0.65
+    },
+    {
+      "scenery": "scenery.pl-fern-bushy",
+      "weight": 1,
+      "radius": 1
+    }
+  ]
+}

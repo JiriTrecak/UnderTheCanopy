@@ -700,6 +700,7 @@ fn describe_call(name: &str, input: &Value) -> String {
         "map_ramps" => format!("Ramps: {} on {}", s("op"), s("map")),
         "map_shape" => format!("Shape: {} on {}", s("op"), s("map")),
         "map_details" => format!("Details: {} on {}", s("op"), s("map")),
+        "map_scatter" => format!("Scatter: {} on {}", s("op"), s("map")),
         "map_lights" => format!("Lights on {}", s("map")),
         "map_place" => format!("Place {} on {}", s("kind"), s("map")),
         "encounter" => format!("Cast {} on the stage", s("ability")),

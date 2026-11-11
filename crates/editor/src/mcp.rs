@@ -78,6 +78,7 @@ pub enum Tool {
     MapRamps(MapRampsArgs),
     MapShape(MapShapeArgs),
     MapDetails(MapDetailsArgs),
+    MapScatter(MapScatterArgs),
     MapLights(MapLightsArgs),
     MapPlace(MapPlaceArgs),
     MapRemove(MapRemoveArgs),
@@ -461,6 +462,40 @@ pub struct MapDetailsArgs {
     pub symmetry: Option<String>,
 }
 
+/// The Scatter brush's tool (D163): a scatter set's scenery laid along a stroke at a
+/// density, or the set's pieces taken away, as one undo step.
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct MapScatterArgs {
+    /// The map: its id or its package path.
+    pub map: String,
+    /// - list: the scatter sets (`landscape/scatter/`), their pieces and whether they lay
+    ///   on water;
+    /// - scatter: lays `set` along the stroke `points` as the Scatter brush does;
+    /// - erase: takes the set's pieces within `radius` of the stroke away.
+    pub op: String,
+    /// The scatter set's id (`scatter.clover`), or its name.
+    pub set: Option<String>,
+    /// The stroke in world cells (x, z): one point dabs a circle, several draw a line.
+    pub points: Option<Vec<[f32; 2]>>,
+    /// The brush's radius in metres (default 6, at most 32).
+    pub radius: Option<f32>,
+    /// How much of the ground under the brush the pieces' footprints cover, 0–1 (default
+    /// 0.5; pieces keep apart, so above about 0.6 adds little).
+    pub density: Option<f32>,
+    /// Where it lays: area (anywhere, the default), rim (the upper side of a cliff's
+    /// edge), foot (a cliff's foot), bank (beside water); a set of water pieces always
+    /// lays on water (water), densest at the banks.
+    pub mode: Option<String>,
+    /// rim, foot, bank: how far from the edge, cells (1–8, default 3).
+    pub reach: Option<f32>,
+    /// The scale range [smallest, largest] (default: the set's, 0.7–1.3 unless it says).
+    pub scale: Option<[f32; 2]>,
+    /// Its seed (default 1): the same call lays the same pieces.
+    pub seed: Option<u64>,
+    /// Makes this and later edits in the mirror too: off, point, x or z.
+    pub symmetry: Option<String>,
+}
+
 /// The light layer's tool (M7): the placed lights in a box, and changes to many of them
 /// and to the sun, as one undo step.
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
@@ -809,6 +844,16 @@ impl Handler {
         Parameters(args): Parameters<MapDetailsArgs>,
     ) -> Result<CallToolResult, ErrorData> {
         self.ask(Tool::MapDetails(args)).await
+    }
+
+    #[tool(
+        description = "A map's scattered scenery (D163), as the block editor's Scatter brush lays it, one undo step: list the scatter sets, scatter a set's pieces along a stroke (radius, density, mode: area, rim, foot or bank; water sets lay on water, densest at the banks; scale, seed), or erase the set's pieces along a stroke. Every piece is ordinary scenery. Keep fighting ground open: dress rims, banks, islands and the frame."
+    )]
+    async fn map_scatter(
+        &self,
+        Parameters(args): Parameters<MapScatterArgs>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.ask(Tool::MapScatter(args)).await
     }
 
     #[tool(
@@ -1219,6 +1264,7 @@ pub fn parse(name: &str, args: Value) -> Result<Tool, String> {
         "map_ramps" => Tool::MapRamps(arg(args)?),
         "map_shape" => Tool::MapShape(arg(args)?),
         "map_details" => Tool::MapDetails(arg(args)?),
+        "map_scatter" => Tool::MapScatter(arg(args)?),
         "map_lights" => Tool::MapLights(arg(args)?),
         "map_place" => Tool::MapPlace(arg(args)?),
         "map_remove" => Tool::MapRemove(arg(args)?),
@@ -1279,7 +1325,7 @@ pub fn needs_approval(name: &str, args: &Value) -> bool {
 
 #[tool_handler(
     name = "Under the Canopy editor",
-    instructions = "Edits the game's base package (units, buildings, items, abilities, effects, races, rules, assets, maps) through the open editor. Find documents with list_elements, read them with read_document and their shape with document_schema, change them with edit (one undo step per call), check with problems, then save. Maps have their own tools: create_map, map_blocks (the block editor, D80), map_ramps (its ramps and hills, D160), map_shape (its Shape brushes, D122), map_details (its Detail brush: stones, pebbles, stains and leaves on the ground, D133), map_lights (its lights and the sun), map_place, map_remove, map_info, map_picture and map_atmosphere; atmosphere_info reads an atmosphere (D124). Campaigns too: create_campaign, campaign_steps, add_campaign_step, move_campaign_step, remove_campaign_step, set_campaign_step, set_mission_tech, mission_tech_tree, set_mission_players, campaign_outline, set_campaign_outline and campaign_read_through (docs/campaign.md); outline pictures: generate_image and view_image (skill canopy-outlines for ideation). Sounds: sound_events, generate_sound, pick_sound and keep_voice (D97, skill canopy-sounds). The Combat Lab: lab_run (scenarios are documents under @labs/). open shows a document to the user. read_skill lists and reads the repository's skills (canopy-editor covers the editor and these tools; the canopy-* skills the formats); read_doc reads docs/*.md."
+    instructions = "Edits the game's base package (units, buildings, items, abilities, effects, races, rules, assets, maps) through the open editor. Find documents with list_elements, read them with read_document and their shape with document_schema, change them with edit (one undo step per call), check with problems, then save. Maps have their own tools: create_map, map_blocks (the block editor, D80), map_ramps (its ramps and hills, D160), map_shape (its Shape brushes, D122), map_details (its Detail brush: stones, pebbles, stains and leaves on the ground, D133), map_scatter (its Scatter brush: clover, moss, lily pads as scenery at a density, D163), map_lights (its lights and the sun), map_place, map_remove, map_info, map_picture and map_atmosphere; atmosphere_info reads an atmosphere (D124). Campaigns too: create_campaign, campaign_steps, add_campaign_step, move_campaign_step, remove_campaign_step, set_campaign_step, set_mission_tech, mission_tech_tree, set_mission_players, campaign_outline, set_campaign_outline and campaign_read_through (docs/campaign.md); outline pictures: generate_image and view_image (skill canopy-outlines for ideation). Sounds: sound_events, generate_sound, pick_sound and keep_voice (D97, skill canopy-sounds). The Combat Lab: lab_run (scenarios are documents under @labs/). open shows a document to the user. read_skill lists and reads the repository's skills (canopy-editor covers the editor and these tools; the canopy-* skills the formats); read_doc reads docs/*.md."
 )]
 impl ServerHandler for Handler {}
 
