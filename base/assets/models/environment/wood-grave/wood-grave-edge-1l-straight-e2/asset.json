@@ -1,0 +1,33 @@
+{
+  "id": "asset.models.environment.wood-grave-edge-1l-straight-e2",
+  "name": "Wood Grave bank, great boulder",
+  "kind": "prop",
+  "tags": [
+    "wood-grave",
+    "cliff-kit",
+    "tripo"
+  ],
+  "resources": [
+    {
+      "role": "geometry",
+      "index": 1,
+      "format": "glb"
+    },
+    {
+      "role": "source",
+      "index": 1,
+      "format": "blend"
+    }
+  ],
+  "transform": {
+    "scale": 1,
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "up": "Y",
+    "forward": "+Z"
+  },
+  "license": "Generated with Tripo (image to 3D) from gpt-image-2 concepts for Under the Canopy; fitted by tools/terrain/cliff_kit.py."
+}

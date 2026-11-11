@@ -1,0 +1,16 @@
+{
+  "id": "scenery.wood-grave-rock-boulder-c",
+  "name": "Mossy boulder, tall crown",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.environment.wood-grave-rock-boulder-c",
+  "blockers": [
+    {
+      "width": 3.04,
+      "depth": 3.06,
+      "shape": "ellipse",
+      "x": -0.0,
+      "z": 0.0
+    }
+  ]
+}

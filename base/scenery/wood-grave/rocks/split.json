@@ -1,0 +1,16 @@
+{
+  "id": "scenery.wood-grave-rock-split",
+  "name": "Split boulder",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.environment.wood-grave-rock-split",
+  "blockers": [
+    {
+      "width": 2.55,
+      "depth": 2.15,
+      "shape": "ellipse",
+      "x": -0.0,
+      "z": 0.0
+    }
+  ]
+}

@@ -207,5 +207,25 @@
         "blend": 0.3
       }
     ]
+  },
+  "blocks": {
+    "cliff": {
+      "name": "Mossy fieldstone",
+      "albedo": "asset.terrain.wall-mossy-stone/data.bin",
+      "normal": "asset.terrain.wall-mossy-stone-normal/data.bin",
+      "tile": 3.0,
+      "roughness": 0.85
+    },
+    "kit": {
+      "name": "Mossy fieldstone",
+      "manifest": "wood-grave",
+      "rock": {
+        "albedo": "asset.terrain.wall-mossy-stone/data.bin",
+        "normal": "asset.terrain.wall-mossy-stone-normal/data.bin",
+        "band": 3.0,
+        "tile": 3.0,
+        "roughness": 0.85
+      }
+    }
   }
 }

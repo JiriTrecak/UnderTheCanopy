@@ -1,0 +1,16 @@
+{
+  "id": "scenery.wood-grave-rock-stone-b",
+  "name": "Stone, ridged",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.environment.wood-grave-rock-stone-b",
+  "blockers": [
+    {
+      "width": 1.31,
+      "depth": 1.28,
+      "shape": "ellipse",
+      "x": 0.03,
+      "z": 0.02
+    }
+  ]
+}

@@ -43,6 +43,8 @@ Optional per item, applied in this order before sizing:
   "broken": 0.6} lays fine bedding over the piece: beds `spacing` metres apart, tilted and
   wavy, each a share `value` lighter or darker and up to `relief` metres proud in the normal
   map, fading in and out (`broken`), so a rock's strata are banding on big forms, not steps;
+  "moss": {"color", "dark", "light", "hue", "saturation", "amount", "up", "contrast"} keeps
+  the moss the texture painted in a quieter colour of its own (tools/assets/stone.py);
 - "flatten": {"from": 0.25, "to": 0.48, "keep": 0.1}: lays what reaches far from the trunk
   low (a giant tree's roots running onto playable ground): heights shrink towards the ground
   with the distance from the trunk's axis (the middle of its top), along a smoothstep from
