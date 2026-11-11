@@ -75,6 +75,7 @@ pub enum Tool {
         scale: Option<u32>,
     },
     MapBlocks(MapBlocksArgs),
+    MapRamps(MapRampsArgs),
     MapShape(MapShapeArgs),
     MapDetails(MapDetailsArgs),
     MapLights(MapLightsArgs),
@@ -280,9 +281,10 @@ pub struct MapBlocksArgs {
     /// The map: its id or its package path.
     pub map: String,
     /// What the block editor's tools do (D80): `flat` (starts the map again as level-1
-    /// ground), `rebuild` (makes every hill again from the blocks, as the Slope tool's
-    /// Rebuild hills does, after a change to how hills are made), raise, lower, level, paint, ramp,
-    /// unramp, cut, uncut, cells, uncells, fill, round, unround, slope, unslope.
+    /// ground), raise, lower, level, paint, ramp, unramp, cut, uncut, cells, uncells, fill,
+    /// round, unround, slope, unslope. Ramps and hills the editor lays are objects now:
+    /// map_ramps (D160); ramp and slope here lay the old kinds of blocks the authoring
+    /// scripts use.
     /// - raise, lower, level, paint: the blocks of the box `from`–`to`, or
     ///   with `points`, those within `radius` blocks of that line.
     /// - ramp: stamps a ramp centred on `at`, falling `direction`, `width` blocks across
@@ -334,6 +336,40 @@ pub struct MapBlocksArgs {
     pub mode: Option<String>,
     /// Makes this and later edits in the mirror too, as the editor's Symmetry does:
     /// off, point (half a turn round the middle), x (left–right) or z (top–bottom).
+    pub symmetry: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct MapRampsArgs {
+    /// The map: its id or its package path.
+    pub map: String,
+    /// What the block editor's Ramp tool and Select's ramp panel do (D160), each change
+    /// one undo step that makes the ramp's ground again:
+    /// - list: the map's ramps, each with its index and the levels it joins;
+    /// - place: lays a ramp near `at`, locked onto the nearest spot on a cliff's edge
+    ///   where it fits (its middle within 14 cells of `at`), falling straight out from
+    ///   the edge; refused with the reason where none fits;
+    /// - change: gives the ramp `index` (or the one under `at`) the `width`, `length`,
+    ///   `cut` and `edges` given, the rest kept; refused with the reason;
+    /// - remove: takes the ramp `index` (or the one under `at`) away, the cliff as before.
+    pub op: String,
+    /// place: a world point (x, z) near the cliff's edge; change, remove: a point on the
+    /// ramp's ground.
+    pub at: Option<[f32; 2]>,
+    /// change, remove: the ramp's index in list.
+    pub index: Option<usize>,
+    /// Blocks across (1–16, default 3) and along its fall (1–16, default 3; a diagonal
+    /// counts blocks' diagonals). It must be at least as long as the levels it climbs.
+    pub width: Option<u8>,
+    pub length: Option<u8>,
+    /// Blocks of its length cut into the plateau (0 lies before the cliff, `length` all
+    /// in a notch; default 0).
+    pub cut: Option<u8>,
+    /// straight (hard sides, default) or natural (a hill: sand spilling past its middle,
+    /// its foot one smooth line).
+    pub edges: Option<String>,
+    /// Lays the mirror's twin too (place), as the editor's Symmetry does: off, point, x
+    /// or z.
     pub symmetry: Option<String>,
 }
 
@@ -743,6 +779,16 @@ impl Handler {
         Parameters(args): Parameters<MapBlocksArgs>,
     ) -> Result<CallToolResult, ErrorData> {
         self.ask(Tool::MapBlocks(args)).await
+    }
+
+    #[tool(
+        description = "A map's ramps (D160), as the block editor's Ramp tool and its ramp panel make them, one undo step each: list them; place one (width and length in blocks, how many blocks of it are cut into the plateau, straight or natural edges) locked onto the nearest cliff edge near a point, falling straight out from it; change one's size, cut or edges; remove one. Each ramp is one object; its ground is made from it, the blocks under it unchanged, so removing it leaves the cliff as it was."
+    )]
+    async fn map_ramps(
+        &self,
+        Parameters(args): Parameters<MapRampsArgs>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.ask(Tool::MapRamps(args)).await
     }
 
     #[tool(
@@ -1170,6 +1216,7 @@ pub fn parse(name: &str, args: Value) -> Result<Tool, String> {
             }
         }
         "map_blocks" => Tool::MapBlocks(arg(args)?),
+        "map_ramps" => Tool::MapRamps(arg(args)?),
         "map_shape" => Tool::MapShape(arg(args)?),
         "map_details" => Tool::MapDetails(arg(args)?),
         "map_lights" => Tool::MapLights(arg(args)?),
@@ -1232,7 +1279,7 @@ pub fn needs_approval(name: &str, args: &Value) -> bool {
 
 #[tool_handler(
     name = "Under the Canopy editor",
-    instructions = "Edits the game's base package (units, buildings, items, abilities, effects, races, rules, assets, maps) through the open editor. Find documents with list_elements, read them with read_document and their shape with document_schema, change them with edit (one undo step per call), check with problems, then save. Maps have their own tools: create_map, map_blocks (the block editor, D80), map_shape (its Shape brushes, D122), map_details (its Detail brush: stones, pebbles, stains and leaves on the ground, D133), map_lights (its lights and the sun), map_place, map_remove, map_info, map_picture and map_atmosphere; atmosphere_info reads an atmosphere (D124). Campaigns too: create_campaign, campaign_steps, add_campaign_step, move_campaign_step, remove_campaign_step, set_campaign_step, set_mission_tech, mission_tech_tree, set_mission_players, campaign_outline, set_campaign_outline and campaign_read_through (docs/campaign.md); outline pictures: generate_image and view_image (skill canopy-outlines for ideation). Sounds: sound_events, generate_sound, pick_sound and keep_voice (D97, skill canopy-sounds). The Combat Lab: lab_run (scenarios are documents under @labs/). open shows a document to the user. read_skill lists and reads the repository's skills (canopy-editor covers the editor and these tools; the canopy-* skills the formats); read_doc reads docs/*.md."
+    instructions = "Edits the game's base package (units, buildings, items, abilities, effects, races, rules, assets, maps) through the open editor. Find documents with list_elements, read them with read_document and their shape with document_schema, change them with edit (one undo step per call), check with problems, then save. Maps have their own tools: create_map, map_blocks (the block editor, D80), map_ramps (its ramps and hills, D160), map_shape (its Shape brushes, D122), map_details (its Detail brush: stones, pebbles, stains and leaves on the ground, D133), map_lights (its lights and the sun), map_place, map_remove, map_info, map_picture and map_atmosphere; atmosphere_info reads an atmosphere (D124). Campaigns too: create_campaign, campaign_steps, add_campaign_step, move_campaign_step, remove_campaign_step, set_campaign_step, set_mission_tech, mission_tech_tree, set_mission_players, campaign_outline, set_campaign_outline and campaign_read_through (docs/campaign.md); outline pictures: generate_image and view_image (skill canopy-outlines for ideation). Sounds: sound_events, generate_sound, pick_sound and keep_voice (D97, skill canopy-sounds). The Combat Lab: lab_run (scenarios are documents under @labs/). open shows a document to the user. read_skill lists and reads the repository's skills (canopy-editor covers the editor and these tools; the canopy-* skills the formats); read_doc reads docs/*.md."
 )]
 impl ServerHandler for Handler {}
 

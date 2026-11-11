@@ -110,6 +110,7 @@ pub fn map(lab: &Lab) -> UtcMap {
                 walls: None,
                 grass_cover: None,
                 shape: None,
+                ramps: Vec::new(),
             },
             version: Version,
             objects: Vec::new(),

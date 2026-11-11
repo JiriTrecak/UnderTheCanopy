@@ -139,7 +139,7 @@ pub fn show(
                             super::lights::panel(ui, session, content, docs, &mut edits);
                         }
                     }
-                    Some(sub) => super::strip::panel(ui, session, sub, &mut edits),
+                    Some(sub) => super::strip::panel(ui, session, sub),
                     None => {}
                 },
             }
@@ -507,11 +507,17 @@ fn select(
     edits: &mut Vec<Edit>,
 ) {
     let items = session.blocks.selection.clone();
+    if items.is_empty()
+        && let Some(index) = session.blocks.ramp_selected
+    {
+        super::ramps::panel(ui, session, index, edits);
+        return;
+    }
     if items.is_empty() {
         super::strip::heading(ui, "Select", "Nothing selected");
         ui.label(
             RichText::new(
-                "Click a start, unit, building, prop or camera; drag a box round several; Shift adds or removes.",
+                "Click a start, unit, building, prop, camera or ramp; drag a box round several; Shift adds or removes.",
             )
             .size(11.5)
             .color(MUTED),
@@ -995,6 +1001,17 @@ fn resize(session: &Session, docs: &Docs, size: [u32; 3]) -> Option<Edit> {
         }
         blocks.paint = Some(moved);
     }
+    // The ramps (D160) move with the ground; those left outside go.
+    blocks.ramps = old
+        .ramps
+        .iter()
+        .map(|r| canopy_content::map::ramp::Ramp {
+            x: r.x + dx as i32,
+            z: r.z + dz as i32,
+            ..*r
+        })
+        .filter(|r| r.x >= 0 && r.z >= 0 && r.x <= total as i32 && r.z <= total as i32)
+        .collect();
     let terrain = blocks.terrain(total);
     let (span, vertices) = (terrain.span(), terrain.vertices());
     let map_doc = session.path("map.json");
@@ -1099,6 +1116,14 @@ fn resize(session: &Session, docs: &Docs, size: [u32; 3]) -> Option<Edit> {
     }
     if let Some(paint) = &terrain.block_paint {
         commands.push(grid("block-paint", Sample::U8, span, &paint.0));
+    }
+    if !old.ramps.is_empty() {
+        let document = session.path(canopy_content::map::package::RAMPS_FILE);
+        commands.push(if terrain.ramps.is_empty() {
+            Command::Delete { document }
+        } else {
+            set(&document, "/ramps", json!(terrain.ramps))
+        });
     }
     let mut edit = step(session, "Map size", commands);
     edit.merge = None;

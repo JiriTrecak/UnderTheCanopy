@@ -77,6 +77,14 @@ pub fn validate(map: &UtcMap, content: &Content) -> Vec<Error> {
     camps(&mut v, &declared);
     main_forts(&mut v, &declared);
     playable(&mut v);
+    // Ramps (D160): each on a cliff's edge, on the map, long enough to walk.
+    if !map.authoring.terrain.ramps.is_empty()
+        && let Some(Ok(blocks)) = super::blocks::Blocks::of(&map.authoring.terrain)
+    {
+        for message in super::ramp::check(&blocks) {
+            v.fail("terrain/ramps.json", message);
+        }
+    }
     if let Some(biome) = map.biome.as_deref()
         && !content.biomes.contains_key(biome)
     {

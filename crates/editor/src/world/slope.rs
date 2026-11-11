@@ -1,10 +1,12 @@
-//! The block editor's Slope tool (D128): a stroke (or a lasso) across an edge between two
-//! levels turns the blocks along it into a slope region, a natural hill joining the levels
-//! with no wall ([`canopy_content::map::slope`]). The mode picks which side gives way: the
-//! lower ground rises into the region, the upper sinks, or they meet halfway. A stroke too
-//! narrow for its climb is widened to the narrowest units can walk; a lasso that is too
-//! narrow is refused. Removing (Shift, or the tool's Remove hill) levels every hill it
-//! touches, whole, flat at the lower of the levels it joined.
+//! Old hills (D128): a stroke (or a lasso) across an edge between two levels turns the
+//! blocks along it into a slope region, a natural hill joining the levels with no wall
+//! ([`canopy_content::map::slope`]). The mode picks which side gives way: the lower ground
+//! rises into the region, the upper sinks, or they meet halfway. A stroke too narrow for
+//! its climb is widened to the narrowest units can walk; a lasso that is too narrow is
+//! refused. Only MCP's `map_blocks` `slope` makes them now (the authoring scripts); the
+//! editor's hills are ramps with natural edges (D160), and its Slope tool only clears old
+//! hills: a click levels every hill it touches, whole, flat at the lower of the levels it
+//! joined (D157).
 
 use super::{BlockOp, footprint};
 use canopy_content::map::MAP_HALO;
@@ -24,16 +26,6 @@ pub enum SlopeMode {
 }
 
 impl SlopeMode {
-    pub const ALL: [SlopeMode; 3] = [SlopeMode::Rise, SlopeMode::Sink, SlopeMode::Meet];
-
-    pub fn name(self) -> &'static str {
-        match self {
-            SlopeMode::Rise => "Lower rises",
-            SlopeMode::Sink => "Upper sinks",
-            SlopeMode::Meet => "Meet halfway",
-        }
-    }
-
     pub fn named(name: &str) -> Option<Self> {
         match name {
             "rise" | "lower" => Some(SlopeMode::Rise),

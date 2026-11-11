@@ -29,40 +29,6 @@ pub(super) fn frame() -> egui::Frame {
         })
 }
 
-/// One of Ramp's eight directions: an arrow pointing the way the ramp falls (downhill),
-/// north up as the map is drawn.
-fn fall_button(ui: &mut Ui, dir: u8, on: bool, name: &str) -> bool {
-    let (rect, response) = ui.allocate_exact_size(vec2(30.0, 30.0), Sense::click());
-    let label = format!("Falls {name}");
-    response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, true, on, &label));
-    let hovered = response.hovered();
-    let painter = ui.painter();
-    if on {
-        painter.rect(
-            rect,
-            6,
-            ACCENT_FILL,
-            Stroke::new(1.0, ACCENT),
-            egui::StrokeKind::Inside,
-        );
-    } else if hovered {
-        painter.rect_filled(rect, 6, SELECTED);
-    } else {
-        painter.rect_stroke(rect, 6, Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
-    }
-    let color = if on {
-        ACCENT_TEXT
-    } else if hovered {
-        TEXT
-    } else {
-        MUTED
-    };
-    let (dx, dz) = canopy_content::map::blocks::RAMP_DIRECTIONS[usize::from(dir - 1)];
-    let way = vec2(dx as f32, dz as f32).normalized() * 16.0;
-    painter.arrow(rect.center() - way * 0.5, way, Stroke::new(1.8, color));
-    response.on_hover_text(label).clicked()
-}
-
 /// A segment of a choice.
 fn segment(ui: &mut Ui, on: bool, text: &str) -> bool {
     ui.selectable_label(on, RichText::new(text).size(12.0))
@@ -621,12 +587,7 @@ pub(super) fn precision(ui: &mut Ui, session: &mut Session) {
 }
 
 /// The settings of the chosen subtool's tool, down the map panel.
-pub(super) fn panel(
-    ui: &mut Ui,
-    session: &mut Session,
-    sub: Sub,
-    edits: &mut Vec<crate::tabs::Edit>,
-) {
+pub(super) fn panel(ui: &mut Ui, session: &mut Session, sub: Sub) {
     let tool = session.blocks.tool;
     // A capture asks to see the kinds (they always show here).
     session.blocks.open_picker = false;
@@ -671,7 +632,7 @@ pub(super) fn panel(
             }
             match tool {
                 BlockTool::Ramp => ramp(ui, session),
-                BlockTool::Slope => slope(ui, session, edits),
+                BlockTool::Slope => slope(ui, session),
                 BlockTool::Cut => note(
                     ui,
                     "Click near a block's corner to cut it; again removes the cut.   T",
@@ -857,114 +818,48 @@ fn cameras(ui: &mut Ui, session: &mut Session) {
     }
 }
 
-/// Ramp's stamp: its fall, width and length.
+/// Ramp's ramp (D160): its size, how far it cuts into the plateau, its edges.
 fn ramp(ui: &mut Ui, session: &mut Session) {
     let state = &mut session.blocks;
-    section(ui, "Falls   R turns");
-    // The compass as the map is drawn, north up, the middle empty.
-    let compass = super::ramp::COMPASS;
-    let place = |dir: u8| compass.iter().find(|(d, _, _)| *d == dir).map(|c| c.2);
-    let rows: [[Option<u8>; 3]; 3] = [
-        [dir_named("nw"), dir_named("n"), dir_named("ne")],
-        [dir_named("w"), None, dir_named("e")],
-        [dir_named("sw"), dir_named("s"), dir_named("se")],
-    ];
-    egui::Grid::new("ramp-compass")
-        .spacing(vec2(3.0, 3.0))
-        .show(ui, |ui| {
-            for row in rows {
-                for dir in row {
-                    match dir.and_then(|d| place(d).map(|name| (d, name))) {
-                        Some((d, name)) => {
-                            if fall_button(ui, d, state.ramp.dir == d, name) {
-                                state.ramp.dir = d;
-                            }
-                        }
-                        None => {
-                            ui.allocate_exact_size(vec2(30.0, 30.0), Sense::hover());
-                        }
-                    }
-                }
-                ui.end_row();
-            }
-        });
     section(ui, "Size   [ ]");
-    let most = super::ramp::MOST;
-    ui.add(egui::Slider::new(&mut state.ramp.width, 1..=most).text("blocks wide"));
-    ui.add(egui::Slider::new(&mut state.ramp.length, 1..=most).text("blocks long"));
+    let most = canopy_content::map::ramp::MOST;
+    let stamp = &mut state.ramp;
+    ui.add(egui::Slider::new(&mut stamp.width, 1..=most).text("blocks wide"));
+    ui.add(egui::Slider::new(&mut stamp.length, 1..=most).text("blocks long"));
+    let length = stamp.length;
+    ui.add(egui::Slider::new(&mut stamp.cut, 0..=length).text("blocks cut in"));
+    stamp.cut = stamp.cut.min(stamp.length);
+    section(ui, "Edges   R");
+    if let Some(edges) = edges_choice(ui, stamp.edges) {
+        stamp.edges = edges;
+    }
     match &state.ramp_note {
         Some(why) => note(ui, why),
-        None => note(ui, "click across a cliff · R turns · Shift removes"),
+        None => note(ui, "Click near a cliff edge · Shift removes"),
     }
 }
 
-/// The direction byte of a compass point (`n`, `ne`…).
-fn dir_named(short: &str) -> Option<u8> {
-    super::ramp::COMPASS
-        .iter()
-        .find(|(_, s, _)| *s == short)
-        .map(|(d, _, _)| *d)
+/// Straight or natural edges; the one clicked.
+pub(super) fn edges_choice(
+    ui: &mut Ui,
+    current: canopy_content::map::ramp::Edges,
+) -> Option<canopy_content::map::ramp::Edges> {
+    use canopy_content::map::ramp::Edges;
+    segments(
+        ui,
+        current,
+        &[(Edges::Straight, "Straight"), (Edges::Natural, "Natural")],
+    )
 }
 
-/// Slope's stroke: making a hill (brush or lasso, its width, which side gives way) or
-/// removing one.
-fn slope(ui: &mut Ui, session: &mut Session, edits: &mut Vec<crate::tabs::Edit>) {
-    section(ui, "Hill");
-    if let Some(remove) = segments(
-        ui,
-        session.blocks.slope_remove,
-        &[(false, "Make hill"), (true, "Remove hill")],
-    ) {
-        session.blocks.slope_remove = remove;
-    }
-    if session.blocks.slope_remove {
-        match &session.blocks.slope_note {
-            Some(why) => note(ui, why),
-            None => note(ui, "Click a hill to level it flat.   J"),
-        }
-        rebuild_hills(ui, session, edits);
-        return;
-    }
-    section(ui, "Area");
-    if let Some(lasso) = segments(
-        ui,
-        session.blocks.lasso,
-        &[(false, "Brush"), (true, "Lasso")],
-    ) {
-        session.blocks.brush = true;
-        session.blocks.lasso = lasso;
-    }
-    if !session.blocks.lasso {
-        let mut r = session.blocks.radius;
-        ui.add(egui::Slider::new(&mut r, 0..=8).text("blocks each side"));
-        session.blocks.radius = r;
-    }
-    section(ui, "Gives way");
-    let modes: Vec<(super::slope::SlopeMode, &str)> = super::slope::SlopeMode::ALL
-        .iter()
-        .map(|m| (*m, m.name()))
-        .collect();
-    if let Some(m) = segments(ui, session.blocks.slope, &modes) {
-        session.blocks.slope = m;
-    }
+/// Slope: old hills cleared, whole (D157). New hills are ramps with natural edges (D160).
+fn slope(ui: &mut Ui, session: &mut Session) {
+    section(ui, "Old hills");
     match &session.blocks.slope_note {
         Some(why) => note(ui, why),
-        None => note(ui, "Stroke across an edge; Shift-click levels a hill.   J"),
+        None => note(ui, "Click a hill to level it flat.   J"),
     }
-    rebuild_hills(ui, session, edits);
-}
-
-/// Every hill of the map made again the way hills are made now (a map saved before a
-/// change to them keeps its old heights until then).
-fn rebuild_hills(ui: &mut Ui, session: &mut Session, edits: &mut Vec<crate::tabs::Edit>) {
-    section(ui, "Whole map");
-    if ui
-        .button("Rebuild hills")
-        .on_hover_text("Remakes every hill on this map.")
-        .clicked()
-    {
-        edits.extend(super::rebuild_hills(session));
-    }
+    note(ui, "New hills: Ramp, natural edges.");
 }
 
 /// Shape's brush (D122): what it does, its size in blocks, its strength and falloff, and

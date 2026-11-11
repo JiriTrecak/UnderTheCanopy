@@ -21,6 +21,7 @@ impl Shell {
                 Ok(json!({ "png": base64::engine::general_purpose::STANDARD.encode(png) }))
             }
             Tool::MapBlocks(args) => self.map_blocks(args),
+            Tool::MapRamps(args) => self.map_ramps(args),
             Tool::MapShape(args) => self.map_shape(args),
             Tool::MapDetails(args) => self.map_details(args),
             Tool::MapLights(args) => self.map_lights(args),
@@ -322,8 +323,6 @@ impl Shell {
         let mut note: Option<String> = None;
         let edit = if op == "flat" {
             crate::world::flatten(session)
-        } else if op == "rebuild" {
-            crate::world::rebuild_hills(session)
         } else if op == "ramp" || op == "unramp" {
             use crate::world::ramp::{self, Footprint, Stamp};
             let blocks = crate::world::blocks_of(session).ok_or("The map has no blocks")?;
@@ -414,7 +413,7 @@ impl Shell {
                 "unslope" => (BlockTool::Slope, true),
                 other => {
                     return Err(format!(
-                        "No op {other}: flat, rebuild, raise, lower, level, paint, ramp, unramp, cut, uncut, cells, uncells, fill, round, unround, slope, unslope"
+                        "No op {other}: flat, raise, lower, level, paint, ramp, unramp, cut, uncut, cells, uncells, fill, round, unround, slope, unslope"
                     ));
                 }
             };
@@ -463,6 +462,104 @@ impl Shell {
             }
             (result, _) => result,
         }
+    }
+
+    /// The map's ramps (D160): list, place, change, remove, each as the editor does.
+    fn map_ramps(&mut self, args: crate::mcp::MapRampsArgs) -> Result<Value, String> {
+        use canopy_content::map::ramp::{Edges, Stamp};
+        let root = self.map_root(&args.map)?;
+        self.loaded_map(&root)?;
+        let session = self.maps.get_mut(&root).expect("loaded");
+        if let Some(symmetry) = &args.symmetry {
+            use crate::world::Symmetry;
+            session.blocks.symmetry = match symmetry.as_str() {
+                "off" | "none" => Symmetry::None,
+                "point" => Symmetry::Point,
+                "x" => Symmetry::MirrorX,
+                "z" => Symmetry::MirrorZ,
+                other => return Err(format!("No symmetry {other}: off, point, x or z")),
+            };
+        }
+        let blocks = crate::world::blocks_of(session).ok_or("The map has no blocks")?;
+        let edges = match args.edges.as_deref() {
+            None => None,
+            Some(name) => Some(
+                Edges::named(name)
+                    .ok_or_else(|| format!("No edges {name}: straight or natural"))?,
+            ),
+        };
+        let list = |blocks: &canopy_content::map::blocks::Blocks| -> Value {
+            blocks
+                .ramps
+                .iter()
+                .enumerate()
+                .map(|(i, r)| {
+                    let laid = r.laid(blocks);
+                    let mut value = serde_json::to_value(r).unwrap_or_default();
+                    value["index"] = json!(i);
+                    value["levels"] = json!([laid.top, laid.bottom]);
+                    value
+                })
+                .collect()
+        };
+        // The ramp a change or a removal is about.
+        let which = |blocks: &canopy_content::map::blocks::Blocks| -> Result<usize, String> {
+            match (args.index, args.at) {
+                (Some(i), _) if i < blocks.ramps.len() => Ok(i),
+                (Some(i), _) => Err(format!("No ramp {i}: the map has {}", blocks.ramps.len())),
+                (None, Some(at)) => blocks
+                    .ramp_under(at[0], at[1])
+                    .ok_or_else(|| format!("No ramp at {}, {}", at[0], at[1])),
+                (None, None) => Err("index or at is needed".into()),
+            }
+        };
+        let op = args.op.to_lowercase();
+        let edit = match op.as_str() {
+            "list" => return Ok(json!({ "ramps": list(&blocks) })),
+            "place" => {
+                let at = args
+                    .at
+                    .ok_or("place needs at: a world point near a cliff's edge")?;
+                let defaults = Stamp::default();
+                let stamp = Stamp {
+                    width: args.width.unwrap_or(defaults.width),
+                    length: args.length.unwrap_or(defaults.length),
+                    cut: args.cut.unwrap_or(defaults.cut),
+                    edges: edges.unwrap_or(defaults.edges),
+                };
+                match crate::world::ramps::locate(&blocks, at, stamp) {
+                    Some((r, Ok(_))) => crate::world::place_ramp(session, r),
+                    Some((_, Err(why))) => return Err(why),
+                    None => return Err(format!("No cliff edge near {}, {}", at[0], at[1])),
+                }
+            }
+            "change" => {
+                let i = which(&blocks)?;
+                let old = blocks.ramps[i].stamp();
+                let length = args.length.unwrap_or(old.length);
+                let stamp = Stamp {
+                    width: args.width.unwrap_or(old.width),
+                    length,
+                    cut: args.cut.unwrap_or(old.cut).min(length),
+                    edges: edges.unwrap_or(old.edges),
+                };
+                crate::world::change_ramp(session, i, stamp)?
+            }
+            "remove" => {
+                let i = which(&blocks)?;
+                crate::world::remove_ramp(session, i)
+            }
+            other => return Err(format!("No op {other}: list, place, change or remove")),
+        };
+        let result = match edit {
+            Some(edit) => self.run_map_edit(&root, edit, true)?,
+            None => json!({ "done": "nothing changed" }),
+        };
+        let session = self.maps.get(&root).expect("loaded");
+        let after = crate::world::blocks_of(session).ok_or("The map has no blocks")?;
+        let mut result = result;
+        result["ramps"] = list(&after);
+        Ok(result)
     }
 
     fn map_shape(&mut self, args: crate::mcp::MapShapeArgs) -> Result<Value, String> {

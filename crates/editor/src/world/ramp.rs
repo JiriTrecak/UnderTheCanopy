@@ -1,7 +1,9 @@
-//! The block editor's Ramp tool (D140): a ramp is a stamp. It falls one of eight ways
-//! (the axes and the diagonals) and is a chosen number of blocks wide and long; it fits
-//! where the ground beyond its top is one level higher than the ground beyond its foot,
-//! and placed there it joins the two levels. Shift takes the ramp under the pointer away.
+//! Ramps of blocks (D140): a stamp of ramp columns. It falls one of eight ways (the axes
+//! and the diagonals) and is a chosen number of blocks wide and long; it fits where the
+//! ground beyond its top is one level higher than the ground beyond its foot, and placed
+//! there it joins the two levels. MCP's `map_blocks` `ramp` lays them (the authoring
+//! scripts); the editor's Ramp tool lays ramp objects (D160, `ramps`) and takes these
+//! away with Shift.
 //!
 //! A footprint is a rectangle in the lattice of its fall: `a` runs down the fall, `b`
 //! across it. Along an axis that is plain columns. Along a diagonal the columns form a
@@ -62,16 +64,6 @@ impl Default for Stamp {
             dir: 1,
             width: 4,
             length: 3,
-        }
-    }
-}
-
-impl Stamp {
-    /// The next direction clockwise (`by` 1) or anticlockwise (`by` -1).
-    pub fn turned(self, by: i32) -> Self {
-        Self {
-            dir: ((i32::from(self.dir.clamp(1, 8)) - 1 + by).rem_euclid(8) + 1) as u8,
-            ..self
         }
     }
 }

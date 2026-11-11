@@ -1,7 +1,7 @@
 //! The block editor (D80): a map is shaped as columns of blocks, 4 × 4 cells each, and
 //! its heights, water and closed cells are made from them: raise and lower, set a level,
-//! paint a kind, ramps stamped across a cliff (`ramp`), diagonal cuts, kinds painted cell
-//! by cell, and the face each cliff takes. Block tools work on a dragged box or along a
+//! paint a kind, ramps laid on a cliff's edge as objects (`ramps`, D160), diagonal cuts,
+//! kinds painted cell by cell, and the face each cliff takes. Block tools work on a dragged box or along a
 //! brush stroke. The Generated view (G) shows the world the biome makes of the blocks.
 //!
 //! Every edit changes the blocks, makes the map's grids from them (`Blocks::apply`) and
@@ -18,6 +18,7 @@ mod minimap;
 pub mod palette;
 pub mod picking;
 pub mod ramp;
+pub mod ramps;
 pub mod reference;
 pub mod script;
 pub mod sculpt;
@@ -45,8 +46,8 @@ pub enum BlockTool {
     Level,
     /// The dragged area to the chosen kind.
     Paint,
-    /// A ramp stamped across a cliff, falling the chosen way at the chosen size (Shift:
-    /// the ramp under the pointer taken away).
+    /// A ramp laid on a cliff's edge (D160), locking onto the nearest spot where it fits
+    /// (Shift: the ramp under the pointer taken away).
     Ramp,
     /// A diagonal cut at the clicked corner (again or Shift: removed).
     Cut,
@@ -72,8 +73,8 @@ pub enum BlockTool {
     Walls,
     /// Grass painted cell by cell (D127): the biome's grass kinds (Shift: clears it).
     Grass,
-    /// A natural hill joining two levels with no wall (D128), stroked across their edge
-    /// (Shift: back to ground).
+    /// Clears an old hill (D128, D157): a click levels the whole hill under the pointer
+    /// flat. Hills are ramps with natural edges now (D160).
     Slope,
     /// Ground details (D133) brushed on: stones, pebbles, stains, leaves (Shift: erases).
     Detail,
@@ -349,6 +350,13 @@ impl Panels {
     }
 }
 
+/// Where Ramp's ramp goes for a pointer cell, stamp and map generation.
+#[derive(Debug, Clone)]
+pub struct RampHover {
+    key: ((i32, i32), canopy_content::map::ramp::Stamp, Option<u64>),
+    found: Option<canopy_content::map::ramp::Located>,
+}
+
 #[derive(Debug, Clone)]
 pub struct State {
     pub tool: BlockTool,
@@ -381,16 +389,19 @@ pub struct State {
     pub shape_radius: f32,
     /// Shape draws the ground's contours and where a house cannot stand.
     pub contours: bool,
-    /// Which side of an edge Slope makes give way, and what its last stroke said (why it
-    /// widened or refused).
+    /// What Slope's last click would say (the level it levels a hill at).
     pub slope: slope::SlopeMode,
-    /// Slope removes hills (its Remove hill; Shift does too): a click levels the whole
-    /// hill under the pointer.
-    pub slope_remove: bool,
     pub slope_note: Option<String>,
-    /// What Ramp stamps, and why it does not fit where the pointer is.
-    pub ramp: ramp::Stamp,
+    /// What Ramp lays (D160), and why it does not fit where the pointer is.
+    pub ramp: canopy_content::map::ramp::Stamp,
     pub ramp_note: Option<String>,
+    /// Where Ramp's ramp goes for the pointer: worked out again only when the pointer's
+    /// cell, the stamp or the map change.
+    pub ramp_hover: Option<RampHover>,
+    /// The ramp Select holds (an index into the map's ramps).
+    pub ramp_selected: Option<usize>,
+    /// Why the panel's last change to it was refused.
+    pub ramp_refused: Option<String>,
     /// The Detail brush (D133).
     pub detail: detail::Brush,
     pub drag: Option<Drag>,
@@ -500,10 +511,12 @@ impl Default for State {
             shape_radius: 3.0,
             contours: true,
             slope: slope::SlopeMode::default(),
-            slope_remove: false,
             slope_note: None,
-            ramp: ramp::Stamp::default(),
+            ramp: canopy_content::map::ramp::Stamp::default(),
             ramp_note: None,
+            ramp_hover: None,
+            ramp_selected: None,
+            ramp_refused: None,
             detail: detail::Brush::default(),
             drag: None,
             view: View::Blocks,
@@ -582,6 +595,7 @@ fn commit_grids(
         terrain.blocks.clone(),
         terrain.block_paint.clone(),
         terrain.shape.clone(),
+        terrain.ramps.clone(),
     );
     change(&mut blocks);
     match shown {
@@ -598,6 +612,7 @@ fn commit_grids(
     if terrain.blocks == before.2
         && terrain.block_paint == before.3
         && terrain.shape == before.4
+        && terrain.ramps == before.5
         && grids_same
     {
         return None;
@@ -646,6 +661,26 @@ fn commit_grids(
             document: format!("{root}/terrain/shape.grid"),
         });
     }
+    // The ramps (D160), whole: a few lines of JSON.
+    if terrain.ramps != before.5 {
+        let document = format!("{root}/{}", canopy_content::map::package::RAMPS_FILE);
+        let value = serde_json::to_value(&terrain.ramps).unwrap_or_default();
+        commands.push(if terrain.ramps.is_empty() {
+            Command::Delete { document }
+        } else if before.5.is_empty() {
+            Command::Create {
+                document,
+                value: serde_json::json!({ "ramps": value }),
+            }
+        } else {
+            Command::Set {
+                document,
+                pointer: "/ramps".into(),
+                value,
+                at: None,
+            }
+        });
+    }
     for (file, old, new) in [
         ("terrain/heights.grid", &before.0, &terrain.heights.0),
         (
@@ -663,16 +698,52 @@ fn commit_grids(
     Some(step(session, label, commands))
 }
 
-/// Starts the session's map again from flat ground.
-/// Makes the map's heights and water from its blocks again, whole (D128's hills, made
-/// before a change to how hills are made, take the new way): a step only where they
-/// differ.
-pub fn rebuild_hills(session: &mut Session) -> Option<crate::tabs::Edit> {
-    session.blocks.shown = None;
+/// Sets the map's ramps (D160) to `ramps`, making their ground again: one undo step.
+pub fn set_ramps(
+    session: &mut Session,
+    label: &str,
+    ramps: Vec<canopy_content::map::ramp::Ramp>,
+) -> Option<crate::tabs::Edit> {
     let blocks = blocks_of(session)?;
-    commit_grids(session, "Rebuild hills", blocks, |_| {}, true)
+    commit(session, label, blocks, |blocks| blocks.ramps = ramps)
 }
 
+/// Lays `ramp` (and its twin in the mirror, where it fits): one undo step.
+pub fn place_ramp(
+    session: &mut Session,
+    ramp: canopy_content::map::ramp::Ramp,
+) -> Option<crate::tabs::Edit> {
+    let blocks = blocks_of(session)?;
+    let size = session.map.as_ref().map_or(0, |m| m.size);
+    let ramps = ramps::laid(&blocks, ramp, session.blocks.symmetry, size);
+    set_ramps(session, "Lay a ramp", ramps)
+}
+
+/// Gives ramp `index` `stamp`'s size, cut and edges, its ground made again: one undo step,
+/// or why it cannot.
+pub fn change_ramp(
+    session: &mut Session,
+    index: usize,
+    stamp: canopy_content::map::ramp::Stamp,
+) -> Result<Option<crate::tabs::Edit>, String> {
+    let blocks = blocks_of(session).ok_or("The map has no blocks")?;
+    let ramps = ramps::changed(&blocks, index, stamp)?;
+    Ok(set_ramps(session, "Change a ramp", ramps))
+}
+
+/// Takes ramp `index` away, the cliff standing as before: one undo step.
+pub fn remove_ramp(session: &mut Session, index: usize) -> Option<crate::tabs::Edit> {
+    let blocks = blocks_of(session)?;
+    let mut ramps = blocks.ramps.clone();
+    if index >= ramps.len() {
+        return None;
+    }
+    ramps.remove(index);
+    session.blocks.ramp_selected = None;
+    set_ramps(session, "Remove a ramp", ramps)
+}
+
+/// Starts the session's map again from flat ground.
 pub fn flatten(session: &mut Session) -> Option<crate::tabs::Edit> {
     let map = session.map.as_ref()?;
     let blocks = Blocks::flat(map.size);
@@ -2639,9 +2710,13 @@ pub fn show(
                     // Shift L: the light layer with every tool.
                     session.blocks.lights.shown = !session.blocks.lights.shown;
                 } else if tool == BlockTool::Ramp && session.blocks.tool == BlockTool::Ramp {
-                    // R again turns the ramp an eighth clockwise, Shift R back.
+                    // R again: straight or natural edges.
+                    use canopy_content::map::ramp::Edges;
                     let state = &mut session.blocks;
-                    state.ramp = state.ramp.turned(if shifted { -1 } else { 1 });
+                    state.ramp.edges = match state.ramp.edges {
+                        Edges::Straight => Edges::Natural,
+                        Edges::Natural => Edges::Straight,
+                    };
                 } else if tool == BlockTool::Place {
                     // P: Gameplay's placing.
                     toolbar::enter_sub(&mut session.blocks, toolbar::Sub::Gameplay);
@@ -2695,8 +2770,8 @@ pub fn show(
                 state.detail.radius =
                     (state.detail.radius + grow as f32 * 0.5).clamp(0.0, detail::WIDEST);
             } else if state.tool == BlockTool::Ramp {
-                state.ramp.width =
-                    (state.ramp.width as i32 + grow).clamp(1, ramp::MOST as i32) as u8;
+                use canopy_content::map::ramp::MOST;
+                state.ramp.width = (state.ramp.width as i32 + grow).clamp(1, MOST as i32) as u8;
             } else {
                 state.radius = (state.radius as i32 + grow).clamp(0, 8) as u8;
             }
@@ -2901,7 +2976,6 @@ pub fn show(
             ),
         radius,
         slope: state.slope,
-        ramp: state.ramp,
         sculpt: (state.tool == BlockTool::Shape).then(|| {
             let mut s = state.sculpt.clone();
             if shift && s.brush == sculpt::Brush::Raise {
@@ -2911,14 +2985,15 @@ pub fn show(
         }),
         ..BlockOp::new(state.tool, (0, 0), (0, 0))
     };
-    // Removing hills: whatever hill the pointer is on, whole (no width, no lasso).
-    if state.tool == BlockTool::Slope && (shift || state.slope_remove) {
+    // Slope clears old hills: whatever hill the pointer is on, whole (no width, no lasso).
+    if state.tool == BlockTool::Slope {
         op.reverse = true;
         op.radius = 0.0;
         op.fill = false;
     }
     let mut ghost = None;
-    let mut ramp_note = None;
+    let mut ramp_note: Option<String> = None;
+    let mut ramp_hover = None;
     let mut moved: Vec<(usize, Vec3)> = Vec::new();
     // The Detail brush's stroke under way: its path, the pointer, whether it erases.
     let mut stroke: Option<(Vec<[f32; 2]>, [f32; 2], bool)> = None;
@@ -3105,22 +3180,73 @@ pub fn show(
                     }
                 }
             }
-            // Ramp shows its stamp where it would land: the ramp's surface where it fits,
-            // its footprint in red with the reason where it does not.
+            // Ramp (D160) locks onto the nearest spot on a cliff's edge where its ramp fits
+            // and shows the ground it would make; red with the reason where none fits.
+            // Shift shows the ramp a click takes away.
             BlockTool::Ramp => {
                 let to_screen = |q: Vec3| project(view_projection, rect, q);
-                ramp_note = ramp::preview(
-                    &painter,
-                    &to_screen,
-                    &blocks,
-                    state.ramp,
-                    [p.x, p.z],
-                    shift,
-                    symmetry,
-                    map_size,
-                );
-                if let (Some(why), Some(at)) = (ramp_note, response.hover_pos()) {
-                    reason(&painter, at, why);
+                let ground = |x: f32, z: f32| crate::map::tools::ground_at(map, x, z);
+                if shift {
+                    match blocks.ramp_under(p.x, p.z) {
+                        Some(i) => ramps::draw(
+                            &painter,
+                            &to_screen,
+                            &ground,
+                            &blocks,
+                            &blocks.ramps[i],
+                            ramps::Mode::Refused,
+                        ),
+                        // An old ramp of blocks (D140).
+                        None => {
+                            ramp::preview(
+                                &painter,
+                                &to_screen,
+                                &blocks,
+                                ramp::Stamp::default(),
+                                [p.x, p.z],
+                                true,
+                                symmetry,
+                                map_size,
+                            );
+                        }
+                    }
+                } else {
+                    let key = (
+                        ((p.x * 2.0).floor() as i32, (p.z * 2.0).floor() as i32),
+                        state.ramp,
+                        session.loaded_at,
+                    );
+                    let found = match &state.ramp_hover {
+                        Some(hover) if hover.key == key => hover.found.clone(),
+                        _ => ramps::locate(&blocks, [p.x, p.z], state.ramp),
+                    };
+                    match &found {
+                        Some((r, fits)) => {
+                            let mode = if fits.is_ok() {
+                                ramps::Mode::Fits
+                            } else {
+                                ramps::Mode::Refused
+                            };
+                            ramps::draw(&painter, &to_screen, &ground, &blocks, r, mode);
+                            if fits.is_ok() && symmetry != Symmetry::None {
+                                let twin = ramps::mirrored(r, symmetry, map_size);
+                                ramps::draw(
+                                    &painter,
+                                    &to_screen,
+                                    &ground,
+                                    &blocks,
+                                    &twin,
+                                    ramps::Mode::Selected,
+                                );
+                            }
+                            ramp_note = fits.clone().err();
+                        }
+                        None => ramp_note = Some("No cliff edge near".into()),
+                    }
+                    ramp_hover = Some(RampHover { key, found });
+                    if let (Some(why), Some(at)) = (&ramp_note, response.hover_pos()) {
+                        reason(&painter, at, why);
+                    }
                 }
             }
             _ if strokes => {
@@ -3284,7 +3410,10 @@ pub fn show(
     }
     session.overlay.ghost = ghost;
     session.overlay.moved = std::mem::take(&mut moved);
-    session.blocks.ramp_note = ramp_note.map(str::to_string);
+    session.blocks.ramp_note = ramp_note;
+    if ramp_hover.is_some() {
+        session.blocks.ramp_hover = ramp_hover;
+    }
     // The mirror's twin of what the pointer would change.
     if symmetry != Symmetry::None
         && let Some(o) = &shown
@@ -3462,7 +3591,19 @@ pub fn show(
                                     ),
                                     None => crate::map::view::nearest(session, at[0], at[1]),
                                 });
+                        // Nothing else there: a ramp by its ground (D160).
+                        let ramp = picked
+                            .is_none()
+                            .then(|| blocks.ramp_under(at[0], at[1]))
+                            .flatten();
+                        if !adding || ramp.is_some() {
+                            session.blocks.ramp_selected = ramp;
+                            session.blocks.ramp_refused = None;
+                        }
                         let selection = &mut session.blocks.selection;
+                        if ramp.is_some() {
+                            selection.clear();
+                        }
                         match picked {
                             Some(item) if adding => match selection.iter().position(|s| *s == item)
                             {
@@ -3548,6 +3689,23 @@ pub fn show(
                     });
                 }
             }
+        } else if op.tool == BlockTool::Ramp {
+            // A click lays the ramp where it shows; Shift takes the ramp under the pointer
+            // away (an old ramp of blocks, D140, when no ramp object is there).
+            if let Some(&at) = op.path.first() {
+                if shift {
+                    match blocks.ramp_under(at[0], at[1]) {
+                        Some(i) => out.edits.extend(remove_ramp(session, i)),
+                        None => {
+                            op.reverse = true;
+                            op.point = Some(at);
+                            out.edits.extend(apply(session, &op));
+                        }
+                    }
+                } else if let Some((r, Ok(_))) = ramps::locate(&blocks, at, session.blocks.ramp) {
+                    out.edits.extend(place_ramp(session, r));
+                }
+            }
         } else {
             out.edits.extend(apply(session, &op));
         }
@@ -3611,6 +3769,9 @@ pub fn show(
         if b.kind == BlockKind::Ramp && b.ramp > 0 {
             text += &format!("  ·  falls {}", ramp::falls(b.ramp));
         }
+        if let Some(i) = blocks.ramp_under(p.x, p.z) {
+            text += &format!("  ·  ramp falls {}", blocks.ramps[i].fall.name());
+        }
         painter.text(
             rect.left_top() + egui::vec2(12.0, 12.0),
             egui::Align2::LEFT_TOP,
@@ -3618,6 +3779,27 @@ pub fn show(
             egui::FontId::proportional(12.0),
             TEXT,
         );
+    }
+    // A selected ramp: its outline on its ground; Delete takes it away, the cliff standing
+    // as before.
+    if session.blocks.tool == BlockTool::Select
+        && let Some(i) = session.blocks.ramp_selected
+    {
+        if i < blocks.ramps.len() {
+            let to_screen = |q: Vec3| project(view_projection, rect, q);
+            if let Some(map) = session.map.as_ref() {
+                let ground = |x: f32, z: f32| crate::map::tools::ground_at(map, x, z);
+                ramps::outline(&painter, &to_screen, &ground, &blocks, i);
+            }
+            if response.hovered()
+                && !ui.ctx().egui_wants_keyboard_input()
+                && (input.key_pressed(egui::Key::Delete) || input.key_pressed(egui::Key::Backspace))
+            {
+                out.edits.extend(remove_ramp(session, i));
+            }
+        } else {
+            session.blocks.ramp_selected = None;
+        }
     }
     // The selection: a ring round each, the name of one alone; Delete takes it away (a
     // camp member its camp).

@@ -697,6 +697,7 @@ fn describe_call(name: &str, input: &Value) -> String {
         "read_doc" => format!("Read {}", s("path")),
         "lab_run" => format!("Run the lab scenario {}", s("scenario")),
         "map_blocks" => format!("Blocks: {} on {}", s("op"), s("map")),
+        "map_ramps" => format!("Ramps: {} on {}", s("op"), s("map")),
         "map_shape" => format!("Shape: {} on {}", s("op"), s("map")),
         "map_details" => format!("Details: {} on {}", s("op"), s("map")),
         "map_lights" => format!("Lights on {}", s("map")),
