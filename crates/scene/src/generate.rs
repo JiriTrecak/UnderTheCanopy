@@ -630,10 +630,20 @@ fn behind_walls(
     let read = |b: &[u8], i: usize| {
         f32::from_le_bytes([b[i * 4], b[i * 4 + 1], b[i * 4 + 2], b[i * 4 + 3]])
     };
-    let mut sunk: Vec<f32> = (0..side * side).map(|i| read(&heights.0, i)).collect();
-    let drawn = sunk.clone();
-    let mut limit = vec![f32::INFINITY; side * side];
+    let drawn: Vec<f32> = (0..side * side).map(|i| read(&heights.0, i)).collect();
+    let mut sunk = drawn.clone();
     let mut walled = vec![false; side * side];
+    // Each top corner a wall sinks to its floor: the corner, its floor, its level, the
+    // least drop of its wall, the wall's top there, and the way in from the drop.
+    struct Sink {
+        i: usize,
+        floor: f32,
+        level: f32,
+        step: f32,
+        top: f32,
+        inward: (i32, i32),
+    }
+    let mut sinks: Vec<Sink> = Vec::new();
     for &((x, z), step) in cells {
         let corners = [(x, z), (x + 1, z), (x + 1, z + 1), (x, z + 1)]
             .map(|(cx, cz)| cz.min(side - 1) * side + cx.min(side - 1));
@@ -660,6 +670,31 @@ fn behind_walls(
                 .map(|&i| drawn[i])
                 .fold(f32::MAX, f32::min)
         };
+        // The way in from the drop: from the low corners to the high ones, to the
+        // nearest of the eight directions.
+        let at = |i: usize| Vec2::new((i % side) as f32, (i / side) as f32);
+        let (mut highs, mut lows) = (Vec2::ZERO, Vec2::ZERO);
+        let (mut nh, mut nl) = (0.0, 0.0);
+        for &i in &corners {
+            if high(i) {
+                highs += at(i);
+                nh += 1.0;
+            } else {
+                lows += at(i);
+                nl += 1.0;
+            }
+        }
+        let way = (highs / f32::max(nh, 1.0) - lows / f32::max(nl, 1.0)).normalize_or_zero();
+        let snap = |v: f32| {
+            if v > 0.38 {
+                1
+            } else if v < -0.38 {
+                -1
+            } else {
+                0
+            }
+        };
+        let inward = (snap(way.x), snap(way.y));
         for &i in &corners {
             walled[i] = true;
         }
@@ -675,26 +710,80 @@ fn behind_walls(
             let dropping = [corners[(k + 1) % 4], corners[(k + 3) % 4]]
                 .iter()
                 .any(|&n| steep(level - read(levels, n), step));
-            let to_floor = level > highest - step || dropping;
-            sunk[i] = sunk[i].min(if to_floor {
-                floor
+            if level > highest - step || dropping {
+                sinks.push(Sink {
+                    i,
+                    floor,
+                    level,
+                    step,
+                    top: top(level),
+                    inward,
+                });
             } else {
-                drawn[i] - UNDER_PLATE
-            });
-            if !to_floor {
+                sunk[i] = sunk[i].min(drawn[i] - UNDER_PLATE);
+            }
+        }
+    }
+    // The sheet falls a cell further in than the steep cell, behind the pieces' feet
+    // however far back they stand: the ground of its own level a cell in from each top
+    // corner of a wall along the cells sinks with it.
+    let mut sinking = vec![false; side * side];
+    for s in &sinks {
+        sinking[s.i] = true;
+    }
+    let mut deeper: Vec<Sink> = Vec::new();
+    for s in &sinks {
+        let (cx, cz) = ((s.i % side) as i32, (s.i / side) as i32);
+        // Along the cells only: along a diagonal the steep cell already reaches a diagonal
+        // back, and a cell more would stand past the plates' ragged backs, seen from above.
+        let steps: &[(i32, i32)] = match s.inward {
+            (dx, 0) if dx != 0 => &[(dx, 0)][..],
+            (0, dz) if dz != 0 => &[(0, dz)][..],
+            _ => &[],
+        };
+        for &(dx, dz) in steps {
+            let (x, z) = (cx + dx, cz + dz);
+            if x < 0 || z < 0 || x >= side as i32 || z >= side as i32 {
                 continue;
             }
-            // The ground round it on its own level bounds the sheet: no higher than the
-            // wall's top here.
-            let (cx, cz) = (i % side, i / side);
-            let top = top(level);
-            for nz in cz.saturating_sub(1)..=(cz + 1).min(side - 1) {
-                for nx in cx.saturating_sub(1)..=(cx + 1).min(side - 1) {
-                    let n = nz * side + nx;
-                    walled[n] = true;
-                    if !steep(read(levels, n) - level, step) {
-                        limit[n] = limit[n].min(drawn[i].min(top));
-                    }
+            let n = z as usize * side + x as usize;
+            // Only the plateau's own ground, at its very level: never into a hill's flank.
+            if !sinking[n] && (read(levels, n) - s.level).abs() < 0.05 {
+                sinking[n] = true;
+                deeper.push(Sink { i: n, ..*s });
+            }
+        }
+    }
+    sinks.extend(deeper);
+    // A floor never lies under lower ground beside it that is no wall's (a hill beside a
+    // wall's end): the sheet's side would stand open towards that ground.
+    let mut floor = vec![f32::INFINITY; side * side];
+    for s in &sinks {
+        floor[s.i] = floor[s.i].min(s.floor);
+    }
+    for s in &sinks {
+        let (cx, cz) = (s.i % side, s.i / side);
+        for nz in cz.saturating_sub(1)..=(cz + 1).min(side - 1) {
+            for nx in cx.saturating_sub(1)..=(cx + 1).min(side - 1) {
+                let n = nz * side + nx;
+                if !sinking[n] && steep(s.level - read(levels, n), s.step) {
+                    floor[s.i] = floor[s.i].max(drawn[n]);
+                }
+            }
+        }
+    }
+    let mut limit = vec![f32::INFINITY; side * side];
+    for s in &sinks {
+        let (cx, cz) = (s.i % side, s.i / side);
+        sunk[s.i] = sunk[s.i].min(floor[s.i].min(drawn[s.i]));
+        // The ground round it on its own level bounds the sheet: no higher than the wall's
+        // top here.
+        for nz in cz.saturating_sub(1)..=(cz + 1).min(side - 1) {
+            for nx in cx.saturating_sub(1)..=(cx + 1).min(side - 1) {
+                let n = nz * side + nx;
+                walled[n] = true;
+                if !sinking[n] && !steep(read(levels, n) - s.level, s.step) {
+                    limit[n] = limit[n].min(drawn[s.i].min(s.top));
                 }
             }
         }

@@ -531,6 +531,10 @@ fn fs_main(in: VsOut) -> SceneOut {
         surface.occlusion = mix(surface.occlusion, BACKING_SHADE, backing);
         surface.specular = surface.specular * (1.0 - backing);
     }
+    // The debug view of the backing (`CANOPY_SHOW_BACKING`): pure magenta, unlit.
+    if (terrain.under.y != 0u && backing > 0.0) {
+        return scene_out(vec4f(8.0, 0.0, 8.0, 1.0), world);
+    }
     let view = normalize(frame.eye.xyz - world);
     // A void draws no ground: only its abyss.
     let color = mix(surface_light(surface, view, frag.xy), frame.abyss.rgb, void_ground(world));
