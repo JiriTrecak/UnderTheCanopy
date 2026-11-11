@@ -432,6 +432,7 @@ pub(super) fn editor_ui(rig: &mut Rig, paths: &Paths) -> Result<()> {
     select_flows(&mut ui);
     light_flows(&mut ui);
     detail_flows(&mut ui);
+    scatter_flows(&mut ui);
     workbench_flows(&mut ui);
     atmosphere_flows(&mut ui);
     outline_flows(&mut ui, &scratch);
@@ -1979,6 +1980,153 @@ fn detail_flows(ui: &mut Ui) {
     undo_all(ui, 2);
     let clean = unsaved(ui) == 0;
     ui.check(clean, "undo takes the tool's details back");
+    ui.click("Blocks");
+    ui.frames(6);
+}
+
+/// The Scatter brush (D164) on Wood Grave: the tool by key and the dressed world it turns
+/// to, its labelled controls, a stroke of clover along a rim that lays ordinary scenery,
+/// lily pads on a pond (only on its water, drawn on the surface), the same call twice
+/// alike, erasing, and undo back to the map as it was.
+fn scatter_flows(ui: &mut Ui) {
+    use egui::{Key, Modifiers, PointerButton, pos2, vec2};
+    use serde_json::{Value, json};
+    const SCENERY: &str = "maps/skirmish/wood-grave.utcm/scenery.json";
+    // The south-west start plateau.s rim (level 3 over level 2), and a pond in the middle.
+    const RIM: [f32; 2] = [304.0, 634.0];
+    const POND: [f32; 2] = [434.0, 502.0];
+    ui.flow("scatter: open wood grave");
+    ui.editor.select(canopy_editor::Kind::Maps);
+    ui.settle();
+    load_map(ui, "Wood", "Wood grave");
+    ui.frames(30);
+    ui.check(ui.shows("Wood grave"), "wood grave opens");
+    let objects = |ui: &mut Ui| -> Vec<Value> {
+        ui.editor
+            .run_tool("read_document", json!({"document": SCENERY}))
+            .ok()
+            .and_then(|d| d["value"]["objects"].as_array().cloned())
+            .unwrap_or_default()
+    };
+    let original = objects(ui);
+    let view = pos2(900.0, 520.0);
+
+    ui.flow("scatter: the brush");
+    ui.send(vec![egui::Event::PointerMoved(view)]);
+    ui.key(Key::U, Modifiers::NONE);
+    ui.frames(30);
+    ui.check(on(ui, "Scatter"), "U picks Scatter");
+    ui.check(
+        ui.find("Generated").is_some_and(|w| w.on),
+        "the Scatter brush turns to the dressed world",
+    );
+    ui.check(
+        ["radius", "density", "smallest", "largest"]
+            .iter()
+            .all(|label| ui.find(label).is_some()),
+        "the brush's sliders are labelled",
+    );
+    ui.check(
+        ["Clover", "Lily pads"].iter().all(|s| ui.find(s).is_some()),
+        "the panel offers the sets",
+    );
+    ui.click("Clover");
+    ui.click("Rim");
+    ui.settle();
+    ui.check(
+        on(ui, "Rim") && ui.find("from the edge").is_some(),
+        "Rim keeps to an edge, its reach labelled",
+    );
+    ui.editor.set_map_camera(RIM, 46.0, 0.0, 0.9);
+    ui.settle();
+    let from = ui.editor.map_screen_point([311.0, 9.0, 620.0]);
+    let to = ui.editor.map_screen_point([296.0, 9.0, 646.0]);
+    let (from, to) = (
+        from.unwrap_or(view - vec2(140.0, 0.0)),
+        to.unwrap_or(view + vec2(140.0, 0.0)),
+    );
+    ui.drag(from, to, PointerButton::Primary);
+    ui.settle();
+    let laid = objects(ui);
+    let added: Vec<&Value> = laid.iter().skip(original.len()).collect();
+    ui.check(added.len() >= 5, "a stroke along the rim lays scenery");
+    ui.check(
+        laid[..original.len().min(laid.len())] == original[..],
+        "the map's other scenery is untouched",
+    );
+    // The set's own pieces, as its file lists them.
+    let clover: Vec<String> = ui
+        .editor
+        .run_tool(
+            "read_document",
+            json!({"document": "landscape/scatter/clover.json"}),
+        )
+        .ok()
+        .and_then(|d| d["value"]["pieces"].as_array().cloned())
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|p| p["scenery"].as_str().map(str::to_owned))
+        .collect();
+    ui.check(
+        !clover.is_empty()
+            && added.iter().all(|o| {
+                clover
+                    .iter()
+                    .any(|c| c == o["asset"].as_str().unwrap_or_default())
+            }),
+        "it lays the set's pieces",
+    );
+    ui.check(unsaved(ui) > 0, "the stroke is an edit");
+    // The world is made again with the new scenery (on another thread).
+    ui.frames(10);
+    ui.settle();
+    ui.frames(10);
+    let _ = ui.shoot("editor-ui-scatter-rim");
+
+    ui.flow("scatter: lily pads");
+    let pads = json!({
+        "map": "wood-grave", "op": "scatter", "set": "scatter.lily-pads",
+        "points": [POND, [POND[0] + 4.0, POND[1] + 2.0]], "radius": 16.0, "density": 0.55, "seed": 3,
+    });
+    let first = ui.editor.run_tool("map_scatter", pads.clone());
+    ui.settle();
+    let with_pads = objects(ui);
+    ui.check(
+        first
+            .as_ref()
+            .is_ok_and(|r| r["laid"].as_u64().unwrap_or(0) > 0),
+        "map_scatter lays lily pads on the pond",
+    );
+    ui.editor.set_map_camera(POND, 34.0, 0.0, 0.9);
+    ui.settle();
+    ui.frames(20);
+    let _ = ui.shoot("editor-ui-scatter-water");
+    ui.key(Key::Z, Modifiers::COMMAND);
+    ui.settle();
+    let _ = ui.editor.run_tool("map_scatter", pads);
+    ui.settle();
+    let again = objects(ui);
+    ui.check(again == with_pads, "the same call lays the same pieces");
+    let ground = ui.editor.run_tool(
+        "map_scatter",
+        json!({"map": "wood-grave", "op": "scatter", "set": "scatter.clover", "mode": "water", "points": [POND]}),
+    );
+    ui.check(ground.is_err(), "a ground set refuses the water mode");
+
+    ui.flow("scatter: erase and undo");
+    let erased = ui.editor.run_tool(
+        "map_scatter",
+        json!({"map": "wood-grave", "op": "erase", "set": "scatter.lily-pads", "points": [POND], "radius": 30.0}),
+    );
+    ui.settle();
+    let left = objects(ui).len();
+    ui.check(
+        erased.is_ok_and(|r| r["erased"].as_u64().unwrap_or(0) > 0) && left < with_pads.len(),
+        "erasing takes the set's pieces away",
+    );
+    undo_all(ui, 6);
+    let back = objects(ui) == original && unsaved(ui) == 0;
+    ui.check(back, "undo takes every stroke back");
     ui.click("Blocks");
     ui.frames(6);
 }

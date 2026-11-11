@@ -2,7 +2,7 @@
 //! vertex-pulled from level and depth textures), the ripple field and the caustics.
 
 use super::{
-    WAVES_SIZE, WaterDesc, WaterMesh, f16_bits, hash_lattice,
+    WAVES_SIZE, WaterDecal, WaterDesc, WaterMesh, f16_bits, hash_lattice,
     ripples::{self, RingInstance, Ripples},
     vertex_fields, wave_slopes,
 };
@@ -64,8 +64,31 @@ pub struct WaterStats {
     pub rings: u32,
 }
 
+/// One piece lying on the surface (D164), as the decal shader reads it.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, Pod, Zeroable)]
+struct DecalInstance {
+    /// x, 0, z, yaw.
+    place: [f32; 4],
+    /// Metres across, its sway's phase, 0, 0.
+    size: [f32; 4],
+}
+
+/// The pieces of one image: its group and their instances.
+struct DecalBatch {
+    group: wgpu::BindGroup,
+    instances: std::ops::Range<u32>,
+}
+
+/// The pieces lying on the surface, drawn over it (D164).
+struct Decals {
+    pipeline: wgpu::RenderPipeline,
+    batches: Vec<DecalBatch>,
+}
+
 pub struct WaterGpu {
     mesh: WaterMesh,
+    decals: Option<Decals>,
     origin: f32,
     index_buffer: wgpu::Buffer,
     pipeline: wgpu::RenderPipeline,
@@ -574,6 +597,18 @@ impl WaterGpu {
         };
         // The surface writes its depth: post effects see the water, not the bed.
         let pipeline = surface("fs_main", over, true);
+        let decals = decals(
+            device,
+            queue,
+            features,
+            pack,
+            &water.decals,
+            &module,
+            frame_layout,
+            &layout,
+            over,
+            &mut bytes,
+        );
 
         // Ripples: one instanced additive draw.
         let ripple_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -680,6 +715,7 @@ impl WaterGpu {
             draws: Vec::with_capacity(mesh.ranges.len()),
             origin: terrain.origin,
             mesh,
+            decals,
             index_buffer,
             pipeline,
             group,
@@ -865,8 +901,183 @@ impl WaterGpu {
         for &(start, count) in &self.draws {
             pass.draw_indexed(start..start + count, 0, 0..1);
         }
-        self.draws.len() as u32
+        let mut draws = self.draws.len() as u32;
+        // The pieces lying on it, over it: the surface's reflections and depth show
+        // round them (D164).
+        if let Some(decals) = &self.decals {
+            pass.set_pipeline(&decals.pipeline);
+            for batch in &decals.batches {
+                pass.set_bind_group(3, &batch.group, &[]);
+                pass.draw(0..6, batch.instances.clone());
+                draws += 1;
+            }
+        }
+        draws
     }
+
+    /// How many pieces lie on the surface (D164).
+    pub fn decals(&self) -> u32 {
+        self.decals.as_ref().map_or(0, |d| {
+            d.batches.iter().map(|b| b.instances.len() as u32).sum()
+        })
+    }
+}
+
+/// The pieces lying on the surface (D164), one batch per image, drawn with the water's
+/// own groups and one of their own; none when there are none. An image the pack lacks
+/// leaves its pieces out, with a warning.
+#[allow(clippy::too_many_arguments)]
+fn decals(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    features: GpuFeatures,
+    pack: &canopy_assets::Pack,
+    list: &[WaterDecal],
+    module: &wgpu::ShaderModule,
+    frame_layout: &wgpu::BindGroupLayout,
+    water_layout: &wgpu::BindGroupLayout,
+    blend: wgpu::BlendState,
+    bytes: &mut u64,
+) -> Option<Decals> {
+    if list.is_empty() {
+        return None;
+    }
+    let _span = tracing::info_span!("water_decals", pieces = list.len()).entered();
+    // Their images, in the order they first come; the pieces of each together.
+    let mut images: Vec<&str> = Vec::new();
+    for d in list {
+        if !images.contains(&d.image.as_str()) {
+            images.push(&d.image);
+        }
+    }
+    let mut instances = Vec::with_capacity(list.len());
+    let mut ranges = Vec::new();
+    let mut views = Vec::new();
+    for image in images {
+        let texture = match pack.texture(image) {
+            Ok(texture) => texture,
+            Err(error) => {
+                tracing::warn!(%error, image, "water piece image missing: its pieces not shown");
+                continue;
+            }
+        };
+        *bytes += texture
+            .meta
+            .mips
+            .iter()
+            .map(|m| u64::from(m.len))
+            .sum::<u64>();
+        views.push(
+            texture::upload(device, queue, features, &texture).create_view(&Default::default()),
+        );
+        let start = instances.len() as u32;
+        for d in list.iter().filter(|d| d.image == image) {
+            // A phase of its own from where it lies, for its sway.
+            let phase = (d.x * 12.9898 + d.z * 78.233).sin() * 43.758;
+            instances.push(DecalInstance {
+                place: [d.x, 0.0, d.z, d.yaw],
+                size: [d.size, phase, 0.0, 0.0],
+            });
+        }
+        ranges.push(start..instances.len() as u32);
+    }
+    if instances.is_empty() {
+        return None;
+    }
+    let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some("water pieces"),
+        contents: bytemuck::cast_slice(&instances),
+        usage: wgpu::BufferUsages::STORAGE,
+    });
+    *bytes += buffer.size();
+    let frag = wgpu::ShaderStages::FRAGMENT;
+    let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("water pieces"),
+        entries: &[
+            entry(
+                0,
+                wgpu::ShaderStages::VERTEX,
+                wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Storage { read_only: true },
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+            ),
+            entry(1, frag, tex(FILTERABLE, wgpu::TextureViewDimension::D2)),
+            entry(
+                2,
+                frag,
+                wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+            ),
+        ],
+    });
+    let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+        label: Some("water pieces"),
+        mag_filter: wgpu::FilterMode::Linear,
+        min_filter: wgpu::FilterMode::Linear,
+        mipmap_filter: wgpu::MipmapFilterMode::Linear,
+        anisotropy_clamp: 4,
+        ..Default::default()
+    });
+    let batches = views
+        .iter()
+        .zip(ranges)
+        .map(|(view, instances)| DecalBatch {
+            group: device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("water pieces"),
+                layout: &layout,
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: buffer.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: wgpu::BindingResource::TextureView(view),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 2,
+                        resource: wgpu::BindingResource::Sampler(&sampler),
+                    },
+                ],
+            }),
+            instances,
+        })
+        .collect();
+    let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("water pieces"),
+        bind_group_layouts: &[
+            Some(frame_layout),
+            Some(water_layout),
+            // Not the mirror's: the pieces never read it, and its texture would take the
+            // fragment stage past WebGPU's 16 sampled textures (D2).
+            None,
+            Some(&layout),
+        ],
+        immediate_size: 0,
+    });
+    let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("water pieces"),
+        layout: Some(&pipeline_layout),
+        vertex: wgpu::VertexState {
+            module,
+            entry_point: Some("vs_decal"),
+            compilation_options: Default::default(),
+            buffers: &[],
+        },
+        primitive: wgpu::PrimitiveState::default(),
+        depth_stencil: Some(targets::scene_depth(false)),
+        multisample: targets::scene_multisample(false),
+        fragment: Some(wgpu::FragmentState {
+            module,
+            entry_point: Some("fs_decal"),
+            compilation_options: Default::default(),
+            targets: &targets::forward_targets(Some(blend), true),
+        }),
+        multiview_mask: None,
+        cache: None,
+    });
+    Some(Decals { pipeline, batches })
 }
 
 /// A pipeline drawing into one single-sample target with no vertex buffers.

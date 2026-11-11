@@ -741,7 +741,11 @@ pub fn build(
             }
         }
     }
-    let water = WaterDesc { profiles, flow };
+    let water = WaterDesc {
+        profiles,
+        flow,
+        decals: Vec::new(),
+    };
     let s = &biome.surroundings;
     let abyss = abyss(data, &decoded.heights, biome);
     let terrain = TerrainDesc {

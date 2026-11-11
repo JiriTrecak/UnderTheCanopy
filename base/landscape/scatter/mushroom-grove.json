@@ -1,0 +1,36 @@
+{
+  "id": "scatter.mushroom-grove",
+  "name": "Mushroom grove",
+  "pieces": [
+    {
+      "scenery": "scenery.wood-grave-mushroom-large-dome",
+      "weight": 1,
+      "radius": 4.5
+    },
+    {
+      "scenery": "scenery.wood-grave-mushroom-large-flat",
+      "weight": 1,
+      "radius": 5
+    },
+    {
+      "scenery": "scenery.wood-grave-mushroom-round",
+      "weight": 3,
+      "radius": 1.8
+    },
+    {
+      "scenery": "scenery.wood-grave-mushroom-cone",
+      "weight": 3,
+      "radius": 1.2
+    },
+    {
+      "scenery": "scenery.wood-grave-mushroom-cap",
+      "weight": 3,
+      "radius": 2.2
+    },
+    {
+      "scenery": "scenery.wood-grave-mushroom-cluster",
+      "weight": 4,
+      "radius": 1.15
+    }
+  ]
+}

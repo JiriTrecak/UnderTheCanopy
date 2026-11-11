@@ -1,0 +1,7 @@
+{
+  "id": "scenery.water-leaf-c",
+  "name": "Floating oak leaf, russet",
+  "category": "water",
+  "type": "water",
+  "model": "asset.models.environment.water-leaf-c"
+}

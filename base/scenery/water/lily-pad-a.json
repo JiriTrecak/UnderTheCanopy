@@ -1,0 +1,7 @@
+{
+  "id": "scenery.water-lily-pad-a",
+  "name": "Lily pad",
+  "category": "water",
+  "type": "water",
+  "model": "asset.models.environment.water-lily-pad-a"
+}

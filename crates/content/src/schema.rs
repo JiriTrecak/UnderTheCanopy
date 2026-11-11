@@ -149,6 +149,7 @@ pub fn of_document(path: &str) -> Option<Value> {
         "scenery" => root::<SceneryDefinition>(),
         "assets" if rest.ends_with("/asset.json") => root::<AssetDefinition>(),
         "landscape" if rest.starts_with("water/") => root::<WaterFile>(),
+        "landscape" if rest.starts_with("scatter/") => root::<crate::scatter::ScatterSet>(),
         "landscape" if rest.starts_with("atmospheres/") => {
             root::<crate::atmosphere::AtmosphereFile>()
         }

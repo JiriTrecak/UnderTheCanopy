@@ -740,6 +740,7 @@ pub(super) fn panel(ui: &mut Ui, session: &mut Session, sub: Sub) {
             shape(ui, session, true);
         }
         Sub::Details => detail_settings(ui, session),
+        Sub::Scatter => scatter_settings(ui, session),
         Sub::Plants | Sub::Gameplay | Sub::Scenery | Sub::Cameras => {
             let section_of = sub.section().unwrap_or(Section::Gameplay);
             place_settings(ui, session, section_of);
@@ -1015,6 +1016,102 @@ fn detail_settings(ui: &mut Ui, session: &mut Session) {
     } else {
         note(ui, "Click lays one · drag turns it · Shift erases.");
     }
+}
+
+/// The Scatter brush (D164): the set it lays, its size, density and scale, and where it
+/// lays (anywhere, along a rim, a cliff's foot or a bank; a water set on water).
+fn scatter_settings(ui: &mut Ui, session: &mut Session) {
+    use super::scatter::{Mode, REACH_MOST, WIDEST};
+    let dressed = matches!(
+        session.blocks.view,
+        super::View::Generated | super::View::Split
+    );
+    let brush = &mut session.blocks.scatter;
+    if brush.sets.is_empty() {
+        note(ui, "No scatter sets: add one in landscape/scatter.");
+        return;
+    }
+    section(ui, "Set");
+    let chosen = brush
+        .sets
+        .iter()
+        .find(|s| s.id == brush.set)
+        .unwrap_or(&brush.sets[0])
+        .id
+        .clone();
+    let options: Vec<(&str, &str)> = brush
+        .sets
+        .iter()
+        .map(|s| (s.id.as_str(), s.name.as_str()))
+        .collect();
+    if let Some(id) = segments(ui, chosen.as_str(), &options) {
+        brush.set = id.to_string();
+    }
+    let Some(set) = brush
+        .sets
+        .iter()
+        .find(|s| s.id == brush.set)
+        .or(brush.sets.first())
+        .cloned()
+    else {
+        return;
+    };
+    note(ui, &set.pieces.join(", "));
+    section(ui, "Brush   [ ]");
+    ui.add(
+        egui::Slider::new(&mut brush.radius, 1.0..=WIDEST)
+            .step_by(0.5)
+            .suffix(" m")
+            .text("radius"),
+    );
+    ui.add(
+        egui::Slider::new(&mut brush.density, 0.02..=1.0)
+            .step_by(0.02)
+            .text("density"),
+    );
+    let mut scale = brush.scale.unwrap_or([0.7, 1.3]);
+    let before = scale;
+    ui.add(
+        egui::Slider::new(&mut scale[0], 0.2..=3.0)
+            .step_by(0.05)
+            .text("smallest"),
+    );
+    ui.add(
+        egui::Slider::new(&mut scale[1], 0.2..=3.0)
+            .step_by(0.05)
+            .text("largest"),
+    );
+    if scale != before {
+        scale[1] = scale[1].max(scale[0]);
+        brush.scale = Some(scale);
+    }
+    if brush.scale.is_some() && segment(ui, false, "Set's own scale") {
+        brush.scale = None;
+    }
+    section(ui, "Lays");
+    if set.water {
+        note(ui, "On water, densest at the banks.");
+    } else {
+        let modes: Vec<(Mode, &str)> = Mode::GROUND.iter().map(|m| (*m, m.name())).collect();
+        if let Some(mode) = segments(ui, brush.mode, &modes) {
+            brush.mode = mode;
+        }
+        if brush.mode.edge() {
+            ui.add(
+                egui::Slider::new(&mut brush.reach, 1.0..=REACH_MOST)
+                    .step_by(1.0)
+                    .suffix(" cells")
+                    .text("from the edge"),
+            );
+        }
+    }
+    if let Some(said) = &brush.note {
+        note(ui, said);
+    }
+    if !dressed {
+        note(ui, "Scenery shows in the Generated view.");
+    }
+    note(ui, "Drag to lay · Shift takes the set's pieces away.   U");
 }
 
 /// A key's chip beside the view switch's buttons.

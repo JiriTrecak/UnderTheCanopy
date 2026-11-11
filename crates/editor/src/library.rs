@@ -151,6 +151,7 @@ impl Kind {
                 ("Assets", ASSETS),
                 ("Sounds", SOUNDS),
                 ("Scenery", SCENERY),
+                ("Scatter sets", canopy_content::scatter::SCATTER),
                 ("Biomes", BIOMES),
                 ("Water", WATER),
             ],

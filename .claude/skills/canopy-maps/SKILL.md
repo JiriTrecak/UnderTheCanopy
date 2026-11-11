@@ -103,6 +103,8 @@ Optional, all shown only (D118; the simulation never reads them, and an object w
 
 The editor keeps these fields as it moves and copies objects. The map check holds them in range; the content check (with the map) knows the effects and that a light is whole.
 
+A scenery of `type` `water` (D164: lily pads, floating leaves) lies on the water's surface wherever it is placed, riding its swells; `elevation` and `heightMode` do not move it. The editor's Scatter brush (MCP `map_scatter`, skill canopy-editor) lays sets of scenery as ordinary objects.
+
 Order matters. The simulation turns each harvestable piece standing on playable ground into a resource, numbered in object order. Only the first one on a cell counts. The base game's trees are not harvestable (D62): they are scenery whose blockers close the ground.
 
 **Substance Deposits** (`building.neutral.corrupted-root`) are entities, like amber mines. A race's Substance Well is built exactly on one (`placementOn`), so place each on flat, open, dry ground every army can walk to, with its 8-cell footprint on the building lattice (edges at -0.5 + 4k) and its 3-cell clearance free of trees and other buildings.

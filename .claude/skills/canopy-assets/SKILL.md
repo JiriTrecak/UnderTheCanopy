@@ -116,6 +116,15 @@ Optional fields:
 - `light`: the point light it always gives (D118): `x, y, z` offset in model metres from the origin or from `socket` (a `socket_*` name or node of the model), `color` `#rrggbb`, `intensity` 0–64, `range` metres (above 0, at most 48; times the placement's scale), `falloff` (`warcraft`, the default since D121: Warcraft III's own lighting, `intensity · colour · (1 − d / range) · N·L` in display values, so intensity 1 lights a surface facing it as brightly as its own colour and the Warcraft lights on a surface together light it at most that brightly: tight pools with bright, saturated hearts that run to yellow-white, about 0.5 for a lantern's glow, 1–1.5 for a torch whose pool should read at night, Warcraft's light records as they are; `linear`: `intensity · (1 − d / range)` in light, broad, soft washes (D118); `physical`: the spells' windowed inverse square, `intensity / d²`), optional `flicker: {amount 0–1, rate 0.1–30 per second}` (shown only, each placement on its own phase). It lights the terrain, scenery, units and buildings, casts no shadow;
 - `effects`: up to 4 looping effects it plays while on screen (D118), `{effect, socket?, x?, y?, z?}`: a torch's flame, a brazier's fire, spores. Each placement starts at its own phase. Particle, decal, ribbon and graph layers play; light, mesh and sound layers do not (the piece's light is its `light`: scenery lights scale to hundreds per map, while the 8 effect lights stay the spells'), so `effect.fire.torch` on a torch shows its flame and the torch's `light` lights the ground;
 - `editorHidden`.
+- `type`: `prop` (the default for placed pieces) or `water` (D164): a **water piece**, a flat card lying on the water's surface (lily pads, floating leaves). Its model is a card a metre across at scale 1 embedding its picture (`tools/props/water_pieces.py` makes them from gpt-image paintings: straight colour, alpha cut, colour bled past the edge); the water draws that picture riding its swells, not the scenery pass. It has no blockers, deck or harvesting, and shows only on water.
+
+**Scatter sets** (D164), `landscape/scatter/<name>.json`, id `scatter.<name>`, are what the editor's Scatter brush lays: `{"id", "name", "pieces": [{"scenery", "weight"?, "radius"?}], "scale"?: [min, max]}`. `weight` is how often a piece is picked (1), `radius` how far other pieces keep from its middle in metres at scale 1 (half the widest side of its largest blocker, or 1 m; a water piece 0.45), `scale` the range pieces are laid at (0.7–1.3). A set is all ground pieces or all water pieces. Add one for each family of pieces that belong together (a map's ground cover, its pads):
+
+```json
+{"id": "scatter.example-cover", "name": "Example cover",
+ "pieces": [{"scenery": "scenery.example-clover", "weight": 3}, {"scenery": "scenery.example-moss", "radius": 2.5}],
+ "scale": [0.8, 1.2]}
+```
 
 A lit torch:
 

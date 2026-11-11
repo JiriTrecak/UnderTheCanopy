@@ -439,7 +439,9 @@ pub fn build(
         .collect();
     let colors = player_colors(&look.players, map);
     let mut sockets = socket_finder(pack);
-    let scene = statics::build(world, content, map, &scenery, &surface, &mut sockets);
+    let mut scene = statics::build(world, content, map, &scenery, &surface, &mut sockets);
+    let mut water = water;
+    water.decals = std::mem::take(&mut scene.water_decals);
     let details = details::of_map(
         map,
         generated.as_ref().map(|g| g.standing.as_slice()),
