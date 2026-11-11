@@ -10,20 +10,6 @@
   "biome": "wood-grave",
   "entities": [
     {
-      "id": "amber.1",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 701.5,
-        "y": 721.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
       "id": "amber.2",
       "definition": "building.neutral.amber-mine",
       "position": {
@@ -52,20 +38,6 @@
       }
     },
     {
-      "id": "amber.4",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 189.5,
-        "y": 269.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
       "id": "amber.5",
       "definition": "building.neutral.amber-mine",
       "position": {
@@ -85,20 +57,6 @@
       "position": {
         "x": 709.5,
         "y": 505.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.7",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 685.5,
-        "y": 725.5
       },
       "rotation": 0.0,
       "owner": "none",
@@ -141,20 +99,6 @@
       "position": {
         "x": 609.5,
         "y": 625.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.11",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 693.5,
-        "y": 721.5
       },
       "rotation": 0.0,
       "owner": "none",
@@ -276,34 +220,6 @@
       }
     },
     {
-      "id": "amber.20",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 217.5,
-        "y": 253.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.21",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 213.5,
-        "y": 249.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
       "id": "amber.22",
       "definition": "building.neutral.amber-mine",
       "position": {
@@ -351,34 +267,6 @@
       "position": {
         "x": 605.5,
         "y": 269.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.26",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 709.5,
-        "y": 713.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.27",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 713.5,
-        "y": 701.5
       },
       "rotation": 0.0,
       "owner": "none",
@@ -640,20 +528,6 @@
       }
     },
     {
-      "id": "amber.46",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 197.5,
-        "y": 253.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
       "id": "amber.47",
       "definition": "building.neutral.amber-mine",
       "position": {
@@ -850,20 +724,6 @@
       }
     },
     {
-      "id": "amber.61",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 205.5,
-        "y": 253.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
       "id": "amber.62",
       "definition": "building.neutral.amber-mine",
       "position": {
@@ -920,20 +780,6 @@
       }
     },
     {
-      "id": "amber.66",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 189.5,
-        "y": 261.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
       "id": "amber.67",
       "definition": "building.neutral.amber-mine",
       "position": {
@@ -967,20 +813,6 @@
       "position": {
         "x": 189.5,
         "y": 477.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.70",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 185.5,
-        "y": 273.5
       },
       "rotation": 0.0,
       "owner": "none",
@@ -1158,34 +990,6 @@
       }
     },
     {
-      "id": "amber.83",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 709.5,
-        "y": 705.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.84",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 681.5,
-        "y": 721.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
       "id": "amber.85",
       "definition": "building.neutral.amber-mine",
       "position": {
@@ -1295,20 +1099,6 @@
       "initialState": {
         "construction": "complete",
         "amount": 900
-      }
-    },
-    {
-      "id": "amber.93",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 709.5,
-        "y": 697.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
       }
     },
     {
@@ -1536,20 +1326,6 @@
       }
     },
     {
-      "id": "amber.110",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 189.5,
-        "y": 277.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
       "id": "amber.111",
       "definition": "building.neutral.amber-mine",
       "position": {
@@ -1690,37 +1466,11 @@
       }
     },
     {
-      "id": "deposit.1",
-      "definition": "building.neutral.corrupted-root",
-      "position": {
-        "x": 231.5,
-        "y": 251.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete"
-      }
-    },
-    {
       "id": "deposit.2",
       "definition": "building.neutral.corrupted-root",
       "position": {
         "x": 347.5,
         "y": 703.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete"
-      }
-    },
-    {
-      "id": "deposit.3",
-      "definition": "building.neutral.corrupted-root",
-      "position": {
-        "x": 711.5,
-        "y": 687.5
       },
       "rotation": 0.0,
       "owner": "none",
@@ -1812,19 +1562,6 @@
       "position": {
         "x": 671.5,
         "y": 475.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete"
-      }
-    },
-    {
-      "id": "deposit.11",
-      "definition": "building.neutral.corrupted-root",
-      "position": {
-        "x": 667.5,
-        "y": 727.5
       },
       "rotation": 0.0,
       "owner": "none",
@@ -1929,19 +1666,6 @@
       "position": {
         "x": 227.5,
         "y": 503.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete"
-      }
-    },
-    {
-      "id": "deposit.20",
-      "definition": "building.neutral.corrupted-root",
-      "position": {
-        "x": 187.5,
-        "y": 291.5
       },
       "rotation": 0.0,
       "owner": "none",

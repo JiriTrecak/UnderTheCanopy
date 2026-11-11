@@ -193,10 +193,26 @@ class Dresser:
             piece('mushroom-e', 'scenery.wood-grave-mushroom-giant', right + 55, p['z'] + 300, 0.8, 0.9),
             piece('mushroom-f', 'scenery.giants-porcini', p['x'] - 60, p['z'] + 330, 0.65, 2.6),
         ]
+        # Its twin across the map's middle (Jiri: two landmarks), as the map mirrors its
+        # starts through a point.
+        m = json.load(open(os.path.join(PACKAGE, 'map.json')))
+        s1, s2 = m['playerStarts'][0], m['playerStarts'][1]
+        cx, cz = s1['x'] + s2['x'], s1['z'] + s2['z']
+        tree = placed[0]
+        placed.insert(1, dict(tree, id='look-giant-tree-2', x=round(cx - tree['x'], 2), z=round(cz - tree['z'], 2),
+                              yaw=round((tree['yaw'] + math.pi) % (2 * math.pi), 3)))
         placed = [o for o in placed if -16 < o['x'] < size + 16 and -16 < o['z'] < size + 16]
+        # The expansions under the trees' roots go (Jiri): every mine and deposit within
+        # 215 m of either trunk's axis.
+        axes = [axis, (cx - axis[0], cz - axis[1])]
+        D = f'maps/showcase/{M}.utcm/map.json'
+        entities = m['entities']
+        kept = [e for e in entities
+                if all(math.hypot(e['position']['x'] - a, e['position']['y'] - b) >= 215 for a, b in axes)]
         self.c.call('edit', label='Wood Grave Look: landmarks', commands=[
-            {'op': 'set', 'document': SCENERY, 'pointer': '/objects', 'value': objs + placed}])
-        print('landmarks', len(placed))
+            {'op': 'set', 'document': SCENERY, 'pointer': '/objects', 'value': objs + placed},
+            {'op': 'set', 'document': D, 'pointer': '/entities', 'value': kept}])
+        print('landmarks', len(placed), 'placed;', len(entities) - len(kept), 'entities under the roots removed')
 
     def frame_dabs(self, radii=(32, 18, 10, 6)):
         """Dabs that cover the frame, each wholly on it: the largest brush that fits, then
