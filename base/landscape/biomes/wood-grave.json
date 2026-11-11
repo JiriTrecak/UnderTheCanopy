@@ -6,11 +6,11 @@
   "water": "water.wood-grave-pool",
   "terrain": {
     "soil": {
-      "albedo": "asset.terrain.forest-soil-15-fine-litter",
-      "normal": "asset.terrain.forest-soil-15-fine-litter-normal",
-      "tiling": 0.25,
+      "albedo": "asset.terrain.forest-soil-31-reference-earth",
+      "normal": "asset.terrain.forest-soil-31-reference-earth-normal",
+      "tiling": 0.2,
       "blend": -1,
-      "tint": "#fff4f2"
+      "tint": "#e4e5fc"
     },
     "grass": {
       "albedo": "asset.terrain.forest-soil-02-damp-brown",
@@ -198,6 +198,12 @@
         "albedo": "asset.terrain.forest-soil-01-warm-brown",
         "normal": "asset.terrain.forest-soil-01-warm-brown-normal",
         "tiling": 0.25,
+        "blend": 0.3
+      },
+      {
+        "albedo": "asset.terrain.forest-soil-32-calm-earth",
+        "normal": "asset.terrain.forest-soil-32-calm-earth-normal",
+        "tiling": 0.1667,
         "blend": 0.3
       }
     ]

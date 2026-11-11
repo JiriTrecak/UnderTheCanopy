@@ -1,0 +1,137 @@
+"""Paints a map's ground cell by cell (D125, `terrain/ground.grid`) the way Wood Grave's
+reference lays its soils (D161, D163): a starting point to paint over by hand in the block
+editor.
+
+    python3 tools/terrain/paint_soils.py <map package> [--open 0] [--damp 19] [--tops 20] [--wet 3]
+        [--damp-reach 3] [--cliff-reach 1.6] [--tops-reach 6]
+
+- the waterbed under water;
+- the tops' soil in a wandering band back from every rim, so a narrow island is all of it;
+- the damp soil in a wandering band out from every shore and every cliff's foot;
+- the open soil everywhere else.
+
+Values are the biome's ground layers (0 the base soil, n its terrain layer n in order:
+soil, grass, dirt, waterbed, stones, rock, extras); the defaults are the `wood-grave`
+biome's picks. Distances are in cells and run over ground of one level only."""
+import argparse, math, os, struct, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import grids
+
+# canopy_content::map::blocks: level n stands at n · LEVEL_HEIGHT metres.
+LEVEL_HEIGHT = 3.0
+HALO = 16
+
+
+def noise(x, z, scale, seed):
+    """Smooth value noise in 0..1, two octaves."""
+    def hash2(i, j):
+        h = (i * 374761393 + j * 668265263 + seed * 2147483647) & 0xFFFFFFFF
+        h = ((h ^ (h >> 13)) * 1274126177) & 0xFFFFFFFF
+        return (h ^ (h >> 16)) / 0xFFFFFFFF
+
+    def value(x, z):
+        i, j = math.floor(x), math.floor(z)
+        fx, fz = x - i, z - j
+        fx, fz = fx * fx * (3 - 2 * fx), fz * fz * (3 - 2 * fz)
+        a, b = hash2(i, j), hash2(i + 1, j)
+        c, d = hash2(i, j + 1), hash2(i + 1, j + 1)
+        return (a + (b - a) * fx) * (1 - fz) + (c + (d - c) * fx) * fz
+    return (2 * value(x / scale, z / scale) + value(2 * x / scale, 2 * z / scale)) / 3
+
+
+def chamfer(span, seeds, group):
+    """Distance (cells, 8-connected) from the seed cells, only between cells of one group
+    (a level; None never passes)."""
+    INF = 1e9
+    dist = [0.0 if s else INF for s in seeds]
+    passes = ((range(span), ((-1, 0, 1.0), (0, -1, 1.0), (-1, -1, 1.414), (1, -1, 1.414))),
+              (range(span - 1, -1, -1), ((1, 0, 1.0), (0, 1, 1.0), (1, 1, 1.414), (-1, 1, 1.414))))
+    for order, steps in passes:
+        for cz in order:
+            row = cz * span
+            for cx in order:
+                i = row + cx
+                g = group[i]
+                if g is None:
+                    continue
+                best = dist[i]
+                for dx, dz, w in steps:
+                    x, z = cx + dx, cz + dz
+                    if 0 <= x < span and 0 <= z < span:
+                        j = z * span + x
+                        if group[j] == g and dist[j] + w < best:
+                            best = dist[j] + w
+                dist[i] = best
+    return dist
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument('map')
+    p.add_argument('--open', type=int, default=0)
+    p.add_argument('--damp', type=int, default=19)
+    p.add_argument('--tops', type=int, default=20)
+    p.add_argument('--wet', type=int, default=3)
+    p.add_argument('--damp-reach', type=float, default=3.0)
+    p.add_argument('--cliff-reach', type=float, default=1.6)
+    p.add_argument('--tops-reach', type=float, default=6.0)
+    a = p.parse_args()
+    terrain = os.path.join(a.map, 'terrain')
+    _, side, _, raw = grids.read(os.path.join(terrain, 'heights.grid'))
+    heights = struct.unpack(f'<{side * side}f', raw)
+    _, _, _, raw = grids.read(os.path.join(terrain, 'water-heights.grid'))
+    water = struct.unpack(f'<{side * side}f', raw)
+    span = side - 1
+    n = span * span
+    level, wet = [0] * n, [False] * n
+    for cz in range(span):
+        for cx in range(span):
+            corners = [(cz + dz) * side + cx + dx for dz in (0, 1) for dx in (0, 1)]
+            i = cz * span + cx
+            level[i] = max(0, round(max(heights[c] for c in corners) / LEVEL_HEIGHT))
+            wet[i] = any(water[c] > heights[c] for c in corners)
+
+    def neighbours(i):
+        cz, cx = divmod(i, span)
+        for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            x, z = cx + dx, cz + dz
+            if 0 <= x < span and 0 <= z < span:
+                yield z * span + x
+
+    dry = [None if wet[i] else level[i] for i in range(n)]
+    rim, foot, shore = [False] * n, [False] * n, [False] * n
+    for i in range(n):
+        if wet[i]:
+            continue
+        for j in neighbours(i):
+            if wet[j]:
+                shore[i] = True
+            elif level[j] < level[i]:
+                rim[i] = True
+            elif level[j] > level[i]:
+                foot[i] = True
+    to_rim = chamfer(span, rim, dry)
+    to_foot = chamfer(span, foot, dry)
+    to_shore = chamfer(span, shore, dry)
+    out = bytearray(n)
+    for cz in range(span):
+        for cx in range(span):
+            i = cz * span + cx
+            x, z = cx - HALO + 0.5, cz - HALO + 0.5
+            if wet[i]:
+                out[i] = a.wet
+                continue
+            band = a.tops_reach * (0.6 + 0.8 * noise(x, z, 9, 211))
+            wander = 0.5 + noise(x, z, 7, 223)
+            if to_rim[i] < band:
+                out[i] = a.tops
+            elif to_shore[i] < a.damp_reach * wander or to_foot[i] < a.cliff_reach * wander:
+                out[i] = a.damp
+            else:
+                out[i] = a.open
+    grids.write(os.path.join(terrain, 'ground.grid'), 2, span, span, bytes(out))
+    print('painted', span, 'x', span, 'cells')
+
+
+if __name__ == '__main__':
+    main()
