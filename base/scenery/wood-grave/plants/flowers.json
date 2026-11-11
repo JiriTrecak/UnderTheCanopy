@@ -1,0 +1,7 @@
+{
+  "id": "scenery.wood-grave-flowers",
+  "name": "Orange flowers",
+  "category": "foliage",
+  "type": "prop",
+  "model": "asset.models.environment.wood-grave-flowers"
+}

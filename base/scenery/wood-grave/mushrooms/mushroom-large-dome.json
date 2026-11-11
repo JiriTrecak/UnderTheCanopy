@@ -1,0 +1,16 @@
+{
+  "id": "scenery.wood-grave-mushroom-large-dome",
+  "name": "Large domed mushroom",
+  "category": "foliage",
+  "type": "prop",
+  "model": "asset.models.environment.wood-grave-mushroom-large-dome",
+  "blockers": [
+    {
+      "width": 3.53,
+      "depth": 3.76,
+      "shape": "ellipse",
+      "x": 0.44,
+      "z": 0.62
+    }
+  ]
+}

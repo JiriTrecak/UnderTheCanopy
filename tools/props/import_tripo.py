@@ -11,6 +11,9 @@ trims an overshoot; static rock with "detail" comes at full detail and is reduce
 `shading` and `display`} (optional)}]}.
 
 Optional per item, applied in this order before sizing:
+- "pick": {"x": [from, to], "y": [from, to]} keeps one piece of a sheet (several objects
+  generated apart in one Tripo model, sharing its texture): the loose parts whose centres lie
+  in those shares of the model's width (left to right in the concept) and depth;
 - "flat": true turns a flat piece (leaf, feather) that Tripo stood up at the concept's camera
   angle so it lies on the ground, its shown side up;
 - "upright": true turns a tall piece Tripo leaned over so its longest axis stands vertical;
@@ -156,6 +159,44 @@ def close_holes(obj):
     bm.free()
 
 
+def pick(obj, ranges):
+    """Keeps one piece of a sheet (several objects generated side by side in one Tripo model):
+    the loose parts whose centres lie in the given shares of the model's extent along Blender's
+    x (left to right in the concept) and y (front to back)."""
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    # Tripo splits vertices along UV seams: weld them first, so a part is one piece and not
+    # many UV islands whose centres may stray over the next object's range.
+    co = np.array([v.co[:] for v in bm.verts])
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=float((co.max(axis=0) - co.min(axis=0)).max()) * 1e-5)
+    co = np.array([v.co[:] for v in bm.verts])
+    lo, hi = co.min(axis=0), co.max(axis=0)
+    seen, drop = set(), []
+    for start in bm.faces:
+        if start in seen:
+            continue
+        island, front = [], [start]
+        seen.add(start)
+        while front:
+            f = front.pop()
+            island.append(f)
+            for e in f.edges:
+                for o in e.link_faces:
+                    if o not in seen:
+                        seen.add(o)
+                        front.append(o)
+        pts = np.array([v.co[:] for f in island for v in f.verts])
+        centre = (pts.min(axis=0) + pts.max(axis=0)) / 2
+        share = (centre - lo) / np.maximum(hi - lo, 1e-9)
+        keep = all(r[0] <= share[a] <= r[1] for a, r in ((0, ranges.get('x')), (1, ranges.get('y'))) if r)
+        if not keep:
+            drop.extend(island)
+    bmesh.ops.delete(bm, geom=drop, context='FACES')
+    bm.to_mesh(obj.data)
+    bm.free()
+
+
 def process(item):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     materials.import_glb(os.path.join(SOURCE, item['glb']), item.get('materials'))
@@ -174,6 +215,8 @@ def process(item):
             bpy.data.objects.remove(o, do_unlink=True)
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     import mathutils
+    if 'pick' in item:
+        pick(obj, item['pick'])
     if 'lay' in item:
         # Lay a standing piece down (degrees about X, Y, Z), then squash its height.
         rx, ry, rz = (math.radians(a) for a in item['lay'])

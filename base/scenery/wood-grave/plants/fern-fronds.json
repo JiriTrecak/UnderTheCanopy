@@ -1,0 +1,7 @@
+{
+  "id": "scenery.wood-grave-fern-fronds",
+  "name": "Fern fronds",
+  "category": "foliage",
+  "type": "prop",
+  "model": "asset.models.environment.wood-grave-fern-fronds"
+}

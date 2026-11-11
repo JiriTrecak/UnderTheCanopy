@@ -1,0 +1,44 @@
+{
+  "id": "asset.models.environment.wood-grave-reeds-tall",
+  "name": "Cattail reeds",
+  "kind": "foliage",
+  "tags": [
+    "wood-grave",
+    "tripo",
+    "reed"
+  ],
+  "resources": [
+    {
+      "role": "geometry",
+      "index": 1,
+      "format": "glb"
+    },
+    {
+      "role": "source",
+      "index": 1,
+      "format": "blend"
+    }
+  ],
+  "transform": {
+    "scale": 1,
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "up": "Y",
+    "forward": "+Z"
+  },
+  "capabilities": {
+    "groundContact": {
+      "mode": "pivot"
+    },
+    "wind": {
+      "mode": "tree",
+      "strength": 0.05,
+      "speed": 0.7,
+      "stiffness": 0.6
+    }
+  },
+  "license": "Generated with Tripo (image to 3D) from a gpt-image-2 concept for Under the Canopy; made game-ready by tools/props/import_tripo.py (tools/props/wood_grave.json)."
+}

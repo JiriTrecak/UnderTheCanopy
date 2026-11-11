@@ -106,6 +106,9 @@ Rig the retopologised model, not the full-detail one.
    mv ~/Downloads/"$f" <scratchpad>/models/<race>-<name>.glb
    ```
    Leave nothing of yours in Downloads, and never commit a raw export.
+4. Click both Export buttons with `computer` (a ref or coordinates), never from `javascript_tool`: a scripted click converts the model but Chrome drops the download, and after that the tab may block further downloads (open a fresh tab). Exports now arrive as `tripo_convert_<id>.glb`. When another agent exports at the same time, check a file is yours (its size and triangle count) before moving it.
+
+**Several small pieces from one generation** (plants, ground-cover clumps, mushroom sets): paint them as one sheet, a row of separate objects well apart, generate once and Retopo to the sum of their budgets; `import_tripo.py`'s `"pick"` then keeps one piece per item by where it lies in the sheet (`tools/props/wood_grave.json`).
 
 ## After export: the import step fixes the materials
 

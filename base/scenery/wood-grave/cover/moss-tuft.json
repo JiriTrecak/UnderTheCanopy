@@ -1,0 +1,7 @@
+{
+  "id": "scenery.wood-grave-moss-tuft",
+  "name": "Moss tuft",
+  "category": "foliage",
+  "type": "prop",
+  "model": "asset.models.environment.wood-grave-moss-tuft"
+}

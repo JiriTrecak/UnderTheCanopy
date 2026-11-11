@@ -1,0 +1,16 @@
+{
+  "id": "scenery.wood-grave-mushroom-cluster",
+  "name": "Mushroom cluster",
+  "category": "foliage",
+  "type": "prop",
+  "model": "asset.models.environment.wood-grave-mushroom-cluster",
+  "blockers": [
+    {
+      "width": 1.65,
+      "depth": 1.35,
+      "shape": "ellipse",
+      "x": 0.04,
+      "z": 0.05
+    }
+  ]
+}
