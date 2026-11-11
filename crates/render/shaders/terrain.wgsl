@@ -512,8 +512,8 @@ fn fs_main(in: VsOut) -> SceneOut {
     // (`behind_walls` in the generator), and the ground's texture would run stretched down
     // it. There it is the kit's rock deep in shadow, its texture laid across the sheet, so
     // whatever shows between two pieces reads as a crevice in the rock, never a flat
-    // plane. The sheet is told by the triangle's own slope: no sculpted ground is that
-    // steep.
+    // plane. The sheet is told by the triangle's own slope: the generator leaves no other
+    // ground that steep, and none of the sheet above the rock before it (D159).
     let face = cross(dpdx(world), dpdy(world));
     let backing = (1.0 - smoothstep(BACKING_SLOPE.x, BACKING_SLOPE.y, abs(face.y) / max(length(face), 1e-9)))
         * select(0.0, 1.0, terrain.counts.w != 0u);

@@ -70,7 +70,8 @@
       "Shores and cliff edges stay continuous rock: no water showing behind corners, no plain wall in narrow coves, no dark strip along wall feet beside ramps.",
       "Ground decals near a cliff edge lie on the rim's rock instead of under it.",
       "Cliffs end cleanly where they meet a hill, and no flat planes show between cliff rocks.",
-      "Hills end cleanly where they meet a cliff: the cliff runs on down to the hill, and the hill's sides fall gently."
+      "Hills end cleanly where they meet a cliff: the cliff runs on down to the hill, and the hill's sides fall gently.",
+      "No flat dark slabs show beside cliffs where they meet hills, tilted ground or water."
     ],
     "knownIssues": [
       "Maps no longer grow generated ground cover, rubble or scenery; hand-placed dressing comes next.",

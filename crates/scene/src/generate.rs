@@ -22,6 +22,64 @@ use glam::{Vec2, Vec3};
 
 mod kit;
 
+// What counts as a cliff (D159): one set of rules every pass reads ([`steep`]). A drop
+// across a cell edge of `WALL_STEP` makes a wall (`RAMP_STEP` beside a ramp, `SLOPE_STEP`
+// on a hill); a wall stands as kit rock, or as the plain wall where no kit stands
+// ([`cliffs`]); behind it, and only there, the ground drops as one sheer sheet, never
+// higher than the wall's top before it ([`behind_walls`]); nothing else softens or moves
+// the ground there ([`soften_shallow_banks`]), and elsewhere the ground is never steeper
+// than `STEEPEST_GROUND` ([`ease_bare_ground`]). So no sheer ground shows with no rock
+// before it, the terrain's shader taking every sheer triangle for that sheet.
+
+/// The least drop across a cell edge that makes a wall: half a level, deeper than a
+/// shallow water's bed lies under its bank (D141). Nothing beside one is softened.
+const WALL_STEP: f32 = LEVEL_HEIGHT * 0.5;
+
+/// The least drop beside a ramp that makes a wall: steeper than a ramp ever falls (a
+/// level over two blocks at the most). Lower drops beside it slope instead.
+const RAMP_STEP: f32 = LEVEL_HEIGHT * 0.14;
+
+/// The least drop across a cell edge on a hill (D128) that makes a wall: steeper than its
+/// flanks ever rise (`canopy_content::map::slope::FLANK`, a little more on a narrow hill), so
+/// only the cliff a hill leans on stands on its cells, down to where the hill meets it.
+const SLOPE_STEP: f32 = LEVEL_HEIGHT * 0.4;
+
+/// The most the drawn ground rises across a cell edge where no wall stands, metres: no
+/// triangle of it is then steeper than 60°, where the terrain's shader takes ground for
+/// the sheer sheet behind a kit's rock (`BACKING_SLOPE` in `terrain.wgsl`). Ground a hill
+/// and a sculpted shape steepen together past it is eased ([`ease_bare_ground`]).
+const STEEPEST_GROUND: f32 = 1.2;
+
+/// How low a drop a tail follows before it ends.
+const TAIL_END: f32 = 0.25;
+
+/// The most a tail's top falls in one of its metre steps. Ground falling faster beside a
+/// wall's end is a hill's flank, not a cliff dying into it: the wall ends there, its last
+/// piece against the flank, rather than a piece sheared down it.
+const TAIL_FALL: f32 = 1.0;
+
+/// Whether a drop is a wall's for the least drop `step` that makes one: the one test of
+/// it, with a millimetre's slack so a drop of just that (a hill's 1.2 m against its cliff,
+/// as the levels' floats store it) is one everywhere.
+fn steep(drop: f32, step: f32) -> bool {
+    drop >= step - 1e-3
+}
+
+// The rules agree with each other and with the hills' (D158): a hill's flank is never a
+// wall (nor sheer: 85 cm a cell is 40°), a ramp's side is a wall where a hill's would not
+// be, and a tail runs on only where no wall stands and stops before ground steep enough
+// for one.
+const _: () = {
+    use canopy_content::map::slope::STEEPEST_FLANK;
+    assert!(STEEPEST_FLANK < STEEPEST_GROUND);
+    assert!(STEEPEST_GROUND <= SLOPE_STEP);
+    assert!(STEEPEST_FLANK < SLOPE_STEP);
+    assert!(SLOPE_STEP <= WALL_STEP);
+    assert!(RAMP_STEP < SLOPE_STEP);
+    assert!(TAIL_END < RAMP_STEP);
+    assert!(TAIL_FALL < SLOPE_STEP);
+};
+
 /// What the generator made: the map with its ground and the walls the renderer draws.
 pub struct Generated {
     pub map: UtcMap,
@@ -171,15 +229,64 @@ pub fn generate(map: &UtcMap, biome: &BiomeConfig) -> Option<Generated> {
     let span = terrain.span() as usize;
     let cells = classify(&blocks, span);
     let mut out = map.clone();
-    ground(&mut out, &cells);
+    ground(&mut out.authoring.terrain, &cells);
     currents(&mut out, &cells);
-    abyss(&mut out.authoring.terrain, &blocks, recipe);
+    let shaped = shape(&mut out.authoring.terrain, &blocks, &cells, recipe);
+    let terrain = &mut out.authoring.terrain;
+    let vertices = terrain.vertices() as usize;
+    // The ground painted cell by cell, the cells the walls cross left out.
+    let mut crossed = vec![false; span * span];
+    for &((x, z), _) in &shaped.steep {
+        if x < span && z < span {
+            crossed[z * span + x] = true;
+        }
+    }
+    terrain.paint = cell_paint(terrain.ground.as_ref(), biome, &crossed, span, vertices);
+    Some(Generated {
+        map: out,
+        dressing: DressingDesc {
+            cliffs: shaped.cliffs,
+        },
+        caps: shaped.caps,
+        rocks: shaped.rocks,
+        surface: shaped.surface,
+        standing: shaped.standing,
+        lips: shaped.lips,
+    })
+}
+
+/// What [`shape`] made of the ground.
+struct Shaped {
+    cliffs: Vec<CliffMesh>,
+    caps: WallCaps,
+    steep: Vec<SteepCell>,
+    rocks: Option<RockLayout>,
+    lips: Vec<Lip>,
+    surface: Option<Vec<i16>>,
+    standing: Vec<f32>,
+    /// Per terrain cell, how high the top of the rock before its ground stands (−∞: none,
+    /// [`cliffs`]).
+    #[cfg_attr(not(test), expect(dead_code))]
+    rock: Vec<f32>,
+}
+
+/// The ground's shape and the walls on it, in one pass from one decision (D159): the
+/// abyss, the sculpted surface, the walls and where their rock stands ([`cliffs`]), the
+/// drop behind that rock, under its top ([`behind_walls`], [`under_plates`]), and the
+/// ground no wall stands on never sheer ([`ease_bare_ground`]).
+fn shape(
+    terrain: &mut canopy_content::map::TerrainData,
+    blocks: &Blocks,
+    cells: &Cells,
+    recipe: &BlockLook,
+) -> Shaped {
+    abyss(terrain, blocks, recipe);
     // The sculpted ground (D122) over all of it: walls are still found where the levels
     // drop (`base`), and everything stands on the surface.
-    let base = out.authoring.terrain.heights.0.clone();
+    let base = terrain.heights.0.clone();
     let surface = blocks.surface_offsets();
     if let Some(offsets) = &surface {
-        let bytes = &mut out.authoring.terrain.heights.0;
+        let bytes = &mut terrain.heights.0;
         for (i, &cm) in offsets.iter().enumerate() {
             if cm != 0 {
                 let at = i * 4;
@@ -190,32 +297,40 @@ pub fn generate(map: &UtcMap, biome: &BiomeConfig) -> Option<Generated> {
             }
         }
     }
-    let vertices = out.authoring.terrain.vertices() as usize;
+    let vertices = terrain.vertices() as usize;
     let heights = Heights {
-        bytes: &out.authoring.terrain.heights.0,
+        bytes: &terrain.heights.0,
         side: vertices,
     };
     let levels = Heights {
         bytes: &base,
         side: vertices,
     };
-    let mut standing: Vec<f32> = out
-        .authoring
-        .terrain
+    let mut standing: Vec<f32> = terrain
         .heights
         .0
         .chunks_exact(4)
         .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
         .collect();
-    let (cliffs, mut caps, steep, rocks, lips) = cliffs(
-        &heights,
-        &levels,
-        &cells,
-        out.authoring.terrain.walls.as_ref(),
-        recipe,
-    );
-    let terrain = &mut out.authoring.terrain;
-    behind_walls(&mut terrain.heights, &base, vertices, &steep);
+    let (cliffs, mut caps, steep, rocks, lips, rock) =
+        cliffs(&heights, &levels, cells, terrain.walls.as_ref(), recipe);
+    let (lowered, mut walled) = behind_walls(&mut terrain.heights, &base, vertices, &steep);
+    // Where no wall stands the ground is never sheer; the voids fall into the abyss.
+    let span = vertices - 1;
+    for z in 0..span {
+        for x in 0..span {
+            if cells.kind.get(z * cells.span + x) == Some(&BlockKind::Void) {
+                for (cx, cz) in [(x, z), (x + 1, z), (x, z + 1), (x + 1, z + 1)] {
+                    walled[cz * vertices + cx] = true;
+                }
+            }
+        }
+    }
+    let eased = ease_bare_ground(&mut terrain.heights, &walled, vertices);
+    // What stood on ground the walls' sheets lowered, or the easing moved, follows it.
+    for ((h, d), e) in standing.iter_mut().zip(lowered).zip(eased) {
+        *h += e - d;
+    }
     let (sunk, over) = under_plates(&mut terrain.heights, &lips, vertices);
     // The walls' tops sink with the ground round the plates, so no step shows at their
     // edges.
@@ -231,23 +346,48 @@ pub fn generate(map: &UtcMap, biome: &BiomeConfig) -> Option<Generated> {
             *h + o
         };
     }
-    // The ground painted cell by cell, the cells the walls cross left out.
-    let mut crossed = vec![false; span * span];
-    for &((x, z), _) in &steep {
-        if x < span && z < span {
-            crossed[z * span + x] = true;
-        }
-    }
-    terrain.paint = cell_paint(terrain.ground.as_ref(), biome, &crossed, span, vertices);
-    Some(Generated {
-        map: out,
-        dressing: DressingDesc { cliffs },
+    Shaped {
+        cliffs,
         caps,
+        steep,
         rocks,
+        lips,
         surface,
         standing,
-        lips,
-    })
+        rock,
+    }
+}
+
+/// The triangles of the drawn ground (two a cell, split as the terrain's mesh is) steeper
+/// than 60° (the shader's backing) that show with no rock before them: in a cell no
+/// wall's rock stands before, or standing higher than that rock's top (past its own
+/// [`ROCK_TOP`]); a void's cells (the abyss) aside. Zero, by [`shape`].
+#[cfg(test)]
+fn bare_sheer(heights: &Grid, rock: &[f32], void: &[bool], side: usize) -> Vec<(usize, usize)> {
+    let read = |x: usize, z: usize| {
+        let i = (z * side + x) * 4;
+        let b = &heights.0[i..i + 4];
+        f32::from_le_bytes([b[0], b[1], b[2], b[3]])
+    };
+    let span = side - 1;
+    let mut out = Vec::new();
+    for z in 0..span {
+        for x in 0..span {
+            if void[z * span + x] {
+                continue;
+            }
+            let p = |cx: usize, cz: usize| Vec3::new(cx as f32, read(cx, cz), cz as f32);
+            let (a, b, c, d) = (p(x, z), p(x + 1, z), p(x, z + 1), p(x + 1, z + 1));
+            for [u, v, w] in [[a, c, b], [b, c, d]] {
+                let n = (v - u).cross(w - u);
+                let top = u.y.max(v.y).max(w.y);
+                if n.y.abs() < 0.5 * n.length() && top > rock[z * span + x] + ROCK_TOP + 0.05 {
+                    out.push((x, z));
+                }
+            }
+        }
+    }
+    out
 }
 
 /// An edge cliff kit pieces stand on: its ends at the wall's top (x z), its way down,
@@ -304,7 +444,46 @@ type Walls = (
     Vec<SteepCell>,
     Option<RockLayout>,
     Vec<Lip>,
+    Vec<f32>,
 );
+
+/// Marks the cells whose ground a wall's rock stands before (D159), with how high the
+/// rock's top stands there: from its face back over its steep cell and the cells the
+/// drop moves into ([`BACK`]), along it and a cell past each end. `rock` holds one top a
+/// terrain cell (−∞: no rock), `span` a row.
+fn mark_rock(rock: &mut [f32], span: usize, s: &Segment) {
+    let halo = MAP_HALO as f32;
+    let (a, b) = (s.face_at(0.0), s.face_at(1.0));
+    let down = s.down.normalize_or_zero();
+    let along = (b - a).normalize_or_zero();
+    let length = (b - a).length();
+    // A face mitred to a point (a corner's diagonal) is the corner's rock, as high as its
+    // higher end.
+    let top_at = |t: f32| {
+        if length < 0.1 {
+            s.top[0].max(s.top[1])
+        } else {
+            let u = (t / length).clamp(0.0, 1.0);
+            s.top[0] + (s.top[1] - s.top[0]) * u
+        }
+    };
+    let lo = a.min(b) - Vec2::splat(BACK + 1.0);
+    let hi = a.max(b) + Vec2::splat(BACK + 1.0);
+    let range = |l: f32, h: f32| {
+        ((l + halo).floor().max(0.0) as usize)..((h + halo).ceil().max(0.0) as usize).min(span)
+    };
+    for z in range(lo.y, hi.y) {
+        for x in range(lo.x, hi.x) {
+            let c = Vec2::new(x as f32 + 0.5 - halo, z as f32 + 0.5 - halo);
+            let t = (c - a).dot(along);
+            let back = (a - c).dot(down);
+            if (-1.0..=length + 1.0).contains(&t) && (0.0..=BACK).contains(&back) {
+                let cell = &mut rock[z * span + x];
+                *cell = cell.max(top_at(t));
+            }
+        }
+    }
+}
 
 /// Under kit pieces whose plates reach in past their lips, and under a tail's pieces (no
 /// wall's top covers the ground there), the drawn ground sinks a few centimetres (the
@@ -435,13 +614,27 @@ type SteepCell = ((usize, usize), f32);
 /// tells high corners from low ones; the drawn heights `heights` sink. The water keeps
 /// its level (D141): where the ground sinks under it, its surface reaches on in under
 /// the wall's top, which hides it, so it meets the wall with no gap.
-fn behind_walls(heights: &mut Grid, levels: &[u8], side: usize, steep: &[SteepCell]) {
+///
+/// The sheet falls from the ground round each sunk corner, which stands no higher than the
+/// wall's top there (the corner's own height before it sank, D159): where the ground rises
+/// inland faster than the wall's top (a tilted or sculpted plateau, a hill's end), the
+/// sheet would stand up past the rock before it. Ground of a higher level beside it is
+/// another wall's. Returns how far that lowered each vertex, and which vertices are a
+/// wall's (its steep cell's corners and the ground bounding its sheet).
+fn behind_walls(
+    heights: &mut Grid,
+    levels: &[u8],
+    side: usize,
+    cells: &[SteepCell],
+) -> (Vec<f32>, Vec<bool>) {
     let read = |b: &[u8], i: usize| {
         f32::from_le_bytes([b[i * 4], b[i * 4 + 1], b[i * 4 + 2], b[i * 4 + 3]])
     };
     let mut sunk: Vec<f32> = (0..side * side).map(|i| read(&heights.0, i)).collect();
     let drawn = sunk.clone();
-    for &((x, z), step) in steep {
+    let mut limit = vec![f32::INFINITY; side * side];
+    let mut walled = vec![false; side * side];
+    for &((x, z), step) in cells {
         let corners = [(x, z), (x + 1, z), (x + 1, z + 1), (x, z + 1)]
             .map(|(cx, cz)| cz.min(side - 1) * side + cx.min(side - 1));
         let lowest = corners
@@ -452,12 +645,24 @@ fn behind_walls(heights: &mut Grid, levels: &[u8], side: usize, steep: &[SteepCe
             .iter()
             .map(|&i| read(levels, i))
             .fold(f32::MIN, f32::max);
-        let high = |i: usize| read(levels, i) >= lowest + step;
+        let high = |i: usize| steep(read(levels, i) - lowest, step);
         let floor = corners
             .iter()
             .filter(|&&i| !high(i))
             .map(|&i| drawn[i])
             .fold(f32::MIN, f32::max);
+        // The wall's top over this cell at a level: no higher than its lowest top corner
+        // of that level (its cap runs between the edges' high corners).
+        let top = |level: f32| {
+            corners
+                .iter()
+                .filter(|&&i| high(i) && !steep((read(levels, i) - level).abs(), step))
+                .map(|&i| drawn[i])
+                .fold(f32::MAX, f32::min)
+        };
+        for &i in &corners {
+            walled[i] = true;
+        }
         for k in 0..4 {
             let i = corners[k];
             if !high(i) {
@@ -469,15 +674,90 @@ fn behind_walls(heights: &mut Grid, levels: &[u8], side: usize, steep: &[SteepCe
             let level = read(levels, i);
             let dropping = [corners[(k + 1) % 4], corners[(k + 3) % 4]]
                 .iter()
-                .any(|&n| read(levels, n) <= level - step);
-            sunk[i] = sunk[i].min(if level > highest - step || dropping {
+                .any(|&n| steep(level - read(levels, n), step));
+            let to_floor = level > highest - step || dropping;
+            sunk[i] = sunk[i].min(if to_floor {
                 floor
             } else {
                 drawn[i] - UNDER_PLATE
             });
+            if !to_floor {
+                continue;
+            }
+            // The ground round it on its own level bounds the sheet: no higher than the
+            // wall's top here.
+            let (cx, cz) = (i % side, i / side);
+            let top = top(level);
+            for nz in cz.saturating_sub(1)..=(cz + 1).min(side - 1) {
+                for nx in cx.saturating_sub(1)..=(cx + 1).min(side - 1) {
+                    let n = nz * side + nx;
+                    walled[n] = true;
+                    if !steep(read(levels, n) - level, step) {
+                        limit[n] = limit[n].min(drawn[i].min(top));
+                    }
+                }
+            }
         }
     }
+    let lowered = sunk
+        .iter_mut()
+        .zip(&limit)
+        .map(|(h, &l)| {
+            let by = (*h - l).max(0.0);
+            *h -= by;
+            by
+        })
+        .collect();
     *heights = Grid(sunk.iter().flat_map(|v| v.to_le_bytes()).collect());
+    (lowered, walled)
+}
+
+/// Eases the drawn ground (the look only) no wall stands on (`walled`: its steep cells and
+/// sheets, and the voids, stay as they are) wherever it rises more than
+/// [`STEEPEST_GROUND`] across a cell edge, as where a hill's flank and a sculpted tilt
+/// steepen together: a free vertex beside a fixed one comes to within that of it, two free
+/// ones meet halfway. Returns how far each vertex moved.
+fn ease_bare_ground(heights: &mut Grid, walled: &[bool], side: usize) -> Vec<f32> {
+    let _span = tracing::info_span!("blocks_ease_ground").entered();
+    let start: Vec<f32> = heights
+        .0
+        .chunks_exact(4)
+        .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+        .collect();
+    let mut h = start.clone();
+    // Each pass settles every edge in a fixed order; a change reaches a cell or two a pass.
+    for _ in 0..64 {
+        let mut moved = false;
+        for i in 0..side * side {
+            let (x, z) = (i % side, i / side);
+            for j in [
+                (x + 1 < side).then(|| i + 1),
+                (z + 1 < side).then(|| i + side),
+            ]
+            .into_iter()
+            .flatten()
+            {
+                let excess = (h[i] - h[j]).abs() - STEEPEST_GROUND;
+                if excess <= 1e-4 || (walled[i] && walled[j]) {
+                    continue;
+                }
+                let (high, low) = if h[i] > h[j] { (i, j) } else { (j, i) };
+                let (down, up) = match (walled[high], walled[low]) {
+                    (true, _) => (0.0, excess),
+                    (_, true) => (excess, 0.0),
+                    _ => (excess * 0.5, excess * 0.5),
+                };
+                h[high] -= down;
+                h[low] += up;
+                moved = true;
+            }
+        }
+        if !moved {
+            break;
+        }
+    }
+    *heights = Grid(h.iter().flat_map(|v| v.to_le_bytes()).collect());
+    h.iter().zip(&start).map(|(a, b)| a - b).collect()
 }
 
 /// The voids fall away (the look only: the simulation keeps the void's low ground): every
@@ -692,8 +972,7 @@ fn floats(values: impl Iterator<Item = f32>) -> Grid {
 
 /// The map's ground: its heights and water as the blocks made them, the water levelled and
 /// lying under its banks, and ramps' low sides sloping.
-fn ground(map: &mut UtcMap, cells: &Cells) {
-    let terrain = &mut map.authoring.terrain;
+fn ground(terrain: &mut canopy_content::map::TerrainData, cells: &Cells) {
     let side = terrain.vertices() as usize;
     // Shallow and deep water side by side lie at one level (the higher), so no step runs
     // along the surface where they meet; and the surface reaches in under the banks round
@@ -823,8 +1102,6 @@ fn soften_shallow_banks(
     cells: &Cells,
     side: usize,
 ) {
-    // The least drop that is a wall or a deep bed: nothing beside one moves.
-    const SHEER: f32 = LEVEL_HEIGHT * 0.5;
     // The thinnest sheet left over a bed that lay under water (metres).
     const SHEET: f32 = 0.12;
     let shallow = |vx: usize, vz: usize| cells.by(vx, vz, |k| k == BlockKind::Shallow);
@@ -850,7 +1127,10 @@ fn soften_shallow_banks(
         .collect();
     let soft: Vec<bool> = (0..side * side)
         .map(|i| {
-            around(i, 2).any(|j| rim[j]) && around(i, 1).all(|j| (src[j] - src[i]).abs() < SHEER)
+            // Nothing moves over a wall's or a deep bed's steep cell nor the sheet behind
+            // it (two vertices from its drop): the ground there is the wall's (D159).
+            around(i, 2).any(|j| rim[j])
+                && around(i, 2).all(|j| (src[j] - src[i]).abs() < WALL_STEP)
         })
         .collect();
     let mut h = src.clone();
@@ -1102,15 +1382,6 @@ impl MeshBuilder {
     }
 }
 
-/// The least drop beside a ramp that makes a wall: steeper than a ramp ever falls (a
-/// level over two blocks at the most). Lower drops beside it slope instead.
-const RAMP_STEP: f32 = LEVEL_HEIGHT * 0.14;
-
-/// The least drop across a cell edge on a hill (D128) that makes a wall: steeper than its
-/// flanks ever rise (`canopy_content::map::slope::FLANK`, a little more on a narrow hill), so
-/// only the cliff a hill leans on stands on its cells, down to where the hill meets it.
-const SLOPE_STEP: f32 = LEVEL_HEIGHT * 0.4;
-
 /// One steep crossing of a level's middle height: a segment of contour, its two ends'
 /// tops and bottoms and the way down.
 #[derive(Clone)]
@@ -1230,11 +1501,9 @@ fn mitre(segments: &mut [Segment]) {
 /// The walls along every steep drop of `base` (the ground before its sculpted shape, so a
 /// sculpted slope never becomes a wall), standing on `heights` (the surface).
 fn contours(heights: &Heights, base: &Heights, cells: &Cells, side: usize) -> Vec<Segment> {
-    // The least drop across a cell edge that makes a wall: half a level, deeper than a
-    // shallow water's bed lies under its bank (D141); beside a ramp, steeper than a ramp
-    // ever falls (a level over two blocks at the most), so its sides keep their walls
-    // almost to its foot.
-    const STEP: f32 = LEVEL_HEIGHT * 0.5;
+    // The least drop that makes a wall ([`WALL_STEP`]); beside a ramp less, so its sides
+    // keep their walls almost to its foot; on a hill a little less, so the cliff it leans
+    // on stands on into it.
     let ramp = |vx: usize, vz: usize| cells.by_sloped(vx, vz);
     let halo = MAP_HALO as f32;
     let mut out = Vec::new();
@@ -1274,9 +1543,9 @@ fn contours(heights: &Heights, base: &Heights, cells: &Cells, side: usize) -> Ve
             } else if near_ramp {
                 RAMP_STEP
             } else {
-                STEP
+                WALL_STEP
             };
-            if hi - lo < step {
+            if !steep(hi - lo, step) {
                 continue;
             }
             let corners = [
@@ -1289,7 +1558,7 @@ fn contours(heights: &Heights, base: &Heights, cells: &Cells, side: usize) -> Ve
             // cells either side of the edge agree where; a ramp's side, falling with the
             // ramp, keeps its wall down to where the drop gives out.
             let crossed: Vec<usize> = (0..4)
-                .filter(|&e| (h[e] - h[(e + 1) % 4]).abs() >= step)
+                .filter(|&e| steep((h[e] - h[(e + 1) % 4]).abs(), step))
                 .collect();
             let at = |e: usize| ((corners[e] + corners[(e + 1) % 4]) * 0.5, ends(e));
             // Each wall a pair of crossings. Where three heights meet in one cell (a cliff
@@ -1373,17 +1642,11 @@ fn contours(heights: &Heights, base: &Heights, cells: &Cells, side: usize) -> Ve
     out
 }
 
-/// How low a drop a tail follows before it ends.
-const TAIL_END: f32 = 0.25;
 /// How far under the ground a tail's top has sunk where its drop is gone, so its last
 /// piece dives into the ground instead of ending in a step.
 const TAIL_SINK: f32 = 0.45;
 /// The longest tail, metres.
 const TAIL_REACH: usize = 12;
-/// The most a tail's top falls in one of its metre steps. Ground falling faster beside a
-/// wall's end is a hill's flank, not a cliff dying into it: the wall ends there, its last
-/// piece against the flank, rather than a piece sheared down it.
-const TAIL_FALL: f32 = 1.0;
 
 /// Tails: where a kit wall (`kit` per segment) ends because its drop gives out (a ramp's
 /// side at its foot, a cliff meeting a slope, D128), it runs on along its line while the
@@ -1546,8 +1809,10 @@ fn cliffs(
 ) -> Walls {
     let _span = tracing::info_span!("blocks_cliffs").entered();
     let mut caps = WallCaps::default();
+    let span = heights.side - 1;
+    let mut rock = vec![f32::NEG_INFINITY; span * span];
     let Some(own) = recipe.cliff.as_ref() else {
-        return (Vec::new(), caps, Vec::new(), None, Vec::new());
+        return (Vec::new(), caps, Vec::new(), None, Vec::new(), rock);
     };
     let mut lips = Vec::new();
     let looks: Vec<&CliffLook> = std::iter::once(own).chain(&recipe.walls).collect();
@@ -1633,6 +1898,7 @@ fn cliffs(
                 reach: reach[0].max(reach[1]),
                 tail: s.tail,
             });
+            mark_rock(&mut rock, span, s);
             if s.tail {
                 continue;
             }
@@ -1646,6 +1912,8 @@ fn cliffs(
         if s.tail {
             continue;
         }
+        // No kit stands here: the plain wall is its rock.
+        mark_rock(&mut rock, span, s);
         let mesh = &mut meshes[looks_of[i]];
         if into_void(s) {
             let reach = recipe.abyss.fade + 1.0;
@@ -1681,12 +1949,110 @@ fn cliffs(
         .map(|s| (s.cell, s.step))
         .collect();
     let rocks = placed.map(|p| p.layout).filter(|l| !l.kits.is_empty());
-    (meshes, caps, steep, rocks, lips)
+    (meshes, caps, steep, rocks, lips, rock)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// One decision for every wall (D159): on a plateau with a hill cut into its edge (the
+    /// hill's two ends), a ramp down its side and a shore of deep and shallow water at its
+    /// foot, laid with a cliff kit, no triangle of the drawn ground stands sheer with no
+    /// rock before it; the ground behind the rock drops as before.
+    #[test]
+    fn no_ground_stands_sheer_with_no_rock_before_it() {
+        use canopy_content::map::blocks::Block;
+        let mut blocks = Blocks::flat(128);
+        let side = blocks.side as i32;
+        for z in 0..side {
+            for x in 0..side {
+                blocks.set(x, z, Block::ground(if x >= 20 { 3 } else { 1 }));
+            }
+        }
+        // The hill: the low ground rises into the plateau, reaching in past its edge.
+        for z in 6..12 {
+            for x in 16..24 {
+                blocks.set(
+                    x,
+                    z,
+                    Block {
+                        kind: BlockKind::Slope,
+                        ..Block::ground(1)
+                    },
+                );
+            }
+        }
+        // A ramp down from a ledge at level 2 beside the plateau.
+        for z in 18..24 {
+            for x in 14..20 {
+                blocks.set(x, z, Block::ground(2));
+            }
+        }
+        for x in [12, 13] {
+            blocks.set(
+                x,
+                21,
+                Block {
+                    kind: BlockKind::Ramp,
+                    ..Block::ground(2)
+                },
+            );
+        }
+        // A lake at the plateau's foot, deep beside the cliff, shallow beyond.
+        for z in 28..36 {
+            for x in 8..20 {
+                let kind = if x >= 14 {
+                    BlockKind::Deep
+                } else {
+                    BlockKind::Shallow
+                };
+                blocks.set(
+                    x,
+                    z,
+                    Block {
+                        kind,
+                        ..Block::ground(1)
+                    },
+                );
+            }
+        }
+        // Over the lake the plateau rises inland from its edge (sculpted, D122, as a tilted
+        // mesa), its lip kept at its level by the water: the ground behind the rock stands
+        // higher than the wall's top.
+        let n = blocks.corners();
+        blocks.shape = Some(
+            (0..n * n)
+                .map(|k| {
+                    let (i, j) = ((k % n) as i32, (k / n) as i32);
+                    if (28..=36).contains(&j) && i >= 20 {
+                        ((i - 20).min(2) * 200) as i16
+                    } else {
+                        0
+                    }
+                })
+                .collect(),
+        );
+        assert!(
+            canopy_content::map::slope::check(&blocks).is_empty(),
+            "{:?}",
+            canopy_content::map::slope::check(&blocks)
+        );
+        let recipe = kit::tests::recipe();
+        let mut terrain = blocks.terrain(128);
+        let span = terrain.span() as usize;
+        let cells = classify(&blocks, span);
+        ground(&mut terrain, &cells);
+        let before = terrain.heights.clone();
+        let shaped = shape(&mut terrain, &blocks, &cells, &recipe);
+        let vertices = terrain.vertices() as usize;
+        assert!(shaped.rocks.is_some(), "the kit stands along the walls");
+        let void: Vec<bool> = cells.kind.iter().map(|&k| k == BlockKind::Void).collect();
+        let bare = bare_sheer(&terrain.heights, &shaped.rock, &void, vertices);
+        assert!(bare.is_empty(), "sheer with no rock before it: {bare:?}");
+        assert!(shaped.rock.iter().any(|&t| t > f32::NEG_INFINITY));
+        assert_ne!(before, terrain.heights, "the walls' drop moved behind them");
+    }
 
     #[test]
     fn distances_count_cells_to_the_nearest_seed() {
@@ -1785,7 +2151,7 @@ mod tests {
             water.vertex(18 * 4 + 2, 18 * 4 + 2) < rim - a.depth,
             "no water in a void"
         );
-        let (meshes, _, _, _, _) = cliffs(&heights, &heights, &cells, None, &recipe);
+        let (meshes, _, _, _, _, _) = cliffs(&heights, &heights, &cells, None, &recipe);
         let lowest = meshes[0]
             .vertices
             .iter()
