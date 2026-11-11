@@ -1,0 +1,7 @@
+{
+  "id": "scenery.wood-grave-ivy-heap",
+  "name": "Ivy heap",
+  "category": "foliage",
+  "type": "prop",
+  "model": "asset.models.environment.wood-grave-ivy-heap"
+}

@@ -1,0 +1,16 @@
+{
+  "id": "scenery.wood-grave-fern-upright",
+  "name": "Upright fern",
+  "category": "foliage",
+  "type": "prop",
+  "model": "asset.models.environment.wood-grave-fern-upright",
+  "blockers": [
+    {
+      "width": 0.83,
+      "depth": 0.6,
+      "shape": "ellipse",
+      "x": 0.52,
+      "z": 0.08
+    }
+  ]
+}

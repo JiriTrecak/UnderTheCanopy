@@ -1,0 +1,7 @@
+{
+  "id": "scenery.wood-grave-clover-small",
+  "name": "Small clover",
+  "category": "foliage",
+  "type": "prop",
+  "model": "asset.models.environment.wood-grave-clover-small"
+}

@@ -1,0 +1,16 @@
+{
+  "id": "scenery.wood-grave-log-short",
+  "name": "Short log",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.environment.wood-grave-log-short",
+  "blockers": [
+    {
+      "width": 8.02,
+      "depth": 3.19,
+      "x": -0.0,
+      "z": 0.02,
+      "yaw": -0.0061
+    }
+  ]
+}
