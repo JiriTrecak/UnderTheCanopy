@@ -1802,3 +1802,4 @@ It replaces the Slope tool's Make hill: a hill is a ramp with natural edges.
   - **The cliff kit**: a few concepts first; then, once one is chosen, many pieces from it (longer and shorter runs, pointy and round rocks, and so on), so the kit has real variance.
   - **Ground cover**: no grass-system work. Clover, ivy and moss are Tripo clusters placed as scenery, laid by an editor tool that scatters them at a good density instead of one by one.
   - **Water**: stays as it is until it needs tuning. Lily pads and floating leaves are decals on its surface, placed at a reasonable density.
+- **The cliff kit is heaped boulders** (Jiri, 2026-11-11, of four concepts: "I think this one. But it needs more variations - some sharp rocks etc."): `art/styles/wood-grave-kit-boulders.webp`, large mossy boulders of mixed size heaped into the bank, clover on the lip, small stones at the foot. Its pieces add sharp and angular rocks among the round ones, so runs never repeat.
