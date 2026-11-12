@@ -83,6 +83,10 @@ pub struct AuthoredObject {
     /// Looping effects it plays besides its scenery's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub effects: Option<Vec<crate::assets::SceneryEffect>>,
+    /// The patch that made it (D169, [`super::patch`]): it goes when the patch is made
+    /// again or deleted. Moved or turned by hand, it leaves the patch.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub patch: Option<String>,
 }
 
 fn is_zero(v: &f64) -> bool {
@@ -108,6 +112,7 @@ impl AuthoredObject {
             tint: None,
             light: None,
             effects: None,
+            patch: None,
         }
     }
 }
@@ -130,6 +135,9 @@ pub struct Detail {
     pub yaw: f64,
     /// How wide it lies, metres.
     pub size: f64,
+    /// The patch that made it (D169): its soft ground, gone with it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub patch: Option<String>,
 }
 
 /// Most ground details a map may hold.
@@ -255,6 +263,9 @@ pub struct SavedScene {
     /// Ground details (D133), in placement order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub details: Vec<Detail>,
+    /// The editor's patches (D169): what made the scenery and details tagged with them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub patches: Vec<super::patch::Patch>,
 }
 
 /// Water flow of one cell.

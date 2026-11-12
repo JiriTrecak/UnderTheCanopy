@@ -178,6 +178,7 @@ fn ground_details_round_trip_in_their_own_file() {
         z: 12.25,
         yaw,
         size: 1.4,
+        patch: None,
     };
     parsed.authoring.details = vec![
         detail("slab", 40.5, 0.0),
@@ -197,6 +198,46 @@ fn ground_details_round_trip_in_their_own_file() {
     parsed.authoring.details.clear();
     package::write(&parsed, "details", "1.0.0", &path).expect("written");
     assert!(!path.join(DETAILS_FILE).exists());
+}
+
+/// The editor's patches (D169) are kept in their own file beside the scenery they made;
+/// a piece naming a patch the map lacks is refused, and a map without any has no file.
+#[test]
+fn patches_round_trip_in_their_own_file_with_their_pieces() {
+    use canopy_content::map::package::{self, PATCHES_FILE, SCENERY_FILE};
+    use canopy_content::map::{AuthoredObject, Patch};
+    let folder = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("map-patches");
+    let _ = std::fs::remove_dir_all(&folder);
+    let mut parsed = parse(map()).expect("parses");
+    parsed.authoring.terrain =
+        canopy_content::map::blocks::Blocks::flat(parsed.size).terrain(parsed.size);
+    let path = folder.join("patches.utcm");
+    parsed.authoring.patches = vec![Patch {
+        id: "patch-1".into(),
+        recipe: "patch.grove".into(),
+        seed: 4,
+        density: 1.5,
+        outline: vec![vec![[10.0, 10.0], [30.0, 12.0], [20.0, 30.0]]],
+        painted: vec![[14, 18, 6, 0], [15, 17, 8, 2]],
+    }];
+    parsed.authoring.objects.push(AuthoredObject {
+        patch: Some("patch-1".into()),
+        ..AuthoredObject::new("patch-1.1", "scenery.test", 20.0, 18.0)
+    });
+    package::write(&parsed, "patches", "1.0.0", &path).expect("written");
+    let loaded = package::load(&path).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(loaded, parsed);
+    let scenery = std::fs::read_to_string(path.join(SCENERY_FILE)).unwrap();
+    let mut bad: Value = serde_json::from_str(&scenery).unwrap();
+    let last = bad["objects"].as_array().unwrap().len() - 1;
+    bad["objects"][last]["patch"] = json!("patch-9");
+    std::fs::write(path.join(SCENERY_FILE), bad.to_string()).unwrap();
+    let error = package::load(&path).unwrap_err().to_string();
+    assert!(error.contains(".patch"), "{error}");
+    parsed.authoring.patches.clear();
+    parsed.authoring.objects.pop();
+    package::write(&parsed, "patches", "1.0.0", &path).expect("written");
+    assert!(!path.join(PATCHES_FILE).exists());
 }
 
 /// A mission's autoplay plan travels with its package (`autoplay.lua`) but is no part of

@@ -16,6 +16,7 @@ pub mod lights;
 pub mod mesh;
 mod minimap;
 pub mod palette;
+pub mod patch;
 pub mod picking;
 pub mod ramp;
 pub mod ramps;
@@ -82,10 +83,13 @@ pub enum BlockTool {
     /// A scatter set's scenery brushed on at a density (D164): clover, moss, lily pads
     /// (Shift: takes the set's pieces away).
     Scatter,
+    /// A procedural patch painted as one object (D169): its outline brushed on (Shift
+    /// cuts), its recipe laying scenery and soft ground by distance from its edge.
+    Patch,
 }
 
 impl BlockTool {
-    const ALL: [BlockTool; 17] = [
+    const ALL: [BlockTool; 18] = [
         BlockTool::Shape,
         BlockTool::Raise,
         BlockTool::Level,
@@ -103,6 +107,7 @@ impl BlockTool {
         BlockTool::Slope,
         BlockTool::Detail,
         BlockTool::Scatter,
+        BlockTool::Patch,
     ];
 
     pub fn named(name: &str) -> Option<Self> {
@@ -130,6 +135,7 @@ impl BlockTool {
             BlockTool::Slope => "Slope",
             BlockTool::Detail => "Detail",
             BlockTool::Scatter => "Scatter",
+            BlockTool::Patch => "Patch",
         }
     }
 
@@ -161,7 +167,8 @@ impl BlockTool {
             BlockTool::Grass => egui::Key::A,
             BlockTool::Slope => egui::Key::J,
             BlockTool::Detail => egui::Key::N,
-            BlockTool::Scatter => egui::Key::U,
+            // Shift U: Patch.
+            BlockTool::Scatter | BlockTool::Patch => egui::Key::U,
         }
     }
 
@@ -175,7 +182,8 @@ impl BlockTool {
             | BlockTool::Shape
             | BlockTool::Slope
             | BlockTool::Detail
-            | BlockTool::Scatter => true,
+            | BlockTool::Scatter
+            | BlockTool::Patch => true,
             BlockTool::Ramp
             | BlockTool::Cut
             | BlockTool::Place
@@ -414,6 +422,8 @@ pub struct State {
     pub detail: detail::Brush,
     /// The Scatter brush (D164).
     pub scatter: scatter::Brush,
+    /// The Patch tool (D169).
+    pub patch: patch::Tool,
     pub drag: Option<Drag>,
     /// What the view shows: the blocks, the world generated from them (G), or where
     /// ground units can walk (H).
@@ -529,6 +539,7 @@ impl Default for State {
             ramp_refused: None,
             detail: detail::Brush::default(),
             scatter: scatter::Brush::default(),
+            patch: patch::Tool::default(),
             drag: None,
             view: View::Blocks,
             before: View::Blocks,
@@ -981,7 +992,8 @@ pub fn apply(session: &mut Session, op: &BlockOp) -> Option<crate::tabs::Edit> {
         | BlockTool::Walls
         | BlockTool::Grass
         | BlockTool::Detail
-        | BlockTool::Scatter => {
+        | BlockTool::Scatter
+        | BlockTool::Patch => {
             return None;
         }
         BlockTool::Round if reverse => "Uncut corners",
@@ -1212,7 +1224,8 @@ fn change(blocks: &mut Blocks, op: &BlockOp, start: Block) {
         | BlockTool::Walls
         | BlockTool::Grass
         | BlockTool::Detail
-        | BlockTool::Scatter => {}
+        | BlockTool::Scatter
+        | BlockTool::Patch => {}
         BlockTool::Round => round(blocks, &columns, reverse),
         BlockTool::Slope => {
             slope::stroke(blocks, op);
@@ -1601,6 +1614,8 @@ fn move_selection(
                     format!("/objects/{i}/z"),
                     (f(&o["z"]) + dz).into(),
                 ));
+                // Moved by hand, it leaves its patch (D169).
+                out.extend(patch::detach(&doc, i, o));
             }
         }
     }
@@ -2435,6 +2450,7 @@ fn turn_selection(
                         format!("/objects/{i}/yaw"),
                         serde_json::json!(turned),
                     ));
+                    commands.extend(patch::detach(&session.path("scenery.json"), i, o));
                 }
             }
             Picked::Camera => {
@@ -2707,8 +2723,9 @@ pub fn show(
     let mut turn = None;
     if response.hovered() && !input.modifiers.command && !typing {
         for tool in BlockTool::ALL {
-            // Paint shares C with Cells (Shift C).
-            if tool != BlockTool::Paint && input.key_pressed(tool.key()) {
+            // Paint shares C with Cells (Shift C), Patch U with Scatter (Shift U).
+            if tool != BlockTool::Paint && tool != BlockTool::Patch && input.key_pressed(tool.key())
+            {
                 // The key's own modifiers: held Shift as the key went down.
                 let shifted = input.modifiers.shift
                     || input.events.iter().any(|e| {
@@ -2730,6 +2747,8 @@ pub fn show(
                         Edges::Straight => Edges::Natural,
                         Edges::Natural => Edges::Straight,
                     };
+                } else if tool == BlockTool::Scatter && shifted {
+                    toolbar::enter_sub(&mut session.blocks, toolbar::Sub::Patch);
                 } else if tool == BlockTool::Place {
                     // P: Gameplay's placing.
                     toolbar::enter_sub(&mut session.blocks, toolbar::Sub::Gameplay);
@@ -2785,6 +2804,8 @@ pub fn show(
             } else if state.tool == BlockTool::Scatter {
                 state.scatter.radius =
                     (state.scatter.radius + grow as f32).clamp(1.0, scatter::WIDEST);
+            } else if state.tool == BlockTool::Patch {
+                state.patch.radius = (state.patch.radius + grow as f32).clamp(1.0, patch::WIDEST);
             } else if state.tool == BlockTool::Ramp {
                 use canopy_content::map::ramp::MOST;
                 state.ramp.width = (state.ramp.width as i32 + grow).clamp(1, MOST as i32) as u8;
@@ -2803,11 +2824,15 @@ pub fn show(
     // Details and scenery lie on the dressed world: picking their brushes turns the view
     // to it.
     let brushing = matches!(session.blocks.tool, BlockTool::Detail | BlockTool::Scatter);
-    if brushing && !session.blocks.detail.entered && session.blocks.view == View::Blocks {
+    let patching = session.blocks.tool == BlockTool::Patch;
+    let entering =
+        (brushing && !session.blocks.detail.entered) || (patching && !session.blocks.patch.entered);
+    if entering && session.blocks.view == View::Blocks {
         session.blocks.set_view(View::Generated);
         session.stale = true;
     }
     session.blocks.detail.entered = brushing;
+    session.blocks.patch.entered = patching;
     let dressed = matches!(session.blocks.view, View::Generated | View::Split);
     let Some(blocks) = blocks_of(session) else {
         painter.text(
@@ -2892,6 +2917,7 @@ pub fn show(
         BlockTool::Shape => state.shape_radius,
         BlockTool::Detail => state.detail.radius,
         BlockTool::Scatter => state.scatter.radius,
+        BlockTool::Patch => state.patch.radius,
         _ => state.radius as f32,
     };
     // A ring on the ground around `at`, `r` cells across.
@@ -3013,6 +3039,8 @@ pub fn show(
     let mut ramp_note: Option<String> = None;
     let mut ramp_hover = None;
     let mut moved: Vec<(usize, Vec3)> = Vec::new();
+    // The Patch tool's stroke under way, as it will be.
+    let mut patch_shown: Option<patch::Shown> = None;
     // The Detail brush's stroke under way: its path, the pointer, whether it erases.
     let mut stroke: Option<(Vec<[f32; 2]>, [f32; 2], bool)> = None;
     match (&session.blocks.drag, column) {
@@ -3061,6 +3089,19 @@ pub fn show(
                         ring(Vec3::new(x, y, z), r.max(0.3), color);
                     }
                 }
+            } else if op.tool == BlockTool::Patch {
+                // The brush where it is (not while the patch moves), and the outline the
+                // stroke makes with its pieces where they are quick to make.
+                if !session.blocks.patch.moving {
+                    ring(p, radius, Color32::from_white_alpha(200));
+                }
+                patch_shown = Some(patch::show(
+                    map,
+                    &mut session.blocks.patch,
+                    content,
+                    &op.path,
+                    shift,
+                ));
             } else if op.tool != BlockTool::Select {
                 if strokes {
                     preview(&op, SOFT);
@@ -3122,6 +3163,7 @@ pub fn show(
                     | BlockTool::Lights
                     | BlockTool::Detail
                     | BlockTool::Scatter
+                    | BlockTool::Patch
             ) {
                 live = Some(op.clone());
             }
@@ -3133,6 +3175,7 @@ pub fn show(
             }
             BlockTool::Detail => ring(p, radius.max(0.15), Color32::from_white_alpha(200)),
             BlockTool::Scatter => ring(p, radius, Color32::from_white_alpha(200)),
+            BlockTool::Patch => ring(p, radius, Color32::from_white_alpha(200)),
             // Place shows where it will land and what it puts down (its ghost), red with
             // the reason where it may not stand.
             BlockTool::Place => {
@@ -3519,6 +3562,10 @@ pub fn show(
             .zip(origin)
             .and_then(|(y, o)| picking::Ray::through(view_projection, eye, rect, o).on_plane(y))
             .map_or([p.x, p.z], |q| [q.x, q.z]);
+        // Patch: a drag from the held patch's handle moves it.
+        if session.blocks.tool == BlockTool::Patch {
+            session.blocks.patch.moving = patch::on_handle(session, [p.x, p.z]);
+        }
         session.blocks.drag = Some(Drag {
             from: c,
             to: c,
@@ -3636,6 +3683,8 @@ pub fn show(
                                     ),
                                     None => crate::map::view::nearest(session, at[0], at[1]),
                                 });
+                        // A patch's piece picks its patch, whole (D169; Alt: the piece).
+                        let picked = patch::claim(session, picked, input.modifiers.alt);
                         // Nothing else there: a ramp by its ground (D160).
                         let ramp = picked
                             .is_none()
@@ -3663,6 +3712,12 @@ pub fn show(
                         }
                     }
                 }
+            }
+        } else if op.tool == BlockTool::Patch {
+            // A click picks a patch; a stroke paints, cuts or moves the held one.
+            if let (Some(content), Some(docs)) = (content, docs) {
+                out.edits
+                    .extend(patch::finish(session, content, docs, &op.path, shift));
             }
         } else if op.tool == BlockTool::Scatter {
             // The stroke becomes one step of scenery.
@@ -3830,6 +3885,25 @@ pub fn show(
             egui::FontId::proportional(12.0),
             TEXT,
         );
+    }
+    // The Patch tool: every patch's outline, the held one with its handle; Delete takes
+    // it away with everything it made, Escape lets it go.
+    if session.blocks.tool == BlockTool::Patch
+        && let Some(map) = session.map.as_ref()
+    {
+        let to_screen = |q: Vec3| project(view_projection, rect, q);
+        let ground = |x: f32, z: f32| crate::map::tools::ground_at(map, x, z);
+        patch::draw(&painter, session, &to_screen, &ground, patch_shown.as_ref());
+        if response.hovered() && !ui.ctx().egui_wants_keyboard_input() {
+            if input.key_pressed(egui::Key::Escape) {
+                patch::select(session, None);
+            } else if (input.key_pressed(egui::Key::Delete)
+                || input.key_pressed(egui::Key::Backspace))
+                && let (Some(content), Some(docs)) = (content, docs)
+            {
+                out.edits.extend(patch::delete(session, content, docs));
+            }
+        }
     }
     // A selected ramp: its outline on its ground; Delete takes it away, the cliff standing
     // as before.

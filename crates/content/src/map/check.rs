@@ -573,6 +573,70 @@ fn authoring(r: &mut Report, scene: &SavedScene) {
         r.range(&format!("{at}.yaw"), detail.yaw, -7.0, 7.0);
         r.range(&format!("{at}.size"), detail.size, 0.02, 64.0);
     }
+    patches(r, scene);
+}
+
+/// The editor's patches (D169): ids, outlines and densities in range, and every piece
+/// tagged with a patch naming one the map has.
+fn patches(r: &mut Report, scene: &SavedScene) {
+    use super::patch::{DENSITY, MAX_OUTLINE_POINTS, MAX_PATCHES};
+    r.count("authoring.patches", scene.patches.len(), 0, MAX_PATCHES);
+    for (i, patch) in scene.patches.iter().enumerate() {
+        let at = format!("authoring.patches[{i}]");
+        r.expect(authoring_id(&patch.id), format!("{at}.id"), "invalid id");
+        r.expect(
+            authoring_id(&patch.recipe),
+            format!("{at}.recipe"),
+            "invalid id",
+        );
+        r.range(
+            &format!("{at}.density"),
+            patch.density,
+            *DENSITY.start(),
+            *DENSITY.end(),
+        );
+        let points: usize = patch.outline.iter().map(Vec::len).sum();
+        r.expect(
+            !patch.outline.is_empty()
+                && patch.outline.iter().all(|ring| ring.len() >= 3)
+                && points <= MAX_OUTLINE_POINTS,
+            format!("{at}.outline"),
+            format!("rings of at least 3 points, at most {MAX_OUTLINE_POINTS} in all"),
+        );
+        r.expect(
+            patch
+                .outline
+                .iter()
+                .flatten()
+                .all(|p| p.iter().all(|v| v.is_finite() && v.abs() <= 4096.0)),
+            format!("{at}.outline"),
+            "points within ±4096",
+        );
+    }
+    r.expect(
+        unique(scene.patches.iter().map(|p| p.id.as_str())),
+        "authoring.patches",
+        "Duplicate patch ID",
+    );
+    let known: BTreeSet<&str> = scene.patches.iter().map(|p| p.id.as_str()).collect();
+    for (i, object) in scene.objects.iter().enumerate() {
+        if let Some(patch) = &object.patch {
+            r.expect(
+                known.contains(patch.as_str()),
+                format!("authoring.objects[{i}].patch"),
+                format!("no patch {patch} on this map"),
+            );
+        }
+    }
+    for (i, detail) in scene.details.iter().enumerate() {
+        if let Some(patch) = &detail.patch {
+            r.expect(
+                known.contains(patch.as_str()),
+                format!("authoring.details[{i}].patch"),
+                format!("no patch {patch} on this map"),
+            );
+        }
+    }
 }
 
 fn authored_object(r: &mut Report, at: &str, o: &AuthoredObject) {

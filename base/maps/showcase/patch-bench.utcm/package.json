@@ -1,0 +1,10 @@
+{
+  "format": 1,
+  "id": "patch-bench",
+  "kind": "map",
+  "name": "Patch Bench",
+  "version": "1.0.0",
+  "dependencies": {
+    "base": ">=0.5.2"
+  }
+}

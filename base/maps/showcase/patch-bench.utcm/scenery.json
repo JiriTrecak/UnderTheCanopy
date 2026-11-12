@@ -1,0 +1,6504 @@
+{
+  "objects": [
+    {
+      "id": "patch-1.1",
+      "asset": "scenery.giants-porcini",
+      "x": 40.83,
+      "z": 35.75,
+      "yaw": 1.0,
+      "scale": 0.56,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.2",
+      "asset": "scenery.giants-mycena",
+      "x": 45.06,
+      "z": 41.55,
+      "yaw": 2.86,
+      "scale": 0.83,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.3",
+      "asset": "scenery.giants-inkcap",
+      "x": 93.12,
+      "z": 38.52,
+      "yaw": -1.85,
+      "scale": 0.72,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.4",
+      "asset": "scenery.giants-mycena",
+      "x": 37.3,
+      "z": 45.49,
+      "yaw": 2.01,
+      "scale": 0.79,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.5",
+      "asset": "scenery.giants-porcini",
+      "x": 60.32,
+      "z": 41.67,
+      "yaw": 2.6,
+      "scale": 0.88,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.6",
+      "asset": "scenery.giants-inkcap",
+      "x": 97.92,
+      "z": 50.39,
+      "yaw": -2.74,
+      "scale": 0.96,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.7",
+      "asset": "scenery.giants-inkcap",
+      "x": 122.3,
+      "z": 51.88,
+      "yaw": 3.04,
+      "scale": 0.77,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.8",
+      "asset": "scenery.giants-inkcap",
+      "x": 58.25,
+      "z": 61.77,
+      "yaw": -0.48,
+      "scale": 0.58,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.9",
+      "asset": "scenery.giants-inkcap",
+      "x": 72.28,
+      "z": 61.23,
+      "yaw": 0.99,
+      "scale": 0.67,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.10",
+      "asset": "scenery.giants-mycena",
+      "x": 91.84,
+      "z": 58.72,
+      "yaw": 2.61,
+      "scale": 0.8,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.11",
+      "asset": "scenery.giants-mycena",
+      "x": 101.76,
+      "z": 58.76,
+      "yaw": -0.56,
+      "scale": 0.82,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.12",
+      "asset": "scenery.giants-inkcap",
+      "x": 122.46,
+      "z": 62.06,
+      "yaw": 2.73,
+      "scale": 0.81,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.13",
+      "asset": "scenery.giants-morel",
+      "x": 41.52,
+      "z": 66.63,
+      "yaw": 2.09,
+      "scale": 0.71,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.14",
+      "asset": "scenery.giants-morel",
+      "x": 101.74,
+      "z": 71.79,
+      "yaw": -1.47,
+      "scale": 0.75,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.15",
+      "asset": "scenery.giants-inkcap",
+      "x": 118.91,
+      "z": 79.89,
+      "yaw": 3.01,
+      "scale": 0.86,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.16",
+      "asset": "scenery.giants-inkcap",
+      "x": 63.04,
+      "z": 89.87,
+      "yaw": -1.88,
+      "scale": 0.56,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.17",
+      "asset": "scenery.giants-morel",
+      "x": 94.88,
+      "z": 84.78,
+      "yaw": 0.54,
+      "scale": 0.55,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.18",
+      "asset": "scenery.giants-inkcap",
+      "x": 107.15,
+      "z": 85.24,
+      "yaw": -2.38,
+      "scale": 0.91,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.19",
+      "asset": "scenery.giants-mycena",
+      "x": 55.47,
+      "z": 96.14,
+      "yaw": -2.08,
+      "scale": 0.78,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.20",
+      "asset": "scenery.giants-mycena",
+      "x": 68.82,
+      "z": 94.45,
+      "yaw": 1.21,
+      "scale": 0.77,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.21",
+      "asset": "scenery.giants-mycena",
+      "x": 101.83,
+      "z": 96.77,
+      "yaw": -0.31,
+      "scale": 0.85,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.22",
+      "asset": "scenery.giants-inkcap",
+      "x": 109.67,
+      "z": 100.48,
+      "yaw": -2.27,
+      "scale": 0.81,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.23",
+      "asset": "scenery.giants-mycena",
+      "x": 77.85,
+      "z": 109.15,
+      "yaw": 2.31,
+      "scale": 0.58,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.24",
+      "asset": "scenery.giants-fern-frond",
+      "x": 59.9,
+      "z": 39.11,
+      "yaw": 1.25,
+      "scale": 0.78,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.25",
+      "asset": "scenery.giants-fern-frond",
+      "x": 93.22,
+      "z": 62.25,
+      "yaw": 1.89,
+      "scale": 0.8,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.26",
+      "asset": "scenery.giants-bracken",
+      "x": 111.25,
+      "z": 98.07,
+      "yaw": 0.63,
+      "scale": 0.67,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.27",
+      "asset": "scenery.giants-bark-slab",
+      "x": 46.93,
+      "z": 62.28,
+      "yaw": 0.07,
+      "scale": 1.09,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.28",
+      "asset": "scenery.giants-pine-cone",
+      "x": 82.09,
+      "z": 52.05,
+      "yaw": 1.65,
+      "scale": 0.97,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.29",
+      "asset": "scenery.giants-bark-slab",
+      "x": 94.97,
+      "z": 92.17,
+      "yaw": 0.56,
+      "scale": 0.72,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.30",
+      "asset": "scenery.giants-fiddleheads",
+      "x": 74.46,
+      "z": 27.87,
+      "yaw": -0.21,
+      "scale": 0.67,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.31",
+      "asset": "scenery.giants-fiddleheads",
+      "x": 81.71,
+      "z": 27.9,
+      "yaw": 2.99,
+      "scale": 0.81,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.32",
+      "asset": "scenery.giants-moss",
+      "x": 88.65,
+      "z": 28.43,
+      "yaw": 1.57,
+      "scale": 0.69,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.33",
+      "asset": "scenery.giants-moss",
+      "x": 51.61,
+      "z": 35.33,
+      "yaw": -3.08,
+      "scale": 0.64,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.34",
+      "asset": "scenery.giants-moss",
+      "x": 62.12,
+      "z": 31.03,
+      "yaw": -2.15,
+      "scale": 0.64,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.35",
+      "asset": "scenery.giants-moss",
+      "x": 82.58,
+      "z": 33.9,
+      "yaw": 2.46,
+      "scale": 0.97,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.36",
+      "asset": "scenery.giants-clover",
+      "x": 31.15,
+      "z": 41.66,
+      "yaw": -1.85,
+      "scale": 0.57,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.37",
+      "asset": "scenery.giants-moss",
+      "x": 47.96,
+      "z": 38.26,
+      "yaw": 0.23,
+      "scale": 0.77,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.38",
+      "asset": "scenery.giants-moss",
+      "x": 55.53,
+      "z": 41.84,
+      "yaw": -1.15,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.39",
+      "asset": "scenery.giants-fiddleheads",
+      "x": 69.91,
+      "z": 37.93,
+      "yaw": 2.04,
+      "scale": 1.09,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.40",
+      "asset": "scenery.giants-moss",
+      "x": 94.7,
+      "z": 41.3,
+      "yaw": 1.26,
+      "scale": 0.97,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.41",
+      "asset": "scenery.giants-moss",
+      "x": 100.28,
+      "z": 42.16,
+      "yaw": 2.04,
+      "scale": 0.73,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.42",
+      "asset": "scenery.giants-clover",
+      "x": 37.22,
+      "z": 48.79,
+      "yaw": 1.89,
+      "scale": 0.99,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.43",
+      "asset": "scenery.giants-moss",
+      "x": 93.32,
+      "z": 46.34,
+      "yaw": -1.67,
+      "scale": 0.79,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.44",
+      "asset": "scenery.giants-sorrel",
+      "x": 107.4,
+      "z": 47.66,
+      "yaw": 1.62,
+      "scale": 0.82,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.45",
+      "asset": "scenery.giants-clover",
+      "x": 118.18,
+      "z": 45.0,
+      "yaw": 2.63,
+      "scale": 0.88,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.46",
+      "asset": "scenery.giants-clover",
+      "x": 33.79,
+      "z": 53.78,
+      "yaw": -1.54,
+      "scale": 0.67,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.47",
+      "asset": "scenery.giants-clover",
+      "x": 78.05,
+      "z": 50.48,
+      "yaw": -0.05,
+      "scale": 0.93,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.48",
+      "asset": "scenery.giants-moss",
+      "x": 79.74,
+      "z": 55.58,
+      "yaw": 1.97,
+      "scale": 0.77,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.49",
+      "asset": "scenery.giants-clover",
+      "x": 126.09,
+      "z": 54.41,
+      "yaw": 2.12,
+      "scale": 0.59,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.50",
+      "asset": "scenery.giants-sorrel",
+      "x": 42.72,
+      "z": 63.4,
+      "yaw": -2.75,
+      "scale": 0.74,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.51",
+      "asset": "scenery.giants-sorrel",
+      "x": 56.73,
+      "z": 62.07,
+      "yaw": 0.8,
+      "scale": 0.91,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.52",
+      "asset": "scenery.giants-clover",
+      "x": 67.22,
+      "z": 63.65,
+      "yaw": -0.05,
+      "scale": 0.6,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.53",
+      "asset": "scenery.giants-clover",
+      "x": 126.84,
+      "z": 60.15,
+      "yaw": -2.23,
+      "scale": 0.67,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.54",
+      "asset": "scenery.giants-moss",
+      "x": 32.11,
+      "z": 65.03,
+      "yaw": 2.74,
+      "scale": 0.64,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.55",
+      "asset": "scenery.giants-clover",
+      "x": 40.03,
+      "z": 68.39,
+      "yaw": 2.02,
+      "scale": 0.53,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.56",
+      "asset": "scenery.giants-moss",
+      "x": 98.85,
+      "z": 68.26,
+      "yaw": 0.95,
+      "scale": 0.92,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.57",
+      "asset": "scenery.giants-clover",
+      "x": 124.34,
+      "z": 71.1,
+      "yaw": 2.03,
+      "scale": 0.89,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.58",
+      "asset": "scenery.giants-moss",
+      "x": 57.06,
+      "z": 71.66,
+      "yaw": 0.27,
+      "scale": 0.68,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.59",
+      "asset": "scenery.giants-clover",
+      "x": 86.57,
+      "z": 72.16,
+      "yaw": 0.87,
+      "scale": 0.57,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.60",
+      "asset": "scenery.giants-moss",
+      "x": 107.82,
+      "z": 78.05,
+      "yaw": 2.83,
+      "scale": 1.14,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.61",
+      "asset": "scenery.giants-clover",
+      "x": 124.6,
+      "z": 78.31,
+      "yaw": 0.35,
+      "scale": 0.78,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.62",
+      "asset": "scenery.giants-clover",
+      "x": 131.1,
+      "z": 77.78,
+      "yaw": -0.11,
+      "scale": 0.75,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.63",
+      "asset": "scenery.giants-clover",
+      "x": 95.32,
+      "z": 84.5,
+      "yaw": 0.03,
+      "scale": 0.58,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.64",
+      "asset": "scenery.giants-sorrel",
+      "x": 128.42,
+      "z": 83.48,
+      "yaw": 2.74,
+      "scale": 0.62,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.65",
+      "asset": "scenery.giants-fiddleheads",
+      "x": 48.53,
+      "z": 90.7,
+      "yaw": -0.2,
+      "scale": 0.7,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.66",
+      "asset": "scenery.giants-fiddleheads",
+      "x": 50.83,
+      "z": 86.75,
+      "yaw": 0.53,
+      "scale": 0.74,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.67",
+      "asset": "scenery.giants-clover",
+      "x": 88.95,
+      "z": 89.87,
+      "yaw": 1.31,
+      "scale": 0.73,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.68",
+      "asset": "scenery.giants-sorrel",
+      "x": 117.06,
+      "z": 92.26,
+      "yaw": 3.0,
+      "scale": 0.96,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.69",
+      "asset": "scenery.giants-moss",
+      "x": 54.03,
+      "z": 97.91,
+      "yaw": 1.42,
+      "scale": 0.77,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.70",
+      "asset": "scenery.giants-moss",
+      "x": 68.75,
+      "z": 97.88,
+      "yaw": 0.68,
+      "scale": 1.03,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.71",
+      "asset": "scenery.giants-moss",
+      "x": 75.2,
+      "z": 93.57,
+      "yaw": 1.6,
+      "scale": 0.63,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.72",
+      "asset": "scenery.giants-clover",
+      "x": 102.95,
+      "z": 98.97,
+      "yaw": 3.07,
+      "scale": 1.06,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.73",
+      "asset": "scenery.giants-moss",
+      "x": 53.57,
+      "z": 103.32,
+      "yaw": 1.71,
+      "scale": 0.55,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.74",
+      "asset": "scenery.giants-moss",
+      "x": 57.26,
+      "z": 101.93,
+      "yaw": -0.46,
+      "scale": 0.73,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.75",
+      "asset": "scenery.giants-clover",
+      "x": 82.99,
+      "z": 102.79,
+      "yaw": 1.56,
+      "scale": 0.75,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.76",
+      "asset": "scenery.giants-clover",
+      "x": 100.92,
+      "z": 104.79,
+      "yaw": -0.15,
+      "scale": 0.75,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.77",
+      "asset": "scenery.giants-clover",
+      "x": 121.09,
+      "z": 100.18,
+      "yaw": 1.58,
+      "scale": 0.74,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.78",
+      "asset": "scenery.giants-clover",
+      "x": 84.86,
+      "z": 113.0,
+      "yaw": 2.16,
+      "scale": 0.7,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.79",
+      "asset": "scenery.giants-sorrel",
+      "x": 95.47,
+      "z": 110.58,
+      "yaw": 2.77,
+      "scale": 0.61,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.80",
+      "asset": "scenery.giants-sorrel",
+      "x": 112.71,
+      "z": 112.52,
+      "yaw": -1.45,
+      "scale": 0.61,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.81",
+      "asset": "scenery.giants-sorrel",
+      "x": 117.13,
+      "z": 109.16,
+      "yaw": 2.26,
+      "scale": 0.65,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.82",
+      "asset": "scenery.giants-acorn-cup",
+      "x": 39.19,
+      "z": 31.91,
+      "yaw": 0.05,
+      "scale": 0.66,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.83",
+      "asset": "scenery.giants-beechnut",
+      "x": 74.89,
+      "z": 32.37,
+      "yaw": -0.65,
+      "scale": 0.8,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.84",
+      "asset": "scenery.giants-acorn-cup",
+      "x": 50.45,
+      "z": 34.93,
+      "yaw": -1.17,
+      "scale": 0.96,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.85",
+      "asset": "scenery.giants-acorn",
+      "x": 108.76,
+      "z": 43.65,
+      "yaw": -2.18,
+      "scale": 0.67,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.86",
+      "asset": "scenery.giants-acorn",
+      "x": 40.08,
+      "z": 63.34,
+      "yaw": -3.11,
+      "scale": 0.84,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.87",
+      "asset": "scenery.giants-acorn",
+      "x": 57.3,
+      "z": 67.55,
+      "yaw": -1.82,
+      "scale": 0.86,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.88",
+      "asset": "scenery.giants-acorn-cup",
+      "x": 79.32,
+      "z": 59.58,
+      "yaw": -2.2,
+      "scale": 0.79,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.89",
+      "asset": "scenery.giants-hazelnut",
+      "x": 85.21,
+      "z": 66.71,
+      "yaw": 1.46,
+      "scale": 0.98,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.90",
+      "asset": "scenery.giants-hazelnut",
+      "x": 94.37,
+      "z": 67.95,
+      "yaw": -1.88,
+      "scale": 0.67,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.91",
+      "asset": "scenery.giants-acorn-cup",
+      "x": 76.91,
+      "z": 72.09,
+      "yaw": 0.62,
+      "scale": 0.87,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.92",
+      "asset": "scenery.giants-beechnut",
+      "x": 60.45,
+      "z": 90.55,
+      "yaw": 0.21,
+      "scale": 0.81,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.93",
+      "asset": "scenery.giants-beechnut",
+      "x": 84.52,
+      "z": 96.55,
+      "yaw": -0.35,
+      "scale": 0.87,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.94",
+      "asset": "scenery.giants-hazelnut",
+      "x": 81.4,
+      "z": 105.23,
+      "yaw": -2.04,
+      "scale": 0.6,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.95",
+      "asset": "scenery.giants-acorn",
+      "x": 112.71,
+      "z": 107.84,
+      "yaw": 1.71,
+      "scale": 0.86,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.96",
+      "asset": "scenery.giants-hazelnut",
+      "x": 120.21,
+      "z": 109.13,
+      "yaw": 1.97,
+      "scale": 0.7,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.97",
+      "asset": "scenery.giants-pebbles",
+      "x": 48.09,
+      "z": 29.59,
+      "yaw": 0.09,
+      "scale": 0.65,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.98",
+      "asset": "scenery.giants-pebbles",
+      "x": 57.14,
+      "z": 25.75,
+      "yaw": 2.42,
+      "scale": 0.41,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.99",
+      "asset": "scenery.giants-pebbles",
+      "x": 72.67,
+      "z": 25.59,
+      "yaw": -2.36,
+      "scale": 0.54,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.100",
+      "asset": "scenery.giants-moss",
+      "x": 83.86,
+      "z": 26.27,
+      "yaw": 1.06,
+      "scale": 0.51,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.101",
+      "asset": "scenery.giants-pebbles",
+      "x": 88.44,
+      "z": 29.45,
+      "yaw": 2.77,
+      "scale": 0.43,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.102",
+      "asset": "scenery.giants-pebbles",
+      "x": 33.43,
+      "z": 33.16,
+      "yaw": 1.9,
+      "scale": 0.41,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.103",
+      "asset": "scenery.giants-pebbles",
+      "x": 49.05,
+      "z": 33.27,
+      "yaw": 0.15,
+      "scale": 0.43,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.104",
+      "asset": "scenery.giants-moss",
+      "x": 53.44,
+      "z": 31.0,
+      "yaw": 0.65,
+      "scale": 0.54,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.105",
+      "asset": "scenery.giants-moss",
+      "x": 55.95,
+      "z": 32.57,
+      "yaw": 2.19,
+      "scale": 0.52,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.106",
+      "asset": "scenery.giants-moss",
+      "x": 96.9,
+      "z": 33.28,
+      "yaw": -1.01,
+      "scale": 0.53,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.107",
+      "asset": "scenery.giants-buttons",
+      "x": 99.26,
+      "z": 32.21,
+      "yaw": 0.26,
+      "scale": 0.57,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.108",
+      "asset": "scenery.giants-buttons",
+      "x": 110.61,
+      "z": 33.93,
+      "yaw": 2.46,
+      "scale": 0.43,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.109",
+      "asset": "scenery.giants-moss",
+      "x": 28.18,
+      "z": 36.45,
+      "yaw": -0.86,
+      "scale": 0.64,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.110",
+      "asset": "scenery.giants-pebbles",
+      "x": 36.62,
+      "z": 39.15,
+      "yaw": -0.89,
+      "scale": 0.48,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.111",
+      "asset": "scenery.giants-buttons",
+      "x": 106.26,
+      "z": 34.93,
+      "yaw": -3.14,
+      "scale": 0.66,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.112",
+      "asset": "scenery.giants-buttons",
+      "x": 110.91,
+      "z": 39.08,
+      "yaw": 0.82,
+      "scale": 0.52,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.113",
+      "asset": "scenery.giants-buttons",
+      "x": 117.08,
+      "z": 39.16,
+      "yaw": -0.97,
+      "scale": 0.49,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.114",
+      "asset": "scenery.giants-buttons",
+      "x": 26.62,
+      "z": 41.69,
+      "yaw": -1.4,
+      "scale": 0.48,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.115",
+      "asset": "scenery.giants-clover",
+      "x": 30.36,
+      "z": 43.19,
+      "yaw": 1.06,
+      "scale": 0.75,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.116",
+      "asset": "scenery.giants-buttons",
+      "x": 107.95,
+      "z": 42.84,
+      "yaw": -2.38,
+      "scale": 0.43,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.117",
+      "asset": "scenery.giants-clover",
+      "x": 120.17,
+      "z": 39.88,
+      "yaw": 0.53,
+      "scale": 0.59,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.118",
+      "asset": "scenery.giants-clover",
+      "x": 132.71,
+      "z": 49.32,
+      "yaw": 3.07,
+      "scale": 0.57,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.119",
+      "asset": "scenery.giants-clover",
+      "x": 25.54,
+      "z": 50.92,
+      "yaw": -1.18,
+      "scale": 0.65,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.120",
+      "asset": "scenery.giants-clover",
+      "x": 127.65,
+      "z": 49.46,
+      "yaw": -1.19,
+      "scale": 0.66,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.121",
+      "asset": "scenery.giants-buttons",
+      "x": 21.8,
+      "z": 55.26,
+      "yaw": -1.99,
+      "scale": 0.45,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.122",
+      "asset": "scenery.giants-buttons",
+      "x": 27.07,
+      "z": 56.82,
+      "yaw": 2.7,
+      "scale": 0.65,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.123",
+      "asset": "scenery.giants-buttons",
+      "x": 127.07,
+      "z": 58.67,
+      "yaw": 1.6,
+      "scale": 0.42,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.124",
+      "asset": "scenery.giants-buttons",
+      "x": 130.37,
+      "z": 55.19,
+      "yaw": -2.03,
+      "scale": 0.46,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.125",
+      "asset": "scenery.giants-clover",
+      "x": 133.94,
+      "z": 54.6,
+      "yaw": -0.8,
+      "scale": 0.63,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.126",
+      "asset": "scenery.giants-buttons",
+      "x": 27.88,
+      "z": 62.01,
+      "yaw": -0.68,
+      "scale": 0.63,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.127",
+      "asset": "scenery.giants-buttons",
+      "x": 30.13,
+      "z": 61.5,
+      "yaw": -1.96,
+      "scale": 0.48,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.128",
+      "asset": "scenery.giants-buttons",
+      "x": 127.73,
+      "z": 63.96,
+      "yaw": 2.27,
+      "scale": 0.72,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.129",
+      "asset": "scenery.giants-buttons",
+      "x": 132.3,
+      "z": 59.75,
+      "yaw": -2.11,
+      "scale": 0.6,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.130",
+      "asset": "scenery.giants-pebbles",
+      "x": 26.33,
+      "z": 65.29,
+      "yaw": -1.73,
+      "scale": 0.67,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.131",
+      "asset": "scenery.giants-mossy-stone",
+      "x": 34.87,
+      "z": 67.79,
+      "yaw": 1.44,
+      "scale": 0.4,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.132",
+      "asset": "scenery.giants-mossy-stone",
+      "x": 46.89,
+      "z": 68.49,
+      "yaw": -2.1,
+      "scale": 0.56,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.133",
+      "asset": "scenery.giants-pebbles",
+      "x": 60.45,
+      "z": 65.2,
+      "yaw": -1.19,
+      "scale": 0.7,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.134",
+      "asset": "scenery.giants-pebbles",
+      "x": 68.33,
+      "z": 66.27,
+      "yaw": 3.12,
+      "scale": 0.66,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.135",
+      "asset": "scenery.giants-moss",
+      "x": 74.75,
+      "z": 67.88,
+      "yaw": -0.72,
+      "scale": 0.48,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.136",
+      "asset": "scenery.giants-buttons",
+      "x": 82.97,
+      "z": 68.6,
+      "yaw": -1.01,
+      "scale": 0.69,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.137",
+      "asset": "scenery.giants-buttons",
+      "x": 127.35,
+      "z": 68.21,
+      "yaw": -1.86,
+      "scale": 0.55,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.138",
+      "asset": "scenery.giants-buttons",
+      "x": 131.04,
+      "z": 68.92,
+      "yaw": -2.69,
+      "scale": 0.44,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.139",
+      "asset": "scenery.giants-buttons",
+      "x": 136.53,
+      "z": 64.54,
+      "yaw": -2.01,
+      "scale": 0.44,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.140",
+      "asset": "scenery.giants-mossy-stone",
+      "x": 37.26,
+      "z": 73.74,
+      "yaw": -2.15,
+      "scale": 0.46,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.141",
+      "asset": "scenery.giants-buttons",
+      "x": 40.25,
+      "z": 71.05,
+      "yaw": 0.09,
+      "scale": 0.4,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.142",
+      "asset": "scenery.giants-moss",
+      "x": 61.42,
+      "z": 73.21,
+      "yaw": 1.1,
+      "scale": 0.73,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.143",
+      "asset": "scenery.giants-buttons",
+      "x": 72.49,
+      "z": 71.46,
+      "yaw": 0.18,
+      "scale": 0.55,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.144",
+      "asset": "scenery.giants-buttons",
+      "x": 79.36,
+      "z": 71.79,
+      "yaw": -2.74,
+      "scale": 0.41,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.145",
+      "asset": "scenery.giants-moss",
+      "x": 87.98,
+      "z": 70.21,
+      "yaw": -3.14,
+      "scale": 0.55,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.146",
+      "asset": "scenery.giants-moss",
+      "x": 92.31,
+      "z": 72.38,
+      "yaw": -0.7,
+      "scale": 0.67,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.147",
+      "asset": "scenery.giants-moss",
+      "x": 87.01,
+      "z": 74.84,
+      "yaw": 2.57,
+      "scale": 0.4,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.148",
+      "asset": "scenery.giants-moss",
+      "x": 93.83,
+      "z": 78.4,
+      "yaw": 1.55,
+      "scale": 0.53,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.149",
+      "asset": "scenery.giants-moss",
+      "x": 95.52,
+      "z": 75.5,
+      "yaw": -0.21,
+      "scale": 0.65,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.150",
+      "asset": "scenery.giants-buttons",
+      "x": 132.7,
+      "z": 75.11,
+      "yaw": 1.05,
+      "scale": 0.45,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.151",
+      "asset": "scenery.giants-clover",
+      "x": 137.61,
+      "z": 76.53,
+      "yaw": 2.65,
+      "scale": 0.69,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.152",
+      "asset": "scenery.giants-moss",
+      "x": 54.5,
+      "z": 81.37,
+      "yaw": -1.39,
+      "scale": 0.56,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.153",
+      "asset": "scenery.giants-pebbles",
+      "x": 61.04,
+      "z": 82.04,
+      "yaw": 0.92,
+      "scale": 0.56,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.154",
+      "asset": "scenery.giants-pebbles",
+      "x": 65.43,
+      "z": 83.41,
+      "yaw": 2.84,
+      "scale": 0.61,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.155",
+      "asset": "scenery.giants-buttons",
+      "x": 70.97,
+      "z": 80.77,
+      "yaw": 2.75,
+      "scale": 0.54,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.156",
+      "asset": "scenery.giants-buttons",
+      "x": 74.43,
+      "z": 82.88,
+      "yaw": -2.38,
+      "scale": 0.6,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.157",
+      "asset": "scenery.giants-pebbles",
+      "x": 88.39,
+      "z": 83.09,
+      "yaw": 0.12,
+      "scale": 0.47,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.158",
+      "asset": "scenery.giants-pebbles",
+      "x": 93.21,
+      "z": 82.42,
+      "yaw": -2.2,
+      "scale": 0.52,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.159",
+      "asset": "scenery.giants-buttons",
+      "x": 132.85,
+      "z": 82.59,
+      "yaw": -2.88,
+      "scale": 0.48,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.160",
+      "asset": "scenery.giants-buttons",
+      "x": 136.22,
+      "z": 81.54,
+      "yaw": -3.12,
+      "scale": 0.54,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.161",
+      "asset": "scenery.giants-moss",
+      "x": 45.94,
+      "z": 88.27,
+      "yaw": 1.65,
+      "scale": 0.6,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.162",
+      "asset": "scenery.giants-moss",
+      "x": 72.33,
+      "z": 87.15,
+      "yaw": 2.64,
+      "scale": 0.73,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.163",
+      "asset": "scenery.giants-buttons",
+      "x": 77.02,
+      "z": 84.6,
+      "yaw": 0.46,
+      "scale": 0.49,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.164",
+      "asset": "scenery.giants-moss",
+      "x": 81.86,
+      "z": 85.01,
+      "yaw": 1.04,
+      "scale": 0.63,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.165",
+      "asset": "scenery.giants-pebbles",
+      "x": 86.83,
+      "z": 87.7,
+      "yaw": -2.2,
+      "scale": 0.49,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.166",
+      "asset": "scenery.giants-moss",
+      "x": 129.97,
+      "z": 86.97,
+      "yaw": -0.2,
+      "scale": 0.54,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.167",
+      "asset": "scenery.giants-moss",
+      "x": 80.4,
+      "z": 91.56,
+      "yaw": -0.38,
+      "scale": 0.64,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.168",
+      "asset": "scenery.giants-moss",
+      "x": 130.96,
+      "z": 91.86,
+      "yaw": -1.4,
+      "scale": 0.58,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.169",
+      "asset": "scenery.giants-moss",
+      "x": 43.77,
+      "z": 95.64,
+      "yaw": -0.59,
+      "scale": 0.45,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.170",
+      "asset": "scenery.giants-moss",
+      "x": 45.22,
+      "z": 98.44,
+      "yaw": -2.91,
+      "scale": 0.42,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.171",
+      "asset": "scenery.giants-moss",
+      "x": 50.61,
+      "z": 97.43,
+      "yaw": 0.33,
+      "scale": 0.44,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.172",
+      "asset": "scenery.giants-moss",
+      "x": 78.95,
+      "z": 94.24,
+      "yaw": -2.27,
+      "scale": 0.56,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.173",
+      "asset": "scenery.giants-moss",
+      "x": 131.43,
+      "z": 98.17,
+      "yaw": -2.99,
+      "scale": 0.68,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.174",
+      "asset": "scenery.giants-moss",
+      "x": 136.07,
+      "z": 96.68,
+      "yaw": 0.33,
+      "scale": 0.5,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.175",
+      "asset": "scenery.giants-clover",
+      "x": 44.54,
+      "z": 101.78,
+      "yaw": 1.11,
+      "scale": 0.42,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.176",
+      "asset": "scenery.giants-clover",
+      "x": 52.78,
+      "z": 102.37,
+      "yaw": 2.48,
+      "scale": 0.57,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.177",
+      "asset": "scenery.giants-bilberries",
+      "x": 126.91,
+      "z": 99.85,
+      "yaw": 0.6,
+      "scale": 0.66,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.178",
+      "asset": "scenery.giants-bilberries",
+      "x": 129.78,
+      "z": 103.22,
+      "yaw": 0.17,
+      "scale": 0.57,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.179",
+      "asset": "scenery.giants-clover",
+      "x": 48.31,
+      "z": 104.0,
+      "yaw": 2.3,
+      "scale": 0.51,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.180",
+      "asset": "scenery.giants-clover",
+      "x": 53.25,
+      "z": 106.67,
+      "yaw": 1.51,
+      "scale": 0.57,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.181",
+      "asset": "scenery.giants-clover",
+      "x": 98.41,
+      "z": 106.31,
+      "yaw": -0.83,
+      "scale": 0.61,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.182",
+      "asset": "scenery.giants-clover",
+      "x": 110.69,
+      "z": 107.35,
+      "yaw": 0.24,
+      "scale": 0.67,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.183",
+      "asset": "scenery.giants-clover",
+      "x": 119.91,
+      "z": 107.54,
+      "yaw": 0.45,
+      "scale": 0.7,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.184",
+      "asset": "scenery.giants-bilberries",
+      "x": 130.42,
+      "z": 105.84,
+      "yaw": 0.15,
+      "scale": 0.59,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.185",
+      "asset": "scenery.giants-clover",
+      "x": 56.84,
+      "z": 113.19,
+      "yaw": -0.73,
+      "scale": 0.48,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.186",
+      "asset": "scenery.giants-moss",
+      "x": 61.14,
+      "z": 109.1,
+      "yaw": 1.82,
+      "scale": 0.49,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.187",
+      "asset": "scenery.giants-moss",
+      "x": 68.32,
+      "z": 111.54,
+      "yaw": -2.0,
+      "scale": 0.7,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.188",
+      "asset": "scenery.giants-moss",
+      "x": 87.45,
+      "z": 113.01,
+      "yaw": 0.31,
+      "scale": 0.54,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.189",
+      "asset": "scenery.giants-clover",
+      "x": 109.16,
+      "z": 113.45,
+      "yaw": 2.57,
+      "scale": 0.65,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.190",
+      "asset": "scenery.giants-clover",
+      "x": 114.54,
+      "z": 110.13,
+      "yaw": 0.49,
+      "scale": 0.67,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.191",
+      "asset": "scenery.giants-moss",
+      "x": 78.73,
+      "z": 115.59,
+      "yaw": 1.67,
+      "scale": 0.4,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.192",
+      "asset": "scenery.giants-clover",
+      "x": 111.85,
+      "z": 116.73,
+      "yaw": 0.69,
+      "scale": 0.51,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.193",
+      "asset": "scenery.giants-pebbles",
+      "x": 115.17,
+      "z": 113.93,
+      "yaw": -2.35,
+      "scale": 0.46,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.194",
+      "asset": "scenery.giants-pine-needles-b",
+      "x": 56.28,
+      "z": 50.16,
+      "yaw": -0.39,
+      "scale": 0.72,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.195",
+      "asset": "scenery.giants-twig",
+      "x": 74.63,
+      "z": 46.24,
+      "yaw": -0.58,
+      "scale": 0.67,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.196",
+      "asset": "scenery.giants-pine-needles-b",
+      "x": 86.7,
+      "z": 51.01,
+      "yaw": -2.02,
+      "scale": 0.74,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.197",
+      "asset": "scenery.giants-leaf-beech",
+      "x": 28.51,
+      "z": 52.36,
+      "yaw": 2.41,
+      "scale": 0.59,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.198",
+      "asset": "scenery.giants-twig",
+      "x": 40.76,
+      "z": 52.15,
+      "yaw": 0.84,
+      "scale": 0.59,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.199",
+      "asset": "scenery.giants-pine-needles-b",
+      "x": 62.16,
+      "z": 55.68,
+      "yaw": -2.79,
+      "scale": 0.67,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.200",
+      "asset": "scenery.giants-pine-needles-b",
+      "x": 87.43,
+      "z": 68.41,
+      "yaw": -2.9,
+      "scale": 0.89,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.201",
+      "asset": "scenery.giants-twig",
+      "x": 118.12,
+      "z": 68.0,
+      "yaw": 0.12,
+      "scale": 0.85,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.202",
+      "asset": "scenery.giants-twig",
+      "x": 132.73,
+      "z": 66.17,
+      "yaw": 1.57,
+      "scale": 0.65,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.203",
+      "asset": "scenery.giants-twig",
+      "x": 45.77,
+      "z": 75.36,
+      "yaw": 0.52,
+      "scale": 0.91,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.204",
+      "asset": "scenery.giants-leaf-maple",
+      "x": 66.67,
+      "z": 83.91,
+      "yaw": -0.34,
+      "scale": 0.53,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.205",
+      "asset": "scenery.giants-twig",
+      "x": 119.77,
+      "z": 75.0,
+      "yaw": 3.12,
+      "scale": 0.53,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.206",
+      "asset": "scenery.giants-leaf-maple",
+      "x": 63.53,
+      "z": 97.99,
+      "yaw": -0.98,
+      "scale": 0.93,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.207",
+      "asset": "scenery.giants-leaf-maple",
+      "x": 96.96,
+      "z": 88.36,
+      "yaw": -2.59,
+      "scale": 0.88,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.208",
+      "asset": "scenery.giants-leaf-beech",
+      "x": 109.24,
+      "z": 102.17,
+      "yaw": -2.5,
+      "scale": 0.88,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.209",
+      "asset": "scenery.giants-leaf-beech",
+      "x": 125.26,
+      "z": 91.54,
+      "yaw": -1.51,
+      "scale": 0.75,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.210",
+      "asset": "scenery.giants-leaf-oak",
+      "x": 82.27,
+      "z": 116.06,
+      "yaw": 0.81,
+      "scale": 0.74,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-1.211",
+      "asset": "scenery.giants-leaf-maple",
+      "x": 127.11,
+      "z": 108.5,
+      "yaw": 1.38,
+      "scale": 0.79,
+      "patch": "patch-1"
+    },
+    {
+      "id": "patch-2.1",
+      "asset": "scenery.giants-acorn",
+      "x": 235.18,
+      "z": 45.92,
+      "yaw": 1.44,
+      "scale": 0.82,
+      "patch": "patch-2"
+    },
+    {
+      "id": "patch-2.2",
+      "asset": "scenery.giants-beechnut",
+      "x": 207.31,
+      "z": 47.97,
+      "yaw": 0.13,
+      "scale": 0.67,
+      "patch": "patch-2"
+    },
+    {
+      "id": "patch-2.3",
+      "asset": "scenery.giants-beechnut",
+      "x": 210.05,
+      "z": 55.03,
+      "yaw": 1.35,
+      "scale": 0.59,
+      "patch": "patch-2"
+    },
+    {
+      "id": "patch-2.4",
+      "asset": "scenery.giants-beechnut",
+      "x": 229.91,
+      "z": 49.56,
+      "yaw": 1.67,
+      "scale": 0.51,
+      "patch": "patch-2"
+    },
+    {
+      "id": "patch-2.5",
+      "asset": "scenery.giants-acorn",
+      "x": 246.45,
+      "z": 46.79,
+      "yaw": -0.38,
+      "scale": 0.65,
+      "patch": "patch-2"
+    },
+    {
+      "id": "patch-2.6",
+      "asset": "scenery.giants-beechnut",
+      "x": 265.41,
+      "z": 47.41,
+      "yaw": -1.2,
+      "scale": 0.76,
+      "patch": "patch-2"
+    },
+    {
+      "id": "patch-2.7",
+      "asset": "scenery.giants-beechnut",
+      "x": 277.57,
+      "z": 56.76,
+      "yaw": 2.12,
+      "scale": 0.58,
+      "patch": "patch-2"
+    },
+    {
+      "id": "patch-2.8",
+      "asset": "scenery.giants-moss",
+      "x": 205.72,
+      "z": 68.41,
+      "yaw": -0.33,
+      "scale": 0.62,
+      "patch": "patch-2"
+    },
+    {
+      "id": "patch-2.9",
+      "asset": "scenery.giants-beechnut",
+      "x": 214.19,
+      "z": 62.08,
+      "yaw": -2.95,
+      "scale": 0.64,
+      "patch": "patch-2"
+    },
+    {
+      "id": "patch-2.10",
+      "asset": "scenery.giants-acorn-cup",
+      "x": 235.87,
+      "z": 64.47,
+      "yaw": -2.72,
+      "scale": 0.68,
+      "patch": "patch-2"
+    },
+    {
+      "id": "patch-2.11",
+      "asset": "scenery.giants-beechnut",
+      "x": 245.12,
+      "z": 63.07,
+      "yaw": 1.54,
+      "scale": 0.76,
+      "patch": "patch-2"
+    },
+    {
+      "id": "patch-2.12",
+      "asset": "scenery.giants-acorn",
+      "x": 261.85,
+      "z": 60.53,
+      "yaw": 0.44,
+      "scale": 0.8,
+      "patch": "patch-2"
+    },
+    {
+      "id": "patch-2.13",
+      "asset": "scenery.giants-pebbles",
+      "x": 267.32,
+      "z": 64.59,
+      "yaw": -0.85,
+      "scale": 0.66,
+      "patch": "patch-2"
+    },
+    {
+      "id": "patch-2.14",
+      "asset": "scenery.giants-acorn-cup",
+      "x": 225.4,
+      "z": 73.43,
+      "yaw": 0.36,
+      "scale": 0.59,
+      "patch": "patch-2"
+    },
+    {
+      "id": "patch-2.15",
+      "asset": "scenery.giants-acorn",
+      "x": 255.0,
+      "z": 74.99,
+      "yaw": 0.26,
+      "scale": 0.68,
+      "patch": "patch-2"
+    },
+    {
+      "id": "patch-2.16",
+      "asset": "scenery.giants-moss",
+      "x": 270.42,
+      "z": 79.38,
+      "yaw": -0.8,
+      "scale": 0.57,
+      "patch": "patch-2"
+    },
+    {
+      "id": "patch-2.17",
+      "asset": "scenery.giants-leaf-maple",
+      "x": 213.48,
+      "z": 49.21,
+      "yaw": -2.13,
+      "scale": 0.44,
+      "patch": "patch-2"
+    },
+    {
+      "id": "patch-2.18",
+      "asset": "scenery.giants-leaf-oak",
+      "x": 224.33,
+      "z": 47.82,
+      "yaw": 2.23,
+      "scale": 0.47,
+      "patch": "patch-2"
+    },
+    {
+      "id": "patch-2.19",
+      "asset": "scenery.giants-leaf-beech",
+      "x": 236.95,
+      "z": 51.74,
+      "yaw": 0.04,
+      "scale": 0.63,
+      "patch": "patch-2"
+    },
+    {
+      "id": "patch-2.20",
+      "asset": "scenery.giants-pine-needles-a",
+      "x": 254.59,
+      "z": 42.8,
+      "yaw": -2.17,
+      "scale": 0.4,
+      "patch": "patch-2"
+    },
+    {
+      "id": "patch-2.21",
+      "asset": "scenery.giants-pine-needles-b",
+      "x": 277.07,
+      "z": 50.18,
+      "yaw": 0.04,
+      "scale": 0.53,
+      "patch": "patch-2"
+    },
+    {
+      "id": "patch-2.22",
+      "asset": "scenery.giants-leaf-maple",
+      "x": 204.31,
+      "z": 64.71,
+      "yaw": 2.78,
+      "scale": 0.49,
+      "patch": "patch-2"
+    },
+    {
+      "id": "patch-2.23",
+      "asset": "scenery.giants-leaf-beech",
+      "x": 225.9,
+      "z": 60.67,
+      "yaw": 0.05,
+      "scale": 0.71,
+      "patch": "patch-2"
+    },
+    {
+      "id": "patch-2.24",
+      "asset": "scenery.giants-leaf-beech",
+      "x": 243.93,
+      "z": 60.21,
+      "yaw": -1.46,
+      "scale": 0.6,
+      "patch": "patch-2"
+    },
+    {
+      "id": "patch-2.25",
+      "asset": "scenery.giants-pine-needles-b",
+      "x": 280.72,
+      "z": 64.76,
+      "yaw": -2.84,
+      "scale": 0.47,
+      "patch": "patch-2"
+    },
+    {
+      "id": "patch-2.26",
+      "asset": "scenery.giants-pine-needles-b",
+      "x": 284.37,
+      "z": 54.18,
+      "yaw": -1.41,
+      "scale": 0.39,
+      "patch": "patch-2"
+    },
+    {
+      "id": "patch-2.27",
+      "asset": "scenery.giants-leaf-beech",
+      "x": 232.8,
+      "z": 69.45,
+      "yaw": -0.94,
+      "scale": 0.68,
+      "patch": "patch-2"
+    },
+    {
+      "id": "patch-2.28",
+      "asset": "scenery.giants-twig",
+      "x": 252.93,
+      "z": 69.42,
+      "yaw": -2.64,
+      "scale": 0.59,
+      "patch": "patch-2"
+    },
+    {
+      "id": "patch-2.29",
+      "asset": "scenery.giants-leaf-oak",
+      "x": 261.61,
+      "z": 78.47,
+      "yaw": 1.65,
+      "scale": 0.52,
+      "patch": "patch-2"
+    },
+    {
+      "id": "patch-3.1",
+      "asset": "scenery.giants-inkcap",
+      "x": 100.27,
+      "z": 165.11,
+      "yaw": -2.63,
+      "scale": 0.64,
+      "patch": "patch-3"
+    },
+    {
+      "id": "patch-3.2",
+      "asset": "scenery.giants-mycena",
+      "x": 110.58,
+      "z": 162.27,
+      "yaw": -0.71,
+      "scale": 0.66,
+      "patch": "patch-3"
+    },
+    {
+      "id": "patch-3.3",
+      "asset": "scenery.giants-sorrel",
+      "x": 82.72,
+      "z": 156.69,
+      "yaw": 1.9,
+      "scale": 0.62,
+      "patch": "patch-3"
+    },
+    {
+      "id": "patch-3.4",
+      "asset": "scenery.giants-sorrel",
+      "x": 88.88,
+      "z": 155.21,
+      "yaw": 1.25,
+      "scale": 0.64,
+      "patch": "patch-3"
+    },
+    {
+      "id": "patch-3.5",
+      "asset": "scenery.giants-moss",
+      "x": 100.93,
+      "z": 153.6,
+      "yaw": -2.29,
+      "scale": 0.72,
+      "patch": "patch-3"
+    },
+    {
+      "id": "patch-3.6",
+      "asset": "scenery.giants-moss",
+      "x": 108.81,
+      "z": 155.41,
+      "yaw": 2.56,
+      "scale": 0.78,
+      "patch": "patch-3"
+    },
+    {
+      "id": "patch-3.7",
+      "asset": "scenery.giants-sorrel",
+      "x": 85.9,
+      "z": 162.65,
+      "yaw": -2.48,
+      "scale": 0.76,
+      "patch": "patch-3"
+    },
+    {
+      "id": "patch-3.8",
+      "asset": "scenery.giants-moss",
+      "x": 97.58,
+      "z": 162.19,
+      "yaw": 0.55,
+      "scale": 0.8,
+      "patch": "patch-3"
+    },
+    {
+      "id": "patch-3.9",
+      "asset": "scenery.giants-moss",
+      "x": 110.91,
+      "z": 163.37,
+      "yaw": 0.21,
+      "scale": 0.68,
+      "patch": "patch-3"
+    },
+    {
+      "id": "patch-3.10",
+      "asset": "scenery.giants-sorrel",
+      "x": 94.24,
+      "z": 168.42,
+      "yaw": -1.83,
+      "scale": 0.6,
+      "patch": "patch-3"
+    },
+    {
+      "id": "patch-3.11",
+      "asset": "scenery.giants-moss",
+      "x": 105.7,
+      "z": 167.59,
+      "yaw": 0.47,
+      "scale": 0.81,
+      "patch": "patch-3"
+    },
+    {
+      "id": "patch-3.12",
+      "asset": "scenery.giants-sorrel",
+      "x": 108.38,
+      "z": 172.53,
+      "yaw": -2.3,
+      "scale": 0.66,
+      "patch": "patch-3"
+    },
+    {
+      "id": "patch-3.13",
+      "asset": "scenery.giants-acorn",
+      "x": 106.9,
+      "z": 158.4,
+      "yaw": -0.67,
+      "scale": 0.96,
+      "patch": "patch-3"
+    },
+    {
+      "id": "patch-3.14",
+      "asset": "scenery.giants-acorn",
+      "x": 96.78,
+      "z": 166.25,
+      "yaw": -0.82,
+      "scale": 0.68,
+      "patch": "patch-3"
+    },
+    {
+      "id": "patch-3.15",
+      "asset": "scenery.giants-hazelnut",
+      "x": 108.18,
+      "z": 170.12,
+      "yaw": 2.72,
+      "scale": 0.76,
+      "patch": "patch-3"
+    },
+    {
+      "id": "patch-3.16",
+      "asset": "scenery.giants-buttons",
+      "x": 83.9,
+      "z": 147.14,
+      "yaw": -1.36,
+      "scale": 0.61,
+      "patch": "patch-3"
+    },
+    {
+      "id": "patch-3.17",
+      "asset": "scenery.giants-buttons",
+      "x": 87.4,
+      "z": 147.4,
+      "yaw": 1.99,
+      "scale": 0.66,
+      "patch": "patch-3"
+    },
+    {
+      "id": "patch-3.18",
+      "asset": "scenery.giants-buttons",
+      "x": 90.87,
+      "z": 144.57,
+      "yaw": 0.08,
+      "scale": 0.67,
+      "patch": "patch-3"
+    },
+    {
+      "id": "patch-3.19",
+      "asset": "scenery.giants-buttons",
+      "x": 95.57,
+      "z": 145.08,
+      "yaw": -0.09,
+      "scale": 0.73,
+      "patch": "patch-3"
+    },
+    {
+      "id": "patch-3.20",
+      "asset": "scenery.giants-moss",
+      "x": 99.5,
+      "z": 147.78,
+      "yaw": 0.68,
+      "scale": 0.4,
+      "patch": "patch-3"
+    },
+    {
+      "id": "patch-3.21",
+      "asset": "scenery.giants-buttons",
+      "x": 87.19,
+      "z": 151.72,
+      "yaw": -0.32,
+      "scale": 0.63,
+      "patch": "patch-3"
+    },
+    {
+      "id": "patch-3.22",
+      "asset": "scenery.giants-buttons",
+      "x": 94.2,
+      "z": 152.91,
+      "yaw": -0.44,
+      "scale": 0.57,
+      "patch": "patch-3"
+    },
+    {
+      "id": "patch-3.23",
+      "asset": "scenery.giants-moss",
+      "x": 105.67,
+      "z": 150.43,
+      "yaw": 0.37,
+      "scale": 0.45,
+      "patch": "patch-3"
+    },
+    {
+      "id": "patch-3.24",
+      "asset": "scenery.giants-buttons",
+      "x": 83.69,
+      "z": 154.4,
+      "yaw": 1.53,
+      "scale": 0.51,
+      "patch": "patch-3"
+    },
+    {
+      "id": "patch-3.25",
+      "asset": "scenery.giants-moss",
+      "x": 83.69,
+      "z": 162.07,
+      "yaw": 2.57,
+      "scale": 0.49,
+      "patch": "patch-3"
+    },
+    {
+      "id": "patch-3.26",
+      "asset": "scenery.giants-bilberries",
+      "x": 113.58,
+      "z": 161.71,
+      "yaw": 0.28,
+      "scale": 0.6,
+      "patch": "patch-3"
+    },
+    {
+      "id": "patch-3.27",
+      "asset": "scenery.giants-clover",
+      "x": 91.24,
+      "z": 172.32,
+      "yaw": 3.12,
+      "scale": 0.41,
+      "patch": "patch-3"
+    },
+    {
+      "id": "patch-3.28",
+      "asset": "scenery.giants-bilberries",
+      "x": 99.98,
+      "z": 171.71,
+      "yaw": 1.95,
+      "scale": 0.58,
+      "patch": "patch-3"
+    },
+    {
+      "id": "patch-3.29",
+      "asset": "scenery.giants-mossy-stone",
+      "x": 105.35,
+      "z": 171.7,
+      "yaw": 1.29,
+      "scale": 0.74,
+      "patch": "patch-3"
+    },
+    {
+      "id": "patch-3.30",
+      "asset": "scenery.giants-bilberries",
+      "x": 111.64,
+      "z": 170.05,
+      "yaw": -1.43,
+      "scale": 0.74,
+      "patch": "patch-3"
+    },
+    {
+      "id": "patch-3.31",
+      "asset": "scenery.giants-clover",
+      "x": 116.17,
+      "z": 169.2,
+      "yaw": 2.42,
+      "scale": 0.44,
+      "patch": "patch-3"
+    },
+    {
+      "id": "patch-3.32",
+      "asset": "scenery.giants-mossy-stone",
+      "x": 100.68,
+      "z": 175.31,
+      "yaw": 2.85,
+      "scale": 0.54,
+      "patch": "patch-3"
+    },
+    {
+      "id": "patch-3.33",
+      "asset": "scenery.giants-mossy-stone",
+      "x": 106.33,
+      "z": 176.83,
+      "yaw": 0.7,
+      "scale": 0.45,
+      "patch": "patch-3"
+    },
+    {
+      "id": "patch-3.34",
+      "asset": "scenery.giants-pebbles",
+      "x": 113.24,
+      "z": 173.96,
+      "yaw": -0.15,
+      "scale": 0.62,
+      "patch": "patch-3"
+    },
+    {
+      "id": "patch-3.35",
+      "asset": "scenery.giants-clover",
+      "x": 99.51,
+      "z": 178.79,
+      "yaw": -3.13,
+      "scale": 0.42,
+      "patch": "patch-3"
+    },
+    {
+      "id": "patch-4.1",
+      "asset": "scenery.giants-sorrel",
+      "x": 197.64,
+      "z": 156.55,
+      "yaw": 1.98,
+      "scale": 0.57,
+      "patch": "patch-4"
+    },
+    {
+      "id": "patch-4.2",
+      "asset": "scenery.giants-moss",
+      "x": 210.2,
+      "z": 162.67,
+      "yaw": -1.83,
+      "scale": 0.67,
+      "patch": "patch-4"
+    },
+    {
+      "id": "patch-4.3",
+      "asset": "scenery.giants-moss",
+      "x": 198.33,
+      "z": 165.79,
+      "yaw": -3.13,
+      "scale": 0.73,
+      "patch": "patch-4"
+    },
+    {
+      "id": "patch-4.4",
+      "asset": "scenery.giants-moss",
+      "x": 213.57,
+      "z": 169.27,
+      "yaw": -1.21,
+      "scale": 0.66,
+      "patch": "patch-4"
+    },
+    {
+      "id": "patch-4.5",
+      "asset": "scenery.giants-moss",
+      "x": 201.52,
+      "z": 176.44,
+      "yaw": -0.22,
+      "scale": 0.49,
+      "patch": "patch-4"
+    },
+    {
+      "id": "patch-4.6",
+      "asset": "scenery.giants-clover",
+      "x": 206.98,
+      "z": 183.73,
+      "yaw": 0.69,
+      "scale": 0.63,
+      "patch": "patch-4"
+    },
+    {
+      "id": "patch-4.7",
+      "asset": "scenery.giants-clover",
+      "x": 214.32,
+      "z": 179.86,
+      "yaw": 2.2,
+      "scale": 0.67,
+      "patch": "patch-4"
+    },
+    {
+      "id": "patch-4.8",
+      "asset": "scenery.giants-mossy-stone",
+      "x": 200.45,
+      "z": 153.04,
+      "yaw": 1.53,
+      "scale": 0.51,
+      "patch": "patch-4"
+    },
+    {
+      "id": "patch-4.9",
+      "asset": "scenery.giants-mossy-stone",
+      "x": 207.36,
+      "z": 152.42,
+      "yaw": 2.44,
+      "scale": 0.48,
+      "patch": "patch-4"
+    },
+    {
+      "id": "patch-4.10",
+      "asset": "scenery.giants-pebbles",
+      "x": 196.12,
+      "z": 155.99,
+      "yaw": -2.25,
+      "scale": 0.56,
+      "patch": "patch-4"
+    },
+    {
+      "id": "patch-4.11",
+      "asset": "scenery.giants-mossy-stone",
+      "x": 205.94,
+      "z": 157.51,
+      "yaw": 2.16,
+      "scale": 0.65,
+      "patch": "patch-4"
+    },
+    {
+      "id": "patch-4.12",
+      "asset": "scenery.giants-clover",
+      "x": 213.66,
+      "z": 154.37,
+      "yaw": -2.9,
+      "scale": 0.42,
+      "patch": "patch-4"
+    },
+    {
+      "id": "patch-4.13",
+      "asset": "scenery.giants-pebbles",
+      "x": 194.7,
+      "z": 161.1,
+      "yaw": 1.51,
+      "scale": 0.53,
+      "patch": "patch-4"
+    },
+    {
+      "id": "patch-4.14",
+      "asset": "scenery.giants-clover",
+      "x": 216.89,
+      "z": 162.01,
+      "yaw": 1.42,
+      "scale": 0.73,
+      "patch": "patch-4"
+    },
+    {
+      "id": "patch-4.15",
+      "asset": "scenery.giants-pebbles",
+      "x": 201.67,
+      "z": 165.41,
+      "yaw": -2.16,
+      "scale": 0.5,
+      "patch": "patch-4"
+    },
+    {
+      "id": "patch-4.16",
+      "asset": "scenery.giants-clover",
+      "x": 215.6,
+      "z": 166.2,
+      "yaw": 0.95,
+      "scale": 0.65,
+      "patch": "patch-4"
+    },
+    {
+      "id": "patch-4.17",
+      "asset": "scenery.giants-pebbles",
+      "x": 201.61,
+      "z": 169.83,
+      "yaw": -0.76,
+      "scale": 0.52,
+      "patch": "patch-4"
+    },
+    {
+      "id": "patch-4.18",
+      "asset": "scenery.giants-pebbles",
+      "x": 216.38,
+      "z": 169.78,
+      "yaw": 2.39,
+      "scale": 0.41,
+      "patch": "patch-4"
+    },
+    {
+      "id": "patch-4.19",
+      "asset": "scenery.giants-clover",
+      "x": 220.21,
+      "z": 168.13,
+      "yaw": 2.84,
+      "scale": 0.68,
+      "patch": "patch-4"
+    },
+    {
+      "id": "patch-4.20",
+      "asset": "scenery.giants-pebbles",
+      "x": 197.83,
+      "z": 173.59,
+      "yaw": 2.82,
+      "scale": 0.53,
+      "patch": "patch-4"
+    },
+    {
+      "id": "patch-4.21",
+      "asset": "scenery.giants-pebbles",
+      "x": 203.27,
+      "z": 175.48,
+      "yaw": -0.63,
+      "scale": 0.7,
+      "patch": "patch-4"
+    },
+    {
+      "id": "patch-4.22",
+      "asset": "scenery.giants-pebbles",
+      "x": 215.17,
+      "z": 175.82,
+      "yaw": -0.66,
+      "scale": 0.73,
+      "patch": "patch-4"
+    },
+    {
+      "id": "patch-4.23",
+      "asset": "scenery.giants-pebbles",
+      "x": 220.22,
+      "z": 177.36,
+      "yaw": -0.53,
+      "scale": 0.59,
+      "patch": "patch-4"
+    },
+    {
+      "id": "patch-4.24",
+      "asset": "scenery.giants-pebbles",
+      "x": 206.42,
+      "z": 178.94,
+      "yaw": 1.0,
+      "scale": 0.55,
+      "patch": "patch-4"
+    },
+    {
+      "id": "patch-4.25",
+      "asset": "scenery.giants-pebbles",
+      "x": 201.68,
+      "z": 186.13,
+      "yaw": -1.44,
+      "scale": 0.7,
+      "patch": "patch-4"
+    },
+    {
+      "id": "patch-4.26",
+      "asset": "scenery.giants-pebbles",
+      "x": 216.09,
+      "z": 185.38,
+      "yaw": -0.56,
+      "scale": 0.51,
+      "patch": "patch-4"
+    },
+    {
+      "id": "patch-4.27",
+      "asset": "scenery.giants-pebbles",
+      "x": 206.81,
+      "z": 192.56,
+      "yaw": -2.1,
+      "scale": 0.71,
+      "patch": "patch-4"
+    },
+    {
+      "id": "patch-4.28",
+      "asset": "scenery.giants-leaf-beech",
+      "x": 207.89,
+      "z": 153.28,
+      "yaw": 2.63,
+      "scale": 0.94,
+      "patch": "patch-4"
+    },
+    {
+      "id": "patch-4.29",
+      "asset": "scenery.giants-leaf-oak",
+      "x": 195.04,
+      "z": 164.27,
+      "yaw": -2.37,
+      "scale": 0.69,
+      "patch": "patch-4"
+    },
+    {
+      "id": "patch-4.30",
+      "asset": "scenery.giants-leaf-oak",
+      "x": 202.73,
+      "z": 173.62,
+      "yaw": -3.09,
+      "scale": 0.51,
+      "patch": "patch-4"
+    },
+    {
+      "id": "patch-4.31",
+      "asset": "scenery.giants-leaf-maple",
+      "x": 217.37,
+      "z": 175.16,
+      "yaw": 2.32,
+      "scale": 0.72,
+      "patch": "patch-4"
+    },
+    {
+      "id": "patch-5.1",
+      "asset": "scenery.giants-morel",
+      "x": 151.49,
+      "z": 198.47,
+      "yaw": -2.66,
+      "scale": 0.73,
+      "patch": "patch-5"
+    },
+    {
+      "id": "patch-5.2",
+      "asset": "scenery.giants-clover",
+      "x": 148.38,
+      "z": 197.94,
+      "yaw": -1.1,
+      "scale": 0.67,
+      "patch": "patch-5"
+    },
+    {
+      "id": "patch-5.3",
+      "asset": "scenery.giants-clover",
+      "x": 149.96,
+      "z": 193.76,
+      "yaw": -1.45,
+      "scale": 0.51,
+      "patch": "patch-5"
+    },
+    {
+      "id": "patch-5.4",
+      "asset": "scenery.giants-clover",
+      "x": 163.43,
+      "z": 196.36,
+      "yaw": 0.76,
+      "scale": 0.75,
+      "patch": "patch-5"
+    },
+    {
+      "id": "patch-5.5",
+      "asset": "scenery.giants-clover",
+      "x": 154.38,
+      "z": 203.53,
+      "yaw": -0.98,
+      "scale": 0.7,
+      "patch": "patch-5"
+    },
+    {
+      "id": "patch-5.6",
+      "asset": "scenery.giants-clover",
+      "x": 160.68,
+      "z": 201.97,
+      "yaw": 1.97,
+      "scale": 0.76,
+      "patch": "patch-5"
+    },
+    {
+      "id": "patch-5.7",
+      "asset": "scenery.giants-buttons",
+      "x": 155.97,
+      "z": 187.66,
+      "yaw": 0.36,
+      "scale": 0.72,
+      "patch": "patch-5"
+    },
+    {
+      "id": "patch-5.8",
+      "asset": "scenery.giants-moss",
+      "x": 149.41,
+      "z": 191.81,
+      "yaw": -3.13,
+      "scale": 0.49,
+      "patch": "patch-5"
+    },
+    {
+      "id": "patch-5.9",
+      "asset": "scenery.giants-buttons",
+      "x": 158.24,
+      "z": 191.28,
+      "yaw": -0.5,
+      "scale": 0.41,
+      "patch": "patch-5"
+    },
+    {
+      "id": "patch-5.10",
+      "asset": "scenery.giants-mossy-stone",
+      "x": 164.71,
+      "z": 188.84,
+      "yaw": 0.04,
+      "scale": 0.59,
+      "patch": "patch-5"
+    },
+    {
+      "id": "patch-5.11",
+      "asset": "scenery.giants-mossy-stone",
+      "x": 173.38,
+      "z": 192.31,
+      "yaw": -0.3,
+      "scale": 0.42,
+      "patch": "patch-5"
+    },
+    {
+      "id": "patch-5.12",
+      "asset": "scenery.giants-moss",
+      "x": 142.57,
+      "z": 197.51,
+      "yaw": 1.99,
+      "scale": 0.58,
+      "patch": "patch-5"
+    },
+    {
+      "id": "patch-5.13",
+      "asset": "scenery.giants-moss",
+      "x": 143.85,
+      "z": 194.24,
+      "yaw": -0.73,
+      "scale": 0.51,
+      "patch": "patch-5"
+    },
+    {
+      "id": "patch-5.14",
+      "asset": "scenery.giants-buttons",
+      "x": 164.94,
+      "z": 193.09,
+      "yaw": 2.38,
+      "scale": 0.73,
+      "patch": "patch-5"
+    },
+    {
+      "id": "patch-5.15",
+      "asset": "scenery.giants-buttons",
+      "x": 172.0,
+      "z": 197.29,
+      "yaw": 1.47,
+      "scale": 0.42,
+      "patch": "patch-5"
+    },
+    {
+      "id": "patch-5.16",
+      "asset": "scenery.giants-moss",
+      "x": 148.14,
+      "z": 200.7,
+      "yaw": -2.6,
+      "scale": 0.62,
+      "patch": "patch-5"
+    },
+    {
+      "id": "patch-5.17",
+      "asset": "scenery.giants-buttons",
+      "x": 156.11,
+      "z": 200.94,
+      "yaw": -2.25,
+      "scale": 0.4,
+      "patch": "patch-5"
+    },
+    {
+      "id": "patch-5.18",
+      "asset": "scenery.giants-buttons",
+      "x": 158.54,
+      "z": 202.44,
+      "yaw": -0.97,
+      "scale": 0.74,
+      "patch": "patch-5"
+    },
+    {
+      "id": "patch-5.19",
+      "asset": "scenery.giants-buttons",
+      "x": 164.29,
+      "z": 198.2,
+      "yaw": 0.31,
+      "scale": 0.41,
+      "patch": "patch-5"
+    },
+    {
+      "id": "patch-5.20",
+      "asset": "scenery.giants-buttons",
+      "x": 169.89,
+      "z": 200.94,
+      "yaw": 2.26,
+      "scale": 0.44,
+      "patch": "patch-5"
+    },
+    {
+      "id": "patch-5.21",
+      "asset": "scenery.giants-clover",
+      "x": 174.85,
+      "z": 202.45,
+      "yaw": 1.45,
+      "scale": 0.67,
+      "patch": "patch-5"
+    },
+    {
+      "id": "patch-5.22",
+      "asset": "scenery.giants-moss",
+      "x": 146.78,
+      "z": 207.49,
+      "yaw": -1.28,
+      "scale": 0.52,
+      "patch": "patch-5"
+    },
+    {
+      "id": "patch-5.23",
+      "asset": "scenery.giants-moss",
+      "x": 149.16,
+      "z": 204.84,
+      "yaw": -0.17,
+      "scale": 0.51,
+      "patch": "patch-5"
+    },
+    {
+      "id": "patch-5.24",
+      "asset": "scenery.giants-buttons",
+      "x": 166.22,
+      "z": 204.91,
+      "yaw": 2.48,
+      "scale": 0.69,
+      "patch": "patch-5"
+    },
+    {
+      "id": "patch-5.25",
+      "asset": "scenery.giants-leaf-oak",
+      "x": 152.45,
+      "z": 197.93,
+      "yaw": 2.12,
+      "scale": 0.61,
+      "patch": "patch-5"
+    },
+    {
+      "id": "patch-5.26",
+      "asset": "scenery.giants-twig",
+      "x": 165.48,
+      "z": 201.18,
+      "yaw": -3.0,
+      "scale": 0.86,
+      "patch": "patch-5"
+    },
+    {
+      "id": "patch-5.27",
+      "asset": "scenery.giants-twig",
+      "x": 171.87,
+      "z": 196.11,
+      "yaw": -1.34,
+      "scale": 0.58,
+      "patch": "patch-5"
+    },
+    {
+      "id": "patch-6.1",
+      "asset": "scenery.giants-mycena",
+      "x": 52.99,
+      "z": 245.91,
+      "yaw": -1.53,
+      "scale": 0.67,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.2",
+      "asset": "scenery.giants-mycena",
+      "x": 34.61,
+      "z": 250.2,
+      "yaw": 1.66,
+      "scale": 0.75,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.3",
+      "asset": "scenery.giants-inkcap",
+      "x": 57.89,
+      "z": 262.61,
+      "yaw": -1.18,
+      "scale": 0.83,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.4",
+      "asset": "scenery.giants-porcini",
+      "x": 89.07,
+      "z": 263.32,
+      "yaw": 0.19,
+      "scale": 0.65,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.5",
+      "asset": "scenery.giants-inkcap",
+      "x": 53.05,
+      "z": 274.64,
+      "yaw": 2.46,
+      "scale": 0.63,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.6",
+      "asset": "scenery.giants-inkcap",
+      "x": 74.03,
+      "z": 267.15,
+      "yaw": -0.22,
+      "scale": 0.95,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.7",
+      "asset": "scenery.giants-inkcap",
+      "x": 62.44,
+      "z": 280.48,
+      "yaw": 1.94,
+      "scale": 0.61,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.8",
+      "asset": "scenery.giants-bracken",
+      "x": 61.42,
+      "z": 260.5,
+      "yaw": -0.31,
+      "scale": 0.91,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.9",
+      "asset": "scenery.giants-clover",
+      "x": 41.6,
+      "z": 238.61,
+      "yaw": 2.41,
+      "scale": 0.5,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.10",
+      "asset": "scenery.giants-clover",
+      "x": 53.82,
+      "z": 236.29,
+      "yaw": 2.24,
+      "scale": 0.63,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.11",
+      "asset": "scenery.giants-clover",
+      "x": 62.06,
+      "z": 239.1,
+      "yaw": 2.73,
+      "scale": 0.74,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.12",
+      "asset": "scenery.giants-moss",
+      "x": 30.0,
+      "z": 250.98,
+      "yaw": 1.91,
+      "scale": 0.88,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.13",
+      "asset": "scenery.giants-clover",
+      "x": 42.14,
+      "z": 244.14,
+      "yaw": 2.6,
+      "scale": 0.81,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.14",
+      "asset": "scenery.giants-clover",
+      "x": 51.83,
+      "z": 244.92,
+      "yaw": -1.25,
+      "scale": 0.87,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.15",
+      "asset": "scenery.giants-clover",
+      "x": 61.84,
+      "z": 248.54,
+      "yaw": -0.68,
+      "scale": 1.03,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.16",
+      "asset": "scenery.giants-fiddleheads",
+      "x": 76.41,
+      "z": 251.47,
+      "yaw": -1.74,
+      "scale": 0.87,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.17",
+      "asset": "scenery.giants-clover",
+      "x": 86.2,
+      "z": 246.8,
+      "yaw": -1.71,
+      "scale": 0.89,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.18",
+      "asset": "scenery.giants-clover",
+      "x": 23.49,
+      "z": 256.38,
+      "yaw": -0.52,
+      "scale": 0.82,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.19",
+      "asset": "scenery.giants-clover",
+      "x": 88.87,
+      "z": 253.51,
+      "yaw": 1.21,
+      "scale": 0.83,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.20",
+      "asset": "scenery.giants-clover",
+      "x": 21.54,
+      "z": 264.41,
+      "yaw": -1.45,
+      "scale": 0.83,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.21",
+      "asset": "scenery.giants-clover",
+      "x": 41.41,
+      "z": 264.79,
+      "yaw": 2.16,
+      "scale": 1.06,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.22",
+      "asset": "scenery.giants-sorrel",
+      "x": 97.08,
+      "z": 269.79,
+      "yaw": 3.04,
+      "scale": 0.49,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.23",
+      "asset": "scenery.giants-clover",
+      "x": 22.13,
+      "z": 273.04,
+      "yaw": -0.1,
+      "scale": 0.6,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.24",
+      "asset": "scenery.giants-clover",
+      "x": 38.8,
+      "z": 276.22,
+      "yaw": -2.52,
+      "scale": 0.59,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.25",
+      "asset": "scenery.giants-sorrel",
+      "x": 53.04,
+      "z": 278.97,
+      "yaw": 1.77,
+      "scale": 0.53,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.26",
+      "asset": "scenery.giants-clover",
+      "x": 69.56,
+      "z": 279.62,
+      "yaw": -0.94,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.27",
+      "asset": "scenery.giants-sorrel",
+      "x": 95.29,
+      "z": 278.6,
+      "yaw": -1.42,
+      "scale": 0.78,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.28",
+      "asset": "scenery.giants-sorrel",
+      "x": 64.72,
+      "z": 292.17,
+      "yaw": -2.5,
+      "scale": 0.85,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.29",
+      "asset": "scenery.giants-clover",
+      "x": 74.83,
+      "z": 288.92,
+      "yaw": 1.2,
+      "scale": 0.9,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.30",
+      "asset": "scenery.giants-sorrel",
+      "x": 88.2,
+      "z": 286.17,
+      "yaw": -2.98,
+      "scale": 0.59,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.31",
+      "asset": "scenery.giants-clover",
+      "x": 79.72,
+      "z": 293.4,
+      "yaw": 0.1,
+      "scale": 0.82,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.32",
+      "asset": "scenery.giants-beechnut",
+      "x": 54.91,
+      "z": 242.69,
+      "yaw": 0.97,
+      "scale": 0.81,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.33",
+      "asset": "scenery.giants-acorn-cup",
+      "x": 23.11,
+      "z": 252.69,
+      "yaw": 1.44,
+      "scale": 0.82,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.34",
+      "asset": "scenery.giants-beechnut",
+      "x": 41.01,
+      "z": 250.68,
+      "yaw": 0.97,
+      "scale": 0.66,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.35",
+      "asset": "scenery.giants-acorn-cup",
+      "x": 24.17,
+      "z": 265.78,
+      "yaw": -2.05,
+      "scale": 0.95,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.36",
+      "asset": "scenery.giants-acorn-cup",
+      "x": 27.88,
+      "z": 278.94,
+      "yaw": -2.28,
+      "scale": 0.71,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.37",
+      "asset": "scenery.giants-hazelnut",
+      "x": 92.99,
+      "z": 283.08,
+      "yaw": -0.37,
+      "scale": 0.68,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.38",
+      "asset": "scenery.giants-acorn",
+      "x": 72.08,
+      "z": 297.66,
+      "yaw": 2.8,
+      "scale": 0.75,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.39",
+      "asset": "scenery.giants-hazelnut",
+      "x": 84.59,
+      "z": 298.84,
+      "yaw": 0.91,
+      "scale": 0.78,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.40",
+      "asset": "scenery.giants-clover",
+      "x": 61.86,
+      "z": 231.88,
+      "yaw": -0.19,
+      "scale": 0.7,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.41",
+      "asset": "scenery.giants-clover",
+      "x": 65.82,
+      "z": 234.25,
+      "yaw": -1.29,
+      "scale": 0.6,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.42",
+      "asset": "scenery.giants-moss",
+      "x": 75.79,
+      "z": 233.24,
+      "yaw": 1.72,
+      "scale": 0.52,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.43",
+      "asset": "scenery.giants-moss",
+      "x": 83.04,
+      "z": 235.44,
+      "yaw": -1.76,
+      "scale": 0.59,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.44",
+      "asset": "scenery.giants-clover",
+      "x": 26.64,
+      "z": 243.12,
+      "yaw": -1.89,
+      "scale": 0.45,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.45",
+      "asset": "scenery.giants-moss",
+      "x": 29.45,
+      "z": 238.77,
+      "yaw": 2.4,
+      "scale": 0.6,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.46",
+      "asset": "scenery.giants-mossy-stone",
+      "x": 40.67,
+      "z": 240.92,
+      "yaw": 0.98,
+      "scale": 0.61,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.47",
+      "asset": "scenery.giants-bilberries",
+      "x": 83.66,
+      "z": 239.64,
+      "yaw": 2.1,
+      "scale": 0.41,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.48",
+      "asset": "scenery.giants-moss",
+      "x": 86.43,
+      "z": 242.48,
+      "yaw": 1.85,
+      "scale": 0.57,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.49",
+      "asset": "scenery.giants-moss",
+      "x": 91.16,
+      "z": 242.53,
+      "yaw": -1.01,
+      "scale": 0.73,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.50",
+      "asset": "scenery.giants-clover",
+      "x": 22.94,
+      "z": 244.99,
+      "yaw": 2.13,
+      "scale": 0.5,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.51",
+      "asset": "scenery.giants-mossy-stone",
+      "x": 19.01,
+      "z": 254.31,
+      "yaw": 3.1,
+      "scale": 0.73,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.52",
+      "asset": "scenery.giants-clover",
+      "x": 90.76,
+      "z": 254.04,
+      "yaw": 0.74,
+      "scale": 0.71,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.53",
+      "asset": "scenery.giants-clover",
+      "x": 94.94,
+      "z": 259.12,
+      "yaw": 1.47,
+      "scale": 0.52,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.54",
+      "asset": "scenery.giants-mossy-stone",
+      "x": 18.03,
+      "z": 267.33,
+      "yaw": 1.61,
+      "scale": 0.59,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.55",
+      "asset": "scenery.giants-pebbles",
+      "x": 94.58,
+      "z": 268.92,
+      "yaw": -2.82,
+      "scale": 0.7,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.56",
+      "asset": "scenery.giants-clover",
+      "x": 20.0,
+      "z": 275.36,
+      "yaw": -0.27,
+      "scale": 0.72,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.57",
+      "asset": "scenery.giants-buttons",
+      "x": 38.13,
+      "z": 281.24,
+      "yaw": 0.2,
+      "scale": 0.42,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.58",
+      "asset": "scenery.giants-clover",
+      "x": 55.15,
+      "z": 283.14,
+      "yaw": 2.91,
+      "scale": 0.4,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.59",
+      "asset": "scenery.giants-pebbles",
+      "x": 62.19,
+      "z": 288.61,
+      "yaw": 2.35,
+      "scale": 0.42,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.60",
+      "asset": "scenery.giants-clover",
+      "x": 85.64,
+      "z": 291.76,
+      "yaw": -1.41,
+      "scale": 0.43,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.61",
+      "asset": "scenery.giants-clover",
+      "x": 94.71,
+      "z": 291.57,
+      "yaw": -1.17,
+      "scale": 0.42,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.62",
+      "asset": "scenery.giants-moss",
+      "x": 73.83,
+      "z": 299.45,
+      "yaw": -0.02,
+      "scale": 0.54,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.63",
+      "asset": "scenery.giants-clover",
+      "x": 83.44,
+      "z": 295.25,
+      "yaw": 1.2,
+      "scale": 0.49,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.64",
+      "asset": "scenery.giants-pebbles",
+      "x": 88.57,
+      "z": 296.1,
+      "yaw": 2.37,
+      "scale": 0.49,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.65",
+      "asset": "scenery.giants-pebbles",
+      "x": 68.02,
+      "z": 300.66,
+      "yaw": -2.31,
+      "scale": 0.6,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.66",
+      "asset": "scenery.giants-moss",
+      "x": 82.79,
+      "z": 301.6,
+      "yaw": 0.11,
+      "scale": 0.65,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.67",
+      "asset": "scenery.giants-leaf-oak",
+      "x": 16.78,
+      "z": 252.63,
+      "yaw": -1.55,
+      "scale": 0.82,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.68",
+      "asset": "scenery.giants-maple-seed",
+      "x": 70.31,
+      "z": 262.79,
+      "yaw": 0.82,
+      "scale": 0.87,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.69",
+      "asset": "scenery.giants-leaf-oak",
+      "x": 19.44,
+      "z": 268.32,
+      "yaw": 2.26,
+      "scale": 0.6,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-6.70",
+      "asset": "scenery.giants-leaf-oak",
+      "x": 37.02,
+      "z": 275.71,
+      "yaw": 2.6,
+      "scale": 0.91,
+      "patch": "patch-6"
+    },
+    {
+      "id": "patch-7.1",
+      "asset": "scenery.giants-porcini",
+      "x": 155.52,
+      "z": 245.72,
+      "yaw": 2.3,
+      "scale": 0.6,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.2",
+      "asset": "scenery.giants-mycena",
+      "x": 163.66,
+      "z": 248.58,
+      "yaw": -2.08,
+      "scale": 0.74,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.3",
+      "asset": "scenery.giants-mycena",
+      "x": 178.14,
+      "z": 239.98,
+      "yaw": 2.38,
+      "scale": 0.54,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.4",
+      "asset": "scenery.giants-porcini",
+      "x": 138.03,
+      "z": 252.89,
+      "yaw": -0.12,
+      "scale": 0.63,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.5",
+      "asset": "scenery.giants-mycena",
+      "x": 154.53,
+      "z": 258.19,
+      "yaw": -1.54,
+      "scale": 0.8,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.6",
+      "asset": "scenery.giants-porcini",
+      "x": 169.44,
+      "z": 256.28,
+      "yaw": 1.51,
+      "scale": 0.87,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.7",
+      "asset": "scenery.giants-mycena",
+      "x": 182.61,
+      "z": 254.37,
+      "yaw": -0.72,
+      "scale": 0.91,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.8",
+      "asset": "scenery.giants-mycena",
+      "x": 188.88,
+      "z": 259.54,
+      "yaw": 0.56,
+      "scale": 0.83,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.9",
+      "asset": "scenery.giants-morel",
+      "x": 136.79,
+      "z": 260.87,
+      "yaw": -1.29,
+      "scale": 0.76,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.10",
+      "asset": "scenery.giants-mycena",
+      "x": 148.67,
+      "z": 266.32,
+      "yaw": 1.45,
+      "scale": 0.82,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.11",
+      "asset": "scenery.giants-inkcap",
+      "x": 159.0,
+      "z": 269.9,
+      "yaw": 0.99,
+      "scale": 0.71,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.12",
+      "asset": "scenery.giants-mycena",
+      "x": 181.74,
+      "z": 267.42,
+      "yaw": -0.6,
+      "scale": 0.8,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.13",
+      "asset": "scenery.giants-morel",
+      "x": 190.34,
+      "z": 270.03,
+      "yaw": -0.7,
+      "scale": 0.67,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.14",
+      "asset": "scenery.giants-mycena",
+      "x": 165.86,
+      "z": 275.86,
+      "yaw": 2.75,
+      "scale": 0.81,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.15",
+      "asset": "scenery.giants-morel",
+      "x": 190.29,
+      "z": 281.6,
+      "yaw": -0.11,
+      "scale": 0.68,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.16",
+      "asset": "scenery.giants-fern-frond",
+      "x": 142.08,
+      "z": 252.09,
+      "yaw": 1.55,
+      "scale": 0.82,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.17",
+      "asset": "scenery.giants-fern-frond",
+      "x": 162.3,
+      "z": 257.27,
+      "yaw": -0.18,
+      "scale": 0.79,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.18",
+      "asset": "scenery.giants-bracken",
+      "x": 187.57,
+      "z": 249.17,
+      "yaw": -3.08,
+      "scale": 0.7,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.19",
+      "asset": "scenery.giants-fern-frond",
+      "x": 189.62,
+      "z": 272.45,
+      "yaw": 3.02,
+      "scale": 0.77,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.20",
+      "asset": "scenery.giants-harts-tongue",
+      "x": 181.01,
+      "z": 294.47,
+      "yaw": 0.71,
+      "scale": 0.6,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.21",
+      "asset": "scenery.giants-pine-cone",
+      "x": 145.05,
+      "z": 248.35,
+      "yaw": -1.99,
+      "scale": 0.83,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.22",
+      "asset": "scenery.giants-pine-cone",
+      "x": 131.43,
+      "z": 250.67,
+      "yaw": -0.4,
+      "scale": 1.01,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.23",
+      "asset": "scenery.giants-pine-cone",
+      "x": 154.88,
+      "z": 255.12,
+      "yaw": -0.65,
+      "scale": 0.81,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.24",
+      "asset": "scenery.giants-sorrel",
+      "x": 137.27,
+      "z": 241.86,
+      "yaw": -1.87,
+      "scale": 0.68,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.25",
+      "asset": "scenery.giants-clover",
+      "x": 143.85,
+      "z": 239.93,
+      "yaw": -1.59,
+      "scale": 0.8,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.26",
+      "asset": "scenery.giants-clover",
+      "x": 153.75,
+      "z": 239.83,
+      "yaw": 0.75,
+      "scale": 0.74,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.27",
+      "asset": "scenery.giants-clover",
+      "x": 159.34,
+      "z": 236.1,
+      "yaw": -2.46,
+      "scale": 0.61,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.28",
+      "asset": "scenery.giants-clover",
+      "x": 165.66,
+      "z": 235.42,
+      "yaw": 0.52,
+      "scale": 0.63,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.29",
+      "asset": "scenery.giants-clover",
+      "x": 173.42,
+      "z": 240.47,
+      "yaw": 2.8,
+      "scale": 0.61,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.30",
+      "asset": "scenery.giants-moss",
+      "x": 182.3,
+      "z": 240.7,
+      "yaw": -1.64,
+      "scale": 0.81,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.31",
+      "asset": "scenery.giants-sorrel",
+      "x": 128.77,
+      "z": 248.53,
+      "yaw": 1.93,
+      "scale": 0.74,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.32",
+      "asset": "scenery.giants-clover",
+      "x": 153.65,
+      "z": 245.28,
+      "yaw": 1.28,
+      "scale": 0.85,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.33",
+      "asset": "scenery.giants-sorrel",
+      "x": 161.23,
+      "z": 243.4,
+      "yaw": -1.95,
+      "scale": 0.83,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.34",
+      "asset": "scenery.giants-sorrel",
+      "x": 176.92,
+      "z": 248.09,
+      "yaw": -1.6,
+      "scale": 0.99,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.35",
+      "asset": "scenery.giants-moss",
+      "x": 187.86,
+      "z": 243.06,
+      "yaw": 0.55,
+      "scale": 0.76,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.36",
+      "asset": "scenery.giants-clover",
+      "x": 119.13,
+      "z": 256.4,
+      "yaw": -1.6,
+      "scale": 0.5,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.37",
+      "asset": "scenery.giants-clover",
+      "x": 127.21,
+      "z": 255.19,
+      "yaw": -2.65,
+      "scale": 0.69,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.38",
+      "asset": "scenery.giants-clover",
+      "x": 145.77,
+      "z": 251.75,
+      "yaw": 0.92,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.39",
+      "asset": "scenery.giants-sorrel",
+      "x": 165.18,
+      "z": 250.65,
+      "yaw": -1.29,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.40",
+      "asset": "scenery.giants-sorrel",
+      "x": 190.65,
+      "z": 250.07,
+      "yaw": 0.29,
+      "scale": 0.78,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.41",
+      "asset": "scenery.giants-sorrel",
+      "x": 197.43,
+      "z": 255.42,
+      "yaw": -2.46,
+      "scale": 0.55,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.42",
+      "asset": "scenery.giants-clover",
+      "x": 123.1,
+      "z": 269.54,
+      "yaw": -2.6,
+      "scale": 0.61,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.43",
+      "asset": "scenery.giants-sorrel",
+      "x": 134.83,
+      "z": 267.28,
+      "yaw": 2.24,
+      "scale": 0.78,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.44",
+      "asset": "scenery.giants-fiddleheads",
+      "x": 162.13,
+      "z": 269.36,
+      "yaw": 1.66,
+      "scale": 1.09,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.45",
+      "asset": "scenery.giants-sorrel",
+      "x": 187.19,
+      "z": 268.95,
+      "yaw": 1.53,
+      "scale": 0.83,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.46",
+      "asset": "scenery.giants-moss",
+      "x": 197.41,
+      "z": 267.29,
+      "yaw": 2.13,
+      "scale": 0.55,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.47",
+      "asset": "scenery.giants-clover",
+      "x": 128.04,
+      "z": 270.82,
+      "yaw": -0.29,
+      "scale": 0.88,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.48",
+      "asset": "scenery.giants-sorrel",
+      "x": 132.13,
+      "z": 276.27,
+      "yaw": -2.13,
+      "scale": 0.66,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.49",
+      "asset": "scenery.giants-fiddleheads",
+      "x": 158.42,
+      "z": 273.78,
+      "yaw": -0.73,
+      "scale": 0.65,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.50",
+      "asset": "scenery.giants-clover",
+      "x": 191.08,
+      "z": 277.03,
+      "yaw": 2.98,
+      "scale": 0.93,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.51",
+      "asset": "scenery.giants-clover",
+      "x": 197.24,
+      "z": 274.66,
+      "yaw": -2.21,
+      "scale": 0.52,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.52",
+      "asset": "scenery.giants-clover",
+      "x": 171.15,
+      "z": 284.8,
+      "yaw": 1.27,
+      "scale": 0.83,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.53",
+      "asset": "scenery.giants-moss",
+      "x": 170.14,
+      "z": 290.72,
+      "yaw": -2.82,
+      "scale": 0.59,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.54",
+      "asset": "scenery.giants-moss",
+      "x": 176.37,
+      "z": 288.48,
+      "yaw": -2.26,
+      "scale": 0.76,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.55",
+      "asset": "scenery.giants-clover",
+      "x": 185.11,
+      "z": 290.2,
+      "yaw": -1.67,
+      "scale": 0.75,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.56",
+      "asset": "scenery.giants-sorrel",
+      "x": 191.72,
+      "z": 285.52,
+      "yaw": 2.49,
+      "scale": 0.87,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.57",
+      "asset": "scenery.giants-clover",
+      "x": 178.0,
+      "z": 295.68,
+      "yaw": -2.08,
+      "scale": 0.75,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.58",
+      "asset": "scenery.giants-clover",
+      "x": 191.45,
+      "z": 292.54,
+      "yaw": 2.68,
+      "scale": 0.66,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.59",
+      "asset": "scenery.giants-acorn-cup",
+      "x": 123.42,
+      "z": 250.7,
+      "yaw": 1.3,
+      "scale": 0.73,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.60",
+      "asset": "scenery.giants-acorn-cup",
+      "x": 134.44,
+      "z": 243.55,
+      "yaw": -2.28,
+      "scale": 0.79,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.61",
+      "asset": "scenery.giants-beechnut",
+      "x": 185.92,
+      "z": 251.27,
+      "yaw": -1.47,
+      "scale": 0.64,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.62",
+      "asset": "scenery.giants-acorn-cup",
+      "x": 132.16,
+      "z": 253.9,
+      "yaw": 1.81,
+      "scale": 0.75,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.63",
+      "asset": "scenery.giants-beechnut",
+      "x": 152.59,
+      "z": 275.6,
+      "yaw": 1.52,
+      "scale": 0.79,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.64",
+      "asset": "scenery.giants-beechnut",
+      "x": 191.37,
+      "z": 274.44,
+      "yaw": 0.57,
+      "scale": 0.88,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.65",
+      "asset": "scenery.giants-acorn",
+      "x": 198.4,
+      "z": 269.07,
+      "yaw": 0.77,
+      "scale": 0.85,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.66",
+      "asset": "scenery.giants-hazelnut",
+      "x": 131.19,
+      "z": 278.75,
+      "yaw": 2.61,
+      "scale": 0.81,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.67",
+      "asset": "scenery.giants-beechnut",
+      "x": 174.04,
+      "z": 293.75,
+      "yaw": 1.02,
+      "scale": 0.66,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.68",
+      "asset": "scenery.giants-moss",
+      "x": 138.3,
+      "z": 236.85,
+      "yaw": 0.87,
+      "scale": 0.49,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.69",
+      "asset": "scenery.giants-moss",
+      "x": 142.07,
+      "z": 235.58,
+      "yaw": -2.33,
+      "scale": 0.73,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.70",
+      "asset": "scenery.giants-bilberries",
+      "x": 152.05,
+      "z": 233.33,
+      "yaw": 1.82,
+      "scale": 0.41,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.71",
+      "asset": "scenery.giants-bilberries",
+      "x": 161.03,
+      "z": 237.26,
+      "yaw": 2.39,
+      "scale": 0.51,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.72",
+      "asset": "scenery.giants-bilberries",
+      "x": 170.07,
+      "z": 236.3,
+      "yaw": 1.66,
+      "scale": 0.47,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.73",
+      "asset": "scenery.giants-bilberries",
+      "x": 180.72,
+      "z": 232.55,
+      "yaw": -1.66,
+      "scale": 0.67,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.74",
+      "asset": "scenery.giants-bilberries",
+      "x": 183.69,
+      "z": 236.95,
+      "yaw": 1.27,
+      "scale": 0.57,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.75",
+      "asset": "scenery.giants-buttons",
+      "x": 132.25,
+      "z": 238.1,
+      "yaw": -2.81,
+      "scale": 0.41,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.76",
+      "asset": "scenery.giants-buttons",
+      "x": 138.2,
+      "z": 240.07,
+      "yaw": 1.57,
+      "scale": 0.53,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.77",
+      "asset": "scenery.giants-pebbles",
+      "x": 156.35,
+      "z": 242.16,
+      "yaw": 2.66,
+      "scale": 0.45,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.78",
+      "asset": "scenery.giants-bilberries",
+      "x": 158.9,
+      "z": 238.16,
+      "yaw": -2.29,
+      "scale": 0.68,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.79",
+      "asset": "scenery.giants-bilberries",
+      "x": 181.44,
+      "z": 238.43,
+      "yaw": 2.23,
+      "scale": 0.55,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.80",
+      "asset": "scenery.giants-moss",
+      "x": 184.12,
+      "z": 241.51,
+      "yaw": 2.53,
+      "scale": 0.66,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.81",
+      "asset": "scenery.giants-moss",
+      "x": 192.24,
+      "z": 241.69,
+      "yaw": -1.06,
+      "scale": 0.71,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.82",
+      "asset": "scenery.giants-buttons",
+      "x": 125.91,
+      "z": 246.76,
+      "yaw": 0.86,
+      "scale": 0.49,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.83",
+      "asset": "scenery.giants-buttons",
+      "x": 131.13,
+      "z": 244.73,
+      "yaw": 1.29,
+      "scale": 0.65,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.84",
+      "asset": "scenery.giants-buttons",
+      "x": 134.12,
+      "z": 245.44,
+      "yaw": 1.03,
+      "scale": 0.59,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.85",
+      "asset": "scenery.giants-moss",
+      "x": 188.49,
+      "z": 242.6,
+      "yaw": -0.24,
+      "scale": 0.57,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.86",
+      "asset": "scenery.giants-clover",
+      "x": 121.81,
+      "z": 247.34,
+      "yaw": 0.48,
+      "scale": 0.47,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.87",
+      "asset": "scenery.giants-clover",
+      "x": 127.02,
+      "z": 251.63,
+      "yaw": 0.44,
+      "scale": 0.43,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.88",
+      "asset": "scenery.giants-buttons",
+      "x": 194.95,
+      "z": 247.18,
+      "yaw": 3.05,
+      "scale": 0.75,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.89",
+      "asset": "scenery.giants-buttons",
+      "x": 121.73,
+      "z": 252.25,
+      "yaw": -1.68,
+      "scale": 0.64,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.90",
+      "asset": "scenery.giants-buttons",
+      "x": 123.88,
+      "z": 256.52,
+      "yaw": -1.26,
+      "scale": 0.4,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.91",
+      "asset": "scenery.giants-buttons",
+      "x": 197.67,
+      "z": 256.25,
+      "yaw": -2.46,
+      "scale": 0.43,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.92",
+      "asset": "scenery.giants-buttons",
+      "x": 118.07,
+      "z": 261.17,
+      "yaw": 0.19,
+      "scale": 0.62,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.93",
+      "asset": "scenery.giants-buttons",
+      "x": 119.14,
+      "z": 257.54,
+      "yaw": 2.35,
+      "scale": 0.61,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.94",
+      "asset": "scenery.giants-buttons",
+      "x": 198.0,
+      "z": 258.49,
+      "yaw": 2.57,
+      "scale": 0.55,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.95",
+      "asset": "scenery.giants-pebbles",
+      "x": 198.13,
+      "z": 265.87,
+      "yaw": 0.84,
+      "scale": 0.57,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.96",
+      "asset": "scenery.giants-clover",
+      "x": 197.38,
+      "z": 271.64,
+      "yaw": -2.54,
+      "scale": 0.61,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.97",
+      "asset": "scenery.giants-clover",
+      "x": 123.43,
+      "z": 274.88,
+      "yaw": 1.45,
+      "scale": 0.75,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.98",
+      "asset": "scenery.giants-moss",
+      "x": 128.64,
+      "z": 275.04,
+      "yaw": 2.09,
+      "scale": 0.45,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.99",
+      "asset": "scenery.giants-moss",
+      "x": 152.74,
+      "z": 274.28,
+      "yaw": -2.64,
+      "scale": 0.71,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.100",
+      "asset": "scenery.giants-moss",
+      "x": 133.05,
+      "z": 278.26,
+      "yaw": 1.58,
+      "scale": 0.49,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.101",
+      "asset": "scenery.giants-moss",
+      "x": 135.37,
+      "z": 280.46,
+      "yaw": -1.43,
+      "scale": 0.55,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.102",
+      "asset": "scenery.giants-clover",
+      "x": 141.26,
+      "z": 279.07,
+      "yaw": -1.94,
+      "scale": 0.58,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.103",
+      "asset": "scenery.giants-moss",
+      "x": 155.26,
+      "z": 278.59,
+      "yaw": -2.13,
+      "scale": 0.73,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.104",
+      "asset": "scenery.giants-moss",
+      "x": 160.55,
+      "z": 276.97,
+      "yaw": -0.01,
+      "scale": 0.44,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.105",
+      "asset": "scenery.giants-moss",
+      "x": 195.88,
+      "z": 278.49,
+      "yaw": 2.48,
+      "scale": 0.67,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.106",
+      "asset": "scenery.giants-moss",
+      "x": 199.97,
+      "z": 279.66,
+      "yaw": -1.64,
+      "scale": 0.48,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.107",
+      "asset": "scenery.giants-clover",
+      "x": 138.61,
+      "z": 285.2,
+      "yaw": 0.39,
+      "scale": 0.46,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.108",
+      "asset": "scenery.giants-pebbles",
+      "x": 159.77,
+      "z": 282.72,
+      "yaw": -0.49,
+      "scale": 0.62,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.109",
+      "asset": "scenery.giants-pebbles",
+      "x": 166.28,
+      "z": 284.87,
+      "yaw": 1.6,
+      "scale": 0.58,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.110",
+      "asset": "scenery.giants-moss",
+      "x": 203.6,
+      "z": 284.54,
+      "yaw": -1.71,
+      "scale": 0.68,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.111",
+      "asset": "scenery.giants-moss",
+      "x": 198.04,
+      "z": 289.93,
+      "yaw": -1.36,
+      "scale": 0.67,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.112",
+      "asset": "scenery.giants-bilberries",
+      "x": 165.11,
+      "z": 296.31,
+      "yaw": 0.09,
+      "scale": 0.7,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.113",
+      "asset": "scenery.giants-pebbles",
+      "x": 172.17,
+      "z": 296.4,
+      "yaw": 2.22,
+      "scale": 0.64,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.114",
+      "asset": "scenery.giants-pebbles",
+      "x": 183.09,
+      "z": 296.38,
+      "yaw": 2.86,
+      "scale": 0.61,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.115",
+      "asset": "scenery.giants-moss",
+      "x": 198.61,
+      "z": 293.4,
+      "yaw": 2.11,
+      "scale": 0.66,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.116",
+      "asset": "scenery.giants-pebbles",
+      "x": 177.0,
+      "z": 298.04,
+      "yaw": -0.47,
+      "scale": 0.63,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.117",
+      "asset": "scenery.giants-moss",
+      "x": 181.63,
+      "z": 300.72,
+      "yaw": -2.8,
+      "scale": 0.73,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.118",
+      "asset": "scenery.giants-pebbles",
+      "x": 185.23,
+      "z": 301.45,
+      "yaw": -3.07,
+      "scale": 0.42,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.119",
+      "asset": "scenery.giants-pebbles",
+      "x": 191.1,
+      "z": 297.67,
+      "yaw": 3.02,
+      "scale": 0.67,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.120",
+      "asset": "scenery.giants-leaf-maple",
+      "x": 179.99,
+      "z": 240.03,
+      "yaw": -0.78,
+      "scale": 0.54,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.121",
+      "asset": "scenery.giants-maple-seed",
+      "x": 135.13,
+      "z": 241.47,
+      "yaw": -1.11,
+      "scale": 0.79,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.122",
+      "asset": "scenery.giants-leaf-maple",
+      "x": 156.36,
+      "z": 253.68,
+      "yaw": -0.37,
+      "scale": 0.64,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.123",
+      "asset": "scenery.giants-leaf-maple",
+      "x": 178.48,
+      "z": 255.44,
+      "yaw": 2.15,
+      "scale": 0.68,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.124",
+      "asset": "scenery.giants-maple-seed",
+      "x": 193.61,
+      "z": 249.03,
+      "yaw": -1.95,
+      "scale": 0.7,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.125",
+      "asset": "scenery.giants-pine-needles-b",
+      "x": 119.72,
+      "z": 263.33,
+      "yaw": 2.32,
+      "scale": 0.73,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.126",
+      "asset": "scenery.giants-maple-seed",
+      "x": 131.28,
+      "z": 270.16,
+      "yaw": -2.58,
+      "scale": 0.55,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.127",
+      "asset": "scenery.giants-leaf-maple",
+      "x": 162.56,
+      "z": 264.13,
+      "yaw": 1.5,
+      "scale": 0.57,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.128",
+      "asset": "scenery.giants-leaf-maple",
+      "x": 199.18,
+      "z": 271.64,
+      "yaw": 1.72,
+      "scale": 0.51,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.129",
+      "asset": "scenery.giants-leaf-maple",
+      "x": 164.41,
+      "z": 287.75,
+      "yaw": -0.46,
+      "scale": 0.83,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.130",
+      "asset": "scenery.giants-leaf-oak",
+      "x": 176.48,
+      "z": 276.47,
+      "yaw": -0.5,
+      "scale": 0.92,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-7.131",
+      "asset": "scenery.giants-leaf-maple",
+      "x": 193.32,
+      "z": 290.64,
+      "yaw": 3.1,
+      "scale": 0.92,
+      "patch": "patch-7"
+    },
+    {
+      "id": "patch-8.1",
+      "asset": "scenery.giants-root",
+      "x": 272.49,
+      "z": 264.29,
+      "yaw": -1.58,
+      "scale": 0.77,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.2",
+      "asset": "scenery.giants-mycena",
+      "x": 273.11,
+      "z": 244.01,
+      "yaw": 1.01,
+      "scale": 0.7,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.3",
+      "asset": "scenery.giants-mycena",
+      "x": 239.52,
+      "z": 252.27,
+      "yaw": -1.33,
+      "scale": 0.65,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.4",
+      "asset": "scenery.giants-mycena",
+      "x": 253.44,
+      "z": 253.17,
+      "yaw": 1.68,
+      "scale": 0.96,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.5",
+      "asset": "scenery.giants-morel",
+      "x": 267.28,
+      "z": 249.57,
+      "yaw": 0.64,
+      "scale": 0.79,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.6",
+      "asset": "scenery.giants-inkcap",
+      "x": 286.8,
+      "z": 249.0,
+      "yaw": -1.33,
+      "scale": 0.56,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.7",
+      "asset": "scenery.giants-mycena",
+      "x": 237.69,
+      "z": 260.23,
+      "yaw": -0.34,
+      "scale": 0.64,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.8",
+      "asset": "scenery.giants-porcini",
+      "x": 274.6,
+      "z": 259.48,
+      "yaw": -2.5,
+      "scale": 0.86,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.9",
+      "asset": "scenery.giants-porcini",
+      "x": 287.93,
+      "z": 263.22,
+      "yaw": -3.04,
+      "scale": 0.69,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.10",
+      "asset": "scenery.giants-mycena",
+      "x": 232.89,
+      "z": 264.55,
+      "yaw": 2.3,
+      "scale": 0.62,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.11",
+      "asset": "scenery.giants-mycena",
+      "x": 257.07,
+      "z": 267.75,
+      "yaw": -2.77,
+      "scale": 0.64,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.12",
+      "asset": "scenery.giants-mycena",
+      "x": 295.01,
+      "z": 268.73,
+      "yaw": -1.67,
+      "scale": 0.72,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.13",
+      "asset": "scenery.giants-mycena",
+      "x": 245.35,
+      "z": 271.05,
+      "yaw": 0.41,
+      "scale": 0.67,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.14",
+      "asset": "scenery.giants-inkcap",
+      "x": 258.79,
+      "z": 272.65,
+      "yaw": 2.35,
+      "scale": 0.63,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.15",
+      "asset": "scenery.giants-inkcap",
+      "x": 267.88,
+      "z": 271.1,
+      "yaw": -0.9,
+      "scale": 0.9,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.16",
+      "asset": "scenery.giants-mycena",
+      "x": 278.69,
+      "z": 272.53,
+      "yaw": 0.88,
+      "scale": 0.94,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.17",
+      "asset": "scenery.giants-mycena",
+      "x": 289.8,
+      "z": 275.86,
+      "yaw": -1.7,
+      "scale": 0.96,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.18",
+      "asset": "scenery.giants-inkcap",
+      "x": 273.94,
+      "z": 286.21,
+      "yaw": -1.66,
+      "scale": 0.67,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.19",
+      "asset": "scenery.giants-porcini",
+      "x": 284.05,
+      "z": 285.85,
+      "yaw": 2.84,
+      "scale": 0.7,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.20",
+      "asset": "scenery.giants-mycena",
+      "x": 294.04,
+      "z": 282.04,
+      "yaw": 3.05,
+      "scale": 0.79,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.21",
+      "asset": "scenery.giants-bracken",
+      "x": 237.46,
+      "z": 247.44,
+      "yaw": 0.08,
+      "scale": 0.69,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.22",
+      "asset": "scenery.giants-fern-frond",
+      "x": 255.56,
+      "z": 259.29,
+      "yaw": 1.64,
+      "scale": 0.97,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.23",
+      "asset": "scenery.giants-fern-frond",
+      "x": 294.26,
+      "z": 257.27,
+      "yaw": -2.74,
+      "scale": 0.61,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.24",
+      "asset": "scenery.giants-harts-tongue",
+      "x": 243.39,
+      "z": 269.25,
+      "yaw": 2.2,
+      "scale": 0.78,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.25",
+      "asset": "scenery.giants-fern-frond",
+      "x": 289.79,
+      "z": 290.22,
+      "yaw": 0.7,
+      "scale": 0.67,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.26",
+      "asset": "scenery.giants-bark-slab",
+      "x": 237.89,
+      "z": 265.15,
+      "yaw": -1.6,
+      "scale": 1.05,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.27",
+      "asset": "scenery.giants-bark-slab",
+      "x": 263.42,
+      "z": 254.58,
+      "yaw": 1.66,
+      "scale": 1.1,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.28",
+      "asset": "scenery.giants-chestnut-burr",
+      "x": 287.57,
+      "z": 252.75,
+      "yaw": 2.12,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.29",
+      "asset": "scenery.giants-moss",
+      "x": 245.69,
+      "z": 237.11,
+      "yaw": 1.55,
+      "scale": 0.67,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.30",
+      "asset": "scenery.giants-clover",
+      "x": 261.64,
+      "z": 234.76,
+      "yaw": -2.85,
+      "scale": 0.5,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.31",
+      "asset": "scenery.giants-moss",
+      "x": 284.06,
+      "z": 235.78,
+      "yaw": -2.63,
+      "scale": 0.48,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.32",
+      "asset": "scenery.giants-moss",
+      "x": 237.43,
+      "z": 241.81,
+      "yaw": -0.06,
+      "scale": 0.52,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.33",
+      "asset": "scenery.giants-moss",
+      "x": 248.05,
+      "z": 243.01,
+      "yaw": -2.52,
+      "scale": 0.66,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.34",
+      "asset": "scenery.giants-moss",
+      "x": 254.62,
+      "z": 243.95,
+      "yaw": -1.39,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.35",
+      "asset": "scenery.giants-moss",
+      "x": 263.56,
+      "z": 240.3,
+      "yaw": 2.73,
+      "scale": 0.68,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.36",
+      "asset": "scenery.giants-moss",
+      "x": 270.12,
+      "z": 242.57,
+      "yaw": 0.51,
+      "scale": 0.82,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.37",
+      "asset": "scenery.giants-moss",
+      "x": 274.3,
+      "z": 239.85,
+      "yaw": 3.04,
+      "scale": 0.83,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.38",
+      "asset": "scenery.giants-moss",
+      "x": 279.87,
+      "z": 240.79,
+      "yaw": 3.04,
+      "scale": 0.8,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.39",
+      "asset": "scenery.giants-moss",
+      "x": 242.06,
+      "z": 244.44,
+      "yaw": 2.3,
+      "scale": 0.8,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.40",
+      "asset": "scenery.giants-moss",
+      "x": 244.37,
+      "z": 248.67,
+      "yaw": -0.08,
+      "scale": 0.9,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.41",
+      "asset": "scenery.giants-moss",
+      "x": 253.26,
+      "z": 248.84,
+      "yaw": -2.73,
+      "scale": 0.84,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.42",
+      "asset": "scenery.giants-moss",
+      "x": 270.3,
+      "z": 248.93,
+      "yaw": 0.18,
+      "scale": 1.07,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.43",
+      "asset": "scenery.giants-moss",
+      "x": 289.99,
+      "z": 247.91,
+      "yaw": 1.69,
+      "scale": 0.79,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.44",
+      "asset": "scenery.giants-moss",
+      "x": 296.84,
+      "z": 248.24,
+      "yaw": 1.62,
+      "scale": 0.74,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.45",
+      "asset": "scenery.giants-moss",
+      "x": 283.75,
+      "z": 254.68,
+      "yaw": 1.44,
+      "scale": 0.78,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.46",
+      "asset": "scenery.giants-clover",
+      "x": 300.14,
+      "z": 253.66,
+      "yaw": -0.33,
+      "scale": 0.67,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.47",
+      "asset": "scenery.giants-sorrel",
+      "x": 229.13,
+      "z": 256.74,
+      "yaw": -2.93,
+      "scale": 0.77,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.48",
+      "asset": "scenery.giants-moss",
+      "x": 239.44,
+      "z": 256.59,
+      "yaw": -2.83,
+      "scale": 0.92,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.49",
+      "asset": "scenery.giants-sorrel",
+      "x": 290.7,
+      "z": 255.3,
+      "yaw": -0.33,
+      "scale": 0.66,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.50",
+      "asset": "scenery.giants-sorrel",
+      "x": 230.93,
+      "z": 264.85,
+      "yaw": 0.11,
+      "scale": 0.6,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.51",
+      "asset": "scenery.giants-clover",
+      "x": 255.12,
+      "z": 264.92,
+      "yaw": -0.9,
+      "scale": 1.07,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.52",
+      "asset": "scenery.giants-moss",
+      "x": 286.59,
+      "z": 261.51,
+      "yaw": 2.68,
+      "scale": 0.77,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.53",
+      "asset": "scenery.giants-moss",
+      "x": 291.27,
+      "z": 263.32,
+      "yaw": -3.1,
+      "scale": 1.01,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.54",
+      "asset": "scenery.giants-sorrel",
+      "x": 264.66,
+      "z": 265.82,
+      "yaw": -2.59,
+      "scale": 1.13,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.55",
+      "asset": "scenery.giants-moss",
+      "x": 296.23,
+      "z": 269.05,
+      "yaw": -0.36,
+      "scale": 0.74,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.56",
+      "asset": "scenery.giants-moss",
+      "x": 300.67,
+      "z": 268.07,
+      "yaw": 1.47,
+      "scale": 0.79,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.57",
+      "asset": "scenery.giants-moss",
+      "x": 305.17,
+      "z": 267.21,
+      "yaw": -0.57,
+      "scale": 0.55,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.58",
+      "asset": "scenery.giants-clover",
+      "x": 240.94,
+      "z": 271.77,
+      "yaw": -1.42,
+      "scale": 0.61,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.59",
+      "asset": "scenery.giants-clover",
+      "x": 246.53,
+      "z": 273.11,
+      "yaw": -1.47,
+      "scale": 0.76,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.60",
+      "asset": "scenery.giants-clover",
+      "x": 255.03,
+      "z": 271.62,
+      "yaw": 2.28,
+      "scale": 0.8,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.61",
+      "asset": "scenery.giants-clover",
+      "x": 266.84,
+      "z": 273.8,
+      "yaw": -0.77,
+      "scale": 0.84,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.62",
+      "asset": "scenery.giants-fiddleheads",
+      "x": 302.5,
+      "z": 275.16,
+      "yaw": -2.42,
+      "scale": 0.78,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.63",
+      "asset": "scenery.giants-clover",
+      "x": 243.82,
+      "z": 279.91,
+      "yaw": -1.73,
+      "scale": 0.53,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.64",
+      "asset": "scenery.giants-clover",
+      "x": 269.71,
+      "z": 279.97,
+      "yaw": 2.55,
+      "scale": 0.94,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.65",
+      "asset": "scenery.giants-clover",
+      "x": 277.14,
+      "z": 278.97,
+      "yaw": 1.16,
+      "scale": 1.09,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.66",
+      "asset": "scenery.giants-clover",
+      "x": 292.35,
+      "z": 280.68,
+      "yaw": 0.96,
+      "scale": 0.95,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.67",
+      "asset": "scenery.giants-fiddleheads",
+      "x": 298.95,
+      "z": 280.36,
+      "yaw": 1.99,
+      "scale": 0.71,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.68",
+      "asset": "scenery.giants-fiddleheads",
+      "x": 303.18,
+      "z": 280.28,
+      "yaw": -1.21,
+      "scale": 0.65,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.69",
+      "asset": "scenery.giants-clover",
+      "x": 249.95,
+      "z": 281.97,
+      "yaw": 0.08,
+      "scale": 0.48,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.70",
+      "asset": "scenery.giants-fiddleheads",
+      "x": 294.66,
+      "z": 286.36,
+      "yaw": 1.6,
+      "scale": 0.8,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.71",
+      "asset": "scenery.giants-clover",
+      "x": 298.73,
+      "z": 284.66,
+      "yaw": 0.42,
+      "scale": 0.59,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.72",
+      "asset": "scenery.giants-moss",
+      "x": 278.61,
+      "z": 289.96,
+      "yaw": 2.59,
+      "scale": 0.91,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.73",
+      "asset": "scenery.giants-moss",
+      "x": 275.37,
+      "z": 296.7,
+      "yaw": 2.32,
+      "scale": 0.53,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.74",
+      "asset": "scenery.giants-moss",
+      "x": 281.21,
+      "z": 294.41,
+      "yaw": -0.89,
+      "scale": 0.62,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.75",
+      "asset": "scenery.giants-clover",
+      "x": 296.47,
+      "z": 293.4,
+      "yaw": -1.75,
+      "scale": 0.49,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.76",
+      "asset": "scenery.giants-acorn",
+      "x": 248.11,
+      "z": 237.34,
+      "yaw": 1.46,
+      "scale": 0.93,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.77",
+      "asset": "scenery.giants-acorn-cup",
+      "x": 265.58,
+      "z": 240.25,
+      "yaw": 2.95,
+      "scale": 0.7,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.78",
+      "asset": "scenery.giants-hazelnut",
+      "x": 266.46,
+      "z": 235.4,
+      "yaw": -0.57,
+      "scale": 0.79,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.79",
+      "asset": "scenery.giants-hazelnut",
+      "x": 279.66,
+      "z": 239.98,
+      "yaw": 3.07,
+      "scale": 0.76,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.80",
+      "asset": "scenery.giants-acorn",
+      "x": 258.34,
+      "z": 242.17,
+      "yaw": -2.8,
+      "scale": 0.78,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.81",
+      "asset": "scenery.giants-acorn-cup",
+      "x": 275.36,
+      "z": 241.32,
+      "yaw": 1.91,
+      "scale": 0.72,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.82",
+      "asset": "scenery.giants-acorn-cup",
+      "x": 287.48,
+      "z": 243.06,
+      "yaw": 2.01,
+      "scale": 0.73,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.83",
+      "asset": "scenery.giants-beechnut",
+      "x": 234.54,
+      "z": 249.93,
+      "yaw": -0.4,
+      "scale": 0.62,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.84",
+      "asset": "scenery.giants-acorn-cup",
+      "x": 281.23,
+      "z": 250.86,
+      "yaw": -1.79,
+      "scale": 0.81,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.85",
+      "asset": "scenery.giants-beechnut",
+      "x": 230.63,
+      "z": 258.69,
+      "yaw": -1.69,
+      "scale": 0.78,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.86",
+      "asset": "scenery.giants-acorn",
+      "x": 237.87,
+      "z": 258.33,
+      "yaw": -1.64,
+      "scale": 0.69,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.87",
+      "asset": "scenery.giants-hazelnut",
+      "x": 294.18,
+      "z": 265.86,
+      "yaw": 1.5,
+      "scale": 0.91,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.88",
+      "asset": "scenery.giants-hazelnut",
+      "x": 237.93,
+      "z": 269.01,
+      "yaw": -2.26,
+      "scale": 0.61,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.89",
+      "asset": "scenery.giants-hazelnut",
+      "x": 242.82,
+      "z": 273.27,
+      "yaw": -2.89,
+      "scale": 0.66,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.90",
+      "asset": "scenery.giants-hazelnut",
+      "x": 299.87,
+      "z": 274.17,
+      "yaw": -0.55,
+      "scale": 0.88,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.91",
+      "asset": "scenery.giants-acorn",
+      "x": 241.2,
+      "z": 279.97,
+      "yaw": -1.66,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.92",
+      "asset": "scenery.giants-hazelnut",
+      "x": 255.76,
+      "z": 278.78,
+      "yaw": 2.55,
+      "scale": 0.93,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.93",
+      "asset": "scenery.giants-acorn",
+      "x": 299.45,
+      "z": 281.49,
+      "yaw": -2.56,
+      "scale": 0.61,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.94",
+      "asset": "scenery.giants-acorn",
+      "x": 303.54,
+      "z": 279.16,
+      "yaw": -1.17,
+      "scale": 0.66,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.95",
+      "asset": "scenery.giants-beechnut",
+      "x": 272.11,
+      "z": 285.56,
+      "yaw": -0.38,
+      "scale": 0.66,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.96",
+      "asset": "scenery.giants-acorn-cup",
+      "x": 287.29,
+      "z": 287.78,
+      "yaw": 0.05,
+      "scale": 0.73,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.97",
+      "asset": "scenery.giants-acorn",
+      "x": 282.18,
+      "z": 295.16,
+      "yaw": -0.81,
+      "scale": 0.84,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.98",
+      "asset": "scenery.giants-acorn",
+      "x": 290.55,
+      "z": 295.53,
+      "yaw": 0.85,
+      "scale": 0.82,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.99",
+      "asset": "scenery.giants-moss",
+      "x": 281.44,
+      "z": 231.5,
+      "yaw": -2.06,
+      "scale": 0.67,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.100",
+      "asset": "scenery.giants-buttons",
+      "x": 257.04,
+      "z": 234.9,
+      "yaw": 1.02,
+      "scale": 0.73,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.101",
+      "asset": "scenery.giants-buttons",
+      "x": 268.09,
+      "z": 233.87,
+      "yaw": -2.25,
+      "scale": 0.56,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.102",
+      "asset": "scenery.giants-moss",
+      "x": 276.61,
+      "z": 233.0,
+      "yaw": 1.93,
+      "scale": 0.54,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.103",
+      "asset": "scenery.giants-buttons",
+      "x": 238.81,
+      "z": 237.88,
+      "yaw": 1.14,
+      "scale": 0.59,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.104",
+      "asset": "scenery.giants-moss",
+      "x": 241.57,
+      "z": 237.51,
+      "yaw": 2.19,
+      "scale": 0.57,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.105",
+      "asset": "scenery.giants-moss",
+      "x": 246.34,
+      "z": 236.22,
+      "yaw": -0.9,
+      "scale": 0.62,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.106",
+      "asset": "scenery.giants-moss",
+      "x": 250.38,
+      "z": 236.51,
+      "yaw": 2.56,
+      "scale": 0.43,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.107",
+      "asset": "scenery.giants-mossy-stone",
+      "x": 263.36,
+      "z": 238.42,
+      "yaw": -2.5,
+      "scale": 0.6,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.108",
+      "asset": "scenery.giants-mossy-stone",
+      "x": 268.12,
+      "z": 238.19,
+      "yaw": 0.29,
+      "scale": 0.46,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.109",
+      "asset": "scenery.giants-moss",
+      "x": 276.09,
+      "z": 239.02,
+      "yaw": 0.2,
+      "scale": 0.54,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.110",
+      "asset": "scenery.giants-moss",
+      "x": 277.66,
+      "z": 236.65,
+      "yaw": -2.03,
+      "scale": 0.43,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.111",
+      "asset": "scenery.giants-buttons",
+      "x": 280.97,
+      "z": 235.95,
+      "yaw": 1.44,
+      "scale": 0.68,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.112",
+      "asset": "scenery.giants-buttons",
+      "x": 294.79,
+      "z": 238.62,
+      "yaw": -1.21,
+      "scale": 0.65,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.113",
+      "asset": "scenery.giants-moss",
+      "x": 235.74,
+      "z": 242.77,
+      "yaw": -1.25,
+      "scale": 0.46,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.114",
+      "asset": "scenery.giants-buttons",
+      "x": 237.01,
+      "z": 239.55,
+      "yaw": 1.46,
+      "scale": 0.45,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.115",
+      "asset": "scenery.giants-clover",
+      "x": 245.22,
+      "z": 240.32,
+      "yaw": 2.39,
+      "scale": 0.52,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.116",
+      "asset": "scenery.giants-moss",
+      "x": 283.46,
+      "z": 241.24,
+      "yaw": 0.15,
+      "scale": 0.58,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.117",
+      "asset": "scenery.giants-moss",
+      "x": 287.57,
+      "z": 242.2,
+      "yaw": 1.52,
+      "scale": 0.4,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.118",
+      "asset": "scenery.giants-moss",
+      "x": 292.07,
+      "z": 240.05,
+      "yaw": 0.59,
+      "scale": 0.53,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.119",
+      "asset": "scenery.giants-moss",
+      "x": 295.49,
+      "z": 242.5,
+      "yaw": 0.89,
+      "scale": 0.41,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.120",
+      "asset": "scenery.giants-moss",
+      "x": 232.09,
+      "z": 245.83,
+      "yaw": -1.95,
+      "scale": 0.72,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.121",
+      "asset": "scenery.giants-moss",
+      "x": 289.47,
+      "z": 243.68,
+      "yaw": 2.11,
+      "scale": 0.43,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.122",
+      "asset": "scenery.giants-moss",
+      "x": 225.44,
+      "z": 249.93,
+      "yaw": 0.61,
+      "scale": 0.54,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.123",
+      "asset": "scenery.giants-buttons",
+      "x": 298.67,
+      "z": 247.2,
+      "yaw": -1.94,
+      "scale": 0.57,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.124",
+      "asset": "scenery.giants-buttons",
+      "x": 223.53,
+      "z": 253.47,
+      "yaw": 0.16,
+      "scale": 0.56,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.125",
+      "asset": "scenery.giants-moss",
+      "x": 228.66,
+      "z": 251.75,
+      "yaw": -2.16,
+      "scale": 0.46,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.126",
+      "asset": "scenery.giants-bilberries",
+      "x": 298.33,
+      "z": 251.67,
+      "yaw": 1.57,
+      "scale": 0.65,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.127",
+      "asset": "scenery.giants-buttons",
+      "x": 225.85,
+      "z": 255.68,
+      "yaw": 1.29,
+      "scale": 0.52,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.128",
+      "asset": "scenery.giants-bilberries",
+      "x": 297.66,
+      "z": 257.16,
+      "yaw": -0.74,
+      "scale": 0.59,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.129",
+      "asset": "scenery.giants-bilberries",
+      "x": 299.58,
+      "z": 256.06,
+      "yaw": -1.08,
+      "scale": 0.4,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.130",
+      "asset": "scenery.giants-buttons",
+      "x": 227.9,
+      "z": 258.13,
+      "yaw": -1.82,
+      "scale": 0.45,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.131",
+      "asset": "scenery.giants-bilberries",
+      "x": 300.68,
+      "z": 258.77,
+      "yaw": -0.34,
+      "scale": 0.74,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.132",
+      "asset": "scenery.giants-clover",
+      "x": 222.97,
+      "z": 263.96,
+      "yaw": 1.76,
+      "scale": 0.66,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.133",
+      "asset": "scenery.giants-bilberries",
+      "x": 301.12,
+      "z": 264.19,
+      "yaw": -2.95,
+      "scale": 0.43,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.134",
+      "asset": "scenery.giants-bilberries",
+      "x": 303.66,
+      "z": 262.8,
+      "yaw": -1.79,
+      "scale": 0.47,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.135",
+      "asset": "scenery.giants-clover",
+      "x": 228.23,
+      "z": 267.64,
+      "yaw": 1.4,
+      "scale": 0.65,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.136",
+      "asset": "scenery.giants-clover",
+      "x": 232.33,
+      "z": 267.15,
+      "yaw": 1.77,
+      "scale": 0.46,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.137",
+      "asset": "scenery.giants-clover",
+      "x": 231.35,
+      "z": 271.28,
+      "yaw": -1.79,
+      "scale": 0.64,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.138",
+      "asset": "scenery.giants-clover",
+      "x": 224.96,
+      "z": 273.01,
+      "yaw": 1.15,
+      "scale": 0.61,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.139",
+      "asset": "scenery.giants-clover",
+      "x": 233.62,
+      "z": 274.31,
+      "yaw": 1.34,
+      "scale": 0.59,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.140",
+      "asset": "scenery.giants-clover",
+      "x": 239.09,
+      "z": 275.54,
+      "yaw": 1.2,
+      "scale": 0.67,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.141",
+      "asset": "scenery.giants-buttons",
+      "x": 242.93,
+      "z": 274.27,
+      "yaw": -0.12,
+      "scale": 0.54,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.142",
+      "asset": "scenery.giants-bilberries",
+      "x": 303.69,
+      "z": 273.91,
+      "yaw": 2.61,
+      "scale": 0.53,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.143",
+      "asset": "scenery.giants-buttons",
+      "x": 308.68,
+      "z": 274.59,
+      "yaw": -0.36,
+      "scale": 0.63,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.144",
+      "asset": "scenery.giants-clover",
+      "x": 230.83,
+      "z": 278.22,
+      "yaw": -0.48,
+      "scale": 0.74,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.145",
+      "asset": "scenery.giants-buttons",
+      "x": 242.51,
+      "z": 277.26,
+      "yaw": -1.55,
+      "scale": 0.52,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.146",
+      "asset": "scenery.giants-moss",
+      "x": 247.19,
+      "z": 277.55,
+      "yaw": 2.83,
+      "scale": 0.43,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.147",
+      "asset": "scenery.giants-moss",
+      "x": 252.12,
+      "z": 276.39,
+      "yaw": 3.1,
+      "scale": 0.64,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.148",
+      "asset": "scenery.giants-bilberries",
+      "x": 303.49,
+      "z": 277.63,
+      "yaw": 0.42,
+      "scale": 0.56,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.149",
+      "asset": "scenery.giants-pebbles",
+      "x": 307.49,
+      "z": 278.2,
+      "yaw": 0.19,
+      "scale": 0.51,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.150",
+      "asset": "scenery.giants-clover",
+      "x": 238.6,
+      "z": 282.7,
+      "yaw": -2.79,
+      "scale": 0.55,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.151",
+      "asset": "scenery.giants-moss",
+      "x": 242.03,
+      "z": 283.58,
+      "yaw": 2.87,
+      "scale": 0.53,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.152",
+      "asset": "scenery.giants-moss",
+      "x": 245.11,
+      "z": 282.25,
+      "yaw": 0.8,
+      "scale": 0.64,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.153",
+      "asset": "scenery.giants-pebbles",
+      "x": 249.98,
+      "z": 281.3,
+      "yaw": -0.68,
+      "scale": 0.49,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.154",
+      "asset": "scenery.giants-pebbles",
+      "x": 252.94,
+      "z": 283.07,
+      "yaw": -0.03,
+      "scale": 0.42,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.155",
+      "asset": "scenery.giants-pebbles",
+      "x": 264.32,
+      "z": 282.25,
+      "yaw": -1.75,
+      "scale": 0.42,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.156",
+      "asset": "scenery.giants-pebbles",
+      "x": 301.16,
+      "z": 281.82,
+      "yaw": 0.94,
+      "scale": 0.68,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.157",
+      "asset": "scenery.giants-moss",
+      "x": 264.99,
+      "z": 286.94,
+      "yaw": -0.86,
+      "scale": 0.54,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.158",
+      "asset": "scenery.giants-moss",
+      "x": 268.58,
+      "z": 286.38,
+      "yaw": 0.51,
+      "scale": 0.47,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.159",
+      "asset": "scenery.giants-pebbles",
+      "x": 300.72,
+      "z": 286.15,
+      "yaw": 2.36,
+      "scale": 0.5,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.160",
+      "asset": "scenery.giants-pebbles",
+      "x": 305.16,
+      "z": 286.42,
+      "yaw": -3.12,
+      "scale": 0.74,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.161",
+      "asset": "scenery.giants-moss",
+      "x": 264.95,
+      "z": 290.55,
+      "yaw": -1.85,
+      "scale": 0.67,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.162",
+      "asset": "scenery.giants-moss",
+      "x": 271.83,
+      "z": 290.67,
+      "yaw": 0.17,
+      "scale": 0.57,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.163",
+      "asset": "scenery.giants-pebbles",
+      "x": 297.79,
+      "z": 289.05,
+      "yaw": 0.04,
+      "scale": 0.69,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.164",
+      "asset": "scenery.giants-moss",
+      "x": 274.5,
+      "z": 293.05,
+      "yaw": 0.85,
+      "scale": 0.46,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.165",
+      "asset": "scenery.giants-buttons",
+      "x": 278.35,
+      "z": 292.62,
+      "yaw": -0.43,
+      "scale": 0.61,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.166",
+      "asset": "scenery.giants-buttons",
+      "x": 285.2,
+      "z": 293.15,
+      "yaw": -3.01,
+      "scale": 0.5,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.167",
+      "asset": "scenery.giants-buttons",
+      "x": 288.9,
+      "z": 292.44,
+      "yaw": -1.52,
+      "scale": 0.68,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.168",
+      "asset": "scenery.giants-mossy-stone",
+      "x": 294.87,
+      "z": 293.79,
+      "yaw": 0.13,
+      "scale": 0.52,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.169",
+      "asset": "scenery.giants-pebbles",
+      "x": 300.47,
+      "z": 293.85,
+      "yaw": -1.23,
+      "scale": 0.64,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.170",
+      "asset": "scenery.giants-moss",
+      "x": 269.39,
+      "z": 296.27,
+      "yaw": -2.03,
+      "scale": 0.65,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.171",
+      "asset": "scenery.giants-mossy-stone",
+      "x": 286.47,
+      "z": 296.65,
+      "yaw": 3.12,
+      "scale": 0.49,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.172",
+      "asset": "scenery.giants-mossy-stone",
+      "x": 292.34,
+      "z": 296.21,
+      "yaw": -2.85,
+      "scale": 0.46,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.173",
+      "asset": "scenery.giants-moss",
+      "x": 273.48,
+      "z": 300.6,
+      "yaw": 0.5,
+      "scale": 0.63,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.174",
+      "asset": "scenery.giants-mossy-stone",
+      "x": 281.42,
+      "z": 299.21,
+      "yaw": 2.27,
+      "scale": 0.41,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.175",
+      "asset": "scenery.giants-leaf-oak",
+      "x": 245.37,
+      "z": 243.03,
+      "yaw": -1.81,
+      "scale": 0.65,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.176",
+      "asset": "scenery.giants-leaf-oak",
+      "x": 276.23,
+      "z": 242.49,
+      "yaw": -2.36,
+      "scale": 0.66,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.177",
+      "asset": "scenery.giants-leaf-maple",
+      "x": 286.75,
+      "z": 237.07,
+      "yaw": 2.52,
+      "scale": 0.66,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.178",
+      "asset": "scenery.giants-leaf-oak",
+      "x": 227.7,
+      "z": 253.36,
+      "yaw": 0.7,
+      "scale": 0.54,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.179",
+      "asset": "scenery.giants-leaf-oak",
+      "x": 241.14,
+      "z": 254.83,
+      "yaw": -1.25,
+      "scale": 0.71,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.180",
+      "asset": "scenery.giants-leaf-oak",
+      "x": 258.16,
+      "z": 254.57,
+      "yaw": 1.71,
+      "scale": 0.93,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.181",
+      "asset": "scenery.giants-leaf-maple",
+      "x": 290.59,
+      "z": 251.02,
+      "yaw": -0.5,
+      "scale": 0.71,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.182",
+      "asset": "scenery.giants-maple-seed",
+      "x": 278.25,
+      "z": 268.55,
+      "yaw": 0.54,
+      "scale": 0.56,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.183",
+      "asset": "scenery.giants-twig",
+      "x": 237.37,
+      "z": 279.91,
+      "yaw": 0.3,
+      "scale": 0.57,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.184",
+      "asset": "scenery.giants-maple-seed",
+      "x": 255.21,
+      "z": 280.35,
+      "yaw": -2.13,
+      "scale": 0.9,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.185",
+      "asset": "scenery.giants-maple-seed",
+      "x": 272.25,
+      "z": 274.71,
+      "yaw": 0.17,
+      "scale": 0.68,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.186",
+      "asset": "scenery.giants-leaf-beech",
+      "x": 293.36,
+      "z": 275.86,
+      "yaw": -3.09,
+      "scale": 0.57,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.187",
+      "asset": "scenery.giants-leaf-beech",
+      "x": 304.12,
+      "z": 279.71,
+      "yaw": 0.66,
+      "scale": 0.7,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.188",
+      "asset": "scenery.giants-maple-seed",
+      "x": 270.51,
+      "z": 283.94,
+      "yaw": -3.12,
+      "scale": 0.73,
+      "patch": "patch-8"
+    },
+    {
+      "id": "patch-8.189",
+      "asset": "scenery.giants-leaf-oak",
+      "x": 293.08,
+      "z": 290.41,
+      "yaw": -2.58,
+      "scale": 0.91,
+      "patch": "patch-8"
+    }
+  ]
+}

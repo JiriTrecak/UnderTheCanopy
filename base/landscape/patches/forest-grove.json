@@ -1,0 +1,292 @@
+{
+  "id": "patch.forest-grove",
+  "name": "Forest grove",
+  "wander": 4,
+  "fade": 2,
+  "soil": {
+    "texture": "asset.terrain.forest-soil-36-leaf-litter",
+    "from": 5
+  },
+  "bands": [
+    {
+      "from": 24,
+      "cover": 0.3,
+      "scale": [
+        0.6,
+        1.0
+      ],
+      "groups": 50,
+      "clump": 0.3,
+      "grow": 0.5,
+      "pieces": [
+        {
+          "scenery": "scenery.giants-parasol",
+          "weight": 2,
+          "radius": 16
+        },
+        {
+          "scenery": "scenery.giants-porcini",
+          "weight": 3,
+          "radius": 9
+        },
+        {
+          "scenery": "scenery.giants-root",
+          "radius": 14
+        }
+      ]
+    },
+    {
+      "from": 8,
+      "to": 38,
+      "cover": 0.6,
+      "scale": [
+        0.55,
+        1.15
+      ],
+      "groups": 18,
+      "clump": 0.6,
+      "grow": 0.8,
+      "pieces": [
+        {
+          "scenery": "scenery.giants-porcini",
+          "weight": 2,
+          "radius": 8
+        },
+        {
+          "scenery": "scenery.giants-inkcap",
+          "weight": 2,
+          "radius": 5
+        },
+        {
+          "scenery": "scenery.giants-morel",
+          "weight": 2,
+          "radius": 3
+        },
+        {
+          "scenery": "scenery.giants-mycena",
+          "weight": 3,
+          "radius": 4.5
+        }
+      ]
+    },
+    {
+      "from": 10,
+      "cover": 0.45,
+      "scale": [
+        0.6,
+        1.2
+      ],
+      "groups": 24,
+      "clump": 0.5,
+      "grow": 0.8,
+      "pieces": [
+        {
+          "scenery": "scenery.giants-fern-frond",
+          "weight": 2,
+          "radius": 9
+        },
+        {
+          "scenery": "scenery.giants-harts-tongue",
+          "radius": 9
+        },
+        {
+          "scenery": "scenery.giants-bracken",
+          "radius": 10
+        }
+      ]
+    },
+    {
+      "from": 8,
+      "to": 40,
+      "cover": 0.12,
+      "scale": [
+        0.7,
+        1.1
+      ],
+      "groups": 40,
+      "clump": 0.5,
+      "pieces": [
+        {
+          "scenery": "scenery.giants-pine-cone",
+          "weight": 2,
+          "radius": 8
+        },
+        {
+          "scenery": "scenery.giants-chestnut-burr",
+          "radius": 7
+        },
+        {
+          "scenery": "scenery.giants-bark-slab",
+          "radius": 8
+        }
+      ]
+    },
+    {
+      "from": 4,
+      "to": 20,
+      "cover": 0.6,
+      "scale": [
+        0.5,
+        1.1
+      ],
+      "groups": 16,
+      "clump": 0.5,
+      "grow": 0.7,
+      "pieces": [
+        {
+          "scenery": "scenery.giants-clover",
+          "weight": 3,
+          "radius": 4
+        },
+        {
+          "scenery": "scenery.giants-sorrel",
+          "weight": 2,
+          "radius": 4.5
+        },
+        {
+          "scenery": "scenery.giants-fiddleheads",
+          "radius": 3.5
+        },
+        {
+          "scenery": "scenery.giants-moss",
+          "weight": 2,
+          "radius": 3.2
+        }
+      ]
+    },
+    {
+      "from": 3,
+      "to": 16,
+      "cover": 0.2,
+      "scale": [
+        0.6,
+        1.0
+      ],
+      "groups": 20,
+      "clump": 0.7,
+      "pieces": [
+        {
+          "scenery": "scenery.giants-acorn",
+          "radius": 4
+        },
+        {
+          "scenery": "scenery.giants-hazelnut",
+          "radius": 3.5
+        },
+        {
+          "scenery": "scenery.giants-beechnut",
+          "radius": 3.5
+        },
+        {
+          "scenery": "scenery.giants-acorn-cup",
+          "radius": 3.5
+        }
+      ]
+    },
+    {
+      "to": 9,
+      "cover": 0.45,
+      "scale": [
+        0.4,
+        0.75
+      ],
+      "groups": 14,
+      "clump": 0.45,
+      "pieces": [
+        {
+          "scenery": "scenery.giants-moss",
+          "weight": 3,
+          "radius": 3
+        },
+        {
+          "scenery": "scenery.giants-pebbles",
+          "weight": 2,
+          "radius": 4
+        },
+        {
+          "scenery": "scenery.giants-mossy-stone",
+          "radius": 4
+        },
+        {
+          "scenery": "scenery.giants-buttons",
+          "weight": 2,
+          "radius": 2.4
+        },
+        {
+          "scenery": "scenery.giants-bilberries",
+          "radius": 2
+        },
+        {
+          "scenery": "scenery.giants-clover",
+          "weight": 2,
+          "radius": 3.6
+        }
+      ]
+    },
+    {
+      "from": 2,
+      "cover": 0.4,
+      "scale": [
+        0.5,
+        0.95
+      ],
+      "groups": 26,
+      "clump": 0.3,
+      "pieces": [
+        {
+          "scenery": "scenery.giants-leaf-oak",
+          "weight": 2,
+          "radius": 10
+        },
+        {
+          "scenery": "scenery.giants-leaf-beech",
+          "radius": 8
+        },
+        {
+          "scenery": "scenery.giants-leaf-maple",
+          "weight": 2,
+          "radius": 10
+        },
+        {
+          "scenery": "scenery.giants-pine-needles-b",
+          "radius": 6
+        },
+        {
+          "scenery": "scenery.giants-twig",
+          "radius": 6
+        },
+        {
+          "scenery": "scenery.giants-maple-seed",
+          "radius": 6
+        }
+      ]
+    }
+  ],
+  "ground": [
+    {
+      "set": "wood-grave",
+      "group": "Stains",
+      "cover": 1.0,
+      "size": [
+        0.4,
+        1.0
+      ]
+    },
+    {
+      "set": "wood-grave",
+      "group": "Moss",
+      "from": 2,
+      "cover": 0.7,
+      "size": [
+        0.5,
+        1.0
+      ]
+    },
+    {
+      "set": "wood-grave",
+      "group": "Litter",
+      "to": 14,
+      "cover": 0.1
+    }
+  ]
+}

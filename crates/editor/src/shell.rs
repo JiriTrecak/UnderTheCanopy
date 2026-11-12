@@ -1095,6 +1095,8 @@ impl Shell {
             }
         }
         let started = Instant::now();
+        // The Patch tool's biome (D169): its soils and detail sets, whatever the view shows.
+        session.blocks.patch.biome = Some(Arc::new(resources.looks[&key].biome.clone()));
         // The soils Ground paints (D125): the biome's ground layers, once each, by their
         // texture's name (the water's bed is the water's).
         session.blocks.grounds = {
@@ -1208,6 +1210,11 @@ impl Shell {
         if session.blocks.scatter.sets_source != source {
             session.blocks.scatter.sets = crate::world::scatter::infos(&content);
             session.blocks.scatter.sets_source = source;
+        }
+        // The Patch tool's recipes (D169).
+        if session.blocks.patch.recipes_source != source {
+            session.blocks.patch.recipes = crate::world::patch::recipes(&content);
+            session.blocks.patch.recipes_source = source;
         }
         // What Place can put down, from the content of the last passing check.
         if session.blocks.catalog.source != source {
