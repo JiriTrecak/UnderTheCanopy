@@ -42,7 +42,7 @@
       ]
     },
     "work": {
-      "carryCapacity": 18,
+      "carryCapacity": 10,
       "harvests": [
         "item.nectar"
       ],

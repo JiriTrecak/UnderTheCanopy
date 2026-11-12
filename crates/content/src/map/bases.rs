@@ -17,10 +17,30 @@ use serde_with::skip_serializing_none;
 pub const HALL_SPOT: f64 = 20.0;
 /// Cells across a fruit site's footprint (its round blocker is the disc inside it).
 pub const FRUIT_SITE: f64 = 20.0;
-/// Cells of open ground between a hall spot's edge and its fruit's, straight out (the
-/// walk a load takes; tuned so about nine workers saturate a site, D167). A multiple of
-/// the building lattice's 4 cells.
-pub const BASE_GAP: f64 = 16.0;
+/// Cells of open ground between a hall's edge and a fruit's, straight out: the closest a
+/// Nectar drop-off may stand to a fruit, and where every base's hall spot stands (D167).
+/// Fixed by design, the same for every fruit everywhere: it sets the walk a load takes,
+/// and the shipped gnaw spots are timed to it (the two in front saturate with two workers,
+/// the two on the flanks with three: ten a fruit). A multiple of the building lattice's 4
+/// cells.
+pub const BASE_GAP: f64 = 12.0;
+
+/// The least distance in cells between a fruit's middle and the middle of a Nectar
+/// drop-off `drop_off` cells across (its footprint's larger side) next to a fruit
+/// `fruit` cells across (D167): their half widths and [`BASE_GAP`]. Measured as a straight
+/// line between middles, so a hall spot straight out stands exactly at it and one on a
+/// diagonal (the lattice step nearest the straight walk) just beyond it.
+pub fn least_reach(fruit: f64, drop_off: f64) -> f64 {
+    fruit / 2.0 + BASE_GAP + drop_off / 2.0
+}
+
+/// Whether a Nectar drop-off `drop_off` cells across with its middle `dx`, `dz` cells from
+/// a fruit's middle stands closer than [`least_reach`] (D167). Plain arithmetic, so the
+/// simulation may use it (D4).
+pub fn too_near_fruit(dx: f64, dz: f64, fruit: f64, drop_off: f64) -> bool {
+    let reach = least_reach(fruit, drop_off);
+    dx * dx + dz * dz < reach * reach - 1e-6
+}
 /// Metres across a base's decal: a little wider than the hall spot, so the pad shows
 /// round the hall standing on it.
 pub const DECAL_SIZE: f64 = 26.0;
@@ -94,11 +114,16 @@ impl Turn {
 
     /// The fruit's middle from the hall spot's, in cells: [`BASE_GAP`] between their edges
     /// straight out; on a diagonal the nearest lattice offset that keeps about the same
-    /// walk from the hall's corner to the fruit's disc.
+    /// walk from the hall's corner to the fruit's disc, never closer than
+    /// [`least_reach`].
     pub fn offset(self) -> (f64, f64) {
         let reach = if self.diagonal() {
             let ideal = HALL_SPOT / 2.0 + (BASE_GAP + FRUIT_SITE / 2.0) / std::f64::consts::SQRT_2;
-            (ideal / 4.0).round() * 4.0
+            let mut step = (ideal / 4.0).round() * 4.0;
+            while too_near_fruit(step, step, FRUIT_SITE, HALL_SPOT) {
+                step += 4.0;
+            }
+            step
         } else {
             HALL_SPOT / 2.0 + BASE_GAP + FRUIT_SITE / 2.0
         };
@@ -263,6 +288,35 @@ impl Base {
         }
         out
     }
+}
+
+/// Whether `building` takes in a good gathered from fruit kind `fruit` (a drop-off whose
+/// storage accepts it), so it keeps [`least_reach`] from such fruit (D167).
+pub fn drop_off_for(
+    content: &crate::Content,
+    building: &crate::game::Definition,
+    fruit: &str,
+) -> bool {
+    building
+        .behaviors
+        .storage
+        .as_ref()
+        .filter(|s| s.dropoff == Some(true))
+        .is_some_and(|s| {
+            s.accepts.iter().any(|good| {
+                content
+                    .definition(good.as_str())
+                    .and_then(|g| g.creation.as_ref())
+                    .is_some_and(|c| c.harvested_from(fruit))
+            })
+        })
+}
+
+/// A footprint's larger side in cells (none: 0).
+pub fn across(d: &crate::game::Definition) -> f64 {
+    d.footprint
+        .as_ref()
+        .map_or(0.0, |f| f64::from(f.width.max(f.depth)))
 }
 
 /// Whether a definition is a fruit site (a fruit kind a base may hold): a harvested

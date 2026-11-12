@@ -26,7 +26,7 @@
       "Map editor: Slope's Remove hill highlights a whole hill and levels it flat with one click.",
       "Scatter brush for scenery and lily pads on water in the editor.",
       "Nectar replaces Amber: workers gnaw it from giant fruit at every base.",
-      "Fruit sites have four gnaw spots, two fast in front and two on the flanks; about nine workers saturate one.",
+      "Fruit sites have four gnaw spots: two in front take two workers, two on the flanks take three, so ten workers saturate a fruit. Waiting workers stand aside.",
       "Map editor: main bases and expansions are placed as one object, with a live preview, a pad under the hall and three fruit kinds.",
       "Map editor: the Patch tool paints lush forest-floor groves as one piece, light at the edge and dense at the heart."
     ],
@@ -64,7 +64,10 @@
       "Map editor: Slope's Rebuild hills remakes every hill on a map.",
       "Map editor: ramps are objects you can select and resize, with straight or natural hill edges, and they snap to the nearest cliff.",
       "Substance Deposits are now glowing blue wells cradled by ancient roots.",
-      "Substance wells are twice as large, with magic swirling in their pools and seeping from their roots."
+      "Substance wells are twice as large, with magic swirling in their pools and seeping from their roots.",
+      "Halls can't be built closer to a fruit than its base's stone pad.",
+      "Workers carry 10 Nectar a trip.",
+      "The stone pad under a base's hall stands out clearly."
     ],
     "fixed": [
       "Changing a map's weather or time of day in the editor no longer resets its atmosphere.",

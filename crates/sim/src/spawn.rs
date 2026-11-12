@@ -536,7 +536,7 @@ pub fn base_problem_among(
     others: &[Placement],
     bases: &[Base],
 ) -> Result<(), String> {
-    use canopy_content::map::bases::{FRUIT_SITE, HALL_SPOT};
+    use canopy_content::map::bases::{self, FRUIT_SITE, HALL_SPOT};
     let name = &base.id;
     let fort = content
         .definition(content.rules.starting_setup.fort.as_str())
@@ -554,8 +554,40 @@ pub fn base_problem_among(
     if let Some(problem) = site_problem(map, terrain, fruit, fx, fz, base.turn.fruit_rotation()) {
         return Err(format!("{name}: its fruit cannot stand there: {problem}"));
     }
+    // No Nectar drop-off stands nearer its fruit than a hall spot does (D167): a mission's
+    // hall, or another base's hall spot.
+    let fruit_across = bases::across(fruit);
+    for p in others.iter().filter(|p| p.id != base.id) {
+        let Some(d) = content.definition(p.definition.as_str()) else {
+            continue;
+        };
+        if bases::drop_off_for(content, d, fruit.id.as_str())
+            && bases::too_near_fruit(
+                p.position.x - fx,
+                p.position.y - fz,
+                fruit_across,
+                bases::across(d),
+            )
+        {
+            return Err(format!(
+                "{name}: {} stands closer to its fruit than a hall may ({} cells between middles)",
+                p.id,
+                bases::least_reach(fruit_across, bases::across(d))
+            ));
+        }
+    }
+    if bases::drop_off_for(content, fort, fruit.id.as_str()) {
+        for other in bases.iter().filter(|b| b.id != base.id) {
+            if bases::too_near_fruit(other.x - fx, other.z - fz, fruit_across, HALL_SPOT) {
+                return Err(format!(
+                    "{name}: {}'s hall spot stands closer to its fruit than a hall may",
+                    other.id
+                ));
+            }
+        }
+    }
     // The window round the base everything is checked in.
-    let reach = 16.0 + HALL_SPOT.max(FRUIT_SITE);
+    let reach = bases::BASE_GAP + HALL_SPOT.max(FRUIT_SITE);
     let (x0, z0) = (
         (base.x.min(fx) - reach).floor() as i64,
         (base.z.min(fz) - reach).floor() as i64,

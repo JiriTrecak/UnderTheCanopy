@@ -132,6 +132,7 @@
   "message.target-lost": "Target lost",
   "message.target-no-longer-eligible": "Target no longer eligible",
   "message.tether-broken": "Tether broken",
+  "message.too-near-fruit": "Too close to the fruit",
   "message.the-watchtower-is-empty": "The watchtower is empty",
   "message.the-watchtower-needs-one-available-archer": "Needs an Archer and an empty lookout",
   "message.this-ability-cannot-autocast": "This ability cannot autocast",

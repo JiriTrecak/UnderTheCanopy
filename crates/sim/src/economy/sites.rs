@@ -277,14 +277,28 @@ pub fn work_point(ctx: &mut Ctx, target: EntityId, worker: EntityId) -> Option<S
     None
 }
 
-/// Where gnaw spot `index` of `resource` lies (D167), in milli-cells.
-pub fn gnaw_spot(catalog: &Catalog, resource: &Entity, index: u8) -> Option<Milli> {
+/// Where the first worker waiting for a gnaw spot stands from it (D167), in cells of the
+/// site's own frame: out to the side, away from the site's middle line, and a step back
+/// towards its hall, so it stands beside the gnawer, out of its way, and steps over in a
+/// moment (its load counts from when the spot frees, so the step costs the spot nothing).
+/// Each further worker in the queue stands [`WAIT_ASIDE`]`.0` further out.
+const WAIT_ASIDE: (f64, f64) = (2.0, 1.0);
+
+/// Where gnaw spot `index` of `resource` lies (D167), in milli-cells; `place` 0 is the spot
+/// itself, `place` n the n-th place beside it where workers wait their turn.
+pub fn gnaw_spot(catalog: &Catalog, resource: &Entity, index: u8, place: u8) -> Option<Milli> {
     let spot = catalog
         .get(resource.definition)
         .harvesting
         .as_ref()?
         .spots
         .get(usize::from(index))?;
+    let mut spot = spot.clone();
+    if place > 0 {
+        let out = WAIT_ASIDE.0 * f64::from(place);
+        spot.x += if spot.x < 0.0 { -out } else { out };
+        spot.y += WAIT_ASIDE.1;
+    }
     let (dx, dy) = spot.turned(f64::from(resource.rotation) / 1000.0);
     Some(Milli {
         x: resource.position.x + round_half_up(dx * 1000.0) as i32,
@@ -292,12 +306,25 @@ pub fn gnaw_spot(catalog: &Catalog, resource: &Entity, index: u8) -> Option<Mill
     })
 }
 
-/// Plans the worker's walk to gnaw spot `index` of `resource` (D167) and returns where it
-/// will stand: the spot's cell, or the nearest open cell beside it when terrain closes
-/// it.
-pub fn spot_point(ctx: &mut Ctx, resource: EntityId, index: u8, worker: EntityId) -> Option<Spot> {
+/// Plans the worker's walk to gnaw spot `index` of `resource` (D167), or to its `place`-th
+/// place beside it where workers wait their turn, and returns where it will stand: that
+/// cell, or the nearest open cell to it when terrain closes it.
+pub fn spot_point(
+    ctx: &mut Ctx,
+    resource: EntityId,
+    index: u8,
+    place: u8,
+    worker: EntityId,
+) -> Option<Spot> {
+    let spot = spot_cell(ctx, resource, index, place)?;
+    route(ctx, worker, spot).then_some(spot)
+}
+
+/// The cell a worker stands on at gnaw spot `index` of `resource` (`place` 0) or at its
+/// `place`-th waiting place: that point's cell, or the nearest open cell to it.
+pub fn spot_cell(ctx: &Ctx, resource: EntityId, index: u8, place: u8) -> Option<Spot> {
     let r = ctx.state.entities.get(resource)?;
-    let at = gnaw_spot(ctx.catalog, r, index)?;
+    let at = gnaw_spot(ctx.catalog, r, index, place)?;
     let mut closed = ctx.spatial.collision_cells(r);
     closed.sort_unstable();
     let size = ctx.spatial.size() as i32;
@@ -322,8 +349,7 @@ pub fn spot_point(ctx: &mut Ctx, resource: EntityId, index: u8, worker: EntityId
     }
     candidates.sort_unstable();
     let (_, y, x) = candidates.first().copied()?;
-    let spot = Spot::new(x, y, None);
-    route(ctx, worker, spot).then_some(spot)
+    Some(Spot::new(x, y, None))
 }
 
 /// Plans a route with the old default unit avoidance (old `spatial.route(e, p)`).

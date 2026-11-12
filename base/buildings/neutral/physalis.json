@@ -22,28 +22,28 @@
   "gatheringUnitCollision": false,
   "harvesting": {
     "activeWorkers": 4,
-    "recommendedWorkers": 9,
+    "recommendedWorkers": 10,
     "searchRadius": 0,
     "spots": [
       {
-        "x": -3.5,
+        "x": -2.5,
         "y": 11.5,
-        "workTicks": 100
+        "workTicks": 88
       },
       {
-        "x": 3.5,
+        "x": 2.5,
         "y": 11.5,
-        "workTicks": 100
+        "workTicks": 88
       },
       {
-        "x": -9.5,
-        "y": 7.5,
-        "workTicks": 140
+        "x": -12.5,
+        "y": 0.5,
+        "workTicks": 88
       },
       {
-        "x": 9.5,
-        "y": 7.5,
-        "workTicks": 140
+        "x": 12.5,
+        "y": 0.5,
+        "workTicks": 88
       }
     ]
   },
