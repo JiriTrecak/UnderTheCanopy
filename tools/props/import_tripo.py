@@ -30,8 +30,10 @@ Optional per item, applied in this order before sizing:
   Tripo's full detail, whose few slits lie across UV seams: a filled one would stretch its
   texture into a dark mark);
 - "sway": metres the top of a piece with `capabilities.wind` sways (default 0.5);
-- "glow": {"color": [r, g, b], "strength", "hue": "violet" | "amber"}: makes the texels of
-  that hue self-lit (bioluminescent gills, a burning lantern), the rest stays unlit;
+- "glow": {"color": [r, g, b], "strength", "hue": "violet" | "amber" | "blue", "threshold"}:
+  makes the texels of that hue self-lit (bioluminescent gills, a burning lantern), the rest
+  stays unlit; "blue" (a painted liquid: the substance) keeps the texture's light in the
+  glow's colour and turns its palest texels `core` ([r, g, b]), base colour included;
 - "palette": {"mean": "#rrggbb", "dark": "#rrggbb", "light": "#rrggbb", "contrast": 1.4,
   "strength": 0.7, "top": 1.2}: regrades the base colour to one stone (or bark, or chitin)
   shared by a set of pieces, instead of "tone"/"saturation"/"tint". The mean over the surface
@@ -62,6 +64,10 @@ Optional per item, applied in this order before sizing:
   such as 1.3) lightens towards `light`. `reach` and `crevice` are shares of the piece's
   largest size: how far the reduced surface may lie from the full one, and how wide a
   crevice counts;
+- "sockets": {"socket_<name>": [x, y, z]}: effect sockets at metres in the finished piece
+  (Blender's axes: z up, the front at -y), for a definition's `presentation.effects`;
+- "id": the asset's id when it is not `asset.models.environment.<name>` (a piece replacing a
+  model that content already names);
 - "materials": the material declaration of tools/assets/materials.py (D119), such as
   {"metal": "auto"} for a lantern of brass and steel: without it nothing is metal, roughness
   is matte and occlusion is baked.
@@ -101,15 +107,31 @@ def glow_image(mat, node, img, glow):
     w, h = img.size
     px = np.array(img.pixels[:], dtype=np.float32).reshape(h, w, 4)
     r, g, b = px[:, :, 0], px[:, :, 1], px[:, :, 2]
+    colour = np.array(glow['color'], np.float32)
     if glow.get('hue') == 'amber':
         # Warm gold to amber: red leads blue by far, bright; sand and bone stay unlit.
         hue = np.clip((r - b - glow.get('threshold', 0.35)) / 0.2, 0.0, 1.0) * np.clip((r - 0.6) / 0.25, 0.0, 1.0)
+    elif glow.get('hue') == 'blue':
+        # A painted blue liquid, azure to cyan with a pale core: blue leads red (green may come
+        # near it). The glow keeps the texture's light (deep edges, bright middle) in the
+        # glow's own colour, and its palest texels turn the `core` colour, so a cyan core
+        # never reads green. The base colour there takes the same colour.
+        hue = np.clip((b - r - glow.get('threshold', 0.2)) / 0.2, 0.0, 1.0) * np.clip((b - 0.3) / 0.3, 0.0, 1.0)
+        core = np.clip((np.minimum(g, b) - 0.6) / 0.3, 0.0, 1.0)[:, :, None]
+        # The texel's light against the liquid's brightest (its luminance over the 90th
+        # percentile of the glowing texels'), so swirls and veins stay in the glow.
+        lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
+        top = float(np.percentile(lum[hue > 0.5], 90)) if (hue > 0.5).any() else 1.0
+        colour = colour * np.clip(0.25 + 0.75 * lum / max(top, 1e-3), 0.0, 1.0)[:, :, None]
+        colour = colour * (1.0 - core) + core * np.array(glow.get('core', (0.8, 0.9, 1.0)), np.float32)
+        px[:, :, :3] += (colour * 0.8 - px[:, :, :3]) * hue[:, :, None]
+        img.pixels[:] = px.ravel()
     else:
         # Violet to blue: blue leads, red at least near green; weighted by brightness.
         # Only strongly coloured texels glow (gills, rims), not pale lilac caps.
         hue = np.clip((b - np.maximum(r, g) - glow.get('threshold', 0.16)) / 0.18, 0.0, 1.0) * np.clip((b - 0.3) / 0.3, 0.0, 1.0)
     out = np.zeros_like(px)
-    out[:, :, :3] = hue[:, :, None] * np.array(glow['color'], np.float32)
+    out[:, :, :3] = hue[:, :, None] * colour
     out[:, :, 3] = 1.0
     em = bpy.data.images.new(img.name + '-glow', w, h)
     em.pixels[:] = out.ravel()
@@ -367,6 +389,12 @@ def process(item):
         # its top, before placement scale) and `plantHeight`.
         obj['foliageWind'] = {'amplitude': item.get('sway', 0.5), 'speed': wind.get('speed', 1.0)}
         obj['plantHeight'] = max(v.co.z for v in obj.data.vertices)
+    for name, at in item.get('sockets', {}).items():
+        # Effect sockets (`socket_*` empties) at metres in the finished piece (x right, y back,
+        # z up, Blender's axes before the exporter turns them).
+        e = bpy.data.objects.new(name, None)
+        e.location = at
+        bpy.context.scene.collection.objects.link(e)
     materials.bake_occlusion()
     folder = os.path.join(OUT, item['name'])
     os.makedirs(folder, exist_ok=True)
@@ -378,7 +406,7 @@ def process(item):
                               export_jpeg_quality=90, export_extras=bool(wind))
     final = sum(len(p.vertices) - 2 for p in obj.data.polygons)
     asset = {
-        'id': 'asset.models.environment.' + item['name'], 'name': item.get('title', item['name'].replace('-', ' ')),
+        'id': item.get('id', 'asset.models.environment.' + item['name']), 'name': item.get('title', item['name'].replace('-', ' ')),
         'kind': item.get('kind', 'prop'), 'tags': spec.get('tags', ['lookdev', 'tripo']) + item.get('tags', []),
         'resources': [{'role': 'geometry', 'index': 1, 'format': 'glb'},
                       {'role': 'source', 'index': 1, 'format': 'blend'}],

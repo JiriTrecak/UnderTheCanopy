@@ -1,0 +1,55 @@
+{
+  "id": "effect.buildings.substance-deposit-glow",
+  "name": "Substance Well light",
+  "description": "Blue light breathing off the Substance Well's pool, always (raw substance glows).",
+  "durationTicks": 160,
+  "loop": true,
+  "layers": [
+    {
+      "id": "light",
+      "sustain": true,
+      "enabled": true,
+      "startTick": 0,
+      "anchor": "target",
+      "shape": "light",
+      "colour": "#4a82ff",
+      "accent": "#a8ccff",
+      "durationTicks": 160,
+      "count": 1,
+      "size": 10,
+      "height": 0.8,
+      "intensity": 16,
+      "motion": {
+        "opacity": {
+          "periodTicks": 160,
+          "min": 0.75,
+          "max": 1.0,
+          "easing": "sine"
+        }
+      }
+    },
+    {
+      "id": "aura",
+      "sustain": true,
+      "enabled": true,
+      "startTick": 0,
+      "anchor": "target",
+      "shape": "glow",
+      "colour": "#3f78ff",
+      "accent": "#b8d8ff",
+      "durationTicks": 160,
+      "count": 1,
+      "size": 2.4,
+      "height": 0.25,
+      "intensity": 0.4,
+      "motion": {
+        "opacity": {
+          "periodTicks": 160,
+          "min": 0.5,
+          "max": 0.85,
+          "easing": "sine"
+        }
+      }
+    }
+  ]
+}

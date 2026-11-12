@@ -1,0 +1,16 @@
+{
+  "out": "base/assets/resources",
+  "tags": ["original", "neutral", "woodland", "resource", "substance", "tripo"],
+  "license": "Original artwork for Under the Canopy: concept by gpt-image-2 (art/styles/substance-well.webp), model by Tripo (image to 3D), made game-ready by tools/props/import_tripo.py (tools/props/substance_deposit.json).",
+  "items": [
+    {"name": "substance-deposit", "id": "asset.models.resources.substance-deposit", "title": "Substance Deposit",
+     "glb": "substance-well-full.glb", "width": 7.8, "triangles": 6000, "texture": 1024,
+     "weld": true, "detail": true, "smooth": 55,
+     "tone": 0.84, "saturation": 0.92, "tint": [1.03, 1.0, 0.95],
+     "glow": {"hue": "blue", "color": [0.25, 0.5, 1.0], "core": [0.8, 0.9, 1.0], "strength": 2.4, "threshold": 0.15},
+     "sockets": {"socket_pool": [0.0, 0.0, 0.85], "socket_drip_a": [-0.6, 0.2, 2.4],
+                 "socket_drip_b": [-0.2, 0.75, 3.05], "socket_drip_c": [0.18, -0.55, 3.05]},
+     "capabilities": {"blocker": {"shape": "box", "size": [8, 8], "offset": [0, 0]}, "vegetationClearance": 4},
+     "asset": {"display": {"scale": 1, "healthHeight": 5.4}}}
+  ]
+}

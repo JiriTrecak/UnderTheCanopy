@@ -33,6 +33,9 @@
     "forward": "+Z"
   },
   "capabilities": {
+    "groundContact": {
+      "mode": "pivot"
+    },
     "blocker": {
       "shape": "box",
       "size": [
@@ -44,14 +47,11 @@
         0
       ]
     },
-    "vegetationClearance": 4,
-    "groundContact": {
-      "mode": "pivot"
-    }
+    "vegetationClearance": 4
   },
+  "license": "Original artwork for Under the Canopy: concept by gpt-image-2 (art/styles/substance-well.webp), model by Tripo (image to 3D), made game-ready by tools/props/import_tripo.py (tools/props/substance_deposit.json).",
   "display": {
     "scale": 1,
-    "healthHeight": 5.9
-  },
-  "license": "Original artwork for Under the Canopy: concept by gpt-image-2, model by Tripo (image to 3D), made game-ready by tools/props/substance_deposit.py."
+    "healthHeight": 5.4
+  }
 }
