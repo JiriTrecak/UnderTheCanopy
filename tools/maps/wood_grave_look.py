@@ -42,7 +42,7 @@ THIRD_WELL_BASE = (221.5, 445.5)
 ISLANDS = [(400.0, 520.0)]
 ISLAND_RADIUS = 17.0
 # Big ferns round player 1's main base (offsets from its hall spot, m; each mirrors).
-BASE_FERNS = [(-52, -34), (-60, 4), (-48, 44), (-14, 60)]
+BASE_FERNS = [(-104, -40), (-112, 6), (-100, 52), (-40, 104)]
 # Landscape features (outcrops) on each player's side.
 FEATURES = 5
 # Creep camps on player 1's side (x, z, tier); each mirrors through the map's middle.
@@ -717,20 +717,67 @@ class Dresser:
         n = 0
         for j in range(cols.side):
             for i in range(cols.side):
-                if not cols.frame(i, j):
+                # Every column round the plateau but open ground and ramps becomes deep
+                # water, cell by cell, so no strip of painted forest floor (the shoreline's
+                # and the bends' strokes) stays standing in it (Jiri: "make it purely water").
+                c = cols.at(i, j)
+                if not c or c[0] in (GROUND, RAMP):
                     continue
                 x, z = cols.centre(i, j)
                 d = min(math.hypot(x - a, z - b) for a, b in cells)
-                reach = 25.0 + 15.0 * smooth(x, z, 37.0, 919)
+                reach = 42.0 + 14.0 * smooth(x, z, 37.0, 919)
                 if d <= reach:
                     for px, pz in ((x, z), (mx - x, mz - z)):
                         self.c.call('map_blocks', map=M, op='cells', kind='deep',
                                     points=[[round(px, 2), round(pz, 2)]], radius=2.9)
                     n += 1
+        # Small islands of ground left standing in the moat (a column or a few, cut off
+        # from play) go down to the water's level and under it.
+        seen, sunk = set(), 0
+        for j in range(cols.side):
+            for i in range(cols.side):
+                c = cols.at(i, j)
+                if (i, j) in seen or not c or c[0] != GROUND or (i, j) in plateau:
+                    continue
+                comp, todo = {(i, j)}, [(i, j)]
+                while todo:
+                    a, b = todo.pop()
+                    for di, dj in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                        q = (a + di, b + dj)
+                        cq = cols.at(*q)
+                        if q not in comp and cq and cq[0] == GROUND and cq[1] == c[1] and q not in plateau:
+                            comp.add(q)
+                            todo.append(q)
+                seen |= comp
+                if len(comp) > 16:
+                    continue
+                pts = [cols.centre(*q) for q in comp]
+                if min(min(math.hypot(x - a, z - b) for a, b in cells) for x, z in pts) > 95:
+                    continue
+                for x, z in pts:
+                    for px, pz in ((x, z), (mx - x, mz - z)):
+                        self.c.call('map_blocks', map=M, op='level', level=1,
+                                    **{'from': [px - 1.9, pz - 1.9], 'to': [px + 1.9, pz + 1.9]})
+                        self.c.call('map_blocks', map=M, op='cells', kind='deep',
+                                    points=[[round(px, 2), round(pz, 2)]], radius=2.9)
+                    sunk += 1
+        # Low ground on the plateau's back (frame) side, under its cliff, goes under too:
+        # nothing walks there that does not belong to the plateau or the lanes before it.
+        for j in range(cols.side):
+            for i in range(cols.side):
+                c = cols.at(i, j)
+                if not c or c[0] != GROUND or c[1] >= level or (i, j) in plateau:
+                    continue
+                x, z = cols.centre(i, j)
+                if x < p1['x'] + 10 and min(math.hypot(x - a, z - b) for a, b in cells) <= 62:
+                    for px, pz in ((x, z), (mx - x, mz - z)):
+                        self.c.call('map_blocks', map=M, op='cells', kind='deep',
+                                    points=[[round(px, 2), round(pz, 2)]], radius=2.9)
+                    sunk += 1
         problems = self.c.call('problems')['problems']
         if problems:
             raise RuntimeError(f'moat: {problems}')
-        print('moat:', n, 'frame columns turned to water round each main base')
+        print('moat:', n, 'columns turned to water round each main base,', sunk, 'stray columns sunk')
 
     def clear_bases(self):
         """Nothing dressed stands on a base's hall spot or its fruit (the scatter keeps out

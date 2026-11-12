@@ -28787,34 +28787,42 @@
     {
       "set": "wood-grave",
       "piece": "flecks-3",
-      "x": 584.97,
-      "z": 236.95,
-      "yaw": -0.88,
+      "x": 584.62,
+      "z": 238.48,
+      "yaw": -0.56,
       "size": 2.93
     },
     {
       "set": "wood-grave",
       "piece": "flecks-1",
-      "x": 588.57,
-      "z": 236.75,
-      "yaw": 0.65,
+      "x": 588.69,
+      "z": 240.01,
+      "yaw": 0.97,
       "size": 2.74
     },
     {
       "set": "wood-grave",
       "piece": "flecks-1",
-      "x": 586.23,
-      "z": 234.25,
-      "yaw": 1.61,
+      "x": 586.66,
+      "z": 236.31,
+      "yaw": 1.93,
       "size": 3.77
     },
     {
       "set": "wood-grave",
       "piece": "moss-round",
-      "x": 590.05,
-      "z": 235.6,
-      "yaw": -1.9,
+      "x": 590.61,
+      "z": 239.54,
+      "yaw": -1.58,
       "size": 5.65
+    },
+    {
+      "set": "wood-grave",
+      "piece": "flecks-1",
+      "x": 585.89,
+      "z": 234.7,
+      "yaw": -2.08,
+      "size": 3.48
     },
     {
       "set": "wood-grave",
@@ -28867,42 +28875,58 @@
     {
       "set": "wood-grave",
       "piece": "pebbles-4",
-      "x": 585.08,
-      "z": 236.72,
-      "yaw": -0.88,
+      "x": 584.81,
+      "z": 238.3,
+      "yaw": -0.56,
       "size": 1.46
     },
     {
       "set": "wood-grave",
       "piece": "pebble-14",
-      "x": 588.52,
-      "z": 236.83,
-      "yaw": 0.65,
+      "x": 588.62,
+      "z": 240.08,
+      "yaw": 0.97,
       "size": 0.68
     },
     {
       "set": "wood-grave",
       "piece": "pebble-15",
-      "x": 586.08,
-      "z": 234.55,
-      "yaw": 1.61,
+      "x": 586.43,
+      "z": 236.55,
+      "yaw": 1.93,
       "size": 0.55
     },
     {
       "set": "wood-grave",
       "piece": "pebble-2",
-      "x": 589.85,
-      "z": 235.98,
-      "yaw": -1.9,
+      "x": 590.3,
+      "z": 239.85,
+      "yaw": -1.58,
       "size": 0.44
     },
     {
       "set": "wood-grave",
       "piece": "pebble-12",
-      "x": 585.1,
-      "z": 233.53,
-      "yaw": -2.4,
+      "x": 585.57,
+      "z": 235.02,
+      "yaw": -2.08,
       "size": 0.51
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-13",
+      "x": 589.71,
+      "z": 242.26,
+      "yaw": 0.4,
+      "size": 0.4
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-12",
+      "x": 583.94,
+      "z": 236.11,
+      "yaw": 2.78,
+      "size": 0.52
     },
     {
       "set": "wood-grave",
@@ -28923,17 +28947,17 @@
     {
       "set": "wood-grave",
       "piece": "branch-4",
-      "x": 584.97,
-      "z": 236.95,
-      "yaw": -0.88,
+      "x": 584.62,
+      "z": 238.48,
+      "yaw": -0.56,
       "size": 2.29
     },
     {
       "set": "wood-grave",
       "piece": "twig-1",
-      "x": 588.57,
-      "z": 236.75,
-      "yaw": 0.65,
+      "x": 588.69,
+      "z": 240.01,
+      "yaw": 0.97,
       "size": 1.07
     },
     {
@@ -30738,46 +30762,6 @@
     },
     {
       "set": "wood-grave",
-      "piece": "humus-long",
-      "x": 584.28,
-      "z": 359.76,
-      "yaw": -0.02,
-      "size": 12.69
-    },
-    {
-      "set": "wood-grave",
-      "piece": "humus-long",
-      "x": 606.54,
-      "z": 370.36,
-      "yaw": 0.88,
-      "size": 8.51
-    },
-    {
-      "set": "wood-grave",
-      "piece": "humus-long",
-      "x": 609.51,
-      "z": 377.77,
-      "yaw": 0.86,
-      "size": 8.08
-    },
-    {
-      "set": "wood-grave",
-      "piece": "humus-long",
-      "x": 619.03,
-      "z": 388.14,
-      "yaw": 0.95,
-      "size": 10.62
-    },
-    {
-      "set": "wood-grave",
-      "piece": "humus-long",
-      "x": 623.79,
-      "z": 395.65,
-      "yaw": 1.99,
-      "size": 7.76
-    },
-    {
-      "set": "wood-grave",
       "piece": "moss-crescent",
       "x": 595.64,
       "z": 325.7,
@@ -30883,234 +30867,50 @@
     {
       "set": "wood-grave",
       "piece": "moss-long",
-      "x": 581.02,
-      "z": 350.12,
-      "yaw": -0.6,
+      "x": 570.39,
+      "z": 356.97,
+      "yaw": 1.43,
       "size": 6.84
     },
     {
       "set": "wood-grave",
       "piece": "flecks-1",
-      "x": 578.84,
-      "z": 349.77,
-      "yaw": -2.09,
+      "x": 571.78,
+      "z": 354.94,
+      "yaw": -0.06,
       "size": 2.68
     },
     {
       "set": "wood-grave",
       "piece": "flecks-2",
-      "x": 579.16,
-      "z": 351.58,
-      "yaw": -2.73,
+      "x": 570.01,
+      "z": 354.46,
+      "yaw": -0.69,
       "size": 3.91
     },
     {
       "set": "wood-grave",
+      "piece": "moss-round",
+      "x": 573.69,
+      "z": 350.66,
+      "yaw": -0.81,
+      "size": 4.63
+    },
+    {
+      "set": "wood-grave",
+      "piece": "moss-round",
+      "x": 567.99,
+      "z": 356.65,
+      "yaw": -1.22,
+      "size": 3.31
+    },
+    {
+      "set": "wood-grave",
       "piece": "moss-crescent",
-      "x": 583.82,
-      "z": 351.54,
-      "yaw": 2.66,
+      "x": 568.46,
+      "z": 359.82,
+      "yaw": -2.06,
       "size": 4.95
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-crescent",
-      "x": 584.28,
-      "z": 359.47,
-      "yaw": -0.28,
-      "size": 6.11
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-long",
-      "x": 586.24,
-      "z": 357.68,
-      "yaw": 1.98,
-      "size": 6.14
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-round",
-      "x": 587.45,
-      "z": 359.92,
-      "yaw": -0.03,
-      "size": 3.64
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-round",
-      "x": 582.98,
-      "z": 356.93,
-      "yaw": 1.34,
-      "size": 5.75
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-2",
-      "x": 592.43,
-      "z": 358.1,
-      "yaw": -2.42,
-      "size": 1.43
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-crescent",
-      "x": 589.12,
-      "z": 359.67,
-      "yaw": -0.71,
-      "size": 4.12
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-2",
-      "x": 590.68,
-      "z": 361.39,
-      "yaw": -0.35,
-      "size": 2.74
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-crescent",
-      "x": 593.23,
-      "z": 366.53,
-      "yaw": -0.4,
-      "size": 5.74
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-2",
-      "x": 591.34,
-      "z": 366.73,
-      "yaw": 2.41,
-      "size": 3.34
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-crescent",
-      "x": 590.53,
-      "z": 363.91,
-      "yaw": -1.34,
-      "size": 3.79
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-3",
-      "x": 606.19,
-      "z": 370.71,
-      "yaw": 1.89,
-      "size": 2.03
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-round",
-      "x": 602.36,
-      "z": 368.18,
-      "yaw": -0.07,
-      "size": 5.3
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-long",
-      "x": 603.48,
-      "z": 371.28,
-      "yaw": 1.38,
-      "size": 3.98
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-2",
-      "x": 604.95,
-      "z": 372.58,
-      "yaw": -1.45,
-      "size": 1.46
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-crescent",
-      "x": 609.53,
-      "z": 377.75,
-      "yaw": 1.7,
-      "size": 4.0
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-3",
-      "x": 611.88,
-      "z": 381.17,
-      "yaw": -1.84,
-      "size": 1.62
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-long",
-      "x": 611.3,
-      "z": 376.63,
-      "yaw": 0.88,
-      "size": 3.34
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-3",
-      "x": 613.32,
-      "z": 378.1,
-      "yaw": 1.33,
-      "size": 3.15
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-2",
-      "x": 618.77,
-      "z": 388.27,
-      "yaw": -0.83,
-      "size": 2.57
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-crescent",
-      "x": 614.89,
-      "z": 382.92,
-      "yaw": 0.93,
-      "size": 6.43
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-1",
-      "x": 621.49,
-      "z": 388.34,
-      "yaw": 1.14,
-      "size": 3.77
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-round",
-      "x": 625.07,
-      "z": 387.83,
-      "yaw": -2.37,
-      "size": 5.65
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-long",
-      "x": 623.71,
-      "z": 395.61,
-      "yaw": 1.55,
-      "size": 3.76
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-crescent",
-      "x": 623.77,
-      "z": 392.53,
-      "yaw": 0.05,
-      "size": 4.13
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-crescent",
-      "x": 622.07,
-      "z": 393.99,
-      "yaw": -1.0,
-      "size": 6.83
     },
     {
       "set": "wood-grave",
@@ -31275,394 +31075,74 @@
     {
       "set": "wood-grave",
       "piece": "pebble-7",
-      "x": 581.02,
-      "z": 350.09,
-      "yaw": -0.6,
+      "x": 570.41,
+      "z": 356.98,
+      "yaw": 1.43,
       "size": 0.53
     },
     {
       "set": "wood-grave",
       "piece": "pebble-12",
-      "x": 578.84,
-      "z": 349.82,
-      "yaw": -2.09,
+      "x": 571.74,
+      "z": 354.92,
+      "yaw": -0.06,
       "size": 0.42
     },
     {
       "set": "wood-grave",
       "piece": "pebble-15",
-      "x": 579.16,
-      "z": 351.26,
-      "yaw": -2.73,
+      "x": 570.29,
+      "z": 354.6,
+      "yaw": -0.69,
       "size": 0.57
     },
     {
       "set": "wood-grave",
       "piece": "pebble-3",
-      "x": 574.65,
-      "z": 349.98,
-      "yaw": -2.84,
+      "x": 573.69,
+      "z": 350.66,
+      "yaw": -0.81,
       "size": 0.59
     },
     {
       "set": "wood-grave",
       "piece": "pebble-1",
-      "x": 580.92,
-      "z": 352.01,
-      "yaw": -2.79,
+      "x": 571.17,
+      "z": 353.74,
+      "yaw": 2.65,
+      "size": 1.06
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-1",
+      "x": 567.99,
+      "z": 356.92,
+      "yaw": -1.22,
       "size": 0.47
     },
     {
       "set": "wood-grave",
       "piece": "pebble-5",
-      "x": 580.54,
-      "z": 350.06,
-      "yaw": 0.99,
+      "x": 569.94,
+      "z": 356.54,
+      "yaw": 2.57,
       "size": 0.5
     },
     {
       "set": "wood-grave",
       "piece": "pebble-10",
-      "x": 583.45,
-      "z": 351.54,
-      "yaw": 2.66,
+      "x": 568.46,
+      "z": 359.45,
+      "yaw": -2.06,
       "size": 0.39
     },
     {
       "set": "wood-grave",
       "piece": "pebble-5",
-      "x": 583.22,
-      "z": 353.77,
-      "yaw": -2.54,
+      "x": 566.23,
+      "z": 359.22,
+      "yaw": -0.97,
       "size": 0.47
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-9",
-      "x": 584.28,
-      "z": 359.18,
-      "yaw": -0.28,
-      "size": 0.9
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-4",
-      "x": 586.24,
-      "z": 357.74,
-      "yaw": 1.98,
-      "size": 0.98
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-2",
-      "x": 587.45,
-      "z": 359.54,
-      "yaw": -0.03,
-      "size": 0.3
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-2",
-      "x": 582.98,
-      "z": 357.15,
-      "yaw": 1.34,
-      "size": 0.45
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-14",
-      "x": 582.35,
-      "z": 359.99,
-      "yaw": -0.65,
-      "size": 0.76
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebbles-2",
-      "x": 591.94,
-      "z": 358.1,
-      "yaw": -2.42,
-      "size": 1.01
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-9",
-      "x": 589.3,
-      "z": 359.67,
-      "yaw": -0.71,
-      "size": 0.63
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-15",
-      "x": 590.54,
-      "z": 361.39,
-      "yaw": -0.35,
-      "size": 0.43
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-11",
-      "x": 593.23,
-      "z": 366.42,
-      "yaw": -0.4,
-      "size": 0.72
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebbles-2",
-      "x": 591.34,
-      "z": 366.58,
-      "yaw": 2.41,
-      "size": 1.6
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-11",
-      "x": 590.53,
-      "z": 364.33,
-      "yaw": -1.34,
-      "size": 0.5
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-16",
-      "x": 590.38,
-      "z": 366.06,
-      "yaw": 3.13,
-      "size": 0.53
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebbles-4",
-      "x": 605.85,
-      "z": 371.06,
-      "yaw": 1.89,
-      "size": 1.18
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-4",
-      "x": 602.14,
-      "z": 368.4,
-      "yaw": -0.07,
-      "size": 0.82
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-5",
-      "x": 603.46,
-      "z": 371.3,
-      "yaw": 1.38,
-      "size": 0.33
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebbles-1",
-      "x": 604.91,
-      "z": 372.62,
-      "yaw": -1.45,
-      "size": 1.02
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-5",
-      "x": 599.28,
-      "z": 365.73,
-      "yaw": 2.4,
-      "size": 0.42
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebbles-1",
-      "x": 604.87,
-      "z": 370.3,
-      "yaw": -1.57,
-      "size": 1.35
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-10",
-      "x": 609.55,
-      "z": 377.72,
-      "yaw": 1.7,
-      "size": 0.33
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebbles-4",
-      "x": 612.01,
-      "z": 381.04,
-      "yaw": -1.84,
-      "size": 1.06
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-7",
-      "x": 611.03,
-      "z": 376.9,
-      "yaw": 0.88,
-      "size": 0.29
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebbles-6",
-      "x": 613.0,
-      "z": 378.42,
-      "yaw": 1.33,
-      "size": 1.53
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-6",
-      "x": 609.35,
-      "z": 377.0,
-      "yaw": 1.06,
-      "size": 0.81
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-15",
-      "x": 611.09,
-      "z": 380.89,
-      "yaw": 2.09,
-      "size": 0.56
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebbles-4",
-      "x": 607.45,
-      "z": 376.33,
-      "yaw": -0.32,
-      "size": 1.74
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-15",
-      "x": 618.51,
-      "z": 388.4,
-      "yaw": -0.83,
-      "size": 0.41
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-9",
-      "x": 614.82,
-      "z": 382.96,
-      "yaw": 0.93,
-      "size": 0.95
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-14",
-      "x": 615.91,
-      "z": 382.99,
-      "yaw": 0.78,
-      "size": 0.9
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-4",
-      "x": 618.75,
-      "z": 387.19,
-      "yaw": 0.56,
-      "size": 1.13
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-9",
-      "x": 617.51,
-      "z": 389.74,
-      "yaw": -0.61,
-      "size": 0.55
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-15",
-      "x": 621.49,
-      "z": 388.67,
-      "yaw": 1.14,
-      "size": 0.55
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-2",
-      "x": 625.07,
-      "z": 388.26,
-      "yaw": -2.37,
-      "size": 0.44
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-12",
-      "x": 620.3,
-      "z": 388.19,
-      "yaw": -2.87,
-      "size": 0.51
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-13",
-      "x": 625.98,
-      "z": 390.39,
-      "yaw": -0.38,
-      "size": 0.4
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-12",
-      "x": 620.03,
-      "z": 390.12,
-      "yaw": 2.0,
-      "size": 0.52
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-5",
-      "x": 623.63,
-      "z": 395.57,
-      "yaw": 1.55,
-      "size": 0.32
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-11",
-      "x": 623.92,
-      "z": 392.61,
-      "yaw": 0.05,
-      "size": 0.54
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-10",
-      "x": 622.38,
-      "z": 394.14,
-      "yaw": -1.0,
-      "size": 0.53
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-10",
-      "x": 624.11,
-      "z": 390.49,
-      "yaw": 2.54,
-      "size": 0.59
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-5",
-      "x": 626.1,
-      "z": 393.7,
-      "yaw": 1.58,
-      "size": 0.35
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-2",
-      "x": 622.26,
-      "z": 395.71,
-      "yaw": 1.44,
-      "size": 0.53
     },
     {
       "set": "wood-grave",
@@ -31707,122 +31187,18 @@
     {
       "set": "wood-grave",
       "piece": "oak-4",
-      "x": 581.02,
-      "z": 350.12,
-      "yaw": -0.6,
+      "x": 570.39,
+      "z": 356.97,
+      "yaw": 1.43,
       "size": 1.0
     },
     {
       "set": "wood-grave",
       "piece": "oak-1",
-      "x": 580.65,
-      "z": 352.01,
-      "yaw": -2.79,
+      "x": 567.99,
+      "z": 356.65,
+      "yaw": -1.22,
       "size": 0.45
-    },
-    {
-      "set": "wood-grave",
-      "piece": "maple-3",
-      "x": 584.28,
-      "z": 359.47,
-      "yaw": -0.28,
-      "size": 0.87
-    },
-    {
-      "set": "wood-grave",
-      "piece": "branch-2",
-      "x": 592.43,
-      "z": 358.1,
-      "yaw": -2.42,
-      "size": 1.11
-    },
-    {
-      "set": "wood-grave",
-      "piece": "maple-4",
-      "x": 593.23,
-      "z": 366.53,
-      "yaw": -0.4,
-      "size": 0.83
-    },
-    {
-      "set": "wood-grave",
-      "piece": "branch-4",
-      "x": 606.19,
-      "z": 370.71,
-      "yaw": 1.89,
-      "size": 1.69
-    },
-    {
-      "set": "wood-grave",
-      "piece": "beech-2",
-      "x": 602.36,
-      "z": 368.18,
-      "yaw": -0.07,
-      "size": 0.74
-    },
-    {
-      "set": "wood-grave",
-      "piece": "maple-2",
-      "x": 603.48,
-      "z": 371.28,
-      "yaw": 1.38,
-      "size": 0.58
-    },
-    {
-      "set": "wood-grave",
-      "piece": "maple-4",
-      "x": 609.53,
-      "z": 377.75,
-      "yaw": 1.7,
-      "size": 0.57
-    },
-    {
-      "set": "wood-grave",
-      "piece": "branch-4",
-      "x": 611.88,
-      "z": 381.17,
-      "yaw": -1.84,
-      "size": 1.42
-    },
-    {
-      "set": "wood-grave",
-      "piece": "twig-3",
-      "x": 618.77,
-      "z": 388.27,
-      "yaw": -0.83,
-      "size": 1.04
-    },
-    {
-      "set": "wood-grave",
-      "piece": "beech-4",
-      "x": 614.89,
-      "z": 382.92,
-      "yaw": 0.93,
-      "size": 0.92
-    },
-    {
-      "set": "wood-grave",
-      "piece": "twig-2",
-      "x": 621.49,
-      "z": 388.34,
-      "yaw": 1.14,
-      "size": 1.57
-    },
-    {
-      "set": "wood-grave",
-      "piece": "maple-1",
-      "x": 623.71,
-      "z": 395.61,
-      "yaw": 1.55,
-      "size": 0.55
-    },
-    {
-      "set": "wood-grave",
-      "piece": "leaves-1",
-      "x": 623.77,
-      "z": 392.53,
-      "yaw": 0.05,
-      "size": 1.1
     },
     {
       "set": "wood-grave",
@@ -32635,90 +32011,466 @@
     {
       "set": "wood-grave",
       "piece": "humus-long",
-      "x": 565.41,
-      "z": 359.23,
-      "yaw": -0.13,
+      "x": 588.54,
+      "z": 354.28,
+      "yaw": 0.66,
       "size": 16.24
     },
     {
       "set": "wood-grave",
+      "piece": "humus-long",
+      "x": 594.37,
+      "z": 362.26,
+      "yaw": 0.99,
+      "size": 11.82
+    },
+    {
+      "set": "wood-grave",
+      "piece": "humus-long",
+      "x": 612.92,
+      "z": 381.12,
+      "yaw": 0.74,
+      "size": 14.67
+    },
+    {
+      "set": "wood-grave",
       "piece": "moss-crescent",
-      "x": 563.64,
-      "z": 357.7,
-      "yaw": 2.37,
+      "x": 587.64,
+      "z": 349.7,
+      "yaw": -3.13,
       "size": 6.86
     },
     {
       "set": "wood-grave",
+      "piece": "flecks-2",
+      "x": 588.68,
+      "z": 354.14,
+      "yaw": -0.78,
+      "size": 4.08
+    },
+    {
+      "set": "wood-grave",
       "piece": "moss-round",
-      "x": 568.16,
-      "z": 355.56,
-      "yaw": -3.1,
+      "x": 593.88,
+      "z": 354.43,
+      "yaw": -2.31,
       "size": 7.16
     },
     {
       "set": "wood-grave",
+      "piece": "flecks-3",
+      "x": 594.6,
+      "z": 362.14,
+      "yaw": -0.24,
+      "size": 2.93
+    },
+    {
+      "set": "wood-grave",
+      "piece": "flecks-1",
+      "x": 597.6,
+      "z": 364.14,
+      "yaw": 1.3,
+      "size": 2.74
+    },
+    {
+      "set": "wood-grave",
+      "piece": "flecks-1",
+      "x": 597.23,
+      "z": 360.74,
+      "yaw": 2.25,
+      "size": 3.77
+    },
+    {
+      "set": "wood-grave",
+      "piece": "moss-round",
+      "x": 599.48,
+      "z": 364.1,
+      "yaw": -1.26,
+      "size": 5.65
+    },
+    {
+      "set": "wood-grave",
+      "piece": "moss-long",
+      "x": 603.03,
+      "z": 374.16,
+      "yaw": -2.28,
+      "size": 6.72
+    },
+    {
+      "set": "wood-grave",
+      "piece": "moss-round",
+      "x": 597.03,
+      "z": 367.2,
+      "yaw": -1.05,
+      "size": 7.45
+    },
+    {
+      "set": "wood-grave",
+      "piece": "moss-long",
+      "x": 603.73,
+      "z": 371.08,
+      "yaw": 0.3,
+      "size": 3.76
+    },
+    {
+      "set": "wood-grave",
+      "piece": "moss-crescent",
+      "x": 600.31,
+      "z": 369.53,
+      "yaw": -1.2,
+      "size": 4.13
+    },
+    {
+      "set": "wood-grave",
+      "piece": "moss-long",
+      "x": 612.94,
+      "z": 381.1,
+      "yaw": 0.18,
+      "size": 6.84
+    },
+    {
+      "set": "wood-grave",
+      "piece": "flecks-1",
+      "x": 611.0,
+      "z": 378.68,
+      "yaw": -1.31,
+      "size": 2.68
+    },
+    {
+      "set": "wood-grave",
+      "piece": "flecks-2",
+      "x": 610.05,
+      "z": 380.28,
+      "yaw": -1.94,
+      "size": 3.91
+    },
+    {
+      "set": "wood-grave",
+      "piece": "moss-round",
+      "x": 606.67,
+      "z": 374.64,
+      "yaw": -2.06,
+      "size": 4.63
+    },
+    {
+      "set": "wood-grave",
+      "piece": "moss-round",
+      "x": 615.41,
+      "z": 384.21,
+      "yaw": 2.39,
+      "size": 3.31
+    },
+    {
+      "set": "wood-grave",
+      "piece": "moss-crescent",
+      "x": 616.35,
+      "z": 381.14,
+      "yaw": 1.55,
+      "size": 4.95
+    },
+    {
+      "set": "wood-grave",
       "piece": "pebble-10",
-      "x": 563.31,
-      "z": 357.76,
-      "yaw": 2.37,
+      "x": 587.31,
+      "z": 349.76,
+      "yaw": -3.13,
       "size": 0.53
     },
     {
       "set": "wood-grave",
       "piece": "pebbles-2",
-      "x": 560.94,
-      "z": 357.85,
-      "yaw": 0.66,
+      "x": 584.94,
+      "z": 349.85,
+      "yaw": 1.45,
       "size": 1.36
     },
     {
       "set": "wood-grave",
       "piece": "pebbles-3",
-      "x": 565.41,
-      "z": 358.82,
-      "yaw": -1.56,
+      "x": 588.83,
+      "z": 353.99,
+      "yaw": -0.78,
       "size": 1.86
     },
     {
       "set": "wood-grave",
       "piece": "pebble-1",
-      "x": 568.16,
-      "z": 356.05,
-      "yaw": -3.1,
+      "x": 593.54,
+      "z": 354.78,
+      "yaw": -2.31,
       "size": 0.94
     },
     {
       "set": "wood-grave",
       "piece": "pebble-15",
-      "x": 568.92,
-      "z": 356.83,
-      "yaw": -1.93,
+      "x": 593.75,
+      "z": 356.1,
+      "yaw": -1.15,
       "size": 0.41
     },
     {
       "set": "wood-grave",
+      "piece": "pebble-9",
+      "x": 587.31,
+      "z": 350.88,
+      "yaw": 0.6,
+      "size": 0.95
+    },
+    {
+      "set": "wood-grave",
       "piece": "pebble-14",
-      "x": 563.55,
-      "z": 356.74,
-      "yaw": -0.33,
+      "x": 588.45,
+      "z": 350.66,
+      "yaw": 0.46,
       "size": 0.9
     },
     {
       "set": "wood-grave",
+      "piece": "pebble-9",
+      "x": 593.37,
+      "z": 357.82,
+      "yaw": -0.93,
+      "size": 0.55
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebbles-4",
+      "x": 594.84,
+      "z": 362.02,
+      "yaw": -0.24,
+      "size": 1.46
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-14",
+      "x": 597.52,
+      "z": 364.18,
+      "yaw": 1.3,
+      "size": 0.68
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-15",
+      "x": 596.94,
+      "z": 360.89,
+      "yaw": 2.25,
+      "size": 0.55
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-2",
+      "x": 599.09,
+      "z": 364.3,
+      "yaw": -1.26,
+      "size": 0.44
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-12",
+      "x": 596.77,
+      "z": 359.49,
+      "yaw": -1.76,
+      "size": 0.51
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-6",
+      "x": 603.35,
+      "z": 373.85,
+      "yaw": -2.28,
+      "size": 0.96
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-1",
+      "x": 597.25,
+      "z": 366.98,
+      "yaw": -1.05,
+      "size": 0.98
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-5",
+      "x": 603.66,
+      "z": 371.14,
+      "yaw": 0.3,
+      "size": 0.32
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-11",
+      "x": 600.43,
+      "z": 369.4,
+      "yaw": -1.2,
+      "size": 0.54
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-10",
+      "x": 601.78,
+      "z": 371.74,
+      "yaw": -2.25,
+      "size": 0.53
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-10",
+      "x": 598.11,
+      "z": 368.19,
+      "yaw": 1.29,
+      "size": 0.59
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-7",
+      "x": 612.95,
+      "z": 381.08,
+      "yaw": 0.18,
+      "size": 0.53
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-12",
+      "x": 610.97,
+      "z": 378.72,
+      "yaw": -1.31,
+      "size": 0.42
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-15",
+      "x": 610.27,
+      "z": 380.05,
+      "yaw": -1.94,
+      "size": 0.57
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-3",
+      "x": 606.66,
+      "z": 374.64,
+      "yaw": -2.06,
+      "size": 0.59
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-1",
+      "x": 609.52,
+      "z": 378.73,
+      "yaw": 1.4,
+      "size": 1.06
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-1",
+      "x": 615.53,
+      "z": 383.97,
+      "yaw": 2.39,
+      "size": 0.47
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-5",
+      "x": 613.4,
+      "z": 383.34,
+      "yaw": -0.11,
+      "size": 0.5
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-10",
+      "x": 616.19,
+      "z": 381.47,
+      "yaw": 1.55,
+      "size": 0.39
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-5",
+      "x": 618.32,
+      "z": 382.79,
+      "yaw": 2.63,
+      "size": 0.47
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-1",
+      "x": 617.12,
+      "z": 384.71,
+      "yaw": 2.77,
+      "size": 0.55
+    },
+    {
+      "set": "wood-grave",
       "piece": "branch-3",
-      "x": 565.41,
-      "z": 359.03,
-      "yaw": -1.56,
+      "x": 588.68,
+      "z": 354.14,
+      "yaw": -0.78,
       "size": 2.9
     },
     {
       "set": "wood-grave",
       "piece": "oak-1",
-      "x": 568.16,
-      "z": 355.56,
-      "yaw": -3.1,
+      "x": 593.88,
+      "z": 354.43,
+      "yaw": -2.31,
       "size": 1.0
+    },
+    {
+      "set": "wood-grave",
+      "piece": "branch-4",
+      "x": 594.6,
+      "z": 362.14,
+      "yaw": -0.24,
+      "size": 2.29
+    },
+    {
+      "set": "wood-grave",
+      "piece": "twig-1",
+      "x": 597.6,
+      "z": 364.14,
+      "yaw": 1.3,
+      "size": 1.07
+    },
+    {
+      "set": "wood-grave",
+      "piece": "oak-3",
+      "x": 603.03,
+      "z": 374.16,
+      "yaw": -2.28,
+      "size": 1.0
+    },
+    {
+      "set": "wood-grave",
+      "piece": "oak-1",
+      "x": 597.03,
+      "z": 367.2,
+      "yaw": -1.05,
+      "size": 1.05
+    },
+    {
+      "set": "wood-grave",
+      "piece": "oak-4",
+      "x": 612.94,
+      "z": 381.1,
+      "yaw": 0.18,
+      "size": 1.0
+    },
+    {
+      "set": "wood-grave",
+      "piece": "leaves-2",
+      "x": 611.0,
+      "z": 378.68,
+      "yaw": -1.31,
+      "size": 1.44
+    },
+    {
+      "set": "wood-grave",
+      "piece": "oak-1",
+      "x": 615.41,
+      "z": 384.21,
+      "yaw": 2.39,
+      "size": 0.45
     },
     {
       "set": "wood-grave",
@@ -33474,118 +33226,6 @@
     },
     {
       "set": "wood-grave",
-      "piece": "moss-long",
-      "x": 515.79,
-      "z": 407.9,
-      "yaw": -1.49,
-      "size": 6.72
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-long",
-      "x": 518.46,
-      "z": 406.11,
-      "yaw": 1.09,
-      "size": 3.76
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-crescent",
-      "x": 517.14,
-      "z": 402.37,
-      "yaw": -0.41,
-      "size": 4.13
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-crescent",
-      "x": 516.27,
-      "z": 405.14,
-      "yaw": -1.46,
-      "size": 6.83
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-long",
-      "x": 524.97,
-      "z": 413.61,
-      "yaw": -0.14,
-      "size": 6.84
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-1",
-      "x": 522.94,
-      "z": 412.22,
-      "yaw": -1.63,
-      "size": 2.68
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-2",
-      "x": 522.46,
-      "z": 413.99,
-      "yaw": -2.26,
-      "size": 3.91
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-round",
-      "x": 518.66,
-      "z": 410.31,
-      "yaw": -2.38,
-      "size": 4.63
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-round",
-      "x": 523.79,
-      "z": 415.41,
-      "yaw": -2.32,
-      "size": 3.31
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-crescent",
-      "x": 526.86,
-      "z": 416.35,
-      "yaw": 3.12,
-      "size": 4.95
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-crescent",
-      "x": 520.37,
-      "z": 419.54,
-      "yaw": -2.96,
-      "size": 6.11
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-long",
-      "x": 517.62,
-      "z": 420.17,
-      "yaw": -0.7,
-      "size": 6.14
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-round",
-      "x": 517.41,
-      "z": 417.55,
-      "yaw": -2.7,
-      "size": 3.64
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-round",
-      "x": 520.54,
-      "z": 422.46,
-      "yaw": -1.33,
-      "size": 5.75
-    },
-    {
-      "set": "wood-grave",
       "piece": "pebble-10",
       "x": 503.31,
       "z": 389.76,
@@ -33690,174 +33330,6 @@
     },
     {
       "set": "wood-grave",
-      "piece": "pebble-6",
-      "x": 516.23,
-      "z": 407.9,
-      "yaw": -1.49,
-      "size": 0.96
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-1",
-      "x": 516.77,
-      "z": 398.17,
-      "yaw": -0.26,
-      "size": 0.98
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-5",
-      "x": 518.37,
-      "z": 406.11,
-      "yaw": 1.09,
-      "size": 0.32
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-11",
-      "x": 517.31,
-      "z": 402.37,
-      "yaw": -0.41,
-      "size": 0.54
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-10",
-      "x": 516.62,
-      "z": 405.14,
-      "yaw": -1.46,
-      "size": 0.53
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-10",
-      "x": 516.53,
-      "z": 399.72,
-      "yaw": 2.07,
-      "size": 0.59
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-5",
-      "x": 519.75,
-      "z": 402.37,
-      "yaw": 1.12,
-      "size": 0.35
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-7",
-      "x": 524.98,
-      "z": 413.59,
-      "yaw": -0.14,
-      "size": 0.53
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-12",
-      "x": 522.92,
-      "z": 412.26,
-      "yaw": -1.63,
-      "size": 0.42
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-15",
-      "x": 522.6,
-      "z": 413.71,
-      "yaw": -2.26,
-      "size": 0.57
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-3",
-      "x": 518.66,
-      "z": 410.31,
-      "yaw": -2.38,
-      "size": 0.59
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-1",
-      "x": 521.74,
-      "z": 412.83,
-      "yaw": 1.08,
-      "size": 1.06
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-1",
-      "x": 524.03,
-      "z": 415.53,
-      "yaw": -2.32,
-      "size": 0.47
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-10",
-      "x": 526.53,
-      "z": 416.19,
-      "yaw": 3.12,
-      "size": 0.39
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-5",
-      "x": 525.21,
-      "z": 418.32,
-      "yaw": -2.08,
-      "size": 0.47
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-1",
-      "x": 523.29,
-      "z": 417.12,
-      "yaw": -1.94,
-      "size": 0.55
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-9",
-      "x": 520.24,
-      "z": 419.81,
-      "yaw": -2.96,
-      "size": 0.9
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-4",
-      "x": 517.64,
-      "z": 420.11,
-      "yaw": -0.7,
-      "size": 0.98
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-2",
-      "x": 517.23,
-      "z": 417.9,
-      "yaw": -2.7,
-      "size": 0.3
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-2",
-      "x": 520.63,
-      "z": 422.27,
-      "yaw": -1.33,
-      "size": 0.45
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-14",
-      "x": 522.54,
-      "z": 420.04,
-      "yaw": 2.96,
-      "size": 0.76
-    },
-    {
-      "set": "wood-grave",
       "piece": "branch-3",
       "x": 504.68,
       "z": 394.14,
@@ -33887,46 +33359,6 @@
       "z": 397.52,
       "yaw": 0.19,
       "size": 1.07
-    },
-    {
-      "set": "wood-grave",
-      "piece": "oak-3",
-      "x": 515.79,
-      "z": 407.9,
-      "yaw": -1.49,
-      "size": 1.0
-    },
-    {
-      "set": "wood-grave",
-      "piece": "oak-4",
-      "x": 524.97,
-      "z": 413.61,
-      "yaw": -0.14,
-      "size": 1.0
-    },
-    {
-      "set": "wood-grave",
-      "piece": "oak-1",
-      "x": 523.79,
-      "z": 415.41,
-      "yaw": -2.32,
-      "size": 0.45
-    },
-    {
-      "set": "wood-grave",
-      "piece": "maple-3",
-      "x": 520.37,
-      "z": 419.54,
-      "yaw": -2.96,
-      "size": 0.87
-    },
-    {
-      "set": "wood-grave",
-      "piece": "maple-1",
-      "x": 517.62,
-      "z": 420.17,
-      "yaw": -0.7,
-      "size": 0.9
     },
     {
       "set": "wood-grave",
@@ -38563,262 +37995,6 @@
     {
       "set": "wood-grave",
       "piece": "humus-long",
-      "x": 376.86,
-      "z": 556.81,
-      "yaw": 0.33,
-      "size": 16.24
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-crescent",
-      "x": 375.64,
-      "z": 553.7,
-      "yaw": 2.83,
-      "size": 6.86
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-2",
-      "x": 376.95,
-      "z": 556.62,
-      "yaw": -1.1,
-      "size": 4.08
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-round",
-      "x": 381.25,
-      "z": 554.9,
-      "yaw": -2.63,
-      "size": 7.16
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-3",
-      "x": 379.05,
-      "z": 560.97,
-      "yaw": 0.69,
-      "size": 2.93
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-1",
-      "x": 379.25,
-      "z": 564.57,
-      "yaw": 2.22,
-      "size": 2.74
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-1",
-      "x": 381.75,
-      "z": 562.23,
-      "yaw": -3.11,
-      "size": 3.77
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-round",
-      "x": 380.4,
-      "z": 566.05,
-      "yaw": -0.33,
-      "size": 5.65
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-long",
-      "x": 372.39,
-      "z": 560.72,
-      "yaw": 0.54,
-      "size": 6.72
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-long",
-      "x": 372.39,
-      "z": 563.71,
-      "yaw": 3.12,
-      "size": 3.76
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-crescent",
-      "x": 375.47,
-      "z": 563.77,
-      "yaw": 1.62,
-      "size": 4.13
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-10",
-      "x": 375.31,
-      "z": 553.76,
-      "yaw": 2.83,
-      "size": 0.53
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebbles-2",
-      "x": 372.94,
-      "z": 553.85,
-      "yaw": 1.13,
-      "size": 1.36
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebbles-3",
-      "x": 377.04,
-      "z": 556.44,
-      "yaw": -1.1,
-      "size": 1.86
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-1",
-      "x": 381.03,
-      "z": 555.33,
-      "yaw": -2.63,
-      "size": 0.94
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-15",
-      "x": 381.45,
-      "z": 556.42,
-      "yaw": -1.47,
-      "size": 0.41
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-14",
-      "x": 376.12,
-      "z": 553.65,
-      "yaw": 0.13,
-      "size": 0.9
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebbles-4",
-      "x": 379.28,
-      "z": 561.08,
-      "yaw": 0.69,
-      "size": 1.46
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-14",
-      "x": 379.17,
-      "z": 564.52,
-      "yaw": 2.22,
-      "size": 0.68
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-15",
-      "x": 381.45,
-      "z": 562.08,
-      "yaw": -3.11,
-      "size": 0.55
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-2",
-      "x": 380.02,
-      "z": 565.85,
-      "yaw": -0.33,
-      "size": 0.44
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-12",
-      "x": 382.47,
-      "z": 561.1,
-      "yaw": -0.83,
-      "size": 0.51
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-6",
-      "x": 372.19,
-      "z": 561.12,
-      "yaw": 0.54,
-      "size": 0.96
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-1",
-      "x": 378.43,
-      "z": 564.85,
-      "yaw": 1.77,
-      "size": 0.98
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-5",
-      "x": 372.43,
-      "z": 563.63,
-      "yaw": 3.12,
-      "size": 0.32
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-11",
-      "x": 375.39,
-      "z": 563.92,
-      "yaw": 1.62,
-      "size": 0.54
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-10",
-      "x": 373.86,
-      "z": 562.38,
-      "yaw": 0.57,
-      "size": 0.53
-    },
-    {
-      "set": "wood-grave",
-      "piece": "branch-3",
-      "x": 376.95,
-      "z": 556.62,
-      "yaw": -1.1,
-      "size": 2.9
-    },
-    {
-      "set": "wood-grave",
-      "piece": "oak-1",
-      "x": 381.25,
-      "z": 554.9,
-      "yaw": -2.63,
-      "size": 1.0
-    },
-    {
-      "set": "wood-grave",
-      "piece": "branch-4",
-      "x": 379.05,
-      "z": 560.97,
-      "yaw": 0.69,
-      "size": 2.29
-    },
-    {
-      "set": "wood-grave",
-      "piece": "twig-1",
-      "x": 379.25,
-      "z": 564.57,
-      "yaw": 2.22,
-      "size": 1.07
-    },
-    {
-      "set": "wood-grave",
-      "piece": "oak-3",
-      "x": 372.39,
-      "z": 560.72,
-      "yaw": 0.54,
-      "size": 1.0
-    },
-    {
-      "set": "wood-grave",
-      "piece": "humus-long",
       "x": 683.19,
       "z": 564.86,
       "yaw": 1.9,
@@ -39303,990 +38479,6 @@
       "z": 566.99,
       "yaw": 0.78,
       "size": 0.9
-    },
-    {
-      "set": "wood-grave",
-      "piece": "humus-long",
-      "x": 268.77,
-      "z": 581.41,
-      "yaw": 1.44,
-      "size": 16.24
-    },
-    {
-      "set": "wood-grave",
-      "piece": "humus-long",
-      "x": 284.92,
-      "z": 597.12,
-      "yaw": 0.74,
-      "size": 14.67
-    },
-    {
-      "set": "wood-grave",
-      "piece": "humus-long",
-      "x": 295.5,
-      "z": 608.72,
-      "yaw": 0.44,
-      "size": 12.69
-    },
-    {
-      "set": "wood-grave",
-      "piece": "humus-long",
-      "x": 316.45,
-      "z": 619.04,
-      "yaw": 0.09,
-      "size": 8.51
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-crescent",
-      "x": 271.64,
-      "z": 577.7,
-      "yaw": -2.34,
-      "size": 6.86
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-2",
-      "x": 268.97,
-      "z": 581.41,
-      "yaw": 0.01,
-      "size": 4.08
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-round",
-      "x": 272.44,
-      "z": 584.16,
-      "yaw": -1.53,
-      "size": 7.16
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-3",
-      "x": 274.14,
-      "z": 585.4,
-      "yaw": -1.81,
-      "size": 2.93
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-1",
-      "x": 276.14,
-      "z": 582.4,
-      "yaw": -0.27,
-      "size": 2.74
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-round",
-      "x": 276.1,
-      "z": 580.52,
-      "yaw": -2.83,
-      "size": 5.65
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-long",
-      "x": 275.79,
-      "z": 588.6,
-      "yaw": -1.49,
-      "size": 6.72
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-long",
-      "x": 278.46,
-      "z": 587.4,
-      "yaw": 1.09,
-      "size": 3.76
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-long",
-      "x": 284.94,
-      "z": 597.1,
-      "yaw": 0.18,
-      "size": 6.84
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-1",
-      "x": 283.0,
-      "z": 594.68,
-      "yaw": -1.31,
-      "size": 2.68
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-2",
-      "x": 282.05,
-      "z": 596.28,
-      "yaw": -1.94,
-      "size": 3.91
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-round",
-      "x": 278.67,
-      "z": 590.64,
-      "yaw": -2.06,
-      "size": 4.63
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-round",
-      "x": 287.06,
-      "z": 600.96,
-      "yaw": 2.71,
-      "size": 3.31
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-crescent",
-      "x": 288.82,
-      "z": 598.25,
-      "yaw": 1.87,
-      "size": 4.95
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-long",
-      "x": 290.85,
-      "z": 600.69,
-      "yaw": 2.96,
-      "size": 5.91
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-round",
-      "x": 288.67,
-      "z": 602.49,
-      "yaw": 3.1,
-      "size": 3.94
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-crescent",
-      "x": 295.63,
-      "z": 608.46,
-      "yaw": 0.18,
-      "size": 6.11
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-long",
-      "x": 298.38,
-      "z": 607.83,
-      "yaw": 2.45,
-      "size": 6.14
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-round",
-      "x": 298.59,
-      "z": 610.45,
-      "yaw": 0.44,
-      "size": 3.64
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-round",
-      "x": 295.46,
-      "z": 605.54,
-      "yaw": 1.81,
-      "size": 5.75
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-2",
-      "x": 303.18,
-      "z": 607.88,
-      "yaw": 2.76,
-      "size": 1.43
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-crescent",
-      "x": 303.27,
-      "z": 611.62,
-      "yaw": -1.82,
-      "size": 4.12
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-2",
-      "x": 305.69,
-      "z": 611.09,
-      "yaw": -1.46,
-      "size": 2.74
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-crescent",
-      "x": 309.47,
-      "z": 617.23,
-      "yaw": 1.17,
-      "size": 5.74
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-2",
-      "x": 309.27,
-      "z": 615.34,
-      "yaw": -2.3,
-      "size": 3.34
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-crescent",
-      "x": 312.09,
-      "z": 614.53,
-      "yaw": 0.23,
-      "size": 3.79
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-3",
-      "x": 316.45,
-      "z": 619.53,
-      "yaw": 1.1,
-      "size": 2.03
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-round",
-      "x": 313.27,
-      "z": 620.46,
-      "yaw": -0.85,
-      "size": 5.3
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-long",
-      "x": 315.38,
-      "z": 621.86,
-      "yaw": 0.6,
-      "size": 3.98
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-2",
-      "x": 316.76,
-      "z": 621.74,
-      "yaw": -2.24,
-      "size": 1.46
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-crescent",
-      "x": 317.85,
-      "z": 625.64,
-      "yaw": 2.48,
-      "size": 4.0
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-3",
-      "x": 317.09,
-      "z": 628.52,
-      "yaw": -1.06,
-      "size": 1.62
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-long",
-      "x": 319.88,
-      "z": 625.97,
-      "yaw": 1.67,
-      "size": 3.34
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-2",
-      "x": 315.84,
-      "z": 637.58,
-      "yaw": 0.1,
-      "size": 2.57
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-crescent",
-      "x": 317.8,
-      "z": 631.27,
-      "yaw": 1.85,
-      "size": 6.43
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-1",
-      "x": 311.69,
-      "z": 642.66,
-      "yaw": -2.79,
-      "size": 3.77
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-round",
-      "x": 308.46,
-      "z": 646.61,
-      "yaw": -0.01,
-      "size": 5.65
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-1",
-      "x": 313.3,
-      "z": 641.89,
-      "yaw": -0.51,
-      "size": 3.48
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-1",
-      "x": 305.67,
-      "z": 645.64,
-      "yaw": 1.97,
-      "size": 2.57
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-1",
-      "x": 311.87,
-      "z": 639.92,
-      "yaw": -1.93,
-      "size": 3.58
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-10",
-      "x": 271.31,
-      "z": 577.76,
-      "yaw": -2.34,
-      "size": 0.53
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebbles-2",
-      "x": 268.94,
-      "z": 577.85,
-      "yaw": 2.23,
-      "size": 1.36
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebbles-3",
-      "x": 269.18,
-      "z": 581.41,
-      "yaw": 0.01,
-      "size": 1.86
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-1",
-      "x": 271.95,
-      "z": 584.16,
-      "yaw": -1.53,
-      "size": 0.94
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-15",
-      "x": 271.17,
-      "z": 584.92,
-      "yaw": -0.36,
-      "size": 0.41
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-9",
-      "x": 270.31,
-      "z": 579.1,
-      "yaw": 1.39,
-      "size": 0.95
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-14",
-      "x": 271.26,
-      "z": 579.55,
-      "yaw": 1.24,
-      "size": 0.9
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebbles-4",
-      "x": 274.02,
-      "z": 585.16,
-      "yaw": -1.81,
-      "size": 1.46
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-14",
-      "x": 276.18,
-      "z": 582.48,
-      "yaw": -0.27,
-      "size": 0.68
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-15",
-      "x": 272.89,
-      "z": 583.06,
-      "yaw": 0.68,
-      "size": 0.55
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-2",
-      "x": 276.3,
-      "z": 580.91,
-      "yaw": -2.83,
-      "size": 0.44
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-12",
-      "x": 271.49,
-      "z": 583.23,
-      "yaw": 2.95,
-      "size": 0.51
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-6",
-      "x": 276.23,
-      "z": 588.6,
-      "yaw": -1.49,
-      "size": 0.96
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-1",
-      "x": 276.77,
-      "z": 582.12,
-      "yaw": -0.26,
-      "size": 0.98
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-5",
-      "x": 278.37,
-      "z": 587.4,
-      "yaw": 1.09,
-      "size": 0.32
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-11",
-      "x": 277.31,
-      "z": 584.92,
-      "yaw": -0.41,
-      "size": 0.54
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-7",
-      "x": 284.95,
-      "z": 597.08,
-      "yaw": 0.18,
-      "size": 0.53
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-12",
-      "x": 282.97,
-      "z": 594.72,
-      "yaw": -1.31,
-      "size": 0.42
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-15",
-      "x": 282.27,
-      "z": 596.05,
-      "yaw": -1.94,
-      "size": 0.57
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-3",
-      "x": 278.66,
-      "z": 590.64,
-      "yaw": -2.06,
-      "size": 0.59
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-1",
-      "x": 281.52,
-      "z": 594.73,
-      "yaw": 1.4,
-      "size": 1.06
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-1",
-      "x": 287.25,
-      "z": 600.77,
-      "yaw": 2.71,
-      "size": 0.47
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-5",
-      "x": 285.02,
-      "z": 599.09,
-      "yaw": 0.21,
-      "size": 0.5
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-10",
-      "x": 288.56,
-      "z": 598.51,
-      "yaw": 1.87,
-      "size": 0.39
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-5",
-      "x": 290.63,
-      "z": 600.9,
-      "yaw": 2.96,
-      "size": 0.47
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-1",
-      "x": 288.85,
-      "z": 602.31,
-      "yaw": 3.1,
-      "size": 0.55
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-13",
-      "x": 288.03,
-      "z": 602.58,
-      "yaw": -1.96,
-      "size": 0.38
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-9",
-      "x": 295.76,
-      "z": 608.19,
-      "yaw": 0.18,
-      "size": 0.9
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-4",
-      "x": 298.36,
-      "z": 607.89,
-      "yaw": 2.45,
-      "size": 0.98
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-2",
-      "x": 298.77,
-      "z": 610.1,
-      "yaw": 0.44,
-      "size": 0.3
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-2",
-      "x": 295.37,
-      "z": 605.73,
-      "yaw": 1.81,
-      "size": 0.45
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-14",
-      "x": 293.46,
-      "z": 607.96,
-      "yaw": -0.18,
-      "size": 0.76
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebbles-2",
-      "x": 302.97,
-      "z": 608.31,
-      "yaw": 2.76,
-      "size": 1.01
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-9",
-      "x": 303.35,
-      "z": 611.46,
-      "yaw": -1.82,
-      "size": 0.63
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-15",
-      "x": 305.63,
-      "z": 611.21,
-      "yaw": -1.46,
-      "size": 0.43
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-11",
-      "x": 309.58,
-      "z": 617.23,
-      "yaw": 1.17,
-      "size": 0.72
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebbles-2",
-      "x": 309.42,
-      "z": 615.34,
-      "yaw": -2.3,
-      "size": 1.6
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-11",
-      "x": 311.67,
-      "z": 614.53,
-      "yaw": 0.23,
-      "size": 0.5
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-16",
-      "x": 309.94,
-      "z": 614.38,
-      "yaw": -1.58,
-      "size": 0.53
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebbles-4",
-      "x": 316.45,
-      "z": 620.03,
-      "yaw": 1.1,
-      "size": 1.18
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-4",
-      "x": 313.27,
-      "z": 620.77,
-      "yaw": -0.85,
-      "size": 0.82
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-5",
-      "x": 315.38,
-      "z": 621.88,
-      "yaw": 0.6,
-      "size": 0.33
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebbles-1",
-      "x": 316.76,
-      "z": 621.79,
-      "yaw": -2.24,
-      "size": 1.02
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-10",
-      "x": 317.88,
-      "z": 625.64,
-      "yaw": 2.48,
-      "size": 0.33
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebbles-4",
-      "x": 317.27,
-      "z": 628.52,
-      "yaw": -1.06,
-      "size": 1.06
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-7",
-      "x": 319.51,
-      "z": 625.97,
-      "yaw": 1.67,
-      "size": 0.29
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebbles-6",
-      "x": 319.83,
-      "z": 627.71,
-      "yaw": 2.11,
-      "size": 1.53
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-6",
-      "x": 318.24,
-      "z": 625.18,
-      "yaw": 1.85,
-      "size": 0.81
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-15",
-      "x": 315.58,
-      "z": 637.45,
-      "yaw": 0.1,
-      "size": 0.41
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-9",
-      "x": 317.73,
-      "z": 631.23,
-      "yaw": 1.85,
-      "size": 0.95
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-14",
-      "x": 318.35,
-      "z": 632.12,
-      "yaw": 1.7,
-      "size": 0.9
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-4",
-      "x": 316.7,
-      "z": 636.92,
-      "yaw": 1.49,
-      "size": 1.13
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-9",
-      "x": 313.92,
-      "z": 637.46,
-      "yaw": 0.32,
-      "size": 0.55
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-15",
-      "x": 311.45,
-      "z": 642.43,
-      "yaw": -2.79,
-      "size": 0.55
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-2",
-      "x": 308.15,
-      "z": 646.3,
-      "yaw": -0.01,
-      "size": 0.44
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-12",
-      "x": 312.98,
-      "z": 641.57,
-      "yaw": -0.51,
-      "size": 0.51
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-13",
-      "x": 305.74,
-      "z": 645.71,
-      "yaw": 1.97,
-      "size": 0.4
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-12",
-      "x": 311.89,
-      "z": 639.94,
-      "yaw": -1.93,
-      "size": 0.52
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-16",
-      "x": 307.63,
-      "z": 642.33,
-      "yaw": -2.95,
-      "size": 0.65
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-8",
-      "x": 306.09,
-      "z": 643.99,
-      "yaw": -1.45,
-      "size": 0.57
-    },
-    {
-      "set": "wood-grave",
-      "piece": "branch-3",
-      "x": 268.97,
-      "z": 581.41,
-      "yaw": 0.01,
-      "size": 2.9
-    },
-    {
-      "set": "wood-grave",
-      "piece": "oak-1",
-      "x": 272.44,
-      "z": 584.16,
-      "yaw": -1.53,
-      "size": 1.0
-    },
-    {
-      "set": "wood-grave",
-      "piece": "twig-1",
-      "x": 276.14,
-      "z": 582.4,
-      "yaw": -0.27,
-      "size": 1.07
-    },
-    {
-      "set": "wood-grave",
-      "piece": "oak-3",
-      "x": 275.79,
-      "z": 588.6,
-      "yaw": -1.49,
-      "size": 1.0
-    },
-    {
-      "set": "wood-grave",
-      "piece": "oak-4",
-      "x": 284.94,
-      "z": 597.1,
-      "yaw": 0.18,
-      "size": 1.0
-    },
-    {
-      "set": "wood-grave",
-      "piece": "leaves-2",
-      "x": 283.0,
-      "z": 594.68,
-      "yaw": -1.31,
-      "size": 1.44
-    },
-    {
-      "set": "wood-grave",
-      "piece": "oak-1",
-      "x": 287.06,
-      "z": 600.96,
-      "yaw": 2.71,
-      "size": 0.45
-    },
-    {
-      "set": "wood-grave",
-      "piece": "maple-2",
-      "x": 284.76,
-      "z": 599.35,
-      "yaw": 0.21,
-      "size": 0.92
-    },
-    {
-      "set": "wood-grave",
-      "piece": "maple-3",
-      "x": 295.63,
-      "z": 608.46,
-      "yaw": 0.18,
-      "size": 0.87
-    },
-    {
-      "set": "wood-grave",
-      "piece": "maple-1",
-      "x": 298.38,
-      "z": 607.83,
-      "yaw": 2.45,
-      "size": 0.9
-    },
-    {
-      "set": "wood-grave",
-      "piece": "branch-2",
-      "x": 303.18,
-      "z": 607.88,
-      "yaw": 2.76,
-      "size": 1.11
-    },
-    {
-      "set": "wood-grave",
-      "piece": "maple-4",
-      "x": 309.47,
-      "z": 617.23,
-      "yaw": 1.17,
-      "size": 0.83
-    },
-    {
-      "set": "wood-grave",
-      "piece": "branch-4",
-      "x": 316.45,
-      "z": 619.53,
-      "yaw": 1.1,
-      "size": 1.69
-    },
-    {
-      "set": "wood-grave",
-      "piece": "beech-2",
-      "x": 313.27,
-      "z": 620.46,
-      "yaw": -0.85,
-      "size": 0.74
-    },
-    {
-      "set": "wood-grave",
-      "piece": "maple-4",
-      "x": 317.85,
-      "z": 625.64,
-      "yaw": 2.48,
-      "size": 0.57
-    },
-    {
-      "set": "wood-grave",
-      "piece": "twig-3",
-      "x": 315.84,
-      "z": 637.58,
-      "yaw": 0.1,
-      "size": 1.04
-    },
-    {
-      "set": "wood-grave",
-      "piece": "beech-4",
-      "x": 317.8,
-      "z": 631.27,
-      "yaw": 1.85,
-      "size": 0.92
-    },
-    {
-      "set": "wood-grave",
-      "piece": "twig-2",
-      "x": 311.69,
-      "z": 642.66,
-      "yaw": -2.79,
-      "size": 1.57
-    },
-    {
-      "set": "wood-grave",
-      "piece": "beech-1",
-      "x": 308.46,
-      "z": 646.61,
-      "yaw": -0.01,
-      "size": 0.79
     },
     {
       "set": "wood-grave",
@@ -40786,6 +38978,774 @@
     },
     {
       "set": "wood-grave",
+      "piece": "humus-long",
+      "x": 280.44,
+      "z": 594.67,
+      "yaw": 0.67,
+      "size": 11.82
+    },
+    {
+      "set": "wood-grave",
+      "piece": "humus-long",
+      "x": 290.72,
+      "z": 606.48,
+      "yaw": 0.53,
+      "size": 14.42
+    },
+    {
+      "set": "wood-grave",
+      "piece": "humus-long",
+      "x": 300.92,
+      "z": 613.12,
+      "yaw": 0.74,
+      "size": 14.67
+    },
+    {
+      "set": "wood-grave",
+      "piece": "humus-long",
+      "x": 312.87,
+      "z": 624.82,
+      "yaw": 0.3,
+      "size": 12.69
+    },
+    {
+      "set": "wood-grave",
+      "piece": "humus-long",
+      "x": 331.05,
+      "z": 616.98,
+      "yaw": -0.36,
+      "size": 11.9
+    },
+    {
+      "set": "wood-grave",
+      "piece": "moss-crescent",
+      "x": 271.64,
+      "z": 585.7,
+      "yaw": 2.83,
+      "size": 6.86
+    },
+    {
+      "set": "wood-grave",
+      "piece": "flecks-2",
+      "x": 272.95,
+      "z": 588.62,
+      "yaw": -1.1,
+      "size": 4.08
+    },
+    {
+      "set": "wood-grave",
+      "piece": "moss-round",
+      "x": 277.25,
+      "z": 586.9,
+      "yaw": -2.63,
+      "size": 7.16
+    },
+    {
+      "set": "wood-grave",
+      "piece": "flecks-3",
+      "x": 280.62,
+      "z": 594.48,
+      "yaw": -0.56,
+      "size": 2.93
+    },
+    {
+      "set": "wood-grave",
+      "piece": "flecks-1",
+      "x": 284.69,
+      "z": 596.01,
+      "yaw": 0.97,
+      "size": 2.74
+    },
+    {
+      "set": "wood-grave",
+      "piece": "flecks-1",
+      "x": 282.66,
+      "z": 592.31,
+      "yaw": 1.93,
+      "size": 3.77
+    },
+    {
+      "set": "wood-grave",
+      "piece": "moss-round",
+      "x": 286.61,
+      "z": 595.54,
+      "yaw": -1.58,
+      "size": 5.65
+    },
+    {
+      "set": "wood-grave",
+      "piece": "flecks-1",
+      "x": 281.89,
+      "z": 590.7,
+      "yaw": -2.08,
+      "size": 3.48
+    },
+    {
+      "set": "wood-grave",
+      "piece": "moss-long",
+      "x": 291.03,
+      "z": 606.16,
+      "yaw": -2.28,
+      "size": 6.72
+    },
+    {
+      "set": "wood-grave",
+      "piece": "moss-round",
+      "x": 285.03,
+      "z": 599.2,
+      "yaw": -1.05,
+      "size": 7.45
+    },
+    {
+      "set": "wood-grave",
+      "piece": "moss-long",
+      "x": 291.73,
+      "z": 603.08,
+      "yaw": 0.3,
+      "size": 3.76
+    },
+    {
+      "set": "wood-grave",
+      "piece": "moss-crescent",
+      "x": 288.31,
+      "z": 601.53,
+      "yaw": -1.2,
+      "size": 4.13
+    },
+    {
+      "set": "wood-grave",
+      "piece": "moss-long",
+      "x": 300.94,
+      "z": 613.1,
+      "yaw": 0.18,
+      "size": 6.84
+    },
+    {
+      "set": "wood-grave",
+      "piece": "flecks-1",
+      "x": 299.0,
+      "z": 610.68,
+      "yaw": -1.31,
+      "size": 2.68
+    },
+    {
+      "set": "wood-grave",
+      "piece": "flecks-2",
+      "x": 298.05,
+      "z": 612.28,
+      "yaw": -1.94,
+      "size": 3.91
+    },
+    {
+      "set": "wood-grave",
+      "piece": "moss-round",
+      "x": 294.67,
+      "z": 606.64,
+      "yaw": -2.06,
+      "size": 4.63
+    },
+    {
+      "set": "wood-grave",
+      "piece": "moss-round",
+      "x": 303.06,
+      "z": 616.96,
+      "yaw": 2.71,
+      "size": 3.31
+    },
+    {
+      "set": "wood-grave",
+      "piece": "moss-crescent",
+      "x": 304.82,
+      "z": 614.25,
+      "yaw": 1.87,
+      "size": 4.95
+    },
+    {
+      "set": "wood-grave",
+      "piece": "moss-long",
+      "x": 306.85,
+      "z": 616.69,
+      "yaw": 2.96,
+      "size": 5.91
+    },
+    {
+      "set": "wood-grave",
+      "piece": "moss-round",
+      "x": 304.67,
+      "z": 618.49,
+      "yaw": 3.1,
+      "size": 3.94
+    },
+    {
+      "set": "wood-grave",
+      "piece": "moss-crescent",
+      "x": 312.96,
+      "z": 624.54,
+      "yaw": 0.04,
+      "size": 6.11
+    },
+    {
+      "set": "wood-grave",
+      "piece": "moss-long",
+      "x": 316.46,
+      "z": 623.82,
+      "yaw": 2.3,
+      "size": 6.14
+    },
+    {
+      "set": "wood-grave",
+      "piece": "moss-round",
+      "x": 317.57,
+      "z": 626.55,
+      "yaw": 0.3,
+      "size": 3.64
+    },
+    {
+      "set": "wood-grave",
+      "piece": "moss-round",
+      "x": 311.81,
+      "z": 621.48,
+      "yaw": 1.66,
+      "size": 5.75
+    },
+    {
+      "set": "wood-grave",
+      "piece": "flecks-1",
+      "x": 309.74,
+      "z": 624.54,
+      "yaw": -0.32,
+      "size": 3.11
+    },
+    {
+      "set": "wood-grave",
+      "piece": "flecks-2",
+      "x": 319.88,
+      "z": 624.82,
+      "yaw": 1.19,
+      "size": 1.43
+    },
+    {
+      "set": "wood-grave",
+      "piece": "moss-crescent",
+      "x": 323.62,
+      "z": 624.73,
+      "yaw": 2.9,
+      "size": 4.12
+    },
+    {
+      "set": "wood-grave",
+      "piece": "flecks-2",
+      "x": 323.09,
+      "z": 622.31,
+      "yaw": -3.03,
+      "size": 2.74
+    },
+    {
+      "set": "wood-grave",
+      "piece": "moss-crescent",
+      "x": 331.02,
+      "z": 616.88,
+      "yaw": -0.72,
+      "size": 5.74
+    },
+    {
+      "set": "wood-grave",
+      "piece": "flecks-2",
+      "x": 328.23,
+      "z": 618.02,
+      "yaw": 2.09,
+      "size": 3.34
+    },
+    {
+      "set": "wood-grave",
+      "piece": "moss-crescent",
+      "x": 326.13,
+      "z": 615.75,
+      "yaw": -1.66,
+      "size": 3.79
+    },
+    {
+      "set": "wood-grave",
+      "piece": "flecks-2",
+      "x": 326.6,
+      "z": 617.88,
+      "yaw": 2.81,
+      "size": 1.53
+    },
+    {
+      "set": "wood-grave",
+      "piece": "moss-crescent",
+      "x": 333.31,
+      "z": 616.02,
+      "yaw": -1.87,
+      "size": 5.31
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebbles-3",
+      "x": 273.04,
+      "z": 588.44,
+      "yaw": -1.1,
+      "size": 1.86
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-1",
+      "x": 277.03,
+      "z": 587.33,
+      "yaw": -2.63,
+      "size": 0.94
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-15",
+      "x": 277.45,
+      "z": 588.42,
+      "yaw": -1.47,
+      "size": 0.41
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-14",
+      "x": 272.12,
+      "z": 585.65,
+      "yaw": 0.13,
+      "size": 0.9
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebbles-4",
+      "x": 280.81,
+      "z": 594.3,
+      "yaw": -0.56,
+      "size": 1.46
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-14",
+      "x": 284.62,
+      "z": 596.08,
+      "yaw": 0.97,
+      "size": 0.68
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-15",
+      "x": 282.43,
+      "z": 592.55,
+      "yaw": 1.93,
+      "size": 0.55
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-2",
+      "x": 286.3,
+      "z": 595.85,
+      "yaw": -1.58,
+      "size": 0.44
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-12",
+      "x": 281.57,
+      "z": 591.02,
+      "yaw": -2.08,
+      "size": 0.51
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-13",
+      "x": 285.71,
+      "z": 598.26,
+      "yaw": 0.4,
+      "size": 0.4
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-12",
+      "x": 279.94,
+      "z": 592.11,
+      "yaw": 2.78,
+      "size": 0.52
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-6",
+      "x": 291.35,
+      "z": 605.85,
+      "yaw": -2.28,
+      "size": 0.96
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-1",
+      "x": 285.25,
+      "z": 598.98,
+      "yaw": -1.05,
+      "size": 0.98
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-5",
+      "x": 291.66,
+      "z": 603.14,
+      "yaw": 0.3,
+      "size": 0.32
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-11",
+      "x": 288.43,
+      "z": 601.4,
+      "yaw": -1.2,
+      "size": 0.54
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-10",
+      "x": 289.78,
+      "z": 603.74,
+      "yaw": -2.25,
+      "size": 0.53
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-10",
+      "x": 286.11,
+      "z": 600.19,
+      "yaw": 1.29,
+      "size": 0.59
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-7",
+      "x": 300.95,
+      "z": 613.08,
+      "yaw": 0.18,
+      "size": 0.53
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-12",
+      "x": 298.97,
+      "z": 610.72,
+      "yaw": -1.31,
+      "size": 0.42
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-15",
+      "x": 298.27,
+      "z": 612.05,
+      "yaw": -1.94,
+      "size": 0.57
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-3",
+      "x": 294.66,
+      "z": 606.64,
+      "yaw": -2.06,
+      "size": 0.59
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-1",
+      "x": 297.52,
+      "z": 610.73,
+      "yaw": 1.4,
+      "size": 1.06
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-1",
+      "x": 303.25,
+      "z": 616.77,
+      "yaw": 2.71,
+      "size": 0.47
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-5",
+      "x": 301.02,
+      "z": 615.09,
+      "yaw": 0.21,
+      "size": 0.5
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-10",
+      "x": 304.56,
+      "z": 614.51,
+      "yaw": 1.87,
+      "size": 0.39
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-5",
+      "x": 306.63,
+      "z": 616.9,
+      "yaw": 2.96,
+      "size": 0.47
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-1",
+      "x": 304.85,
+      "z": 618.31,
+      "yaw": 3.1,
+      "size": 0.55
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-13",
+      "x": 304.03,
+      "z": 618.58,
+      "yaw": -1.96,
+      "size": 0.38
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-9",
+      "x": 313.05,
+      "z": 624.26,
+      "yaw": 0.04,
+      "size": 0.9
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-4",
+      "x": 316.44,
+      "z": 623.88,
+      "yaw": 2.3,
+      "size": 0.98
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-2",
+      "x": 317.69,
+      "z": 626.19,
+      "yaw": 0.3,
+      "size": 0.3
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-2",
+      "x": 311.75,
+      "z": 621.68,
+      "yaw": 1.66,
+      "size": 0.45
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-14",
+      "x": 309.9,
+      "z": 624.06,
+      "yaw": -0.32,
+      "size": 0.76
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-12",
+      "x": 315.58,
+      "z": 622.82,
+      "yaw": 1.88,
+      "size": 0.45
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebbles-3",
+      "x": 319.6,
+      "z": 625.91,
+      "yaw": -1.33,
+      "size": 1.65
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-9",
+      "x": 323.46,
+      "z": 624.65,
+      "yaw": 2.9,
+      "size": 0.63
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-15",
+      "x": 323.21,
+      "z": 622.37,
+      "yaw": -3.03,
+      "size": 0.43
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebbles-4",
+      "x": 320.79,
+      "z": 625.22,
+      "yaw": 1.72,
+      "size": 1.36
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-11",
+      "x": 330.98,
+      "z": 616.78,
+      "yaw": -0.72,
+      "size": 0.72
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebbles-2",
+      "x": 328.19,
+      "z": 617.88,
+      "yaw": 2.09,
+      "size": 1.6
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-11",
+      "x": 326.26,
+      "z": 616.15,
+      "yaw": -1.66,
+      "size": 0.5
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-16",
+      "x": 326.59,
+      "z": 617.87,
+      "yaw": 2.81,
+      "size": 0.53
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-9",
+      "x": 333.28,
+      "z": 615.94,
+      "yaw": -1.87,
+      "size": 0.8
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-6",
+      "x": 336.61,
+      "z": 615.34,
+      "yaw": 2.0,
+      "size": 0.89
+    },
+    {
+      "set": "wood-grave",
+      "piece": "oak-1",
+      "x": 277.25,
+      "z": 586.9,
+      "yaw": -2.63,
+      "size": 1.0
+    },
+    {
+      "set": "wood-grave",
+      "piece": "branch-4",
+      "x": 280.62,
+      "z": 594.48,
+      "yaw": -0.56,
+      "size": 2.29
+    },
+    {
+      "set": "wood-grave",
+      "piece": "twig-1",
+      "x": 284.69,
+      "z": 596.01,
+      "yaw": 0.97,
+      "size": 1.07
+    },
+    {
+      "set": "wood-grave",
+      "piece": "oak-3",
+      "x": 291.03,
+      "z": 606.16,
+      "yaw": -2.28,
+      "size": 1.0
+    },
+    {
+      "set": "wood-grave",
+      "piece": "oak-1",
+      "x": 285.03,
+      "z": 599.2,
+      "yaw": -1.05,
+      "size": 1.05
+    },
+    {
+      "set": "wood-grave",
+      "piece": "oak-4",
+      "x": 300.94,
+      "z": 613.1,
+      "yaw": 0.18,
+      "size": 1.0
+    },
+    {
+      "set": "wood-grave",
+      "piece": "leaves-2",
+      "x": 299.0,
+      "z": 610.68,
+      "yaw": -1.31,
+      "size": 1.44
+    },
+    {
+      "set": "wood-grave",
+      "piece": "oak-1",
+      "x": 303.06,
+      "z": 616.96,
+      "yaw": 2.71,
+      "size": 0.45
+    },
+    {
+      "set": "wood-grave",
+      "piece": "maple-2",
+      "x": 300.76,
+      "z": 615.35,
+      "yaw": 0.21,
+      "size": 0.92
+    },
+    {
+      "set": "wood-grave",
+      "piece": "maple-3",
+      "x": 312.96,
+      "z": 624.54,
+      "yaw": 0.04,
+      "size": 0.87
+    },
+    {
+      "set": "wood-grave",
+      "piece": "maple-1",
+      "x": 316.46,
+      "z": 623.82,
+      "yaw": 2.3,
+      "size": 0.9
+    },
+    {
+      "set": "wood-grave",
+      "piece": "branch-2",
+      "x": 319.88,
+      "z": 624.82,
+      "yaw": 1.19,
+      "size": 1.11
+    },
+    {
+      "set": "wood-grave",
+      "piece": "maple-4",
+      "x": 331.02,
+      "z": 616.88,
+      "yaw": -0.72,
+      "size": 0.83
+    },
+    {
+      "set": "wood-grave",
+      "piece": "branch-3",
+      "x": 328.23,
+      "z": 618.02,
+      "yaw": 2.09,
+      "size": 2.43
+    },
+    {
+      "set": "wood-grave",
       "piece": "moss-crescent",
       "x": 367.64,
       "z": 585.7,
@@ -40815,134 +39775,6 @@
       "z": 597.85,
       "yaw": 0.66,
       "size": 1.36
-    },
-    {
-      "set": "wood-grave",
-      "piece": "humus-long",
-      "x": 332.5,
-      "z": 614.53,
-      "yaw": 2.69,
-      "size": 16.24
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-crescent",
-      "x": 339.64,
-      "z": 613.7,
-      "yaw": -1.09,
-      "size": 6.86
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-2",
-      "x": 332.56,
-      "z": 614.73,
-      "yaw": 1.26,
-      "size": 4.08
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-round",
-      "x": 329.54,
-      "z": 619.39,
-      "yaw": -0.28,
-      "size": 7.16
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-crescent",
-      "x": 336.48,
-      "z": 614.91,
-      "yaw": 2.64,
-      "size": 6.43
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-10",
-      "x": 339.31,
-      "z": 613.76,
-      "yaw": -1.09,
-      "size": 0.53
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebbles-2",
-      "x": 336.94,
-      "z": 613.85,
-      "yaw": -2.8,
-      "size": 1.36
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebbles-3",
-      "x": 332.63,
-      "z": 614.92,
-      "yaw": 1.26,
-      "size": 1.86
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-1",
-      "x": 329.38,
-      "z": 618.93,
-      "yaw": -0.28,
-      "size": 0.94
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-15",
-      "x": 327.98,
-      "z": 618.57,
-      "yaw": 0.89,
-      "size": 0.41
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-9",
-      "x": 336.45,
-      "z": 614.84,
-      "yaw": 2.64,
-      "size": 0.95
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-14",
-      "x": 336.07,
-      "z": 615.97,
-      "yaw": 2.49,
-      "size": 0.9
-    },
-    {
-      "set": "wood-grave",
-      "piece": "pebble-9",
-      "x": 326.5,
-      "z": 617.5,
-      "yaw": 1.1,
-      "size": 0.55
-    },
-    {
-      "set": "wood-grave",
-      "piece": "branch-3",
-      "x": 332.56,
-      "z": 614.73,
-      "yaw": 1.26,
-      "size": 2.9
-    },
-    {
-      "set": "wood-grave",
-      "piece": "oak-1",
-      "x": 329.54,
-      "z": 619.39,
-      "yaw": -0.28,
-      "size": 1.0
-    },
-    {
-      "set": "wood-grave",
-      "piece": "twig-3",
-      "x": 328.08,
-      "z": 618.85,
-      "yaw": 0.89,
-      "size": 1.04
     },
     {
       "set": "wood-grave",
@@ -42359,6 +41191,238 @@
       "z": 637.25,
       "yaw": -1.06,
       "size": 1.0
+    },
+    {
+      "set": "wood-grave",
+      "piece": "humus-long",
+      "x": 305.33,
+      "z": 644.44,
+      "yaw": 2.24,
+      "size": 11.82
+    },
+    {
+      "set": "wood-grave",
+      "piece": "moss-crescent",
+      "x": 319.64,
+      "z": 633.7,
+      "yaw": -1.56,
+      "size": 6.86
+    },
+    {
+      "set": "wood-grave",
+      "piece": "flecks-2",
+      "x": 313.86,
+      "z": 636.68,
+      "yaw": 0.79,
+      "size": 4.08
+    },
+    {
+      "set": "wood-grave",
+      "piece": "moss-round",
+      "x": 313.57,
+      "z": 641.88,
+      "yaw": -0.74,
+      "size": 7.16
+    },
+    {
+      "set": "wood-grave",
+      "piece": "moss-crescent",
+      "x": 317.18,
+      "z": 635.37,
+      "yaw": 2.18,
+      "size": 6.43
+    },
+    {
+      "set": "wood-grave",
+      "piece": "flecks-3",
+      "x": 305.52,
+      "z": 644.62,
+      "yaw": 1.01,
+      "size": 2.93
+    },
+    {
+      "set": "wood-grave",
+      "piece": "flecks-1",
+      "x": 303.99,
+      "z": 648.69,
+      "yaw": 2.55,
+      "size": 2.74
+    },
+    {
+      "set": "wood-grave",
+      "piece": "flecks-1",
+      "x": 307.69,
+      "z": 646.66,
+      "yaw": -2.79,
+      "size": 3.77
+    },
+    {
+      "set": "wood-grave",
+      "piece": "moss-round",
+      "x": 304.46,
+      "z": 650.61,
+      "yaw": -0.01,
+      "size": 5.65
+    },
+    {
+      "set": "wood-grave",
+      "piece": "flecks-1",
+      "x": 309.3,
+      "z": 645.89,
+      "yaw": -0.51,
+      "size": 3.48
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-10",
+      "x": 319.31,
+      "z": 633.76,
+      "yaw": -1.56,
+      "size": 0.53
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebbles-2",
+      "x": 316.94,
+      "z": 633.85,
+      "yaw": 3.02,
+      "size": 1.36
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebbles-3",
+      "x": 314.01,
+      "z": 636.83,
+      "yaw": 0.79,
+      "size": 1.86
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-1",
+      "x": 313.22,
+      "z": 641.54,
+      "yaw": -0.74,
+      "size": 0.94
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-15",
+      "x": 311.9,
+      "z": 641.75,
+      "yaw": 0.42,
+      "size": 0.41
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-9",
+      "x": 317.12,
+      "z": 635.31,
+      "yaw": 2.18,
+      "size": 0.95
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-14",
+      "x": 317.34,
+      "z": 636.45,
+      "yaw": 2.03,
+      "size": 0.9
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-9",
+      "x": 310.18,
+      "z": 641.37,
+      "yaw": 0.64,
+      "size": 0.55
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebbles-4",
+      "x": 305.7,
+      "z": 644.81,
+      "yaw": 1.01,
+      "size": 1.46
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-14",
+      "x": 303.92,
+      "z": 648.62,
+      "yaw": 2.55,
+      "size": 0.68
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-15",
+      "x": 307.45,
+      "z": 646.43,
+      "yaw": -2.79,
+      "size": 0.55
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-2",
+      "x": 304.15,
+      "z": 650.3,
+      "yaw": -0.01,
+      "size": 0.44
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-12",
+      "x": 308.98,
+      "z": 645.57,
+      "yaw": -0.51,
+      "size": 0.51
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-13",
+      "x": 301.74,
+      "z": 649.71,
+      "yaw": 1.97,
+      "size": 0.4
+    },
+    {
+      "set": "wood-grave",
+      "piece": "pebble-12",
+      "x": 307.89,
+      "z": 643.94,
+      "yaw": -1.93,
+      "size": 0.52
+    },
+    {
+      "set": "wood-grave",
+      "piece": "branch-3",
+      "x": 313.86,
+      "z": 636.68,
+      "yaw": 0.79,
+      "size": 2.9
+    },
+    {
+      "set": "wood-grave",
+      "piece": "oak-1",
+      "x": 313.57,
+      "z": 641.88,
+      "yaw": -0.74,
+      "size": 1.0
+    },
+    {
+      "set": "wood-grave",
+      "piece": "branch-4",
+      "x": 305.52,
+      "z": 644.62,
+      "yaw": 1.01,
+      "size": 2.29
+    },
+    {
+      "set": "wood-grave",
+      "piece": "twig-1",
+      "x": 303.99,
+      "z": 648.69,
+      "yaw": 2.55,
+      "size": 1.07
     },
     {
       "set": "wood-grave",
@@ -86271,15 +85335,6 @@
     {
       "set": "wood-grave",
       "piece": "humus-long",
-      "x": 125.92,
-      "z": 662.19,
-      "yaw": -0.92,
-      "size": 14.03,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "humus-long",
       "x": 85.84,
       "z": 676.44,
       "yaw": 0.39,
@@ -86302,15 +85357,6 @@
       "z": 666.64,
       "yaw": -2.57,
       "size": 20.23,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "dust-ragged",
-      "x": 124.91,
-      "z": 671.62,
-      "yaw": 0.45,
-      "size": 18.06,
       "patch": "patch-3"
     },
     {
@@ -86342,29 +85388,11 @@
     },
     {
       "set": "wood-grave",
-      "piece": "dust-round",
-      "x": 132.9,
-      "z": 678.14,
-      "yaw": -1.41,
-      "size": 19.76,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
       "piece": "dust-long",
       "x": 116.95,
       "z": 702.56,
       "yaw": -2.07,
       "size": 21.71,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "humus-round",
-      "x": 127.24,
-      "z": 701.32,
-      "yaw": 1.07,
-      "size": 10.93,
       "patch": "patch-3"
     },
     {
@@ -86383,15 +85411,6 @@
       "z": 716.07,
       "yaw": -1.34,
       "size": 6.3,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "humus-long",
-      "x": 144.91,
-      "z": 705.84,
-      "yaw": 0.06,
-      "size": 8.15,
       "patch": "patch-3"
     },
     {
@@ -86467,15 +85486,6 @@
     },
     {
       "set": "wood-grave",
-      "piece": "moss-crescent",
-      "x": 126.62,
-      "z": 660.23,
-      "yaw": 0.57,
-      "size": 6.87,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
       "piece": "moss-long",
       "x": 87.77,
       "z": 665.56,
@@ -86526,33 +85536,6 @@
       "z": 665.55,
       "yaw": 0.88,
       "size": 7.81,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-crescent",
-      "x": 122.03,
-      "z": 665.21,
-      "yaw": -1.74,
-      "size": 7.34,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-3",
-      "x": 130.82,
-      "z": 664.15,
-      "yaw": 2.21,
-      "size": 4.05,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-1",
-      "x": 134.19,
-      "z": 666.2,
-      "yaw": -2.86,
-      "size": 3.86,
       "patch": "patch-3"
     },
     {
@@ -86616,42 +85599,6 @@
       "z": 670.21,
       "yaw": 1.87,
       "size": 7.23,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-1",
-      "x": 124.34,
-      "z": 669.64,
-      "yaw": 2.44,
-      "size": 4.12,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-1",
-      "x": 127.94,
-      "z": 672.61,
-      "yaw": -1.45,
-      "size": 3.26,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-crescent",
-      "x": 133.99,
-      "z": 671.1,
-      "yaw": 2.61,
-      "size": 5.83,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-round",
-      "x": 137.59,
-      "z": 668.28,
-      "yaw": -2.47,
-      "size": 7.99,
       "patch": "patch-3"
     },
     {
@@ -86728,33 +85675,6 @@
     },
     {
       "set": "wood-grave",
-      "piece": "moss-long",
-      "x": 127.53,
-      "z": 673.82,
-      "yaw": -0.12,
-      "size": 7.44,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-round",
-      "x": 133.21,
-      "z": 674.04,
-      "yaw": -3.05,
-      "size": 6.82,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-2",
-      "x": 140.88,
-      "z": 675.22,
-      "yaw": -1.15,
-      "size": 3.09,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
       "piece": "flecks-1",
       "x": 84.71,
       "z": 679.16,
@@ -86818,33 +85738,6 @@
     },
     {
       "set": "wood-grave",
-      "piece": "moss-long",
-      "x": 122.96,
-      "z": 679.66,
-      "yaw": -1.61,
-      "size": 6.52,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-2",
-      "x": 128.99,
-      "z": 680.22,
-      "yaw": -2.01,
-      "size": 3.7,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-long",
-      "x": 133.32,
-      "z": 684.11,
-      "yaw": -1.58,
-      "size": 7.27,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
       "piece": "flecks-3",
       "x": 94.52,
       "z": 686.88,
@@ -86886,42 +85779,6 @@
       "z": 688.11,
       "yaw": -2.9,
       "size": 3.57,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-round",
-      "x": 123.94,
-      "z": 685.12,
-      "yaw": 0.52,
-      "size": 7.8,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-1",
-      "x": 128.36,
-      "z": 689.48,
-      "yaw": 3.14,
-      "size": 3.4,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-long",
-      "x": 132.37,
-      "z": 685.61,
-      "yaw": -0.26,
-      "size": 6.51,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-3",
-      "x": 141.41,
-      "z": 687.23,
-      "yaw": 1.54,
-      "size": 3.92,
       "patch": "patch-3"
     },
     {
@@ -86972,33 +85829,6 @@
     {
       "set": "wood-grave",
       "piece": "moss-round",
-      "x": 128.78,
-      "z": 694.86,
-      "yaw": 1.56,
-      "size": 6.63,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-2",
-      "x": 134.24,
-      "z": 691.01,
-      "yaw": -1.94,
-      "size": 4.0,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-3",
-      "x": 137.02,
-      "z": 689.87,
-      "yaw": 0.16,
-      "size": 3.4,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-round",
       "x": 102.09,
       "z": 696.25,
       "yaw": 0.97,
@@ -87043,33 +85873,6 @@
     },
     {
       "set": "wood-grave",
-      "piece": "moss-long",
-      "x": 128.27,
-      "z": 700.26,
-      "yaw": -1.62,
-      "size": 6.01,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-round",
-      "x": 135.12,
-      "z": 696.39,
-      "yaw": -2.66,
-      "size": 5.81,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-crescent",
-      "x": 137.6,
-      "z": 699.68,
-      "yaw": 0.03,
-      "size": 7.03,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
       "piece": "flecks-1",
       "x": 111.43,
       "z": 700.99,
@@ -87101,24 +85904,6 @@
       "x": 129.7,
       "z": 704.06,
       "yaw": -2.53,
-      "size": 3.43,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-2",
-      "x": 136.73,
-      "z": 700.98,
-      "yaw": -1.17,
-      "size": 3.94,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-2",
-      "x": 138.39,
-      "z": 703.23,
-      "yaw": 0.99,
       "size": 3.43,
       "patch": "patch-3"
     },
@@ -87160,38 +85945,11 @@
     },
     {
       "set": "wood-grave",
-      "piece": "flecks-1",
-      "x": 135.55,
-      "z": 707.24,
-      "yaw": -0.18,
-      "size": 3.18,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-1",
-      "x": 139.17,
-      "z": 709.99,
-      "yaw": -0.09,
-      "size": 3.02,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
       "piece": "moss-long",
       "x": 133.46,
       "z": 712.94,
       "yaw": 2.79,
       "size": 5.17,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-round",
-      "x": 138.41,
-      "z": 712.62,
-      "yaw": -1.54,
-      "size": 5.39,
       "patch": "patch-3"
     },
     {
@@ -87304,15 +86062,6 @@
     },
     {
       "set": "wood-grave",
-      "piece": "maple-1",
-      "x": 126.69,
-      "z": 658.32,
-      "yaw": 2.65,
-      "size": 0.79,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
       "piece": "leaves-2",
       "x": 90.17,
       "z": 662.12,
@@ -87403,15 +86152,6 @@
     },
     {
       "set": "wood-grave",
-      "piece": "branch-2",
-      "x": 128.32,
-      "z": 662.09,
-      "yaw": -0.72,
-      "size": 1.37,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
       "piece": "branch-4",
       "x": 90.71,
       "z": 664.78,
@@ -87458,42 +86198,6 @@
     {
       "set": "wood-grave",
       "piece": "oak-3",
-      "x": 124.65,
-      "z": 664.54,
-      "yaw": 0.93,
-      "size": 0.85,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "leaves-1",
-      "x": 125.52,
-      "z": 663.54,
-      "yaw": -0.39,
-      "size": 1.36,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "beech-3",
-      "x": 129.68,
-      "z": 664.97,
-      "yaw": 1.21,
-      "size": 0.66,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "oak-2",
-      "x": 133.84,
-      "z": 663.22,
-      "yaw": 2.18,
-      "size": 0.9,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "oak-3",
       "x": 84.81,
       "z": 666.51,
       "yaw": 0.74,
@@ -87529,42 +86233,6 @@
     },
     {
       "set": "wood-grave",
-      "piece": "branch-4",
-      "x": 125.99,
-      "z": 668.81,
-      "yaw": 2.15,
-      "size": 1.83,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "twig-2",
-      "x": 131.59,
-      "z": 668.42,
-      "yaw": 1.83,
-      "size": 1.68,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "leaves-2",
-      "x": 134.38,
-      "z": 668.14,
-      "yaw": 1.04,
-      "size": 1.17,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "oak-4",
-      "x": 138.08,
-      "z": 669.01,
-      "yaw": 0.77,
-      "size": 1.08,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
       "piece": "root-1",
       "x": 87.41,
       "z": 670.92,
@@ -87592,42 +86260,6 @@
     },
     {
       "set": "wood-grave",
-      "piece": "maple-3",
-      "x": 129.46,
-      "z": 672.55,
-      "yaw": 0.66,
-      "size": 0.86,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "root-1",
-      "x": 136.06,
-      "z": 673.08,
-      "yaw": 2.99,
-      "size": 1.63,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "branch-4",
-      "x": 137.92,
-      "z": 670.7,
-      "yaw": 0.31,
-      "size": 1.42,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "branch-2",
-      "x": 140.03,
-      "z": 672.49,
-      "yaw": -2.28,
-      "size": 2.38,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
       "piece": "maple-4",
       "x": 88.27,
       "z": 674.31,
@@ -87651,42 +86283,6 @@
       "z": 674.57,
       "yaw": 0.82,
       "size": 1.19,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "branch-2",
-      "x": 132.3,
-      "z": 673.7,
-      "yaw": -1.99,
-      "size": 1.34,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "branch-1",
-      "x": 135.37,
-      "z": 673.54,
-      "yaw": 2.67,
-      "size": 2.15,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "twig-1",
-      "x": 138.52,
-      "z": 675.21,
-      "yaw": 2.92,
-      "size": 0.83,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "beech-1",
-      "x": 141.53,
-      "z": 676.43,
-      "yaw": 3.01,
-      "size": 0.88,
       "patch": "patch-3"
     },
     {
@@ -87723,42 +86319,6 @@
       "z": 678.93,
       "yaw": -1.06,
       "size": 0.49,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "beech-2",
-      "x": 132.07,
-      "z": 678.69,
-      "yaw": -1.35,
-      "size": 0.94,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "maple-1",
-      "x": 133.33,
-      "z": 677.18,
-      "yaw": -3.04,
-      "size": 0.66,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "leaves-2",
-      "x": 137.21,
-      "z": 677.05,
-      "yaw": -2.64,
-      "size": 1.33,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "branch-1",
-      "x": 141.67,
-      "z": 679.87,
-      "yaw": 2.92,
-      "size": 2.69,
       "patch": "patch-3"
     },
     {
@@ -87817,24 +86377,6 @@
     },
     {
       "set": "wood-grave",
-      "piece": "branch-1",
-      "x": 136.27,
-      "z": 683.13,
-      "yaw": -0.11,
-      "size": 1.76,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "oak-1",
-      "x": 142.23,
-      "z": 682.45,
-      "yaw": -1.01,
-      "size": 0.6,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
       "piece": "leaves-2",
       "x": 88.6,
       "z": 684.8,
@@ -87880,24 +86422,6 @@
     },
     {
       "set": "wood-grave",
-      "piece": "twig-3",
-      "x": 138.9,
-      "z": 687.35,
-      "yaw": -0.99,
-      "size": 0.5,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "root-1",
-      "x": 140.06,
-      "z": 687.71,
-      "yaw": -2.89,
-      "size": 2.88,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
       "piece": "oak-2",
       "x": 95.39,
       "z": 688.74,
@@ -87939,15 +86463,6 @@
       "z": 690.7,
       "yaw": -1.11,
       "size": 0.76,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "oak-2",
-      "x": 138.16,
-      "z": 688.51,
-      "yaw": 2.3,
-      "size": 0.39,
       "patch": "patch-3"
     },
     {
@@ -88006,24 +86521,6 @@
     },
     {
       "set": "wood-grave",
-      "piece": "beech-2",
-      "x": 139.53,
-      "z": 694.36,
-      "yaw": -1.48,
-      "size": 0.44,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "oak-4",
-      "x": 141.06,
-      "z": 694.37,
-      "yaw": -2.88,
-      "size": 0.8,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
       "piece": "oak-4",
       "x": 102.05,
       "z": 696.11,
@@ -88065,24 +86562,6 @@
       "z": 696.57,
       "yaw": -0.67,
       "size": 2.09,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "branch-1",
-      "x": 139.74,
-      "z": 696.65,
-      "yaw": -1.81,
-      "size": 1.71,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "twig-3",
-      "x": 140.5,
-      "z": 697.16,
-      "yaw": -1.8,
-      "size": 1.6,
       "patch": "patch-3"
     },
     {
@@ -88150,51 +86629,6 @@
     },
     {
       "set": "wood-grave",
-      "piece": "root-1",
-      "x": 131.04,
-      "z": 701.09,
-      "yaw": 1.15,
-      "size": 1.93,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "root-3",
-      "x": 132.57,
-      "z": 699.52,
-      "yaw": 1.59,
-      "size": 2.74,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "root-1",
-      "x": 137.54,
-      "z": 701.14,
-      "yaw": -0.88,
-      "size": 1.97,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "twig-2",
-      "x": 142.97,
-      "z": 701.91,
-      "yaw": -2.51,
-      "size": 1.73,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "branch-1",
-      "x": 145.69,
-      "z": 702.25,
-      "yaw": -1.88,
-      "size": 1.53,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
       "piece": "oak-4",
       "x": 110.09,
       "z": 705.43,
@@ -88258,42 +86692,6 @@
     },
     {
       "set": "wood-grave",
-      "piece": "twig-4",
-      "x": 134.48,
-      "z": 705.64,
-      "yaw": 2.44,
-      "size": 1.22,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "oak-1",
-      "x": 136.42,
-      "z": 705.54,
-      "yaw": 2.97,
-      "size": 0.82,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "maple-4",
-      "x": 142.66,
-      "z": 703.91,
-      "yaw": -1.47,
-      "size": 0.82,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "branch-2",
-      "x": 146.41,
-      "z": 703.16,
-      "yaw": 1.74,
-      "size": 1.83,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
       "piece": "maple-2",
       "x": 110.78,
       "z": 708.28,
@@ -88335,42 +86733,6 @@
       "z": 707.83,
       "yaw": -2.5,
       "size": 1.24,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "branch-3",
-      "x": 131.58,
-      "z": 707.28,
-      "yaw": 2.13,
-      "size": 1.85,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "branch-2",
-      "x": 133.22,
-      "z": 707.08,
-      "yaw": -0.84,
-      "size": 1.23,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "beech-4",
-      "x": 136.74,
-      "z": 709.72,
-      "yaw": -2.12,
-      "size": 1.09,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "maple-2",
-      "x": 141.68,
-      "z": 709.69,
-      "yaw": -0.83,
-      "size": 1.05,
       "patch": "patch-3"
     },
     {
@@ -88425,15 +86787,6 @@
       "z": 710.32,
       "yaw": -0.45,
       "size": 1.44,
-      "patch": "patch-3"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "branch-1",
-      "x": 137.06,
-      "z": 711.15,
-      "yaw": -2.28,
-      "size": 1.56,
       "patch": "patch-3"
     },
     {
@@ -91048,15 +89401,6 @@
     },
     {
       "set": "wood-grave",
-      "piece": "flecks-3",
-      "x": 134.26,
-      "z": 597.76,
-      "yaw": -0.38,
-      "size": 3.77,
-      "patch": "patch-5"
-    },
-    {
-      "set": "wood-grave",
       "piece": "flecks-2",
       "x": 106.73,
       "z": 607.14,
@@ -91098,15 +89442,6 @@
       "z": 605.73,
       "yaw": -1.23,
       "size": 3.27,
-      "patch": "patch-5"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-round",
-      "x": 132.16,
-      "z": 603.83,
-      "yaw": 2.26,
-      "size": 7.66,
       "patch": "patch-5"
     },
     {
@@ -91179,15 +89514,6 @@
       "z": 616.13,
       "yaw": 1.23,
       "size": 2.86,
-      "patch": "patch-5"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-3",
-      "x": 131.12,
-      "z": 613.38,
-      "yaw": -1.41,
-      "size": 3.03,
       "patch": "patch-5"
     },
     {
@@ -91327,15 +89653,6 @@
     },
     {
       "set": "wood-grave",
-      "piece": "leaves-1",
-      "x": 137.6,
-      "z": 591.71,
-      "yaw": 3.02,
-      "size": 1.44,
-      "patch": "patch-5"
-    },
-    {
-      "set": "wood-grave",
       "piece": "beech-1",
       "x": 113.81,
       "z": 594.23,
@@ -91386,24 +89703,6 @@
       "z": 593.75,
       "yaw": 2.05,
       "size": 0.73,
-      "patch": "patch-5"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "beech-1",
-      "x": 135.71,
-      "z": 593.72,
-      "yaw": -1.42,
-      "size": 0.61,
-      "patch": "patch-5"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "maple-2",
-      "x": 137.25,
-      "z": 594.0,
-      "yaw": 1.72,
-      "size": 1.08,
       "patch": "patch-5"
     },
     {
@@ -91462,15 +89761,6 @@
     },
     {
       "set": "wood-grave",
-      "piece": "oak-3",
-      "x": 136.71,
-      "z": 599.49,
-      "yaw": 1.99,
-      "size": 0.98,
-      "patch": "patch-5"
-    },
-    {
-      "set": "wood-grave",
       "piece": "branch-1",
       "x": 108.21,
       "z": 603.36,
@@ -91525,24 +89815,6 @@
     },
     {
       "set": "wood-grave",
-      "piece": "branch-4",
-      "x": 133.17,
-      "z": 602.94,
-      "yaw": -2.83,
-      "size": 2.62,
-      "patch": "patch-5"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "leaves-3",
-      "x": 137.25,
-      "z": 601.94,
-      "yaw": -0.8,
-      "size": 1.36,
-      "patch": "patch-5"
-    },
-    {
-      "set": "wood-grave",
       "piece": "maple-3",
       "x": 106.93,
       "z": 606.97,
@@ -91584,24 +89856,6 @@
       "z": 605.2,
       "yaw": 2.01,
       "size": 2.65,
-      "patch": "patch-5"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "branch-2",
-      "x": 133.81,
-      "z": 606.26,
-      "yaw": 1.1,
-      "size": 1.62,
-      "patch": "patch-5"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "maple-1",
-      "x": 137.58,
-      "z": 604.72,
-      "yaw": -2.29,
-      "size": 0.53,
       "patch": "patch-5"
     },
     {
@@ -91660,15 +89914,6 @@
     },
     {
       "set": "wood-grave",
-      "piece": "branch-2",
-      "x": 132.94,
-      "z": 608.95,
-      "yaw": -3.0,
-      "size": 1.44,
-      "patch": "patch-5"
-    },
-    {
-      "set": "wood-grave",
       "piece": "beech-1",
       "x": 105.63,
       "z": 612.28,
@@ -91723,24 +89968,6 @@
     },
     {
       "set": "wood-grave",
-      "piece": "oak-3",
-      "x": 126.93,
-      "z": 613.34,
-      "yaw": -0.98,
-      "size": 0.82,
-      "patch": "patch-5"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "leaves-3",
-      "x": 131.51,
-      "z": 614.37,
-      "yaw": 2.39,
-      "size": 1.08,
-      "patch": "patch-5"
-    },
-    {
-      "set": "wood-grave",
       "piece": "maple-4",
       "x": 106.92,
       "z": 615.02,
@@ -91782,24 +90009,6 @@
       "z": 617.2,
       "yaw": -2.17,
       "size": 3.23,
-      "patch": "patch-5"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "root-1",
-      "x": 127.51,
-      "z": 617.31,
-      "yaw": 1.95,
-      "size": 2.38,
-      "patch": "patch-5"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "twig-1",
-      "x": 132.66,
-      "z": 614.53,
-      "yaw": 3.09,
-      "size": 0.53,
       "patch": "patch-5"
     },
     {
@@ -95142,15 +93351,6 @@
     },
     {
       "set": "wood-grave",
-      "piece": "dust-ragged",
-      "x": 760.8,
-      "z": 275.71,
-      "yaw": 2.33,
-      "size": 13.04,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
       "piece": "humus-round",
       "x": 769.45,
       "z": 264.91,
@@ -95165,15 +93365,6 @@
       "z": 276.23,
       "yaw": 2.88,
       "size": 18.29,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "dust-round",
-      "x": 755.65,
-      "z": 281.47,
-      "yaw": 1.07,
-      "size": 10.54,
       "patch": "patch-11"
     },
     {
@@ -95205,15 +93396,6 @@
     },
     {
       "set": "wood-grave",
-      "piece": "dust-ragged",
-      "x": 771.75,
-      "z": 303.81,
-      "yaw": 2.53,
-      "size": 20.46,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
       "piece": "dust-long",
       "x": 779.48,
       "z": 300.36,
@@ -95228,15 +93410,6 @@
       "z": 303.05,
       "yaw": 1.21,
       "size": 12.11,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "humus-long",
-      "x": 771.26,
-      "z": 307.5,
-      "yaw": -2.46,
-      "size": 13.61,
       "patch": "patch-11"
     },
     {
@@ -95331,24 +93504,6 @@
     },
     {
       "set": "wood-grave",
-      "piece": "flecks-3",
-      "x": 760.7,
-      "z": 272.04,
-      "yaw": 1.41,
-      "size": 3.46,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-2",
-      "x": 761.16,
-      "z": 273.33,
-      "yaw": -2.3,
-      "size": 4.19,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
       "piece": "flecks-2",
       "x": 768.26,
       "z": 268.28,
@@ -95408,24 +93563,6 @@
       "z": 272.43,
       "yaw": -2.65,
       "size": 7.32,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-round",
-      "x": 760.83,
-      "z": 273.85,
-      "yaw": -1.38,
-      "size": 7.72,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-3",
-      "x": 763.43,
-      "z": 274.5,
-      "yaw": 2.32,
-      "size": 2.99,
       "patch": "patch-11"
     },
     {
@@ -95493,15 +93630,6 @@
     },
     {
       "set": "wood-grave",
-      "piece": "flecks-1",
-      "x": 761.08,
-      "z": 284.37,
-      "yaw": -1.25,
-      "size": 3.13,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
       "piece": "moss-crescent",
       "x": 770.59,
       "z": 281.32,
@@ -95565,33 +93693,6 @@
     },
     {
       "set": "wood-grave",
-      "piece": "flecks-1",
-      "x": 759.85,
-      "z": 289.26,
-      "yaw": 0.95,
-      "size": 3.89,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-3",
-      "x": 764.13,
-      "z": 286.19,
-      "yaw": -2.86,
-      "size": 3.05,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-1",
-      "x": 768.19,
-      "z": 284.88,
-      "yaw": 0.69,
-      "size": 3.0,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
       "piece": "moss-round",
       "x": 774.88,
       "z": 286.06,
@@ -95624,42 +93725,6 @@
       "z": 285.62,
       "yaw": 0.17,
       "size": 6.34,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-3",
-      "x": 754.29,
-      "z": 292.59,
-      "yaw": 0.74,
-      "size": 3.9,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-crescent",
-      "x": 756.82,
-      "z": 294.1,
-      "yaw": 1.54,
-      "size": 7.1,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-2",
-      "x": 764.29,
-      "z": 294.46,
-      "yaw": -1.11,
-      "size": 3.09,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-2",
-      "x": 770.25,
-      "z": 292.09,
-      "yaw": -1.6,
-      "size": 3.23,
       "patch": "patch-11"
     },
     {
@@ -95718,33 +93783,6 @@
     },
     {
       "set": "wood-grave",
-      "piece": "flecks-3",
-      "x": 758.88,
-      "z": 299.56,
-      "yaw": -1.67,
-      "size": 3.95,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-long",
-      "x": 761.28,
-      "z": 298.63,
-      "yaw": -0.25,
-      "size": 6.37,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-crescent",
-      "x": 769.28,
-      "z": 300.03,
-      "yaw": 2.68,
-      "size": 6.6,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
       "piece": "flecks-2",
       "x": 774.35,
       "z": 298.19,
@@ -95790,51 +93828,6 @@
     },
     {
       "set": "wood-grave",
-      "piece": "flecks-1",
-      "x": 753.43,
-      "z": 301.85,
-      "yaw": -2.71,
-      "size": 2.92,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-1",
-      "x": 760.57,
-      "z": 304.53,
-      "yaw": -2.31,
-      "size": 4.28,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-1",
-      "x": 761.06,
-      "z": 305.62,
-      "yaw": 2.36,
-      "size": 4.2,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-1",
-      "x": 771.6,
-      "z": 301.87,
-      "yaw": 0.16,
-      "size": 3.75,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-1",
-      "x": 772.7,
-      "z": 305.97,
-      "yaw": -2.53,
-      "size": 2.91,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
       "piece": "moss-long",
       "x": 779.12,
       "z": 302.0,
@@ -95858,42 +93851,6 @@
       "z": 306.09,
       "yaw": -2.16,
       "size": 4.12,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-crescent",
-      "x": 752.75,
-      "z": 307.67,
-      "yaw": -0.66,
-      "size": 6.81,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-round",
-      "x": 756.64,
-      "z": 310.38,
-      "yaw": 1.84,
-      "size": 6.01,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-3",
-      "x": 761.16,
-      "z": 310.5,
-      "yaw": 1.88,
-      "size": 3.81,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-long",
-      "x": 771.74,
-      "z": 307.87,
-      "yaw": 0.6,
-      "size": 7.14,
       "patch": "patch-11"
     },
     {
@@ -95934,42 +93891,6 @@
     },
     {
       "set": "wood-grave",
-      "piece": "flecks-3",
-      "x": 753.23,
-      "z": 312.65,
-      "yaw": 2.63,
-      "size": 3.59,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-2",
-      "x": 757.87,
-      "z": 313.85,
-      "yaw": -1.65,
-      "size": 4.07,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-crescent",
-      "x": 764.87,
-      "z": 314.97,
-      "yaw": 0.62,
-      "size": 7.15,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-round",
-      "x": 767.37,
-      "z": 316.2,
-      "yaw": -2.14,
-      "size": 7.38,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
       "piece": "moss-round",
       "x": 773.68,
       "z": 315.5,
@@ -95984,33 +93905,6 @@
       "z": 314.59,
       "yaw": -2.26,
       "size": 6.54,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-1",
-      "x": 758.24,
-      "z": 318.98,
-      "yaw": -0.71,
-      "size": 4.04,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-2",
-      "x": 763.58,
-      "z": 319.42,
-      "yaw": -2.26,
-      "size": 2.99,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-long",
-      "x": 770.25,
-      "z": 317.6,
-      "yaw": 2.78,
-      "size": 7.57,
       "patch": "patch-11"
     },
     {
@@ -96249,24 +94143,6 @@
     },
     {
       "set": "wood-grave",
-      "piece": "branch-3",
-      "x": 760.17,
-      "z": 269.72,
-      "yaw": 1.91,
-      "size": 1.78,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "beech-1",
-      "x": 762.94,
-      "z": 270.75,
-      "yaw": -1.37,
-      "size": 0.89,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
       "piece": "leaves-3",
       "x": 768.09,
       "z": 271.42,
@@ -96321,33 +94197,6 @@
     },
     {
       "set": "wood-grave",
-      "piece": "branch-2",
-      "x": 761.6,
-      "z": 275.01,
-      "yaw": -2.21,
-      "size": 1.54,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "beech-2",
-      "x": 762.31,
-      "z": 273.35,
-      "yaw": -1.71,
-      "size": 0.61,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "oak-3",
-      "x": 766.13,
-      "z": 274.24,
-      "yaw": 3.06,
-      "size": 0.78,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
       "piece": "twig-3",
       "x": 798.24,
       "z": 273.37,
@@ -96362,33 +94211,6 @@
       "z": 275.24,
       "yaw": -3.14,
       "size": 0.79,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "leaves-3",
-      "x": 760.79,
-      "z": 278.29,
-      "yaw": -2.59,
-      "size": 1.07,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "twig-3",
-      "x": 763.23,
-      "z": 278.73,
-      "yaw": 0.57,
-      "size": 1.45,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "maple-1",
-      "x": 765.92,
-      "z": 278.52,
-      "yaw": 1.03,
-      "size": 0.78,
       "patch": "patch-11"
     },
     {
@@ -96420,51 +94242,6 @@
     },
     {
       "set": "wood-grave",
-      "piece": "maple-3",
-      "x": 753.15,
-      "z": 282.06,
-      "yaw": -1.7,
-      "size": 1.03,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "maple-1",
-      "x": 756.22,
-      "z": 281.35,
-      "yaw": -2.3,
-      "size": 0.66,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "oak-4",
-      "x": 761.49,
-      "z": 280.52,
-      "yaw": 1.32,
-      "size": 0.62,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "beech-2",
-      "x": 762.89,
-      "z": 280.17,
-      "yaw": 1.32,
-      "size": 0.97,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "maple-2",
-      "x": 765.79,
-      "z": 279.86,
-      "yaw": -0.2,
-      "size": 0.93,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
       "piece": "root-1",
       "x": 791.51,
       "z": 281.01,
@@ -96488,42 +94265,6 @@
       "z": 281.35,
       "yaw": -1.7,
       "size": 0.65,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "oak-2",
-      "x": 756.35,
-      "z": 284.7,
-      "yaw": 2.54,
-      "size": 0.71,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "twig-1",
-      "x": 759.5,
-      "z": 286.8,
-      "yaw": 2.15,
-      "size": 1.01,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "leaves-3",
-      "x": 763.52,
-      "z": 284.45,
-      "yaw": 1.16,
-      "size": 1.87,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "maple-2",
-      "x": 766.47,
-      "z": 285.11,
-      "yaw": 1.35,
-      "size": 0.8,
       "patch": "patch-11"
     },
     {
@@ -96564,42 +94305,6 @@
     },
     {
       "set": "wood-grave",
-      "piece": "root-1",
-      "x": 753.12,
-      "z": 289.03,
-      "yaw": 1.22,
-      "size": 2.86,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "maple-1",
-      "x": 756.02,
-      "z": 288.08,
-      "yaw": -0.76,
-      "size": 1.04,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "branch-1",
-      "x": 759.9,
-      "z": 289.85,
-      "yaw": -1.95,
-      "size": 1.83,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "oak-4",
-      "x": 765.51,
-      "z": 287.13,
-      "yaw": 3.14,
-      "size": 0.45,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
       "piece": "oak-1",
       "x": 789.35,
       "z": 290.06,
@@ -96636,33 +94341,6 @@
     },
     {
       "set": "wood-grave",
-      "piece": "maple-1",
-      "x": 752.25,
-      "z": 290.93,
-      "yaw": -2.49,
-      "size": 1.14,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "maple-1",
-      "x": 754.6,
-      "z": 293.03,
-      "yaw": 1.46,
-      "size": 0.61,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "maple-4",
-      "x": 761.04,
-      "z": 292.15,
-      "yaw": 1.7,
-      "size": 0.35,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
       "piece": "oak-3",
       "x": 790.58,
       "z": 292.0,
@@ -96695,15 +94373,6 @@
       "z": 294.13,
       "yaw": -1.68,
       "size": 0.82,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "oak-2",
-      "x": 754.27,
-      "z": 296.77,
-      "yaw": -2.83,
-      "size": 0.9,
       "patch": "patch-11"
     },
     {
@@ -96745,15 +94414,6 @@
     {
       "set": "wood-grave",
       "piece": "beech-2",
-      "x": 754.11,
-      "z": 301.26,
-      "yaw": -1.65,
-      "size": 0.9,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "beech-2",
       "x": 787.06,
       "z": 299.67,
       "yaw": -1.3,
@@ -96785,24 +94445,6 @@
       "z": 300.77,
       "yaw": 0.52,
       "size": 0.71,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "maple-3",
-      "x": 752.26,
-      "z": 302.44,
-      "yaw": -0.31,
-      "size": 0.93,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "leaves-2",
-      "x": 754.41,
-      "z": 303.19,
-      "yaw": -1.75,
-      "size": 1.15,
       "patch": "patch-11"
     },
     {
@@ -96852,15 +94494,6 @@
     },
     {
       "set": "wood-grave",
-      "piece": "oak-3",
-      "x": 752.08,
-      "z": 306.85,
-      "yaw": 0.69,
-      "size": 0.54,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
       "piece": "oak-1",
       "x": 777.88,
       "z": 306.62,
@@ -96906,51 +94539,6 @@
     },
     {
       "set": "wood-grave",
-      "piece": "maple-1",
-      "x": 753.06,
-      "z": 311.03,
-      "yaw": 2.29,
-      "size": 0.63,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "maple-4",
-      "x": 758.76,
-      "z": 310.47,
-      "yaw": 1.35,
-      "size": 0.37,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "twig-3",
-      "x": 762.13,
-      "z": 312.15,
-      "yaw": 2.44,
-      "size": 1.51,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "oak-3",
-      "x": 766.96,
-      "z": 310.13,
-      "yaw": -0.1,
-      "size": 0.95,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "oak-3",
-      "x": 771.76,
-      "z": 311.91,
-      "yaw": 1.84,
-      "size": 0.66,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
       "piece": "maple-2",
       "x": 775.06,
       "z": 312.09,
@@ -96983,42 +94571,6 @@
       "z": 310.49,
       "yaw": -1.76,
       "size": 2.2,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "beech-1",
-      "x": 754.56,
-      "z": 313.49,
-      "yaw": 0.48,
-      "size": 0.79,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "beech-4",
-      "x": 758.24,
-      "z": 314.38,
-      "yaw": 0.39,
-      "size": 0.51,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "leaves-1",
-      "x": 763.59,
-      "z": 313.59,
-      "yaw": 1.57,
-      "size": 0.97,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "root-2",
-      "x": 766.01,
-      "z": 315.73,
-      "yaw": -1.6,
-      "size": 2.11,
       "patch": "patch-11"
     },
     {
@@ -97059,60 +94611,6 @@
     },
     {
       "set": "wood-grave",
-      "piece": "oak-4",
-      "x": 753.84,
-      "z": 317.57,
-      "yaw": 0.46,
-      "size": 0.75,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "twig-4",
-      "x": 756.05,
-      "z": 317.53,
-      "yaw": -1.86,
-      "size": 1.36,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "branch-1",
-      "x": 760.73,
-      "z": 317.88,
-      "yaw": 1.84,
-      "size": 1.21,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "oak-1",
-      "x": 761.97,
-      "z": 317.36,
-      "yaw": -1.03,
-      "size": 0.63,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "branch-4",
-      "x": 768.12,
-      "z": 319.31,
-      "yaw": 1.23,
-      "size": 2.83,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "oak-2",
-      "x": 770.81,
-      "z": 317.3,
-      "yaw": -0.44,
-      "size": 1.1,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
       "piece": "leaves-3",
       "x": 774.99,
       "z": 317.21,
@@ -97131,74 +94629,11 @@
     },
     {
       "set": "wood-grave",
-      "piece": "twig-3",
-      "x": 754.22,
-      "z": 321.66,
-      "yaw": 1.77,
-      "size": 1.09,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "maple-1",
-      "x": 756.7,
-      "z": 322.77,
-      "yaw": 0.28,
-      "size": 1.09,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "beech-1",
-      "x": 759.87,
-      "z": 322.89,
-      "yaw": -0.33,
-      "size": 1.09,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "twig-1",
-      "x": 763.08,
-      "z": 322.25,
-      "yaw": 0.54,
-      "size": 1.24,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "twig-1",
-      "x": 767.53,
-      "z": 321.7,
-      "yaw": 1.74,
-      "size": 1.44,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "oak-4",
-      "x": 770.12,
-      "z": 321.47,
-      "yaw": -0.58,
-      "size": 0.95,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
       "piece": "twig-4",
       "x": 773.3,
       "z": 322.81,
       "yaw": 1.43,
       "size": 1.31,
-      "patch": "patch-11"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "twig-2",
-      "x": 758.26,
-      "z": 324.02,
-      "yaw": 1.97,
-      "size": 1.18,
       "patch": "patch-11"
     },
     {
@@ -99515,24 +96950,6 @@
     },
     {
       "set": "wood-grave",
-      "piece": "dust-ragged",
-      "x": 753.75,
-      "z": 361.65,
-      "yaw": 2.41,
-      "size": 11.19,
-      "patch": "patch-13"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "humus-round",
-      "x": 762.48,
-      "z": 361.93,
-      "yaw": 0.8,
-      "size": 14.35,
-      "patch": "patch-13"
-    },
-    {
-      "set": "wood-grave",
       "piece": "dust-round",
       "x": 771.79,
       "z": 383.77,
@@ -99547,51 +96964,6 @@
       "z": 384.24,
       "yaw": -1.81,
       "size": 16.57,
-      "patch": "patch-13"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-long",
-      "x": 760.64,
-      "z": 360.24,
-      "yaw": 1.91,
-      "size": 5.6,
-      "patch": "patch-13"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-long",
-      "x": 764.94,
-      "z": 356.53,
-      "yaw": -1.65,
-      "size": 5.43,
-      "patch": "patch-13"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-round",
-      "x": 766.76,
-      "z": 356.39,
-      "yaw": 2.8,
-      "size": 5.81,
-      "patch": "patch-13"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-1",
-      "x": 754.18,
-      "z": 362.75,
-      "yaw": -3.1,
-      "size": 3.69,
-      "patch": "patch-13"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-3",
-      "x": 758.42,
-      "z": 365.07,
-      "yaw": 2.76,
-      "size": 4.16,
       "patch": "patch-13"
     },
     {
@@ -99632,24 +97004,6 @@
     },
     {
       "set": "wood-grave",
-      "piece": "moss-round",
-      "x": 754.56,
-      "z": 371.82,
-      "yaw": 1.26,
-      "size": 5.68,
-      "patch": "patch-13"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-3",
-      "x": 758.23,
-      "z": 367.61,
-      "yaw": -0.78,
-      "size": 2.98,
-      "patch": "patch-13"
-    },
-    {
-      "set": "wood-grave",
       "piece": "flecks-3",
       "x": 765.58,
       "z": 371.33,
@@ -99682,24 +97036,6 @@
       "z": 369.66,
       "yaw": -0.37,
       "size": 3.51,
-      "patch": "patch-13"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "moss-long",
-      "x": 756.1,
-      "z": 373.88,
-      "yaw": -2.78,
-      "size": 7.47,
-      "patch": "patch-13"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "flecks-1",
-      "x": 763.23,
-      "z": 374.4,
-      "yaw": 0.35,
-      "size": 3.43,
       "patch": "patch-13"
     },
     {
@@ -99830,69 +97166,6 @@
     },
     {
       "set": "wood-grave",
-      "piece": "maple-4",
-      "x": 762.56,
-      "z": 354.57,
-      "yaw": 2.25,
-      "size": 1.1,
-      "patch": "patch-13"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "maple-3",
-      "x": 767.72,
-      "z": 356.81,
-      "yaw": -2.09,
-      "size": 0.61,
-      "patch": "patch-13"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "oak-3",
-      "x": 769.18,
-      "z": 355.74,
-      "yaw": -2.9,
-      "size": 0.94,
-      "patch": "patch-13"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "oak-3",
-      "x": 752.61,
-      "z": 360.35,
-      "yaw": -1.36,
-      "size": 0.99,
-      "patch": "patch-13"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "branch-4",
-      "x": 756.3,
-      "z": 359.08,
-      "yaw": -0.76,
-      "size": 2.4,
-      "patch": "patch-13"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "beech-1",
-      "x": 758.67,
-      "z": 360.3,
-      "yaw": -1.62,
-      "size": 0.5,
-      "patch": "patch-13"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "beech-4",
-      "x": 763.36,
-      "z": 359.64,
-      "yaw": 2.83,
-      "size": 0.5,
-      "patch": "patch-13"
-    },
-    {
-      "set": "wood-grave",
       "piece": "branch-4",
       "x": 768.57,
       "z": 358.84,
@@ -99929,51 +97202,6 @@
     },
     {
       "set": "wood-grave",
-      "piece": "leaves-3",
-      "x": 751.5,
-      "z": 363.2,
-      "yaw": 2.06,
-      "size": 1.26,
-      "patch": "patch-13"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "twig-3",
-      "x": 755.77,
-      "z": 360.8,
-      "yaw": 1.19,
-      "size": 0.75,
-      "patch": "patch-13"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "branch-2",
-      "x": 758.7,
-      "z": 361.41,
-      "yaw": -1.21,
-      "size": 2.38,
-      "patch": "patch-13"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "twig-4",
-      "x": 764.06,
-      "z": 361.18,
-      "yaw": 1.01,
-      "size": 1.1,
-      "patch": "patch-13"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "root-2",
-      "x": 765.79,
-      "z": 361.79,
-      "yaw": -2.24,
-      "size": 2.09,
-      "patch": "patch-13"
-    },
-    {
-      "set": "wood-grave",
       "piece": "maple-1",
       "x": 770.31,
       "z": 361.67,
@@ -100006,33 +97234,6 @@
       "z": 362.2,
       "yaw": -2.53,
       "size": 1.41,
-      "patch": "patch-13"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "root-1",
-      "x": 752.66,
-      "z": 367.77,
-      "yaw": -1.43,
-      "size": 2.42,
-      "patch": "patch-13"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "beech-2",
-      "x": 757.51,
-      "z": 366.71,
-      "yaw": 1.84,
-      "size": 0.88,
-      "patch": "patch-13"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "maple-3",
-      "x": 758.34,
-      "z": 364.84,
-      "yaw": 0.17,
-      "size": 0.6,
       "patch": "patch-13"
     },
     {
@@ -100078,33 +97279,6 @@
       "z": 365.11,
       "yaw": -2.92,
       "size": 1.94,
-      "patch": "patch-13"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "leaves-1",
-      "x": 751.75,
-      "z": 368.44,
-      "yaw": 1.28,
-      "size": 1.73,
-      "patch": "patch-13"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "maple-1",
-      "x": 757.45,
-      "z": 368.46,
-      "yaw": -0.81,
-      "size": 0.61,
-      "patch": "patch-13"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "maple-3",
-      "x": 758.3,
-      "z": 371.0,
-      "yaw": 3.11,
-      "size": 1.03,
       "patch": "patch-13"
     },
     {
@@ -100172,42 +97346,6 @@
     },
     {
       "set": "wood-grave",
-      "piece": "maple-2",
-      "x": 754.21,
-      "z": 374.16,
-      "yaw": -2.1,
-      "size": 0.81,
-      "patch": "patch-13"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "beech-2",
-      "x": 756.42,
-      "z": 373.83,
-      "yaw": -0.22,
-      "size": 0.69,
-      "patch": "patch-13"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "twig-3",
-      "x": 761.36,
-      "z": 374.39,
-      "yaw": 0.38,
-      "size": 0.69,
-      "patch": "patch-13"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "twig-2",
-      "x": 764.18,
-      "z": 373.72,
-      "yaw": -2.09,
-      "size": 0.84,
-      "patch": "patch-13"
-    },
-    {
-      "set": "wood-grave",
       "piece": "root-2",
       "x": 766.02,
       "z": 374.64,
@@ -100244,15 +97382,6 @@
     },
     {
       "set": "wood-grave",
-      "piece": "leaves-2",
-      "x": 759.26,
-      "z": 377.5,
-      "yaw": 1.38,
-      "size": 1.23,
-      "patch": "patch-13"
-    },
-    {
-      "set": "wood-grave",
       "piece": "beech-2",
       "x": 764.83,
       "z": 376.34,
@@ -100285,15 +97414,6 @@
       "z": 375.84,
       "yaw": -0.53,
       "size": 2.61,
-      "patch": "patch-13"
-    },
-    {
-      "set": "wood-grave",
-      "piece": "branch-3",
-      "x": 759.62,
-      "z": 380.52,
-      "yaw": 0.11,
-      "size": 1.5,
       "patch": "patch-13"
     },
     {
