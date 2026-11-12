@@ -59,7 +59,8 @@
       "Cliff rims blend into the ground beside them, and cliff faces in canyon shade are no longer near black.",
       "Map editor: Slope's Rebuild hills remakes every hill on a map.",
       "Map editor: ramps are objects you can select and resize, with straight or natural hill edges, and they snap to the nearest cliff.",
-      "Substance Deposits are now glowing blue wells cradled by ancient roots."
+      "Substance Deposits are now glowing blue wells cradled by ancient roots.",
+      "Substance wells are twice as large, with magic swirling in their pools and seeping from their roots."
     ],
     "fixed": [
       "Changing a map's weather or time of day in the editor no longer resets its atmosphere.",

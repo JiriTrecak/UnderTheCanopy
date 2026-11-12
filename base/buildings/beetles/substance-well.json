@@ -9,12 +9,12 @@
   },
   "vision": 14,
   "footprint": {
-    "width": 8,
-    "depth": 8
+    "width": 16,
+    "depth": 16
   },
   "entrance": {
     "x": 0.5,
-    "y": 4.5
+    "y": 8.5
   },
   "creation": {
     "method": "construct",
@@ -57,7 +57,7 @@
     "priority": 25,
     "category": "category.build"
   },
-  "modelScale": 1,
+  "modelScale": 2,
   "presentation": {
     "effects": [
       {

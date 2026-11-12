@@ -3,15 +3,15 @@
   "model": "asset.models.resources.substance-deposit",
   "icon": "asset.portraits.resources.substance-deposit",
   "footprint": {
-    "width": 8,
-    "depth": 8
+    "width": 16,
+    "depth": 16
   },
   "constructionClearance": 3,
   "behaviors": {},
   "yield": 1500,
   "entrance": {
     "x": 0.5,
-    "y": 4.5
+    "y": 8.5
   },
   "body": {
     "maxHp": 1500,
@@ -34,7 +34,7 @@
         "socket": "socket_pool"
       },
       {
-        "effect": "effect.buildings.substance-deposit-motes",
+        "effect": "effect.buildings.substance-well-pool",
         "state": "always",
         "socket": "socket_pool"
       },
@@ -54,5 +54,6 @@
         "socket": "socket_drip_c"
       }
     ]
-  }
+  },
+  "modelScale": 2
 }
