@@ -30,13 +30,17 @@ pub(super) fn frame() -> egui::Frame {
 }
 
 /// A segment of a choice.
-fn segment(ui: &mut Ui, on: bool, text: &str) -> bool {
+pub(super) fn segment(ui: &mut Ui, on: bool, text: &str) -> bool {
     ui.selectable_label(on, RichText::new(text).size(12.0))
         .clicked()
 }
 
 /// A row of segments, wrapping; the one clicked.
-fn segments<T: Copy + PartialEq>(ui: &mut Ui, current: T, options: &[(T, &str)]) -> Option<T> {
+pub(super) fn segments<T: Copy + PartialEq>(
+    ui: &mut Ui,
+    current: T,
+    options: &[(T, &str)],
+) -> Option<T> {
     let mut chosen = None;
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
@@ -115,13 +119,13 @@ fn tools_row<T: Copy + PartialEq>(
 }
 
 /// A titled group of settings.
-fn section(ui: &mut Ui, title: &str) {
+pub(super) fn section(ui: &mut Ui, title: &str) {
     ui.add_space(12.0);
     ui.label(crate::widgets::eyebrow(title));
     ui.add_space(4.0);
 }
 
-fn note(ui: &mut Ui, text: &str) {
+pub(super) fn note(ui: &mut Ui, text: &str) {
     ui.add_space(2.0);
     ui.label(RichText::new(text).size(11.5).color(MUTED));
 }
@@ -741,6 +745,8 @@ pub(super) fn panel(ui: &mut Ui, session: &mut Session, sub: Sub) {
         }
         Sub::Details => detail_settings(ui, session),
         Sub::Scatter => scatter_settings(ui, session),
+        // Its panel makes edits (`super::patch::panel`, from the map panel).
+        Sub::Patch => {}
         Sub::Plants | Sub::Gameplay | Sub::Scenery | Sub::Cameras => {
             let section_of = sub.section().unwrap_or(Section::Gameplay);
             place_settings(ui, session, section_of);

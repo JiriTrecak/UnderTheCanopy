@@ -79,6 +79,7 @@ pub enum Tool {
     MapShape(MapShapeArgs),
     MapDetails(MapDetailsArgs),
     MapScatter(MapScatterArgs),
+    MapPatch(MapPatchArgs),
     MapLights(MapLightsArgs),
     MapPlace(MapPlaceArgs),
     MapRemove(MapRemoveArgs),
@@ -496,6 +497,41 @@ pub struct MapScatterArgs {
     pub symmetry: Option<String>,
 }
 
+/// The Patch tool's tool (D169): a map's procedural patches, each one object whose
+/// recipe lays scenery and soft ground by distance from its edge; one undo step each.
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct MapPatchArgs {
+    /// The map: its id or its package path.
+    pub map: String,
+    /// - list: the recipes (`landscape/patches/`) and the map's patches;
+    /// - create: a new patch of `recipe`, its outline brushed along `points` with
+    ///   `radius` (one point: a round patch) or given as `outline`;
+    /// - edit: patch `id` with a new `recipe`, `density`, `seed` or `outline`, a stroke
+    ///   brushed onto it (`points`, `radius`; `cut` takes it out) or `move` [dx, dz];
+    ///   it is made again;
+    /// - delete: patch `id` and everything it made.
+    pub op: String,
+    /// edit, delete: the patch's id (list names them).
+    pub id: Option<String>,
+    /// create, edit: the recipe's id (`patch.forest-grove`) or name.
+    pub recipe: Option<String>,
+    /// create, edit: its density against its recipe, 0.1–3 (default 1).
+    pub density: Option<f64>,
+    /// create, edit: its seed (create's default 1): the same patch makes the same pieces.
+    pub seed: Option<u64>,
+    /// create, edit: a stroke in world cells (x, z) the brush goes along.
+    pub points: Option<Vec<[f32; 2]>>,
+    /// The brush's radius in metres (default 12, at most 48).
+    pub radius: Option<f32>,
+    /// edit with points: cut the stroke out of the patch instead of adding it.
+    pub cut: Option<bool>,
+    /// create, edit: the outline itself, rings of world points [x, z] (even-odd).
+    pub outline: Option<Vec<Vec<[f64; 2]>>>,
+    /// edit: moves it by [dx, dz] cells.
+    #[serde(rename = "move")]
+    pub shift: Option<[f32; 2]>,
+}
+
 /// The light layer's tool (M7): the placed lights in a box, and changes to many of them
 /// and to the sun, as one undo step.
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
@@ -854,6 +890,16 @@ impl Handler {
         Parameters(args): Parameters<MapScatterArgs>,
     ) -> Result<CallToolResult, ErrorData> {
         self.ask(Tool::MapScatter(args)).await
+    }
+
+    #[tool(
+        description = "A map's procedural patches (D169), as the block editor's Patch tool makes them, one undo step each: list the recipes and the map's patches; create a patch of a recipe from a brushed outline (points and radius) or an outline; edit one (recipe, density, seed, a new outline, a stroke added or cut, a move): it is made again from its seed; delete one with everything it made. A patch lays ordinary scenery and soft ground details, light and small at its edge, fuller and bigger towards its core. Dress the ground between lanes and the frame, not the fighting ground."
+    )]
+    async fn map_patch(
+        &self,
+        Parameters(args): Parameters<MapPatchArgs>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.ask(Tool::MapPatch(args)).await
     }
 
     #[tool(
@@ -1265,6 +1311,7 @@ pub fn parse(name: &str, args: Value) -> Result<Tool, String> {
         "map_shape" => Tool::MapShape(arg(args)?),
         "map_details" => Tool::MapDetails(arg(args)?),
         "map_scatter" => Tool::MapScatter(arg(args)?),
+        "map_patch" => Tool::MapPatch(arg(args)?),
         "map_lights" => Tool::MapLights(arg(args)?),
         "map_place" => Tool::MapPlace(arg(args)?),
         "map_remove" => Tool::MapRemove(arg(args)?),
@@ -1325,7 +1372,7 @@ pub fn needs_approval(name: &str, args: &Value) -> bool {
 
 #[tool_handler(
     name = "Under the Canopy editor",
-    instructions = "Edits the game's base package (units, buildings, items, abilities, effects, races, rules, assets, maps) through the open editor. Find documents with list_elements, read them with read_document and their shape with document_schema, change them with edit (one undo step per call), check with problems, then save. Maps have their own tools: create_map, map_blocks (the block editor, D80), map_ramps (its ramps and hills, D160), map_shape (its Shape brushes, D122), map_details (its Detail brush: stones, pebbles, stains and leaves on the ground, D133), map_scatter (its Scatter brush: clover, moss, lily pads as scenery at a density, D164), map_lights (its lights and the sun), map_place, map_remove, map_info, map_picture and map_atmosphere; atmosphere_info reads an atmosphere (D124). Campaigns too: create_campaign, campaign_steps, add_campaign_step, move_campaign_step, remove_campaign_step, set_campaign_step, set_mission_tech, mission_tech_tree, set_mission_players, campaign_outline, set_campaign_outline and campaign_read_through (docs/campaign.md); outline pictures: generate_image and view_image (skill canopy-outlines for ideation). Sounds: sound_events, generate_sound, pick_sound and keep_voice (D97, skill canopy-sounds). The Combat Lab: lab_run (scenarios are documents under @labs/). open shows a document to the user. read_skill lists and reads the repository's skills (canopy-editor covers the editor and these tools; the canopy-* skills the formats); read_doc reads docs/*.md."
+    instructions = "Edits the game's base package (units, buildings, items, abilities, effects, races, rules, assets, maps) through the open editor. Find documents with list_elements, read them with read_document and their shape with document_schema, change them with edit (one undo step per call), check with problems, then save. Maps have their own tools: create_map, map_blocks (the block editor, D80), map_ramps (its ramps and hills, D160), map_shape (its Shape brushes, D122), map_details (its Detail brush: stones, pebbles, stains and leaves on the ground, D133), map_scatter (its Scatter brush: clover, moss, lily pads as scenery at a density, D164), map_patch (its Patch tool: a procedural grove of forest floor as one object, D169), map_lights (its lights and the sun), map_place, map_remove, map_info, map_picture and map_atmosphere; atmosphere_info reads an atmosphere (D124). Campaigns too: create_campaign, campaign_steps, add_campaign_step, move_campaign_step, remove_campaign_step, set_campaign_step, set_mission_tech, mission_tech_tree, set_mission_players, campaign_outline, set_campaign_outline and campaign_read_through (docs/campaign.md); outline pictures: generate_image and view_image (skill canopy-outlines for ideation). Sounds: sound_events, generate_sound, pick_sound and keep_voice (D97, skill canopy-sounds). The Combat Lab: lab_run (scenarios are documents under @labs/). open shows a document to the user. read_skill lists and reads the repository's skills (canopy-editor covers the editor and these tools; the canopy-* skills the formats); read_doc reads docs/*.md."
 )]
 impl ServerHandler for Handler {}
 

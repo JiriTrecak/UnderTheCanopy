@@ -351,6 +351,16 @@ fn definitions(content: &Content) -> HashMap<&str, &SceneryDefinition> {
 impl Ground {
     /// The ground of `map`; `content` gives the scenery's blockers and the start's room.
     pub fn of(map: &UtcMap, content: &Content) -> Result<Self, String> {
+        Self::of_where(map, content, |_| true)
+    }
+
+    /// [`Ground::of`] with only the scenery `standing` lets through (a patch made again
+    /// leaves its own old pieces out, D169).
+    pub fn of_where(
+        map: &UtcMap,
+        content: &Content,
+        standing_by: impl Fn(&canopy_content::map::AuthoredObject) -> bool,
+    ) -> Result<Self, String> {
         let blocks = Blocks::of(&map.authoring.terrain)
             .ok_or("This map has no blocks")?
             .map_err(|e| e.to_string())?;
@@ -375,7 +385,12 @@ impl Ground {
         let by = definitions(content);
         let mut standing = Vec::new();
         let mut pieces = Vec::new();
-        for o in map.authoring.objects.iter().filter(|o| o.visible) {
+        for o in map
+            .authoring
+            .objects
+            .iter()
+            .filter(|o| o.visible && standing_by(o))
+        {
             let Some(s) = by.get(o.asset.as_str()) else {
                 continue;
             };
@@ -407,6 +422,12 @@ impl Ground {
             }
         }
         Ok(Self::new(map.size, blocks, kept, standing, pieces))
+    }
+
+    /// Bare ground of `blocks`: nothing kept off, nothing standing (tests).
+    #[cfg(test)]
+    pub(crate) fn bare(size: u32, blocks: Blocks) -> Self {
+        Self::new(size, blocks, Vec::new(), Vec::new(), Vec::new())
     }
 
     fn new(
@@ -456,9 +477,35 @@ impl Ground {
         }
     }
 
+    /// Whether a ground piece reaching `r` may stand at (`x`, `z`) as the Area mode lays
+    /// it: one kind of ground and level under its footprint, out of starts, buildings and
+    /// other scenery's blockers.
+    pub(crate) fn takes(&self, x: f32, z: f32, r: f32) -> bool {
+        self.fits_in(Mode::Area, 1.0, x, z, r).is_some()
+    }
+
+    /// Whether something flat reaching `r` (a ground detail) lies at (`x`, `z`) on one
+    /// open or forest-floor ground at one level, off water, ramps and edges.
+    pub(crate) fn lies_flat(&self, x: f32, z: f32, r: f32) -> bool {
+        let here = self.cell(x, z);
+        matches!(here, Cell::Open(_) | Cell::Frame(_))
+            && [(r, 0.0), (-r, 0.0), (0.0, r), (0.0, -r)]
+                .iter()
+                .all(|(dx, dz)| self.cell(x + dx, z + dz) == here)
+    }
+
+    /// The pieces standing on the map: scenery id, middle and footprint.
+    pub(crate) fn footprints(&self) -> &[(String, f32, f32, f32)] {
+        &self.pieces
+    }
+
     /// Whether a piece reaching `r` may lie at (`x`, `z`) for `lay`, and how likely it is
     /// kept there (water thins out from the banks); none where it may not.
     fn fits(&self, lay: &Lay, x: f32, z: f32, r: f32) -> Option<f32> {
+        self.fits_in(lay.mode, lay.reach, x, z, r)
+    }
+
+    fn fits_in(&self, mode: Mode, reach_cells: f32, x: f32, z: f32, r: f32) -> Option<f32> {
         let here = self.cell(x, z);
         // Its footprint lies on the same ground: never over an edge, a ramp or a bank.
         let reach = r * 0.6;
@@ -479,7 +526,7 @@ impl Ground {
         if self.standing.iter().any(|s| s.covers(x, z)) {
             return None;
         }
-        match (lay.mode, here) {
+        match (mode, here) {
             (Mode::Water, Cell::Water(_)) => {
                 let bank = self.nearest(x, z, FALLOFF, |c| !matches!(c, Cell::Water(_)));
                 let near = 1.0 - bank.unwrap_or(FALLOFF) / FALLOFF;
@@ -488,20 +535,20 @@ impl Ground {
             (Mode::Water, _) | (_, Cell::Water(_)) => None,
             (Mode::Area, Cell::Open(_) | Cell::Frame(_)) => Some(1.0),
             (Mode::Rim, Cell::Open(level) | Cell::Frame(level)) => self
-                .nearest(x, z, lay.reach, |c| match c {
+                .nearest(x, z, reach_cells, |c| match c {
                     Cell::Open(l) | Cell::Frame(l) | Cell::Water(l) | Cell::Closed(l) => l < level,
                     Cell::Void => true,
                     _ => false,
                 })
                 .map(|_| 1.0),
             (Mode::Foot, Cell::Open(level) | Cell::Frame(level)) => self
-                .nearest(x, z, lay.reach, |c| match c {
+                .nearest(x, z, reach_cells, |c| match c {
                     Cell::Open(l) | Cell::Frame(l) | Cell::Closed(l) => l > level,
                     _ => false,
                 })
                 .map(|_| 1.0),
             (Mode::Bank, Cell::Open(_) | Cell::Frame(_)) => self
-                .nearest(x, z, lay.reach, |c| matches!(c, Cell::Water(_)))
+                .nearest(x, z, reach_cells, |c| matches!(c, Cell::Water(_)))
                 .map(|_| 1.0),
             _ => None,
         }
@@ -530,10 +577,10 @@ impl Ground {
 
 /// Chances that come the same on every machine (SplitMix64), one stream for each point
 /// of a stroke.
-struct Chance(u64);
+pub(crate) struct Chance(u64);
 
 impl Chance {
-    fn new(seed: u64, stream: u64) -> Self {
+    pub(crate) fn new(seed: u64, stream: u64) -> Self {
         let mut chance = Chance(seed ^ stream.wrapping_mul(0x9E37_79B9_7F4A_7C15));
         chance.next();
         chance
@@ -548,19 +595,19 @@ impl Chance {
     }
 
     /// From 0 up to, not including, 1.
-    fn unit(&mut self) -> f32 {
+    pub(crate) fn unit(&mut self) -> f32 {
         (self.next() >> 40) as f32 / (1u64 << 24) as f32
     }
 }
 
 /// Where pieces lie, for keeping new ones off them.
-struct Field {
+pub(crate) struct Field {
     cell: f32,
     cells: HashMap<(i32, i32), Vec<[f32; 3]>>,
 }
 
 impl Field {
-    fn new(widest: f32) -> Self {
+    pub(crate) fn new(widest: f32) -> Self {
         Self {
             cell: (2.0 * widest).max(1.0),
             cells: HashMap::new(),
@@ -574,14 +621,14 @@ impl Field {
         )
     }
 
-    fn add(&mut self, x: f32, z: f32, r: f32) {
+    pub(crate) fn add(&mut self, x: f32, z: f32, r: f32) {
         self.cells
             .entry(self.key(x, z))
             .or_default()
             .push([x, z, r]);
     }
 
-    fn free(&self, x: f32, z: f32, r: f32) -> bool {
+    pub(crate) fn free(&self, x: f32, z: f32, r: f32) -> bool {
         let (cx, cz) = self.key(x, z);
         for dz in -1..=1 {
             for dx in -1..=1 {
@@ -700,7 +747,7 @@ fn scatter_beside(ground: &Ground, lay: &Lay, path: &[[f32; 2]], beside: &[Laid]
     out
 }
 
-fn rounded(v: f32) -> f32 {
+pub(crate) fn rounded(v: f32) -> f32 {
     (v * 100.0).round() / 100.0
 }
 

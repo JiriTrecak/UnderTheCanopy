@@ -383,6 +383,7 @@ mod tests {
             z,
             yaw,
             size,
+            patch: None,
         }
     }
 

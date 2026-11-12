@@ -107,6 +107,14 @@ pub fn validate(map: &UtcMap, content: &Content) -> Vec<Error> {
         );
     }
     scenery_looks(&mut v);
+    for (i, patch) in map.authoring.patches.iter().enumerate() {
+        if !content.patches.contains_key(&patch.recipe) {
+            v.fail(
+                format!("authoring.patches[{i}].recipe"),
+                format!("unknown patch recipe {}", patch.recipe),
+            );
+        }
+    }
     for (i, id) in map.music.iter().flatten().enumerate() {
         match content.sounds.get(id.as_str()) {
             Some(e) if e.category == crate::sounds::SoundCategory::Music => {}

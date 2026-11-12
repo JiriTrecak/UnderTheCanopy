@@ -317,6 +317,15 @@ impl TabViewer for Viewer<'_> {
                             .ok()
                             .flatten()
                             .is_some(),
+                        patches: self
+                            .store
+                            .get(&format!(
+                                "{root}/{}",
+                                canopy_content::map::package::PATCHES_FILE
+                            ))
+                            .ok()
+                            .flatten()
+                            .is_some(),
                         script: self
                             .store
                             .get(&format!(

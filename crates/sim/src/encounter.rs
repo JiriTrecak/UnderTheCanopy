@@ -395,6 +395,7 @@ pub fn sandbox(entities: Vec<Placement>, camps: Vec<Camp>) -> UtcMap {
             version: Version,
             objects: Vec::new(),
             details: Vec::new(),
+            patches: Vec::new(),
         },
     }
 }
