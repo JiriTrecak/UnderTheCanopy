@@ -25,7 +25,7 @@ pub const ICONS: &[&str] = &[
     "asset.icons.item-thornband",
     "asset.icons.item-firefly-pendant",
     "asset.icons.item-resin-salve",
-    "asset.icons.resource-amber",
+    "asset.icons.resources.nectar",
     "asset.portraits.resources.substance-deposit",
     "asset.icons.resource-root",
     "asset.icons.resource-supply",
@@ -106,21 +106,21 @@ pub const COMMANDS: [Command; 12] = [
         name: "Sunlit Sap",
         key: "D",
         body: "Heals a friendly unit for [b]200[/b] health, or deals half that to undead.",
-        costs: &[("asset.icons.resource-amber", "65")],
+        costs: &[("asset.icons.resources.nectar", "65")],
     },
     Command {
         icon: "asset.icons.ability-ants-gardener-spore-cloud",
         name: "Entangling Roots",
         key: "F",
         body: "Roots bind an enemy for 6 seconds, dealing 15 damage per second.\n[color=#ff8a65]Requires level 3.[/color]",
-        costs: &[("asset.icons.resource-amber", "75")],
+        costs: &[("asset.icons.resources.nectar", "75")],
     },
     Command {
         icon: "asset.icons.ability-ants-general-war-column",
         name: "Warcry",
         key: "Z",
         body: "Nearby allies deal 25% more damage for 30 seconds.",
-        costs: &[("asset.icons.resource-amber", "50")],
+        costs: &[("asset.icons.resources.nectar", "50")],
     },
     Command {
         icon: "asset.icons.command-build",
@@ -136,7 +136,7 @@ pub const COMMANDS: [Command; 12] = [
         body: "Choose an advanced structure to build.",
         costs: &[
             ("asset.portraits.resources.substance-deposit", "120"),
-            ("asset.icons.resource-amber", "80"),
+            ("asset.icons.resources.nectar", "80"),
         ],
     },
     Command {
@@ -253,7 +253,7 @@ pub fn populate_hud(ui: &mut Ui) {
 
     let resources = find(ui, "hud/dock/actions/resources");
     let rows = [
-        ("asset.icons.resource-amber", "1,240", "Amber"),
+        ("asset.icons.resources.nectar", "1,240", "Nectar"),
         (
             "asset.portraits.resources.substance-deposit",
             "860",

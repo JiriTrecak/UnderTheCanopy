@@ -29,6 +29,8 @@ What we don't take: sci-fi hard surfaces, neon, and its budget (its recommended 
 
 ## Environment: the forest floor at low sun
 
+**One biome: Wood Grave (D170, 2026-11-12).** The game has one biome and one feel, `wood-grave` (`base/landscape/biomes/wood-grave.json`): warm forest soil, mossy fieldstone cliffs, clover heights, dark pools and the giants' frame (D161–D166). Every map stands on it; a map varies only by its hour, weather and what its author places, never by a look of its own. Frozen Dream's winter, Underleaf, Charred, the forest-floor trial and the kit bench were learnings and are deleted; the sections below that describe them are history.
+
 **The army comes first (Jiri, 2026-10-18).** ZeroSpace reads because its backdrops are clean and toned down against the army, and the same rule holds here:
 - **Playable ground** is a calm, smooth, almost uniform realistic surface. It has low contrast, a slightly muted colour and only soft, large-scale variation: just enough detail to sell the illusion of a real surface. It never carries busy texture or scattered objects.
 - **Non-playable areas**, such as trunks, roots, ferns and the map border, carry the rich detail, and are still a little darker and less saturated than the units.
@@ -44,7 +46,7 @@ The rest of this section serves that rule.
 
 - **Light.** Late-afternoon sun, low and warm (amber), with cool teal-blue shadows. The canopy breaks the sun into patches that drift slowly (a light pattern multiplied into the sun term). The tone mapper gets a shoulder instead of today's clip (D31).
 - **Ground.** Moss, compacted soil, leaf litter and needle dust as soft, muted materials: height-blended layers and gentle detail normals, never dense grass geometry. Litter, pebbles and twigs belong to the non-playable areas.
-- **Biomes swap only ground, frame and light (tested 2026-10-18).** The same frame, with the same beetle base, amber and workers, was re-dressed in five biomes. In every one, the base and the amber stayed the clear focus: `art/styles/target-frost-base.jpg` and `target-biome-light-forest.jpg`, `-dark-forest.jpg`, `-corrupted.jpg`, `-fall.jpg`. A biome is therefore three things over shared units, buildings and resources:
+- **Biomes swap only ground, frame and light (tested 2026-10-18; exploration, settled by D170's one biome).** The same frame, with the same beetle base, amber and workers, was re-dressed in five biomes. In every one, the base and the amber stayed the clear focus: `art/styles/target-frost-base.jpg` and `target-biome-light-forest.jpg`, `-dark-forest.jpg`, `-corrupted.jpg`, `-fall.jpg`. A biome is therefore three things over shared units, buildings and resources:
   - a calm ground material;
   - a frame set (vegetation and the colossal trunk);
   - lighting with a colour grade.
@@ -414,6 +416,8 @@ What the scene uses for it:
 Still to do: the overhead leaf sheet beyond the map is the old procedural one; a painted far-forest backdrop; leaf litter that piles where the falling leaves land is not attempted.
 
 ## Underleaf: the campaign's forest biome (2026-10-22)
+
+*History: Underleaf is deleted (D170). Wood Grave took over the pieces it still uses (its preview, floor, falling leaves, stone and streambed, the giants' frame and its ambience); the campaign's maps stand on Wood Grave.*
 
 Claude's design while Jiri delegated the look of the first ant campaign; review the captures. `underleaf` (`base/landscape/biomes/underleaf.json`, in `BIOMES` beside `frozen-dream`) is a late-summer forest floor at low sun, generated from a map's blocks like Frozen Dream. Its target frames, one per mood of the first three missions, are `art/styles/target-underleaf-hollow.jpg`, `-glade.jpg` and `-road.jpg` (gpt-image concepts). The look-dev map is `base/maps/showcase/underleaf-lookdev.utcm` ("Underleaf"), authored with block operations and the Place catalog's pieces through MCP by `tools/maps/underleaf_lookdev.py`: the Hollow in the west, the Glade in the middle, the Glass Road in the east.
 

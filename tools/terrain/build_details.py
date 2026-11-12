@@ -5,7 +5,7 @@ rim and cracks), the normal map of that height, and the soft shade where a piece
 the ground.
 
     /Applications/Blender.app/Contents/Resources/5.2/python/bin/python3.13 \
-        tools/terrain/build_details.py tools/terrain/charred_details.json --sheets <folder>
+        tools/terrain/build_details.py tools/terrain/wood_grave_details.json --sheets <folder>
 
 Writes `base/assets/textures/<texture>/{albedo.png,height.png,asset.json}` and
 `base/landscape/details/<id>.json`. `--list` prints each sheet's shapes in reading order

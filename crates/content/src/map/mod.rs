@@ -69,12 +69,12 @@ pub fn valid_size(size: u32) -> bool {
 }
 /// Visible, non-playable border around the playable cells, in cells per side.
 pub const MAP_HALO: u32 = 16;
-/// The biome of a map that names none.
-pub const DEFAULT_BIOME: &str = "frozen-dream";
-/// The base game's first biomes (D80, D82), the fallbacks of tools that need one. A map
-/// may name any biome of its packages' `landscape/biomes/` ([`crate::Content::biomes`],
-/// checked by the map validation), and the editor's biome picker offers all of them.
-pub const BIOMES: [&str; 2] = [DEFAULT_BIOME, "underleaf"];
+/// The biome of a map that names none, and of new maps: the base game's one biome (D170).
+pub const DEFAULT_BIOME: &str = "wood-grave";
+/// The base game's biomes (D170: one), the fallbacks of tools that need one. A map may name
+/// any biome of its packages' `landscape/biomes/` ([`crate::Content::biomes`], checked by the
+/// map validation), and the editor's biome picker offers all of them.
+pub const BIOMES: [&str; 1] = [DEFAULT_BIOME];
 
 /// A number that must equal `N` (format and section versions).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

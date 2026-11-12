@@ -4,7 +4,7 @@ patches are hand-picked boxes per picture, chosen by what they show, so the two 
 not line up (a layout still changing, a different camera).
 
     PY="$(ls /Applications/Blender.app/Contents/Resources/*/python/bin/python3* | head -1)"
-    "$PY" tools/look/patches.py tools/look/charred-patches.json --view a \\
+    "$PY" tools/look/patches.py <patches>.json --view a \\
         --refs <folder of the references> --render <render png> [--sheet <png>]
 
 The patch file names, per view, the reference's file (looked up in `--refs`; references stay

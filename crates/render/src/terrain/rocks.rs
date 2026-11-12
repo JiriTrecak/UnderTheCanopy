@@ -1,4 +1,4 @@
-//! Cliff kits (the Charred biome's walls): modelled rock pieces the generator lays along
+//! Cliff kits (a biome's walls): modelled rock pieces the generator lays along
 //! every wall run (`canopy_scene::kit`), drawn as instances in the terrain's shader. Render
 //! only.
 //!

@@ -1,5 +1,7 @@
 """Authors Canyon Bench, the bench of the Charred biome's cliffs (D125), through the editor's
-MCP tools. It holds the two reference compositions (`../UnderTheCanopy-refs/charred/`), each
+MCP tools. History: Charred, its atmospheres, ground layers, grass kinds, detail sets and cliff
+kit are deleted (D170); the map stands on wood-grave, so a re-run lays its layout with
+wood-grave's layers and none of Charred's details. It holds the two reference compositions (`../UnderTheCanopy-refs/charred/`), each
 laid out through the camera of its capture view (VIEWS, `Frame`), in the reference picture's
 own pixels, so the shot lines up with the picture:
 
@@ -83,15 +85,15 @@ VIEWS = {
     'a': {'camera': (79.422, 95.162, 0.34705, -7), 'pitch': 60, 'fov': 16, 'hour': 16.5,
           'size': '1586x1708', 'ground': 0.0},
     'b': {'camera': (184, 204, 0.32, 0), 'pitch': 46, 'fov': 16, 'hour': 16.5,
-          'size': '2000x1704', 'ground': 6.0, 'atmosphere': 'atmosphere.charred-south-sun'},
+          'size': '2000x1704', 'ground': 6.0},
     'c': {'camera': (32.9, 149.05, 0.2367, 0), 'pitch': 46, 'fov': 16, 'hour': 16.5,
-          'size': '2000x1423', 'ground': 0.0, 'atmosphere': 'atmosphere.charred-low-sun'},
+          'size': '2000x1423', 'ground': 0.0},
     'd': {'camera': (113.7, 191.6, 0.32, 0), 'pitch': 46, 'fov': 16, 'hour': 16.5,
-          'size': '2000x1575', 'ground': 0.0, 'atmosphere': 'atmosphere.charred-low-sun'},
+          'size': '2000x1575', 'ground': 0.0},
     'e': {'camera': (49.25, 36.0, 0.2123, -16), 'pitch': 50, 'fov': 16, 'hour': 16.5,
-          'size': '1848x1512', 'ground': 3.0, 'atmosphere': 'atmosphere.charred-low-sun'},
+          'size': '1848x1512', 'ground': 3.0},
     'f': {'camera': (215.35, 90.06, 0.43, -55), 'pitch': 46, 'fov': 16, 'hour': 16.5,
-          'size': '1837x1290', 'ground': 12.0, 'atmosphere': 'atmosphere.charred-mesa'},
+          'size': '1837x1290', 'ground': 12.0},
 }
 
 # The game's lens (crates/render/src/camera.rs): 128 cells across at zoom 1 and 16:9.
@@ -1288,7 +1290,7 @@ def author():
     new = True
     for attempt in range(60):  # a fresh server checks the package first
         try:
-            c.call('create_map', id=M, name='Canyon Bench', size=SIZE, biome='charred', folder='showcase')
+            c.call('create_map', id=M, name='Canyon Bench', size=SIZE, biome='wood-grave', folder='showcase')
             break
         except RuntimeError as error:
             if 'already exists' in str(error):

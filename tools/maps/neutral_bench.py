@@ -57,7 +57,7 @@ def main():
         {'definition': d, 'id': i, 'owner': owner, 'position': {'x': p[0], 'y': p[1]}, 'rotation': r},
         **({'initialState': state} if state else {}))
     game = {
-        'biome': 'frozen-dream',
+        'biome': 'wood-grave',
         'sandbox': True,
         'camps': [],
         'size': SIZE,

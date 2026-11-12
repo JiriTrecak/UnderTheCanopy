@@ -594,7 +594,7 @@ pub struct CliffLook {
     pub kit: Option<KitLook>,
 }
 
-/// A cliff kit (the Charred brief's piece contract): rock pieces the generator stands
+/// A cliff kit (the cliff piece contract, D125): rock pieces the generator stands
 /// along every wall run that takes it, bent along the run and stretched to fit, in one
 /// rock material whose strata follow world height.
 #[derive(Debug, Clone, PartialEq, Deserialize)]

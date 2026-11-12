@@ -185,25 +185,13 @@ fn until_built(b: &mut Bench, limit: Duration) {
     println!("    shown after {:.0} ms", ms(started.elapsed()));
 }
 
-/// The map at `root` in the Generated view (under `biome`, else its own): tool clicks, a
-/// Raise click and a stroke, each measured until the world shows it.
-fn world_rows(b: &mut Bench, root: &str, name: &str, biome: Option<&str>) {
+/// The map at `root` in the Generated view: tool clicks, a Raise click and a stroke, each
+/// measured until the world shows it.
+fn world_rows(b: &mut Bench, root: &str, name: &str) {
     let document = format!("{root}/map.json");
     b.ui.editor.select(Kind::Maps);
     b.ui.editor.open_document(&document);
     b.ui.settle();
-    if let Some(biome) = biome {
-        let _ = b.ui.editor.run_step(
-            "bench biome",
-            vec![canopy_editor::Command::Set {
-                document: document.clone(),
-                pointer: "/biome".into(),
-                value: json!(biome),
-                at: None,
-            }],
-        );
-        b.ui.settle();
-    }
     b.ui.editor.set_block_view("generated");
     b.begin(&format!("{name} open generated"));
     until_built(b, Duration::from_secs(60));
@@ -496,7 +484,7 @@ pub(super) fn editor_bench(rig: &mut Rig, paths: &Paths) -> Result<()> {
     // stroke in the Generated view, the world regenerating after each.
     if on("world") {
         let maps = elements(&mut b.ui, "maps");
-        for (search, biome) in [("wood-grave", Some("charred")), ("canyon-bench", None)] {
+        for search in ["wood-grave", "canyon-bench"] {
             let Some(map) = maps
                 .iter()
                 .find(|m| field(m, "document").contains(&format!("/{search}.utcm/")))
@@ -508,7 +496,7 @@ pub(super) fn editor_bench(rig: &mut Rig, paths: &Paths) -> Result<()> {
                 .rsplit_once('/')
                 .map_or("", |(root, _)| root)
                 .to_string();
-            world_rows(b, &root, search, biome);
+            world_rows(b, &root, search);
         }
     }
 

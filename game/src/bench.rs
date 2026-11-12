@@ -71,7 +71,7 @@ const SCENES: &[Scene] = &[
     },
     Scene {
         name: "forest-road",
-        about: "The Glass Road (campaign, Underleaf): giant scenery, foliage and water at the play zoom",
+        about: "The Glass Road (campaign): giant scenery, foliage and water at the play zoom",
         args: &[
             "--map",
             "base/campaigns/vanguard.utcc/missions/glass-road.utcm",
@@ -91,7 +91,7 @@ const SCENES: &[Scene] = &[
     },
     Scene {
         name: "forest-hollow",
-        about: "The Hollow Brood (campaign, Underleaf) at the play zoom",
+        about: "The Hollow Brood (campaign) at the play zoom",
         args: &[
             "--map",
             "base/campaigns/vanguard.utcc/missions/hollow-brood.utcm",

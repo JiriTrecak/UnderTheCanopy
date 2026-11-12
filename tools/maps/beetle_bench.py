@@ -54,7 +54,7 @@ def main():
         json.dump(package, f, indent=2, ensure_ascii=False)
         f.write('\n')
     game = {
-        'biome': 'frozen-dream',
+        'biome': 'wood-grave',
         'sandbox': True,
         'camps': [{'aggression': 'players', 'aggroRange': 10, 'home': {'x': CAMP[0], 'y': CAMP[1]}, 'id': 'bench.camp',
                    'leash': 24, 'lootPool': 'loot.camp.easy',

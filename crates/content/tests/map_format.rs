@@ -24,7 +24,7 @@ fn minimal_map_parses_with_defaults() {
     assert_eq!(parsed.name, DEFAULT_MAP_NAME);
     assert!(parsed.stamps.is_empty());
     assert!(!parsed.sandbox);
-    assert_eq!(parsed.biome(), "frozen-dream");
+    assert_eq!(parsed.biome(), canopy_content::map::DEFAULT_BIOME);
     assert_eq!(parsed.exploration(), Exploration::Explored);
     let object = &parsed.authoring.objects[0];
     assert_eq!(

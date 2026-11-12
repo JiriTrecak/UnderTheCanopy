@@ -1,5 +1,5 @@
-"""The Hollow's sick plants and the Glade's mushroom ring for the Underleaf biome (docs/
-art-direction.md), made in Blender from the base game's own plant models, headless:
+"""The Hollow's sick plants and the Glade's mushroom ring (docs/art-direction.md),
+made in Blender from the base game's own plant models, headless:
 
     /Applications/Blender.app/Contents/MacOS/Blender -b -P tools/props/hollow_props.py
 

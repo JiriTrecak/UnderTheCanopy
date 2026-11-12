@@ -1,4 +1,4 @@
-//! Cliff kits along the walls (the Charred brief's piece contract): the wall segments
+//! Cliff kits along the walls (the cliff piece contract, D125): the wall segments
 //! chained into runs, each run's corners found, and kit pieces stood along it, a pure
 //! function of the map and the biome. Render only.
 //!

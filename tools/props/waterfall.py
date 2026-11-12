@@ -1,4 +1,4 @@
-"""A forest-floor waterfall for the Underleaf biome's maps (Founding: where the glade's
+"""A forest-floor waterfall for the campaign's maps (Founding: where the glade's
 stream drops into the ravine), procedural in Blender, headless:
 
     /Applications/Blender.app/Contents/MacOS/Blender -b -P tools/props/waterfall.py
@@ -14,7 +14,7 @@ never animates):
 - the froth: a few low, pale mounds of churned water at the foot of the sheet.
 
 Sizes in metres; the pivot is at the foot, on the lower water: place it with its height
-mode absolute at the lower water's surface (Underleaf deep water at level 0: -0.4) and the
+mode absolute at the lower water's surface (deep water at level 0: -0.4) and the
 lip stands DROP above (6.2: a stream at level 2). Nothing blocks.
 
 Writes base/assets/environment/underleaf/glade-waterfall/ (geometry.glb, source.blend,

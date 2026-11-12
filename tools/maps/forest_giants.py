@@ -137,7 +137,7 @@ class Scenery:
 
 
 c = Scenery() if '--scenery' in sys.argv else mcp.Client()
-c.call('create_map', id=M, name='Showcase: Forest Giants', size=SIZE, biome='frozen-dream', folder=FOLDER)
+c.call('create_map', id=M, name='Showcase: Forest Giants', size=SIZE, biome='wood-grave', folder=FOLDER)
 D = f'maps/{FOLDER}/{M}.utcm/map.json'
 c.call('edit', label='The playable area, an afternoon that stays', commands=[
     {'op': 'set', 'document': D, 'pointer': '/playable',

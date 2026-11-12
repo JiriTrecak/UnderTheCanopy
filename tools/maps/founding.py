@@ -113,7 +113,7 @@ def trail(points, rmin, rmax, step=9.0, seed=0):
 # ======================================================================== the terrain
 for attempt in range(60):  # a fresh server checks the package first
     try:
-        c.call('create_map', id=M, name='Founding', size=SIZE, biome='underleaf', folder='showcase')
+        c.call('create_map', id=M, name='Founding', size=SIZE, biome='wood-grave', folder='showcase')
         break
     except RuntimeError as error:
         if 'check' not in str(error):

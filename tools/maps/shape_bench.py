@@ -1,6 +1,6 @@
 """Authors Shape Bench, the showcase of sculpted ground within block levels (D122), through
 the editor's MCP tools (`map_blocks` for the levels, `map_shape` for the sculpt), in the
-Underleaf biome:
+wood-grave biome:
 
 - **The Hill** (north-west): a round hill about six metres over the plain, smoothed.
 - **The Hollow** (south-west): a bowl sunk about five metres into the plain.
@@ -41,7 +41,7 @@ def circle(cx, cz, r, n=28, squash=1.0, wobble=0.0, seed=0):
 
 for attempt in range(60):  # a fresh server checks the package first
     try:
-        c.call('create_map', id=M, name='Shape Bench', size=SIZE, biome='underleaf', folder='showcase')
+        c.call('create_map', id=M, name='Shape Bench', size=SIZE, biome='wood-grave', folder='showcase')
         break
     except RuntimeError as error:
         if 'check' not in str(error):

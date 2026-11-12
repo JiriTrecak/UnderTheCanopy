@@ -1,8 +1,6 @@
 {
  "n": 2,
  "items": [
-  {"name": "resource-amber", "kind": "resource", "dir": "base/assets/icons/resource-amber",
-   "subject": "AMBER, the main resource: a compact cluster of three big smooth, glossy, translucent honey-orange amber nuggets, warm light inside them, one bright highlight on each."},
   {"name": "resource-substance", "kind": "resource", "dir": "base/assets/icons/resource-root",
    "subject": "SUBSTANCE, the forest's raw magic: one big round drop of luminous violet LIQUID light, glossy like a bead of water, a bright white highlight at its upper left. A liquid, never a crystal."},
   {"name": "resource-nectar", "kind": "resource", "dir": "base/assets/icons/resource-nectar",
@@ -23,8 +21,6 @@
    "refs": [".asset-work/concepts/nectar-physalis-tripo-2026-11-12/refs/blueberry-full.png"],
    "refnote": "the first image is the approved design of this fruit: keep the dusty blue round berry, the star-shaped crown on top and the colours, simplified to their biggest forms; leave out the pebbles, grass, leaves, the floor and the grey background.",
    "subject": "A GIANT BLUEBERRY, the nectar fruit workers gnaw: one big round dusty-blue berry, a low wide dome with a five-pointed star crown on top, two bitten hollows of glistening golden flesh on its front."},
-  {"name": "deposit-amber", "kind": "building", "faction": "neutral", "dir": "base/assets/portraits/resources/amber-deposit",
-   "subject": "AN AMBER DEPOSIT, the node workers mine: a low heap of big glossy, translucent honey-orange amber nuggets bulging out of a dark gnarled root, glowing warmly from within."},
   {"name": "deposit-substance", "kind": "building", "faction": "neutral", "dir": "base/assets/portraits/resources/substance-deposit",
    "refs": [".asset-work/concepts/substance-well-2026-11-12/out/tripo-ref-2.png"],
    "refnote": "the first image is the Substance Well's approved model reference: keep its three arching roots, the round pool and the colours, simplified to their biggest forms, and ignore its grey background.",

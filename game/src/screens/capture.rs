@@ -767,7 +767,7 @@ fn lab(rig: &mut Rig, paths: &Paths) -> Result<()> {
 }
 
 /// Ramps as objects (D160) on a bench built in memory (never saved): a plateau two levels
-/// over the plain in the Charred biome, its edge with four ramps laid by the editor's own
+/// over the plain, its edge with four ramps laid by the editor's own
 /// command, each falling west: glued to the face, cut into the plateau, half and half,
 /// and a natural one; then the natural one a block wider through the panel's command.
 /// Each in the generated world at the game's pitch and from straight above
@@ -810,7 +810,7 @@ fn slope(rig: &mut Rig, paths: &Paths) -> Result<()> {
     editor
         .run_tool(
             "create_map",
-            json!({"id": MAP, "name": "Ramp Bench", "size": 256, "biome": "charred", "folder": "showcase"}),
+            json!({"id": MAP, "name": "Ramp Bench", "size": 256, "folder": "showcase"}),
         )
         .map_err(|e| anyhow::anyhow!("create_map: {e}"))?;
     editor.open_document(&format!("maps/showcase/{MAP}.utcm/map.json"));
@@ -826,26 +826,6 @@ fn slope(rig: &mut Rig, paths: &Paths) -> Result<()> {
         "map_blocks",
         json!({"op": "level", "from": [128, 0], "to": [255, 255], "level": 3}),
     )?;
-    // Its ground all fine sand (Charred's base is a marker colour), in a low sun so the
-    // ground's relief reads.
-    {
-        use base64::Engine;
-        let span = 256 + 2 * canopy_content::map::MAP_HALO;
-        let sand = vec![7u8; (span * span) as usize];
-        tool(
-            &mut editor,
-            "edit",
-            json!({"label": "Sand", "commands": [{"op": "grid",
-                "document": format!("maps/showcase/{MAP}.utcm/terrain/ground.grid"),
-                "element": "u8", "width": span, "height": span,
-                "bytes": base64::engine::general_purpose::STANDARD.encode(sand)}]}),
-        )?;
-        tool(
-            &mut editor,
-            "map_atmosphere",
-            json!({"atmosphere": "atmosphere.charred-low-sun"}),
-        )?;
-    }
     // The four ramps: case, where along the edge, width, length, cut, edges.
     type Case<'a> = (&'a str, f32, u8, u8, u8, &'a str);
     let cases: [Case; 4] = [

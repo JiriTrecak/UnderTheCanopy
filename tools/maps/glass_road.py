@@ -884,7 +884,7 @@ def create(c):
             shutil.rmtree(path)
     for attempt in range(60):  # a fresh server checks the package first
         try:
-            c.call('create_map', id=M, name='The Glass Road', size=SIZE, biome='underleaf', folder='showcase')
+            c.call('create_map', id=M, name='The Glass Road', size=SIZE, biome='wood-grave', folder='showcase')
             return
         except RuntimeError as error:
             if 'check' not in str(error) and 'exists' not in str(error):

@@ -1,4 +1,4 @@
-"""The Glass Road's set dressing for the Underleaf biome (beetle territory: engineered roads,
+"""The Glass Road's set dressing (beetle territory: engineered roads,
 glass tanks of substance, lanterns), procedural in Blender, headless:
 
     /Applications/Blender.app/Contents/MacOS/Blender -b -P tools/props/beetle_road.py

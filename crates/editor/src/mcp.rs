@@ -259,7 +259,7 @@ pub struct MapCreateArgs {
     pub name: Option<String>,
     /// Cells per side: a multiple of 32 from 128 to 2048. 512 by default.
     pub size: Option<u32>,
-    /// One of the biomes: frozen-dream (the default) or underleaf.
+    /// A biome of the package (`landscape/biomes/`); the base game's one, wood-grave, by default.
     pub biome: Option<String>,
     /// The folder under `maps/`; `skirmish` by default.
     pub folder: Option<String>,

@@ -1,5 +1,5 @@
 """Authors Slope Bench, the bench of slopes (D128): natural hills joining two block levels with
-no wall, through the editor's MCP tools, in the Charred biome:
+no wall, through the editor's MCP tools, in the wood-grave biome:
 
 - a level-2 plateau across the north, a level-1 bank to the south-west and a canyon of deep
   water (level 0) down the east, under both;
@@ -29,7 +29,7 @@ c = mcp.Client()
 
 for attempt in range(60):  # a fresh server checks the package first
     try:
-        c.call('create_map', id=M, name='Slope Bench', size=SIZE, biome='charred', folder='showcase')
+        c.call('create_map', id=M, name='Slope Bench', size=SIZE, biome='wood-grave', folder='showcase')
         break
     except RuntimeError as error:
         if 'check' not in str(error):

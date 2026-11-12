@@ -1,4 +1,4 @@
-"""Still pools of raw substance for the Underleaf biome's maps (the Hollow Brood: a colony
+"""Still pools of raw substance for the campaign's maps (the Hollow Brood: a colony
 sickened by the forest's liquid magic), procedural in Blender, headless:
 
     /Applications/Blender.app/Contents/MacOS/Blender -b -P tools/props/substance_pool.py

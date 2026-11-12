@@ -92,7 +92,7 @@ def place(id, definition, at, rotation):
 
 
 def blockout():
-    c.call('create_map', id=M, name='Bench: Cinematics', size=SIZE, biome='frozen-dream', folder='showcase')
+    c.call('create_map', id=M, name='Bench: Cinematics', size=SIZE, biome='wood-grave', folder='showcase')
     D = f'maps/showcase/{M}.utcm/map.json'
     c.call('edit', label='The bench\'s cast', commands=[
         # No start: the mission's player begins with what the map places.

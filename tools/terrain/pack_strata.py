@@ -6,14 +6,14 @@ RGB with height in alpha), seamless both ways without ghosting horizontal bands.
 near the edges. Here each axis is made to wrap by overlap instead: the last `--overlap` share of
 the image fades into its first rows (columns) and is cut off, so the tile's last row continues
 straight into its first, and the result is resampled back to 1024². A strata texture is meant to
-be mapped by world height (the cliff kit's rock, D125 Charred), about 3 m per repeat.
+be mapped by world height (the cliff kit's rock, D125), about 3 m per repeat.
 
 Runs on Blender's bundled Python, which has numpy and OpenImageIO:
 
     "$(ls /Applications/Blender.app/Contents/Resources/*/python/bin/python3* | head -1)" \\
         tools/terrain/pack_strata.py <image> <asset name> \\
         [--roughness 0.85] [--normal 3] [--blur 2] [--saturation 1] [--value 1] [--overlap 0.12] \\
-        [--tags charred] [--title "…"]
+        [--tags rock] [--title "…"]
 
 writes `base/assets/terrain/<asset name>/` and `<asset name>-normal/` as `pack_ground.py`
 does, ids `asset.terrain.<asset name>` and `asset.terrain.<asset name>-normal`."""
@@ -61,7 +61,7 @@ def main():
     p.add_argument('--saturation', type=float, default=1.0)
     p.add_argument('--value', type=float, default=1.0)
     p.add_argument('--overlap', type=float, default=0.12, help='share of each axis faded into the seam')
-    p.add_argument('--tags', default='charred')
+    p.add_argument('--tags', default='rock')
     p.add_argument('--title', default=None)
     a = p.parse_args()
 

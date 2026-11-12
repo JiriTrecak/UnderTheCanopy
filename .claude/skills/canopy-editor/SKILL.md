@@ -74,7 +74,7 @@ Every document also has **Form** (from its schema) and **JSON** (its text) in th
 
 ## Maps (blocks, D80)
 
-- **`create_map`** takes `{id, name, size, biome, folder}`. A map is a multiple of 32 cells from 128 to 2048.
+- **`create_map`** takes `{id, name, size, biome, folder}`. A map is a multiple of 32 cells from 128 to 2048. Leave `biome` out: the base game has one, `wood-grave` (D170), the default.
 - **`map_blocks`** edits the blocks over a box (`from` and `to`), along a line (`points` with `radius`), or inside an outline (`points` with `fill`). Coordinates are **world cells `[x, z]`**, and a block is 4 × 4 cells.
   - **Shaping:** `raise`, `lower`, `level` (with `level`, 0–15: sixteen levels of 3 m, flat ground at 1), `paint` (`kind`).
   - **Kinds** (`paint`, `cells`, `fill`): `ground`, `wall` (forest floor), `rock`, `shallow`, `deep`, `ice`, `void`, or `none` to clear painted cells. A **void** is a bottomless chasm: nothing walks or builds there, no ground is drawn, and the ledges round it fall into the biome's abyss; its level does not matter. In the block editor they are Terrain's Kinds (ground, forest floor, rock, void) and Water (shallow, deep, ice), by whole blocks (Shift C) or cell by cell (C).
@@ -124,7 +124,7 @@ Every document also has **Form** (from its schema) and **JSON** (its text) in th
   - `map_picture` shows it from straight above;
   - `map_preview` writes the map picker's picture, and asks first.
 - **Other placements** (units, buildings, scenery, items, cameras, a mission's regions) are edits of `map.json` and `scenery.json`. Read the map first, and follow skill canopy-maps.
-- **Atmospheres** (D124): `map_atmosphere {map, atmosphere?}` sets the atmosphere a map is seen in (none: its biome's own), changing only that field. `atmosphere_info {atmosphere}` gives an atmosphere as the renderer reads it: its base, moods and keys, the light on flat ground at night, dawn, day and dusk, its fog and weather, and who uses it. Change one with `edit` on `landscape/atmospheres/<name>.json`: a derived one (`base`) holds only its differences, and `daylight` is replaced whole (`{"keys": [...]}`, by ascending hour; a mood's `until` must end before the next key).
+- **Atmospheres** (D124): `map_atmosphere {map, atmosphere?}` sets the atmosphere a map is seen in (none: its biome's own), changing only that field. A shipped map keeps Wood Grave's own (D170: no one-off looks); tune `atmosphere.wood-grave` instead. `atmosphere_info {atmosphere}` gives an atmosphere as the renderer reads it: its base, moods and keys, the light on flat ground at night, dawn, day and dusk, its fog and weather, and who uses it. Change one with `edit` on `landscape/atmospheres/<name>.json`: a derived one (`base`) holds only its differences, and `daylight` is replaced whole (`{"keys": [...]}`, by ascending hour; a mood's `until` must end before the next key).
 
 ## Campaigns (D85)
 

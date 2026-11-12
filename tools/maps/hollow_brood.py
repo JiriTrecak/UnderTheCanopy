@@ -240,7 +240,7 @@ def create(c):
     import time
     for _ in range(60):  # a fresh server checks the package first
         try:
-            c.call('create_map', id=M, name='The Hollow Brood', size=SIZE, biome='underleaf', folder='showcase')
+            c.call('create_map', id=M, name='The Hollow Brood', size=SIZE, biome='wood-grave', folder='showcase')
             break
         except RuntimeError as error:
             if 'check' not in str(error):

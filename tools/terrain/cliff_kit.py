@@ -1,12 +1,12 @@
-"""Fits Tripo cliff pieces to the cliff piece contract (Charred, D125) and writes the kit, in
+"""Fits Tripo cliff pieces to the cliff piece contract (D125) and writes the kit, in
 Blender, headless:
 
     /Applications/Blender.app/Contents/MacOS/Blender -b -P tools/terrain/cliff_kit.py -- \\
-        fit tools/terrain/charred_kit.json <glb folder> [<piece name> ...]
+        fit tools/terrain/wood_grave_kit.json <glb folder> [<piece name> ...]
     /Applications/Blender.app/Contents/MacOS/Blender -b -P tools/terrain/cliff_kit.py -- \\
-        recolour tools/terrain/charred_kit.json [<piece name> ...]
+        recolour tools/terrain/wood_grave_kit.json [<piece name> ...]
     /Applications/Blender.app/Contents/MacOS/Blender -b -P tools/terrain/cliff_kit.py -- \\
-        layout <out.png> tools/terrain/charred_layout_1l.json [--strata <albedo.png>] [--top]
+        layout <out.png> <layout>.json [--strata <albedo.png>] [--top]
     /Applications/Blender.app/Contents/MacOS/Blender -b -P tools/terrain/cliff_kit.py -- \\
         preview <out.png> [--strata <albedo.png>] [--top] <glb> [<glb> ...]
 
@@ -2482,7 +2482,7 @@ def strata_material(path):
     (the `-rocktop` beside `-strata`, if there) on up-facing surfaces, multiplied with the
     model's own colour: how the renderer is meant to shade the kit (cliff piece contract)."""
     img = bpy.data.images.load(path)
-    top_path = path.replace('charred-strata', 'charred-rocktop')
+    top_path = path.replace('-strata', '-rocktop')
     top_img = bpy.data.images.load(top_path) if top_path != path and os.path.exists(top_path) else img
 
     def apply(mat):

@@ -24,7 +24,7 @@ Design rule (AGENTS.md): a new mission starts as a design in docs/story.md, agre
 | Probes | `crates/sim/examples/mission_walk.rs`, `crates/sim/examples/mission_playtest.rs` |
 | Campaign AI | `crates/sim/src/ai/campaign/` |
 | Mission API (Lua) | `crates/sim/src/mission/` (`api.rs`, `api/scene.rs`, `cinema.rs`) |
-| The biome | `base/landscape/biomes/underleaf.json`, scenery `base/scenery/underleaf/`, giants `base/scenery/giants/` |
+| The biome | `base/landscape/biomes/wood-grave.json` (the one biome, D170), mission scenery `base/scenery/underleaf/`, giants `base/scenery/giants/` |
 | Editor campaign tools | `crates/editor/src/campaign/`; MCP `campaign_steps`, `add_campaign_step`, `set_campaign_step`, `set_mission_tech`, `mission_tech_tree`, `set_mission_players` |
 
 ## campaign.json

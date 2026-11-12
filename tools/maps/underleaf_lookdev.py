@@ -1,5 +1,5 @@
-"""Authors Underleaf, the look-dev map of the Underleaf biome (docs/art-direction.md), through
-the editor's MCP tools: the block operations a person uses in the editor, then the set
+"""Authors Underleaf, the look-dev map of the Underleaf biome (docs/art-direction.md; Underleaf
+is deleted by D170 and the map stands on wood-grave), through the editor's MCP tools: the block operations a person uses in the editor, then the set
 dressing a map author places from the Place catalog. It shows the biome's range across one
 map, west to east, as the first ant missions use it:
 
@@ -55,7 +55,7 @@ def circle(cx, cz, r, n=28, squash=1.0, wobble=0.0, seed=0):
 import time  # noqa: E402
 for attempt in range(60):  # a fresh server checks the package first
     try:
-        c.call('create_map', id=M, name='Underleaf', size=SIZE, biome='underleaf', folder='showcase')
+        c.call('create_map', id=M, name='Underleaf', size=SIZE, biome='wood-grave', folder='showcase')
         break
     except RuntimeError as error:
         if 'check' not in str(error):

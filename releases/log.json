@@ -64,7 +64,8 @@
       "Map editor: Slope's Rebuild hills remakes every hill on a map.",
       "Map editor: ramps are objects you can select and resize, with straight or natural hill edges, and they snap to the nearest cliff.",
       "Substance Deposits are now glowing blue wells cradled by ancient roots.",
-      "Substance wells are twice as large, with magic swirling in their pools and seeping from their roots."
+      "Substance wells are twice as large, with magic swirling in their pools and seeping from their roots.",
+      "Every map now shares the forest-floor look of Wood Grave."
     ],
     "fixed": [
       "Changing a map's weather or time of day in the editor no longer resets its atmosphere.",
