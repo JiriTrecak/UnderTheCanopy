@@ -310,6 +310,8 @@ pub struct Shell {
     /// Open maps, what their scenes need (the pack, each biome's look), and the map scene
     /// to draw this frame.
     maps: HashMap<String, crate::map::Session>,
+    /// The Ground textures window and the outside textures shown (D171).
+    ground: crate::ground::Lab,
     resources: Option<Result<Resources, String>>,
     /// No looks (while the pack cannot open).
     no_looks: HashMap<String, canopy_scene::Look>,
@@ -401,6 +403,7 @@ impl Shell {
             unused: None,
             outside: None,
             maps: HashMap::new(),
+            ground: Default::default(),
             resources: None,
             no_looks: HashMap::new(),
             data,
@@ -689,6 +692,7 @@ impl Shell {
                 create: &mut new_ability,
                 try_with: &mut try_with,
                 maps: &mut self.maps,
+                ground: &mut self.ground,
                 content,
                 scene_texture: self.viewport_texture_scene,
                 encounter_texture: self.viewport_texture_encounter,
@@ -743,6 +747,14 @@ impl Shell {
                 Err(error) => self.say(error, true),
             }
         }
+        let ground_generated = generated_size
+            .as_ref()
+            .and_then(|(root, _)| self.ground_shot(root));
+        let ground_scene = map_size
+            .as_ref()
+            .map(|(root, _)| root)
+            .or(atmosphere_request.as_ref().map(|r| &r.stage))
+            .and_then(|root| self.ground_shot(&root.clone()));
         if let Some((root, size)) = generated_size
             && let Some(session) = self.maps.get(&root)
             && let (Some(scene), Some(map)) = (&session.scene_generated, &session.map)
@@ -760,6 +772,7 @@ impl Shell {
                 read: false,
                 reference: session.blocks.reference.overlay(),
                 details: session.details.clone(),
+                ground_look: ground_generated,
             });
         }
         if let Some(request) = atmosphere_request
@@ -780,6 +793,7 @@ impl Shell {
                 read: request.read,
                 reference: None,
                 details: None,
+                ground_look: ground_scene.clone(),
             });
         }
         if let Some((root, size)) = map_size
@@ -803,11 +817,13 @@ impl Shell {
                     .details
                     .clone()
                     .filter(|_| session.blocks.view == crate::world::View::Generated),
+                ground_look: ground_scene,
             });
         }
         for edit in edits {
             self.run(edit);
         }
+        self.ground_requests();
         self.campaign_requests();
         if let Some(id) = opens.pop() {
             self.open_id(&id);
@@ -966,9 +982,19 @@ impl Shell {
     fn prepare_map(&mut self, root: &str) {
         let _span = tracing::info_span!("prepare_map").entered();
         self.load_map(root);
+        // The biomes' documents as checked: a change to one places the scene again, and
+        // makes its world again only when it changed more than the terrain takes in place.
+        let biomes = self.store.as_ref().map_or(0, |s| {
+            s.latest_revision(|p| p.starts_with(crate::ground::BIOMES))
+        });
+        let checked = !self.checking();
         let Some(session) = self.maps.get_mut(root) else {
             return;
         };
+        if checked && session.biome_seen != biomes {
+            session.biome_seen = biomes;
+            session.stale = true;
+        }
         let split = session.blocks.view == crate::world::View::Split;
         if !split {
             session.scene_generated = None;
@@ -1235,10 +1261,13 @@ impl Shell {
         // own placements does not.
         if session.outside.0 != source {
             let prefix = format!("{root}/");
-            let revision = self
-                .store
-                .as_ref()
-                .map_or(0, |s| s.latest_revision(|p| !p.starts_with(&prefix)));
+            let revision = self.store.as_ref().map_or(0, |s| {
+                // Biomes count by what they make ([`crate::map::WorldKey`]): a ground
+                // layer's numbers and tiles change the terrain in place (D171).
+                s.latest_revision(|p| {
+                    !p.starts_with(&prefix) && !p.starts_with(crate::ground::BIOMES)
+                })
+            });
             session.outside = (source, revision);
         }
         let look = &resources.looks[&key];
@@ -1260,7 +1289,7 @@ impl Shell {
                 let newest = made.or_else(|| shown.map(|s| s.built.clone()));
                 if newest
                     .as_ref()
-                    .is_some_and(|b| b.key.fits(map_of(session), view, outside))
+                    .is_some_and(|b| b.key.fits(map_of(session), view, outside, &look.biome))
                 {
                     return (newest, fresh);
                 }
@@ -1272,7 +1301,7 @@ impl Shell {
                     let Some(map) = &session.map else {
                         return (newest, fresh);
                     };
-                    let key = crate::map::WorldKey::of(map, view, outside);
+                    let key = crate::map::WorldKey::of(map, view, outside, &look.biome);
                     return match crate::map::build_world(
                         map,
                         &content,
@@ -1295,7 +1324,7 @@ impl Shell {
                 if session.blocks.drag.is_some() {
                     session.after_drag = true;
                 } else if !session.jobs.iter().any(|j| j.generated == generated) {
-                    let key = crate::map::WorldKey::of(map_of(session), view, outside);
+                    let key = crate::map::WorldKey::of(map_of(session), view, outside, &look.biome);
                     session.jobs.push(crate::map::WorldJob::start(
                         generated,
                         map_of(session).clone(),
@@ -1353,6 +1382,89 @@ impl Shell {
             }
             session.generated_due = None;
         }
+    }
+
+    /// The ground the map at `root` asks of its terrain (D171): its biome's layers as the
+    /// store holds the biome now, with the outside textures shown in their places.
+    fn ground_shot(&mut self, root: &str) -> Option<Arc<crate::ground::Shot>> {
+        let biome = self.maps.get(root)?.map.as_ref()?.biome().to_string();
+        let path = crate::ground::biome_document(&biome);
+        let store = self.store.as_mut()?;
+        let revision = store.revision(&path);
+        let document = store.get(&path).ok().flatten()?.clone();
+        let Some(Ok(resources)) = &self.resources else {
+            return None;
+        };
+        self.ground
+            .shot(&path, Some(&document), revision, &resources.pack)
+    }
+
+    /// Writes the outside textures the Ground textures window confirmed keeping (D171) as
+    /// ground textures of the package, points their layers at them and cooks.
+    fn ground_requests(&mut self) {
+        for request in std::mem::take(&mut self.ground.requests) {
+            match self.keep_ground(&request) {
+                Ok(id) => {
+                    self.say(format!("Kept as {id}; cooking it into the pack."), false);
+                    self.start_cook();
+                }
+                Err(error) => {
+                    self.ground.status = Some((error.clone(), true));
+                    self.say(error, true);
+                }
+            }
+        }
+    }
+
+    fn keep_ground(&mut self, request: &crate::ground::KeepRequest) -> Result<String, String> {
+        let keep = &request.keep;
+        let root = self.package.as_ref().map_err(Clone::clone)?.root.clone();
+        let document = self
+            .store
+            .as_mut()
+            .ok_or("no package")?
+            .get(&keep.biome)
+            .map_err(|e| e.to_string())?
+            .cloned()
+            .ok_or("the biome's document is gone")?;
+        let pointer = crate::ground::layers(&document)
+            .get(keep.layer)
+            .map(|l| l.pointer.clone())
+            .ok_or("the layer is gone")?;
+        let (albedo, normal) = crate::ground::outside::write_asset(
+            &root.join("assets"),
+            &keep.name,
+            &request.title,
+            keep.license.trim(),
+            &request.albedo,
+            &request.normal,
+            request.size,
+        )?;
+        // The folders appeared on disk: read the libraries again.
+        self.structure = None;
+        self.reread = None;
+        if let Ok(package) = self.package.clone() {
+            self.refresh_libraries(&package);
+        }
+        self.checked = None;
+        let set = |field: &str, value: &str| crate::document::Command::Set {
+            document: keep.biome.clone(),
+            pointer: format!("{pointer}/{field}"),
+            value: serde_json::Value::String(value.to_string()),
+            at: None,
+        };
+        self.run(crate::tabs::Edit {
+            label: "Keep a ground texture".into(),
+            context: Context {
+                editor: Kind::Maps,
+                document: keep.map.clone(),
+                pointer: None,
+            },
+            commands: vec![set("albedo", &albedo), set("normal", &normal)],
+            merge: None,
+        });
+        self.ground.kept(&keep.biome, keep.layer, &albedo);
+        Ok(albedo)
     }
 
     /// The map package at `root` with its unsaved edits, written to a temporary folder;

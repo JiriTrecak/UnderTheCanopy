@@ -4,13 +4,7 @@ use crate::TextureFormat;
 use block_compression::{BC7Settings, CompressionVariant, decode::decompress_blocks_as_rgba8};
 
 /// Decodes one level to the format's [`TextureFormat::uncompressed`] layout.
-pub(crate) fn decode(
-    format: TextureFormat,
-    width: u32,
-    height: u32,
-    depth: u32,
-    bytes: &[u8],
-) -> Vec<u8> {
+pub fn decode(format: TextureFormat, width: u32, height: u32, depth: u32, bytes: &[u8]) -> Vec<u8> {
     if !format.is_compressed() {
         return bytes.to_vec();
     }

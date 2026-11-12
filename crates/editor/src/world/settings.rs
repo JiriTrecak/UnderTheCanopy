@@ -405,6 +405,16 @@ fn map_settings(
             &[("atmosphere", chosen.map(Value::String))],
         ));
     }
+    // The biome's ground layers at their scale (D171), last: what the panel lays out
+    // above stays where it was.
+    ui.add_space(6.0);
+    if ui
+        .button("Ground textures…")
+        .on_hover_text("The biome's layers: their textures, scale and tint")
+        .clicked()
+    {
+        session.blocks.open_ground = true;
+    }
 
     field(ui, "Water");
     let current = environment.as_ref().and_then(|e| e.water.clone());

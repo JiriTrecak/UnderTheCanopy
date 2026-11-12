@@ -710,6 +710,13 @@ pub(super) fn panel(ui: &mut Ui, session: &mut Session, sub: Sub) {
                 state.ground = v;
             }
             note(ui, "Shift paints the base.");
+            if ui
+                .button("Ground textures…")
+                .on_hover_text("The biome's layers: their textures, scale and tint")
+                .clicked()
+            {
+                session.blocks.open_ground = true;
+            }
             shape(ui, session, true);
         }
         Sub::CliffFace => {

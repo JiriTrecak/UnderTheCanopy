@@ -238,6 +238,229 @@ struct FloorUniform {
     floor_color: [f32; 4],
 }
 
+/// Which tiles were added to the arrays for a layer: pack entries, or tiles in memory
+/// (by address: the editor makes them once and keeps them).
+#[derive(Debug, Clone, PartialEq)]
+enum TileKey {
+    Pack(String, String),
+    Memory(usize),
+}
+
+/// The terrain's binding as made, kept so the editor's ground textures (D171) can change
+/// a layer's numbers and tiles in place: the uniform is written again, and tiles not in
+/// the arrays join copies of them that grow by those tiles.
+struct Ground {
+    layout: wgpu::BindGroupLayout,
+    /// Heights, normals, masks, atlas cells, layer lists, albedo, normal and occlusion
+    /// tiles: bindings 0–7.
+    views: [wgpu::TextureView; 8],
+    overlay: wgpu::TextureView,
+    /// Clamp and tile samplers: bindings 8 and 9.
+    samplers: [wgpu::Sampler; 2],
+    buffer: wgpu::Buffer,
+    /// The uniform as made.
+    uniform: Box<TerrainUniform>,
+    /// The tile arrays as made.
+    albedo: wgpu::Texture,
+    normal: wgpu::Texture,
+    /// Each layer's albedo and normal pack entries as made.
+    tiles: Vec<(String, String)>,
+    /// The tiles added to the arrays now, by layer, and the grown arrays' views.
+    added: Vec<(usize, TileKey)>,
+    grown: Option<(wgpu::TextureView, wgpu::TextureView)>,
+    /// The grass roots' colour bake: its pipeline and target.
+    bake: Option<(wgpu::RenderPipeline, wgpu::TextureView)>,
+}
+
+impl Ground {
+    /// The terrain's bind group, with other albedo and normal tile arrays when given.
+    fn bind(
+        &self,
+        device: &wgpu::Device,
+        tiles: Option<(&wgpu::TextureView, &wgpu::TextureView)>,
+    ) -> wgpu::BindGroup {
+        let mut entries: Vec<wgpu::BindGroupEntry> = self
+            .views
+            .iter()
+            .enumerate()
+            .map(|(i, v)| wgpu::BindGroupEntry {
+                binding: i as u32,
+                resource: wgpu::BindingResource::TextureView(match (i, tiles) {
+                    (5, Some((albedo, _))) => albedo,
+                    (6, Some((_, normal))) => normal,
+                    _ => v,
+                }),
+            })
+            .collect();
+        for (i, sampler) in self.samplers.iter().enumerate() {
+            entries.push(wgpu::BindGroupEntry {
+                binding: 8 + i as u32,
+                resource: wgpu::BindingResource::Sampler(sampler),
+            });
+        }
+        entries.push(wgpu::BindGroupEntry {
+            binding: 10,
+            resource: self.buffer.as_entire_binding(),
+        });
+        entries.push(wgpu::BindGroupEntry {
+            binding: 11,
+            resource: wgpu::BindingResource::TextureView(&self.overlay),
+        });
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("terrain"),
+            layout: &self.layout,
+            entries: &entries,
+        })
+    }
+
+    /// Bakes the ground's colour from above (again) for the grass roots.
+    fn rebake(&self, device: &wgpu::Device, queue: &wgpu::Queue, group: &wgpu::BindGroup) {
+        let Some((pipeline, target)) = &self.bake else {
+            return;
+        };
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("grass ground bake"),
+        });
+        {
+            let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("grass ground bake"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: target,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            rp.set_pipeline(pipeline);
+            rp.set_bind_group(1, group, &[]);
+            rp.draw(0..3, 0..1);
+        }
+        queue.submit([encoder.finish()]);
+    }
+}
+
+/// Where an added tile comes from.
+enum TileSource<'a> {
+    Pack(&'a str),
+    Memory(&'a super::TileImage),
+}
+
+/// A copy of tile array `base` with `extra` tiles after its layers.
+fn grown_array(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    features: GpuFeatures,
+    pack: &canopy_assets::Pack,
+    base: &wgpu::Texture,
+    extra: &[TileSource<'_>],
+) -> Result<wgpu::Texture> {
+    let count = base.depth_or_array_layers();
+    let texture = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("terrain tiles, grown"),
+        size: wgpu::Extent3d {
+            width: base.width(),
+            height: base.height(),
+            depth_or_array_layers: count + extra.len() as u32,
+        },
+        mip_level_count: base.mip_level_count(),
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: base.format(),
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+        label: Some("terrain tiles, grown"),
+    });
+    for level in 0..base.mip_level_count() {
+        let at = |t| wgpu::TexelCopyTextureInfo {
+            texture: t,
+            mip_level: level,
+            origin: wgpu::Origin3d::ZERO,
+            aspect: wgpu::TextureAspect::All,
+        };
+        // Whole blocks: a compressed level is copied at block size.
+        let size = base
+            .size()
+            .mip_level_size(level, wgpu::TextureDimension::D2)
+            .physical_size(base.format());
+        encoder.copy_texture_to_texture(
+            at(base),
+            at(&texture),
+            wgpu::Extent3d {
+                depth_or_array_layers: count,
+                ..size
+            },
+        );
+    }
+    queue.submit([encoder.finish()]);
+    for (j, source) in extra.iter().enumerate() {
+        let packed;
+        let (stored, width, height, levels): (_, _, _, Vec<&[u8]>) = match source {
+            TileSource::Pack(name) => {
+                packed = pack.texture(name).with_context(|| name.to_string())?;
+                let m = &packed.meta;
+                let levels = (0..m.mips.len()).map(|l| packed.level(l)).collect();
+                (m.format, m.width, m.height, levels)
+            }
+            TileSource::Memory(image) => (
+                image.format,
+                image.width,
+                image.height,
+                image.levels.iter().map(Vec::as_slice).collect(),
+            ),
+        };
+        let format = if stored.is_compressed() && !features.bc {
+            stored.uncompressed()
+        } else {
+            stored
+        };
+        if width != base.width()
+            || height != base.height()
+            || levels.len() != base.mip_level_count() as usize
+            || texture::wgpu_format(format) != base.format()
+        {
+            anyhow::bail!(
+                "a tile is {stored:?} {width}×{height} with {} mips; the terrain's are {:?} {}×{} with {}",
+                levels.len(),
+                base.format(),
+                base.width(),
+                base.height(),
+                base.mip_level_count()
+            );
+        }
+        let (mut w, mut h) = (width, height);
+        for (level, bytes) in levels.into_iter().enumerate() {
+            let decoded;
+            let bytes = if format == stored {
+                bytes
+            } else {
+                decoded = canopy_assets::decode_texture(stored, w, h, 1, bytes);
+                &decoded
+            };
+            let layer = count + j as u32;
+            texture::write_level(
+                queue,
+                &texture,
+                format,
+                level as u32,
+                layer,
+                (w, h, 1),
+                bytes,
+            );
+            (w, h) = ((w / 2).max(1), (h / 2).max(1));
+        }
+    }
+    Ok(texture)
+}
+
 /// Terrain resources and pipelines.
 pub struct TerrainGpu {
     grid: ChunkGrid,
@@ -261,6 +484,8 @@ pub struct TerrainGpu {
     foundations: FoundationsGpu,
     /// The map's grass blades (D127).
     grass: Option<super::grass::GrassGpu>,
+    /// The binding as made, for the editor's ground textures (D171).
+    ground: Ground,
     // Scratch, reused every frame.
     draws: Vec<ChunkDraw>,
     shadow_draws: Vec<ChunkDraw>,
@@ -664,7 +889,7 @@ impl TerrainGpu {
         let uniform_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("terrain"),
             contents: bytemuck::bytes_of(&uniform),
-            usage: wgpu::BufferUsages::UNIFORM,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
 
         let clamp_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
@@ -747,36 +972,6 @@ impl TerrainGpu {
             })
         };
         let plain = |t: &wgpu::Texture| t.create_view(&wgpu::TextureViewDescriptor::default());
-        let views = [
-            plain(&heights),
-            plain(&normal_tex),
-            array_view(&masks),
-            array_view(&atlas),
-            plain(&select_tex),
-            array_view(&albedo),
-            array_view(&normal),
-            array_view(&occlusion),
-        ];
-        let mut entries: Vec<wgpu::BindGroupEntry> = views
-            .iter()
-            .enumerate()
-            .map(|(i, v)| wgpu::BindGroupEntry {
-                binding: i as u32,
-                resource: wgpu::BindingResource::TextureView(v),
-            })
-            .collect();
-        entries.push(wgpu::BindGroupEntry {
-            binding: 8,
-            resource: wgpu::BindingResource::Sampler(&clamp_sampler),
-        });
-        entries.push(wgpu::BindGroupEntry {
-            binding: 9,
-            resource: wgpu::BindingResource::Sampler(&tile_sampler),
-        });
-        entries.push(wgpu::BindGroupEntry {
-            binding: 10,
-            resource: uniform_buffer.as_entire_binding(),
-        });
         let overlay_texture = match &desc.overlay {
             Some(o) => texture::upload(
                 device,
@@ -794,16 +989,35 @@ impl TerrainGpu {
                 [0; 4],
             ),
         };
-        let overlay_view = overlay_texture.create_view(&Default::default());
-        entries.push(wgpu::BindGroupEntry {
-            binding: 11,
-            resource: wgpu::BindingResource::TextureView(&overlay_view),
-        });
-        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("terrain"),
-            layout: &layout,
-            entries: &entries,
-        });
+        let ground = Ground {
+            views: [
+                plain(&heights),
+                plain(&normal_tex),
+                array_view(&masks),
+                array_view(&atlas),
+                plain(&select_tex),
+                array_view(&albedo),
+                array_view(&normal),
+                array_view(&occlusion),
+            ],
+            overlay: plain(&overlay_texture),
+            samplers: [clamp_sampler, tile_sampler],
+            buffer: uniform_buffer,
+            uniform: Box::new(uniform),
+            layout,
+            albedo,
+            normal,
+            tiles: desc
+                .layers
+                .iter()
+                .map(|l| (l.albedo.clone(), l.normal.clone()))
+                .collect(),
+            added: Vec::new(),
+            grown: None,
+            bake: None,
+        };
+        let bind_group = ground.bind(device, None);
+        let layout = ground.layout.clone();
 
         let chunk_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("terrain chunks"),
@@ -1100,7 +1314,7 @@ impl TerrainGpu {
             entries: &[
                 wgpu::BindGroupEntry {
                     binding: 0,
-                    resource: wgpu::BindingResource::TextureView(&views[0]),
+                    resource: wgpu::BindingResource::TextureView(&ground.views[0]),
                 },
                 wgpu::BindGroupEntry {
                     binding: 1,
@@ -1112,11 +1326,11 @@ impl TerrainGpu {
                 },
                 wgpu::BindGroupEntry {
                     binding: 3,
-                    resource: wgpu::BindingResource::Sampler(&tile_sampler),
+                    resource: wgpu::BindingResource::Sampler(&ground.samplers[1]),
                 },
                 wgpu::BindGroupEntry {
                     binding: 4,
-                    resource: uniform_buffer.as_entire_binding(),
+                    resource: ground.buffer.as_entire_binding(),
                 },
             ],
         });
@@ -1206,6 +1420,7 @@ impl TerrainGpu {
 
         // The map's grass: the ground's albedo baked from above once (its roots' colour),
         // then the blades' own resources.
+        let mut ground = ground;
         let grass = match &desc.grass {
             Some(grass) => {
                 let _span = tracing::info_span!("grass_ground_bake").entered();
@@ -1239,31 +1454,8 @@ impl TerrainGpu {
                 let target = bake
                     .texture
                     .create_view(&wgpu::TextureViewDescriptor::default());
-                let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                    label: Some("grass ground bake"),
-                });
-                {
-                    let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                        label: Some("grass ground bake"),
-                        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                            view: &target,
-                            depth_slice: None,
-                            resolve_target: None,
-                            ops: wgpu::Operations {
-                                load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                                store: wgpu::StoreOp::Store,
-                            },
-                        })],
-                        depth_stencil_attachment: None,
-                        timestamp_writes: None,
-                        occlusion_query_set: None,
-                        multiview_mask: None,
-                    });
-                    rp.set_pipeline(&pipeline);
-                    rp.set_bind_group(1, &bind_group, &[]);
-                    rp.draw(0..3, 0..1);
-                }
-                queue.submit([encoder.finish()]);
+                ground.bake = Some((pipeline, target));
+                ground.rebake(device, queue, &bind_group);
                 let gpu =
                     super::grass::GrassGpu::new(device, queue, grass, desc, &bake, frame_layout)?;
                 bytes += gpu.bytes;
@@ -1274,6 +1466,7 @@ impl TerrainGpu {
 
         Ok(Self {
             grass,
+            ground,
             lowest: lowest - 1.0,
             draws: Vec::with_capacity((grid.chunks * grid.chunks) as usize),
             shadow_draws: Vec::with_capacity((grid.chunks * grid.chunks) as usize),
@@ -1306,6 +1499,86 @@ impl TerrainGpu {
     /// it can be seen.
     pub fn lowest(&self) -> f32 {
         self.lowest
+    }
+
+    /// Draws the biome's ground layers by `looks` (the editor's ground textures, D171):
+    /// each named layer with its numbers and, when given, other tiles; every other layer
+    /// as made. Tiles not in the arrays join copies of them (made again only when the
+    /// added tiles change), and the grass roots' colour is baked again.
+    pub fn set_ground(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        features: GpuFeatures,
+        pack: &canopy_assets::Pack,
+        looks: &[super::GroundLayerLook],
+    ) -> Result<()> {
+        let _span = tracing::info_span!("terrain_set_ground").entered();
+        let g = &mut self.ground;
+        let mut uniform = *g.uniform;
+        let count = g.tiles.len();
+        let mut added: Vec<(usize, TileKey)> = Vec::new();
+        let mut albedo: Vec<TileSource<'_>> = Vec::new();
+        let mut normal: Vec<TileSource<'_>> = Vec::new();
+        for look in looks.iter().filter(|l| l.layer < count) {
+            let layer = &mut uniform.layers[look.layer];
+            match layer.kind[0] {
+                KIND_BASE => layer.params[0] = look.tiling,
+                KIND_TILED => layer.params = [look.tiling, look.blend, look.edge, look.breakup],
+                _ => continue,
+            }
+            layer.tint[..3].copy_from_slice(&look.tint);
+            // Only a layer some cell uses has tiles.
+            if layer.kind[1] == NONE {
+                continue;
+            }
+            let own = &g.tiles[look.layer];
+            match &look.tiles {
+                Some(super::GroundTiles::Pack {
+                    albedo: a,
+                    normal: n,
+                }) if (a, n) != (&own.0, &own.1) => {
+                    added.push((look.layer, TileKey::Pack(a.clone(), n.clone())));
+                    albedo.push(TileSource::Pack(a));
+                    normal.push(TileSource::Pack(n));
+                }
+                Some(super::GroundTiles::Memory(pair)) => {
+                    let at = std::sync::Arc::as_ptr(pair) as usize;
+                    added.push((look.layer, TileKey::Memory(at)));
+                    albedo.push(TileSource::Memory(&pair.albedo));
+                    normal.push(TileSource::Memory(&pair.normal));
+                }
+                _ => {}
+            }
+        }
+        if added != g.added {
+            g.grown = if added.is_empty() {
+                None
+            } else {
+                let view = |t: wgpu::Texture| {
+                    t.create_view(&wgpu::TextureViewDescriptor {
+                        dimension: Some(wgpu::TextureViewDimension::D2Array),
+                        ..Default::default()
+                    })
+                };
+                let a = grown_array(device, queue, features, pack, &g.albedo, &albedo)?;
+                let n = grown_array(device, queue, features, pack, &g.normal, &normal)?;
+                Some((view(a), view(n)))
+            };
+            g.added = added;
+            self.bind_group = g.bind(device, g.grown.as_ref().map(|(a, n)| (a, n)));
+        }
+        let (albedo_count, normal_count) = (
+            g.albedo.depth_or_array_layers(),
+            g.normal.depth_or_array_layers(),
+        );
+        for (j, (layer, _)) in g.added.iter().enumerate() {
+            uniform.layers[*layer].kind[1] = albedo_count + j as u32;
+            uniform.layers[*layer].kind[2] = normal_count + j as u32;
+        }
+        queue.write_buffer(&g.buffer, 0, bytemuck::bytes_of(&uniform));
+        g.rebake(device, queue, &self.bind_group);
+        Ok(())
     }
 
     pub fn prepare(

@@ -56,10 +56,48 @@ pub struct WorldKey {
     view: crate::world::View,
     map: UtcMap,
     outside: u64,
+    /// The biome the world is made in, without what its terrain draws by itself
+    /// ([`world_biome`]).
+    biome: canopy_render::environment::BiomeConfig,
+}
+
+/// `biome` without its ground layers' numbers and tiles (tiling, blend, edge, breakup,
+/// tint, albedo and normal): the terrain takes those without being made again (the
+/// Ground textures window, D171), so a world made in one serves the other.
+pub fn world_biome(
+    biome: &canopy_render::environment::BiomeConfig,
+) -> canopy_render::environment::BiomeConfig {
+    let mut out = biome.clone();
+    let t = &mut out.terrain;
+    for layer in [
+        &mut t.soil,
+        &mut t.grass,
+        &mut t.dirt,
+        &mut t.waterbed,
+        &mut t.stones,
+        &mut t.rock,
+    ]
+    .into_iter()
+    .chain(t.extra.iter_mut())
+    {
+        layer.tiling = 1.0;
+        layer.blend = 0.0;
+        layer.edge = 0.0;
+        layer.breakup = 0.0;
+        layer.tint = canopy_render::environment::Hex([255; 3]);
+        layer.albedo.clear();
+        layer.normal.clear();
+    }
+    out
 }
 
 impl WorldKey {
-    pub fn of(map: &UtcMap, view: crate::world::View, outside: u64) -> Self {
+    pub fn of(
+        map: &UtcMap,
+        view: crate::world::View,
+        outside: u64,
+        biome: &canopy_render::environment::BiomeConfig,
+    ) -> Self {
         let mut map = map.clone();
         map.authoring.details.clear();
         map.name.clear();
@@ -72,16 +110,28 @@ impl WorldKey {
             map.camps.clear();
             map.mission = None;
         }
-        Self { view, map, outside }
+        Self {
+            view,
+            map,
+            outside,
+            biome: world_biome(biome),
+        }
     }
 
     /// Whether the world of this key is the world of `map` as `view` shows it (what
     /// [`WorldKey::of`] keeps, compared in place).
-    pub fn fits(&self, map: &UtcMap, view: crate::world::View, outside: u64) -> bool {
+    pub fn fits(
+        &self,
+        map: &UtcMap,
+        view: crate::world::View,
+        outside: u64,
+        biome: &canopy_render::environment::BiomeConfig,
+    ) -> bool {
         let _span = tracing::info_span!("world_key").entered();
         let (a, b) = (&self.map, map);
         self.view == view
             && self.outside == outside
+            && self.biome == world_biome(biome)
             && a.v == b.v
             && a.size == b.size
             && a.biome == b.biome
@@ -640,6 +690,8 @@ pub struct Session {
     /// The content the worlds are made with (its address), and the revision of the
     /// package's documents outside the map when it came ([`WorldKey`]).
     pub outside: (usize, u64),
+    /// The revision of the biomes' documents the scene was last placed for.
+    pub biome_seen: u64,
     /// The last world's id.
     pub worlds: u64,
     /// The last world made on another thread failed: made again with the next change.
@@ -711,6 +763,7 @@ impl Session {
             made_generated: None,
             after_drag: false,
             outside: (0, 0),
+            biome_seen: 0,
             worlds: 0,
             failed: false,
         }

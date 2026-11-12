@@ -189,6 +189,8 @@ pub struct Viewer<'a> {
     /// Open maps, the game data of the last passing check, the scene's last picture, and
     /// the map view's size this frame (the stage draws the scene at it).
     pub maps: &'a mut std::collections::HashMap<String, crate::map::Session>,
+    /// The Ground textures window's state and outside textures (D171).
+    pub ground: &'a mut crate::ground::Lab,
     pub content: Option<std::sync::Arc<canopy_content::Content>>,
     /// A map's scene's last picture, and the stages' (an ability's or effect's, the lab's).
     pub scene_texture: Option<egui::TextureId>,
@@ -371,6 +373,12 @@ impl TabViewer for Viewer<'_> {
                 if session.blocks.reference.user.is_none() {
                     session.blocks.reference.user = self.user.map(std::path::Path::to_path_buf);
                 }
+                // The map's biome document as the store holds it (Ground textures, D171).
+                let biome = session
+                    .map
+                    .as_ref()
+                    .map(|m| crate::ground::biome_document(m.biome()))
+                    .and_then(|path| self.store.get(&path).ok().flatten().cloned());
                 let out = crate::world::show(
                     ui,
                     session,
@@ -379,6 +387,10 @@ impl TabViewer for Viewer<'_> {
                     self.scene_texture,
                     self.generated_texture,
                     self.root.as_deref(),
+                    crate::world::Ground {
+                        lab: self.ground,
+                        document: biome.as_ref(),
+                    },
                 );
                 self.edits.extend(out.edits);
                 if out.preview {

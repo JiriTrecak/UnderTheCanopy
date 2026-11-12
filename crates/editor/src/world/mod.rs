@@ -382,6 +382,8 @@ pub struct State {
     pub memory: toolbar::Memory,
     /// The mission script's view is open (the Map panel's Lua).
     pub script_open: bool,
+    /// Open the Ground textures window on the next frame (D171).
+    pub open_ground: bool,
     /// The kind Paint and Cells lay down.
     pub kind: BlockKind,
     pub cell_kind: BlockKind,
@@ -518,6 +520,7 @@ impl Default for State {
             category: toolbar::Category::default(),
             memory: toolbar::Memory::default(),
             script_open: false,
+            open_ground: false,
             kind: BlockKind::default(),
             ground: 1,
             grounds: Vec::new(),
@@ -2469,6 +2472,14 @@ fn turn_selection(
     Some(edit)
 }
 
+/// What the Ground textures window (D171) needs: the editor's lab, and the map's biome
+/// document as the store holds it.
+pub struct Ground<'a> {
+    pub lab: &'a mut crate::ground::Lab,
+    pub document: Option<&'a serde_json::Value>,
+}
+
+#[allow(clippy::too_many_arguments)]
 pub fn show(
     ui: &mut Ui,
     session: &mut Session,
@@ -2477,6 +2488,7 @@ pub fn show(
     texture: Option<egui::TextureId>,
     texture_generated: Option<egui::TextureId>,
     package: Option<&std::path::Path>,
+    textures: Ground<'_>,
 ) -> Out {
     let mut out = Out::default();
     let held = session.blocks.selection.clone();
@@ -4163,6 +4175,25 @@ pub fn show(
     strip::view_bar(ui.ctx(), session, full);
     if let Some(docs) = docs {
         out.edits.extend(script::window(ui.ctx(), session, docs));
+    }
+    // The Ground textures window (D171): over the generated world, which it changes.
+    if std::mem::take(&mut session.blocks.open_ground) {
+        textures.lab.open = true;
+        if session.blocks.set_view(View::Generated) {
+            session.stale = true;
+        }
+    }
+    if let Some(biome) = session.map.as_ref().map(|m| m.biome().to_string()) {
+        out.edits.extend(crate::ground::window::window(
+            ui.ctx(),
+            session,
+            crate::ground::window::Input {
+                lab: textures.lab,
+                biome: &biome,
+                document: textures.document,
+                content,
+            },
+        ));
     }
     // Something selected while Map or Debug shows: Select's panel shows it.
     if session.blocks.selection != held

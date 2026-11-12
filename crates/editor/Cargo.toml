@@ -13,6 +13,8 @@ rfd.workspace = true
 gltf.workspace = true
 flate2.workspace = true
 bzip2 = "0.6"
+# Outside ground textures tried in the editor are encoded as the pack's tiles (D171).
+block_compression.workspace = true
 base64.workspace = true
 canopy-assets = { path = "../assets" }
 # The assistant's HTTPS client (docs/editor.md, The assistant): the game's TLS setup.

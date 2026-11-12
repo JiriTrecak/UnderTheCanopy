@@ -380,7 +380,10 @@ pub fn upload_array(
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
         format: wgpu_format(format),
-        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        // Copied from when the editor adds tiles to the array (D171).
+        usage: wgpu::TextureUsages::TEXTURE_BINDING
+            | wgpu::TextureUsages::COPY_DST
+            | wgpu::TextureUsages::COPY_SRC,
         view_formats: &[],
     });
     let mut bytes = 0u64;

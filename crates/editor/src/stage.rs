@@ -141,6 +141,8 @@ pub struct SceneShot {
     pub reference: Option<crate::reference_overlay::Overlay>,
     /// The ground details to draw in the scene's place.
     pub details: Option<Details>,
+    /// The biome's ground layers as the Ground textures window has them (D171).
+    pub ground_look: Option<Arc<crate::ground::Shot>>,
 }
 
 /// A pane's picture read back: RGBA8, display values.
@@ -209,6 +211,8 @@ pub struct Stage {
     actors: Vec<ActorInstance>,
     /// The version of the details drawn in the loaded scene's place ([`Details`]).
     details_shown: Option<u64>,
+    /// The world and the version of the ground layers last given its terrain (D171).
+    ground_shown: Option<(Option<Loaded>, u64)>,
     texture: Option<egui::TextureId>,
     started: std::time::Instant,
     live: Live,
@@ -295,6 +299,7 @@ impl Stage {
             models: Vec::new(),
             actors: Vec::new(),
             details_shown: None,
+            ground_shown: None,
             texture: None,
             started: std::time::Instant::now(),
             live: Live::default(),
@@ -393,6 +398,17 @@ impl Stage {
             self.light(gpu, Light::Look(&scene.light), scene.hour, scene.weather);
         }
         self.load_scene(gpu, shot);
+        // The biome's ground layers as the Ground textures window has them (D171): given
+        // the terrain shown whenever they or the world change.
+        if let Some(ground) = &shot.ground_look {
+            let key = (self.loaded.clone(), ground.version);
+            if self.ground_shown.as_ref() != Some(&key) {
+                if let Err(error) = self.renderer.set_ground(gpu, &self.pack, &ground.looks) {
+                    tracing::warn!(%error, map = %shot.root, "editor: ground textures");
+                }
+                self.ground_shown = Some(key);
+            }
+        }
         if let Some((version, details)) = &shot.details
             && self.details_shown != Some(*version)
         {

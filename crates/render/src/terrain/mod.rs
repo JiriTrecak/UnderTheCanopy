@@ -91,6 +91,49 @@ impl TerrainLayer {
     }
 }
 
+/// A biome ground layer drawn otherwise than its terrain was made with, without making
+/// the terrain again (the editor's ground textures, D171): its numbers as the biome
+/// gives them, and other tiles. Only the base and tiled layers take one.
+#[derive(Debug, Clone, PartialEq)]
+pub struct GroundLayerLook {
+    /// Index into [`TerrainDesc::layers`] (the biome's layers in order come first).
+    pub layer: usize,
+    pub tiling: f32,
+    pub blend: f32,
+    pub edge: f32,
+    pub breakup: f32,
+    /// Linear.
+    pub tint: [f32; 3],
+    /// Tiles in place of the layer's own; none keeps them.
+    pub tiles: Option<GroundTiles>,
+}
+
+/// A ground layer's tiles: albedo + roughness and normal + height.
+#[derive(Debug, Clone, PartialEq)]
+pub enum GroundTiles {
+    /// Pack entries.
+    Pack { albedo: String, normal: String },
+    /// Tiles held in memory only (an outside texture tried in the editor).
+    Memory(std::sync::Arc<TilePair>),
+}
+
+/// Two tiles made in memory, each of the size, mip count and stored format of the
+/// terrain's tiles.
+#[derive(Debug, PartialEq)]
+pub struct TilePair {
+    pub albedo: TileImage,
+    pub normal: TileImage,
+}
+
+/// A tile's levels, finest first, laid out as `format`'s rows.
+#[derive(Debug, PartialEq)]
+pub struct TileImage {
+    pub format: canopy_assets::TextureFormat,
+    pub width: u32,
+    pub height: u32,
+    pub levels: Vec<Vec<u8>>,
+}
+
 /// The texture-cell lattice atlas layers use.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TextureGrid {
