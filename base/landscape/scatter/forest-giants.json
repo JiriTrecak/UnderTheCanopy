@@ -4,7 +4,7 @@
   "pieces": [
     {
       "scenery": "scenery.giants-porcini",
-      "weight": 3,
+      "weight": 1,
       "radius": 10
     },
     {
@@ -24,12 +24,12 @@
     },
     {
       "scenery": "scenery.wood-grave-mushroom-giant",
-      "weight": 2,
+      "weight": 3,
       "radius": 8
     },
     {
       "scenery": "scenery.wood-grave-mushroom-giant-twin",
-      "weight": 2,
+      "weight": 3,
       "radius": 8.4
     },
     {

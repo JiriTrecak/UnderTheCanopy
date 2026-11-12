@@ -61,1190 +61,6 @@
       "locked": false
     },
     {
-      "id": "wood-grave-mushroom-giant-twin.1",
-      "asset": "scenery.wood-grave-mushroom-giant-twin",
-      "x": 18.59000015258789,
-      "z": 21.559999465942383,
-      "yaw": -1.2000000476837158,
-      "scale": 1.2899999618530273
-    },
-    {
-      "id": "giants-inkcap.1",
-      "asset": "scenery.giants-inkcap",
-      "x": 50.36000061035156,
-      "z": 34.040000915527344,
-      "yaw": -1.190000057220459,
-      "scale": 1.1799999475479126
-    },
-    {
-      "id": "giants-mycena.1",
-      "asset": "scenery.giants-mycena",
-      "x": 53.52000045776367,
-      "z": 18.75,
-      "yaw": -2.8299999237060547,
-      "scale": 1.2599999904632568
-    },
-    {
-      "id": "giants-root.1",
-      "asset": "scenery.giants-root",
-      "x": 96.55999755859375,
-      "z": 28.290000915527344,
-      "yaw": -1.9199999570846558,
-      "scale": 1.1200000047683716
-    },
-    {
-      "id": "giants-mycena.2",
-      "asset": "scenery.giants-mycena",
-      "x": 179.6199951171875,
-      "z": 40.599998474121094,
-      "yaw": 2.309999942779541,
-      "scale": 0.8100000023841858
-    },
-    {
-      "id": "giants-bark-slab.1",
-      "asset": "scenery.giants-bark-slab",
-      "x": 229.7100067138672,
-      "z": 36.22999954223633,
-      "yaw": 2.5,
-      "scale": 0.8899999856948853
-    },
-    {
-      "id": "giants-bark-slab.2",
-      "asset": "scenery.giants-bark-slab",
-      "x": 274.760009765625,
-      "z": 18.579999923706055,
-      "yaw": 0.3499999940395355,
-      "scale": 0.800000011920929
-    },
-    {
-      "id": "giants-puffballs.1",
-      "asset": "scenery.giants-puffballs",
-      "x": 349.260009765625,
-      "z": 30.579999923706055,
-      "yaw": 2.759999990463257,
-      "scale": 1.190000057220459
-    },
-    {
-      "id": "giants-root.2",
-      "asset": "scenery.giants-root",
-      "x": 373.45001220703125,
-      "z": 19.530000686645508,
-      "yaw": 1.850000023841858,
-      "scale": 0.9300000071525574
-    },
-    {
-      "id": "giants-porcini.1",
-      "asset": "scenery.giants-porcini",
-      "x": 451.1300048828125,
-      "z": 33.380001068115234,
-      "yaw": -2.549999952316284,
-      "scale": 0.7599999904632568
-    },
-    {
-      "id": "wood-grave-mushroom-giant.1",
-      "asset": "scenery.wood-grave-mushroom-giant",
-      "x": 483.45001220703125,
-      "z": 28.450000762939453,
-      "yaw": 1.0499999523162842,
-      "scale": 1.0499999523162842
-    },
-    {
-      "id": "giants-inkcap.2",
-      "asset": "scenery.giants-inkcap",
-      "x": 499.3399963378906,
-      "z": 29.709999084472656,
-      "yaw": 1.5399999618530273,
-      "scale": 0.9100000262260437
-    },
-    {
-      "id": "wood-grave-mushroom-giant.2",
-      "asset": "scenery.wood-grave-mushroom-giant",
-      "x": 539.9500122070312,
-      "z": 11.279999732971191,
-      "yaw": -3.140000104904175,
-      "scale": 0.800000011920929
-    },
-    {
-      "id": "giants-porcini.2",
-      "asset": "scenery.giants-porcini",
-      "x": 568.02001953125,
-      "z": 32.43000030517578,
-      "yaw": 0.7699999809265137,
-      "scale": 0.8600000143051147
-    },
-    {
-      "id": "giants-mycena.3",
-      "asset": "scenery.giants-mycena",
-      "x": 583.6300048828125,
-      "z": 39.15999984741211,
-      "yaw": -3.0999999046325684,
-      "scale": 1.059999942779541
-    },
-    {
-      "id": "giants-porcini.3",
-      "asset": "scenery.giants-porcini",
-      "x": 619.9199829101562,
-      "z": 17.270000457763672,
-      "yaw": -1.9500000476837158,
-      "scale": 1.159999966621399
-    },
-    {
-      "id": "giants-puffballs.2",
-      "asset": "scenery.giants-puffballs",
-      "x": 726.1799926757812,
-      "z": 39.90999984741211,
-      "yaw": -2.509999990463257,
-      "scale": 0.9700000286102295
-    },
-    {
-      "id": "giants-inkcap.3",
-      "asset": "scenery.giants-inkcap",
-      "x": 785.3300170898438,
-      "z": 13.229999542236328,
-      "yaw": 1.5700000524520874,
-      "scale": 0.949999988079071
-    },
-    {
-      "id": "wood-grave-mushroom-giant.3",
-      "asset": "scenery.wood-grave-mushroom-giant",
-      "x": 829.22998046875,
-      "z": 40.95000076293945,
-      "yaw": 3.140000104904175,
-      "scale": 1.2400000095367432
-    },
-    {
-      "id": "giants-inkcap.4",
-      "asset": "scenery.giants-inkcap",
-      "x": 845.75,
-      "z": 19.479999542236328,
-      "yaw": 2.0399999618530273,
-      "scale": 1.0499999523162842
-    },
-    {
-      "id": "giants-inkcap.5",
-      "asset": "scenery.giants-inkcap",
-      "x": 866.3599853515625,
-      "z": 12.699999809265137,
-      "yaw": -1.7699999809265137,
-      "scale": 0.9399999976158142
-    },
-    {
-      "id": "giants-porcini.4",
-      "asset": "scenery.giants-porcini",
-      "x": 36.58000183105469,
-      "z": 86.45999908447266,
-      "yaw": 2.6500000953674316,
-      "scale": 0.7900000214576721
-    },
-    {
-      "id": "giants-porcini.5",
-      "asset": "scenery.giants-porcini",
-      "x": 63.459999084472656,
-      "z": 69.55000305175781,
-      "yaw": -2.8499999046325684,
-      "scale": 1.0199999809265137
-    },
-    {
-      "id": "giants-porcini.6",
-      "asset": "scenery.giants-porcini",
-      "x": 137.19000244140625,
-      "z": 59.18000030517578,
-      "yaw": 1.409999966621399,
-      "scale": 1.1299999952316284
-    },
-    {
-      "id": "giants-porcini.7",
-      "asset": "scenery.giants-porcini",
-      "x": 113.54000091552734,
-      "z": 46.209999084472656,
-      "yaw": -0.11999999731779099,
-      "scale": 0.9599999785423279
-    },
-    {
-      "id": "wood-grave-mushroom-giant.4",
-      "asset": "scenery.wood-grave-mushroom-giant",
-      "x": 142.86000061035156,
-      "z": 79.83999633789062,
-      "yaw": 2.9200000762939453,
-      "scale": 1.25
-    },
-    {
-      "id": "giants-puffballs.3",
-      "asset": "scenery.giants-puffballs",
-      "x": 215.41000366210938,
-      "z": 40.34000015258789,
-      "yaw": 0.44999998807907104,
-      "scale": 0.8399999737739563
-    },
-    {
-      "id": "giants-porcini.8",
-      "asset": "scenery.giants-porcini",
-      "x": 208.08999633789062,
-      "z": 74.0,
-      "yaw": 0.33000001311302185,
-      "scale": 0.7900000214576721
-    },
-    {
-      "id": "giants-bark-slab.3",
-      "asset": "scenery.giants-bark-slab",
-      "x": 266.67999267578125,
-      "z": 76.33999633789062,
-      "yaw": 2.6600000858306885,
-      "scale": 1.25
-    },
-    {
-      "id": "wood-grave-mushroom-giant-twin.2",
-      "asset": "scenery.wood-grave-mushroom-giant-twin",
-      "x": 291.45001220703125,
-      "z": 50.43000030517578,
-      "yaw": -2.299999952316284,
-      "scale": 1.2899999618530273
-    },
-    {
-      "id": "wood-grave-mushroom-giant-twin.3",
-      "asset": "scenery.wood-grave-mushroom-giant-twin",
-      "x": 380.55999755859375,
-      "z": 62.11000061035156,
-      "yaw": -2.119999885559082,
-      "scale": 1.090000033378601
-    },
-    {
-      "id": "giants-mycena.4",
-      "asset": "scenery.giants-mycena",
-      "x": 364.9599914550781,
-      "z": 36.849998474121094,
-      "yaw": -2.3299999237060547,
-      "scale": 0.8199999928474426
-    },
-    {
-      "id": "giants-inkcap.6",
-      "asset": "scenery.giants-inkcap",
-      "x": 413.3599853515625,
-      "z": 47.65999984741211,
-      "yaw": 2.9800000190734863,
-      "scale": 1.2300000190734863
-    },
-    {
-      "id": "giants-mycena.5",
-      "asset": "scenery.giants-mycena",
-      "x": 432.0400085449219,
-      "z": 47.08000183105469,
-      "yaw": 1.7000000476837158,
-      "scale": 1.0299999713897705
-    },
-    {
-      "id": "wood-grave-mushroom-giant.5",
-      "asset": "scenery.wood-grave-mushroom-giant",
-      "x": 505.3900146484375,
-      "z": 83.63999938964844,
-      "yaw": 1.809999942779541,
-      "scale": 1.2300000190734863
-    },
-    {
-      "id": "wood-grave-mushroom-giant-twin.4",
-      "asset": "scenery.wood-grave-mushroom-giant-twin",
-      "x": 487.7699890136719,
-      "z": 41.9900016784668,
-      "yaw": 0.8100000023841858,
-      "scale": 0.8999999761581421
-    },
-    {
-      "id": "giants-mycena.6",
-      "asset": "scenery.giants-mycena",
-      "x": 528.2000122070312,
-      "z": 37.0099983215332,
-      "yaw": -1.2000000476837158,
-      "scale": 1.0499999523162842
-    },
-    {
-      "id": "giants-mycena.7",
-      "asset": "scenery.giants-mycena",
-      "x": 571.1599731445312,
-      "z": 70.76000213623047,
-      "yaw": 1.590000033378601,
-      "scale": 1.1399999856948853
-    },
-    {
-      "id": "giants-puffballs.4",
-      "asset": "scenery.giants-puffballs",
-      "x": 608.8200073242188,
-      "z": 63.70000076293945,
-      "yaw": 3.0,
-      "scale": 0.9100000262260437
-    },
-    {
-      "id": "giants-inkcap.7",
-      "asset": "scenery.giants-inkcap",
-      "x": 619.969970703125,
-      "z": 41.220001220703125,
-      "yaw": 2.8299999237060547,
-      "scale": 1.2300000190734863
-    },
-    {
-      "id": "giants-puffballs.5",
-      "asset": "scenery.giants-puffballs",
-      "x": 689.7899780273438,
-      "z": 32.849998474121094,
-      "yaw": -2.6500000953674316,
-      "scale": 0.8100000023841858
-    },
-    {
-      "id": "wood-grave-mushroom-giant-twin.5",
-      "asset": "scenery.wood-grave-mushroom-giant-twin",
-      "x": 697.22998046875,
-      "z": 66.80000305175781,
-      "yaw": -2.2200000286102295,
-      "scale": 1.0099999904632568
-    },
-    {
-      "id": "giants-porcini.9",
-      "asset": "scenery.giants-porcini",
-      "x": 799.6500244140625,
-      "z": 42.36000061035156,
-      "yaw": 2.450000047683716,
-      "scale": 1.0499999523162842
-    },
-    {
-      "id": "giants-porcini.10",
-      "asset": "scenery.giants-porcini",
-      "x": 823.1900024414062,
-      "z": 67.5999984741211,
-      "yaw": -2.880000114440918,
-      "scale": 1.1100000143051147
-    },
-    {
-      "id": "giants-puffballs.6",
-      "asset": "scenery.giants-puffballs",
-      "x": 856.6099853515625,
-      "z": 59.279998779296875,
-      "yaw": -0.5699999928474426,
-      "scale": 0.7599999904632568
-    },
-    {
-      "id": "giants-bark-slab.4",
-      "asset": "scenery.giants-bark-slab",
-      "x": 868.2899780273438,
-      "z": 91.08000183105469,
-      "yaw": -0.3400000035762787,
-      "scale": 0.8999999761581421
-    },
-    {
-      "id": "wood-grave-mushroom-giant.6",
-      "asset": "scenery.wood-grave-mushroom-giant",
-      "x": 6.239999771118164,
-      "z": 113.52999877929688,
-      "yaw": -0.14000000059604645,
-      "scale": 1.090000033378601
-    },
-    {
-      "id": "giants-inkcap.8",
-      "asset": "scenery.giants-inkcap",
-      "x": 5.019999980926514,
-      "z": 92.51000213623047,
-      "yaw": -2.6700000762939453,
-      "scale": 0.8100000023841858
-    },
-    {
-      "id": "giants-porcini.11",
-      "asset": "scenery.giants-porcini",
-      "x": 37.77000045776367,
-      "z": 105.88999938964844,
-      "yaw": 0.7799999713897705,
-      "scale": 1.0199999809265137
-    },
-    {
-      "id": "giants-inkcap.9",
-      "asset": "scenery.giants-inkcap",
-      "x": 129.10000610351562,
-      "z": 89.08000183105469,
-      "yaw": 2.009999990463257,
-      "scale": 1.1399999856948853
-    },
-    {
-      "id": "giants-porcini.12",
-      "asset": "scenery.giants-porcini",
-      "x": 85.62999725341797,
-      "z": 104.08000183105469,
-      "yaw": -2.640000104904175,
-      "scale": 0.9200000166893005
-    },
-    {
-      "id": "giants-bark-slab.5",
-      "asset": "scenery.giants-bark-slab",
-      "x": 170.07000732421875,
-      "z": 94.7699966430664,
-      "yaw": -2.5999999046325684,
-      "scale": 1.1299999952316284
-    },
-    {
-      "id": "giants-inkcap.10",
-      "asset": "scenery.giants-inkcap",
-      "x": 171.6199951171875,
-      "z": 128.4600067138672,
-      "yaw": 0.5600000023841858,
-      "scale": 0.9300000071525574
-    },
-    {
-      "id": "giants-puffballs.7",
-      "asset": "scenery.giants-puffballs",
-      "x": 205.63999938964844,
-      "z": 134.44000244140625,
-      "yaw": -2.8399999141693115,
-      "scale": 1.100000023841858
-    },
-    {
-      "id": "giants-inkcap.11",
-      "asset": "scenery.giants-inkcap",
-      "x": 192.86000061035156,
-      "z": 127.02999877929688,
-      "yaw": -1.659999966621399,
-      "scale": 0.949999988079071
-    },
-    {
-      "id": "giants-mycena.8",
-      "asset": "scenery.giants-mycena",
-      "x": 233.63999938964844,
-      "z": 98.7300033569336,
-      "yaw": -1.2100000381469727,
-      "scale": 0.800000011920929
-    },
-    {
-      "id": "giants-porcini.13",
-      "asset": "scenery.giants-porcini",
-      "x": 247.94000244140625,
-      "z": 100.37000274658203,
-      "yaw": -2.509999990463257,
-      "scale": 0.8799999952316284
-    },
-    {
-      "id": "giants-puffballs.8",
-      "asset": "scenery.giants-puffballs",
-      "x": 324.7799987792969,
-      "z": 118.81999969482422,
-      "yaw": -2.7799999713897705,
-      "scale": 1.2699999809265137
-    },
-    {
-      "id": "wood-grave-mushroom-giant.7",
-      "asset": "scenery.wood-grave-mushroom-giant",
-      "x": 331.1600036621094,
-      "z": 89.5199966430664,
-      "yaw": 2.119999885559082,
-      "scale": 0.9700000286102295
-    },
-    {
-      "id": "giants-inkcap.12",
-      "asset": "scenery.giants-inkcap",
-      "x": 339.94000244140625,
-      "z": 137.3300018310547,
-      "yaw": 2.619999885559082,
-      "scale": 0.8100000023841858
-    },
-    {
-      "id": "wood-grave-mushroom-giant-twin.6",
-      "asset": "scenery.wood-grave-mushroom-giant-twin",
-      "x": 375.5299987792969,
-      "z": 91.9800033569336,
-      "yaw": 0.46000000834465027,
-      "scale": 0.8500000238418579
-    },
-    {
-      "id": "giants-root.3",
-      "asset": "scenery.giants-root",
-      "x": 371.5400085449219,
-      "z": 120.19999694824219,
-      "yaw": -3.130000114440918,
-      "scale": 1.090000033378601
-    },
-    {
-      "id": "giants-bark-slab.6",
-      "asset": "scenery.giants-bark-slab",
-      "x": 430.760009765625,
-      "z": 115.38999938964844,
-      "yaw": 1.659999966621399,
-      "scale": 0.8500000238418579
-    },
-    {
-      "id": "wood-grave-mushroom-giant.8",
-      "asset": "scenery.wood-grave-mushroom-giant",
-      "x": 511.82000732421875,
-      "z": 98.29000091552734,
-      "yaw": -0.5799999833106995,
-      "scale": 1.190000057220459
-    },
-    {
-      "id": "wood-grave-mushroom-giant-twin.7",
-      "asset": "scenery.wood-grave-mushroom-giant-twin",
-      "x": 482.1099853515625,
-      "z": 139.36000061035156,
-      "yaw": -1.5199999809265137,
-      "scale": 1.190000057220459
-    },
-    {
-      "id": "wood-grave-mushroom-giant-twin.8",
-      "asset": "scenery.wood-grave-mushroom-giant-twin",
-      "x": 642.72998046875,
-      "z": 81.75,
-      "yaw": 1.850000023841858,
-      "scale": 0.8399999737739563
-    },
-    {
-      "id": "giants-bark-slab.7",
-      "asset": "scenery.giants-bark-slab",
-      "x": 701.7000122070312,
-      "z": 117.51000213623047,
-      "yaw": 1.5499999523162842,
-      "scale": 1.090000033378601
-    },
-    {
-      "id": "wood-grave-mushroom-giant.9",
-      "asset": "scenery.wood-grave-mushroom-giant",
-      "x": 717.4000244140625,
-      "z": 123.5,
-      "yaw": -1.7400000095367432,
-      "scale": 1.2699999809265137
-    },
-    {
-      "id": "wood-grave-mushroom-giant-twin.9",
-      "asset": "scenery.wood-grave-mushroom-giant-twin",
-      "x": 732.010009765625,
-      "z": 96.19000244140625,
-      "yaw": -1.659999966621399,
-      "scale": 1.2200000286102295
-    },
-    {
-      "id": "giants-inkcap.13",
-      "asset": "scenery.giants-inkcap",
-      "x": 743.9500122070312,
-      "z": 125.80999755859375,
-      "yaw": 1.149999976158142,
-      "scale": 1.0800000429153442
-    },
-    {
-      "id": "giants-puffballs.9",
-      "asset": "scenery.giants-puffballs",
-      "x": 761.1099853515625,
-      "z": 97.3499984741211,
-      "yaw": -2.809999942779541,
-      "scale": 0.949999988079071
-    },
-    {
-      "id": "wood-grave-mushroom-giant-twin.10",
-      "asset": "scenery.wood-grave-mushroom-giant-twin",
-      "x": 844.9600219726562,
-      "z": 123.18000030517578,
-      "yaw": -0.5600000023841858,
-      "scale": 0.9399999976158142
-    },
-    {
-      "id": "giants-inkcap.14",
-      "asset": "scenery.giants-inkcap",
-      "x": 213.17999267578125,
-      "z": 145.88999938964844,
-      "yaw": 0.30000001192092896,
-      "scale": 0.9399999976158142
-    },
-    {
-      "id": "giants-mycena.9",
-      "asset": "scenery.giants-mycena",
-      "x": 284.7300109863281,
-      "z": 166.02999877929688,
-      "yaw": 1.8200000524520874,
-      "scale": 0.8600000143051147
-    },
-    {
-      "id": "giants-porcini.14",
-      "asset": "scenery.giants-porcini",
-      "x": 254.9600067138672,
-      "z": 179.91000366210938,
-      "yaw": -2.119999885559082,
-      "scale": 0.9599999785423279
-    },
-    {
-      "id": "giants-inkcap.15",
-      "asset": "scenery.giants-inkcap",
-      "x": 325.25,
-      "z": 145.9600067138672,
-      "yaw": -0.9800000190734863,
-      "scale": 0.8700000047683716
-    },
-    {
-      "id": "giants-inkcap.16",
-      "asset": "scenery.giants-inkcap",
-      "x": 322.1099853515625,
-      "z": 159.85000610351562,
-      "yaw": -3.069999933242798,
-      "scale": 0.8399999737739563
-    },
-    {
-      "id": "wood-grave-mushroom-giant.10",
-      "asset": "scenery.wood-grave-mushroom-giant",
-      "x": 355.2200012207031,
-      "z": 177.02000427246094,
-      "yaw": 0.5699999928474426,
-      "scale": 0.9100000262260437
-    },
-    {
-      "id": "giants-inkcap.17",
-      "asset": "scenery.giants-inkcap",
-      "x": 416.3399963378906,
-      "z": 183.47999572753906,
-      "yaw": 0.8299999833106995,
-      "scale": 1.059999942779541
-    },
-    {
-      "id": "giants-mycena.10",
-      "asset": "scenery.giants-mycena",
-      "x": 479.8299865722656,
-      "z": 164.22000122070312,
-      "yaw": -0.949999988079071,
-      "scale": 0.8700000047683716
-    },
-    {
-      "id": "wood-grave-mushroom-giant.11",
-      "asset": "scenery.wood-grave-mushroom-giant",
-      "x": 567.6199951171875,
-      "z": 176.75,
-      "yaw": -2.440000057220459,
-      "scale": 0.8899999856948853
-    },
-    {
-      "id": "wood-grave-mushroom-giant-twin.11",
-      "asset": "scenery.wood-grave-mushroom-giant-twin",
-      "x": 590.3800048828125,
-      "z": 131.55999755859375,
-      "yaw": -2.940000057220459,
-      "scale": 0.7599999904632568
-    },
-    {
-      "id": "wood-grave-mushroom-giant.12",
-      "asset": "scenery.wood-grave-mushroom-giant",
-      "x": 587.2899780273438,
-      "z": 165.10000610351562,
-      "yaw": -3.0,
-      "scale": 0.8600000143051147
-    },
-    {
-      "id": "giants-porcini.15",
-      "asset": "scenery.giants-porcini",
-      "x": 668.02001953125,
-      "z": 146.5500030517578,
-      "yaw": -0.009999999776482582,
-      "scale": 1.059999942779541
-    },
-    {
-      "id": "giants-mycena.11",
-      "asset": "scenery.giants-mycena",
-      "x": 642.969970703125,
-      "z": 181.2899932861328,
-      "yaw": -0.800000011920929,
-      "scale": 0.7699999809265137
-    },
-    {
-      "id": "giants-porcini.16",
-      "asset": "scenery.giants-porcini",
-      "x": 689.5599975585938,
-      "z": 181.2100067138672,
-      "yaw": 1.7300000190734863,
-      "scale": 1.190000057220459
-    },
-    {
-      "id": "giants-mycena.12",
-      "asset": "scenery.giants-mycena",
-      "x": 737.489990234375,
-      "z": 142.5500030517578,
-      "yaw": 0.6000000238418579,
-      "scale": 1.0199999809265137
-    },
-    {
-      "id": "giants-inkcap.18",
-      "asset": "scenery.giants-inkcap",
-      "x": 796.8400268554688,
-      "z": 165.05999755859375,
-      "yaw": 2.140000104904175,
-      "scale": 1.1200000047683716
-    },
-    {
-      "id": "giants-bark-slab.8",
-      "asset": "scenery.giants-bark-slab",
-      "x": 812.5599975585938,
-      "z": 170.77000427246094,
-      "yaw": 1.8300000429153442,
-      "scale": 0.800000011920929
-    },
-    {
-      "id": "giants-mycena.13",
-      "asset": "scenery.giants-mycena",
-      "x": 810.3699951171875,
-      "z": 141.10000610351562,
-      "yaw": -0.27000001072883606,
-      "scale": 1.2899999618530273
-    },
-    {
-      "id": "giants-porcini.17",
-      "asset": "scenery.giants-porcini",
-      "x": 840.280029296875,
-      "z": 158.8699951171875,
-      "yaw": -2.069999933242798,
-      "scale": 1.100000023841858
-    },
-    {
-      "id": "giants-porcini.18",
-      "asset": "scenery.giants-porcini",
-      "x": 870.739990234375,
-      "z": 178.74000549316406,
-      "yaw": 2.8299999237060547,
-      "scale": 1.1100000143051147
-    },
-    {
-      "id": "giants-puffballs.10",
-      "asset": "scenery.giants-puffballs",
-      "x": 876.760009765625,
-      "z": 128.8000030517578,
-      "yaw": -2.630000114440918,
-      "scale": 1.1299999952316284
-    },
-    {
-      "id": "giants-porcini.19",
-      "asset": "scenery.giants-porcini",
-      "x": 803.739990234375,
-      "z": 187.13999938964844,
-      "yaw": 1.559999942779541,
-      "scale": 0.8899999856948853
-    },
-    {
-      "id": "wood-grave-mushroom-giant-twin.12",
-      "asset": "scenery.wood-grave-mushroom-giant-twin",
-      "x": 808.2100219726562,
-      "z": 225.5500030517578,
-      "yaw": -2.359999895095825,
-      "scale": 0.9599999785423279
-    },
-    {
-      "id": "giants-porcini.20",
-      "asset": "scenery.giants-porcini",
-      "x": 794.5800170898438,
-      "z": 236.1300048828125,
-      "yaw": 0.029999999329447746,
-      "scale": 0.8299999833106995
-    },
-    {
-      "id": "wood-grave-mushroom-giant-twin.13",
-      "asset": "scenery.wood-grave-mushroom-giant-twin",
-      "x": 757.3699951171875,
-      "z": 255.77000427246094,
-      "yaw": 0.800000011920929,
-      "scale": 1.2599999904632568
-    },
-    {
-      "id": "giants-inkcap.19",
-      "asset": "scenery.giants-inkcap",
-      "x": 844.3900146484375,
-      "z": 282.8999938964844,
-      "yaw": -0.12999999523162842,
-      "scale": 0.9300000071525574
-    },
-    {
-      "id": "giants-puffballs.11",
-      "asset": "scenery.giants-puffballs",
-      "x": 178.5399932861328,
-      "z": 323.82000732421875,
-      "yaw": 0.44999998807907104,
-      "scale": 1.1799999475479126
-    },
-    {
-      "id": "giants-mycena.14",
-      "asset": "scenery.giants-mycena",
-      "x": 771.8499755859375,
-      "z": 330.69000244140625,
-      "yaw": -1.2799999713897705,
-      "scale": 0.800000011920929
-    },
-    {
-      "id": "giants-porcini.21",
-      "asset": "scenery.giants-porcini",
-      "x": 791.5999755859375,
-      "z": 320.0400085449219,
-      "yaw": -0.12999999523162842,
-      "scale": 0.9399999976158142
-    },
-    {
-      "id": "giants-inkcap.20",
-      "asset": "scenery.giants-inkcap",
-      "x": 846.9299926757812,
-      "z": 315.6400146484375,
-      "yaw": -2.740000009536743,
-      "scale": 1.2799999713897705
-    },
-    {
-      "id": "giants-bark-slab.9",
-      "asset": "scenery.giants-bark-slab",
-      "x": 871.72998046875,
-      "z": 330.45001220703125,
-      "yaw": -0.23999999463558197,
-      "scale": 1.0299999713897705
-    },
-    {
-      "id": "wood-grave-mushroom-giant.13",
-      "asset": "scenery.wood-grave-mushroom-giant",
-      "x": 108.56999969482422,
-      "z": 379.25,
-      "yaw": 0.25,
-      "scale": 0.8999999761581421
-    },
-    {
-      "id": "giants-porcini.22",
-      "asset": "scenery.giants-porcini",
-      "x": 777.8200073242188,
-      "z": 379.8699951171875,
-      "yaw": -0.05000000074505806,
-      "scale": 1.0800000429153442
-    },
-    {
-      "id": "wood-grave-mushroom-giant.14",
-      "asset": "scenery.wood-grave-mushroom-giant",
-      "x": 789.6900024414062,
-      "z": 347.3999938964844,
-      "yaw": -2.619999885559082,
-      "scale": 1.1699999570846558
-    },
-    {
-      "id": "giants-inkcap.21",
-      "asset": "scenery.giants-inkcap",
-      "x": 861.5499877929688,
-      "z": 353.1000061035156,
-      "yaw": -2.140000104904175,
-      "scale": 1.2599999904632568
-    },
-    {
-      "id": "giants-porcini.23",
-      "asset": "scenery.giants-porcini",
-      "x": 15.369999885559082,
-      "z": 399.3800048828125,
-      "yaw": 1.940000057220459,
-      "scale": 0.9200000166893005
-    },
-    {
-      "id": "giants-porcini.24",
-      "asset": "scenery.giants-porcini",
-      "x": 90.48999786376953,
-      "z": 387.510009765625,
-      "yaw": -2.390000104904175,
-      "scale": 0.9599999785423279
-    },
-    {
-      "id": "wood-grave-mushroom-giant.15",
-      "asset": "scenery.wood-grave-mushroom-giant",
-      "x": 853.8699951171875,
-      "z": 380.739990234375,
-      "yaw": 2.2100000381469727,
-      "scale": 1.190000057220459
-    },
-    {
-      "id": "wood-grave-mushroom-giant-twin.14",
-      "asset": "scenery.wood-grave-mushroom-giant-twin",
-      "x": 821.3800048828125,
-      "z": 413.6700134277344,
-      "yaw": -1.2999999523162842,
-      "scale": 1.149999976158142
-    },
-    {
-      "id": "giants-puffballs.12",
-      "asset": "scenery.giants-puffballs",
-      "x": 875.5999755859375,
-      "z": 394.1499938964844,
-      "yaw": 1.149999976158142,
-      "scale": 1.2999999523162842
-    },
-    {
-      "id": "giants-mycena.15",
-      "asset": "scenery.giants-mycena",
-      "x": 887.4299926757812,
-      "z": 428.9700012207031,
-      "yaw": -0.12999999523162842,
-      "scale": 1.1200000047683716
-    },
-    {
-      "id": "giants-root.4",
-      "asset": "scenery.giants-root",
-      "x": 87.2699966430664,
-      "z": 448.55999755859375,
-      "yaw": -1.0700000524520874,
-      "scale": 0.8500000238418579
-    },
-    {
-      "id": "wood-grave-mushroom-giant.16",
-      "asset": "scenery.wood-grave-mushroom-giant",
-      "x": 70.25,
-      "z": 473.25,
-      "yaw": -1.909999966621399,
-      "scale": 1.0199999809265137
-    },
-    {
-      "id": "giants-porcini.25",
-      "asset": "scenery.giants-porcini",
-      "x": 785.280029296875,
-      "z": 466.4599914550781,
-      "yaw": 1.5099999904632568,
-      "scale": 1.2599999904632568
-    },
-    {
-      "id": "giants-porcini.26",
-      "asset": "scenery.giants-porcini",
-      "x": 782.52001953125,
-      "z": 418.8299865722656,
-      "yaw": 2.5899999141693115,
-      "scale": 1.0700000524520874
-    },
-    {
-      "id": "giants-porcini.27",
-      "asset": "scenery.giants-porcini",
-      "x": 862.6099853515625,
-      "z": 445.55999755859375,
-      "yaw": -1.350000023841858,
-      "scale": 1.0199999809265137
-    },
-    {
-      "id": "giants-root.5",
-      "asset": "scenery.giants-root",
-      "x": 16.93000030517578,
-      "z": 507.260009765625,
-      "yaw": -1.3700000047683716,
-      "scale": 1.0199999809265137
-    },
-    {
-      "id": "giants-bark-slab.10",
-      "asset": "scenery.giants-bark-slab",
-      "x": 83.58000183105469,
-      "z": 477.55999755859375,
-      "yaw": -2.799999952316284,
-      "scale": 1.1799999475479126
-    },
-    {
-      "id": "giants-porcini.28",
-      "asset": "scenery.giants-porcini",
-      "x": 44.47999954223633,
-      "z": 490.0299987792969,
-      "yaw": -3.0799999237060547,
-      "scale": 0.9700000286102295
-    },
-    {
-      "id": "wood-grave-mushroom-giant-twin.15",
-      "asset": "scenery.wood-grave-mushroom-giant-twin",
-      "x": 60.720001220703125,
-      "z": 481.0400085449219,
-      "yaw": -0.17000000178813934,
-      "scale": 1.1399999856948853
-    },
-    {
-      "id": "giants-mycena.16",
-      "asset": "scenery.giants-mycena",
-      "x": 124.73999786376953,
-      "z": 494.9599914550781,
-      "yaw": -2.390000104904175,
-      "scale": 0.9100000262260437
-    },
-    {
-      "id": "giants-mycena.17",
-      "asset": "scenery.giants-mycena",
-      "x": 753.6699829101562,
-      "z": 487.5799865722656,
-      "yaw": 3.059999942779541,
-      "scale": 1.0399999618530273
-    },
-    {
-      "id": "giants-puffballs.13",
-      "asset": "scenery.giants-puffballs",
-      "x": 798.02001953125,
-      "z": 521.4199829101562,
-      "yaw": 2.5799999237060547,
-      "scale": 0.8999999761581421
-    },
-    {
-      "id": "wood-grave-mushroom-giant.17",
-      "asset": "scenery.wood-grave-mushroom-giant",
-      "x": 827.6099853515625,
-      "z": 503.0400085449219,
-      "yaw": -2.0899999141693115,
-      "scale": 1.1299999952316284
-    },
-    {
-      "id": "giants-bark-slab.11",
-      "asset": "scenery.giants-bark-slab",
-      "x": 839.75,
-      "z": 465.760009765625,
-      "yaw": -0.800000011920929,
-      "scale": 1.1399999856948853
-    },
-    {
-      "id": "giants-bark-slab.12",
-      "asset": "scenery.giants-bark-slab",
-      "x": 865.6099853515625,
-      "z": 478.0799865722656,
-      "yaw": -3.0799999237060547,
-      "scale": 1.2899999618530273
-    },
-    {
-      "id": "wood-grave-mushroom-giant.18",
-      "asset": "scenery.wood-grave-mushroom-giant",
-      "x": 28.479999542236328,
-      "z": 546.4600219726562,
-      "yaw": 2.1600000858306885,
-      "scale": 1.0399999618530273
-    },
-    {
-      "id": "wood-grave-mushroom-giant.19",
-      "asset": "scenery.wood-grave-mushroom-giant",
-      "x": 97.58999633789062,
-      "z": 544.0700073242188,
-      "yaw": 1.3799999952316284,
-      "scale": 0.9599999785423279
-    },
-    {
-      "id": "giants-puffballs.14",
-      "asset": "scenery.giants-puffballs",
-      "x": 109.58999633789062,
-      "z": 516.6599731445312,
-      "yaw": -0.33000001311302185,
-      "scale": 1.0199999809265137
-    },
-    {
-      "id": "giants-porcini.29",
-      "asset": "scenery.giants-porcini",
-      "x": 765.8200073242188,
-      "z": 530.6699829101562,
-      "yaw": -1.2200000286102295,
-      "scale": 0.9200000166893005
-    },
-    {
-      "id": "giants-mycena.18",
-      "asset": "scenery.giants-mycena",
-      "x": 829.4600219726562,
-      "z": 533.280029296875,
-      "yaw": -3.0399999618530273,
-      "scale": 0.9599999785423279
-    },
-    {
-      "id": "giants-inkcap.22",
-      "asset": "scenery.giants-inkcap",
-      "x": 857.3800048828125,
-      "z": 543.8400268554688,
-      "yaw": -0.8799999952316284,
-      "scale": 0.8700000047683716
-    },
-    {
-      "id": "giants-inkcap.23",
-      "asset": "scenery.giants-inkcap",
-      "x": 881.22998046875,
-      "z": 537.9299926757812,
-      "yaw": -0.6899999976158142,
-      "scale": 1.2599999904632568
-    },
-    {
-      "id": "giants-root.6",
-      "asset": "scenery.giants-root",
-      "x": 27.1200008392334,
-      "z": 617.2000122070312,
-      "yaw": 2.7300000190734863,
-      "scale": 1.100000023841858
-    },
-    {
-      "id": "wood-grave-mushroom-giant.20",
-      "asset": "scenery.wood-grave-mushroom-giant",
-      "x": 124.2699966430664,
-      "z": 611.969970703125,
-      "yaw": -1.7000000476837158,
-      "scale": 0.800000011920929
-    },
-    {
-      "id": "giants-inkcap.24",
-      "asset": "scenery.giants-inkcap",
-      "x": 132.97999572753906,
-      "z": 601.7000122070312,
-      "yaw": 2.0199999809265137,
-      "scale": 0.8500000238418579
-    },
-    {
-      "id": "wood-grave-mushroom-giant-twin.16",
-      "asset": "scenery.wood-grave-mushroom-giant-twin",
-      "x": 11.640000343322754,
-      "z": 655.3099975585938,
-      "yaw": 1.25,
-      "scale": 1.2100000381469727
-    },
-    {
-      "id": "giants-porcini.30",
-      "asset": "scenery.giants-porcini",
-      "x": 75.80999755859375,
-      "z": 650.2899780273438,
-      "yaw": -2.7799999713897705,
-      "scale": 1.0299999713897705
-    },
-    {
-      "id": "giants-puffballs.15",
-      "asset": "scenery.giants-puffballs",
-      "x": 58.220001220703125,
-      "z": 665.780029296875,
-      "yaw": -1.4299999475479126,
-      "scale": 1.2899999618530273
-    },
-    {
-      "id": "giants-root.7",
-      "asset": "scenery.giants-root",
-      "x": 107.20999908447266,
-      "z": 627.8400268554688,
-      "yaw": -1.149999976158142,
-      "scale": 1.2300000190734863
-    },
-    {
-      "id": "wood-grave-mushroom-giant-twin.17",
-      "asset": "scenery.wood-grave-mushroom-giant-twin",
-      "x": 21.170000076293945,
-      "z": 691.4000244140625,
-      "yaw": -2.890000104904175,
-      "scale": 0.9399999976158142
-    },
-    {
-      "id": "giants-porcini.31",
-      "asset": "scenery.giants-porcini",
-      "x": 79.23999786376953,
-      "z": 670.3300170898438,
-      "yaw": -0.6700000166893005,
-      "scale": 1.2200000286102295
-    },
-    {
-      "id": "giants-root.8",
-      "asset": "scenery.giants-root",
-      "x": 110.76000213623047,
-      "z": 669.219970703125,
-      "yaw": -1.159999966621399,
-      "scale": 1.2100000381469727
-    },
-    {
-      "id": "wood-grave-mushroom-giant.21",
-      "asset": "scenery.wood-grave-mushroom-giant",
-      "x": 14.4399995803833,
-      "z": 726.9199829101562,
-      "yaw": 0.0,
-      "scale": 0.8199999928474426
-    },
-    {
-      "id": "giants-porcini.32",
-      "asset": "scenery.giants-porcini",
-      "x": 93.05999755859375,
-      "z": 733.030029296875,
-      "yaw": 3.059999942779541,
-      "scale": 0.8100000023841858
-    },
-    {
-      "id": "giants-root.9",
-      "asset": "scenery.giants-root",
-      "x": 725.1500244140625,
-      "z": 750.4199829101562,
-      "yaw": -0.7599999904632568,
-      "scale": 1.159999966621399
-    },
-    {
       "id": "wood-grave-sapling.1",
       "asset": "scenery.wood-grave-sapling",
       "x": 226.82000732421875,
@@ -3510,198 +2326,6 @@
       "z": 216.24000549316406,
       "yaw": 1.9199999570846558,
       "scale": 1.2899999618530273
-    },
-    {
-      "id": "giants-fern-frond.1",
-      "asset": "scenery.giants-fern-frond",
-      "x": 227.0,
-      "z": 216.47000122070312,
-      "yaw": 1.7100000381469727,
-      "scale": 0.47999998927116394
-    },
-    {
-      "id": "giants-fern-frond.2",
-      "asset": "scenery.giants-fern-frond",
-      "x": 279.7799987792969,
-      "z": 205.27999877929688,
-      "yaw": -0.3799999952316284,
-      "scale": 0.6299999952316284
-    },
-    {
-      "id": "giants-fern-frond.3",
-      "asset": "scenery.giants-fern-frond",
-      "x": 453.05999755859375,
-      "z": 214.75999450683594,
-      "yaw": -2.109999895095825,
-      "scale": 0.5099999904632568
-    },
-    {
-      "id": "giants-fern-frond.4",
-      "asset": "scenery.giants-fern-frond",
-      "x": 481.7699890136719,
-      "z": 206.36000061035156,
-      "yaw": 0.5,
-      "scale": 0.5299999713897705
-    },
-    {
-      "id": "giants-fern-crown.1",
-      "asset": "scenery.giants-fern-crown",
-      "x": 564.47998046875,
-      "z": 209.19000244140625,
-      "yaw": 1.3200000524520874,
-      "scale": 0.4300000071525574
-    },
-    {
-      "id": "giants-fern-crown.2",
-      "asset": "scenery.giants-fern-crown",
-      "x": 586.8499755859375,
-      "z": 211.0500030517578,
-      "yaw": -2.440000057220459,
-      "scale": 0.5699999928474426
-    },
-    {
-      "id": "giants-fern-frond.5",
-      "asset": "scenery.giants-fern-frond",
-      "x": 631.969970703125,
-      "z": 209.35000610351562,
-      "yaw": -2.700000047683716,
-      "scale": 0.550000011920929
-    },
-    {
-      "id": "giants-fern-frond.6",
-      "asset": "scenery.giants-fern-frond",
-      "x": 674.0499877929688,
-      "z": 204.9600067138672,
-      "yaw": -1.0299999713897705,
-      "scale": 0.5899999737739563
-    },
-    {
-      "id": "giants-fern-frond.7",
-      "asset": "scenery.giants-fern-frond",
-      "x": 734.6900024414062,
-      "z": 195.77999877929688,
-      "yaw": 1.2799999713897705,
-      "scale": 0.6899999976158142
-    },
-    {
-      "id": "giants-fern-frond.8",
-      "asset": "scenery.giants-fern-frond",
-      "x": 742.8800048828125,
-      "z": 250.6300048828125,
-      "yaw": -2.819999933242798,
-      "scale": 0.5600000023841858
-    },
-    {
-      "id": "giants-fern-crown.3",
-      "asset": "scenery.giants-fern-crown",
-      "x": 750.5900268554688,
-      "z": 267.5199890136719,
-      "yaw": -0.949999988079071,
-      "scale": 0.47999998927116394
-    },
-    {
-      "id": "giants-fern-crown.4",
-      "asset": "scenery.giants-fern-crown",
-      "x": 753.5399780273438,
-      "z": 467.2099914550781,
-      "yaw": -2.200000047683716,
-      "scale": 0.6299999952316284
-    },
-    {
-      "id": "giants-fern-frond.9",
-      "asset": "scenery.giants-fern-frond",
-      "x": 746.3099975585938,
-      "z": 488.82000732421875,
-      "yaw": -0.8500000238418579,
-      "scale": 0.4099999964237213
-    },
-    {
-      "id": "giants-fern-frond.10",
-      "asset": "scenery.giants-fern-frond",
-      "x": 655.2899780273438,
-      "z": 777.22998046875,
-      "yaw": 2.109999895095825,
-      "scale": 0.6700000166893005
-    },
-    {
-      "id": "giants-fern-crown.5",
-      "asset": "scenery.giants-fern-crown",
-      "x": 518.719970703125,
-      "z": 774.8200073242188,
-      "yaw": -1.0700000524520874,
-      "scale": 0.5899999737739563
-    },
-    {
-      "id": "giants-fern-crown.6",
-      "asset": "scenery.giants-fern-crown",
-      "x": 451.4200134277344,
-      "z": 776.6099853515625,
-      "yaw": -0.20999999344348907,
-      "scale": 0.5199999809265137
-    },
-    {
-      "id": "giants-fern-frond.11",
-      "asset": "scenery.giants-fern-frond",
-      "x": 426.9100036621094,
-      "z": 766.780029296875,
-      "yaw": -2.4200000762939453,
-      "scale": 0.6000000238418579
-    },
-    {
-      "id": "giants-fern-crown.7",
-      "asset": "scenery.giants-fern-crown",
-      "x": 242.77999877929688,
-      "z": 769.1500244140625,
-      "yaw": 2.9700000286102295,
-      "scale": 0.6100000143051147
-    },
-    {
-      "id": "giants-fern-frond.12",
-      "asset": "scenery.giants-fern-frond",
-      "x": 168.88999938964844,
-      "z": 764.6500244140625,
-      "yaw": -0.6399999856948853,
-      "scale": 0.46000000834465027
-    },
-    {
-      "id": "giants-fern-frond.13",
-      "asset": "scenery.giants-fern-frond",
-      "x": 151.5500030517578,
-      "z": 768.8900146484375,
-      "yaw": -0.0,
-      "scale": 0.49000000953674316
-    },
-    {
-      "id": "giants-fern-crown.8",
-      "asset": "scenery.giants-fern-crown",
-      "x": 139.6199951171875,
-      "z": 678.0,
-      "yaw": -2.2799999713897705,
-      "scale": 0.41999998688697815
-    },
-    {
-      "id": "giants-fern-frond.14",
-      "asset": "scenery.giants-fern-frond",
-      "x": 147.47999572753906,
-      "z": 403.19000244140625,
-      "yaw": 1.9500000476837158,
-      "scale": 0.5400000214576721
-    },
-    {
-      "id": "giants-fern-crown.9",
-      "asset": "scenery.giants-fern-crown",
-      "x": 198.35000610351562,
-      "z": 313.3999938964844,
-      "yaw": -2.990000009536743,
-      "scale": 0.6299999952316284
-    },
-    {
-      "id": "giants-fern-crown.10",
-      "asset": "scenery.giants-fern-crown",
-      "x": 209.35000610351562,
-      "z": 291.4100036621094,
-      "yaw": 2.8499999046325684,
-      "scale": 0.550000011920929
     },
     {
       "id": "wood-grave-mushroom-cap.1",
@@ -31315,6 +29939,854 @@
       "z": 744.3099975585938,
       "yaw": -1.9199999570846558,
       "scale": 1.3899999856948853
+    },
+    {
+      "id": "giants-mycena.1",
+      "asset": "scenery.giants-mycena",
+      "x": 15.949999809265137,
+      "z": 43.29999923706055,
+      "yaw": 0.3499999940395355,
+      "scale": 0.9900000095367432
+    },
+    {
+      "id": "wood-grave-mushroom-giant-twin.1",
+      "asset": "scenery.wood-grave-mushroom-giant-twin",
+      "x": 33.880001068115234,
+      "z": 17.690000534057617,
+      "yaw": -0.11999999731779099,
+      "scale": 1.1399999856948853
+    },
+    {
+      "id": "giants-fern-crown.1",
+      "asset": "scenery.giants-fern-crown",
+      "x": 121.75,
+      "z": 37.34000015258789,
+      "yaw": 0.27000001072883606,
+      "scale": 1.1299999952316284
+    },
+    {
+      "id": "giants-inkcap.1",
+      "asset": "scenery.giants-inkcap",
+      "x": 230.50999450683594,
+      "z": 36.58000183105469,
+      "yaw": -1.8899999856948853,
+      "scale": 1.0199999809265137
+    },
+    {
+      "id": "wood-grave-mushroom-giant-twin.2",
+      "asset": "scenery.wood-grave-mushroom-giant-twin",
+      "x": 357.5,
+      "z": 43.88999938964844,
+      "yaw": 3.049999952316284,
+      "scale": 0.8700000047683716
+    },
+    {
+      "id": "giants-fern-frond.1",
+      "asset": "scenery.giants-fern-frond",
+      "x": 419.9700012207031,
+      "z": 37.52000045776367,
+      "yaw": 1.809999942779541,
+      "scale": 1.2699999809265137
+    },
+    {
+      "id": "giants-fern-frond.2",
+      "asset": "scenery.giants-fern-frond",
+      "x": 498.9100036621094,
+      "z": 46.29999923706055,
+      "yaw": -2.2699999809265137,
+      "scale": 0.9100000262260437
+    },
+    {
+      "id": "giants-root.1",
+      "asset": "scenery.giants-root",
+      "x": 617.8900146484375,
+      "z": 18.440000534057617,
+      "yaw": -3.140000104904175,
+      "scale": 0.9300000071525574
+    },
+    {
+      "id": "wood-grave-mushroom-giant-twin.3",
+      "asset": "scenery.wood-grave-mushroom-giant-twin",
+      "x": 659.8599853515625,
+      "z": 5.730000019073486,
+      "yaw": -2.9600000381469727,
+      "scale": 1.100000023841858
+    },
+    {
+      "id": "wood-grave-mushroom-giant-twin.4",
+      "asset": "scenery.wood-grave-mushroom-giant-twin",
+      "x": 689.3300170898438,
+      "z": 41.36000061035156,
+      "yaw": 1.600000023841858,
+      "scale": 0.8199999928474426
+    },
+    {
+      "id": "giants-inkcap.2",
+      "asset": "scenery.giants-inkcap",
+      "x": 759.6799926757812,
+      "z": 27.350000381469727,
+      "yaw": 3.0199999809265137,
+      "scale": 1.25
+    },
+    {
+      "id": "giants-fern-crown.2",
+      "asset": "scenery.giants-fern-crown",
+      "x": 825.97998046875,
+      "z": 22.959999084472656,
+      "yaw": -0.15000000596046448,
+      "scale": 1.2799999713897705
+    },
+    {
+      "id": "giants-fern-frond.3",
+      "asset": "scenery.giants-fern-frond",
+      "x": 87.26000213623047,
+      "z": 76.13999938964844,
+      "yaw": -1.3600000143051147,
+      "scale": 1.1799999475479126
+    },
+    {
+      "id": "wood-grave-mushroom-giant.1",
+      "asset": "scenery.wood-grave-mushroom-giant",
+      "x": 55.849998474121094,
+      "z": 33.11000061035156,
+      "yaw": 0.33000001311302185,
+      "scale": 1.1200000047683716
+    },
+    {
+      "id": "giants-fern-crown.3",
+      "asset": "scenery.giants-fern-crown",
+      "x": 142.58999633789062,
+      "z": 67.22000122070312,
+      "yaw": 2.430000066757202,
+      "scale": 1.0399999618530273
+    },
+    {
+      "id": "wood-grave-mushroom-giant-twin.5",
+      "asset": "scenery.wood-grave-mushroom-giant-twin",
+      "x": 94.33999633789062,
+      "z": 61.5099983215332,
+      "yaw": 2.5899999141693115,
+      "scale": 1.1100000143051147
+    },
+    {
+      "id": "giants-fern-frond.4",
+      "asset": "scenery.giants-fern-frond",
+      "x": 183.6999969482422,
+      "z": 68.19999694824219,
+      "yaw": 2.130000114440918,
+      "scale": 1.0299999713897705
+    },
+    {
+      "id": "giants-bark-slab.1",
+      "asset": "scenery.giants-bark-slab",
+      "x": 252.22999572753906,
+      "z": 81.87000274658203,
+      "yaw": -2.549999952316284,
+      "scale": 0.8299999833106995
+    },
+    {
+      "id": "giants-fern-frond.5",
+      "asset": "scenery.giants-fern-frond",
+      "x": 412.2699890136719,
+      "z": 56.68000030517578,
+      "yaw": 1.6100000143051147,
+      "scale": 1.159999966621399
+    },
+    {
+      "id": "giants-root.2",
+      "asset": "scenery.giants-root",
+      "x": 444.32000732421875,
+      "z": 46.369998931884766,
+      "yaw": 0.7599999904632568,
+      "scale": 1.0099999904632568
+    },
+    {
+      "id": "wood-grave-mushroom-giant-twin.6",
+      "asset": "scenery.wood-grave-mushroom-giant-twin",
+      "x": 472.4800109863281,
+      "z": 63.279998779296875,
+      "yaw": -0.6700000166893005,
+      "scale": 0.9300000071525574
+    },
+    {
+      "id": "giants-fern-crown.4",
+      "asset": "scenery.giants-fern-crown",
+      "x": 491.7200012207031,
+      "z": 91.5199966430664,
+      "yaw": 0.9599999785423279,
+      "scale": 0.9200000166893005
+    },
+    {
+      "id": "wood-grave-mushroom-giant-twin.7",
+      "asset": "scenery.wood-grave-mushroom-giant-twin",
+      "x": 588.2000122070312,
+      "z": 76.18000030517578,
+      "yaw": -1.559999942779541,
+      "scale": 0.7900000214576721
+    },
+    {
+      "id": "wood-grave-mushroom-giant-twin.8",
+      "asset": "scenery.wood-grave-mushroom-giant-twin",
+      "x": 590.97998046875,
+      "z": 51.290000915527344,
+      "yaw": -1.9299999475479126,
+      "scale": 1.1299999952316284
+    },
+    {
+      "id": "wood-grave-mushroom-giant.2",
+      "asset": "scenery.wood-grave-mushroom-giant",
+      "x": 700.6900024414062,
+      "z": 42.33000183105469,
+      "yaw": 2.059999942779541,
+      "scale": 1.2400000095367432
+    },
+    {
+      "id": "wood-grave-mushroom-giant-twin.9",
+      "asset": "scenery.wood-grave-mushroom-giant-twin",
+      "x": 730.6799926757812,
+      "z": 82.16999816894531,
+      "yaw": 2.109999895095825,
+      "scale": 1.1100000143051147
+    },
+    {
+      "id": "giants-fern-crown.5",
+      "asset": "scenery.giants-fern-crown",
+      "x": 745.3699951171875,
+      "z": 45.06999969482422,
+      "yaw": 0.6200000047683716,
+      "scale": 0.8299999833106995
+    },
+    {
+      "id": "wood-grave-mushroom-giant.3",
+      "asset": "scenery.wood-grave-mushroom-giant",
+      "x": 804.5399780273438,
+      "z": 67.55999755859375,
+      "yaw": -1.809999942779541,
+      "scale": 1.1799999475479126
+    },
+    {
+      "id": "wood-grave-mushroom-giant.4",
+      "asset": "scenery.wood-grave-mushroom-giant",
+      "x": 826.489990234375,
+      "z": 65.51000213623047,
+      "yaw": 0.5099999904632568,
+      "scale": 1.2599999904632568
+    },
+    {
+      "id": "giants-fern-crown.6",
+      "asset": "scenery.giants-fern-crown",
+      "x": 862.2000122070312,
+      "z": 82.18000030517578,
+      "yaw": -2.0899999141693115,
+      "scale": 0.9399999976158142
+    },
+    {
+      "id": "wood-grave-mushroom-giant-twin.10",
+      "asset": "scenery.wood-grave-mushroom-giant-twin",
+      "x": 9.960000038146973,
+      "z": 88.52999877929688,
+      "yaw": -3.0299999713897705,
+      "scale": 0.949999988079071
+    },
+    {
+      "id": "giants-bark-slab.2",
+      "asset": "scenery.giants-bark-slab",
+      "x": 83.62999725341797,
+      "z": 127.80000305175781,
+      "yaw": 1.8799999952316284,
+      "scale": 1.1299999952316284
+    },
+    {
+      "id": "giants-mycena.2",
+      "asset": "scenery.giants-mycena",
+      "x": 98.5199966430664,
+      "z": 133.25,
+      "yaw": 0.07999999821186066,
+      "scale": 1.0199999809265137
+    },
+    {
+      "id": "giants-fern-crown.7",
+      "asset": "scenery.giants-fern-crown",
+      "x": 152.0399932861328,
+      "z": 100.98999786376953,
+      "yaw": 2.490000009536743,
+      "scale": 0.8199999928474426
+    },
+    {
+      "id": "wood-grave-mushroom-giant.5",
+      "asset": "scenery.wood-grave-mushroom-giant",
+      "x": 186.32000732421875,
+      "z": 130.1699981689453,
+      "yaw": 2.4800000190734863,
+      "scale": 0.9900000095367432
+    },
+    {
+      "id": "giants-porcini.1",
+      "asset": "scenery.giants-porcini",
+      "x": 227.02999877929688,
+      "z": 106.25,
+      "yaw": 1.3700000047683716,
+      "scale": 0.9599999785423279
+    },
+    {
+      "id": "giants-puffballs.1",
+      "asset": "scenery.giants-puffballs",
+      "x": 281.44000244140625,
+      "z": 115.70999908447266,
+      "yaw": 0.009999999776482582,
+      "scale": 0.8399999737739563
+    },
+    {
+      "id": "giants-fern-frond.6",
+      "asset": "scenery.giants-fern-frond",
+      "x": 306.989990234375,
+      "z": 121.56999969482422,
+      "yaw": 0.8999999761581421,
+      "scale": 1.090000033378601
+    },
+    {
+      "id": "wood-grave-mushroom-giant-twin.11",
+      "asset": "scenery.wood-grave-mushroom-giant-twin",
+      "x": 331.8399963378906,
+      "z": 100.80999755859375,
+      "yaw": 1.7100000381469727,
+      "scale": 1.190000057220459
+    },
+    {
+      "id": "giants-mycena.3",
+      "asset": "scenery.giants-mycena",
+      "x": 463.70001220703125,
+      "z": 86.54000091552734,
+      "yaw": 2.7100000381469727,
+      "scale": 1.25
+    },
+    {
+      "id": "wood-grave-mushroom-giant-twin.12",
+      "asset": "scenery.wood-grave-mushroom-giant-twin",
+      "x": 433.44000244140625,
+      "z": 121.37000274658203,
+      "yaw": -1.2200000286102295,
+      "scale": 0.8399999737739563
+    },
+    {
+      "id": "giants-fern-crown.8",
+      "asset": "scenery.giants-fern-crown",
+      "x": 593.3499755859375,
+      "z": 126.27999877929688,
+      "yaw": -2.690000057220459,
+      "scale": 0.8100000023841858
+    },
+    {
+      "id": "wood-grave-mushroom-giant.6",
+      "asset": "scenery.wood-grave-mushroom-giant",
+      "x": 632.3300170898438,
+      "z": 111.94000244140625,
+      "yaw": -1.409999966621399,
+      "scale": 1.1699999570846558
+    },
+    {
+      "id": "giants-fern-crown.9",
+      "asset": "scenery.giants-fern-crown",
+      "x": 657.75,
+      "z": 120.0,
+      "yaw": 1.2599999904632568,
+      "scale": 0.8999999761581421
+    },
+    {
+      "id": "wood-grave-mushroom-giant-twin.13",
+      "asset": "scenery.wood-grave-mushroom-giant-twin",
+      "x": 750.7000122070312,
+      "z": 84.95999908447266,
+      "yaw": 0.7200000286102295,
+      "scale": 0.8899999856948853
+    },
+    {
+      "id": "wood-grave-mushroom-giant-twin.14",
+      "asset": "scenery.wood-grave-mushroom-giant-twin",
+      "x": 765.4099731445312,
+      "z": 99.18000030517578,
+      "yaw": -1.6799999475479126,
+      "scale": 1.059999942779541
+    },
+    {
+      "id": "giants-fern-crown.10",
+      "asset": "scenery.giants-fern-crown",
+      "x": 824.219970703125,
+      "z": 132.55999755859375,
+      "yaw": -0.7200000286102295,
+      "scale": 0.9300000071525574
+    },
+    {
+      "id": "giants-inkcap.3",
+      "asset": "scenery.giants-inkcap",
+      "x": 170.6699981689453,
+      "z": 174.94000244140625,
+      "yaw": -0.6299999952316284,
+      "scale": 1.2200000286102295
+    },
+    {
+      "id": "giants-root.3",
+      "asset": "scenery.giants-root",
+      "x": 251.4499969482422,
+      "z": 187.4499969482422,
+      "yaw": -1.6799999475479126,
+      "scale": 1.1100000143051147
+    },
+    {
+      "id": "giants-fern-crown.11",
+      "asset": "scenery.giants-fern-crown",
+      "x": 325.1199951171875,
+      "z": 167.80999755859375,
+      "yaw": -2.9100000858306885,
+      "scale": 1.2599999904632568
+    },
+    {
+      "id": "giants-inkcap.4",
+      "asset": "scenery.giants-inkcap",
+      "x": 401.2799987792969,
+      "z": 132.2899932861328,
+      "yaw": -2.9600000381469727,
+      "scale": 0.7699999809265137
+    },
+    {
+      "id": "wood-grave-mushroom-giant.7",
+      "asset": "scenery.wood-grave-mushroom-giant",
+      "x": 427.5899963378906,
+      "z": 176.57000732421875,
+      "yaw": -2.6500000953674316,
+      "scale": 1.1299999952316284
+    },
+    {
+      "id": "giants-fern-crown.12",
+      "asset": "scenery.giants-fern-crown",
+      "x": 509.7799987792969,
+      "z": 135.02999877929688,
+      "yaw": 2.559999942779541,
+      "scale": 1.2799999713897705
+    },
+    {
+      "id": "giants-fern-crown.13",
+      "asset": "scenery.giants-fern-crown",
+      "x": 571.0599975585938,
+      "z": 158.14999389648438,
+      "yaw": 1.6799999475479126,
+      "scale": 0.9300000071525574
+    },
+    {
+      "id": "giants-puffballs.2",
+      "asset": "scenery.giants-puffballs",
+      "x": 572.8900146484375,
+      "z": 138.97000122070312,
+      "yaw": -2.740000009536743,
+      "scale": 0.7699999809265137
+    },
+    {
+      "id": "wood-grave-mushroom-giant-twin.15",
+      "asset": "scenery.wood-grave-mushroom-giant-twin",
+      "x": 596.0800170898438,
+      "z": 150.94000244140625,
+      "yaw": 1.149999976158142,
+      "scale": 1.2200000286102295
+    },
+    {
+      "id": "wood-grave-mushroom-giant-twin.16",
+      "asset": "scenery.wood-grave-mushroom-giant-twin",
+      "x": 635.5999755859375,
+      "z": 145.9600067138672,
+      "yaw": -0.20999999344348907,
+      "scale": 1.2000000476837158
+    },
+    {
+      "id": "giants-inkcap.5",
+      "asset": "scenery.giants-inkcap",
+      "x": 768.1400146484375,
+      "z": 172.77999877929688,
+      "yaw": 0.4000000059604645,
+      "scale": 1.1699999570846558
+    },
+    {
+      "id": "giants-fern-crown.14",
+      "asset": "scenery.giants-fern-crown",
+      "x": 866.4400024414062,
+      "z": 155.77999877929688,
+      "yaw": 2.5199999809265137,
+      "scale": 0.9800000190734863
+    },
+    {
+      "id": "giants-bark-slab.3",
+      "asset": "scenery.giants-bark-slab",
+      "x": 159.32000732421875,
+      "z": 184.8000030517578,
+      "yaw": -0.3100000023841858,
+      "scale": 0.8600000143051147
+    },
+    {
+      "id": "giants-bark-slab.4",
+      "asset": "scenery.giants-bark-slab",
+      "x": 167.77000427246094,
+      "z": 219.36000061035156,
+      "yaw": 1.1799999475479126,
+      "scale": 1.2999999523162842
+    },
+    {
+      "id": "giants-fern-frond.7",
+      "asset": "scenery.giants-fern-frond",
+      "x": 774.8699951171875,
+      "z": 199.9600067138672,
+      "yaw": 1.2400000095367432,
+      "scale": 0.7900000214576721
+    },
+    {
+      "id": "giants-fern-crown.15",
+      "asset": "scenery.giants-fern-crown",
+      "x": 850.0999755859375,
+      "z": 200.22000122070312,
+      "yaw": -2.680000066757202,
+      "scale": 0.7599999904632568
+    },
+    {
+      "id": "wood-grave-mushroom-giant.8",
+      "asset": "scenery.wood-grave-mushroom-giant",
+      "x": 880.0700073242188,
+      "z": 184.94000244140625,
+      "yaw": 1.090000033378601,
+      "scale": 1.190000057220459
+    },
+    {
+      "id": "wood-grave-mushroom-giant-twin.17",
+      "asset": "scenery.wood-grave-mushroom-giant-twin",
+      "x": 804.5800170898438,
+      "z": 238.47000122070312,
+      "yaw": -1.4600000381469727,
+      "scale": 1.1799999475479126
+    },
+    {
+      "id": "giants-root.4",
+      "asset": "scenery.giants-root",
+      "x": 778.3699951171875,
+      "z": 246.33999633789062,
+      "yaw": -0.3700000047683716,
+      "scale": 0.8600000143051147
+    },
+    {
+      "id": "giants-puffballs.3",
+      "asset": "scenery.giants-puffballs",
+      "x": 830.1900024414062,
+      "z": 240.7100067138672,
+      "yaw": 2.950000047683716,
+      "scale": 1.1399999856948853
+    },
+    {
+      "id": "giants-bark-slab.5",
+      "asset": "scenery.giants-bark-slab",
+      "x": 885.5900268554688,
+      "z": 280.95001220703125,
+      "yaw": 2.799999952316284,
+      "scale": 0.8100000023841858
+    },
+    {
+      "id": "wood-grave-mushroom-giant-twin.18",
+      "asset": "scenery.wood-grave-mushroom-giant-twin",
+      "x": 179.11000061035156,
+      "z": 288.9200134277344,
+      "yaw": 2.5799999237060547,
+      "scale": 1.190000057220459
+    },
+    {
+      "id": "giants-inkcap.6",
+      "asset": "scenery.giants-inkcap",
+      "x": 802.0900268554688,
+      "z": 298.04998779296875,
+      "yaw": 3.049999952316284,
+      "scale": 1.059999942779541
+    },
+    {
+      "id": "giants-fern-frond.8",
+      "asset": "scenery.giants-fern-frond",
+      "x": 109.20999908447266,
+      "z": 375.6700134277344,
+      "yaw": 2.950000047683716,
+      "scale": 0.8500000238418579
+    },
+    {
+      "id": "wood-grave-mushroom-giant.9",
+      "asset": "scenery.wood-grave-mushroom-giant",
+      "x": 760.6099853515625,
+      "z": 354.1700134277344,
+      "yaw": -0.27000001072883606,
+      "scale": 1.0299999713897705
+    },
+    {
+      "id": "giants-fern-crown.16",
+      "asset": "scenery.giants-fern-crown",
+      "x": 806.6799926757812,
+      "z": 355.0299987792969,
+      "yaw": 1.4500000476837158,
+      "scale": 1.0800000429153442
+    },
+    {
+      "id": "wood-grave-mushroom-giant-twin.19",
+      "asset": "scenery.wood-grave-mushroom-giant-twin",
+      "x": 850.9400024414062,
+      "z": 346.44000244140625,
+      "yaw": -0.4300000071525574,
+      "scale": 0.7799999713897705
+    },
+    {
+      "id": "wood-grave-mushroom-giant-twin.20",
+      "asset": "scenery.wood-grave-mushroom-giant-twin",
+      "x": 6.679999828338623,
+      "z": 429.3599853515625,
+      "yaw": -1.9299999475479126,
+      "scale": 0.9700000286102295
+    },
+    {
+      "id": "giants-fern-frond.9",
+      "asset": "scenery.giants-fern-frond",
+      "x": 87.0999984741211,
+      "z": 401.2799987792969,
+      "yaw": -0.8899999856948853,
+      "scale": 1.2100000381469727
+    },
+    {
+      "id": "giants-fern-crown.17",
+      "asset": "scenery.giants-fern-crown",
+      "x": 832.4600219726562,
+      "z": 389.8999938964844,
+      "yaw": 0.18000000715255737,
+      "scale": 0.8399999737739563
+    },
+    {
+      "id": "giants-fern-crown.18",
+      "asset": "scenery.giants-fern-crown",
+      "x": 29.770000457763672,
+      "z": 469.6600036621094,
+      "yaw": 2.259999990463257,
+      "scale": 0.9200000166893005
+    },
+    {
+      "id": "wood-grave-mushroom-giant-twin.21",
+      "asset": "scenery.wood-grave-mushroom-giant-twin",
+      "x": 50.7599983215332,
+      "z": 424.5199890136719,
+      "yaw": 2.609999895095825,
+      "scale": 0.9599999785423279
+    },
+    {
+      "id": "giants-fern-crown.19",
+      "asset": "scenery.giants-fern-crown",
+      "x": 81.02999877929688,
+      "z": 461.80999755859375,
+      "yaw": -1.9700000286102295,
+      "scale": 1.2999999523162842
+    },
+    {
+      "id": "wood-grave-mushroom-giant.10",
+      "asset": "scenery.wood-grave-mushroom-giant",
+      "x": 92.08999633789062,
+      "z": 443.7099914550781,
+      "yaw": 2.559999942779541,
+      "scale": 0.9700000286102295
+    },
+    {
+      "id": "giants-root.5",
+      "asset": "scenery.giants-root",
+      "x": 804.5700073242188,
+      "z": 459.3900146484375,
+      "yaw": -0.019999999552965164,
+      "scale": 1.2200000286102295
+    },
+    {
+      "id": "giants-fern-crown.20",
+      "asset": "scenery.giants-fern-crown",
+      "x": 56.060001373291016,
+      "z": 514.2000122070312,
+      "yaw": -2.2200000286102295,
+      "scale": 1.2400000095367432
+    },
+    {
+      "id": "giants-fern-frond.10",
+      "asset": "scenery.giants-fern-frond",
+      "x": 98.4000015258789,
+      "z": 520.010009765625,
+      "yaw": 0.8700000047683716,
+      "scale": 1.0099999904632568
+    },
+    {
+      "id": "giants-bark-slab.6",
+      "asset": "scenery.giants-bark-slab",
+      "x": 790.8400268554688,
+      "z": 477.9599914550781,
+      "yaw": -0.9399999976158142,
+      "scale": 1.149999976158142
+    },
+    {
+      "id": "giants-root.6",
+      "asset": "scenery.giants-root",
+      "x": 764.22998046875,
+      "z": 473.1300048828125,
+      "yaw": 0.8799999952316284,
+      "scale": 0.800000011920929
+    },
+    {
+      "id": "wood-grave-mushroom-giant-twin.22",
+      "asset": "scenery.wood-grave-mushroom-giant-twin",
+      "x": 859.780029296875,
+      "z": 485.8699951171875,
+      "yaw": 0.6800000071525574,
+      "scale": 1.0099999904632568
+    },
+    {
+      "id": "wood-grave-mushroom-giant-twin.23",
+      "asset": "scenery.wood-grave-mushroom-giant-twin",
+      "x": 32.86000061035156,
+      "z": 523.530029296875,
+      "yaw": 3.140000104904175,
+      "scale": 1.1200000047683716
+    },
+    {
+      "id": "giants-fern-crown.21",
+      "asset": "scenery.giants-fern-crown",
+      "x": 80.55000305175781,
+      "z": 547.22998046875,
+      "yaw": -1.8799999952316284,
+      "scale": 1.1299999952316284
+    },
+    {
+      "id": "giants-fern-frond.11",
+      "asset": "scenery.giants-fern-frond",
+      "x": 767.4000244140625,
+      "z": 557.9400024414062,
+      "yaw": 2.5399999618530273,
+      "scale": 1.1799999475479126
+    },
+    {
+      "id": "giants-root.7",
+      "asset": "scenery.giants-root",
+      "x": 808.7899780273438,
+      "z": 535.4600219726562,
+      "yaw": 1.5199999809265137,
+      "scale": 0.800000011920929
+    },
+    {
+      "id": "giants-root.8",
+      "asset": "scenery.giants-root",
+      "x": 854.5999755859375,
+      "z": 541.9500122070312,
+      "yaw": -1.1799999475479126,
+      "scale": 1.0299999713897705
+    },
+    {
+      "id": "giants-root.9",
+      "asset": "scenery.giants-root",
+      "x": 19.760000228881836,
+      "z": 609.4199829101562,
+      "yaw": 1.9199999570846558,
+      "scale": 1.190000057220459
+    },
+    {
+      "id": "wood-grave-mushroom-giant-twin.24",
+      "asset": "scenery.wood-grave-mushroom-giant-twin",
+      "x": 76.37999725341797,
+      "z": 604.5700073242188,
+      "yaw": 2.5799999237060547,
+      "scale": 0.8600000143051147
+    },
+    {
+      "id": "wood-grave-mushroom-giant.11",
+      "asset": "scenery.wood-grave-mushroom-giant",
+      "x": 97.30000305175781,
+      "z": 575.9400024414062,
+      "yaw": 0.46000000834465027,
+      "scale": 1.0499999523162842
+    },
+    {
+      "id": "giants-root.10",
+      "asset": "scenery.giants-root",
+      "x": 137.30999755859375,
+      "z": 574.3499755859375,
+      "yaw": 2.4800000190734863,
+      "scale": 1.2799999713897705
+    },
+    {
+      "id": "wood-grave-mushroom-giant-twin.25",
+      "asset": "scenery.wood-grave-mushroom-giant-twin",
+      "x": 810.77001953125,
+      "z": 584.9299926757812,
+      "yaw": 1.850000023841858,
+      "scale": 0.8999999761581421
+    },
+    {
+      "id": "giants-fern-crown.22",
+      "asset": "scenery.giants-fern-crown",
+      "x": 82.72000122070312,
+      "z": 665.0399780273438,
+      "yaw": -1.7000000476837158,
+      "scale": 1.2400000095367432
+    },
+    {
+      "id": "wood-grave-mushroom-giant.12",
+      "asset": "scenery.wood-grave-mushroom-giant",
+      "x": 45.599998474121094,
+      "z": 648.3300170898438,
+      "yaw": -0.6000000238418579,
+      "scale": 0.9900000095367432
+    },
+    {
+      "id": "giants-fern-crown.23",
+      "asset": "scenery.giants-fern-crown",
+      "x": 94.7300033569336,
+      "z": 642.1500244140625,
+      "yaw": -1.8600000143051147,
+      "scale": 0.75
+    },
+    {
+      "id": "giants-fern-frond.12",
+      "asset": "scenery.giants-fern-frond",
+      "x": 64.6500015258789,
+      "z": 709.97998046875,
+      "yaw": -1.6200000047683716,
+      "scale": 1.100000023841858
+    },
+    {
+      "id": "wood-grave-mushroom-giant.13",
+      "asset": "scenery.wood-grave-mushroom-giant",
+      "x": 93.20999908447266,
+      "z": 701.9299926757812,
+      "yaw": 0.05000000074505806,
+      "scale": 1.059999942779541
+    },
+    {
+      "id": "wood-grave-mushroom-giant.14",
+      "asset": "scenery.wood-grave-mushroom-giant",
+      "x": 11.170000076293945,
+      "z": 759.510009765625,
+      "yaw": 2.380000114440918,
+      "scale": 0.8700000047683716
+    },
+    {
+      "id": "wood-grave-mushroom-giant-twin.26",
+      "asset": "scenery.wood-grave-mushroom-giant-twin",
+      "x": 56.439998626708984,
+      "z": 717.989990234375,
+      "yaw": -0.3799999952316284,
+      "scale": 0.7799999713897705
+    },
+    {
+      "id": "giants-fern-frond.13",
+      "asset": "scenery.giants-fern-frond",
+      "x": 82.04000091552734,
+      "z": 710.47998046875,
+      "yaw": -1.1699999570846558,
+      "scale": 0.7699999809265137
+    },
+    {
+      "id": "giants-fern-crown.24",
+      "asset": "scenery.giants-fern-crown",
+      "x": 90.19000244140625,
+      "z": 738.4000244140625,
+      "yaw": -2.5999999046325684,
+      "scale": 1.2699999809265137
     }
   ]
 }
