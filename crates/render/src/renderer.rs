@@ -1447,6 +1447,20 @@ impl Renderer {
         }
     }
 
+    /// Draws the terrain's biome layers by `looks` without loading the world again (the
+    /// editor's ground textures, D171); nothing without a terrain.
+    pub fn set_ground(
+        &mut self,
+        gpu: &Gpu,
+        pack: &canopy_assets::Pack,
+        looks: &[crate::terrain::GroundLayerLook],
+    ) -> anyhow::Result<()> {
+        match &mut self.terrain {
+            Some(terrain) => terrain.set_ground(&gpu.device, &gpu.queue, gpu.features, pack, looks),
+            None => Ok(()),
+        }
+    }
+
     pub fn terrain(&self) -> Option<&TerrainGpu> {
         self.terrain.as_ref()
     }

@@ -33,6 +33,7 @@ pub use effects::*;
 pub use error::Error;
 pub use format::*;
 pub use pack::{Blob, Indices, Model, Pack, Sound, Texture};
+pub use texture::decode as decode_texture;
 pub use write::{BlobBuilder, BlobLocation, PackWriter};
 
 const _: () = assert!(
