@@ -795,6 +795,115 @@ class Dresser:
             {'op': 'set', 'document': SCENERY, 'pointer': '/objects', 'value': keep}])
         print('clear bases:', len(objs) - len(keep), 'pieces moved off hall spots')
 
+    def thin_bands(self):
+        """Thin bands of forest floor left standing in water (a cove beside a channel, an
+        old shore stroke; Jiri: "this band that you left out, delete it"): every run of
+        unwalkable forest-floor cells at most 8 cells across with water on both ends, along
+        rows and along columns, goes under."""
+        import grids
+        _, side, _, paint = grids.read(os.path.join(PACKAGE, 'terrain', 'block-paint.grid'))
+        cols = self.cols
+
+        def kind(x, y):
+            v = paint[y * side + x]
+            if v:
+                return v - 1
+            c = cols.at(x // BLOCK, y // BLOCK)
+            return c[0] if c else None
+
+        water = (SHALLOW, DEEP)
+        runs = []
+        for axis in (0, 1):
+            for a in range(side):
+                b = 0
+                while b < side:
+                    x, y = (b, a) if axis == 0 else (a, b)
+                    if kind(x, y) == WALL:
+                        start = b
+                        while b < side and kind(*((b, a) if axis == 0 else (a, b))) == WALL:
+                            b += 1
+                        if b - start <= 8 and start > 0 and b < side:
+                            before = kind(*((start - 1, a) if axis == 0 else (a, start - 1)))
+                            after = kind(*((b, a) if axis == 0 else (a, b)))
+                            if before in water and after in water:
+                                p0 = (start, a) if axis == 0 else (a, start)
+                                p1 = (b - 1, a) if axis == 0 else (a, b - 1)
+                                runs.append((p0, p1))
+                    b += 1
+        for (x0, y0), (x1, y1) in runs:
+            self.c.call('map_blocks', map=M, op='cells', kind='deep',
+                        points=[[x0 - HALO + 0.5, y0 - HALO + 0.5], [x1 - HALO + 0.5, y1 - HALO + 0.5]], radius=1.2)
+        problems = self.c.call('problems')['problems']
+        if problems:
+            raise RuntimeError(f'thin bands: {problems}')
+        print('thin bands:', len(runs), 'runs sunk')
+
+    def boulders(self):
+        """Boulders here and there (Jiri: "add some boulders randomly"; Starcraft's maps
+        keep rock clusters at cliff feet and lane edges): one to three boulders a few
+        metres off cliff feet and tops, about every 70 m, mirrored; any the map check
+        refuses is dropped."""
+        objs = [o for o in self.objects() if not o.get('id', '').startswith('look-boulder-')]
+        guard = self.protected()
+        mx, mz = self.mirror()
+        tops, feet = self.rim_chains()
+        spots = []
+        for chains_, push in ((feet, 3.0), (tops, -3.0)):
+            for chain in chains_:
+                for x, z in chain[::3]:
+                    if (x + z) > (mx + mz) / 2 or any(math.hypot(x - a, z - b) < r + 4 for a, b, r in guard):
+                        continue
+                    if all(math.hypot(x - a, z - b) >= 70 for a, b in spots):
+                        spots.append((x, z))
+        placed = []
+        for k, (x, z) in enumerate(spots):
+            if smooth(x, z, 40.0, 77) < 0.35:
+                continue
+            n = 1 + int(3 * smooth(x, z, 13.0, 78)) % 3
+            for i in range(n):
+                a = (k * 2.1 + i * 2.4)
+                dx, dz = math.cos(a) * 2.6 * i, math.sin(a) * 2.6 * i
+                piece = ('boulder-' + 'abcd'[(k + i) % 4]) if i == 0 else ('stone-' + 'abcdef'[(k + i) % 6])
+                for side, (px, pz) in enumerate(((x + dx, z + dz), (mx - x - dx, mz - z - dz))):
+                    placed.append({'id': f'look-boulder-{k}-{i}-{side}', 'asset': f'scenery.wood-grave-rock-{piece}',
+                                   'x': round(px, 2), 'z': round(pz, 2), 'elevation': 0,
+                                   'yaw': round((a + side * math.pi) % math.tau, 3),
+                                   'scale': round((1.6 if i == 0 else 1.1) + 0.5 * smooth(px, pz, 7.0, 79), 2),
+                                   'heightMode': 'terrain', 'visible': True, 'locked': False})
+        kept = self.keep_playable(objs, placed, 'Wood Grave Look: boulders')
+        print('boulders:', len(kept), 'of', len(placed))
+
+    def ramp_ferns(self):
+        """Big ferns flanking each main base's way out (Jiri: "some fern close to the
+        entrance of the base"): at the foot of the ramp that leaves the plateau, either side."""
+        cols = self.cols
+        m = self.c.call('read_document', document=f'maps/showcase/{M}.utcm/map.json')['value']
+        p1 = mains(m)[0]
+        mx, mz = self.mirror()
+        ramps = [(i, j) for j in range(cols.side) for i in range(cols.side)
+                 if (cols.at(i, j) or (9, 0))[0] == RAMP and math.hypot(cols.centre(i, j)[0] - p1['x'], cols.centre(i, j)[1] - p1['z']) < 110]
+        objs = [o for o in self.objects() if not o.get('id', '').startswith('look-ramp-fern-')]
+        if not ramps:
+            print('ramp ferns: no ramp near the main base')
+            return
+        rx = sum(cols.centre(*q)[0] for q in ramps) / len(ramps)
+        rz = sum(cols.centre(*q)[1] for q in ramps) / len(ramps)
+        ux, uz = rx - p1['x'], rz - p1['z']
+        d = math.hypot(ux, uz) or 1
+        ux, uz = ux / d, uz / d
+        px_, pz_ = -uz, ux
+        spots = [(rx + ux * 14 + px_ * s, rz + uz * 14 + pz_ * s) for s in (-16, -21, 17, 22)]
+        pieces = ('scenery.giants-fern-crown', 'scenery.wood-grave-fern-crown', 'scenery.giants-bracken', 'scenery.wood-grave-fern-upright')
+        placed = []
+        for k, (x, z) in enumerate(spots):
+            for side, (qx, qz) in enumerate(((x, z), (mx - x, mz - z))):
+                placed.append({'id': f'look-ramp-fern-{k}-{side}', 'asset': pieces[k], 'x': round(qx, 2), 'z': round(qz, 2),
+                               'elevation': 0, 'yaw': round((k * 1.9 + side * math.pi) % math.tau, 3),
+                               'scale': 0.55 if pieces[k].startswith('scenery.giants') else 1.6,
+                               'heightMode': 'terrain', 'visible': True, 'locked': False})
+        kept = self.keep_playable(objs, placed, 'Wood Grave Look: ferns at the base ramps')
+        print('ramp ferns:', len(kept), 'of', len(placed))
+
     def hills(self):
         """The forest floor outside play rolls in low hills instead of lying flat (Jiri:
         "maybe some hills, so it doesn't look so artificial"): broad raised strokes over the
@@ -1034,7 +1143,56 @@ class Dresser:
                             seed=300, points=[[cx, cz]], radius=ISLAND_RADIUS - 3)
                 made += 1
         guard = self.protected()
-        _, feet = self.rim_chains()
+        tops, feet = self.rim_chains()
+        cols = self.cols
+        # Crevices: cliff-foot points with cliff on most sides (a pocket in the cliff line),
+        # where Starcraft's maps tuck their densest growth; groves there, a bit fuller.
+        def walled(x, z):
+            here = cols.at(*cols.column(x, z))
+            if not here:
+                return 0.0
+            n = hits = 0
+            for k in range(16):
+                a = k / 16 * math.tau
+                c = cols.at(*cols.column(x + math.cos(a) * 12, z + math.sin(a) * 12))
+                n += 1
+                hits += bool(c and (c[1] > here[1] or c[0] in (WALL,)))
+            return hits / n
+        crevices = []
+        for chain in feet:
+            for x, z in chain:
+                if z < mz / 2 + 0.5 * (x - mx / 2) and walled(x, z) >= 0.5 and \
+                        all(math.hypot(x - a, z - b) > rr + 8 for a, b, rr in guard) and \
+                        all(math.hypot(x - a, z - b) > 60 for a, b in crevices):
+                    crevices.append((x, z))
+        tucked = 0
+        for k, (x, z) in enumerate(crevices):
+            ids = [self.c.call('map_patch', map=M, op='create', recipe='patch.forest-grove', density=1.0,
+                               seed=500 + k, points=[[round(cx, 2), round(cz, 2)]], radius=10)['id']
+                   for cx, cz in ((x, z), (mx - x, mz - z))]
+            if self.c.call('problems')['problems']:
+                for i in ids:
+                    self.c.call('map_patch', map=M, op='delete', id=i)
+            else:
+                tucked += 2
+        # Clusters along cliff tops, as Starcraft lines its rims with trees.
+        rimmed = 0
+        rim_spots = []
+        for chain in tops:
+            for x, z in chain:
+                if z < mz / 2 + 0.5 * (x - mx / 2) and all(math.hypot(x - a, z - b) > rr + 8 for a, b, rr in guard) \
+                        and all(math.hypot(x - a, z - b) > 75 for a, b in rim_spots + crevices):
+                    rim_spots.append((x, z))
+        for k, (x, z) in enumerate(rim_spots):
+            ids = [self.c.call('map_patch', map=M, op='create', recipe='patch.forest-grove', density=0.8,
+                               seed=600 + k, points=[[round(cx, 2), round(cz, 2)]], radius=7)['id']
+                   for cx, cz in ((x, z), (mx - x, mz - z))]
+            if self.c.call('problems')['problems']:
+                for i in ids:
+                    self.c.call('map_patch', map=M, op='delete', id=i)
+            else:
+                rimmed += 2
+        print('patches:', tucked, 'in crevices,', rimmed, 'along cliff tops')
         spots = []
         for chain in feet:
             for x, z in chain:
@@ -1057,7 +1215,7 @@ class Dresser:
         print('patches:', made, 'made,', sprinkled, 'cliff-foot sprinkles,', len(objs) - len(kept), 'frame pieces cleared')
 
 
-PHASES = ['landmarks', 'shoreline', 'frame_level', 'bends', 'hills', 'moat', 'islands', 'bases', 'wells', 'camps', 'frame', 'giants', 'edge', 'rims', 'banks', 'water', 'groves', 'features', 'details', 'clear_bases', 'patches', 'base_ferns']
+PHASES = ['landmarks', 'shoreline', 'frame_level', 'bends', 'hills', 'moat', 'thin_bands', 'islands', 'bases', 'wells', 'camps', 'frame', 'giants', 'edge', 'rims', 'banks', 'water', 'groves', 'features', 'details', 'clear_bases', 'patches', 'base_ferns', 'boulders', 'ramp_ferns']
 
 
 def shot(argv):
