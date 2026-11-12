@@ -183,6 +183,7 @@ impl Base {
             z: self.z,
             yaw: self.turn.fruit_rotation().to_radians(),
             size: DECAL_SIZE,
+            patch: None,
         })
     }
 
