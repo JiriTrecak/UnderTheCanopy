@@ -218,9 +218,9 @@
       "id": "base.1",
       "kind": "main",
       "player": 1,
-      "x": 189.5,
+      "x": 193.5,
       "z": 41.5,
-      "turn": "sw",
+      "turn": "w",
       "fruit": "building.neutral.physalis",
       "decal": {
         "set": "bases",
@@ -231,9 +231,9 @@
       "id": "base.2",
       "kind": "main",
       "player": 2,
-      "x": 69.5,
+      "x": 73.5,
       "z": 213.5,
-      "turn": "ne",
+      "turn": "w",
       "fruit": "building.neutral.physalis",
       "decal": {
         "set": "bases",
@@ -339,7 +339,7 @@
     {
       "id": "base.11",
       "kind": "expansion",
-      "x": 201.5,
+      "x": 213.5,
       "z": 105.5,
       "turn": "s",
       "fruit": "building.neutral.physalis",

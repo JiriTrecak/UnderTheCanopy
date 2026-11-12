@@ -3100,7 +3100,16 @@ pub fn show(
                         3.0
                     };
                     ring(Vec3::new(nx, y, nz), radius, color);
-                    if let Some(i) = keys.iter().position(|k| k.0 == kind && k.1 == id) {
+                    // A base shows where it lands whole (its models stay till the drop).
+                    if kind == Picked::Base {
+                        if let Some(mut base) = map.base_of(&id).cloned() {
+                            base.x += delta.0;
+                            base.z += delta.1;
+                            let to_screen = |q: Vec3| project(view_projection, rect, q);
+                            let ground = |x: f32, z: f32| crate::map::tools::ground_at(map, x, z);
+                            bases::draw(&painter, &to_screen, &ground, content, &base, color);
+                        }
+                    } else if let Some(i) = keys.iter().position(|k| k.0 == kind && k.1 == id) {
                         moved.push((i, Vec3::new(nx, y, nz)));
                     }
                 }

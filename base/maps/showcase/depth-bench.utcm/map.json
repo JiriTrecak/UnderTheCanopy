@@ -22,7 +22,7 @@
       "player": 1,
       "x": 129.5,
       "z": 49.5,
-      "turn": "w",
+      "turn": "e",
       "fruit": "building.neutral.physalis",
       "decal": {
         "set": "bases",

@@ -1793,9 +1793,9 @@
     {
       "id": "base.2",
       "kind": "expansion",
-      "x": 365.5,
-      "z": 273.5,
-      "turn": "ne",
+      "x": 377.5,
+      "z": 293.5,
+      "turn": "n",
       "fruit": "building.neutral.physalis",
       "nectar": 10000,
       "decal": {

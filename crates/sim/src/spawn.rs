@@ -549,6 +549,11 @@ pub fn base_problem_among(
         .definition(base.fruit.as_str())
         .ok_or_else(|| format!("{name}: unknown fruit {}", base.fruit))?;
     let (fx, fz) = base.fruit_at();
+    // The fruit stands as a building does: inside the playable area, on dry, open ground
+    // flat enough for it (never over a cliff's edge).
+    if let Some(problem) = site_problem(map, terrain, fruit, fx, fz, base.turn.fruit_rotation()) {
+        return Err(format!("{name}: its fruit cannot stand there: {problem}"));
+    }
     // The window round the base everything is checked in.
     let reach = 16.0 + HALL_SPOT.max(FRUIT_SITE);
     let (x0, z0) = (

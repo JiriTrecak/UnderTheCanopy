@@ -1153,11 +1153,11 @@ fn map_flows(ui: &mut Ui) {
 
     ui.flow("select and delete");
     ui.click("Select");
-    ui.drag(
-        pos2(300.0, 300.0),
-        pos2(1100.0, 900.0),
-        PointerButton::Primary,
-    );
+    // The main base's hall in the view's upper middle (D167: a base is picked whole).
+    let hall = pos2(1030.0, 250.0);
+    ui.send(vec![egui::Event::PointerMoved(hall)]);
+    ui.frames(2);
+    ui.click_at(hall, PointerButton::Primary);
     ui.settle();
     let selected = ui.shows("selected") || ui.shows("Delete");
     ui.check(selected, "a box selects what lies in it");
@@ -1171,13 +1171,13 @@ fn map_flows(ui: &mut Ui) {
 
     ui.flow("turn with Q and E");
     ui.drag(
-        pos2(300.0, 300.0),
-        pos2(1100.0, 900.0),
+        pos2(1550.0, 1000.0),
+        pos2(200.0, 160.0),
         PointerButton::Primary,
     );
     ui.settle();
     ui.send(vec![egui::Event::PointerMoved(view)]);
-    // Amber nodes are buildings: a quarter turn each, or why not beside the pointer.
+    // A base turns its fruit round its hall (D167), or says why not beside the pointer.
     ui.key(Key::E, Modifiers::NONE);
     ui.settle();
     let _ = ui.shoot("editor-ui-turn-buildings");

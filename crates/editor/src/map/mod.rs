@@ -469,7 +469,11 @@ pub fn place(
             entity.rotation,
             owner,
         );
-        keys.push((tools::Picked::Entity, entity.id.clone()));
+        // A base's fruit picks the base (D167).
+        keys.push(match map.base_of(&entity.id) {
+            Some(base) => (tools::Picked::Base, base.id.clone()),
+            None => (tools::Picked::Entity, entity.id.clone()),
+        });
     }
     // Each start shows the hall its setup places.
     for start in &map.player_starts {
@@ -493,7 +497,13 @@ pub fn place(
         let owner = Some(usize::from(start.player.saturating_sub(1)));
         let scale = look.scale.unwrap_or(1.0) * fort.model_scale.unwrap_or(1.0);
         place(file, scale, start.x, start.z, degrees, owner);
-        keys.push((tools::Picked::Start, start.player.to_string()));
+        // A main base's hall picks the base.
+        keys.push(
+            match map.bases.iter().find(|b| b.player == Some(start.player)) {
+                Some(base) => (tools::Picked::Base, base.id.clone()),
+                None => (tools::Picked::Start, start.player.to_string()),
+            },
+        );
     }
     let ghost = ghost.map(|(file, scale)| (model_index(&file), scale));
     for (actor, key) in actors.iter().zip(&keys) {

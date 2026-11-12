@@ -1057,6 +1057,16 @@ fn resize(session: &Session, docs: &Docs, size: [u32; 3]) -> Option<Edit> {
             s
         })
     });
+    // Bases (D167) move with the ground; one whose hall spot leaves the map goes.
+    let bases = shifted(&docs.map["bases"], &|b| {
+        let (px, pz) = (num(&b["x"]) + fx, num(&b["z"]) + fz);
+        inside(px, pz).then(|| {
+            let mut b = b.clone();
+            b["x"] = json!(px);
+            b["z"] = json!(pz);
+            b
+        })
+    });
     let camps = shifted(&docs.map["camps"], &|c| {
         let members: Vec<Value> = c["members"]
             .as_array()
@@ -1099,6 +1109,7 @@ fn resize(session: &Session, docs: &Docs, size: [u32; 3]) -> Option<Edit> {
         set(&map_doc, "/playerStarts", starts),
         set(&map_doc, "/camps", camps),
         set(&session.path("scenery.json"), "/objects", objects),
+        set(&map_doc, "/bases", bases),
         grid("heights", Sample::F32, vertices, &terrain.heights.0),
         grid(
             "water-heights",

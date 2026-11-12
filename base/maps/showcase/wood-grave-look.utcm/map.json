@@ -962,7 +962,7 @@
       "player": 1,
       "x": 229.5,
       "z": 653.5,
-      "turn": "sw",
+      "turn": "s",
       "fruit": "building.neutral.physalis",
       "nectar": 9600,
       "decal": {
@@ -1078,7 +1078,7 @@
     {
       "id": "base.10",
       "kind": "expansion",
-      "x": 265.5,
+      "x": 261.5,
       "z": 385.5,
       "turn": "ne",
       "fruit": "building.neutral.physalis",
