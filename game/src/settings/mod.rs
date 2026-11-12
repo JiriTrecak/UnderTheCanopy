@@ -344,6 +344,11 @@ pub struct Gameplay {
     /// A field of view from the command line (`--fov`), over `camera`; never saved.
     #[serde(skip)]
     pub fov: Option<f32>,
+    /// Keyboard scrolling (arrows and the pan shortcuts) as a factor of the default
+    /// speed, within [`canopy_render::camera::SCROLL_FACTOR_RANGE`] (D173).
+    pub keyboard_scroll: f32,
+    /// Edge scrolling (the cursor at the window's border), the same way.
+    pub edge_scroll: f32,
 }
 
 impl Default for Gameplay {
@@ -352,6 +357,8 @@ impl Default for Gameplay {
             delivery_text: true,
             camera: CameraLens::Fov1,
             fov: None,
+            keyboard_scroll: 1.0,
+            edge_scroll: 1.0,
         }
     }
 }
@@ -361,6 +368,15 @@ impl Gameplay {
     pub fn lens(&self) -> canopy_render::camera::Lens {
         self.fov
             .map_or_else(|| self.camera.lens(), canopy_render::camera::Lens::framed)
+    }
+
+    /// Keyboard and edge scroll speeds, screen widths a second.
+    pub fn scroll_speeds(&self) -> [f32; 2] {
+        use canopy_render::camera::{SCROLL_FACTOR_RANGE, SCROLL_SCREENS_PER_SECOND};
+        [self.keyboard_scroll, self.edge_scroll].map(|factor| {
+            let factor = if factor.is_finite() { factor } else { 1.0 };
+            SCROLL_SCREENS_PER_SECOND * factor.clamp(SCROLL_FACTOR_RANGE.0, SCROLL_FACTOR_RANGE.1)
+        })
     }
 }
 
@@ -553,6 +569,7 @@ mod tests {
         assert_eq!(settings.hud.scale, 40);
         assert!(settings.hud.tooltips);
         assert_eq!(settings.graphics, Graphics::default());
+        assert_eq!(settings.gameplay.scroll_speeds(), [1.5, 1.5]);
         std::fs::write(Settings::path(&user), "{ not json").unwrap();
         let (settings, note) = Settings::load(&user);
         assert_eq!(settings, Settings::default());

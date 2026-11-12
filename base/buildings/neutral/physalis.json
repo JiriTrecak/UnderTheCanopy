@@ -28,22 +28,22 @@
       {
         "x": -2.5,
         "y": 11.5,
-        "workTicks": 88
+        "workTicks": 70
       },
       {
         "x": 2.5,
         "y": 11.5,
-        "workTicks": 88
+        "workTicks": 70
       },
       {
         "x": -12.5,
         "y": 0.5,
-        "workTicks": 88
+        "workTicks": 70
       },
       {
         "x": 12.5,
         "y": 0.5,
-        "workTicks": 88
+        "workTicks": 70
       }
     ]
   },

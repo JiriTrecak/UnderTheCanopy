@@ -287,6 +287,8 @@ pub struct Play {
     pub always_health_bars: bool,
     /// Deliveries into the player's stock rise as "+N" text (a setting).
     pub delivery_text: bool,
+    /// Keyboard and edge scroll speeds, screen widths a second (settings).
+    pub scroll: [f32; 2],
     /// The power network shows on the ground at all times (debug overlay, D66).
     pub show_network: bool,
     /// Commands sent, newest last (debug overlay).
@@ -343,6 +345,7 @@ impl Play {
             keymap: Keymap::default(),
             always_health_bars: false,
             delivery_text: true,
+            scroll: [canopy_render::camera::SCROLL_SCREENS_PER_SECOND; 2],
             show_network: false,
             sent: Vec::new(),
             camera_mode: follow::CameraMode::Rts,

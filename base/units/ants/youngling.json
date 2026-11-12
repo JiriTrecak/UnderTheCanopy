@@ -12,7 +12,7 @@
   "behaviorSets": [],
   "behaviors": {
     "movement": {
-      "speed": 12,
+      "speed": 15,
       "turnRate": 720
     }
   },

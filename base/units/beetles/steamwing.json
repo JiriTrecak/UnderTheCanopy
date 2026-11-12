@@ -33,7 +33,7 @@
       ]
     },
     "movement": {
-      "speed": 16,
+      "speed": 18,
       "locomotion": "air",
       "flightHeight": 7
     },

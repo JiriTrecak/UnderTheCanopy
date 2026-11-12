@@ -32,7 +32,8 @@
       ]
     },
     "movement": {
-      "speed": 12
+      "speed": 15,
+      "walkSpeed": 2.5
     }
   },
   "creation": {

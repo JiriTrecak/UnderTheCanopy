@@ -195,6 +195,8 @@
   "ui.settings.camera-fov1": "FOV1",
   "ui.settings.camera-fov2": "FOV2 (W3)",
   "ui.settings.camera-note": "FOV2 is a wider lens, closer in.",
+  "ui.settings.keyboard-scroll": "Keyboard scroll",
+  "ui.settings.edge-scroll": "Edge scroll",
   "ui.settings.clear": "Clear",
   "ui.settings.click-a-shortcut-then-press": "Click a shortcut, then press the new key.",
   "ui.settings.compact-centered": "Compact · centered",

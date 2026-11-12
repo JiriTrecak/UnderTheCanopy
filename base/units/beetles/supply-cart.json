@@ -14,7 +14,7 @@
   ],
   "behaviors": {
     "movement": {
-      "speed": 6
+      "speed": 12
     }
   },
   "bounty": [

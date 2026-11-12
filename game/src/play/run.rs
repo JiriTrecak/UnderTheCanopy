@@ -79,6 +79,8 @@ pub struct Options {
     pub delivery_text: bool,
     /// The camera's lens.
     pub lens: canopy_render::camera::Lens,
+    /// Keyboard and edge scroll speeds, screen widths a second.
+    pub scroll: [f32; 2],
 }
 
 impl Default for Options {
@@ -88,6 +90,7 @@ impl Default for Options {
             always_health_bars: false,
             delivery_text: true,
             lens: canopy_render::camera::Lens::game(),
+            scroll: [canopy_render::camera::SCROLL_SCREENS_PER_SECOND; 2],
         }
     }
 }
@@ -482,6 +485,7 @@ impl InMatch {
         self.play.keymap = options.keymap.clone();
         self.play.always_health_bars = options.always_health_bars;
         self.play.delivery_text = options.delivery_text;
+        self.play.scroll = options.scroll;
         self.camera.set_lens(options.lens);
     }
 
@@ -883,6 +887,7 @@ impl InMatch {
         let steer =
             free && !typing && cinematic.is_none() && self.play.camera_mode == CameraMode::Rts;
         let mut dir = [0.0f32, 0.0];
+        let mut edge_dir = [0.0f32, 0.0];
         if steer {
             if self.held(Shortcut::PanLeft) {
                 dir[0] -= 1.0;
@@ -900,18 +905,29 @@ impl InMatch {
         if let (Some((x, y)), true, None, true) = (self.cursor, self.focused, self.drag, steer) {
             let edge = EDGE_SCROLL_PIXELS * scale;
             if x <= edge {
-                dir[0] -= 1.0;
+                edge_dir[0] -= 1.0;
             } else if x >= size[0] as f32 - edge {
-                dir[0] += 1.0;
+                edge_dir[0] += 1.0;
             }
             if y <= edge {
-                dir[1] += 1.0;
+                edge_dir[1] += 1.0;
             } else if y >= size[1] as f32 - edge {
-                dir[1] -= 1.0;
+                edge_dir[1] -= 1.0;
             }
         }
-        let dir = [dir[0].clamp(-1.0, 1.0), dir[1].clamp(-1.0, 1.0)];
-        self.camera.pan_for(dir, dt_ms);
+        // Keyboard and edge scroll each at their own speed (D173); both at once go no
+        // faster than the quicker of the two.
+        let [key_speed, edge_speed] = self.play.scroll;
+        let speed = match (dir != [0.0; 2], edge_dir != [0.0; 2]) {
+            (true, true) => key_speed.max(edge_speed),
+            (true, false) => key_speed,
+            _ => edge_speed,
+        };
+        let dir = [
+            (dir[0] + edge_dir[0]).clamp(-1.0, 1.0),
+            (dir[1] + edge_dir[1]).clamp(-1.0, 1.0),
+        ];
+        self.camera.pan_for(dir, dt_ms, speed);
         let step = dt_ms.min(MAX_STEP_MS);
         if self.me.is_none() && steer {
             // Spectators may turn the view.

@@ -34,7 +34,7 @@
       }
     },
     "movement": {
-      "speed": 10
+      "speed": 15
     },
     "abilities": {
       "maxMana": 10,

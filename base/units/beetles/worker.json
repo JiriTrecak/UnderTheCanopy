@@ -14,8 +14,8 @@
   ],
   "behaviors": {
     "movement": {
-      "speed": 11,
-      "walkSpeed": 6
+      "speed": 15,
+      "walkSpeed": 8
     },
     "abilities": {
       "maxMana": 60,

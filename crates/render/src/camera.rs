@@ -26,8 +26,12 @@ pub const GAME_VIEW_WIDTH: f32 = 128.0;
 /// Eye height kept above the ground under the eye, and above the water surface.
 pub const MIN_TERRAIN_CLEARANCE: f32 = 4.0;
 pub const MIN_WATER_CLEARANCE: f32 = 12.0;
-/// Keyboard and edge-scroll panning speed, world units per second (independent of zoom).
-pub const PAN_SPEED: f32 = 28.0;
+/// Keyboard and edge-scroll panning speed at the player's default, in screen widths a
+/// second: the step follows the visible width, so scrolling looks the same at any zoom
+/// (D173; Warcraft III and StarCraft II scroll about a screen a second or faster).
+pub const SCROLL_SCREENS_PER_SECOND: f32 = 1.5;
+/// The range of the player's scroll speed settings, as factors of the default.
+pub const SCROLL_FACTOR_RANGE: (f32, f32) = (0.25, 3.0);
 /// Width of the screen border that scrolls, logical pixels.
 pub const EDGE_SCROLL_PIXELS: f32 = 20.0;
 /// Wheel zoom: log-distance per pixel of wheel travel, the largest pending change, and
@@ -243,14 +247,21 @@ impl RtsCamera {
         self.focus[1] += -right * s - up * c;
     }
 
-    /// Keyboard or edge-scroll panning for `dt_ms`: `dir` is (right, up), normalised when
-    /// diagonal.
-    pub fn pan_for(&mut self, dir: [f32; 2], dt_ms: f32) {
+    /// World units across the focus plane at the current zoom (the horizontal coverage,
+    /// the same on any window shape up to 16:9).
+    pub fn view_width(&self) -> f32 {
+        GAME_VIEW_WIDTH * self.zoom()
+    }
+
+    /// Keyboard or edge-scroll panning for `dt_ms` at `screens_per_second` (screen widths
+    /// a second, at any zoom): `dir` is (right, up), normalised when diagonal.
+    pub fn pan_for(&mut self, dir: [f32; 2], dt_ms: f32, screens_per_second: f32) {
         let length = (dir[0] * dir[0] + dir[1] * dir[1]).sqrt();
         if length == 0.0 {
             return;
         }
-        let step = PAN_SPEED * dt_ms.min(MAX_STEP_MS) / 1000.0 / length.max(1.0);
+        let speed = screens_per_second * self.view_width();
+        let step = speed * dt_ms.min(MAX_STEP_MS) / 1000.0 / length.max(1.0);
         self.pan(dir[0] * step, dir[1] * step);
     }
 
@@ -493,13 +504,18 @@ mod tests {
     }
 
     #[test]
-    fn panning_and_zoom_follow_the_old_rates() {
+    fn panning_follows_the_screen_and_zoom_the_old_rates() {
         let mut camera = RtsCamera::new([100.0, 100.0], None);
-        camera.pan_for([0.0, 1.0], 1000.0);
-        // Steps are capped at 50 ms: 28 · 0.05 = 1.4 units north.
-        assert!(close(camera.focus[1], 98.6, 1e-4));
-        camera.pan_for([1.0, 1.0], 50.0);
-        assert!(close(camera.focus[0], 100.0 + 1.4 / 2f32.sqrt(), 1e-4));
+        camera.pan_for([0.0, 1.0], 1000.0, 1.5);
+        // Steps are capped at 50 ms: 1.5 screens of 128 units · 0.05 = 9.6 units north.
+        assert!(close(camera.focus[1], 90.4, 1e-3));
+        camera.pan_for([1.0, 1.0], 50.0, 1.5);
+        assert!(close(camera.focus[0], 100.0 + 9.6 / 2f32.sqrt(), 1e-3));
+        // Zoomed in to half the width, the same step covers half the ground.
+        let mut close_up = RtsCamera::new([100.0, 100.0], None);
+        close_up.set_zoom(0.6);
+        close_up.pan_for([1.0, 0.0], 50.0, 1.5);
+        assert!(close(close_up.focus[0], 100.0 + 9.6 * 0.6, 1e-3));
         // A 100 px notch zooms out by about 4% once fully applied.
         let before = camera.distance;
         camera.wheel(100.0);
