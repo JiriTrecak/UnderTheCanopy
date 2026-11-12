@@ -5563,14 +5563,6 @@
       "scale": 1.809999942779541
     },
     {
-      "id": "wood-grave-rock-boulder-a.5",
-      "asset": "scenery.wood-grave-rock-boulder-a",
-      "x": 399.7200012207031,
-      "z": 268.75,
-      "yaw": 2.180000066757202,
-      "scale": 0.3700000047683716
-    },
-    {
       "id": "giants-mossy-stone.2",
       "asset": "scenery.giants-mossy-stone",
       "x": 375.19000244140625,
@@ -7231,14 +7223,6 @@
       "z": 671.25,
       "yaw": 1.7200000286102295,
       "scale": 0.4699999988079071
-    },
-    {
-      "id": "wood-grave-moss-patch.26",
-      "asset": "scenery.wood-grave-moss-patch",
-      "x": 501.04998779296875,
-      "z": 691.8800048828125,
-      "yaw": -2.319999933242798,
-      "scale": 1.1299999952316284
     },
     {
       "id": "wood-grave-ivy-heap.54",

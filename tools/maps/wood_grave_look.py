@@ -737,7 +737,13 @@ class Dresser:
         of starts, not expansions): such pieces go."""
         m = self.c.call('read_document', document=f'maps/showcase/{M}.utcm/map.json')['value']
         objs = self.objects()
-        keep = [o for o in objs if all(math.hypot(o['x'] - b['x'], o['z'] - b['z']) > 16.0 for b in m['bases'])]
+        # Each fruit's middle: 32 cells straight out on its side, (24, 24) on a diagonal
+        # (D167's fixed gap; north is z = 0).
+        step = {'n': (0, -32), 's': (0, 32), 'e': (32, 0), 'w': (-32, 0),
+                'ne': (24, -24), 'nw': (-24, -24), 'se': (24, 24), 'sw': (-24, 24)}
+        spots = [(b['x'], b['z']) for b in m['bases']]
+        spots += [(b['x'] + step[b['turn']][0], b['z'] + step[b['turn']][1]) for b in m['bases']]
+        keep = [o for o in objs if all(math.hypot(o['x'] - x, o['z'] - z) > 17.0 for x, z in spots)]
         self.c.call('edit', label='Wood Grave Look: bases kept clear', commands=[
             {'op': 'set', 'document': SCENERY, 'pointer': '/objects', 'value': keep}])
         print('clear bases:', len(objs) - len(keep), 'pieces moved off hall spots')
