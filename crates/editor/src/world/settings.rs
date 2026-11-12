@@ -313,6 +313,13 @@ fn map_settings(
     if let Some(biome) = biome_picker(ui, session, map.biome()) {
         edits.push(set(session, "Biome", "/biome", json!(biome)));
     }
+    if ui
+        .button("Ground textures…")
+        .on_hover_text("The biome's layers: their textures, scale and tint")
+        .clicked()
+    {
+        session.blocks.open_ground = true;
+    }
     let environment = map.landscape.as_ref().map(|l| l.environment.clone());
     let weather = environment
         .as_ref()

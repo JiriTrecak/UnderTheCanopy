@@ -126,6 +126,33 @@ impl Palette {
         id
     }
 
+    /// The pack the pictures come from.
+    pub fn pack(&self) -> Option<&Arc<Pack>> {
+        self.pack.as_ref()
+    }
+
+    /// The picture of ground texture `asset` (its albedo tile, opaque), if the pack has it.
+    pub fn ground(&mut self, ctx: &egui::Context, asset: &str) -> Option<egui::TextureId> {
+        let entry = format!("{asset}/data.bin");
+        if let Some((_, t)) = self.icons.iter().find(|(e, _)| *e == entry) {
+            return t.as_ref().map(TextureHandle::id);
+        }
+        let image = self
+            .pack
+            .as_ref()
+            .and_then(|pack| picture(pack, &entry, true));
+        let handle = image.map(|image| {
+            ctx.load_texture(
+                format!("block-palette/ground/{asset}"),
+                image,
+                egui::TextureOptions::LINEAR,
+            )
+        });
+        let id = handle.as_ref().map(TextureHandle::id);
+        self.icons.push((entry, handle));
+        id
+    }
+
     /// `choice`'s picture, if it has one.
     pub fn texture(&mut self, ctx: &egui::Context, choice: Choice) -> Option<egui::TextureId> {
         if let Some((_, t)) = self.textures.iter().find(|(c, _)| *c == choice) {

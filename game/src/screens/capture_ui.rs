@@ -434,6 +434,7 @@ pub(super) fn editor_ui(rig: &mut Rig, paths: &Paths) -> Result<()> {
     detail_flows(&mut ui);
     scatter_flows(&mut ui);
     patch_flows(&mut ui);
+    ground_flows(&mut ui, &scratch);
     workbench_flows(&mut ui);
     atmosphere_flows(&mut ui);
     outline_flows(&mut ui, &scratch);
@@ -2270,6 +2271,246 @@ fn patch_flows(ui: &mut Ui) {
     undo_all(ui, 6);
     let back = read(ui, "scenery.json", "objects") == original && unsaved(ui) == 0;
     ui.check(back, "undo takes every step back");
+    ui.click("Blocks");
+    ui.frames(6);
+}
+
+/// A stand-in for an outside texture set, made from one of the package's own ground
+/// textures (never a downloaded one) and named as Poliigon names its maps: colour,
+/// OpenGL normal, roughness and displacement, in a folder of its own under `user`.
+fn ground_standin(scratch: &Path, user: &Path) -> Result<PathBuf> {
+    use std::io::Read;
+    let tile = |path: PathBuf| -> Result<(Vec<u8>, u32)> {
+        let mut raw = Vec::new();
+        flate2::read::GzDecoder::new(std::fs::File::open(&path)?).read_to_end(&mut raw)?;
+        let side = ((raw.len() / 4) as f64).sqrt() as u32;
+        Ok((raw, side))
+    };
+    let terrain = scratch.join("assets/terrain");
+    let (albedo, side) = tile(terrain.join("forest-soil-37-moss-ground/data.bin"))?;
+    let (normal, _) = tile(terrain.join("forest-soil-37-moss-ground-normal/data.bin"))?;
+    let folder = user.join("GroundStandin001");
+    std::fs::create_dir_all(&folder)?;
+    let pick = |data: &[u8], f: &dyn Fn(&[u8]) -> Vec<u8>| -> Vec<u8> {
+        data.chunks_exact(4).flat_map(f).collect()
+    };
+    let rgb = |name: &str, bytes: Vec<u8>| -> Result<()> {
+        image::RgbImage::from_raw(side, side, bytes)
+            .context("rgb")?
+            .save(folder.join(name))?;
+        Ok(())
+    };
+    let gray = |name: &str, bytes: Vec<u8>| -> Result<()> {
+        image::GrayImage::from_raw(side, side, bytes)
+            .context("gray")?
+            .save(folder.join(name))?;
+        Ok(())
+    };
+    rgb(
+        "GroundStandin001_COL_VAR1_1K.png",
+        pick(&albedo, &|p| p[..3].to_vec()),
+    )?;
+    gray(
+        "GroundStandin001_ROUGH_1K.png",
+        pick(&albedo, &|p| vec![p[3]]),
+    )?;
+    gray(
+        "GroundStandin001_DISP_1K.png",
+        pick(&normal, &|p| vec![p[3]]),
+    )?;
+    // OpenGL's green points up the picture: the other way from the terrain's tiles.
+    rgb(
+        "GroundStandin001_NRM_1K.png",
+        pick(&normal, &|p| vec![p[0], 255 - p[1], p[2]]),
+    )?;
+    Ok(folder)
+}
+
+/// Ground textures (D171) on Wood Grave Look: the window from the Ground tool, the soil's
+/// scale typed twice and seen at once without a new world, undo and redo, an outside
+/// texture from a folder shown in the soil's place (nothing written), Keep's licence
+/// warning (cancelled: the scratch package's assets are the repository's), and the soil
+/// replaced by another of the package's ground textures on the same painted cells.
+fn ground_flows(ui: &mut Ui, scratch: &Path) {
+    use egui::{Key, Modifiers, PointerButton, pos2};
+    use serde_json::{Value, json};
+    const BIOME: &str = "landscape/biomes/wood-grave.json";
+    ui.flow("ground textures: open Wood Grave Look");
+    ui.editor.select(canopy_editor::Kind::Maps);
+    ui.settle();
+    load_map(ui, "Wood Grave Look", "Wood Grave Look");
+    ui.frames(10);
+    let soil = |ui: &mut Ui, field: &str| -> Value {
+        ui.editor
+            .run_tool("read_document", json!({"document": BIOME}))
+            .ok()
+            .map(|d| d["value"]["terrain"]["soil"][field].clone())
+            .unwrap_or(Value::Null)
+    };
+    let tiling = |ui: &mut Ui| soil(ui, "tiling").as_f64().unwrap_or(0.0);
+    let original = tiling(ui);
+    let view = pos2(690.0, 560.0);
+
+    ui.flow("ground textures: the window");
+    ui.send(vec![egui::Event::PointerMoved(view)]);
+    ui.key(Key::D, Modifiers::NONE);
+    ui.frames(2);
+    click_in_panel(ui, "Ground textures");
+    ui.settle();
+    ui.check(
+        ["Soil scale", "Grass scale", "Rock scale", "Extra 1 scale"]
+            .iter()
+            .all(|l| ui.find(l).is_some()),
+        "the window lists the biome's layers with their scales",
+    );
+    ui.check(
+        ["Soil tint", "Dirt fade", "Extra 1 breakup"]
+            .iter()
+            .all(|l| ui.find(l).is_some()),
+        "and their tints and blend settings, labelled",
+    );
+    ui.check(
+        ui.find("Generated").is_some_and(|w| w.on),
+        "the window turns the view to the dressed world",
+    );
+    // Open ground in the middle of the map, where the base soil shows unpainted.
+    ui.editor.set_map_camera([416.0, 456.0], 116.0, 0.0, 0.98);
+    ui.click("Game view");
+    ui.settle();
+    ui.frames(20);
+    let _ = ui.shoot("editor-ui-ground-window");
+
+    ui.flow("ground textures: the soil's scale");
+    // The slider's typed value sits beside it on its row.
+    let typed = |ui: &mut Ui, metres: &str| {
+        let Some(slider) = ui.find("Soil scale") else {
+            ui.check(false, "the soil's scale has a slider");
+            return;
+        };
+        let y = slider.rect.center().y;
+        let field = ui.field(|w| {
+            (w.role == "SpinButton" || w.role.contains("TextInput"))
+                && (w.rect.center().y - y).abs() < 8.0
+        });
+        let Some(field) = field else {
+            ui.check(false, "the soil's scale can be typed");
+            return;
+        };
+        ui.click_at(field.rect.center(), PointerButton::Primary);
+        ui.select_all();
+        ui.type_text(metres);
+        ui.key(Key::Enter, Modifiers::NONE);
+    };
+    typed(ui, "4");
+    ui.frames(3);
+    let ok = (tiling(ui) - 12.5 / 4.0).abs() < 1e-3;
+    ui.check(ok, "a typed scale of 4 m sets the soil's tiling to 3.125");
+    ui.check(
+        !ui.editor.map_building(),
+        "the scale shows without a new world",
+    );
+    ui.frames(10);
+    let _ = ui.shoot("editor-ui-ground-soil-4m");
+    // Typing again moments later would fold into the same undo step.
+    std::thread::sleep(Duration::from_millis(1600));
+    typed(ui, "40");
+    ui.frames(3);
+    let ok = (tiling(ui) - 12.5 / 40.0).abs() < 1e-3;
+    ui.check(ok, "a typed scale of 40 m sets the soil's tiling to 0.3125");
+    ui.frames(10);
+    let _ = ui.shoot("editor-ui-ground-soil-40m");
+
+    ui.flow("ground textures: undo and redo");
+    ui.send(vec![egui::Event::PointerMoved(view)]);
+    ui.key(Key::Z, Modifiers::COMMAND);
+    ui.frames(3);
+    let ok = (tiling(ui) - 12.5 / 4.0).abs() < 1e-3;
+    ui.check(ok, "undo takes the second scale back");
+    ui.key(Key::Z, Modifiers::COMMAND | Modifiers::SHIFT);
+    ui.frames(3);
+    let ok = (tiling(ui) - 12.5 / 40.0).abs() < 1e-3;
+    ui.check(ok, "redo brings it again");
+    undo_all(ui, 4);
+    let ok = (tiling(ui) - original).abs() < 1e-9 && unsaved(ui) == 0;
+    ui.check(ok, "undo takes every scale back");
+
+    ui.flow("ground textures: an outside texture");
+    let folder = match ground_standin(scratch, &scratch.with_file_name("ground-standin")) {
+        Ok(folder) => folder,
+        Err(error) => {
+            ui.check(false, &format!("the stand-in texture is made: {error}"));
+            return;
+        }
+    };
+    let assets_before = std::fs::read_dir(scratch.join("assets/terrain"))
+        .map(|d| d.count())
+        .unwrap_or(0);
+    ui.type_into("Folder or files on disk", &folder.display().to_string());
+    ui.click("Load texture");
+    let start = Instant::now();
+    while !ui.shows("Soil shows an outside texture") && start.elapsed() < Duration::from_secs(60) {
+        ui.frames(1);
+    }
+    ui.check(
+        ui.shows("Soil shows an outside texture"),
+        "the folder's maps show in the soil's place, marked",
+    );
+    ui.check(
+        ui.shows("albedo, normal (OpenGL), roughness, height"),
+        "its colour, OpenGL normal, roughness and height are found by their names",
+    );
+    ui.check(
+        unsaved(ui) == 0
+            && std::fs::read_dir(scratch.join("assets/terrain")).map_or(0, |d| d.count())
+                == assets_before,
+        "nothing is edited or written",
+    );
+    ui.settle();
+    ui.frames(20);
+    let _ = ui.shoot("editor-ui-ground-outside");
+
+    ui.flow("ground textures: keep asks first");
+    ui.click("Keep Soil as asset");
+    ui.frames(2);
+    ui.check(
+        ui.shows("licence allows it"),
+        "Keep warns that the licence must allow it",
+    );
+    ui.check(
+        ui.find("Keep texture").is_some_and(|w| !w.enabled),
+        "and keeps nothing without a licence",
+    );
+    ui.click("Cancel");
+    ui.frames(2);
+    ui.check(!ui.shows("licence allows it"), "Cancel keeps nothing");
+    ui.click("Remove outside Soil");
+    ui.frames(4);
+    ui.check(
+        !ui.shows("Soil shows an outside texture"),
+        "Remove shows the soil's own texture again",
+    );
+
+    ui.flow("ground textures: replace from the library");
+    ui.click("Replace Soil");
+    ui.frames(2);
+    ui.click("Forest soil 36, leaf litter");
+    ui.frames(3);
+    let ok = soil(ui, "albedo") == json!("asset.terrain.forest-soil-36-leaf-litter")
+        && soil(ui, "normal") == json!("asset.terrain.forest-soil-36-leaf-litter-normal");
+    ui.check(ok, "Replace points the soil at another ground texture");
+    ui.check(
+        !ui.editor.map_building(),
+        "the painted ground shows it without a new world",
+    );
+    ui.frames(20);
+    let _ = ui.shoot("editor-ui-ground-replaced");
+    undo_all(ui, 3);
+    let ok = soil(ui, "albedo") == json!("asset.terrain.forest-soil-31-reference-earth");
+    ui.check(ok, "undo takes the replacement back");
+    ui.click("Close");
+    ui.frames(2);
+    ui.check(!ui.shows("Soil scale"), "Close closes the window");
+    let _ = std::fs::remove_dir_all(&folder);
     ui.click("Blocks");
     ui.frames(6);
 }

@@ -544,6 +544,7 @@ name = "canopy-editor"
 version = "0.5.2"
 dependencies = [
  "base64",
+ "block_compression",
  "bytes",
  "bzip2",
  "canopy-assets",
