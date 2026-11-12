@@ -35,6 +35,8 @@ ROOTS = 205.0
 # in each middle basin (player 1's side; each mirrors through the map's middle).
 WELL_EXIT = (290.0, 664.0)
 WELLS_MIDDLE = [(351.5, 539.5)]
+# Landscape features (outcrops) on each player's side.
+FEATURES = 5
 # Creep camps on player 1's side (x, z, tier); each mirrors through the map's middle.
 CAMPS = [
     (300.0, 690.0, 'easy'),      # the south pocket natural
@@ -390,6 +392,41 @@ class Dresser:
             raise RuntimeError(f'camps: {problems}')
         print('camps:', placed, 'placed')
 
+    def features(self):
+        """A landscape feature here and there (Jiri's references): mossy boulder outcrops
+        tucked against cliff feet, well apart, clear of starts, mines and camps; mirrored
+        through the map's middle; any the map check refuses is dropped."""
+        objs = [o for o in self.objects() if not o.get('id', '').startswith('look-feature-')]
+        m = json.load(open(os.path.join(PACKAGE, 'map.json')))
+        avoid = [(s['x'], s['z'], 60.0) for s in m['playerStarts']]
+        avoid += [(e['position']['x'], e['position']['y'], 24.0) for e in m['entities']]
+        avoid += [(c['home']['x'], c['home']['y'], 24.0) for c in m.get('camps', [])]
+        mx, mz = self.mirror()
+        _, feet = self.rim_chains()
+        spots = []
+        for chain in feet:
+            for x, z in chain[::4]:
+                if (x + z) > (mx + mz) / 2:  # player 1's half; the rest mirror
+                    continue
+                if any(math.hypot(x - a, z - b) < r for a, b, r in avoid):
+                    continue
+                if all(math.hypot(x - a, z - b) >= 150 for a, b in spots):
+                    spots.append((x, z))
+        placed = []
+        for k, (x, z) in enumerate(spots[:FEATURES]):
+            parts = [('rock-boulder-' + 'abcd'[k % 4], 0, 0, 2.0 + 0.3 * (k % 3)),
+                     ('rock-spire-' + 'abc'[k % 3], 4.5, -2.0, 1.6),
+                     ('rock-stone-' + 'abcdef'[k % 6], -3.5, 3.0, 1.8),
+                     ('moss-cushion', 2.0, 3.5, 1.4), ('fern-upright', -2.5, -3.0, 1.2)]
+            for n, (piece, dx, dz, sc) in enumerate(parts):
+                for side, (px, pz) in enumerate(((x + dx, z + dz), (mx - x - dx, mz - z - dz))):
+                    placed.append({'id': f'look-feature-{k}-{n}-{side}', 'asset': f'scenery.wood-grave-{piece}',
+                                   'x': round(px, 2), 'z': round(pz, 2), 'elevation': 0,
+                                   'yaw': round((k * 1.3 + n * 0.7 + side * math.pi) % 6.28, 3), 'scale': sc,
+                                   'heightMode': 'terrain', 'visible': True, 'locked': False})
+        kept = self.keep_playable(objs, placed, 'Wood Grave Look: features')
+        print('features:', len(spots[:FEATURES]), 'outcrops a side,', len(kept), 'pieces,', len(placed) - len(kept), 'dropped')
+
     def shore_chains(self):
         cols = self.cols
         shore = cols.edges(lambda a, b: cols.water(*a) and cols.at(*b) is not None and not cols.water(*b))
@@ -491,7 +528,7 @@ class Dresser:
         return kept
 
 
-PHASES = ['landmarks', 'wells', 'camps', 'frame', 'giants', 'edge', 'rims', 'banks', 'water', 'groves']
+PHASES = ['landmarks', 'wells', 'camps', 'frame', 'giants', 'edge', 'rims', 'banks', 'water', 'groves', 'features']
 
 
 def shot(argv):
