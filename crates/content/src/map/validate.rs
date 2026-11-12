@@ -107,6 +107,20 @@ pub fn validate(map: &UtcMap, content: &Content) -> Vec<Error> {
             format!("unknown atmosphere {atmosphere}"),
         );
     }
+    if let Some(water) = map
+        .landscape
+        .as_ref()
+        .and_then(|l| l.environment.water.as_deref())
+        && !content
+            .landscape
+            .iter()
+            .any(|a| a.id.as_str() == water && a.water.is_some())
+    {
+        v.fail(
+            "landscape.environment.water",
+            format!("unknown water {water} (no landscape/water profile with that id)"),
+        );
+    }
     scenery_looks(&mut v);
     for (i, patch) in map.authoring.patches.iter().enumerate() {
         if !content.patches.contains_key(&patch.recipe) {

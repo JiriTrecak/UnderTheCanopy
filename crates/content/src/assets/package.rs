@@ -564,6 +564,21 @@ pub fn index(packages: &[Package], files: Files, errors: &mut Vec<Error>) -> Ass
         }
     }
     for w in water {
+        let label = paths.get(w.id.as_str()).cloned().unwrap_or_default();
+        if w.water.calm.is_some_and(|c| !(0.0..=1.0).contains(&c)) {
+            errors.push(Error::new(
+                &label,
+                "water.calm",
+                "calm runs from 0 (still) to 1 (wild)",
+            ));
+        }
+        if w.water.clarity.is_nan() || w.water.clarity <= 0.0 {
+            errors.push(Error::new(
+                &label,
+                "water.clarity",
+                "clarity must be positive",
+            ));
+        }
         out.catalogue.push(LandscapeAsset {
             id: w.id,
             name: w.name,

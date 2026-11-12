@@ -178,6 +178,9 @@ pub struct EnvironmentConditions {
     /// The atmosphere the map is seen in (`atmosphere.<name>`, D118); its biome's
     /// default when absent.
     pub atmosphere: Option<String>,
+    /// The water its water takes (`water.<name>`, a profile of `landscape/water/`: still
+    /// pond, breezy lake, D171); its biome's when absent.
+    pub water: Option<String>,
     /// Fog fields over the atmosphere's (`max: 0` turns a fog off).
     pub fog: Option<look::MapFog>,
     /// Light fields over the atmosphere's.

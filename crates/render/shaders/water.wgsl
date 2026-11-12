@@ -9,7 +9,11 @@
 // (a baked wave-slope texture, carried along the current by a flow map), the sun's
 // highlight and its sparkle on the ripples, caustics on the bed, the pale shallows and
 // the dark line at a bank's foot, foam or scum along banks, cloudy patches and floating
-// motes, the unit wakes from the ripple field, and frozen water's ice (D132).
+// motes, the unit wakes from the ripple field, and frozen water's ice (D132). The wind
+// (D171): its cat's-paws drift over the open water as patches of fine ripples that catch
+// the sky in soft streaks, the water by the banks and under the walls stays glassy, and
+// the waves bend what the water mirrors, so walls and plants waver in it, breaking into
+// soft vertical streaks where the surface is rough.
 
 struct WaterInfo {
     // origin (world x/z of vertex 0), cells per side, vertices per side, 0
@@ -144,6 +148,37 @@ fn swell_amplitude(depth: f32, pr: WaterProfile) -> f32 {
     return min(max(depth, 0.0) * 0.18, pr.swell.x * mix(pr.shore.y, 1.0, open)) * smoothstep(0.0, 0.16, depth);
 }
 
+// How much of its waves the water keeps by a bank (D171): `bank` the nearest bank's
+// distance and height, `level` the water's. Sheltered water keeps a third, glassy along
+// the banks and under the walls.
+fn sheltered(bank: vec2f, level: f32) -> f32 {
+    return mix(SHELTERED, 1.0, water_exposure(bank.x, bank.y - level));
+}
+
+// The share of its waves sheltered water keeps.
+const SHELTERED: f32 = 0.35;
+// The slope of the wind's ripples in a full cat's-paw.
+const GUST_SLOPE: f32 = 0.22;
+// How many times its slopes the waves bend what the water mirrors (the swells and small
+// waves are low, so walls would hardly waver in them otherwise).
+const MIRROR_WOBBLE: f32 = 2.2;
+
+// The wind's fine ripples (cat's-paws, D171): the wave field small, its crests across the
+// wind, running downwind; two scales at an angle. Slopes, about ±1.
+fn gust_ripples(p: vec2f, gx: vec2f, gy: vec2f) -> vec2f {
+    let t = water_time();
+    // Into the wind's frame (x downwind), and back for the slopes.
+    let frame_w = mat2x2f(WATER_WIND.x, -WATER_WIND.y, WATER_WIND.y, WATER_WIND.x);
+    let q = frame_w * p - vec2f(t * 0.9, 0.0);
+    let s1 = 1.0 / 0.85;
+    let s2 = 1.0 / 0.45;
+    let turn = mat2x2f(0.94, 0.34, -0.34, 0.94);
+    let a = textureSampleGrad(wave_slopes, repeat_sampler, q * s1, frame_w * gx * s1, frame_w * gy * s1).rg;
+    let b = textureSampleGrad(wave_slopes, repeat_sampler, (turn * q - vec2f(t * 0.4, 0.0)) * s2 + 0.37,
+        turn * frame_w * gx * s2, turn * frame_w * gy * s2).rg;
+    return transpose(frame_w) * (a + transpose(turn) * b * 0.7);
+}
+
 // One world-space wave field, bent and varied in broad moving patches, advected by
 // the flow ([`swell_layer`] is one undrifted layer). Bounded by 1.
 fn swell_field(world: vec2f, flow: vec2f, pr: WaterProfile) -> f32 {
@@ -194,7 +229,8 @@ fn vs_main(@builtin(vertex_index) vid: u32) -> VsOut {
     let xz = water.grid.x + vec2f(cell);
     let pr = profile_at(xz + 0.5);
     let flow = flow_at(xz).rg * 2.0 - 1.0;
-    let height = swell_field(xz, flow, pr) * swell_amplitude(depth, pr);
+    let bank = textureLoad(depths, cell, 0).gb;
+    let height = swell_field(xz, flow, pr) * swell_amplitude(depth, pr) * sheltered(bank, level);
     var out: VsOut;
     out.world = vec3f(xz.x, level + height, xz.y);
     out.level = level;
@@ -308,6 +344,16 @@ fn sky_seen(dir: vec3f, p: vec2f, pr: WaterProfile) -> vec3f {
     return sky * sky_tint();
 }
 
+// The sky low over the water in direction `dir`, without its clouds (the living
+// surface's sheen, D171: cheaper than `sky_seen`, and soft anyway).
+fn sky_low(dir: vec3f, pr: WaterProfile) -> vec3f {
+    if (pr.sky_horizon.w < 0.5) {
+        let cube = textureSampleLevel(reflection, clamp_linear, dir, 3.0).rgb;
+        return cube / (1.0 + cube) * 0.45;
+    }
+    return mix(pr.sky_horizon.rgb, pr.sky_zenith.rgb, sqrt(clamp(dir.y, 0.0, 1.0))) * sky_tint();
+}
+
 // How much of the reflected ray from `p` (at the water level `level`) the banks and
 // walls standing over the water catch (x, 0–1), and how far it ran (y, metres): the ray
 // marches over the distance to the nearest bank, which is safe to step by, and at a
@@ -340,7 +386,7 @@ fn banks_seen(p: vec2f, level: f32, dir: vec3f) -> vec2f {
 // The wall a reflected ray from `p` met after `run` metres along the ground, as the last
 // frame saw it (rgb, a 1 where the mirror shows that very point, 0 where it was hidden
 // or off screen): read from the mirror level its travel blurs it to.
-fn mirror_seen(p: vec2f, level: f32, dir: vec3f, run: f32) -> vec4f {
+fn mirror_seen(p: vec2f, level: f32, dir: vec3f, run: f32, roughness: f32) -> vec4f {
     if (water.mirror.x < 0.5) {
         return vec4f(0.0);
     }
@@ -356,11 +402,37 @@ fn mirror_seen(p: vec2f, level: f32, dir: vec3f, run: f32) -> vec4f {
     let seen_depth = textureSampleLevel(mirror, clamp_linear, uv, 0.0).a;
     let tolerance = 0.8 + clip.w * 0.03;
     let there = 1.0 - smoothstep(tolerance * 0.4, tolerance * 1.6, abs(seen_depth - clip.w));
-    // The ray's length: crisp at the waterline, a level blurrier each doubling.
+    // The ray's length: crisp at the waterline, a level blurrier each doubling; and
+    // blurrier on rough water, its picture smeared upright (D171).
     let length_run = run / across;
-    let lod = clamp(log2(1.0 + length_run * 0.7), 0.0, water.mirror.y);
-    let color = textureSampleLevel(mirror, clamp_linear, uv, lod).rgb;
+    let lod = clamp(log2(1.0 + length_run * 0.7) + roughness * MIRROR_BLUR, 0.0, water.mirror.y);
+    let color = smeared(uv, lod, roughness * length_run);
     return vec4f(color, there * smoothstep(0.0, 0.08, rim));
+}
+
+// More mirror levels of blur per unit of the surface's slope (D171).
+const MIRROR_BLUR: f32 = 9.0;
+// How far rough water smears what it mirrors upright: screen heights per metre of the
+// reflected ray per unit of slope.
+const MIRROR_SMEAR: f32 = 0.012;
+// How much lighter the cat's-paws read where they are whole: the share of the sky they
+// mirror over the water's own reflection.
+const GUST_SHEEN: f32 = 0.3;
+// The share of the low sky the waves' faces turned away from the eye mirror over the
+// water's own reflection.
+const LIVING_SHEEN: f32 = 0.18;
+
+// The mirror at `uv` from level `lod`, smeared upright by `reach` (rough water's soft
+// vertical streaks): three taps along the screen's height.
+fn smeared(uv: vec2f, lod: f32, reach: f32) -> vec3f {
+    let centre = textureSampleLevel(mirror, clamp_linear, uv, lod).rgb;
+    let d = min(reach * MIRROR_SMEAR, 0.05);
+    if (d < 0.0015) {
+        return centre;
+    }
+    let up = textureSampleLevel(mirror, clamp_linear, uv - vec2f(0.0, d), lod).rgb;
+    let down = textureSampleLevel(mirror, clamp_linear, uv + vec2f(0.0, d), lod).rgb;
+    return centre * 0.5 + (up + down) * 0.25;
 }
 
 // Where `at` falls in the last frame's mirror (xy, its uv) and how far behind the
@@ -383,7 +455,7 @@ fn behind_seen(at: vec3f) -> vec3f {
 // bank's field knows. The ray is walked in growing steps through the mirror's depth; the
 // step that first lies a little behind what the mirror saw has passed a surface, and
 // halving back finds where.
-fn things_seen(p: vec2f, level: f32, dir: vec3f) -> vec4f {
+fn things_seen(p: vec2f, level: f32, dir: vec3f, roughness: f32) -> vec4f {
     if (water.mirror.x < 0.5) {
         return vec4f(0.0);
     }
@@ -409,8 +481,8 @@ fn things_seen(p: vec2f, level: f32, dir: vec3f) -> vec4f {
                 }
             }
             let rim = min(min(seen.x, seen.y), min(1.0 - seen.x, 1.0 - seen.y));
-            let lod = clamp(log2(1.0 + far), 0.0, water.mirror.y);
-            let color = textureSampleLevel(mirror, clamp_linear, seen.xy, lod).rgb;
+            let lod = clamp(log2(1.0 + far) + roughness * MIRROR_BLUR, 0.0, water.mirror.y);
+            let color = smeared(seen.xy, lod, roughness * far);
             // A soft outline: a ray that only clips a thing's top is out of it again a
             // little farther on, and counts for less the sooner it is.
             let on = behind_seen(start + dir * (far * 1.1 + 0.2)).z;
@@ -425,7 +497,7 @@ fn things_seen(p: vec2f, level: f32, dir: vec3f) -> vec4f {
 
 fn absorption(column: f32, pr: WaterProfile) -> vec3f {
     let clarity = max(0.2, pr.shallow.a);
-    return exp(-column / clarity * vec3f(1.7, 0.9, 0.65));
+    return exp(-column / clarity * water_absorption(pr));
 }
 
 fn luminance(c: vec3f) -> f32 {
@@ -454,20 +526,35 @@ fn fs_main(in: VsOut) -> SceneOut {
         run = current_streaks(p, flow_dir, 1.0 + pr.extra.y * 2.0);
     }
 
+    // The nearest bank: how far, how high over the water, and how much it keeps the wind
+    // off (D171): water by the banks and under the walls stays glassy.
+    let near = bank_at(p);
+    let rise = max(near.y - in.level, 0.0);
+    let calm = sheltered(near, in.level);
+    let exposed = water_exposure(near.x, rise);
+
     // Swell normal by forward differences of the displaced height; the amplitude is
     // evaluated at the neighbours too, so normals follow the shallow/deep blend.
     let e = max(0.16, pixel * 0.75);
-    let amplitude = swell_amplitude(depth, pr);
+    let amplitude = swell_amplitude(depth, pr) * calm;
     let h0 = swell_field(p, flow_dir, pr);
-    let hx = swell_field(p + vec2f(e, 0.0), flow_dir, pr) * swell_amplitude(depth_at(p + vec2f(e, 0.0)), pr);
-    let hz = swell_field(p + vec2f(0.0, e), flow_dir, pr) * swell_amplitude(depth_at(p + vec2f(0.0, e)), pr);
+    let hx = swell_field(p + vec2f(e, 0.0), flow_dir, pr) * swell_amplitude(depth_at(p + vec2f(e, 0.0)), pr) * calm;
+    let hz = swell_field(p + vec2f(0.0, e), flow_dir, pr) * swell_amplitude(depth_at(p + vec2f(0.0, e)), pr) * calm;
     var slope = (vec2f(hx, hz) - h0 * amplitude) / e;
-    // Small waves, calmer in the shallows.
-    slope += small_waves(p, gx, gy, flow_dir, pr) * mix(0.45, 1.0, open) * smoothstep(0.0, 0.2, depth);
+    // Small waves, calmer in the shallows and by the banks.
+    slope += small_waves(p, gx, gy, flow_dir, pr) * mix(0.45, 1.0, open) * smoothstep(0.0, 0.2, depth) * calm;
     slope += vec2f(-along.y, along.x) * (run - 0.5) * 0.08 * current * smoothstep(0.0, 0.3, depth)
         * (1.0 - smoothstep(0.3, 0.9, pixel));
     let crest = smoothstep(0.48, 0.88, h0) * open * smoothstep(0.005, 0.12, amplitude);
+    // The wind's cat's-paws on the open water: patches of fine ripples drifting downwind.
+    let gust = water_gust(p, pr.extra.w) * exposed * smoothstep(0.05, 0.3, depth);
+    var ruffle = vec2f(0.0);
+    if (gust > 0.001) {
+        ruffle = gust_ripples(p, gx, gy) * gust * GUST_SLOPE;
+    }
+    // The sun's highlight rides the waves but not the ruffle, whose facets would glitter.
     var normal = normalize(vec3f(-slope.x, 1.0, -slope.y));
+    let rough = slope + ruffle;
 
     // Unit wakes: slopes of rings on this water level, saturated, faded in shallows.
     let ruv = (p - water.ripples.xy) * water.ripples.z;
@@ -529,14 +616,18 @@ fn fs_main(in: VsOut) -> SceneOut {
     // Reflections: the sky, and the banks and walls over the water where the reflected
     // ray meets them, weighted by Fresnel.
     let to_eye = normalize(frame.eye.xyz - in.world);
-    var dir = reflect(-to_eye, normal);
+    // What the water mirrors is bent by all its waves, the ruffle too, more than their
+    // slopes alone would (D171): walls and plants waver in it, and break up where it is
+    // rough; and where it is rough the mirror's picture is blurrier and smeared upright.
+    let bent = normalize(vec3f(-rough.x * MIRROR_WOBBLE, 1.0, -rough.y * MIRROR_WOBBLE)
+        + vec3f(-ripple.x, 0.0, -ripple.y));
+    let roughness = length(rough);
+    var dir = reflect(-to_eye, bent);
     dir.y = max(dir.y, 0.02);
     dir = normalize(dir);
     // Walls standing over the water shut out the sky near them: the water darkens
     // towards a wall's foot, by how much of the sky the wall hides (its height over the
     // distance), and the sky in it with it.
-    let near = bank_at(p);
-    let rise = max(near.y - in.level, 0.0);
     let hidden = rise / (rise + near.x * 3.0 + 0.5) * smoothstep(0.3, 1.5, rise);
     let walled = 1.0 - 0.6 * hidden;
     // The sun's light in the water is not the sky's: sunlit water keeps most of it.
@@ -556,21 +647,39 @@ fn fs_main(in: VsOut) -> SceneOut {
         // A wall the last frame did not show keeps a quarter of its share: the sky
         // stands in for the rest, as it does in the references.
         wall = mix(reflected, wall, UNSEEN_WALL);
-        let seen = mirror_seen(p, in.level, dir, walls.y);
+        let seen = mirror_seen(p, in.level, dir, walls.y, roughness);
         wall = mix(wall, seen.rgb, seen.a);
         reflected = mix(reflected, wall, walls.x);
     }
     // And whatever else stands in the ray's way before a wall does.
-    let things = things_seen(p, in.level, dir);
+    let things = things_seen(p, in.level, dir, roughness);
     reflected = mix(reflected, things.rgb, things.a);
     // Seen from above the eye looks into the water, at a slant the water mirrors: a
     // broader rise than Fresnel's, which only tells at angles an overhead camera never
-    // has (the same share as before at the game's 56 degrees).
-    let slant = 1.0 - clamp(dot(normal, to_eye), 0.0, 1.0);
+    // has (the same share as before at the game's 56 degrees). By the bent waves, so a
+    // face turned away mirrors more of the sky: the surface's small waves read as a
+    // living pattern of lighter and darker water (D171).
+    let slant = 1.0 - clamp(dot(bent, to_eye), 0.0, 1.0);
     let fresnel = 0.01 + 1.2 * slant * slant;
     let r = clamp((fresnel + 0.045 * open) * pr.deep.a, 0.0, 0.7);
     m *= 1.0 - r;
     a = a * (1.0 - r) + reflected * r;
+    // The living surface (D171): the faces of the waves and the wind's ripples turned
+    // away from the eye mirror the brighter sky low over the water, so the surface reads
+    // as a moving pattern of lighter and darker water, more so in the cat's-paws, which
+    // also lighten in soft streaks along the wind. Broad, never grains.
+    let away = -normalize(to_eye.xz + vec2f(0.0001, 0.0));
+    let low_sky = sky_low(normalize(vec3f(away.x, 0.35, away.y)), pr) * mix(1.0, walled, 0.6);
+    let facing = smoothstep(0.0, 0.14, dot(rough, -away));
+    var gust_streaks = 0.0;
+    if (gust > 0.001) {
+        let w_along = dot(p, WATER_WIND);
+        let w_across = dot(p, vec2f(-WATER_WIND.y, WATER_WIND.x));
+        gust_streaks = gust * (0.55 + 0.45 * water_noise(vec2f(w_along * 0.35 - t * 0.6, w_across * 1.6)));
+    }
+    let living = clamp((facing * (LIVING_SHEEN + gust * 0.5) * calm + gust_streaks * GUST_SHEEN) * pr.deep.a, 0.0, 0.6);
+    m *= 1.0 - living;
+    a = a * (1.0 - living) + low_sky * living;
     // The current's sheen: pale runs of reflected sky along its streaks.
     let sheen = smoothstep(0.5, 0.9, run) * current * smoothstep(0.05, 0.4, column);
     a += vec3f(0.62, 0.78, 0.84) * luminance(body_light) * sheen * 0.02 * (0.4 + 0.6 * shadow);
@@ -756,7 +865,9 @@ struct DecalOut {
 fn swell_at(xz: vec2f) -> f32 {
     let pr = profile_at(xz);
     let flow = flow_at(xz).rg * 2.0 - 1.0;
-    return swell_field(xz, flow, pr) * swell_amplitude(max(depth_at(xz), 0.0), pr);
+    let texel = depth_texel(xz);
+    let level = textureLoad(levels, clamp(vec2i(round(xz - water.grid.x)), vec2i(0), vec2i(i32(water.grid.z) - 1)), 0).r;
+    return swell_field(xz, flow, pr) * swell_amplitude(max(texel.r, 0.0), pr) * sheltered(texel.gb, level);
 }
 
 @vertex

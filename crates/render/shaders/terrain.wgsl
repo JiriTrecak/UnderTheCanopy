@@ -495,7 +495,15 @@ fn fs_main(in: VsOut) -> SceneOut {
     let frag = in.clip;
     let world = in.world;
     let base_normal = terrain_normal(world.xz);
-    let g = ground_at(world, world.xz, base_normal, dpdx(world.xz), dpdy(world.xz), dpdx(world.y), dpdy(world.y));
+    let dx = dpdx(world.xz);
+    let dy = dpdy(world.xz);
+    let height_dx = dpdx(world.y);
+    let height_dy = dpdy(world.y);
+    // Under water the ground is read through it (D171): shifted by the surface's waves and
+    // blurrier with the way through the water, its paint and textures alike.
+    let sunk = through_water(world);
+    let seen = vec3f(world.x + sunk.x, world.y, world.z + sunk.y);
+    let g = ground_at(seen, seen.xz, base_normal, dx * sunk.z, dy * sunk.z, height_dx, height_dy);
     let tangent = 2.0 * (g.nh.rgb - 0.50196) * vec3f(1.0, 1.0, 0.55);
     let normal = normalize(ground_basis(base_normal) * tangent);
     var surface: Surface;
@@ -913,10 +921,12 @@ fn fs_rock(in: RockOut, @builtin(front_facing) facing: bool) -> SceneOut {
     // An open shell's inside, seen through its open edge, shades as the side facing us.
     let geo = select(-1.0, 1.0, front) * normalize(in.normal);
     // Every derivative up here: which path a piece takes is not uniform over the screen.
-    let dx = dpdx(world);
-    let dy = dpdy(world);
-    let uv_dx = dpdx(in.uv);
-    let uv_dy = dpdy(in.uv);
+    // Under water its textures read blurrier with the way through the water (D171).
+    let blur = through_water(world).z;
+    let dx = dpdx(world) * blur;
+    let dy = dpdy(world) * blur;
+    let uv_dx = dpdx(in.uv) * blur;
+    let uv_dy = dpdy(in.uv) * blur;
     // An inside is a hollow: dark, as a crevice would be.
     let inside = select(0.35, 1.0, front);
     let frost = frost_amount() * bitcast<f32>(rock.tiles.z);

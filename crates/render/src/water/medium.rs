@@ -94,7 +94,8 @@ impl WaterMedium {
         })
     }
 
-    /// The texels as RGBA16F bits: level, slot, the distance to the nearest bank.
+    /// The texels as RGBA16F bits: level, slot, the distance to the nearest bank and its
+    /// height (how much the wind is kept off the water there, D171).
     pub fn bits(&self) -> Vec<u16> {
         self.texels
             .iter()
@@ -104,7 +105,7 @@ impl WaterMedium {
                     super::f16_bits(t[0]),
                     super::f16_bits(t[1]),
                     super::f16_bits(b[0]),
-                    0,
+                    super::f16_bits(b[1]),
                 ]
             })
             .collect()
@@ -332,7 +333,7 @@ mod tests {
         assert_eq!(m.texels[16 * n + 11][0], 0.0);
         assert_eq!(m.texels[16 * n + 12][0], 0.0);
         assert_eq!(m.texels[16 * n + 14][0], NO_WATER);
-        // And the banks ride along: level, slot, distance to the bank.
+        // And the banks ride along: level, slot, distance to the bank and its height.
         let bits = m.bits();
         let at = (16 * n + 6) * 4;
         assert_eq!(

@@ -111,12 +111,13 @@ fn unique<T: Ord>(items: impl IntoIterator<Item = T>) -> bool {
 
 const LANDSCAPE_KEYS: [&str; 4] = ["environment", "water", "decals", "scatter"];
 // `light` is left out: the old game's maps carried a `light: null`, dropped as unknown.
-const ENVIRONMENT_KEYS: [&str; 7] = [
+const ENVIRONMENT_KEYS: [&str; 8] = [
     "hour",
     "playing",
     "weather",
     "dayMinutes",
     "atmosphere",
+    "water",
     "fog",
     "grade",
 ];

@@ -21,6 +21,8 @@ pub struct MatchSpec<'a> {
     pub biome: Option<&'a str>,
     /// Another atmosphere, to preview it on this map (D118).
     pub atmosphere: Option<&'a str>,
+    /// Another water profile for the map's water, to preview it (D171).
+    pub water: Option<&'a str>,
     /// Other weather than the map's (`rain`, `snow`, `godRays`, `clear`).
     pub weather: Option<&'a str>,
     /// A measured battle instead of a match: this many soldiers for each of eight players,
@@ -211,6 +213,7 @@ pub fn load(paths: &Paths, spec: &MatchSpec<'_>) -> Result<(Loaded, Match)> {
                 weather: None,
                 day_minutes: None,
                 atmosphere: None,
+                water: None,
                 fog: None,
                 light: None,
                 grade: None,
@@ -219,6 +222,25 @@ pub fn load(paths: &Paths, spec: &MatchSpec<'_>) -> Result<(Loaded, Match)> {
             water: None,
         });
         landscape.environment.weather = Some(canopy_content::map::WeatherConditions { kind });
+    }
+    // Another water than the map's, to preview it (`--water`).
+    if let Some(water) = spec.water {
+        let landscape = map.landscape.get_or_insert(canopy_content::map::Landscape {
+            environment: canopy_content::map::EnvironmentConditions {
+                hour: 12.0,
+                playing: true,
+                weather: None,
+                day_minutes: None,
+                atmosphere: None,
+                water: None,
+                fog: None,
+                light: None,
+                grade: None,
+            },
+            decals: None,
+            water: None,
+        });
+        landscape.environment.water = Some(water.to_string());
     }
     let pack_path =
         canopy_assets::find_pack(&paths.data).context("no cooked asset pack (run `just cook`)")?;

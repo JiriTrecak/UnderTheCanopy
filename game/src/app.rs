@@ -145,6 +145,7 @@ impl App {
                 players: o.players,
                 biome: o.biome.clone(),
                 atmosphere: o.atmosphere.clone(),
+                water: o.water.clone(),
                 crowd: o.crowd,
                 colors: o.colors.clone(),
                 races: o.races.clone(),

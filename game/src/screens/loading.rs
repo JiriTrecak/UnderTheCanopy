@@ -29,6 +29,8 @@ pub struct DevSpec {
     pub biome: Option<String>,
     /// Another atmosphere for the map (`--atmosphere`, D118).
     pub atmosphere: Option<String>,
+    /// Another water profile for the map's water (`--water`, D171).
+    pub water: Option<String>,
     pub crowd: Option<u32>,
     pub colors: Option<Vec<usize>>,
     pub races: Option<Vec<String>>,
@@ -148,6 +150,7 @@ fn dev(
             biome: spec.biome.as_deref(),
             atmosphere: spec.atmosphere.as_deref(),
             weather: None,
+            water: spec.water.as_deref(),
             crowd: spec.crowd,
             gallery: false,
             only: None,
