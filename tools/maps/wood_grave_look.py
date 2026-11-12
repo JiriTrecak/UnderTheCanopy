@@ -38,6 +38,11 @@ WELLS_MIDDLE = [(351.5, 539.5)]
 # The expansion behind the natural that takes player 1's third deposit (Jiri: "a third
 # substance deposit … somewhere reasonable").
 THIRD_WELL_BASE = (221.5, 445.5)
+# Player 1's island in its middle basin (each mirrors) and its rough radius, m.
+ISLANDS = [(400.0, 520.0)]
+ISLAND_RADIUS = 17.0
+# Big ferns round player 1's main base (offsets from its hall spot, m; each mirrors).
+BASE_FERNS = [(-52, -34), (-60, 4), (-48, 44), (-14, 60)]
 # Landscape features (outcrops) on each player's side.
 FEATURES = 5
 # Creep camps on player 1's side (x, z, tier); each mirrors through the map's middle.
@@ -545,6 +550,225 @@ class Dresser:
             laid += 1
         print('shoreline:', laid, 'strokes')
 
+    def protected(self):
+        """Places a bend or a hill keeps away from: bases' halls and fruit, deposits, camps."""
+        m = self.c.call('read_document', document=f'maps/showcase/{M}.utcm/map.json')['value']
+        pts = [(b['x'], b['z'], 52.0) for b in m['bases']]
+        pts += [(e['position']['x'], e['position']['y'], 30.0) for e in m['entities']
+                if e['definition'] == 'building.neutral.corrupted-root']
+        pts += [(c['home']['x'], c['home']['y'], 24.0) for c in m.get('camps', [])]
+        return pts
+
+    def bends(self):
+        """The play area's outer edge, a straight box, bent (Jiri: "there should be bends
+        in them … maybe there is some cove"). Along the box's west and south sides (the
+        other two mirrored), smooth noise picks broad stretches: where it is high the
+        forest floor bulges out over the water (as far as the water reaches, never onto
+        ground), where it is low the water reaches back into the forest floor as a cove
+        (both are level 1, so only the kind changes). A stroke the map check refuses is
+        taken back."""
+        cols = self.cols
+        pl = cols.playable
+        x0, z0, x1, z1 = pl['x'], pl['z'], pl['x'] + pl['width'], pl['z'] + pl['height']
+        mx, mz = self.mirror()
+
+        def kind(x, z):
+            c = cols.at(*cols.column(x, z))
+            return c[0] if c else None
+
+        sides = [((x0, z1), (x0, z0), (1, 0), 71), ((x0, z1), (x1, z1), (0, -1), 73)]  # west, south
+        made = {'bulges': 0, 'coves': 0, 'refused': 0}
+        for (ax, az), (bx, bz), (nx, nz), seed in sides:
+            length = math.hypot(bx - ax, bz - az)
+            ux, uz = (bx - ax) / length, (bz - az) / length
+            t = 4.0
+            while t < length - 4.0:
+                px, pz = ax + ux * t, az + uz * t
+                n = smooth(t, seed * 7.0, 70.0, seed)
+                stroke, paint = None, None
+                if n > 0.52:
+                    # How far the water reaches in from here: the bulge never passes it.
+                    reach = 0.0
+                    while reach < 60 and kind(px + nx * (reach + 2), pz + nz * (reach + 2)) in (SHALLOW, DEEP):
+                        reach += 2.0
+                    depth = min(reach - 4.0, 50.0 * (n - 0.52) / 0.48)
+                    if depth >= 5:
+                        stroke, paint, r = [(px, pz), (px + nx * depth * 0.6, pz + nz * depth * 0.6), (px + nx * depth, pz + nz * depth)], 'wall', 3.0 + depth * 0.3
+                elif n < 0.34 and kind(px + nx * 3, pz + nz * 3) in (SHALLOW, DEEP):
+                    # A cove: the water runs deep into the forest floor along a curving
+                    # inlet that narrows to its end, so it ends as a creek would, not cut.
+                    depth = 22.0 + 70.0 * (0.34 - n) / 0.34
+                    bend = (smooth(t, 9.0, 41.0, seed + 5) - 0.5) * 1.4
+                    pts, d, hx, hz = [], 0.0, -nx, -nz
+                    x, z = px + nx * 3, pz + nz * 3
+                    while d <= depth:
+                        pts.append((x, z, 3.0 + 9.0 * (1.0 - d / depth) ** 0.8))
+                        a = bend * (d / depth)
+                        dx, dz = hx * math.cos(a) - hz * math.sin(a), hx * math.sin(a) + hz * math.cos(a)
+                        x, z, d = x + dx * 6.0, z + dz * 6.0, d + 6.0
+                    stroke, paint = pts, 'deep'
+                if stroke:
+                    if paint == 'wall':
+                        segs = [(stroke, r)]
+                    else:
+                        # Tapered: each step its own short stroke at its own width.
+                        segs = [([(a[0], a[1]), (b[0], b[1])], a[2]) for a, b in zip(stroke, stroke[1:])]
+                    calls = 0
+                    for pts, rr in segs:
+                        for st in (pts, [(mx - x, mz - z) for x, z in pts]):
+                            self.c.call('map_blocks', map=M, op='cells', kind=paint,
+                                        points=[[round(x, 2), round(z, 2)] for x, z in st], radius=round(rr, 1))
+                            calls += 1
+                    if self.c.call('problems')['problems']:
+                        for _ in range(calls):
+                            self.c.call('undo')
+                        made['refused'] += 1
+                    else:
+                        made['bulges' if paint == 'wall' else 'coves'] += 1
+                t += 6.0
+        print('bends:', made)
+
+    def frame_level(self):
+        """The forest floor lies at one level: strips of it left a level up round the main
+        bases stood as straight cliffs, the box Jiri saw. Nobody walks there, so they go
+        down to the frame's own level (a run of columns per stroke)."""
+        cols = self.cols
+        runs = 0
+        for j in range(cols.side):
+            i = 0
+            while i < cols.side:
+                c = cols.at(i, j)
+                if c and c[0] == WALL and c[1] >= 2:
+                    a = i
+                    while i + 1 < cols.side and (cols.at(i + 1, j) or (9, 0))[0] == WALL and cols.at(i + 1, j)[1] >= 2:
+                        i += 1
+                    x0, z0 = -HALO + BLOCK * a, -HALO + BLOCK * j
+                    x1 = -HALO + BLOCK * i
+                    self.c.call('map_blocks', map=M, op='level', level=1,
+                                **{'from': [x0 + 0.1, z0 + 0.1], 'to': [x1 + 3.9, z0 + 3.9]})
+                    runs += 1
+                i += 1
+        problems = self.c.call('problems')['problems']
+        if problems:
+            raise RuntimeError(f'frame level: {problems}')
+        print('frame level:', runs, 'runs lowered')
+
+    def islands(self):
+        """Two raised islands in the middle basins (Jiri: "a little bit bigger patch that
+        cannot be traversed in the middle … maybe a cliff, and on top of that cliff, that
+        patch"): a wandering round outline lifted a level, no ramp up, so armies go round;
+        the patches phase grows a grove on each."""
+        mx, mz = self.mirror()
+        for x, z in ISLANDS:
+            for cx, cz in ((x, z), (mx - x, mz - z)):
+                pts = []
+                for k in range(14):
+                    a = k / 14 * math.tau
+                    r = ISLAND_RADIUS * (0.8 + 0.4 * smooth(math.cos(a) * 30 + x, math.sin(a) * 30 + z, 25.0, 333))
+                    # Point symmetry: the twin's outline is the first one turned about.
+                    sx, sz = (math.cos(a), math.sin(a)) if (cx, cz) == (x, z) else (-math.cos(a), -math.sin(a))
+                    pts.append([round(cx + sx * r, 2), round(cz + sz * r, 2)])
+                self.c.call('map_blocks', map=M, op='raise', points=pts, fill=True)
+        problems = self.c.call('problems')['problems']
+        if problems:
+            raise RuntimeError(f'islands: {problems}')
+        print('islands: 2 raised')
+
+    def base_ferns(self):
+        """A few big ferns round each main base's plateau, on its frame side, so the base
+        sits in a forest (Jiri: "maybe you put some bigger ferns maybe around the base")."""
+        m = self.c.call('read_document', document=f'maps/showcase/{M}.utcm/map.json')['value']
+        mx, mz = self.mirror()
+        objs = [o for o in self.objects() if not o.get('id', '').startswith('look-base-fern-')]
+        p1 = mains(m)[0]
+        ferns = ('scenery.giants-fern-crown', 'scenery.giants-bracken', 'scenery.giants-harts-tongue', 'scenery.giants-fern-frond')
+        placed = []
+        for k, (dx, dz) in enumerate(BASE_FERNS):
+            for side, (x, z) in enumerate(((p1['x'] + dx, p1['z'] + dz), (mx - p1['x'] - dx, mz - p1['z'] - dz))):
+                placed.append({'id': f'look-base-fern-{k}-{side}', 'asset': ferns[k % len(ferns)], 'x': round(x, 2),
+                               'z': round(z, 2), 'elevation': 0, 'yaw': round((k * 1.7 + side * math.pi) % math.tau, 3),
+                               'scale': round(0.5 + 0.08 * (k % 3), 2), 'heightMode': 'terrain', 'visible': True, 'locked': False})
+        kept = self.keep_playable(objs, placed, 'Wood Grave Look: ferns round the bases')
+        print('base ferns:', len(kept), 'of', len(placed))
+
+    def moat(self):
+        """Each main base stands on an island (Jiri: "the main base is fully run around by
+        water … the backside of it is also water, deeper and longer"): the forest floor
+        round the base's plateau, on its frame side, becomes deep water out to a wandering
+        25–40 m, joining the water before and behind it. Frame and water are both level 1,
+        so only the kind changes; mirrored."""
+        cols = self.cols
+        m = json.load(open(os.path.join(PACKAGE, 'map.json')))
+        p1 = mains(m)[0]
+        mx, mz = self.mirror()
+        # The plateau: the open ground at the start's level joined to it.
+        start = cols.column(p1['x'], p1['z'])
+        level = cols.at(*start)[1]
+        plateau, todo = {start}, [start]
+        while todo:
+            i, j = todo.pop()
+            for di, dj in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                n = (i + di, j + dj)
+                c = cols.at(*n)
+                if n not in plateau and c and c[0] == GROUND and c[1] == level:
+                    plateau.add(n)
+                    todo.append(n)
+        cells = [cols.centre(i, j) for i, j in plateau]
+        n = 0
+        for j in range(cols.side):
+            for i in range(cols.side):
+                if not cols.frame(i, j):
+                    continue
+                x, z = cols.centre(i, j)
+                d = min(math.hypot(x - a, z - b) for a, b in cells)
+                reach = 25.0 + 15.0 * smooth(x, z, 37.0, 919)
+                if d <= reach:
+                    for px, pz in ((x, z), (mx - x, mz - z)):
+                        self.c.call('map_blocks', map=M, op='cells', kind='deep',
+                                    points=[[round(px, 2), round(pz, 2)]], radius=2.9)
+                    n += 1
+        problems = self.c.call('problems')['problems']
+        if problems:
+            raise RuntimeError(f'moat: {problems}')
+        print('moat:', n, 'frame columns turned to water round each main base')
+
+    def clear_bases(self):
+        """Nothing dressed stands on a base's hall spot or its fruit (the scatter keeps out
+        of starts, not expansions): such pieces go."""
+        m = self.c.call('read_document', document=f'maps/showcase/{M}.utcm/map.json')['value']
+        objs = self.objects()
+        keep = [o for o in objs if all(math.hypot(o['x'] - b['x'], o['z'] - b['z']) > 16.0 for b in m['bases'])]
+        self.c.call('edit', label='Wood Grave Look: bases kept clear', commands=[
+            {'op': 'set', 'document': SCENERY, 'pointer': '/objects', 'value': keep}])
+        print('clear bases:', len(objs) - len(keep), 'pieces moved off hall spots')
+
+    def hills(self):
+        """The forest floor outside play rolls in low hills instead of lying flat (Jiri:
+        "maybe some hills, so it doesn't look so artificial"): broad raised strokes over the
+        frame, well clear of play's edge, mirrored. The ground's shape (D122) never changes
+        a level, so nothing in play moves."""
+        cols = self.cols
+        dist = cols.distance(cols.frame)
+        mx, mz = self.mirror()
+        made = 0
+        step = 36.0
+        z = -HALO + step / 2
+        while z < cols.size + HALO:
+            x = -HALO + step / 2
+            while x < cols.size + HALO:
+                i, j = cols.column(x, z)
+                if cols.frame(i, j) and dist[j * cols.side + i] * BLOCK >= 30 and z < mz / 2 + 0.5 * (x - mx / 2):
+                    h = smooth(x, z, 70.0, 211)
+                    if h > 0.45:
+                        amount = round(150 + 450 * (h - 0.45) / 0.55)
+                        for px, pz in ((x, z), (mx - x, mz - z)):
+                            self.c.call('map_shape', map=M, op='raise', points=[[round(px, 2), round(pz, 2)]],
+                                        radius=6, falloff=0.8, amount=amount)
+                        made += 1
+                x += step
+            z += step
+        print('hills:', made, 'raised (each mirrored)')
+
     def details(self):
         """Ground details (the Detail brush, D133; the `wood-grave` set): soft stains, a few
         pebbles and stray litter over the lanes, and humus, moss, pebbles and litter along
@@ -748,10 +972,39 @@ class Dresser:
             p = self.c.call('map_patch', map=M, op='create', recipe=recipe, density=1.0, seed=100 + half,
                             points=[[round(px, 2), round(pz, 2)] for px, pz in pts], radius=round(r * 0.72, 1))
             made += 1
-        print('patches:', made, 'made,', len(objs) - len(kept), 'frame pieces cleared')
+        # A grove on each island, and a light sprinkle at cliff feet in play (Jiri: "a
+        # tiny sprinkle … shroom here and there, some fern"): small patches that never
+        # reach past their light edge band; one the map check refuses goes again.
+        for x, z in ISLANDS:
+            for cx, cz in ((x, z), (mx - x, mz - z)):
+                self.c.call('map_patch', map=M, op='create', recipe='patch.forest-grove', density=1.3,
+                            seed=300, points=[[cx, cz]], radius=ISLAND_RADIUS - 3)
+                made += 1
+        guard = self.protected()
+        _, feet = self.rim_chains()
+        spots = []
+        for chain in feet:
+            for x, z in chain:
+                if z < mz / 2 + 0.5 * (x - mx / 2) and all(math.hypot(x - a, z - b) > rr + 6 for a, b, rr in guard) \
+                        and all(math.hypot(x - a, z - b) > 55 for a, b in spots):
+                    spots.append((x, z))
+        sprinkled = 0
+        for k, (x, z) in enumerate(spots):
+            ids = []
+            for cx, cz in ((x, z), (mx - x, mz - z)):
+                p = self.c.call('map_patch', map=M, op='create', recipe='patch.forest-grove', density=0.5,
+                                seed=400 + k, points=[[round(cx, 2), round(cz, 2)]], radius=7)
+                ids.append(p.get('id') or p.get('patch', {}).get('id'))
+            if self.c.call('problems')['problems']:
+                for i in ids:
+                    if i:
+                        self.c.call('map_patch', map=M, op='delete', id=i)
+            else:
+                sprinkled += 2
+        print('patches:', made, 'made,', sprinkled, 'cliff-foot sprinkles,', len(objs) - len(kept), 'frame pieces cleared')
 
 
-PHASES = ['landmarks', 'shoreline', 'bases', 'wells', 'camps', 'frame', 'giants', 'edge', 'rims', 'banks', 'water', 'groves', 'features', 'details', 'patches']
+PHASES = ['landmarks', 'shoreline', 'frame_level', 'bends', 'hills', 'moat', 'islands', 'bases', 'wells', 'camps', 'frame', 'giants', 'edge', 'rims', 'banks', 'water', 'groves', 'features', 'details', 'clear_bases', 'patches', 'base_ferns']
 
 
 def shot(argv):

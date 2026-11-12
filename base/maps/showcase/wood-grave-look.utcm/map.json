@@ -7,11 +7,11 @@
         "x": 300.0,
         "y": 690.0
       },
-      "id": "camp.0",
+      "id": "camp.18",
       "leash": 18,
       "members": [
-        "camp.0/1",
-        "camp.0/2"
+        "camp.18/1",
+        "camp.18/2"
       ],
       "lootPool": "loot.camp.easy"
     },
@@ -22,11 +22,11 @@
         "x": 595.0,
         "y": 285.0
       },
-      "id": "camp.1",
+      "id": "camp.19",
       "leash": 18,
       "members": [
-        "camp.1/1",
-        "camp.1/2"
+        "camp.19/1",
+        "camp.19/2"
       ],
       "lootPool": "loot.camp.easy"
     },
@@ -37,13 +37,13 @@
         "x": 284.0,
         "y": 600.0
       },
-      "id": "camp.2",
+      "id": "camp.20",
       "leash": 18,
       "members": [
-        "camp.2/1",
-        "camp.2/2",
-        "camp.2/3",
-        "camp.2/4"
+        "camp.20/1",
+        "camp.20/2",
+        "camp.20/3",
+        "camp.20/4"
       ],
       "lootPool": "loot.camp.medium"
     },
@@ -54,11 +54,11 @@
         "x": 608.0,
         "y": 377.0
       },
-      "id": "camp.3",
+      "id": "camp.21",
       "leash": 18,
       "members": [
-        "camp.3/1",
-        "camp.3/2"
+        "camp.21/1",
+        "camp.21/2"
       ],
       "lootPool": "loot.camp.medium"
     },
@@ -69,14 +69,14 @@
         "x": 212.0,
         "y": 486.0
       },
-      "id": "camp.4",
+      "id": "camp.22",
       "leash": 18,
       "members": [
-        "camp.4/1",
-        "camp.4/2",
-        "camp.4/3",
-        "camp.4/4",
-        "camp.4/5"
+        "camp.22/1",
+        "camp.22/2",
+        "camp.22/3",
+        "camp.22/4",
+        "camp.22/5"
       ],
       "lootPool": "loot.camp.medium"
     },
@@ -87,11 +87,11 @@
         "x": 683.0,
         "y": 489.0
       },
-      "id": "camp.5",
+      "id": "camp.23",
       "leash": 18,
       "members": [
-        "camp.5/1",
-        "camp.5/2"
+        "camp.23/1",
+        "camp.23/2"
       ],
       "lootPool": "loot.camp.medium"
     },
@@ -102,14 +102,14 @@
         "x": 440.0,
         "y": 712.0
       },
-      "id": "camp.6",
+      "id": "camp.24",
       "leash": 18,
       "members": [
-        "camp.6/1",
-        "camp.6/2",
-        "camp.6/3",
-        "camp.6/4",
-        "camp.6/5"
+        "camp.24/1",
+        "camp.24/2",
+        "camp.24/3",
+        "camp.24/4",
+        "camp.24/5"
       ],
       "lootPool": "loot.camp.medium"
     },
@@ -120,11 +120,11 @@
         "x": 455.0,
         "y": 263.0
       },
-      "id": "camp.7",
+      "id": "camp.25",
       "leash": 18,
       "members": [
-        "camp.7/1",
-        "camp.7/2"
+        "camp.25/1",
+        "camp.25/2"
       ],
       "lootPool": "loot.camp.medium"
     },
@@ -135,11 +135,11 @@
         "x": 303.0,
         "y": 372.0
       },
-      "id": "camp.8",
+      "id": "camp.26",
       "leash": 18,
       "members": [
-        "camp.8/1",
-        "camp.8/2"
+        "camp.26/1",
+        "camp.26/2"
       ],
       "lootPool": "loot.camp.medium"
     },
@@ -150,13 +150,13 @@
         "x": 592.0,
         "y": 603.0
       },
-      "id": "camp.9",
+      "id": "camp.27",
       "leash": 18,
       "members": [
-        "camp.9/1",
-        "camp.9/2",
-        "camp.9/3",
-        "camp.9/4"
+        "camp.27/1",
+        "camp.27/2",
+        "camp.27/3",
+        "camp.27/4"
       ],
       "lootPool": "loot.camp.medium"
     },
@@ -167,14 +167,14 @@
         "x": 506.0,
         "y": 682.0
       },
-      "id": "camp.10",
+      "id": "camp.28",
       "leash": 18,
       "members": [
-        "camp.10/1",
-        "camp.10/2",
-        "camp.10/3",
-        "camp.10/4",
-        "camp.10/5"
+        "camp.28/1",
+        "camp.28/2",
+        "camp.28/3",
+        "camp.28/4",
+        "camp.28/5"
       ],
       "lootPool": "loot.camp.hard"
     },
@@ -185,14 +185,14 @@
         "x": 389.0,
         "y": 293.0
       },
-      "id": "camp.11",
+      "id": "camp.29",
       "leash": 18,
       "members": [
-        "camp.11/1",
-        "camp.11/2",
-        "camp.11/3",
-        "camp.11/4",
-        "camp.11/5"
+        "camp.29/1",
+        "camp.29/2",
+        "camp.29/3",
+        "camp.29/4",
+        "camp.29/5"
       ],
       "lootPool": "loot.camp.hard"
     },
@@ -203,14 +203,14 @@
         "x": 366.0,
         "y": 552.0
       },
-      "id": "camp.12",
+      "id": "camp.30",
       "leash": 18,
       "members": [
-        "camp.12/1",
-        "camp.12/2",
-        "camp.12/3",
-        "camp.12/4",
-        "camp.12/5"
+        "camp.30/1",
+        "camp.30/2",
+        "camp.30/3",
+        "camp.30/4",
+        "camp.30/5"
       ],
       "lootPool": "loot.camp.hard"
     },
@@ -221,14 +221,14 @@
         "x": 529.0,
         "y": 423.0
       },
-      "id": "camp.13",
+      "id": "camp.31",
       "leash": 18,
       "members": [
-        "camp.13/1",
-        "camp.13/2",
-        "camp.13/3",
-        "camp.13/4",
-        "camp.13/5"
+        "camp.31/1",
+        "camp.31/2",
+        "camp.31/3",
+        "camp.31/4",
+        "camp.31/5"
       ],
       "lootPool": "loot.camp.hard"
     },
@@ -239,11 +239,11 @@
         "x": 340.0,
         "y": 640.0
       },
-      "id": "camp.14",
+      "id": "camp.32",
       "leash": 18,
       "members": [
-        "camp.14/1",
-        "camp.14/2"
+        "camp.32/1",
+        "camp.32/2"
       ],
       "lootPool": "loot.camp.easy"
     },
@@ -254,11 +254,11 @@
         "x": 555.0,
         "y": 335.0
       },
-      "id": "camp.15",
+      "id": "camp.33",
       "leash": 18,
       "members": [
-        "camp.15/1",
-        "camp.15/2"
+        "camp.33/1",
+        "camp.33/2"
       ],
       "lootPool": "loot.camp.easy"
     },
@@ -269,11 +269,11 @@
         "x": 250.0,
         "y": 540.0
       },
-      "id": "camp.16",
+      "id": "camp.34",
       "leash": 18,
       "members": [
-        "camp.16/1",
-        "camp.16/2"
+        "camp.34/1",
+        "camp.34/2"
       ],
       "lootPool": "loot.camp.easy"
     },
@@ -284,11 +284,11 @@
         "x": 645.0,
         "y": 435.0
       },
-      "id": "camp.17",
+      "id": "camp.35",
       "leash": 18,
       "members": [
-        "camp.17/1",
-        "camp.17/2"
+        "camp.35/1",
+        "camp.35/2"
       ],
       "lootPool": "loot.camp.easy"
     }
@@ -402,7 +402,7 @@
     },
     {
       "definition": "unit.neutral.nest-mother",
-      "id": "camp.0/1",
+      "id": "camp.18/1",
       "owner": "none",
       "position": {
         "x": 303.0,
@@ -412,7 +412,7 @@
     },
     {
       "definition": "unit.neutral.tadpole-spirit",
-      "id": "camp.0/2",
+      "id": "camp.18/2",
       "owner": "none",
       "position": {
         "x": 297.0,
@@ -422,7 +422,7 @@
     },
     {
       "definition": "unit.neutral.old-root",
-      "id": "camp.1/1",
+      "id": "camp.19/1",
       "owner": "none",
       "position": {
         "x": 597.0,
@@ -432,7 +432,7 @@
     },
     {
       "definition": "unit.neutral.puffcap",
-      "id": "camp.1/2",
+      "id": "camp.19/2",
       "owner": "none",
       "position": {
         "x": 593.0,
@@ -442,7 +442,7 @@
     },
     {
       "definition": "unit.neutral.rotwood-ancient",
-      "id": "camp.2/1",
+      "id": "camp.20/1",
       "owner": "none",
       "position": {
         "x": 289.0,
@@ -452,7 +452,7 @@
     },
     {
       "definition": "unit.neutral.spitter",
-      "id": "camp.2/2",
+      "id": "camp.20/2",
       "owner": "none",
       "position": {
         "x": 284.0,
@@ -462,7 +462,7 @@
     },
     {
       "definition": "unit.neutral.spitter",
-      "id": "camp.2/3",
+      "id": "camp.20/3",
       "owner": "none",
       "position": {
         "x": 279.0,
@@ -472,7 +472,7 @@
     },
     {
       "definition": "unit.neutral.spitter",
-      "id": "camp.2/4",
+      "id": "camp.20/4",
       "owner": "none",
       "position": {
         "x": 284.0,
@@ -482,7 +482,7 @@
     },
     {
       "definition": "unit.neutral.rotwood-ancient",
-      "id": "camp.3/1",
+      "id": "camp.21/1",
       "owner": "none",
       "position": {
         "x": 611.0,
@@ -492,7 +492,7 @@
     },
     {
       "definition": "unit.neutral.willow-wisp",
-      "id": "camp.3/2",
+      "id": "camp.21/2",
       "owner": "none",
       "position": {
         "x": 604.0,
@@ -502,7 +502,7 @@
     },
     {
       "definition": "unit.neutral.root-seer",
-      "id": "camp.4/1",
+      "id": "camp.22/1",
       "owner": "none",
       "position": {
         "x": 218.0,
@@ -512,7 +512,7 @@
     },
     {
       "definition": "unit.neutral.puffcap",
-      "id": "camp.4/2",
+      "id": "camp.22/2",
       "owner": "none",
       "position": {
         "x": 214.0,
@@ -522,7 +522,7 @@
     },
     {
       "definition": "unit.neutral.puffcap",
-      "id": "camp.4/3",
+      "id": "camp.22/3",
       "owner": "none",
       "position": {
         "x": 207.0,
@@ -532,7 +532,7 @@
     },
     {
       "definition": "unit.neutral.puffcap",
-      "id": "camp.4/4",
+      "id": "camp.22/4",
       "owner": "none",
       "position": {
         "x": 207.0,
@@ -542,7 +542,7 @@
     },
     {
       "definition": "unit.neutral.puffcap",
-      "id": "camp.4/5",
+      "id": "camp.22/5",
       "owner": "none",
       "position": {
         "x": 214.0,
@@ -552,7 +552,7 @@
     },
     {
       "definition": "unit.neutral.rotwood-ancient",
-      "id": "camp.5/1",
+      "id": "camp.23/1",
       "owner": "none",
       "position": {
         "x": 686.0,
@@ -562,7 +562,7 @@
     },
     {
       "definition": "unit.neutral.tadpole-spirit",
-      "id": "camp.5/2",
+      "id": "camp.23/2",
       "owner": "none",
       "position": {
         "x": 680.0,
@@ -572,7 +572,7 @@
     },
     {
       "definition": "unit.neutral.corrupted-rootbeast",
-      "id": "camp.6/1",
+      "id": "camp.24/1",
       "owner": "none",
       "position": {
         "x": 446.0,
@@ -582,7 +582,7 @@
     },
     {
       "definition": "unit.neutral.spitter",
-      "id": "camp.6/2",
+      "id": "camp.24/2",
       "owner": "none",
       "position": {
         "x": 442.0,
@@ -592,7 +592,7 @@
     },
     {
       "definition": "unit.neutral.spitter",
-      "id": "camp.6/3",
+      "id": "camp.24/3",
       "owner": "none",
       "position": {
         "x": 435.0,
@@ -602,7 +602,7 @@
     },
     {
       "definition": "unit.neutral.spitter",
-      "id": "camp.6/4",
+      "id": "camp.24/4",
       "owner": "none",
       "position": {
         "x": 435.0,
@@ -612,7 +612,7 @@
     },
     {
       "definition": "unit.neutral.spitter",
-      "id": "camp.6/5",
+      "id": "camp.24/5",
       "owner": "none",
       "position": {
         "x": 442.0,
@@ -622,7 +622,7 @@
     },
     {
       "definition": "unit.neutral.hollow-stag",
-      "id": "camp.7/1",
+      "id": "camp.25/1",
       "owner": "none",
       "position": {
         "x": 458.0,
@@ -632,7 +632,7 @@
     },
     {
       "definition": "unit.neutral.bloom-witch",
-      "id": "camp.7/2",
+      "id": "camp.25/2",
       "owner": "none",
       "position": {
         "x": 452.0,
@@ -642,7 +642,7 @@
     },
     {
       "definition": "unit.neutral.root-seer",
-      "id": "camp.8/1",
+      "id": "camp.26/1",
       "owner": "none",
       "position": {
         "x": 306.0,
@@ -652,7 +652,7 @@
     },
     {
       "definition": "unit.neutral.barkguard",
-      "id": "camp.8/2",
+      "id": "camp.26/2",
       "owner": "none",
       "position": {
         "x": 300.0,
@@ -662,7 +662,7 @@
     },
     {
       "definition": "unit.neutral.rotwood-ancient",
-      "id": "camp.9/1",
+      "id": "camp.27/1",
       "owner": "none",
       "position": {
         "x": 597.0,
@@ -672,7 +672,7 @@
     },
     {
       "definition": "unit.neutral.spitter",
-      "id": "camp.9/2",
+      "id": "camp.27/2",
       "owner": "none",
       "position": {
         "x": 592.0,
@@ -682,7 +682,7 @@
     },
     {
       "definition": "unit.neutral.spitter",
-      "id": "camp.9/3",
+      "id": "camp.27/3",
       "owner": "none",
       "position": {
         "x": 587.0,
@@ -692,7 +692,7 @@
     },
     {
       "definition": "unit.neutral.spitter",
-      "id": "camp.9/4",
+      "id": "camp.27/4",
       "owner": "none",
       "position": {
         "x": 592.0,
@@ -702,7 +702,7 @@
     },
     {
       "definition": "unit.neutral.root-seer",
-      "id": "camp.10/1",
+      "id": "camp.28/1",
       "owner": "none",
       "position": {
         "x": 512.0,
@@ -712,7 +712,7 @@
     },
     {
       "definition": "unit.neutral.bloom-witch",
-      "id": "camp.10/2",
+      "id": "camp.28/2",
       "owner": "none",
       "position": {
         "x": 508.0,
@@ -722,7 +722,7 @@
     },
     {
       "definition": "unit.neutral.bloom-witch",
-      "id": "camp.10/3",
+      "id": "camp.28/3",
       "owner": "none",
       "position": {
         "x": 501.0,
@@ -732,7 +732,7 @@
     },
     {
       "definition": "unit.neutral.bloom-witch",
-      "id": "camp.10/4",
+      "id": "camp.28/4",
       "owner": "none",
       "position": {
         "x": 501.0,
@@ -742,7 +742,7 @@
     },
     {
       "definition": "unit.neutral.bloom-witch",
-      "id": "camp.10/5",
+      "id": "camp.28/5",
       "owner": "none",
       "position": {
         "x": 508.0,
@@ -752,7 +752,7 @@
     },
     {
       "definition": "unit.neutral.corrupted-rootbeast",
-      "id": "camp.11/1",
+      "id": "camp.29/1",
       "owner": "none",
       "position": {
         "x": 395.0,
@@ -762,7 +762,7 @@
     },
     {
       "definition": "unit.neutral.bloom-witch",
-      "id": "camp.11/2",
+      "id": "camp.29/2",
       "owner": "none",
       "position": {
         "x": 391.0,
@@ -772,7 +772,7 @@
     },
     {
       "definition": "unit.neutral.bloom-witch",
-      "id": "camp.11/3",
+      "id": "camp.29/3",
       "owner": "none",
       "position": {
         "x": 384.0,
@@ -782,7 +782,7 @@
     },
     {
       "definition": "unit.neutral.bloom-witch",
-      "id": "camp.11/4",
+      "id": "camp.29/4",
       "owner": "none",
       "position": {
         "x": 384.0,
@@ -792,7 +792,7 @@
     },
     {
       "definition": "unit.neutral.bloom-witch",
-      "id": "camp.11/5",
+      "id": "camp.29/5",
       "owner": "none",
       "position": {
         "x": 391.0,
@@ -802,7 +802,7 @@
     },
     {
       "definition": "unit.neutral.root-seer",
-      "id": "camp.12/1",
+      "id": "camp.30/1",
       "owner": "none",
       "position": {
         "x": 372.0,
@@ -812,7 +812,7 @@
     },
     {
       "definition": "unit.neutral.young-toad",
-      "id": "camp.12/2",
+      "id": "camp.30/2",
       "owner": "none",
       "position": {
         "x": 368.0,
@@ -822,7 +822,7 @@
     },
     {
       "definition": "unit.neutral.young-toad",
-      "id": "camp.12/3",
+      "id": "camp.30/3",
       "owner": "none",
       "position": {
         "x": 361.0,
@@ -832,7 +832,7 @@
     },
     {
       "definition": "unit.neutral.young-toad",
-      "id": "camp.12/4",
+      "id": "camp.30/4",
       "owner": "none",
       "position": {
         "x": 361.0,
@@ -842,7 +842,7 @@
     },
     {
       "definition": "unit.neutral.young-toad",
-      "id": "camp.12/5",
+      "id": "camp.30/5",
       "owner": "none",
       "position": {
         "x": 368.0,
@@ -852,7 +852,7 @@
     },
     {
       "definition": "unit.neutral.root-seer",
-      "id": "camp.13/1",
+      "id": "camp.31/1",
       "owner": "none",
       "position": {
         "x": 535.0,
@@ -862,7 +862,7 @@
     },
     {
       "definition": "unit.neutral.rootling",
-      "id": "camp.13/2",
+      "id": "camp.31/2",
       "owner": "none",
       "position": {
         "x": 531.0,
@@ -872,7 +872,7 @@
     },
     {
       "definition": "unit.neutral.rootling",
-      "id": "camp.13/3",
+      "id": "camp.31/3",
       "owner": "none",
       "position": {
         "x": 524.0,
@@ -882,7 +882,7 @@
     },
     {
       "definition": "unit.neutral.rootling",
-      "id": "camp.13/4",
+      "id": "camp.31/4",
       "owner": "none",
       "position": {
         "x": 524.0,
@@ -892,7 +892,7 @@
     },
     {
       "definition": "unit.neutral.rootling",
-      "id": "camp.13/5",
+      "id": "camp.31/5",
       "owner": "none",
       "position": {
         "x": 531.0,
@@ -902,7 +902,7 @@
     },
     {
       "definition": "unit.neutral.nest-mother",
-      "id": "camp.14/1",
+      "id": "camp.32/1",
       "owner": "none",
       "position": {
         "x": 343.0,
@@ -912,7 +912,7 @@
     },
     {
       "definition": "unit.neutral.thorn-slinger",
-      "id": "camp.14/2",
+      "id": "camp.32/2",
       "owner": "none",
       "position": {
         "x": 337.0,
@@ -922,7 +922,7 @@
     },
     {
       "definition": "unit.neutral.nest-mother",
-      "id": "camp.15/1",
+      "id": "camp.33/1",
       "owner": "none",
       "position": {
         "x": 558.0,
@@ -932,7 +932,7 @@
     },
     {
       "definition": "unit.neutral.briar-hulk",
-      "id": "camp.15/2",
+      "id": "camp.33/2",
       "owner": "none",
       "position": {
         "x": 552.0,
@@ -942,7 +942,7 @@
     },
     {
       "definition": "unit.neutral.old-root",
-      "id": "camp.16/1",
+      "id": "camp.34/1",
       "owner": "none",
       "position": {
         "x": 252.0,
@@ -952,7 +952,7 @@
     },
     {
       "definition": "unit.neutral.old-root",
-      "id": "camp.16/2",
+      "id": "camp.34/2",
       "owner": "none",
       "position": {
         "x": 248.0,
@@ -962,7 +962,7 @@
     },
     {
       "definition": "unit.neutral.rootling",
-      "id": "camp.17/1",
+      "id": "camp.35/1",
       "owner": "none",
       "position": {
         "x": 648.0,
@@ -972,7 +972,7 @@
     },
     {
       "definition": "unit.neutral.nest-mother",
-      "id": "camp.17/2",
+      "id": "camp.35/2",
       "owner": "none",
       "position": {
         "x": 642.0,
