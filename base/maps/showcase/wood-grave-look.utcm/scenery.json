@@ -13277,8 +13277,16 @@
       "scale": 1.649999976158142
     },
     {
-      "id": "wood-grave-rock-stone-f.1",
-      "asset": "scenery.wood-grave-rock-stone-f",
+      "id": "wood-grave-rock-stone-c.1",
+      "asset": "scenery.wood-grave-rock-stone-c",
+      "x": 230.64999389648438,
+      "z": 229.9499969482422,
+      "yaw": -2.8399999141693115,
+      "scale": 1.5399999618530273
+    },
+    {
+      "id": "wood-grave-rock-rubble-b.1",
+      "asset": "scenery.wood-grave-rock-rubble-b",
       "x": 258.6600036621094,
       "z": 260.7099914550781,
       "yaw": -0.5400000214576721,
@@ -13363,6 +13371,14 @@
       "z": 309.6300048828125,
       "yaw": -0.8199999928474426,
       "scale": 1.2999999523162842
+    },
+    {
+      "id": "wood-grave-rock-rubble-c.1",
+      "asset": "scenery.wood-grave-rock-rubble-c",
+      "x": 448.7200012207031,
+      "z": 229.25,
+      "yaw": 2.7100000381469727,
+      "scale": 1.649999976158142
     },
     {
       "id": "wood-grave-rock-boulder-a.1",
@@ -13557,8 +13573,16 @@
       "scale": 1.4199999570846558
     },
     {
-      "id": "wood-grave-rock-stone-f.2",
-      "asset": "scenery.wood-grave-rock-stone-f",
+      "id": "wood-grave-rock-rubble-c.2",
+      "asset": "scenery.wood-grave-rock-rubble-c",
+      "x": 616.3599853515625,
+      "z": 253.64999389648438,
+      "yaw": 2.7699999809265137,
+      "scale": 1.659999966621399
+    },
+    {
+      "id": "wood-grave-rock-rubble-c.3",
+      "asset": "scenery.wood-grave-rock-rubble-c",
       "x": 650.0800170898438,
       "z": 263.510009765625,
       "yaw": 2.7699999809265137,
@@ -13603,6 +13627,22 @@
       "z": 305.3399963378906,
       "yaw": -2.5899999141693115,
       "scale": 1.059999942779541
+    },
+    {
+      "id": "wood-grave-ivy-heap.11",
+      "asset": "scenery.wood-grave-ivy-heap",
+      "x": 404.5199890136719,
+      "z": 264.7699890136719,
+      "yaw": 1.3799999952316284,
+      "scale": 1.7200000286102295
+    },
+    {
+      "id": "wood-grave-rock-stone-b.1",
+      "asset": "scenery.wood-grave-rock-stone-b",
+      "x": 386.0899963378906,
+      "z": 305.7699890136719,
+      "yaw": -1.7400000095367432,
+      "scale": 1.4700000286102295
     },
     {
       "id": "wood-grave-rock-boulder-a.3",
@@ -13653,7 +13693,7 @@
       "scale": 1.6299999952316284
     },
     {
-      "id": "wood-grave-ivy-heap.11",
+      "id": "wood-grave-ivy-heap.12",
       "asset": "scenery.wood-grave-ivy-heap",
       "x": 534.3300170898438,
       "z": 300.9800109863281,
@@ -13661,12 +13701,36 @@
       "scale": 1.7599999904632568
     },
     {
-      "id": "wood-grave-rock-stone-a.1",
-      "asset": "scenery.wood-grave-rock-stone-a",
+      "id": "wood-grave-rock-rubble-e.1",
+      "asset": "scenery.wood-grave-rock-rubble-e",
+      "x": 529.5700073242188,
+      "z": 291.5899963378906,
+      "yaw": -0.6700000166893005,
+      "scale": 1.3799999952316284
+    },
+    {
+      "id": "wood-grave-rock-rubble-d.1",
+      "asset": "scenery.wood-grave-rock-rubble-d",
+      "x": 533.5800170898438,
+      "z": 295.9700012207031,
+      "yaw": 1.5700000524520874,
+      "scale": 2.2899999618530273
+    },
+    {
+      "id": "wood-grave-rock-stone-b.2",
+      "asset": "scenery.wood-grave-rock-stone-b",
       "x": 528.0999755859375,
       "z": 309.7900085449219,
       "yaw": -2.640000104904175,
       "scale": 1.649999976158142
+    },
+    {
+      "id": "wood-grave-rock-rubble-c.4",
+      "asset": "scenery.wood-grave-rock-rubble-c",
+      "x": 531.469970703125,
+      "z": 306.2300109863281,
+      "yaw": 3.130000114440918,
+      "scale": 1.4600000381469727
     },
     {
       "id": "wood-grave-rock-boulder-c.2",
@@ -13693,12 +13757,20 @@
       "scale": 1.7100000381469727
     },
     {
-      "id": "wood-grave-rock-stone-c.1",
-      "asset": "scenery.wood-grave-rock-stone-c",
+      "id": "wood-grave-rock-stone-d.1",
+      "asset": "scenery.wood-grave-rock-stone-d",
       "x": 505.1199951171875,
       "z": 277.6600036621094,
       "yaw": 2.7899999618530273,
       "scale": 1.7699999809265137
+    },
+    {
+      "id": "wood-grave-ivy-heap.13",
+      "asset": "scenery.wood-grave-ivy-heap",
+      "x": 511.6000061035156,
+      "z": 277.8399963378906,
+      "yaw": -2.640000104904175,
+      "scale": 1.6299999952316284
     },
     {
       "id": "wood-grave-moss-cushion.18",
@@ -13717,7 +13789,7 @@
       "scale": 1.5499999523162842
     },
     {
-      "id": "wood-grave-ivy-heap.12",
+      "id": "wood-grave-ivy-heap.14",
       "asset": "scenery.wood-grave-ivy-heap",
       "x": 592.3400268554688,
       "z": 335.0,
@@ -13733,20 +13805,20 @@
       "scale": 1.409999966621399
     },
     {
-      "id": "wood-grave-rock-stone-e.1",
-      "asset": "scenery.wood-grave-rock-stone-e",
+      "id": "wood-grave-rock-stone-b.3",
+      "asset": "scenery.wood-grave-rock-stone-b",
+      "x": 589.780029296875,
+      "z": 359.3399963378906,
+      "yaw": -0.23000000417232513,
+      "scale": 1.2300000190734863
+    },
+    {
+      "id": "wood-grave-rock-rubble-b.2",
+      "asset": "scenery.wood-grave-rock-rubble-b",
       "x": 593.4199829101562,
       "z": 362.4100036621094,
       "yaw": -1.440000057220459,
       "scale": 1.5199999809265137
-    },
-    {
-      "id": "wood-grave-rock-stone-a.2",
-      "asset": "scenery.wood-grave-rock-stone-a",
-      "x": 616.1400146484375,
-      "z": 378.1700134277344,
-      "yaw": -0.07999999821186066,
-      "scale": 1.409999966621399
     },
     {
       "id": "giants-mossy-stone.2",
@@ -13797,6 +13869,22 @@
       "scale": 1.7100000381469727
     },
     {
+      "id": "wood-grave-rock-rubble-a.1",
+      "asset": "scenery.wood-grave-rock-rubble-a",
+      "x": 265.9100036621094,
+      "z": 319.6700134277344,
+      "yaw": 1.809999942779541,
+      "scale": 2.309999942779541
+    },
+    {
+      "id": "wood-grave-rock-rubble-e.2",
+      "asset": "scenery.wood-grave-rock-rubble-e",
+      "x": 301.57000732421875,
+      "z": 342.9100036621094,
+      "yaw": 1.4500000476837158,
+      "scale": 2.0299999713897705
+    },
+    {
       "id": "wood-grave-rock-boulder-a.4",
       "asset": "scenery.wood-grave-rock-boulder-a",
       "x": 307.6099853515625,
@@ -13805,7 +13893,7 @@
       "scale": 0.5
     },
     {
-      "id": "wood-grave-ivy-heap.13",
+      "id": "wood-grave-ivy-heap.15",
       "asset": "scenery.wood-grave-ivy-heap",
       "x": 437.4700012207031,
       "z": 331.8900146484375,
@@ -13829,8 +13917,8 @@
       "scale": 1.0700000524520874
     },
     {
-      "id": "wood-grave-rock-stone-f.3",
-      "asset": "scenery.wood-grave-rock-stone-f",
+      "id": "wood-grave-rock-rubble-b.3",
+      "asset": "scenery.wood-grave-rock-rubble-b",
       "x": 468.55999755859375,
       "z": 342.6499938964844,
       "yaw": -3.0999999046325684,
@@ -13869,7 +13957,7 @@
       "scale": 1.2300000190734863
     },
     {
-      "id": "wood-grave-ivy-heap.14",
+      "id": "wood-grave-ivy-heap.16",
       "asset": "scenery.wood-grave-ivy-heap",
       "x": 407.07000732421875,
       "z": 377.17999267578125,
@@ -13883,6 +13971,14 @@
       "z": 387.1199951171875,
       "yaw": 0.20000000298023224,
       "scale": 1.159999966621399
+    },
+    {
+      "id": "wood-grave-rock-rubble-e.3",
+      "asset": "scenery.wood-grave-rock-rubble-e",
+      "x": 400.3999938964844,
+      "z": 378.94000244140625,
+      "yaw": -1.0499999523162842,
+      "scale": 1.4299999475479126
     },
     {
       "id": "wood-grave-rock-boulder-c.5",
@@ -13909,7 +14005,7 @@
       "scale": 1.5199999809265137
     },
     {
-      "id": "wood-grave-ivy-heap.15",
+      "id": "wood-grave-ivy-heap.17",
       "asset": "scenery.wood-grave-ivy-heap",
       "x": 569.9099731445312,
       "z": 352.4200134277344,
@@ -13925,7 +14021,7 @@
       "scale": 1.0199999809265137
     },
     {
-      "id": "wood-grave-ivy-heap.16",
+      "id": "wood-grave-ivy-heap.18",
       "asset": "scenery.wood-grave-ivy-heap",
       "x": 203.38999938964844,
       "z": 366.3999938964844,
@@ -13941,7 +14037,7 @@
       "scale": 1.5299999713897705
     },
     {
-      "id": "wood-grave-ivy-heap.17",
+      "id": "wood-grave-ivy-heap.19",
       "asset": "scenery.wood-grave-ivy-heap",
       "x": 209.9499969482422,
       "z": 402.30999755859375,
@@ -13949,7 +14045,7 @@
       "scale": 1.309999942779541
     },
     {
-      "id": "wood-grave-ivy-heap.18",
+      "id": "wood-grave-ivy-heap.20",
       "asset": "scenery.wood-grave-ivy-heap",
       "x": 202.47999572753906,
       "z": 410.20001220703125,
@@ -13957,7 +14053,7 @@
       "scale": 1.0499999523162842
     },
     {
-      "id": "wood-grave-ivy-heap.19",
+      "id": "wood-grave-ivy-heap.21",
       "asset": "scenery.wood-grave-ivy-heap",
       "x": 208.33999633789062,
       "z": 409.8399963378906,
@@ -14005,7 +14101,7 @@
       "scale": 1.1699999570846558
     },
     {
-      "id": "wood-grave-ivy-heap.20",
+      "id": "wood-grave-ivy-heap.22",
       "asset": "scenery.wood-grave-ivy-heap",
       "x": 178.74000549316406,
       "z": 491.32000732421875,
@@ -14029,7 +14125,7 @@
       "scale": 1.2300000190734863
     },
     {
-      "id": "wood-grave-ivy-heap.21",
+      "id": "wood-grave-ivy-heap.23",
       "asset": "scenery.wood-grave-ivy-heap",
       "x": 197.97999572753906,
       "z": 514.3200073242188,
@@ -14037,36 +14133,36 @@
       "scale": 1.1699999570846558
     },
     {
-      "id": "wood-grave-ivy-heap.22",
-      "asset": "scenery.wood-grave-ivy-heap",
-      "x": 199.8300018310547,
-      "z": 362.0299987792969,
-      "yaw": 0.9100000262260437,
-      "scale": 2.190000057220459
-    },
-    {
-      "id": "wood-grave-rock-stone-c.2",
-      "asset": "scenery.wood-grave-rock-stone-c",
+      "id": "wood-grave-rock-stone-e.1",
+      "asset": "scenery.wood-grave-rock-stone-e",
       "x": 199.6699981689453,
       "z": 390.1099853515625,
       "yaw": -2.2699999809265137,
       "scale": 1.5299999713897705
     },
     {
-      "id": "wood-grave-rock-stone-f.4",
-      "asset": "scenery.wood-grave-rock-stone-f",
+      "id": "wood-grave-rock-rubble-c.5",
+      "asset": "scenery.wood-grave-rock-rubble-c",
       "x": 198.6199951171875,
       "z": 429.8500061035156,
       "yaw": -1.909999966621399,
       "scale": 1.3700000047683716
     },
     {
-      "id": "wood-grave-rock-stone-f.5",
-      "asset": "scenery.wood-grave-rock-stone-f",
+      "id": "wood-grave-rock-rubble-c.6",
+      "asset": "scenery.wood-grave-rock-rubble-c",
       "x": 179.27000427246094,
       "z": 458.54998779296875,
       "yaw": -1.4500000476837158,
       "scale": 1.5199999809265137
+    },
+    {
+      "id": "wood-grave-rock-rubble-b.4",
+      "asset": "scenery.wood-grave-rock-rubble-b",
+      "x": 235.82000732421875,
+      "z": 510.95001220703125,
+      "yaw": -1.4700000286102295,
+      "scale": 1.7699999809265137
     },
     {
       "id": "giants-pebbles.1",
@@ -14085,7 +14181,7 @@
       "scale": 0.33000001311302185
     },
     {
-      "id": "wood-grave-ivy-heap.23",
+      "id": "wood-grave-ivy-heap.24",
       "asset": "scenery.wood-grave-ivy-heap",
       "x": 317.3999938964844,
       "z": 357.20001220703125,
@@ -14093,7 +14189,7 @@
       "scale": 1.1699999570846558
     },
     {
-      "id": "wood-grave-ivy-heap.24",
+      "id": "wood-grave-ivy-heap.25",
       "asset": "scenery.wood-grave-ivy-heap",
       "x": 738.4299926757812,
       "z": 366.07000732421875,
@@ -14221,12 +14317,20 @@
       "scale": 1.25
     },
     {
-      "id": "wood-grave-rock-boulder-a.6",
-      "asset": "scenery.wood-grave-rock-boulder-a",
+      "id": "wood-grave-rock-rubble-c.7",
+      "asset": "scenery.wood-grave-rock-rubble-c",
       "x": 455.9599914550781,
       "z": 485.9200134277344,
       "yaw": -1.4600000381469727,
       "scale": 1.5199999809265137
+    },
+    {
+      "id": "wood-grave-rock-rubble-e.4",
+      "asset": "scenery.wood-grave-rock-rubble-e",
+      "x": 473.8999938964844,
+      "z": 485.5199890136719,
+      "yaw": 0.07999999821186066,
+      "scale": 1.5700000524520874
     },
     {
       "id": "giants-moss.3",
@@ -14253,7 +14357,7 @@
       "scale": 1.6299999952316284
     },
     {
-      "id": "wood-grave-ivy-heap.25",
+      "id": "wood-grave-ivy-heap.26",
       "asset": "scenery.wood-grave-ivy-heap",
       "x": 721.4299926757812,
       "z": 494.5199890136719,
@@ -14285,12 +14389,20 @@
       "scale": 1.440000057220459
     },
     {
-      "id": "wood-grave-rock-stone-e.2",
-      "asset": "scenery.wood-grave-rock-stone-e",
+      "id": "wood-grave-rock-rubble-a.2",
+      "asset": "scenery.wood-grave-rock-rubble-a",
       "x": 691.6599731445312,
       "z": 565.8499755859375,
       "yaw": 2.440000057220459,
       "scale": 1.2599999904632568
+    },
+    {
+      "id": "wood-grave-rock-rubble-e.5",
+      "asset": "scenery.wood-grave-rock-rubble-e",
+      "x": 689.6300048828125,
+      "z": 584.5,
+      "yaw": 1.7799999713897705,
+      "scale": 1.2899999618530273
     },
     {
       "id": "giants-moss.4",
@@ -14309,7 +14421,15 @@
       "scale": 0.4000000059604645
     },
     {
-      "id": "wood-grave-ivy-heap.26",
+      "id": "wood-grave-rock-rubble-a.3",
+      "asset": "scenery.wood-grave-rock-rubble-a",
+      "x": 285.7799987792969,
+      "z": 460.5199890136719,
+      "yaw": 0.5199999809265137,
+      "scale": 2.3299999237060547
+    },
+    {
+      "id": "wood-grave-ivy-heap.27",
       "asset": "scenery.wood-grave-ivy-heap",
       "x": 302.5199890136719,
       "z": 458.489990234375,
@@ -14317,12 +14437,20 @@
       "scale": 1.4199999570846558
     },
     {
-      "id": "wood-grave-rock-stone-b.1",
-      "asset": "scenery.wood-grave-rock-stone-b",
+      "id": "wood-grave-rock-stone-c.2",
+      "asset": "scenery.wood-grave-rock-stone-c",
       "x": 664.7100219726562,
       "z": 461.4800109863281,
       "yaw": -1.3300000429153442,
       "scale": 1.2999999523162842
+    },
+    {
+      "id": "wood-grave-rock-rubble-e.6",
+      "asset": "scenery.wood-grave-rock-rubble-e",
+      "x": 669.8499755859375,
+      "z": 461.3900146484375,
+      "yaw": 0.9300000071525574,
+      "scale": 1.4600000381469727
     },
     {
       "id": "wood-grave-mushroom-cluster.9",
@@ -14357,7 +14485,7 @@
       "scale": 1.409999966621399
     },
     {
-      "id": "wood-grave-ivy-heap.27",
+      "id": "wood-grave-ivy-heap.28",
       "asset": "scenery.wood-grave-ivy-heap",
       "x": 448.8299865722656,
       "z": 530.4199829101562,
@@ -14365,7 +14493,7 @@
       "scale": 1.1799999475479126
     },
     {
-      "id": "wood-grave-rock-stone-a.3",
+      "id": "wood-grave-rock-stone-a.1",
       "asset": "scenery.wood-grave-rock-stone-a",
       "x": 415.5400085449219,
       "z": 490.0299987792969,
@@ -14381,12 +14509,20 @@
       "scale": 1.4600000381469727
     },
     {
-      "id": "wood-grave-ivy-heap.28",
+      "id": "wood-grave-ivy-heap.29",
       "asset": "scenery.wood-grave-ivy-heap",
       "x": 597.4400024414062,
       "z": 517.5900268554688,
       "yaw": 1.2699999809265137,
       "scale": 1.5199999809265137
+    },
+    {
+      "id": "wood-grave-rock-rubble-b.5",
+      "asset": "scenery.wood-grave-rock-rubble-b",
+      "x": 590.9299926757812,
+      "z": 517.0800170898438,
+      "yaw": 1.440000057220459,
+      "scale": 1.340000033378601
     },
     {
       "id": "wood-grave-ivy-mat.21",
@@ -14405,7 +14541,7 @@
       "scale": 1.690000057220459
     },
     {
-      "id": "wood-grave-ivy-heap.29",
+      "id": "wood-grave-ivy-heap.30",
       "asset": "scenery.wood-grave-ivy-heap",
       "x": 542.8099975585938,
       "z": 545.8200073242188,
@@ -14421,7 +14557,15 @@
       "scale": 1.3899999856948853
     },
     {
-      "id": "wood-grave-rock-boulder-a.7",
+      "id": "wood-grave-ivy-heap.31",
+      "asset": "scenery.wood-grave-ivy-heap",
+      "x": 524.3800048828125,
+      "z": 530.27001953125,
+      "yaw": 2.890000104904175,
+      "scale": 2.299999952316284
+    },
+    {
+      "id": "wood-grave-rock-boulder-a.6",
       "asset": "scenery.wood-grave-rock-boulder-a",
       "x": 523.4600219726562,
       "z": 528.1099853515625,
@@ -14429,7 +14573,7 @@
       "scale": 0.4399999976158142
     },
     {
-      "id": "wood-grave-rock-boulder-a.8",
+      "id": "wood-grave-rock-boulder-a.7",
       "asset": "scenery.wood-grave-rock-boulder-a",
       "x": 562.719970703125,
       "z": 546.25,
@@ -14445,8 +14589,8 @@
       "scale": 1.2799999713897705
     },
     {
-      "id": "wood-grave-rock-stone-e.3",
-      "asset": "scenery.wood-grave-rock-stone-e",
+      "id": "wood-grave-rock-rubble-b.6",
+      "asset": "scenery.wood-grave-rock-rubble-b",
       "x": 224.89999389648438,
       "z": 562.1300048828125,
       "yaw": 2.0799999237060547,
@@ -14477,7 +14621,7 @@
       "scale": 1.649999976158142
     },
     {
-      "id": "wood-grave-ivy-heap.30",
+      "id": "wood-grave-ivy-heap.32",
       "asset": "scenery.wood-grave-ivy-heap",
       "x": 480.2900085449219,
       "z": 606.25,
@@ -14493,8 +14637,8 @@
       "scale": 1.2799999713897705
     },
     {
-      "id": "wood-grave-rock-boulder-a.9",
-      "asset": "scenery.wood-grave-rock-boulder-a",
+      "id": "wood-grave-rock-rubble-c.8",
+      "asset": "scenery.wood-grave-rock-rubble-c",
       "x": 502.6600036621094,
       "z": 583.2000122070312,
       "yaw": 0.11999999731779099,
@@ -14509,6 +14653,14 @@
       "scale": 0.44999998807907104
     },
     {
+      "id": "wood-grave-rock-boulder-c.9",
+      "asset": "scenery.wood-grave-rock-boulder-c",
+      "x": 500.760009765625,
+      "z": 584.1199951171875,
+      "yaw": 1.9700000286102295,
+      "scale": 0.3199999928474426
+    },
+    {
       "id": "wood-grave-mushroom-cluster.12",
       "asset": "scenery.wood-grave-mushroom-cluster",
       "x": 231.4499969482422,
@@ -14517,7 +14669,7 @@
       "scale": 1.7000000476837158
     },
     {
-      "id": "wood-grave-ivy-heap.31",
+      "id": "wood-grave-ivy-heap.33",
       "asset": "scenery.wood-grave-ivy-heap",
       "x": 258.6600036621094,
       "z": 592.719970703125,
@@ -14533,7 +14685,15 @@
       "scale": 1.1200000047683716
     },
     {
-      "id": "wood-grave-rock-boulder-a.10",
+      "id": "wood-grave-rock-rubble-d.2",
+      "asset": "scenery.wood-grave-rock-rubble-d",
+      "x": 274.2099914550781,
+      "z": 584.4199829101562,
+      "yaw": 1.940000057220459,
+      "scale": 1.2200000286102295
+    },
+    {
+      "id": "wood-grave-rock-boulder-a.8",
       "asset": "scenery.wood-grave-rock-boulder-a",
       "x": 234.52999877929688,
       "z": 583.3300170898438,
@@ -14541,7 +14701,7 @@
       "scale": 0.4699999988079071
     },
     {
-      "id": "wood-grave-rock-boulder-c.9",
+      "id": "wood-grave-rock-boulder-c.10",
       "asset": "scenery.wood-grave-rock-boulder-c",
       "x": 253.44000244140625,
       "z": 591.5499877929688,
@@ -14549,7 +14709,7 @@
       "scale": 0.5099999904632568
     },
     {
-      "id": "wood-grave-rock-boulder-a.11",
+      "id": "wood-grave-rock-boulder-a.9",
       "asset": "scenery.wood-grave-rock-boulder-a",
       "x": 274.17999267578125,
       "z": 587.22998046875,
@@ -14581,7 +14741,7 @@
       "scale": 1.4199999570846558
     },
     {
-      "id": "wood-grave-ivy-heap.32",
+      "id": "wood-grave-ivy-heap.34",
       "asset": "scenery.wood-grave-ivy-heap",
       "x": 212.9199981689453,
       "z": 594.9400024414062,
@@ -14589,7 +14749,15 @@
       "scale": 1.159999966621399
     },
     {
-      "id": "wood-grave-ivy-heap.33",
+      "id": "wood-grave-rock-boulder-a.10",
+      "asset": "scenery.wood-grave-rock-boulder-a",
+      "x": 203.1199951171875,
+      "z": 594.5399780273438,
+      "yaw": 2.4800000190734863,
+      "scale": 1.2400000095367432
+    },
+    {
+      "id": "wood-grave-ivy-heap.35",
       "asset": "scenery.wood-grave-ivy-heap",
       "x": 371.5400085449219,
       "z": 586.1400146484375,
@@ -14611,6 +14779,14 @@
       "z": 588.8300170898438,
       "yaw": 2.109999895095825,
       "scale": 1.1299999952316284
+    },
+    {
+      "id": "wood-grave-rock-rubble-c.9",
+      "asset": "scenery.wood-grave-rock-rubble-c",
+      "x": 709.4199829101562,
+      "z": 594.5599975585938,
+      "yaw": -2.450000047683716,
+      "scale": 1.6299999952316284
     },
     {
       "id": "wood-grave-mushroom-cluster.16",
@@ -14668,7 +14844,7 @@
       "scale": 1.0099999904632568
     },
     {
-      "id": "wood-grave-ivy-heap.34",
+      "id": "wood-grave-ivy-heap.36",
       "asset": "scenery.wood-grave-ivy-heap",
       "x": 340.1600036621094,
       "z": 617.6699829101562,
@@ -14676,7 +14852,7 @@
       "scale": 1.090000033378601
     },
     {
-      "id": "wood-grave-rock-boulder-a.12",
+      "id": "wood-grave-rock-boulder-a.11",
       "asset": "scenery.wood-grave-rock-boulder-a",
       "x": 295.3399963378906,
       "z": 611.969970703125,
@@ -14692,7 +14868,7 @@
       "scale": 0.30000001192092896
     },
     {
-      "id": "wood-grave-rock-boulder-c.10",
+      "id": "wood-grave-rock-boulder-c.11",
       "asset": "scenery.wood-grave-rock-boulder-c",
       "x": 340.5299987792969,
       "z": 612.6199951171875,
@@ -14700,7 +14876,7 @@
       "scale": 0.38999998569488525
     },
     {
-      "id": "wood-grave-ivy-heap.35",
+      "id": "wood-grave-ivy-heap.37",
       "asset": "scenery.wood-grave-ivy-heap",
       "x": 690.9600219726562,
       "z": 606.469970703125,
@@ -14716,7 +14892,7 @@
       "scale": 1.1699999570846558
     },
     {
-      "id": "wood-grave-ivy-heap.36",
+      "id": "wood-grave-ivy-heap.38",
       "asset": "scenery.wood-grave-ivy-heap",
       "x": 162.13999938964844,
       "z": 602.8099975585938,
@@ -14756,7 +14932,7 @@
       "scale": 1.1799999475479126
     },
     {
-      "id": "wood-grave-ivy-heap.37",
+      "id": "wood-grave-ivy-heap.39",
       "asset": "scenery.wood-grave-ivy-heap",
       "x": 177.8800048828125,
       "z": 662.530029296875,
@@ -14796,12 +14972,28 @@
       "scale": 1.1100000143051147
     },
     {
-      "id": "wood-grave-rock-stone-f.6",
-      "asset": "scenery.wood-grave-rock-stone-f",
+      "id": "wood-grave-rock-rubble-c.10",
+      "asset": "scenery.wood-grave-rock-rubble-c",
       "x": 182.30999755859375,
       "z": 615.3900146484375,
       "yaw": 2.7699999809265137,
       "scale": 1.899999976158142
+    },
+    {
+      "id": "wood-grave-rock-rubble-a.4",
+      "asset": "scenery.wood-grave-rock-rubble-a",
+      "x": 185.77000427246094,
+      "z": 625.9199829101562,
+      "yaw": -1.409999966621399,
+      "scale": 1.2100000381469727
+    },
+    {
+      "id": "wood-grave-rock-rubble-e.7",
+      "asset": "scenery.wood-grave-rock-rubble-e",
+      "x": 178.8800048828125,
+      "z": 677.0800170898438,
+      "yaw": -0.8199999928474426,
+      "scale": 2.2200000286102295
     },
     {
       "id": "giants-moss.6",
@@ -14812,7 +15004,7 @@
       "scale": 0.46000000834465027
     },
     {
-      "id": "wood-grave-rock-boulder-a.13",
+      "id": "wood-grave-rock-boulder-a.12",
       "asset": "scenery.wood-grave-rock-boulder-a",
       "x": 194.0500030517578,
       "z": 693.4000244140625,
@@ -14820,7 +15012,7 @@
       "scale": 0.4000000059604645
     },
     {
-      "id": "wood-grave-rock-boulder-c.11",
+      "id": "wood-grave-rock-boulder-c.12",
       "asset": "scenery.wood-grave-rock-boulder-c",
       "x": 189.1199951171875,
       "z": 688.1199951171875,
@@ -14828,7 +15020,7 @@
       "scale": 0.3100000023841858
     },
     {
-      "id": "wood-grave-rock-boulder-c.12",
+      "id": "wood-grave-rock-boulder-c.13",
       "asset": "scenery.wood-grave-rock-boulder-c",
       "x": 217.64999389648438,
       "z": 703.3699951171875,
@@ -14844,7 +15036,15 @@
       "scale": 1.0399999618530273
     },
     {
-      "id": "wood-grave-rock-boulder-c.13",
+      "id": "wood-grave-rock-rubble-a.5",
+      "asset": "scenery.wood-grave-rock-rubble-a",
+      "x": 426.4599914550781,
+      "z": 623.5900268554688,
+      "yaw": 1.5199999809265137,
+      "scale": 1.4600000381469727
+    },
+    {
+      "id": "wood-grave-rock-boulder-c.14",
       "asset": "scenery.wood-grave-rock-boulder-c",
       "x": 419.0,
       "z": 614.25,
@@ -14868,7 +15068,7 @@
       "scale": 1.340000033378601
     },
     {
-      "id": "wood-grave-ivy-heap.38",
+      "id": "wood-grave-ivy-heap.40",
       "asset": "scenery.wood-grave-ivy-heap",
       "x": 625.530029296875,
       "z": 652.0499877929688,
@@ -14908,15 +15108,15 @@
       "scale": 1.090000033378601
     },
     {
-      "id": "wood-grave-rock-stone-f.7",
-      "asset": "scenery.wood-grave-rock-stone-f",
+      "id": "wood-grave-rock-rubble-c.11",
+      "asset": "scenery.wood-grave-rock-rubble-c",
       "x": 562.3900146484375,
       "z": 630.02001953125,
       "yaw": 1.7100000381469727,
       "scale": 1.4800000190734863
     },
     {
-      "id": "wood-grave-rock-boulder-c.14",
+      "id": "wood-grave-rock-boulder-c.15",
       "asset": "scenery.wood-grave-rock-boulder-c",
       "x": 580.9400024414062,
       "z": 637.719970703125,
@@ -14932,7 +15132,7 @@
       "scale": 0.3499999940395355
     },
     {
-      "id": "wood-grave-ivy-heap.39",
+      "id": "wood-grave-ivy-heap.41",
       "asset": "scenery.wood-grave-ivy-heap",
       "x": 373.1700134277344,
       "z": 659.4099731445312,
@@ -15004,7 +15204,15 @@
       "scale": 1.0499999523162842
     },
     {
-      "id": "wood-grave-rock-boulder-a.14",
+      "id": "wood-grave-rock-rubble-b.7",
+      "asset": "scenery.wood-grave-rock-rubble-b",
+      "x": 407.5199890136719,
+      "z": 693.6699829101562,
+      "yaw": -1.4500000476837158,
+      "scale": 1.6399999856948853
+    },
+    {
+      "id": "wood-grave-rock-boulder-a.13",
       "asset": "scenery.wood-grave-rock-boulder-a",
       "x": 380.3800048828125,
       "z": 659.4000244140625,
@@ -15020,7 +15228,7 @@
       "scale": 0.3199999928474426
     },
     {
-      "id": "wood-grave-rock-boulder-c.15",
+      "id": "wood-grave-rock-boulder-c.16",
       "asset": "scenery.wood-grave-rock-boulder-c",
       "x": 404.54998779296875,
       "z": 705.72998046875,
@@ -15028,7 +15236,7 @@
       "scale": 0.4300000071525574
     },
     {
-      "id": "wood-grave-rock-boulder-c.16",
+      "id": "wood-grave-rock-boulder-c.17",
       "asset": "scenery.wood-grave-rock-boulder-c",
       "x": 412.7799987792969,
       "z": 728.8900146484375,
@@ -15036,7 +15244,7 @@
       "scale": 0.4300000071525574
     },
     {
-      "id": "wood-grave-rock-boulder-c.17",
+      "id": "wood-grave-rock-boulder-c.18",
       "asset": "scenery.wood-grave-rock-boulder-c",
       "x": 412.80999755859375,
       "z": 734.030029296875,
@@ -15044,7 +15252,7 @@
       "scale": 0.36000001430511475
     },
     {
-      "id": "wood-grave-rock-boulder-a.15",
+      "id": "wood-grave-rock-boulder-a.14",
       "asset": "scenery.wood-grave-rock-boulder-a",
       "x": 412.739990234375,
       "z": 731.2899780273438,
@@ -15060,7 +15268,7 @@
       "scale": 0.33000001311302185
     },
     {
-      "id": "wood-grave-rock-boulder-a.16",
+      "id": "wood-grave-rock-boulder-a.15",
       "asset": "scenery.wood-grave-rock-boulder-a",
       "x": 413.7799987792969,
       "z": 737.0900268554688,
@@ -15068,7 +15276,7 @@
       "scale": 0.47999998927116394
     },
     {
-      "id": "wood-grave-ivy-heap.40",
+      "id": "wood-grave-ivy-heap.42",
       "asset": "scenery.wood-grave-ivy-heap",
       "x": 371.4100036621094,
       "z": 662.7999877929688,
@@ -15108,7 +15316,7 @@
       "scale": 1.7200000286102295
     },
     {
-      "id": "wood-grave-ivy-heap.41",
+      "id": "wood-grave-ivy-heap.43",
       "asset": "scenery.wood-grave-ivy-heap",
       "x": 361.1000061035156,
       "z": 715.1900024414062,
@@ -15162,7 +15370,31 @@
       "scale": 1.090000033378601
     },
     {
-      "id": "wood-grave-rock-boulder-c.18",
+      "id": "wood-grave-rock-rubble-c.12",
+      "asset": "scenery.wood-grave-rock-rubble-c",
+      "x": 362.94000244140625,
+      "z": 671.9400024414062,
+      "yaw": 2.809999942779541,
+      "scale": 1.590000033378601
+    },
+    {
+      "id": "wood-grave-rock-rubble-d.3",
+      "asset": "scenery.wood-grave-rock-rubble-d",
+      "x": 366.7799987792969,
+      "z": 707.780029296875,
+      "yaw": -2.2799999713897705,
+      "scale": 2.1700000762939453
+    },
+    {
+      "id": "wood-grave-rock-rubble-d.4",
+      "asset": "scenery.wood-grave-rock-rubble-d",
+      "x": 341.9100036621094,
+      "z": 730.47998046875,
+      "yaw": -0.3100000023841858,
+      "scale": 1.3200000524520874
+    },
+    {
+      "id": "wood-grave-rock-boulder-c.19",
       "asset": "scenery.wood-grave-rock-boulder-c",
       "x": 371.4800109863281,
       "z": 690.3400268554688,
@@ -15170,7 +15402,7 @@
       "scale": 0.3700000047683716
     },
     {
-      "id": "wood-grave-rock-boulder-a.17",
+      "id": "wood-grave-rock-boulder-a.16",
       "asset": "scenery.wood-grave-rock-boulder-a",
       "x": 346.2200012207031,
       "z": 731.3300170898438,
@@ -15178,7 +15410,7 @@
       "scale": 0.3499999940395355
     },
     {
-      "id": "wood-grave-rock-boulder-a.18",
+      "id": "wood-grave-rock-boulder-a.17",
       "asset": "scenery.wood-grave-rock-boulder-a",
       "x": 336.42999267578125,
       "z": 731.0599975585938,
@@ -15186,7 +15418,7 @@
       "scale": 0.30000001192092896
     },
     {
-      "id": "wood-grave-rock-boulder-c.19",
+      "id": "wood-grave-rock-boulder-c.20",
       "asset": "scenery.wood-grave-rock-boulder-c",
       "x": 276.82000732421875,
       "z": 710.72998046875,
@@ -15218,7 +15450,7 @@
       "scale": 1.0199999809265137
     },
     {
-      "id": "wood-grave-ivy-heap.42",
+      "id": "wood-grave-ivy-heap.44",
       "asset": "scenery.wood-grave-ivy-heap",
       "x": 503.4700012207031,
       "z": 674.4500122070312,
@@ -15226,7 +15458,7 @@
       "scale": 1.6200000047683716
     },
     {
-      "id": "wood-grave-ivy-heap.43",
+      "id": "wood-grave-ivy-heap.45",
       "asset": "scenery.wood-grave-ivy-heap",
       "x": 500.07000732421875,
       "z": 689.2899780273438,
@@ -15250,7 +15482,7 @@
       "scale": 1.7000000476837158
     },
     {
-      "id": "wood-grave-rock-boulder-c.20",
+      "id": "wood-grave-rock-boulder-c.21",
       "asset": "scenery.wood-grave-rock-boulder-c",
       "x": 506.0299987792969,
       "z": 694.9099731445312,
@@ -15266,64 +15498,72 @@
       "scale": 1.2799999713897705
     },
     {
-      "id": "wood-grave-rock-boulder-b.1",
-      "asset": "scenery.wood-grave-rock-boulder-b",
+      "id": "wood-grave-rock-rubble-d.5",
+      "asset": "scenery.wood-grave-rock-rubble-d",
       "x": 257.239990234375,
       "z": 234.2899932861328,
       "yaw": 2.059999942779541,
       "scale": 1.9500000476837158
     },
     {
-      "id": "wood-grave-rock-stone-d.1",
-      "asset": "scenery.wood-grave-rock-stone-d",
+      "id": "wood-grave-rock-stone-f.1",
+      "asset": "scenery.wood-grave-rock-stone-f",
       "x": 265.1600036621094,
       "z": 242.8300018310547,
       "yaw": -2.9800000190734863,
       "scale": 1.7300000190734863
     },
     {
-      "id": "wood-grave-ivy-heap.44",
-      "asset": "scenery.wood-grave-ivy-heap",
-      "x": 262.760009765625,
-      "z": 239.61000061035156,
-      "yaw": 2.9700000286102295,
-      "scale": 1.4800000190734863
+      "id": "wood-grave-rock-rubble-e.8",
+      "asset": "scenery.wood-grave-rock-rubble-e",
+      "x": 579.989990234375,
+      "z": 234.38999938964844,
+      "yaw": -0.5699999928474426,
+      "scale": 1.649999976158142
     },
     {
-      "id": "wood-grave-rock-stone-e.4",
-      "asset": "scenery.wood-grave-rock-stone-e",
+      "id": "wood-grave-rock-rubble-b.8",
+      "asset": "scenery.wood-grave-rock-rubble-b",
       "x": 387.8500061035156,
       "z": 282.1700134277344,
       "yaw": -1.2699999809265137,
       "scale": 1.8899999856948853
     },
     {
-      "id": "wood-grave-ivy-heap.45",
-      "asset": "scenery.wood-grave-ivy-heap",
-      "x": 367.92999267578125,
-      "z": 305.5199890136719,
-      "yaw": 2.0299999713897705,
-      "scale": 1.6200000047683716
+      "id": "wood-grave-rock-rubble-c.13",
+      "asset": "scenery.wood-grave-rock-rubble-c",
+      "x": 622.469970703125,
+      "z": 281.6499938964844,
+      "yaw": 0.4399999976158142,
+      "scale": 2.190000057220459
     },
     {
-      "id": "wood-grave-rock-stone-b.2",
-      "asset": "scenery.wood-grave-rock-stone-b",
+      "id": "wood-grave-rock-rubble-d.6",
+      "asset": "scenery.wood-grave-rock-rubble-d",
+      "x": 372.44000244140625,
+      "z": 302.1700134277344,
+      "yaw": 0.18000000715255737,
+      "scale": 1.440000057220459
+    },
+    {
+      "id": "wood-grave-rock-stone-d.2",
+      "asset": "scenery.wood-grave-rock-stone-d",
       "x": 261.57000732421875,
       "z": 310.7300109863281,
       "yaw": -2.200000047683716,
       "scale": 1.2300000190734863
     },
     {
-      "id": "wood-grave-rock-stone-e.5",
-      "asset": "scenery.wood-grave-rock-stone-e",
+      "id": "wood-grave-rock-rubble-b.9",
+      "asset": "scenery.wood-grave-rock-rubble-b",
       "x": 267.7799987792969,
       "z": 316.010009765625,
       "yaw": -0.8100000023841858,
       "scale": 2.390000104904175
     },
     {
-      "id": "wood-grave-rock-boulder-a.19",
-      "asset": "scenery.wood-grave-rock-boulder-a",
+      "id": "wood-grave-rock-rubble-c.14",
+      "asset": "scenery.wood-grave-rock-rubble-c",
       "x": 272.45001220703125,
       "z": 321.510009765625,
       "yaw": 1.1399999856948853,
@@ -15338,32 +15578,40 @@
       "scale": 2.4000000953674316
     },
     {
-      "id": "wood-grave-rock-stone-d.2",
-      "asset": "scenery.wood-grave-rock-stone-d",
+      "id": "wood-grave-rock-rubble-a.6",
+      "asset": "scenery.wood-grave-rock-rubble-a",
       "x": 318.3800048828125,
       "z": 336.6700134277344,
       "yaw": 0.4699999988079071,
       "scale": 1.7999999523162842
     },
     {
-      "id": "wood-grave-rock-stone-d.3",
-      "asset": "scenery.wood-grave-rock-stone-d",
+      "id": "wood-grave-rock-rubble-e.9",
+      "asset": "scenery.wood-grave-rock-rubble-e",
+      "x": 301.7799987792969,
+      "z": 348.3399963378906,
+      "yaw": 2.7699999809265137,
+      "scale": 2.0299999713897705
+    },
+    {
+      "id": "wood-grave-rock-rubble-a.7",
+      "asset": "scenery.wood-grave-rock-rubble-a",
       "x": 593.7000122070312,
       "z": 328.2099914550781,
       "yaw": 1.7999999523162842,
       "scale": 2.190000057220459
     },
     {
-      "id": "wood-grave-rock-stone-e.6",
-      "asset": "scenery.wood-grave-rock-stone-e",
+      "id": "wood-grave-rock-rubble-a.8",
+      "asset": "scenery.wood-grave-rock-rubble-a",
       "x": 586.75,
       "z": 334.8599853515625,
       "yaw": -1.8600000143051147,
       "scale": 2.369999885559082
     },
     {
-      "id": "wood-grave-rock-stone-b.3",
-      "asset": "scenery.wood-grave-rock-stone-b",
+      "id": "wood-grave-rock-stone-c.3",
+      "asset": "scenery.wood-grave-rock-stone-c",
       "x": 574.260009765625,
       "z": 347.510009765625,
       "yaw": -2.359999895095825,
@@ -15378,39 +15626,55 @@
       "scale": 1.3700000047683716
     },
     {
-      "id": "wood-grave-rock-stone-b.4",
-      "asset": "scenery.wood-grave-rock-stone-b",
+      "id": "wood-grave-rock-stone-c.4",
+      "asset": "scenery.wood-grave-rock-stone-c",
       "x": 577.9400024414062,
       "z": 349.92999267578125,
       "yaw": 0.6700000166893005,
       "scale": 1.5099999904632568
     },
     {
-      "id": "wood-grave-rock-stone-d.4",
-      "asset": "scenery.wood-grave-rock-stone-d",
+      "id": "wood-grave-rock-rubble-a.9",
+      "asset": "scenery.wood-grave-rock-rubble-a",
       "x": 579.3900146484375,
       "z": 355.1099853515625,
       "yaw": 1.5499999523162842,
       "scale": 1.5399999618530273
     },
     {
-      "id": "wood-grave-rock-stone-d.5",
-      "asset": "scenery.wood-grave-rock-stone-d",
+      "id": "wood-grave-rock-rubble-e.10",
+      "asset": "scenery.wood-grave-rock-rubble-e",
+      "x": 587.7999877929688,
+      "z": 361.1099853515625,
+      "yaw": -0.20000000298023224,
+      "scale": 1.3300000429153442
+    },
+    {
+      "id": "wood-grave-rock-rubble-e.11",
+      "asset": "scenery.wood-grave-rock-rubble-e",
+      "x": 607.719970703125,
+      "z": 373.6400146484375,
+      "yaw": -1.1200000047683716,
+      "scale": 2.200000047683716
+    },
+    {
+      "id": "wood-grave-rock-stone-f.2",
+      "asset": "scenery.wood-grave-rock-stone-f",
       "x": 615.780029296875,
       "z": 381.9200134277344,
       "yaw": 2.369999885559082,
       "scale": 1.2699999809265137
     },
     {
-      "id": "wood-grave-rock-stone-e.7",
-      "asset": "scenery.wood-grave-rock-stone-e",
+      "id": "wood-grave-rock-rubble-b.10",
+      "asset": "scenery.wood-grave-rock-rubble-b",
       "x": 621.1400146484375,
       "z": 394.489990234375,
       "yaw": -1.340000033378601,
       "scale": 1.350000023841858
     },
     {
-      "id": "wood-grave-rock-stone-a.4",
+      "id": "wood-grave-rock-stone-a.2",
       "asset": "scenery.wood-grave-rock-stone-a",
       "x": 338.7699890136719,
       "z": 335.54998779296875,
@@ -15418,47 +15682,71 @@
       "scale": 1.2400000095367432
     },
     {
-      "id": "wood-grave-rock-boulder-a.20",
-      "asset": "scenery.wood-grave-rock-boulder-a",
+      "id": "wood-grave-rock-rubble-c.15",
+      "asset": "scenery.wood-grave-rock-rubble-c",
       "x": 331.19000244140625,
       "z": 341.7200012207031,
       "yaw": -1.559999942779541,
       "scale": 1.309999942779541
     },
     {
-      "id": "wood-grave-rock-stone-a.5",
-      "asset": "scenery.wood-grave-rock-stone-a",
+      "id": "wood-grave-ivy-heap.48",
+      "asset": "scenery.wood-grave-ivy-heap",
+      "x": 335.6300048828125,
+      "z": 338.739990234375,
+      "yaw": -2.5999999046325684,
+      "scale": 2.1700000762939453
+    },
+    {
+      "id": "wood-grave-rock-rubble-e.12",
+      "asset": "scenery.wood-grave-rock-rubble-e",
+      "x": 329.8999938964844,
+      "z": 347.2799987792969,
+      "yaw": 2.309999942779541,
+      "scale": 1.8899999856948853
+    },
+    {
+      "id": "wood-grave-rock-rubble-e.13",
+      "asset": "scenery.wood-grave-rock-rubble-e",
+      "x": 438.44000244140625,
+      "z": 337.2900085449219,
+      "yaw": -0.029999999329447746,
+      "scale": 2.109999895095825
+    },
+    {
+      "id": "wood-grave-rock-stone-b.4",
+      "asset": "scenery.wood-grave-rock-stone-b",
       "x": 443.32000732421875,
       "z": 334.92999267578125,
       "yaw": 2.4700000286102295,
       "scale": 1.9800000190734863
     },
     {
-      "id": "wood-grave-rock-stone-e.8",
-      "asset": "scenery.wood-grave-rock-stone-e",
+      "id": "wood-grave-rock-rubble-b.11",
+      "asset": "scenery.wood-grave-rock-rubble-b",
       "x": 452.94000244140625,
       "z": 339.1700134277344,
       "yaw": 0.75,
       "scale": 1.5700000524520874
     },
     {
-      "id": "wood-grave-rock-stone-d.6",
-      "asset": "scenery.wood-grave-rock-stone-d",
+      "id": "wood-grave-rock-stone-f.3",
+      "asset": "scenery.wood-grave-rock-stone-f",
       "x": 458.7099914550781,
       "z": 342.7300109863281,
       "yaw": 0.44999998807907104,
       "scale": 2.059999942779541
     },
     {
-      "id": "wood-grave-rock-stone-f.8",
-      "asset": "scenery.wood-grave-rock-stone-f",
+      "id": "wood-grave-rock-rubble-b.12",
+      "asset": "scenery.wood-grave-rock-rubble-b",
       "x": 466.6700134277344,
       "z": 353.45001220703125,
       "yaw": -2.7200000286102295,
       "scale": 2.0899999141693115
     },
     {
-      "id": "wood-grave-ivy-heap.48",
+      "id": "wood-grave-ivy-heap.49",
       "asset": "scenery.wood-grave-ivy-heap",
       "x": 471.9599914550781,
       "z": 358.67999267578125,
@@ -15466,8 +15754,16 @@
       "scale": 2.2300000190734863
     },
     {
-      "id": "wood-grave-rock-stone-c.3",
-      "asset": "scenery.wood-grave-rock-stone-c",
+      "id": "wood-grave-rock-rubble-a.10",
+      "asset": "scenery.wood-grave-rock-rubble-a",
+      "x": 473.0799865722656,
+      "z": 362.20001220703125,
+      "yaw": -0.4300000071525574,
+      "scale": 1.2699999809265137
+    },
+    {
+      "id": "wood-grave-rock-stone-e.2",
+      "asset": "scenery.wood-grave-rock-stone-e",
       "x": 435.9599914550781,
       "z": 346.3800048828125,
       "yaw": -2.4100000858306885,
@@ -15482,15 +15778,23 @@
       "scale": 1.3799999952316284
     },
     {
-      "id": "wood-grave-rock-stone-f.9",
-      "asset": "scenery.wood-grave-rock-stone-f",
+      "id": "wood-grave-rock-rubble-c.16",
+      "asset": "scenery.wood-grave-rock-rubble-c",
       "x": 211.4600067138672,
       "z": 397.04998779296875,
       "yaw": -1.6200000047683716,
       "scale": 1.5299999713897705
     },
     {
-      "id": "wood-grave-rock-stone-a.6",
+      "id": "wood-grave-rock-rubble-c.17",
+      "asset": "scenery.wood-grave-rock-rubble-c",
+      "x": 213.75,
+      "z": 405.260009765625,
+      "yaw": 0.550000011920929,
+      "scale": 2.359999895095825
+    },
+    {
+      "id": "wood-grave-rock-stone-a.3",
       "asset": "scenery.wood-grave-rock-stone-a",
       "x": 388.1600036621094,
       "z": 394.7699890136719,
@@ -15498,47 +15802,63 @@
       "scale": 2.049999952316284
     },
     {
-      "id": "wood-grave-rock-stone-c.4",
-      "asset": "scenery.wood-grave-rock-stone-c",
+      "id": "wood-grave-rock-stone-e.3",
+      "asset": "scenery.wood-grave-rock-stone-e",
       "x": 523.2899780273438,
       "z": 413.07000732421875,
       "yaw": -2.009999990463257,
       "scale": 1.3200000524520874
     },
     {
-      "id": "wood-grave-rock-stone-c.5",
-      "asset": "scenery.wood-grave-rock-stone-c",
+      "id": "wood-grave-rock-stone-d.3",
+      "asset": "scenery.wood-grave-rock-stone-d",
       "x": 355.510009765625,
       "z": 429.0,
       "yaw": 1.8600000143051147,
       "scale": 2.3499999046325684
     },
     {
-      "id": "wood-grave-rock-stone-c.6",
-      "asset": "scenery.wood-grave-rock-stone-c",
+      "id": "wood-grave-rock-rubble-e.14",
+      "asset": "scenery.wood-grave-rock-rubble-e",
+      "x": 353.4700012207031,
+      "z": 436.5799865722656,
+      "yaw": -1.0700000524520874,
+      "scale": 1.9800000190734863
+    },
+    {
+      "id": "wood-grave-rock-rubble-e.15",
+      "asset": "scenery.wood-grave-rock-rubble-e",
+      "x": 447.67999267578125,
+      "z": 440.1000061035156,
+      "yaw": 0.5099999904632568,
+      "scale": 1.7100000381469727
+    },
+    {
+      "id": "wood-grave-rock-stone-e.4",
+      "asset": "scenery.wood-grave-rock-stone-e",
       "x": 451.57000732421875,
       "z": 443.9599914550781,
       "yaw": 2.700000047683716,
       "scale": 1.840000033378601
     },
     {
-      "id": "wood-grave-rock-boulder-a.21",
-      "asset": "scenery.wood-grave-rock-boulder-a",
+      "id": "wood-grave-rock-rubble-c.18",
+      "asset": "scenery.wood-grave-rock-rubble-c",
       "x": 360.8699951171875,
       "z": 446.510009765625,
       "yaw": 0.6200000047683716,
       "scale": 2.0299999713897705
     },
     {
-      "id": "wood-grave-rock-stone-f.10",
-      "asset": "scenery.wood-grave-rock-stone-f",
+      "id": "wood-grave-rock-rubble-c.19",
+      "asset": "scenery.wood-grave-rock-rubble-c",
       "x": 306.30999755859375,
       "z": 474.4700012207031,
       "yaw": -1.4500000476837158,
       "scale": 1.5199999809265137
     },
     {
-      "id": "wood-grave-ivy-heap.49",
+      "id": "wood-grave-ivy-heap.50",
       "asset": "scenery.wood-grave-ivy-heap",
       "x": 309.739990234375,
       "z": 479.6600036621094,
@@ -15546,63 +15866,95 @@
       "scale": 1.940000057220459
     },
     {
-      "id": "wood-grave-rock-stone-d.7",
-      "asset": "scenery.wood-grave-rock-stone-d",
+      "id": "wood-grave-rock-stone-f.4",
+      "asset": "scenery.wood-grave-rock-stone-f",
       "x": 306.7300109863281,
       "z": 484.0899963378906,
       "yaw": 0.009999999776482582,
       "scale": 1.409999966621399
     },
     {
-      "id": "wood-grave-rock-stone-f.11",
-      "asset": "scenery.wood-grave-rock-stone-f",
+      "id": "wood-grave-rock-rubble-c.20",
+      "asset": "scenery.wood-grave-rock-rubble-c",
       "x": 302.69000244140625,
       "z": 485.1199951171875,
       "yaw": 3.119999885559082,
       "scale": 1.690000057220459
     },
     {
-      "id": "wood-grave-rock-stone-f.12",
-      "asset": "scenery.wood-grave-rock-stone-f",
+      "id": "wood-grave-rock-rubble-b.13",
+      "asset": "scenery.wood-grave-rock-rubble-b",
+      "x": 655.4600219726562,
+      "z": 466.79998779296875,
+      "yaw": -0.029999999329447746,
+      "scale": 1.5800000429153442
+    },
+    {
+      "id": "wood-grave-rock-rubble-c.21",
+      "asset": "scenery.wood-grave-rock-rubble-c",
       "x": 657.6099853515625,
       "z": 463.19000244140625,
       "yaw": 2.9200000762939453,
       "scale": 2.069999933242798
     },
     {
-      "id": "wood-grave-rock-stone-b.6",
-      "asset": "scenery.wood-grave-rock-stone-b",
+      "id": "wood-grave-rock-stone-c.5",
+      "asset": "scenery.wood-grave-rock-stone-c",
       "x": 278.82000732421875,
       "z": 472.44000244140625,
       "yaw": -2.4700000286102295,
       "scale": 1.649999976158142
     },
     {
-      "id": "wood-grave-rock-stone-d.8",
-      "asset": "scenery.wood-grave-rock-stone-d",
+      "id": "wood-grave-rock-rubble-d.7",
+      "asset": "scenery.wood-grave-rock-rubble-d",
+      "x": 281.17999267578125,
+      "z": 468.1000061035156,
+      "yaw": -1.5299999713897705,
+      "scale": 1.340000033378601
+    },
+    {
+      "id": "wood-grave-rock-stone-f.5",
+      "asset": "scenery.wood-grave-rock-stone-f",
       "x": 485.489990234375,
       "z": 485.8900146484375,
       "yaw": -1.2100000381469727,
       "scale": 2.069999933242798
     },
     {
-      "id": "wood-grave-ivy-heap.50",
-      "asset": "scenery.wood-grave-ivy-heap",
-      "x": 407.5199890136719,
-      "z": 487.1600036621094,
-      "yaw": 0.07000000029802322,
-      "scale": 1.2300000190734863
+      "id": "wood-grave-rock-rubble-a.11",
+      "asset": "scenery.wood-grave-rock-rubble-a",
+      "x": 411.3699951171875,
+      "z": 488.4200134277344,
+      "yaw": 1.409999966621399,
+      "scale": 1.3799999952316284
     },
     {
-      "id": "wood-grave-rock-stone-e.9",
-      "asset": "scenery.wood-grave-rock-stone-e",
+      "id": "wood-grave-rock-rubble-e.16",
+      "asset": "scenery.wood-grave-rock-rubble-e",
+      "x": 593.6199951171875,
+      "z": 492.1099853515625,
+      "yaw": 1.3700000047683716,
+      "scale": 1.350000023841858
+    },
+    {
+      "id": "wood-grave-rock-rubble-e.17",
+      "asset": "scenery.wood-grave-rock-rubble-e",
+      "x": 597.27001953125,
+      "z": 493.739990234375,
+      "yaw": -1.1299999952316284,
+      "scale": 2.2799999713897705
+    },
+    {
+      "id": "wood-grave-rock-rubble-a.12",
+      "asset": "scenery.wood-grave-rock-rubble-a",
       "x": 615.1900024414062,
       "z": 505.2099914550781,
       "yaw": -2.180000066757202,
       "scale": 1.7100000381469727
     },
     {
-      "id": "wood-grave-rock-stone-b.7",
+      "id": "wood-grave-rock-stone-b.6",
       "asset": "scenery.wood-grave-rock-stone-b",
       "x": 606.5700073242188,
       "z": 513.72998046875,
@@ -15610,7 +15962,31 @@
       "scale": 1.690000057220459
     },
     {
-      "id": "wood-grave-rock-stone-a.7",
+      "id": "wood-grave-rock-rubble-d.8",
+      "asset": "scenery.wood-grave-rock-rubble-d",
+      "x": 597.1500244140625,
+      "z": 514.469970703125,
+      "yaw": 1.1699999570846558,
+      "scale": 1.3200000524520874
+    },
+    {
+      "id": "wood-grave-ivy-heap.51",
+      "asset": "scenery.wood-grave-ivy-heap",
+      "x": 442.010009765625,
+      "z": 521.4000244140625,
+      "yaw": -0.11999999731779099,
+      "scale": 2.180000066757202
+    },
+    {
+      "id": "wood-grave-rock-rubble-a.13",
+      "asset": "scenery.wood-grave-rock-rubble-a",
+      "x": 443.760009765625,
+      "z": 529.5499877929688,
+      "yaw": -0.28999999165534973,
+      "scale": 1.409999966621399
+    },
+    {
+      "id": "wood-grave-rock-stone-a.4",
       "asset": "scenery.wood-grave-rock-stone-a",
       "x": 526.8099975585938,
       "z": 525.6900024414062,
@@ -15618,79 +15994,111 @@
       "scale": 1.3600000143051147
     },
     {
-      "id": "wood-grave-ivy-heap.51",
-      "asset": "scenery.wood-grave-ivy-heap",
-      "x": 539.6900024414062,
-      "z": 532.25,
-      "yaw": -1.8799999952316284,
-      "scale": 2.2899999618530273
-    },
-    {
-      "id": "wood-grave-rock-stone-a.8",
-      "asset": "scenery.wood-grave-rock-stone-a",
+      "id": "wood-grave-rock-stone-b.7",
+      "asset": "scenery.wood-grave-rock-stone-b",
       "x": 546.5399780273438,
       "z": 539.7100219726562,
       "yaw": -0.7099999785423279,
       "scale": 1.2899999618530273
     },
     {
-      "id": "wood-grave-rock-boulder-a.22",
-      "asset": "scenery.wood-grave-rock-boulder-a",
+      "id": "wood-grave-rock-rubble-c.22",
+      "asset": "scenery.wood-grave-rock-rubble-c",
       "x": 552.7999877929688,
       "z": 545.6599731445312,
       "yaw": 2.309999942779541,
       "scale": 1.7300000190734863
     },
     {
-      "id": "wood-grave-rock-stone-c.7",
-      "asset": "scenery.wood-grave-rock-stone-c",
+      "id": "wood-grave-rock-stone-e.5",
+      "asset": "scenery.wood-grave-rock-stone-e",
       "x": 688.739990234375,
       "z": 562.280029296875,
       "yaw": -3.0999999046325684,
       "scale": 2.0299999713897705
     },
     {
-      "id": "wood-grave-rock-stone-a.9",
-      "asset": "scenery.wood-grave-rock-stone-a",
+      "id": "wood-grave-rock-stone-c.6",
+      "asset": "scenery.wood-grave-rock-stone-c",
+      "x": 685.6500244140625,
+      "z": 583.0800170898438,
+      "yaw": 2.1500000953674316,
+      "scale": 1.8799999952316284
+    },
+    {
+      "id": "wood-grave-rock-stone-b.8",
+      "asset": "scenery.wood-grave-rock-stone-b",
       "x": 682.3800048828125,
       "z": 593.6400146484375,
       "yaw": 3.059999942779541,
       "scale": 2.359999895095825
     },
     {
-      "id": "wood-grave-rock-stone-d.9",
-      "asset": "scenery.wood-grave-rock-stone-d",
+      "id": "wood-grave-rock-rubble-e.18",
+      "asset": "scenery.wood-grave-rock-rubble-e",
+      "x": 481.70001220703125,
+      "z": 570.1799926757812,
+      "yaw": 1.3799999952316284,
+      "scale": 1.9800000190734863
+    },
+    {
+      "id": "wood-grave-ivy-heap.52",
+      "asset": "scenery.wood-grave-ivy-heap",
+      "x": 479.5299987792969,
+      "z": 566.6900024414062,
+      "yaw": -2.069999933242798,
+      "scale": 1.4800000190734863
+    },
+    {
+      "id": "wood-grave-rock-rubble-a.14",
+      "asset": "scenery.wood-grave-rock-rubble-a",
       "x": 276.7699890136719,
       "z": 582.719970703125,
       "yaw": 1.7000000476837158,
       "scale": 1.2799999713897705
     },
     {
-      "id": "wood-grave-rock-stone-c.8",
-      "asset": "scenery.wood-grave-rock-stone-c",
+      "id": "wood-grave-rock-rubble-c.23",
+      "asset": "scenery.wood-grave-rock-rubble-c",
+      "x": 276.1099853515625,
+      "z": 590.4199829101562,
+      "yaw": -0.38999998569488525,
+      "scale": 1.8799999952316284
+    },
+    {
+      "id": "wood-grave-rock-stone-d.4",
+      "asset": "scenery.wood-grave-rock-stone-d",
       "x": 277.79998779296875,
       "z": 587.25,
       "yaw": -1.6200000047683716,
       "scale": 1.4199999570846558
     },
     {
-      "id": "wood-grave-rock-stone-d.10",
-      "asset": "scenery.wood-grave-rock-stone-d",
+      "id": "wood-grave-rock-stone-f.6",
+      "asset": "scenery.wood-grave-rock-stone-f",
       "x": 293.8900146484375,
       "z": 607.8599853515625,
       "yaw": 0.5699999928474426,
       "scale": 1.3899999856948853
     },
     {
-      "id": "wood-grave-rock-boulder-b.2",
+      "id": "wood-grave-rock-boulder-b.1",
       "asset": "scenery.wood-grave-rock-boulder-b",
+      "x": 314.739990234375,
+      "z": 620.010009765625,
+      "yaw": -3.0899999141693115,
+      "scale": 1.2999999523162842
+    },
+    {
+      "id": "wood-grave-rock-rubble-d.9",
+      "asset": "scenery.wood-grave-rock-rubble-d",
       "x": 385.8900146484375,
       "z": 578.9199829101562,
       "yaw": -0.9800000190734863,
       "scale": 1.7200000286102295
     },
     {
-      "id": "wood-grave-rock-stone-a.10",
+      "id": "wood-grave-rock-stone-a.5",
       "asset": "scenery.wood-grave-rock-stone-a",
       "x": 506.5199890136719,
       "z": 579.8699951171875,
@@ -15698,103 +16106,159 @@
       "scale": 1.7300000190734863
     },
     {
-      "id": "wood-grave-rock-stone-b.8",
-      "asset": "scenery.wood-grave-rock-stone-b",
+      "id": "wood-grave-rock-rubble-d.10",
+      "asset": "scenery.wood-grave-rock-rubble-d",
+      "x": 498.8399963378906,
+      "z": 584.25,
+      "yaw": 2.450000047683716,
+      "scale": 1.8300000429153442
+    },
+    {
+      "id": "wood-grave-rock-stone-c.7",
+      "asset": "scenery.wood-grave-rock-stone-c",
       "x": 368.7200012207031,
       "z": 584.3699951171875,
       "yaw": 0.7599999904632568,
       "scale": 1.399999976158142
     },
     {
-      "id": "wood-grave-rock-stone-e.10",
-      "asset": "scenery.wood-grave-rock-stone-e",
+      "id": "wood-grave-rock-rubble-a.15",
+      "asset": "scenery.wood-grave-rock-rubble-a",
       "x": 481.1400146484375,
       "z": 600.3499755859375,
       "yaw": -2.609999895095825,
       "scale": 1.350000023841858
     },
     {
-      "id": "wood-grave-rock-stone-e.11",
-      "asset": "scenery.wood-grave-rock-stone-e",
+      "id": "wood-grave-rock-rubble-b.14",
+      "asset": "scenery.wood-grave-rock-rubble-b",
       "x": 336.69000244140625,
       "z": 616.0900268554688,
       "yaw": 0.49000000953674316,
       "scale": 2.049999952316284
     },
     {
-      "id": "wood-grave-rock-stone-d.11",
-      "asset": "scenery.wood-grave-rock-stone-d",
+      "id": "wood-grave-rock-stone-f.7",
+      "asset": "scenery.wood-grave-rock-stone-f",
       "x": 424.3800048828125,
       "z": 617.72998046875,
       "yaw": 0.41999998688697815,
       "scale": 1.5
     },
     {
-      "id": "wood-grave-rock-stone-c.9",
-      "asset": "scenery.wood-grave-rock-stone-c",
+      "id": "wood-grave-rock-stone-e.6",
+      "asset": "scenery.wood-grave-rock-stone-e",
       "x": 429.5299987792969,
       "z": 621.989990234375,
       "yaw": -0.7300000190734863,
       "scale": 1.590000033378601
     },
     {
-      "id": "wood-grave-rock-boulder-a.23",
-      "asset": "scenery.wood-grave-rock-boulder-a",
+      "id": "wood-grave-rock-rubble-c.24",
+      "asset": "scenery.wood-grave-rock-rubble-c",
       "x": 453.07000732421875,
       "z": 641.8699951171875,
       "yaw": -2.880000114440918,
       "scale": 1.2300000190734863
     },
     {
-      "id": "wood-grave-rock-stone-b.9",
-      "asset": "scenery.wood-grave-rock-stone-b",
+      "id": "wood-grave-rock-boulder-a.18",
+      "asset": "scenery.wood-grave-rock-boulder-a",
+      "x": 457.79998779296875,
+      "z": 633.1199951171875,
+      "yaw": -2.869999885559082,
+      "scale": 1.7899999618530273
+    },
+    {
+      "id": "wood-grave-rock-rubble-e.19",
+      "asset": "scenery.wood-grave-rock-rubble-e",
+      "x": 570.989990234375,
+      "z": 621.5499877929688,
+      "yaw": 1.399999976158142,
+      "scale": 1.8899999856948853
+    },
+    {
+      "id": "wood-grave-rock-stone-d.5",
+      "asset": "scenery.wood-grave-rock-stone-d",
       "x": 578.77001953125,
       "z": 629.5599975585938,
       "yaw": -2.7699999809265137,
       "scale": 2.009999990463257
     },
     {
-      "id": "wood-grave-rock-stone-f.13",
-      "asset": "scenery.wood-grave-rock-stone-f",
+      "id": "wood-grave-rock-rubble-b.15",
+      "asset": "scenery.wood-grave-rock-rubble-b",
       "x": 578.5700073242188,
       "z": 637.9500122070312,
       "yaw": 2.0799999237060547,
       "scale": 1.3899999856948853
     },
     {
-      "id": "wood-grave-rock-stone-d.12",
-      "asset": "scenery.wood-grave-rock-stone-d",
+      "id": "wood-grave-ivy-heap.53",
+      "asset": "scenery.wood-grave-ivy-heap",
+      "x": 578.030029296875,
+      "z": 633.75,
+      "yaw": -2.630000114440918,
+      "scale": 1.6100000143051147
+    },
+    {
+      "id": "wood-grave-rock-stone-f.8",
+      "asset": "scenery.wood-grave-rock-stone-f",
       "x": 583.530029296875,
       "z": 646.3099975585938,
       "yaw": 1.0199999809265137,
       "scale": 1.8700000047683716
     },
     {
-      "id": "wood-grave-rock-stone-d.13",
-      "asset": "scenery.wood-grave-rock-stone-d",
+      "id": "wood-grave-rock-stone-e.7",
+      "asset": "scenery.wood-grave-rock-stone-e",
+      "x": 594.3200073242188,
+      "z": 644.8699951171875,
+      "yaw": -2.2899999618530273,
+      "scale": 2.2100000381469727
+    },
+    {
+      "id": "wood-grave-rock-stone-f.9",
+      "asset": "scenery.wood-grave-rock-stone-f",
       "x": 565.9600219726562,
       "z": 629.6199951171875,
       "yaw": 0.25999999046325684,
       "scale": 1.600000023841858
     },
     {
-      "id": "wood-grave-rock-stone-c.10",
-      "asset": "scenery.wood-grave-rock-stone-c",
+      "id": "wood-grave-rock-rubble-c.25",
+      "asset": "scenery.wood-grave-rock-rubble-c",
+      "x": 608.1300048828125,
+      "z": 645.1300048828125,
+      "yaw": -1.559999942779541,
+      "scale": 1.3300000429153442
+    },
+    {
+      "id": "wood-grave-rock-stone-e.8",
+      "asset": "scenery.wood-grave-rock-stone-e",
       "x": 610.719970703125,
       "z": 648.8200073242188,
       "yaw": -2.2200000286102295,
       "scale": 1.4600000381469727
     },
     {
-      "id": "wood-grave-rock-boulder-b.3",
-      "asset": "scenery.wood-grave-rock-boulder-b",
+      "id": "wood-grave-rock-rubble-d.11",
+      "asset": "scenery.wood-grave-rock-rubble-d",
       "x": 603.5900268554688,
       "z": 646.530029296875,
       "yaw": -2.9000000953674316,
       "scale": 1.7899999618530273
     },
     {
-      "id": "wood-grave-ivy-heap.52",
+      "id": "wood-grave-rock-rubble-b.16",
+      "asset": "scenery.wood-grave-rock-rubble-b",
+      "x": 615.739990234375,
+      "z": 653.5700073242188,
+      "yaw": -1.0099999904632568,
+      "scale": 2.3399999141693115
+    },
+    {
+      "id": "wood-grave-ivy-heap.54",
       "asset": "scenery.wood-grave-ivy-heap",
       "x": 629.739990234375,
       "z": 658.9000244140625,
@@ -15802,52 +16266,84 @@
       "scale": 1.5399999618530273
     },
     {
-      "id": "wood-grave-rock-stone-a.11",
-      "asset": "scenery.wood-grave-rock-stone-a",
+      "id": "wood-grave-rock-stone-b.9",
+      "asset": "scenery.wood-grave-rock-stone-b",
       "x": 292.04998779296875,
       "z": 662.5800170898438,
       "yaw": 0.05000000074505806,
       "scale": 1.5399999618530273
     },
     {
-      "id": "wood-grave-rock-stone-b.10",
-      "asset": "scenery.wood-grave-rock-stone-b",
+      "id": "wood-grave-rock-stone-c.8",
+      "asset": "scenery.wood-grave-rock-stone-c",
+      "x": 527.8900146484375,
+      "z": 670.510009765625,
+      "yaw": -2.3399999141693115,
+      "scale": 2.3399999141693115
+    },
+    {
+      "id": "wood-grave-rock-stone-c.9",
+      "asset": "scenery.wood-grave-rock-stone-c",
       "x": 511.3699951171875,
       "z": 673.8200073242188,
       "yaw": 0.17000000178813934,
       "scale": 1.2999999523162842
     },
     {
-      "id": "wood-grave-rock-boulder-b.4",
-      "asset": "scenery.wood-grave-rock-boulder-b",
+      "id": "wood-grave-rock-rubble-d.12",
+      "asset": "scenery.wood-grave-rock-rubble-d",
       "x": 275.9700012207031,
       "z": 684.3400268554688,
       "yaw": 0.5899999737739563,
       "scale": 2.059999942779541
     },
     {
-      "id": "wood-grave-rock-stone-d.14",
-      "asset": "scenery.wood-grave-rock-stone-d",
+      "id": "wood-grave-rock-stone-f.10",
+      "asset": "scenery.wood-grave-rock-stone-f",
       "x": 508.1199951171875,
       "z": 692.9000244140625,
       "yaw": -1.2100000381469727,
       "scale": 1.4600000381469727
     },
     {
-      "id": "wood-grave-rock-stone-f.14",
-      "asset": "scenery.wood-grave-rock-stone-f",
+      "id": "wood-grave-rock-rubble-c.26",
+      "asset": "scenery.wood-grave-rock-rubble-c",
       "x": 401.0,
       "z": 711.75,
       "yaw": -0.699999988079071,
       "scale": 1.8300000429153442
     },
     {
-      "id": "wood-grave-rock-boulder-a.24",
-      "asset": "scenery.wood-grave-rock-boulder-a",
+      "id": "wood-grave-rock-rubble-e.20",
+      "asset": "scenery.wood-grave-rock-rubble-e",
+      "x": 634.5399780273438,
+      "z": 716.6900024414062,
+      "yaw": -1.059999942779541,
+      "scale": 1.9700000286102295
+    },
+    {
+      "id": "wood-grave-rock-rubble-c.27",
+      "asset": "scenery.wood-grave-rock-rubble-c",
       "x": 629.1300048828125,
       "z": 723.1199951171875,
       "yaw": -1.0199999809265137,
       "scale": 2.240000009536743
+    },
+    {
+      "id": "wood-grave-rock-rubble-d.13",
+      "asset": "scenery.wood-grave-rock-rubble-d",
+      "x": 629.4199829101562,
+      "z": 731.2100219726562,
+      "yaw": 1.149999976158142,
+      "scale": 1.5499999523162842
+    },
+    {
+      "id": "wood-grave-rock-rubble-e.21",
+      "asset": "scenery.wood-grave-rock-rubble-e",
+      "x": 635.77001953125,
+      "z": 739.4000244140625,
+      "yaw": -1.7999999523162842,
+      "scale": 1.649999976158142
     },
     {
       "id": "wood-grave-fern-upright.1",
@@ -16186,6 +16682,14 @@
       "scale": 0.9900000095367432
     },
     {
+      "id": "wood-grave-reeds-low.16",
+      "asset": "scenery.wood-grave-reeds-low",
+      "x": 254.74000549316406,
+      "z": 233.66000366210938,
+      "yaw": 0.8600000143051147,
+      "scale": 1.1699999570846558
+    },
+    {
       "id": "wood-grave-moss-tuft.10",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 254.8800048828125,
@@ -16194,7 +16698,7 @@
       "scale": 0.8500000238418579
     },
     {
-      "id": "wood-grave-reeds-low.16",
+      "id": "wood-grave-reeds-low.17",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 255.91000366210938,
       "z": 224.57000732421875,
@@ -16202,7 +16706,7 @@
       "scale": 0.7699999809265137
     },
     {
-      "id": "wood-grave-reeds-low.17",
+      "id": "wood-grave-reeds-low.18",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 249.4199981689453,
       "z": 237.64999389648438,
@@ -16210,28 +16714,12 @@
       "scale": 1.2100000381469727
     },
     {
-      "id": "wood-grave-moss-tuft.11",
-      "asset": "scenery.wood-grave-moss-tuft",
-      "x": 253.69000244140625,
-      "z": 234.24000549316406,
-      "yaw": -2.190000057220459,
-      "scale": 0.9900000095367432
-    },
-    {
-      "id": "wood-grave-moss-tuft.12",
-      "asset": "scenery.wood-grave-moss-tuft",
-      "x": 254.0399932861328,
-      "z": 232.82000732421875,
-      "yaw": -0.6899999976158142,
-      "scale": 0.8999999761581421
-    },
-    {
-      "id": "wood-grave-reeds-low.18",
+      "id": "wood-grave-reeds-low.19",
       "asset": "scenery.wood-grave-reeds-low",
-      "x": 254.27000427246094,
-      "z": 231.1300048828125,
-      "yaw": 1.3600000143051147,
-      "scale": 0.7400000095367432
+      "x": 252.77999877929688,
+      "z": 231.72999572753906,
+      "yaw": 2.549999952316284,
+      "scale": 0.9100000262260437
     },
     {
       "id": "wood-grave-fern-upright.8",
@@ -16274,7 +16762,7 @@
       "scale": 0.7799999713897705
     },
     {
-      "id": "wood-grave-reeds-low.19",
+      "id": "wood-grave-reeds-low.20",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 241.22999572753906,
       "z": 230.32000732421875,
@@ -16282,16 +16770,16 @@
       "scale": 1.100000023841858
     },
     {
-      "id": "wood-grave-ivy-heap.53",
-      "asset": "scenery.wood-grave-ivy-heap",
+      "id": "wood-grave-moss-tuft.11",
+      "asset": "scenery.wood-grave-moss-tuft",
       "x": 312.239990234375,
       "z": 228.6999969482422,
       "yaw": 0.029999999329447746,
       "scale": 1.25
     },
     {
-      "id": "wood-grave-rock-stone-f.15",
-      "asset": "scenery.wood-grave-rock-stone-f",
+      "id": "wood-grave-rock-rubble-b.17",
+      "asset": "scenery.wood-grave-rock-rubble-b",
       "x": 241.1699981689453,
       "z": 226.16000366210938,
       "yaw": 2.2300000190734863,
@@ -16306,7 +16794,7 @@
       "scale": 1.1200000047683716
     },
     {
-      "id": "wood-grave-moss-tuft.13",
+      "id": "wood-grave-moss-tuft.12",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 358.8800048828125,
       "z": 221.47999572753906,
@@ -16314,7 +16802,7 @@
       "scale": 0.7200000286102295
     },
     {
-      "id": "wood-grave-reeds-low.20",
+      "id": "wood-grave-reeds-low.21",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 365.3900146484375,
       "z": 217.85000610351562,
@@ -16354,7 +16842,7 @@
       "scale": 1.0299999713897705
     },
     {
-      "id": "wood-grave-moss-tuft.14",
+      "id": "wood-grave-moss-tuft.13",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 371.44000244140625,
       "z": 222.77999877929688,
@@ -16362,14 +16850,14 @@
       "scale": 0.9599999785423279
     },
     {
-      "id": "wood-grave-moss-tuft.15",
+      "id": "wood-grave-moss-tuft.14",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 367.5899963378906,
       "z": 222.3000030517578,
       "yaw": 1.1100000143051147
     },
     {
-      "id": "wood-grave-reeds-low.21",
+      "id": "wood-grave-reeds-low.22",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 373.3500061035156,
       "z": 217.80999755859375,
@@ -16377,7 +16865,7 @@
       "scale": 0.8299999833106995
     },
     {
-      "id": "wood-grave-moss-tuft.16",
+      "id": "wood-grave-moss-tuft.15",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 371.8599853515625,
       "z": 219.3300018310547,
@@ -16385,7 +16873,7 @@
       "scale": 0.7300000190734863
     },
     {
-      "id": "wood-grave-moss-tuft.17",
+      "id": "wood-grave-moss-tuft.16",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 372.94000244140625,
       "z": 222.99000549316406,
@@ -16393,7 +16881,7 @@
       "scale": 0.7400000095367432
     },
     {
-      "id": "wood-grave-moss-tuft.18",
+      "id": "wood-grave-moss-tuft.17",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 381.8599853515625,
       "z": 217.60000610351562,
@@ -16401,7 +16889,7 @@
       "scale": 0.7300000190734863
     },
     {
-      "id": "wood-grave-moss-tuft.19",
+      "id": "wood-grave-moss-tuft.18",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 377.0,
       "z": 223.22999572753906,
@@ -16425,7 +16913,7 @@
       "scale": 0.9800000190734863
     },
     {
-      "id": "wood-grave-reeds-low.22",
+      "id": "wood-grave-reeds-low.23",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 383.6199951171875,
       "z": 223.5800018310547,
@@ -16449,7 +16937,7 @@
       "scale": 1.1200000047683716
     },
     {
-      "id": "wood-grave-moss-tuft.20",
+      "id": "wood-grave-moss-tuft.19",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 396.2799987792969,
       "z": 218.97999572753906,
@@ -16465,7 +16953,7 @@
       "scale": 0.9700000286102295
     },
     {
-      "id": "wood-grave-reeds-low.23",
+      "id": "wood-grave-reeds-low.24",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 394.2099914550781,
       "z": 218.1199951171875,
@@ -16473,7 +16961,7 @@
       "scale": 0.9599999785423279
     },
     {
-      "id": "wood-grave-reeds-low.24",
+      "id": "wood-grave-reeds-low.25",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 404.8699951171875,
       "z": 217.13999938964844,
@@ -16481,7 +16969,7 @@
       "scale": 0.9100000262260437
     },
     {
-      "id": "wood-grave-reeds-low.25",
+      "id": "wood-grave-reeds-low.26",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 402.8599853515625,
       "z": 219.42999267578125,
@@ -16497,7 +16985,7 @@
       "scale": 0.949999988079071
     },
     {
-      "id": "wood-grave-reeds-low.26",
+      "id": "wood-grave-reeds-low.27",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 401.3599853515625,
       "z": 217.07000732421875,
@@ -16505,7 +16993,7 @@
       "scale": 0.9300000071525574
     },
     {
-      "id": "wood-grave-reeds-low.27",
+      "id": "wood-grave-reeds-low.28",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 398.57000732421875,
       "z": 222.13999938964844,
@@ -16513,7 +17001,7 @@
       "scale": 0.7099999785423279
     },
     {
-      "id": "wood-grave-moss-tuft.21",
+      "id": "wood-grave-moss-tuft.20",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 413.1400146484375,
       "z": 219.32000732421875,
@@ -16529,7 +17017,7 @@
       "scale": 0.7300000190734863
     },
     {
-      "id": "wood-grave-moss-tuft.22",
+      "id": "wood-grave-moss-tuft.21",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 408.1400146484375,
       "z": 218.0500030517578,
@@ -16545,7 +17033,7 @@
       "scale": 1.059999942779541
     },
     {
-      "id": "wood-grave-reeds-low.28",
+      "id": "wood-grave-reeds-low.29",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 410.3699951171875,
       "z": 217.99000549316406,
@@ -16569,7 +17057,7 @@
       "scale": 1.2699999809265137
     },
     {
-      "id": "wood-grave-reeds-low.29",
+      "id": "wood-grave-reeds-low.30",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 415.5,
       "z": 216.3300018310547,
@@ -16577,7 +17065,7 @@
       "scale": 1.2699999809265137
     },
     {
-      "id": "wood-grave-reeds-low.30",
+      "id": "wood-grave-reeds-low.31",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 420.2300109863281,
       "z": 219.05999755859375,
@@ -16593,7 +17081,7 @@
       "scale": 0.9900000095367432
     },
     {
-      "id": "wood-grave-reeds-low.31",
+      "id": "wood-grave-reeds-low.32",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 449.1499938964844,
       "z": 221.77000427246094,
@@ -16617,7 +17105,7 @@
       "scale": 0.7799999713897705
     },
     {
-      "id": "wood-grave-moss-tuft.23",
+      "id": "wood-grave-moss-tuft.22",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 474.9700012207031,
       "z": 220.66000366210938,
@@ -16625,7 +17113,7 @@
       "scale": 1.25
     },
     {
-      "id": "wood-grave-reeds-low.32",
+      "id": "wood-grave-reeds-low.33",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 472.010009765625,
       "z": 222.89999389648438,
@@ -16641,7 +17129,7 @@
       "scale": 0.7799999713897705
     },
     {
-      "id": "wood-grave-reeds-low.33",
+      "id": "wood-grave-reeds-low.34",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 483.2799987792969,
       "z": 222.67999267578125,
@@ -16649,7 +17137,7 @@
       "scale": 0.8799999952316284
     },
     {
-      "id": "wood-grave-reeds-low.34",
+      "id": "wood-grave-reeds-low.35",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 517.260009765625,
       "z": 221.24000549316406,
@@ -16665,7 +17153,7 @@
       "scale": 1.1200000047683716
     },
     {
-      "id": "wood-grave-moss-tuft.24",
+      "id": "wood-grave-moss-tuft.23",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 523.6099853515625,
       "z": 223.3800048828125,
@@ -16681,7 +17169,7 @@
       "scale": 1.2100000381469727
     },
     {
-      "id": "wood-grave-moss-tuft.25",
+      "id": "wood-grave-moss-tuft.24",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 532.6699829101562,
       "z": 222.08999633789062,
@@ -16697,7 +17185,7 @@
       "scale": 0.7300000190734863
     },
     {
-      "id": "wood-grave-reeds-low.35",
+      "id": "wood-grave-reeds-low.36",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 540.4500122070312,
       "z": 222.1199951171875,
@@ -16705,7 +17193,7 @@
       "scale": 1.149999976158142
     },
     {
-      "id": "wood-grave-reeds-low.36",
+      "id": "wood-grave-reeds-low.37",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 547.1699829101562,
       "z": 223.22999572753906,
@@ -16713,7 +17201,7 @@
       "scale": 1.2200000286102295
     },
     {
-      "id": "wood-grave-moss-tuft.26",
+      "id": "wood-grave-moss-tuft.25",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 542.4000244140625,
       "z": 223.52999877929688,
@@ -16737,7 +17225,7 @@
       "scale": 1.2599999904632568
     },
     {
-      "id": "wood-grave-reeds-low.37",
+      "id": "wood-grave-reeds-low.38",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 595.1300048828125,
       "z": 222.33999633789062,
@@ -16761,7 +17249,7 @@
       "scale": 0.7099999785423279
     },
     {
-      "id": "wood-grave-moss-tuft.27",
+      "id": "wood-grave-moss-tuft.26",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 600.1400146484375,
       "z": 218.0500030517578,
@@ -16777,7 +17265,7 @@
       "scale": 1.059999942779541
     },
     {
-      "id": "wood-grave-reeds-low.38",
+      "id": "wood-grave-reeds-low.39",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 602.3699951171875,
       "z": 217.99000549316406,
@@ -16793,7 +17281,7 @@
       "scale": 1.090000033378601
     },
     {
-      "id": "wood-grave-reeds-low.39",
+      "id": "wood-grave-reeds-low.40",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 600.239990234375,
       "z": 222.3699951171875,
@@ -16801,7 +17289,7 @@
       "scale": 0.8799999952316284
     },
     {
-      "id": "wood-grave-reeds-low.40",
+      "id": "wood-grave-reeds-low.41",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 611.219970703125,
       "z": 216.58999633789062,
@@ -16809,7 +17297,7 @@
       "scale": 1.25
     },
     {
-      "id": "wood-grave-reeds-low.41",
+      "id": "wood-grave-reeds-low.42",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 607.5,
       "z": 216.3300018310547,
@@ -16817,7 +17305,7 @@
       "scale": 1.2699999809265137
     },
     {
-      "id": "wood-grave-reeds-low.42",
+      "id": "wood-grave-reeds-low.43",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 612.22998046875,
       "z": 219.05999755859375,
@@ -16825,7 +17313,7 @@
       "scale": 0.8600000143051147
     },
     {
-      "id": "wood-grave-reeds-low.43",
+      "id": "wood-grave-reeds-low.44",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 610.97998046875,
       "z": 221.8300018310547,
@@ -16841,7 +17329,7 @@
       "scale": 1.1299999952316284
     },
     {
-      "id": "wood-grave-reeds-low.44",
+      "id": "wood-grave-reeds-low.45",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 616.010009765625,
       "z": 224.75,
@@ -16849,7 +17337,7 @@
       "scale": 0.9700000286102295
     },
     {
-      "id": "wood-grave-moss-tuft.28",
+      "id": "wood-grave-moss-tuft.27",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 616.1400146484375,
       "z": 217.0800018310547,
@@ -16857,7 +17345,7 @@
       "scale": 1.100000023841858
     },
     {
-      "id": "wood-grave-reeds-low.45",
+      "id": "wood-grave-reeds-low.46",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 618.6500244140625,
       "z": 224.57000732421875,
@@ -16889,7 +17377,7 @@
       "scale": 0.9900000095367432
     },
     {
-      "id": "wood-grave-reeds-low.46",
+      "id": "wood-grave-reeds-low.47",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 637.1300048828125,
       "z": 227.02999877929688,
@@ -16897,7 +17385,7 @@
       "scale": 0.7200000286102295
     },
     {
-      "id": "wood-grave-reeds-low.47",
+      "id": "wood-grave-reeds-low.48",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 634.0800170898438,
       "z": 225.3699951171875,
@@ -16905,7 +17393,7 @@
       "scale": 0.8500000238418579
     },
     {
-      "id": "wood-grave-reeds-low.48",
+      "id": "wood-grave-reeds-low.49",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 666.4600219726562,
       "z": 222.02000427246094,
@@ -16921,7 +17409,7 @@
       "scale": 1.1299999952316284
     },
     {
-      "id": "wood-grave-moss-tuft.29",
+      "id": "wood-grave-moss-tuft.28",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 671.5800170898438,
       "z": 221.10000610351562,
@@ -16953,7 +17441,7 @@
       "scale": 1.0499999523162842
     },
     {
-      "id": "wood-grave-reeds-low.49",
+      "id": "wood-grave-reeds-low.50",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 686.97998046875,
       "z": 224.5800018310547,
@@ -16993,32 +17481,56 @@
       "scale": 1.2400000095367432
     },
     {
-      "id": "wood-grave-rock-stone-e.12",
-      "asset": "scenery.wood-grave-rock-stone-e",
+      "id": "wood-grave-rock-rubble-b.18",
+      "asset": "scenery.wood-grave-rock-rubble-b",
       "x": 383.8599853515625,
       "z": 222.75,
       "yaw": -0.009999999776482582,
       "scale": 1.7000000476837158
     },
     {
-      "id": "wood-grave-rock-stone-a.12",
-      "asset": "scenery.wood-grave-rock-stone-a",
+      "id": "wood-grave-rock-boulder-a.19",
+      "asset": "scenery.wood-grave-rock-boulder-a",
+      "x": 391.4200134277344,
+      "z": 221.77000427246094,
+      "yaw": 0.9700000286102295,
+      "scale": 1.659999966621399
+    },
+    {
+      "id": "wood-grave-rock-stone-b.10",
+      "asset": "scenery.wood-grave-rock-stone-b",
+      "x": 398.5799865722656,
+      "z": 222.89999389648438,
+      "yaw": -2.619999885559082,
+      "scale": 1.6200000047683716
+    },
+    {
+      "id": "wood-grave-rock-stone-b.11",
+      "asset": "scenery.wood-grave-rock-stone-b",
       "x": 516.239990234375,
       "z": 223.64999389648438,
       "yaw": 1.6200000047683716,
       "scale": 1.8200000524520874
     },
     {
-      "id": "wood-grave-ivy-heap.54",
-      "asset": "scenery.wood-grave-ivy-heap",
+      "id": "wood-grave-moss-tuft.29",
+      "asset": "scenery.wood-grave-moss-tuft",
       "x": 552.6500244140625,
       "z": 223.19000244140625,
       "yaw": 3.130000114440918,
       "scale": 1.559999942779541
     },
     {
-      "id": "wood-grave-rock-stone-d.15",
-      "asset": "scenery.wood-grave-rock-stone-d",
+      "id": "wood-grave-rock-rubble-b.19",
+      "asset": "scenery.wood-grave-rock-rubble-b",
+      "x": 607.3300170898438,
+      "z": 222.16000366210938,
+      "yaw": -2.859999895095825,
+      "scale": 1.440000057220459
+    },
+    {
+      "id": "wood-grave-rock-stone-f.11",
+      "asset": "scenery.wood-grave-rock-stone-f",
       "x": 667.1799926757812,
       "z": 223.0500030517578,
       "yaw": -2.3399999141693115,
@@ -17049,7 +17561,7 @@
       "scale": 0.699999988079071
     },
     {
-      "id": "wood-grave-reeds-low.50",
+      "id": "wood-grave-reeds-low.51",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 723.0700073242188,
       "z": 221.07000732421875,
@@ -17088,7 +17600,7 @@
       "scale": 1.1100000143051147
     },
     {
-      "id": "wood-grave-reeds-low.51",
+      "id": "wood-grave-reeds-low.52",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 732.6799926757812,
       "z": 227.8699951171875,
@@ -17112,7 +17624,7 @@
       "scale": 0.9399999976158142
     },
     {
-      "id": "wood-grave-reeds-low.52",
+      "id": "wood-grave-reeds-low.53",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 735.3300170898438,
       "z": 233.6999969482422,
@@ -17136,7 +17648,7 @@
       "scale": 1.0800000429153442
     },
     {
-      "id": "wood-grave-reeds-low.53",
+      "id": "wood-grave-reeds-low.54",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 735.239990234375,
       "z": 235.77000427246094,
@@ -17152,7 +17664,7 @@
       "scale": 1.0499999523162842
     },
     {
-      "id": "wood-grave-reeds-low.54",
+      "id": "wood-grave-reeds-low.55",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 736.969970703125,
       "z": 247.47000122070312,
@@ -17184,7 +17696,7 @@
       "scale": 1.2400000095367432
     },
     {
-      "id": "wood-grave-reeds-low.55",
+      "id": "wood-grave-reeds-low.56",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 732.239990234375,
       "z": 252.27000427246094,
@@ -17240,7 +17752,7 @@
       "scale": 0.7099999785423279
     },
     {
-      "id": "wood-grave-reeds-low.56",
+      "id": "wood-grave-reeds-low.57",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 739.219970703125,
       "z": 260.3800048828125,
@@ -17256,7 +17768,7 @@
       "scale": 1.059999942779541
     },
     {
-      "id": "wood-grave-reeds-low.57",
+      "id": "wood-grave-reeds-low.58",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 739.530029296875,
       "z": 264.1099853515625,
@@ -17288,7 +17800,7 @@
       "scale": 0.8399999737739563
     },
     {
-      "id": "wood-grave-reeds-low.58",
+      "id": "wood-grave-reeds-low.59",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 739.5700073242188,
       "z": 277.1499938964844,
@@ -17312,7 +17824,7 @@
       "scale": 0.7900000214576721
     },
     {
-      "id": "wood-grave-reeds-low.59",
+      "id": "wood-grave-reeds-low.60",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 737.5,
       "z": 279.3900146484375,
@@ -17383,7 +17895,7 @@
       "scale": 0.7099999785423279
     },
     {
-      "id": "wood-grave-reeds-low.60",
+      "id": "wood-grave-reeds-low.61",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 738.1199951171875,
       "z": 305.3599853515625,
@@ -17431,7 +17943,7 @@
       "scale": 0.8500000238418579
     },
     {
-      "id": "wood-grave-reeds-low.61",
+      "id": "wood-grave-reeds-low.62",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 735.3300170898438,
       "z": 329.70001220703125,
@@ -17439,7 +17951,7 @@
       "scale": 0.8199999928474426
     },
     {
-      "id": "wood-grave-reeds-low.62",
+      "id": "wood-grave-reeds-low.63",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 736.0499877929688,
       "z": 326.70001220703125,
@@ -17455,7 +17967,7 @@
       "scale": 0.8199999928474426
     },
     {
-      "id": "wood-grave-reeds-low.63",
+      "id": "wood-grave-reeds-low.64",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 735.7000122070312,
       "z": 335.1400146484375,
@@ -17479,7 +17991,7 @@
       "scale": 0.9399999976158142
     },
     {
-      "id": "wood-grave-reeds-low.64",
+      "id": "wood-grave-reeds-low.65",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 736.6300048828125,
       "z": 344.82000732421875,
@@ -17487,7 +17999,7 @@
       "scale": 1.2599999904632568
     },
     {
-      "id": "wood-grave-reeds-low.65",
+      "id": "wood-grave-reeds-low.66",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 735.4000244140625,
       "z": 349.260009765625,
@@ -17567,7 +18079,7 @@
       "scale": 1.1799999475479126
     },
     {
-      "id": "wood-grave-reeds-low.66",
+      "id": "wood-grave-reeds-low.67",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 734.97998046875,
       "z": 400.5,
@@ -17615,7 +18127,7 @@
       "scale": 0.8100000023841858
     },
     {
-      "id": "wood-grave-reeds-low.67",
+      "id": "wood-grave-reeds-low.68",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 738.4299926757812,
       "z": 413.8299865722656,
@@ -17718,7 +18230,7 @@
       "scale": 1.2000000476837158
     },
     {
-      "id": "wood-grave-reeds-low.68",
+      "id": "wood-grave-reeds-low.69",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 737.6400146484375,
       "z": 431.5799865722656,
@@ -17726,7 +18238,7 @@
       "scale": 1.059999942779541
     },
     {
-      "id": "wood-grave-reeds-low.69",
+      "id": "wood-grave-reeds-low.70",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 732.25,
       "z": 438.3399963378906,
@@ -17766,7 +18278,7 @@
       "scale": 0.8899999856948853
     },
     {
-      "id": "wood-grave-reeds-low.70",
+      "id": "wood-grave-reeds-low.71",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 738.5399780273438,
       "z": 443.1199951171875,
@@ -17782,7 +18294,7 @@
       "scale": 0.9200000166893005
     },
     {
-      "id": "wood-grave-reeds-low.71",
+      "id": "wood-grave-reeds-low.72",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 733.7000122070312,
       "z": 453.1300048828125,
@@ -17822,7 +18334,7 @@
       "scale": 1.0700000524520874
     },
     {
-      "id": "wood-grave-reeds-low.72",
+      "id": "wood-grave-reeds-low.73",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 735.739990234375,
       "z": 468.5,
@@ -17830,7 +18342,7 @@
       "scale": 0.9399999976158142
     },
     {
-      "id": "wood-grave-reeds-low.73",
+      "id": "wood-grave-reeds-low.74",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 734.97998046875,
       "z": 480.5,
@@ -17926,7 +18438,7 @@
       "scale": 1.2699999809265137
     },
     {
-      "id": "wood-grave-reeds-low.74",
+      "id": "wood-grave-reeds-low.75",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 736.47998046875,
       "z": 539.0700073242188,
@@ -17982,7 +18494,7 @@
       "scale": 1.1699999570846558
     },
     {
-      "id": "wood-grave-reeds-low.75",
+      "id": "wood-grave-reeds-low.76",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 732.8900146484375,
       "z": 551.1400146484375,
@@ -18005,7 +18517,7 @@
       "scale": 1.2000000476837158
     },
     {
-      "id": "wood-grave-reeds-low.76",
+      "id": "wood-grave-reeds-low.77",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 733.22998046875,
       "z": 561.510009765625,
@@ -18037,7 +18549,7 @@
       "scale": 0.8399999737739563
     },
     {
-      "id": "wood-grave-reeds-low.77",
+      "id": "wood-grave-reeds-low.78",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 734.1900024414062,
       "z": 568.1300048828125,
@@ -18053,7 +18565,7 @@
       "scale": 0.7699999809265137
     },
     {
-      "id": "wood-grave-reeds-low.78",
+      "id": "wood-grave-reeds-low.79",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 734.8099975585938,
       "z": 581.8499755859375,
@@ -18101,7 +18613,7 @@
       "scale": 1.1399999856948853
     },
     {
-      "id": "wood-grave-reeds-low.79",
+      "id": "wood-grave-reeds-low.80",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 727.9600219726562,
       "z": 583.6400146484375,
@@ -18147,14 +18659,6 @@
       "z": 597.219970703125,
       "yaw": 1.7899999618530273,
       "scale": 0.75
-    },
-    {
-      "id": "wood-grave-reeds-low.80",
-      "asset": "scenery.wood-grave-reeds-low",
-      "x": 710.260009765625,
-      "z": 594.47998046875,
-      "yaw": 1.7699999809265137,
-      "scale": 0.9100000262260437
     },
     {
       "id": "wood-grave-reeds-low.81",
@@ -18269,14 +18773,6 @@
       "scale": 0.8999999761581421
     },
     {
-      "id": "wood-grave-moss-tuft.68",
-      "asset": "scenery.wood-grave-moss-tuft",
-      "x": 689.9000244140625,
-      "z": 562.5399780273438,
-      "yaw": 2.2799999713897705,
-      "scale": 1.2999999523162842
-    },
-    {
       "id": "wood-grave-flowers.29",
       "asset": "scenery.wood-grave-flowers",
       "x": 696.4199829101562,
@@ -18285,7 +18781,7 @@
       "scale": 1.1200000047683716
     },
     {
-      "id": "wood-grave-moss-tuft.69",
+      "id": "wood-grave-moss-tuft.68",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 689.5499877929688,
       "z": 564.47998046875,
@@ -18299,6 +18795,14 @@
       "z": 555.0,
       "yaw": -0.9599999785423279,
       "scale": 1.1100000143051147
+    },
+    {
+      "id": "wood-grave-moss-tuft.69",
+      "asset": "scenery.wood-grave-moss-tuft",
+      "x": 690.0800170898438,
+      "z": 561.2000122070312,
+      "yaw": -2.109999895095825,
+      "scale": 0.7599999904632568
     },
     {
       "id": "wood-grave-fern-upright.61",
@@ -18653,14 +19157,6 @@
       "scale": 1.0800000429153442
     },
     {
-      "id": "wood-grave-moss-tuft.78",
-      "asset": "scenery.wood-grave-moss-tuft",
-      "x": 670.5,
-      "z": 461.3800048828125,
-      "yaw": -1.5299999713897705,
-      "scale": 0.9300000071525574
-    },
-    {
       "id": "wood-grave-reeds-low.98",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 665.4199829101562,
@@ -18693,7 +19189,7 @@
       "scale": 0.9800000190734863
     },
     {
-      "id": "wood-grave-moss-tuft.79",
+      "id": "wood-grave-moss-tuft.78",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 658.6099853515625,
       "z": 459.010009765625,
@@ -18716,7 +19212,7 @@
       "yaw": 2.9100000858306885
     },
     {
-      "id": "wood-grave-moss-tuft.80",
+      "id": "wood-grave-moss-tuft.79",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 649.4099731445312,
       "z": 452.95001220703125,
@@ -18740,7 +19236,7 @@
       "scale": 0.8700000047683716
     },
     {
-      "id": "wood-grave-moss-tuft.81",
+      "id": "wood-grave-moss-tuft.80",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 649.25,
       "z": 442.95001220703125,
@@ -18748,7 +19244,7 @@
       "scale": 1.0499999523162842
     },
     {
-      "id": "wood-grave-moss-tuft.82",
+      "id": "wood-grave-moss-tuft.81",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 649.9099731445312,
       "z": 440.4800109863281,
@@ -18812,7 +19308,7 @@
       "scale": 0.7900000214576721
     },
     {
-      "id": "wood-grave-moss-tuft.83",
+      "id": "wood-grave-moss-tuft.82",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 641.260009765625,
       "z": 418.3800048828125,
@@ -18836,7 +19332,7 @@
       "scale": 1.0199999809265137
     },
     {
-      "id": "wood-grave-moss-tuft.84",
+      "id": "wood-grave-moss-tuft.83",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 635.219970703125,
       "z": 410.1700134277344,
@@ -18844,7 +19340,7 @@
       "scale": 1.149999976158142
     },
     {
-      "id": "wood-grave-moss-tuft.85",
+      "id": "wood-grave-moss-tuft.84",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 632.7899780273438,
       "z": 400.44000244140625,
@@ -18884,7 +19380,7 @@
       "scale": 1.190000057220459
     },
     {
-      "id": "wood-grave-moss-tuft.86",
+      "id": "wood-grave-moss-tuft.85",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 623.0999755859375,
       "z": 396.95001220703125,
@@ -18916,7 +19412,7 @@
       "scale": 0.8799999952316284
     },
     {
-      "id": "wood-grave-moss-tuft.87",
+      "id": "wood-grave-moss-tuft.86",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 623.8499755859375,
       "z": 384.6499938964844,
@@ -19004,7 +19500,7 @@
       "scale": 1.2899999618530273
     },
     {
-      "id": "wood-grave-moss-tuft.88",
+      "id": "wood-grave-moss-tuft.87",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 665.5499877929688,
       "z": 390.44000244140625,
@@ -19060,7 +19556,7 @@
       "scale": 0.8600000143051147
     },
     {
-      "id": "wood-grave-moss-tuft.89",
+      "id": "wood-grave-moss-tuft.88",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 662.4600219726562,
       "z": 391.239990234375,
@@ -19108,7 +19604,7 @@
       "scale": 1.2599999904632568
     },
     {
-      "id": "wood-grave-moss-tuft.90",
+      "id": "wood-grave-moss-tuft.89",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 733.7000122070312,
       "z": 259.9800109863281,
@@ -19116,15 +19612,15 @@
       "scale": 1.7799999713897705
     },
     {
-      "id": "wood-grave-rock-stone-c.11",
-      "asset": "scenery.wood-grave-rock-stone-c",
+      "id": "wood-grave-rock-stone-e.9",
+      "asset": "scenery.wood-grave-rock-stone-e",
       "x": 737.989990234375,
       "z": 281.3800048828125,
       "yaw": 2.059999942779541,
       "scale": 1.649999976158142
     },
     {
-      "id": "wood-grave-rock-stone-a.13",
+      "id": "wood-grave-rock-stone-a.6",
       "asset": "scenery.wood-grave-rock-stone-a",
       "x": 732.0900268554688,
       "z": 278.9800109863281,
@@ -19132,31 +19628,31 @@
       "scale": 2.0899999141693115
     },
     {
-      "id": "wood-grave-rock-stone-b.11",
-      "asset": "scenery.wood-grave-rock-stone-b",
+      "id": "wood-grave-rock-stone-c.10",
+      "asset": "scenery.wood-grave-rock-stone-c",
       "x": 733.489990234375,
       "z": 459.7200012207031,
       "yaw": -0.7099999785423279,
       "scale": 1.690000057220459
     },
     {
-      "id": "wood-grave-rock-stone-d.16",
-      "asset": "scenery.wood-grave-rock-stone-d",
+      "id": "wood-grave-rock-stone-e.10",
+      "asset": "scenery.wood-grave-rock-stone-e",
       "x": 733.25,
       "z": 504.2099914550781,
       "yaw": 2.3499999046325684,
       "scale": 1.399999976158142
     },
     {
-      "id": "wood-grave-rock-stone-f.16",
-      "asset": "scenery.wood-grave-rock-stone-f",
+      "id": "wood-grave-rock-rubble-b.20",
+      "asset": "scenery.wood-grave-rock-rubble-b",
       "x": 710.7000122070312,
       "z": 600.719970703125,
       "yaw": 2.0999999046325684,
       "scale": 1.2799999713897705
     },
     {
-      "id": "wood-grave-rock-stone-a.14",
+      "id": "wood-grave-rock-stone-a.7",
       "asset": "scenery.wood-grave-rock-stone-a",
       "x": 705.6300048828125,
       "z": 544.3699951171875,
@@ -19172,16 +19668,24 @@
       "scale": 1.8300000429153442
     },
     {
-      "id": "wood-grave-rock-stone-f.17",
-      "asset": "scenery.wood-grave-rock-stone-f",
+      "id": "wood-grave-rock-rubble-c.28",
+      "asset": "scenery.wood-grave-rock-rubble-c",
       "x": 676.47998046875,
       "z": 457.2799987792969,
       "yaw": -2.25,
       "scale": 1.3700000047683716
     },
     {
-      "id": "wood-grave-rock-stone-b.12",
-      "asset": "scenery.wood-grave-rock-stone-b",
+      "id": "wood-grave-rock-rubble-d.14",
+      "asset": "scenery.wood-grave-rock-rubble-d",
+      "x": 624.3599853515625,
+      "z": 393.7099914550781,
+      "yaw": 0.800000011920929,
+      "scale": 1.4800000190734863
+    },
+    {
+      "id": "wood-grave-rock-stone-d.6",
+      "asset": "scenery.wood-grave-rock-stone-d",
       "x": 636.719970703125,
       "z": 382.7699890136719,
       "yaw": 0.5400000214576721,
@@ -19220,7 +19724,7 @@
       "scale": 1.059999942779541
     },
     {
-      "id": "wood-grave-moss-tuft.91",
+      "id": "wood-grave-moss-tuft.90",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 370.7699890136719,
       "z": 238.55999755859375,
@@ -19228,7 +19732,7 @@
       "scale": 1.2799999713897705
     },
     {
-      "id": "wood-grave-moss-tuft.92",
+      "id": "wood-grave-moss-tuft.91",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 379.29998779296875,
       "z": 249.0399932861328,
@@ -19244,7 +19748,7 @@
       "scale": 0.949999988079071
     },
     {
-      "id": "wood-grave-moss-tuft.93",
+      "id": "wood-grave-moss-tuft.92",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 373.2699890136719,
       "z": 261.7200012207031,
@@ -19276,7 +19780,7 @@
       "scale": 1.2899999618530273
     },
     {
-      "id": "wood-grave-moss-tuft.94",
+      "id": "wood-grave-moss-tuft.93",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 398.3800048828125,
       "z": 270.54998779296875,
@@ -19340,7 +19844,7 @@
       "scale": 1.0099999904632568
     },
     {
-      "id": "wood-grave-moss-tuft.95",
+      "id": "wood-grave-moss-tuft.94",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 448.7699890136719,
       "z": 226.05999755859375,
@@ -19451,7 +19955,7 @@
       "scale": 1.0700000524520874
     },
     {
-      "id": "wood-grave-moss-tuft.96",
+      "id": "wood-grave-moss-tuft.95",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 481.7099914550781,
       "z": 287.8900146484375,
@@ -19483,12 +19987,20 @@
       "scale": 1.2899999618530273
     },
     {
-      "id": "wood-grave-rock-stone-e.13",
-      "asset": "scenery.wood-grave-rock-stone-e",
+      "id": "wood-grave-rock-rubble-a.16",
+      "asset": "scenery.wood-grave-rock-rubble-a",
       "x": 357.9700012207031,
       "z": 228.66000366210938,
       "yaw": 0.7599999904632568,
       "scale": 1.4800000190734863
+    },
+    {
+      "id": "wood-grave-moss-tuft.96",
+      "asset": "scenery.wood-grave-moss-tuft",
+      "x": 378.69000244140625,
+      "z": 259.1099853515625,
+      "yaw": 2.9600000381469727,
+      "scale": 1.6200000047683716
     },
     {
       "id": "wood-grave-moss-tuft.97",
@@ -19499,12 +20011,28 @@
       "scale": 1.4500000476837158
     },
     {
-      "id": "wood-grave-rock-stone-d.17",
-      "asset": "scenery.wood-grave-rock-stone-d",
+      "id": "wood-grave-rock-rubble-b.21",
+      "asset": "scenery.wood-grave-rock-rubble-b",
+      "x": 405.6300048828125,
+      "z": 247.91000366210938,
+      "yaw": 1.4199999570846558,
+      "scale": 2.180000066757202
+    },
+    {
+      "id": "wood-grave-rock-stone-f.12",
+      "asset": "scenery.wood-grave-rock-stone-f",
       "x": 451.3999938964844,
       "z": 225.27999877929688,
       "yaw": 2.5299999713897705,
       "scale": 1.6200000047683716
+    },
+    {
+      "id": "wood-grave-rock-rubble-d.15",
+      "asset": "scenery.wood-grave-rock-rubble-d",
+      "x": 511.5400085449219,
+      "z": 317.4800109863281,
+      "yaw": 0.28999999165534973,
+      "scale": 2.059999942779541
     },
     {
       "id": "wood-grave-reeds-low.129",
@@ -19947,15 +20475,15 @@
       "scale": 0.7599999904632568
     },
     {
-      "id": "wood-grave-moss-tuft.114",
-      "asset": "scenery.wood-grave-moss-tuft",
+      "id": "wood-grave-rock-rubble-e.22",
+      "asset": "scenery.wood-grave-rock-rubble-e",
       "x": 645.8400268554688,
       "z": 263.5299987792969,
       "yaw": -1.840000033378601,
       "scale": 1.8300000429153442
     },
     {
-      "id": "wood-grave-moss-tuft.115",
+      "id": "wood-grave-moss-tuft.114",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 679.5700073242188,
       "z": 273.80999755859375,
@@ -19963,7 +20491,7 @@
       "scale": 1.2999999523162842
     },
     {
-      "id": "wood-grave-moss-tuft.116",
+      "id": "wood-grave-moss-tuft.115",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 718.1599731445312,
       "z": 325.9599914550781,
@@ -19971,12 +20499,20 @@
       "scale": 1.9500000476837158
     },
     {
-      "id": "wood-grave-moss-tuft.117",
+      "id": "wood-grave-moss-tuft.116",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 721.3499755859375,
       "z": 337.5400085449219,
       "yaw": -1.4900000095367432,
       "scale": 1.5199999809265137
+    },
+    {
+      "id": "wood-grave-rock-rubble-a.17",
+      "asset": "scenery.wood-grave-rock-rubble-a",
+      "x": 708.2000122070312,
+      "z": 366.7699890136719,
+      "yaw": -3.130000114440918,
+      "scale": 1.2799999713897705
     },
     {
       "id": "wood-grave-reeds-low.144",
@@ -20027,7 +20563,7 @@
       "scale": 0.9399999976158142
     },
     {
-      "id": "wood-grave-moss-tuft.118",
+      "id": "wood-grave-moss-tuft.117",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 528.989990234375,
       "z": 270.92999267578125,
@@ -20043,7 +20579,7 @@
       "scale": 0.9900000095367432
     },
     {
-      "id": "wood-grave-moss-tuft.119",
+      "id": "wood-grave-moss-tuft.118",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 524.6199951171875,
       "z": 287.4800109863281,
@@ -20051,7 +20587,7 @@
       "scale": 1.0800000429153442
     },
     {
-      "id": "wood-grave-moss-tuft.120",
+      "id": "wood-grave-moss-tuft.119",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 533.969970703125,
       "z": 299.4700012207031,
@@ -20115,7 +20651,7 @@
       "scale": 1.1100000143051147
     },
     {
-      "id": "wood-grave-moss-tuft.121",
+      "id": "wood-grave-moss-tuft.120",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 507.4100036621094,
       "z": 289.7900085449219,
@@ -20147,7 +20683,7 @@
       "scale": 0.699999988079071
     },
     {
-      "id": "wood-grave-moss-tuft.122",
+      "id": "wood-grave-moss-tuft.121",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 437.5799865722656,
       "z": 353.8399963378906,
@@ -20155,7 +20691,7 @@
       "scale": 1.1399999856948853
     },
     {
-      "id": "wood-grave-moss-tuft.123",
+      "id": "wood-grave-moss-tuft.122",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 441.3599853515625,
       "z": 354.6700134277344,
@@ -20179,7 +20715,7 @@
       "scale": 1.2300000190734863
     },
     {
-      "id": "wood-grave-moss-tuft.124",
+      "id": "wood-grave-moss-tuft.123",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 444.6099853515625,
       "z": 354.6199951171875,
@@ -20195,7 +20731,7 @@
       "scale": 1.25
     },
     {
-      "id": "wood-grave-moss-tuft.125",
+      "id": "wood-grave-moss-tuft.124",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 448.8699951171875,
       "z": 368.4800109863281,
@@ -20211,7 +20747,7 @@
       "scale": 0.8999999761581421
     },
     {
-      "id": "wood-grave-moss-tuft.126",
+      "id": "wood-grave-moss-tuft.125",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 436.5,
       "z": 377.3299865722656,
@@ -20227,7 +20763,7 @@
       "scale": 1.2899999618530273
     },
     {
-      "id": "wood-grave-moss-tuft.127",
+      "id": "wood-grave-moss-tuft.126",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 426.1600036621094,
       "z": 377.5799865722656,
@@ -20235,7 +20771,7 @@
       "scale": 1.1399999856948853
     },
     {
-      "id": "wood-grave-moss-tuft.128",
+      "id": "wood-grave-moss-tuft.127",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 425.3299865722656,
       "z": 381.3599853515625,
@@ -20243,7 +20779,7 @@
       "scale": 0.7099999785423279
     },
     {
-      "id": "wood-grave-moss-tuft.129",
+      "id": "wood-grave-moss-tuft.128",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 423.6199951171875,
       "z": 377.3900146484375,
@@ -20291,12 +20827,20 @@
       "scale": 1.25
     },
     {
-      "id": "wood-grave-moss-tuft.130",
-      "asset": "scenery.wood-grave-moss-tuft",
+      "id": "wood-grave-rock-rubble-e.23",
+      "asset": "scenery.wood-grave-rock-rubble-e",
       "x": 421.69000244140625,
       "z": 356.4599914550781,
       "yaw": 2.8399999141693115,
       "scale": 1.9600000381469727
+    },
+    {
+      "id": "wood-grave-ivy-heap.56",
+      "asset": "scenery.wood-grave-ivy-heap",
+      "x": 452.2699890136719,
+      "z": 359.6199951171875,
+      "yaw": -1.2300000190734863,
+      "scale": 2.130000114440918
     },
     {
       "id": "wood-grave-reeds-tall.97",
@@ -20331,7 +20875,7 @@
       "scale": 0.7400000095367432
     },
     {
-      "id": "wood-grave-moss-tuft.131",
+      "id": "wood-grave-moss-tuft.129",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 207.10000610351562,
       "z": 368.17999267578125,
@@ -20347,7 +20891,7 @@
       "scale": 0.7099999785423279
     },
     {
-      "id": "wood-grave-moss-tuft.132",
+      "id": "wood-grave-moss-tuft.130",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 200.2100067138672,
       "z": 362.3800048828125,
@@ -20363,7 +20907,7 @@
       "scale": 0.75
     },
     {
-      "id": "wood-grave-moss-tuft.133",
+      "id": "wood-grave-moss-tuft.131",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 199.07000732421875,
       "z": 361.0299987792969,
@@ -20387,7 +20931,7 @@
       "scale": 1.1399999856948853
     },
     {
-      "id": "wood-grave-moss-tuft.134",
+      "id": "wood-grave-moss-tuft.132",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 209.22999572753906,
       "z": 382.69000244140625,
@@ -20427,7 +20971,7 @@
       "scale": 0.9200000166893005
     },
     {
-      "id": "wood-grave-moss-tuft.135",
+      "id": "wood-grave-moss-tuft.133",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 204.5500030517578,
       "z": 413.1499938964844,
@@ -20443,7 +20987,7 @@
       "scale": 0.9100000262260437
     },
     {
-      "id": "wood-grave-moss-tuft.136",
+      "id": "wood-grave-moss-tuft.134",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 203.13999938964844,
       "z": 408.989990234375,
@@ -20459,7 +21003,7 @@
       "scale": 1.0099999904632568
     },
     {
-      "id": "wood-grave-moss-tuft.137",
+      "id": "wood-grave-moss-tuft.135",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 205.42999267578125,
       "z": 420.05999755859375,
@@ -20491,7 +21035,7 @@
       "scale": 0.7599999904632568
     },
     {
-      "id": "wood-grave-moss-tuft.138",
+      "id": "wood-grave-moss-tuft.136",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 203.47000122070312,
       "z": 425.8999938964844,
@@ -20531,7 +21075,7 @@
       "scale": 0.8299999833106995
     },
     {
-      "id": "wood-grave-moss-tuft.139",
+      "id": "wood-grave-moss-tuft.137",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 180.6199951171875,
       "z": 442.8599853515625,
@@ -20667,7 +21211,7 @@
       "scale": 0.9200000166893005
     },
     {
-      "id": "wood-grave-moss-tuft.140",
+      "id": "wood-grave-moss-tuft.138",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 185.91000366210938,
       "z": 505.05999755859375,
@@ -20675,7 +21219,7 @@
       "scale": 0.9900000095367432
     },
     {
-      "id": "wood-grave-moss-tuft.141",
+      "id": "wood-grave-moss-tuft.139",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 188.58999633789062,
       "z": 510.07000732421875,
@@ -20691,7 +21235,7 @@
       "scale": 0.9300000071525574
     },
     {
-      "id": "wood-grave-moss-tuft.142",
+      "id": "wood-grave-moss-tuft.140",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 191.1999969482422,
       "z": 510.5400085449219,
@@ -20707,7 +21251,7 @@
       "scale": 1.0199999809265137
     },
     {
-      "id": "wood-grave-moss-tuft.143",
+      "id": "wood-grave-moss-tuft.141",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 195.74000549316406,
       "z": 514.0900268554688,
@@ -20755,7 +21299,7 @@
       "scale": 0.7099999785423279
     },
     {
-      "id": "wood-grave-moss-tuft.144",
+      "id": "wood-grave-moss-tuft.142",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 218.3800048828125,
       "z": 519.7899780273438,
@@ -20787,7 +21331,7 @@
       "scale": 1.0800000429153442
     },
     {
-      "id": "wood-grave-moss-tuft.145",
+      "id": "wood-grave-moss-tuft.143",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 236.9499969482422,
       "z": 518.6400146484375,
@@ -20795,7 +21339,7 @@
       "scale": 0.7099999785423279
     },
     {
-      "id": "wood-grave-moss-tuft.146",
+      "id": "wood-grave-moss-tuft.144",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 242.44000244140625,
       "z": 523.3099975585938,
@@ -20803,7 +21347,7 @@
       "scale": 0.9800000190734863
     },
     {
-      "id": "wood-grave-moss-tuft.147",
+      "id": "wood-grave-moss-tuft.145",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 244.77999877929688,
       "z": 521.9099731445312,
@@ -20827,7 +21371,7 @@
       "scale": 0.75
     },
     {
-      "id": "wood-grave-moss-tuft.148",
+      "id": "wood-grave-moss-tuft.146",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 250.27999877929688,
       "z": 522.9400024414062,
@@ -20883,7 +21427,7 @@
       "scale": 1.0399999618530273
     },
     {
-      "id": "wood-grave-moss-tuft.149",
+      "id": "wood-grave-moss-tuft.147",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 254.97000122070312,
       "z": 557.2100219726562,
@@ -20915,7 +21459,7 @@
       "scale": 0.8700000047683716
     },
     {
-      "id": "wood-grave-moss-tuft.150",
+      "id": "wood-grave-moss-tuft.148",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 262.44000244140625,
       "z": 569.2000122070312,
@@ -20963,7 +21507,7 @@
       "scale": 1.0800000429153442
     },
     {
-      "id": "wood-grave-moss-tuft.151",
+      "id": "wood-grave-moss-tuft.149",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 273.80999755859375,
       "z": 586.47998046875,
@@ -20971,7 +21515,7 @@
       "scale": 1.2599999904632568
     },
     {
-      "id": "wood-grave-moss-tuft.152",
+      "id": "wood-grave-moss-tuft.150",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 272.25,
       "z": 587.52001953125,
@@ -20987,7 +21531,7 @@
       "scale": 0.7599999904632568
     },
     {
-      "id": "wood-grave-moss-tuft.153",
+      "id": "wood-grave-moss-tuft.151",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 267.29998779296875,
       "z": 593.9400024414062,
@@ -20995,7 +21539,7 @@
       "scale": 0.8999999761581421
     },
     {
-      "id": "wood-grave-moss-tuft.154",
+      "id": "wood-grave-moss-tuft.152",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 266.5,
       "z": 592.6699829101562,
@@ -21043,7 +21587,7 @@
       "scale": 1.0199999809265137
     },
     {
-      "id": "wood-grave-moss-tuft.155",
+      "id": "wood-grave-moss-tuft.153",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 243.5,
       "z": 594.6599731445312,
@@ -21051,7 +21595,7 @@
       "scale": 0.7900000214576721
     },
     {
-      "id": "wood-grave-moss-tuft.156",
+      "id": "wood-grave-moss-tuft.154",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 238.3000030517578,
       "z": 588.010009765625,
@@ -21059,7 +21603,7 @@
       "scale": 1.2400000095367432
     },
     {
-      "id": "wood-grave-moss-tuft.157",
+      "id": "wood-grave-moss-tuft.155",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 245.14999389648438,
       "z": 593.4099731445312,
@@ -21115,7 +21659,7 @@
       "scale": 1.0399999618530273
     },
     {
-      "id": "wood-grave-moss-tuft.158",
+      "id": "wood-grave-moss-tuft.156",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 218.94000244140625,
       "z": 593.9099731445312,
@@ -21139,7 +21683,7 @@
       "scale": 0.9300000071525574
     },
     {
-      "id": "wood-grave-moss-tuft.159",
+      "id": "wood-grave-moss-tuft.157",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 208.8000030517578,
       "z": 593.4600219726562,
@@ -21179,7 +21723,7 @@
       "scale": 0.9100000262260437
     },
     {
-      "id": "wood-grave-moss-tuft.160",
+      "id": "wood-grave-moss-tuft.158",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 193.16000366210938,
       "z": 606.1599731445312,
@@ -21195,7 +21739,7 @@
       "scale": 1.0499999523162842
     },
     {
-      "id": "wood-grave-moss-tuft.161",
+      "id": "wood-grave-moss-tuft.159",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 184.1199951171875,
       "z": 618.8800048828125,
@@ -21203,7 +21747,7 @@
       "scale": 0.800000011920929
     },
     {
-      "id": "wood-grave-moss-tuft.162",
+      "id": "wood-grave-moss-tuft.160",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 183.80999755859375,
       "z": 614.7100219726562,
@@ -21243,7 +21787,7 @@
       "scale": 1.0800000429153442
     },
     {
-      "id": "wood-grave-moss-tuft.163",
+      "id": "wood-grave-moss-tuft.161",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 175.94000244140625,
       "z": 637.8499755859375,
@@ -21291,7 +21835,7 @@
       "scale": 0.7599999904632568
     },
     {
-      "id": "wood-grave-moss-tuft.164",
+      "id": "wood-grave-moss-tuft.162",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 178.97000122070312,
       "z": 644.989990234375,
@@ -21339,7 +21883,7 @@
       "scale": 0.8500000238418579
     },
     {
-      "id": "wood-grave-moss-tuft.165",
+      "id": "wood-grave-moss-tuft.163",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 174.50999450683594,
       "z": 653.9600219726562,
@@ -21355,7 +21899,7 @@
       "scale": 0.9599999785423279
     },
     {
-      "id": "wood-grave-moss-tuft.166",
+      "id": "wood-grave-moss-tuft.164",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 179.00999450683594,
       "z": 667.1400146484375,
@@ -21363,20 +21907,12 @@
       "scale": 0.8299999833106995
     },
     {
-      "id": "wood-grave-moss-tuft.167",
+      "id": "wood-grave-moss-tuft.165",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 177.35000610351562,
       "z": 667.1300048828125,
       "yaw": -3.049999952316284,
       "scale": 0.8999999761581421
-    },
-    {
-      "id": "wood-grave-reeds-low.181",
-      "asset": "scenery.wood-grave-reeds-low",
-      "x": 179.3300018310547,
-      "z": 675.489990234375,
-      "yaw": -0.28999999165534973,
-      "scale": 1.2899999618530273
     },
     {
       "id": "wood-grave-fern-upright.129",
@@ -21387,7 +21923,7 @@
       "scale": 1.1100000143051147
     },
     {
-      "id": "wood-grave-reeds-low.182",
+      "id": "wood-grave-reeds-low.181",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 176.27999877929688,
       "z": 673.239990234375,
@@ -21411,7 +21947,7 @@
       "scale": 1.25
     },
     {
-      "id": "wood-grave-moss-tuft.168",
+      "id": "wood-grave-moss-tuft.166",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 186.6199951171875,
       "z": 683.9099731445312,
@@ -21419,7 +21955,7 @@
       "scale": 0.7900000214576721
     },
     {
-      "id": "wood-grave-moss-tuft.169",
+      "id": "wood-grave-moss-tuft.167",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 192.22000122070312,
       "z": 688.2100219726562,
@@ -21451,7 +21987,7 @@
       "scale": 0.75
     },
     {
-      "id": "wood-grave-moss-tuft.170",
+      "id": "wood-grave-moss-tuft.168",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 199.49000549316406,
       "z": 695.8400268554688,
@@ -21475,7 +22011,7 @@
       "scale": 0.949999988079071
     },
     {
-      "id": "wood-grave-reeds-low.183",
+      "id": "wood-grave-reeds-low.182",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 213.6999969482422,
       "z": 702.9199829101562,
@@ -21483,7 +22019,7 @@
       "scale": 1.2000000476837158
     },
     {
-      "id": "wood-grave-moss-tuft.171",
+      "id": "wood-grave-moss-tuft.169",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 220.52999877929688,
       "z": 702.75,
@@ -21491,7 +22027,7 @@
       "scale": 0.8600000143051147
     },
     {
-      "id": "wood-grave-reeds-low.184",
+      "id": "wood-grave-reeds-low.183",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 225.9600067138672,
       "z": 703.5599975585938,
@@ -21499,7 +22035,7 @@
       "scale": 0.9700000286102295
     },
     {
-      "id": "wood-grave-reeds-low.185",
+      "id": "wood-grave-reeds-low.184",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 229.4499969482422,
       "z": 702.8400268554688,
@@ -21539,7 +22075,7 @@
       "scale": 0.800000011920929
     },
     {
-      "id": "wood-grave-moss-tuft.172",
+      "id": "wood-grave-moss-tuft.170",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 247.02000427246094,
       "z": 710.0499877929688,
@@ -21547,7 +22083,7 @@
       "scale": 1.1399999856948853
     },
     {
-      "id": "wood-grave-rock-stone-a.15",
+      "id": "wood-grave-rock-stone-a.8",
       "asset": "scenery.wood-grave-rock-stone-a",
       "x": 205.6699981689453,
       "z": 370.30999755859375,
@@ -21555,20 +22091,36 @@
       "scale": 1.2000000476837158
     },
     {
-      "id": "wood-grave-rock-stone-f.18",
-      "asset": "scenery.wood-grave-rock-stone-f",
-      "x": 201.72000122070312,
-      "z": 596.27001953125,
-      "yaw": 0.3799999952316284,
-      "scale": 1.2400000095367432
+      "id": "wood-grave-rock-rubble-a.18",
+      "asset": "scenery.wood-grave-rock-rubble-a",
+      "x": 224.57000732421875,
+      "z": 514.1300048828125,
+      "yaw": 1.2400000095367432,
+      "scale": 1.4600000381469727
     },
     {
-      "id": "wood-grave-moss-tuft.173",
+      "id": "wood-grave-moss-tuft.171",
       "asset": "scenery.wood-grave-moss-tuft",
-      "x": 202.72999572753906,
-      "z": 594.0700073242188,
-      "yaw": 0.3499999940395355,
-      "scale": 1.2100000381469727
+      "x": 253.7100067138672,
+      "z": 550.7000122070312,
+      "yaw": 2.2300000190734863,
+      "scale": 1.590000033378601
+    },
+    {
+      "id": "wood-grave-rock-rubble-d.16",
+      "asset": "scenery.wood-grave-rock-rubble-d",
+      "x": 264.3999938964844,
+      "z": 593.6500244140625,
+      "yaw": 0.14000000059604645,
+      "scale": 1.5800000429153442
+    },
+    {
+      "id": "wood-grave-rock-rubble-b.22",
+      "asset": "scenery.wood-grave-rock-rubble-b",
+      "x": 197.3800048828125,
+      "z": 600.0900268554688,
+      "yaw": 1.4700000286102295,
+      "scale": 1.4700000286102295
     },
     {
       "id": "wood-grave-fern-upright.132",
@@ -21579,15 +22131,7 @@
       "scale": 1.4800000190734863
     },
     {
-      "id": "wood-grave-moss-tuft.174",
-      "asset": "scenery.wood-grave-moss-tuft",
-      "x": 222.6199951171875,
-      "z": 705.7100219726562,
-      "yaw": -2.930000066757202,
-      "scale": 1.350000023841858
-    },
-    {
-      "id": "wood-grave-moss-tuft.175",
+      "id": "wood-grave-moss-tuft.172",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 186.94000244140625,
       "z": 366.5400085449219,
@@ -21611,7 +22155,7 @@
       "scale": 1.1100000143051147
     },
     {
-      "id": "wood-grave-reeds-low.186",
+      "id": "wood-grave-reeds-low.185",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 181.41000366210938,
       "z": 370.25,
@@ -21619,7 +22163,7 @@
       "scale": 0.7400000095367432
     },
     {
-      "id": "wood-grave-reeds-low.187",
+      "id": "wood-grave-reeds-low.186",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 182.11000061035156,
       "z": 366.260009765625,
@@ -21635,7 +22179,7 @@
       "scale": 0.75
     },
     {
-      "id": "wood-grave-moss-tuft.176",
+      "id": "wood-grave-moss-tuft.173",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 185.24000549316406,
       "z": 384.6400146484375,
@@ -21643,7 +22187,7 @@
       "scale": 1.100000023841858
     },
     {
-      "id": "wood-grave-moss-tuft.177",
+      "id": "wood-grave-moss-tuft.174",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 183.4199981689453,
       "z": 385.4800109863281,
@@ -21651,7 +22195,7 @@
       "scale": 0.7400000095367432
     },
     {
-      "id": "wood-grave-moss-tuft.178",
+      "id": "wood-grave-moss-tuft.175",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 177.74000549316406,
       "z": 385.1300048828125,
@@ -21659,7 +22203,7 @@
       "scale": 1.2699999809265137
     },
     {
-      "id": "wood-grave-moss-tuft.179",
+      "id": "wood-grave-moss-tuft.176",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 170.0399932861328,
       "z": 385.8399963378906,
@@ -21667,7 +22211,7 @@
       "scale": 1.2100000381469727
     },
     {
-      "id": "wood-grave-reeds-low.188",
+      "id": "wood-grave-reeds-low.187",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 168.1300048828125,
       "z": 386.92999267578125,
@@ -21691,7 +22235,7 @@
       "scale": 1.2300000190734863
     },
     {
-      "id": "wood-grave-moss-tuft.180",
+      "id": "wood-grave-moss-tuft.177",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 171.5399932861328,
       "z": 387.4700012207031,
@@ -21707,7 +22251,7 @@
       "scale": 1.25
     },
     {
-      "id": "wood-grave-reeds-low.189",
+      "id": "wood-grave-reeds-low.188",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 161.89999389648438,
       "z": 413.5400085449219,
@@ -21715,7 +22259,7 @@
       "scale": 0.8600000143051147
     },
     {
-      "id": "wood-grave-moss-tuft.181",
+      "id": "wood-grave-moss-tuft.178",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 166.22000122070312,
       "z": 409.2200012207031,
@@ -21723,7 +22267,7 @@
       "scale": 1.0700000524520874
     },
     {
-      "id": "wood-grave-reeds-low.190",
+      "id": "wood-grave-reeds-low.189",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 163.05999755859375,
       "z": 426.19000244140625,
@@ -21739,7 +22283,7 @@
       "scale": 0.8899999856948853
     },
     {
-      "id": "wood-grave-reeds-low.191",
+      "id": "wood-grave-reeds-low.190",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 165.36000061035156,
       "z": 429.80999755859375,
@@ -21747,7 +22291,7 @@
       "scale": 1.1799999475479126
     },
     {
-      "id": "wood-grave-reeds-low.192",
+      "id": "wood-grave-reeds-low.191",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 167.55999755859375,
       "z": 430.1099853515625,
@@ -21755,7 +22299,7 @@
       "scale": 0.7799999713897705
     },
     {
-      "id": "wood-grave-moss-tuft.182",
+      "id": "wood-grave-moss-tuft.179",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 165.61000061035156,
       "z": 425.5199890136719,
@@ -21763,7 +22307,7 @@
       "scale": 0.8399999737739563
     },
     {
-      "id": "wood-grave-moss-tuft.183",
+      "id": "wood-grave-moss-tuft.180",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 170.97000122070312,
       "z": 436.1199951171875,
@@ -21779,7 +22323,7 @@
       "scale": 1.149999976158142
     },
     {
-      "id": "wood-grave-moss-tuft.184",
+      "id": "wood-grave-moss-tuft.181",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 163.47999572753906,
       "z": 432.45001220703125,
@@ -21787,7 +22331,7 @@
       "scale": 1.2699999809265137
     },
     {
-      "id": "wood-grave-moss-tuft.185",
+      "id": "wood-grave-moss-tuft.182",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 162.00999450683594,
       "z": 434.6199951171875,
@@ -21795,7 +22339,7 @@
       "scale": 0.8999999761581421
     },
     {
-      "id": "wood-grave-moss-tuft.186",
+      "id": "wood-grave-moss-tuft.183",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 161.2899932861328,
       "z": 439.0799865722656,
@@ -21835,7 +22379,7 @@
       "scale": 1.0199999809265137
     },
     {
-      "id": "wood-grave-reeds-low.193",
+      "id": "wood-grave-reeds-low.192",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 160.33999633789062,
       "z": 451.3599853515625,
@@ -21843,7 +22387,7 @@
       "scale": 0.8299999833106995
     },
     {
-      "id": "wood-grave-reeds-low.194",
+      "id": "wood-grave-reeds-low.193",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 161.91000366210938,
       "z": 459.1199951171875,
@@ -21851,7 +22395,7 @@
       "scale": 1.0099999904632568
     },
     {
-      "id": "wood-grave-moss-tuft.187",
+      "id": "wood-grave-moss-tuft.184",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 163.58999633789062,
       "z": 459.9200134277344,
@@ -21859,7 +22403,7 @@
       "scale": 0.7200000286102295
     },
     {
-      "id": "wood-grave-moss-tuft.188",
+      "id": "wood-grave-moss-tuft.185",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 161.99000549316406,
       "z": 472.6000061035156,
@@ -21867,7 +22411,7 @@
       "scale": 1.090000033378601
     },
     {
-      "id": "wood-grave-reeds-low.195",
+      "id": "wood-grave-reeds-low.194",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 159.89999389648438,
       "z": 472.8500061035156,
@@ -21883,7 +22427,7 @@
       "scale": 1.0399999618530273
     },
     {
-      "id": "wood-grave-reeds-low.196",
+      "id": "wood-grave-reeds-low.195",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 163.67999267578125,
       "z": 478.2799987792969,
@@ -21891,7 +22435,7 @@
       "scale": 0.8100000023841858
     },
     {
-      "id": "wood-grave-moss-tuft.189",
+      "id": "wood-grave-moss-tuft.186",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 159.32000732421875,
       "z": 477.95001220703125,
@@ -21899,7 +22443,7 @@
       "scale": 1.0800000429153442
     },
     {
-      "id": "wood-grave-moss-tuft.190",
+      "id": "wood-grave-moss-tuft.187",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 162.47000122070312,
       "z": 480.4700012207031,
@@ -21907,7 +22451,7 @@
       "scale": 1.0700000524520874
     },
     {
-      "id": "wood-grave-moss-tuft.191",
+      "id": "wood-grave-moss-tuft.188",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 156.60000610351562,
       "z": 476.8900146484375,
@@ -21947,7 +22491,7 @@
       "scale": 1.059999942779541
     },
     {
-      "id": "wood-grave-reeds-low.197",
+      "id": "wood-grave-reeds-low.196",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 158.7100067138672,
       "z": 491.6400146484375,
@@ -21963,7 +22507,7 @@
       "scale": 0.7799999713897705
     },
     {
-      "id": "wood-grave-reeds-low.198",
+      "id": "wood-grave-reeds-low.197",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 162.66000366210938,
       "z": 491.9599914550781,
@@ -21979,14 +22523,14 @@
       "scale": 0.949999988079071
     },
     {
-      "id": "wood-grave-reeds-low.199",
+      "id": "wood-grave-reeds-low.198",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 159.5800018310547,
       "z": 499.4200134277344,
       "yaw": -0.6899999976158142
     },
     {
-      "id": "wood-grave-reeds-low.200",
+      "id": "wood-grave-reeds-low.199",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 161.91000366210938,
       "z": 507.1199951171875,
@@ -21994,7 +22538,7 @@
       "scale": 1.0099999904632568
     },
     {
-      "id": "wood-grave-reeds-low.201",
+      "id": "wood-grave-reeds-low.200",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 159.10000610351562,
       "z": 511.3800048828125,
@@ -22018,7 +22562,7 @@
       "scale": 0.7200000286102295
     },
     {
-      "id": "wood-grave-reeds-low.202",
+      "id": "wood-grave-reeds-low.201",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 163.67999267578125,
       "z": 526.280029296875,
@@ -22026,7 +22570,7 @@
       "scale": 0.8100000023841858
     },
     {
-      "id": "wood-grave-moss-tuft.192",
+      "id": "wood-grave-moss-tuft.189",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 159.32000732421875,
       "z": 525.9500122070312,
@@ -22034,7 +22578,7 @@
       "scale": 1.0800000429153442
     },
     {
-      "id": "wood-grave-moss-tuft.193",
+      "id": "wood-grave-moss-tuft.190",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 162.47000122070312,
       "z": 528.469970703125,
@@ -22082,7 +22626,7 @@
       "scale": 1.059999942779541
     },
     {
-      "id": "wood-grave-moss-tuft.194",
+      "id": "wood-grave-moss-tuft.191",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 159.82000732421875,
       "z": 536.469970703125,
@@ -22090,7 +22634,7 @@
       "scale": 1.0099999904632568
     },
     {
-      "id": "wood-grave-reeds-low.203",
+      "id": "wood-grave-reeds-low.202",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 163.39999389648438,
       "z": 569.3400268554688,
@@ -22106,7 +22650,7 @@
       "scale": 0.800000011920929
     },
     {
-      "id": "wood-grave-moss-tuft.195",
+      "id": "wood-grave-moss-tuft.192",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 163.91000366210938,
       "z": 571.6699829101562,
@@ -22122,7 +22666,7 @@
       "scale": 0.9700000286102295
     },
     {
-      "id": "wood-grave-reeds-low.204",
+      "id": "wood-grave-reeds-low.203",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 161.63999938964844,
       "z": 579.25,
@@ -22138,7 +22682,7 @@
       "scale": 1.2200000286102295
     },
     {
-      "id": "wood-grave-reeds-low.205",
+      "id": "wood-grave-reeds-low.204",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 163.64999389648438,
       "z": 591.239990234375,
@@ -22154,7 +22698,7 @@
       "scale": 0.9300000071525574
     },
     {
-      "id": "wood-grave-reeds-low.206",
+      "id": "wood-grave-reeds-low.205",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 163.17999267578125,
       "z": 606.489990234375,
@@ -22170,7 +22714,7 @@
       "scale": 0.7699999809265137
     },
     {
-      "id": "wood-grave-reeds-low.207",
+      "id": "wood-grave-reeds-low.206",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 157.27999877929688,
       "z": 614.6400146484375,
@@ -22178,7 +22722,7 @@
       "scale": 1.25
     },
     {
-      "id": "wood-grave-reeds-low.208",
+      "id": "wood-grave-reeds-low.207",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 156.94000244140625,
       "z": 617.2100219726562,
@@ -22194,7 +22738,7 @@
       "scale": 0.8100000023841858
     },
     {
-      "id": "wood-grave-moss-tuft.196",
+      "id": "wood-grave-moss-tuft.193",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 161.64999389648438,
       "z": 613.6300048828125,
@@ -22210,7 +22754,7 @@
       "scale": 1.0099999904632568
     },
     {
-      "id": "wood-grave-reeds-low.209",
+      "id": "wood-grave-reeds-low.208",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 163.16000366210938,
       "z": 619.760009765625,
@@ -22218,7 +22762,7 @@
       "scale": 0.8600000143051147
     },
     {
-      "id": "wood-grave-moss-tuft.197",
+      "id": "wood-grave-moss-tuft.194",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 157.39999389648438,
       "z": 621.7000122070312,
@@ -22226,7 +22770,7 @@
       "scale": 1.1100000143051147
     },
     {
-      "id": "wood-grave-moss-tuft.198",
+      "id": "wood-grave-moss-tuft.195",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 158.41000366210938,
       "z": 619.9099731445312,
@@ -22266,7 +22810,7 @@
       "scale": 1.2200000286102295
     },
     {
-      "id": "wood-grave-moss-tuft.199",
+      "id": "wood-grave-moss-tuft.196",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 161.4499969482422,
       "z": 632.3800048828125,
@@ -22282,7 +22826,7 @@
       "scale": 1.0700000524520874
     },
     {
-      "id": "wood-grave-moss-tuft.200",
+      "id": "wood-grave-moss-tuft.197",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 158.7100067138672,
       "z": 662.3699951171875,
@@ -22298,7 +22842,7 @@
       "scale": 0.7200000286102295
     },
     {
-      "id": "wood-grave-moss-tuft.201",
+      "id": "wood-grave-moss-tuft.198",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 158.44000244140625,
       "z": 658.4099731445312,
@@ -22322,7 +22866,7 @@
       "scale": 0.8899999856948853
     },
     {
-      "id": "wood-grave-reeds-low.210",
+      "id": "wood-grave-reeds-low.209",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 163.6300048828125,
       "z": 673.1199951171875,
@@ -22330,7 +22874,7 @@
       "scale": 0.9100000262260437
     },
     {
-      "id": "wood-grave-moss-tuft.202",
+      "id": "wood-grave-moss-tuft.199",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 163.7899932861328,
       "z": 668.4500122070312,
@@ -22346,7 +22890,7 @@
       "scale": 1.2000000476837158
     },
     {
-      "id": "wood-grave-reeds-low.211",
+      "id": "wood-grave-reeds-low.210",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 163.5500030517578,
       "z": 680.7999877929688,
@@ -22386,7 +22930,7 @@
       "scale": 0.8600000143051147
     },
     {
-      "id": "wood-grave-moss-tuft.203",
+      "id": "wood-grave-moss-tuft.200",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 159.13999938964844,
       "z": 686.4400024414062,
@@ -22402,7 +22946,7 @@
       "scale": 0.7200000286102295
     },
     {
-      "id": "wood-grave-reeds-low.212",
+      "id": "wood-grave-reeds-low.211",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 161.1199951171875,
       "z": 692.489990234375,
@@ -22410,7 +22954,7 @@
       "scale": 1.2300000190734863
     },
     {
-      "id": "wood-grave-reeds-low.213",
+      "id": "wood-grave-reeds-low.212",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 162.77000427246094,
       "z": 697.3900146484375,
@@ -22426,7 +22970,7 @@
       "scale": 0.8799999952316284
     },
     {
-      "id": "wood-grave-moss-tuft.204",
+      "id": "wood-grave-moss-tuft.201",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 170.9600067138672,
       "z": 756.469970703125,
@@ -22450,7 +22994,7 @@
       "scale": 0.7599999904632568
     },
     {
-      "id": "wood-grave-moss-tuft.205",
+      "id": "wood-grave-moss-tuft.202",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 176.17999267578125,
       "z": 747.780029296875,
@@ -22458,7 +23002,7 @@
       "scale": 1.159999966621399
     },
     {
-      "id": "wood-grave-moss-tuft.206",
+      "id": "wood-grave-moss-tuft.203",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 173.85000610351562,
       "z": 754.1699829101562,
@@ -22474,7 +23018,7 @@
       "scale": 1.090000033378601
     },
     {
-      "id": "wood-grave-reeds-low.214",
+      "id": "wood-grave-reeds-low.213",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 171.64999389648438,
       "z": 753.6900024414062,
@@ -22514,7 +23058,7 @@
       "scale": 0.7599999904632568
     },
     {
-      "id": "wood-grave-moss-tuft.207",
+      "id": "wood-grave-moss-tuft.204",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 190.75999450683594,
       "z": 744.719970703125,
@@ -22538,7 +23082,7 @@
       "scale": 1.149999976158142
     },
     {
-      "id": "wood-grave-reeds-low.215",
+      "id": "wood-grave-reeds-low.214",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 197.39999389648438,
       "z": 747.0999755859375,
@@ -22546,7 +23090,7 @@
       "scale": 0.8500000238418579
     },
     {
-      "id": "wood-grave-moss-tuft.208",
+      "id": "wood-grave-moss-tuft.205",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 194.74000549316406,
       "z": 746.3499755859375,
@@ -22562,7 +23106,7 @@
       "scale": 1.0199999809265137
     },
     {
-      "id": "wood-grave-reeds-low.216",
+      "id": "wood-grave-reeds-low.215",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 198.66000366210938,
       "z": 749.9199829101562,
@@ -22578,7 +23122,7 @@
       "scale": 1.2200000286102295
     },
     {
-      "id": "wood-grave-reeds-low.217",
+      "id": "wood-grave-reeds-low.216",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 207.64999389648438,
       "z": 750.1599731445312,
@@ -22626,7 +23170,7 @@
       "scale": 1.2400000095367432
     },
     {
-      "id": "wood-grave-moss-tuft.209",
+      "id": "wood-grave-moss-tuft.206",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 227.6699981689453,
       "z": 754.1900024414062,
@@ -22634,7 +23178,7 @@
       "scale": 1.059999942779541
     },
     {
-      "id": "wood-grave-moss-tuft.210",
+      "id": "wood-grave-moss-tuft.207",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 223.85000610351562,
       "z": 754.1900024414062,
@@ -22658,7 +23202,7 @@
       "scale": 1.1100000143051147
     },
     {
-      "id": "wood-grave-moss-tuft.211",
+      "id": "wood-grave-moss-tuft.208",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 230.41000366210938,
       "z": 752.8400268554688,
@@ -22674,7 +23218,7 @@
       "scale": 0.8999999761581421
     },
     {
-      "id": "wood-grave-reeds-low.218",
+      "id": "wood-grave-reeds-low.217",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 239.36000061035156,
       "z": 755.6599731445312,
@@ -22698,7 +23242,7 @@
       "scale": 1.0199999809265137
     },
     {
-      "id": "wood-grave-moss-tuft.212",
+      "id": "wood-grave-moss-tuft.209",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 253.69000244140625,
       "z": 753.4199829101562,
@@ -22722,7 +23266,7 @@
       "scale": 0.7200000286102295
     },
     {
-      "id": "wood-grave-moss-tuft.213",
+      "id": "wood-grave-moss-tuft.210",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 258.0799865722656,
       "z": 756.1599731445312,
@@ -22730,7 +23274,7 @@
       "scale": 0.7300000190734863
     },
     {
-      "id": "wood-grave-reeds-low.219",
+      "id": "wood-grave-reeds-low.218",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 262.79998779296875,
       "z": 751.3699951171875,
@@ -22746,7 +23290,7 @@
       "scale": 1.2300000190734863
     },
     {
-      "id": "wood-grave-reeds-low.220",
+      "id": "wood-grave-reeds-low.219",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 267.1099853515625,
       "z": 749.530029296875,
@@ -22754,7 +23298,7 @@
       "scale": 0.7300000190734863
     },
     {
-      "id": "wood-grave-moss-tuft.214",
+      "id": "wood-grave-moss-tuft.211",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 276.8999938964844,
       "z": 750.1300048828125,
@@ -22762,7 +23306,7 @@
       "scale": 0.7599999904632568
     },
     {
-      "id": "wood-grave-reeds-low.221",
+      "id": "wood-grave-reeds-low.220",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 270.75,
       "z": 749.6300048828125,
@@ -22770,7 +23314,7 @@
       "scale": 0.9300000071525574
     },
     {
-      "id": "wood-grave-reeds-low.222",
+      "id": "wood-grave-reeds-low.221",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 269.4700012207031,
       "z": 751.7999877929688,
@@ -22794,7 +23338,7 @@
       "scale": 1.1200000047683716
     },
     {
-      "id": "wood-grave-reeds-low.223",
+      "id": "wood-grave-reeds-low.222",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 307.8699951171875,
       "z": 755.6799926757812,
@@ -22802,7 +23346,7 @@
       "scale": 1.190000057220459
     },
     {
-      "id": "wood-grave-reeds-low.224",
+      "id": "wood-grave-reeds-low.223",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 302.19000244140625,
       "z": 754.5999755859375,
@@ -22826,7 +23370,7 @@
       "scale": 0.9399999976158142
     },
     {
-      "id": "wood-grave-reeds-low.225",
+      "id": "wood-grave-reeds-low.224",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 317.04998779296875,
       "z": 754.7000122070312,
@@ -22834,7 +23378,7 @@
       "scale": 0.9300000071525574
     },
     {
-      "id": "wood-grave-moss-tuft.215",
+      "id": "wood-grave-moss-tuft.212",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 311.4100036621094,
       "z": 753.489990234375,
@@ -22842,7 +23386,7 @@
       "scale": 0.7300000190734863
     },
     {
-      "id": "wood-grave-moss-tuft.216",
+      "id": "wood-grave-moss-tuft.213",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 324.94000244140625,
       "z": 752.8200073242188,
@@ -22850,7 +23394,7 @@
       "scale": 1.2400000095367432
     },
     {
-      "id": "wood-grave-moss-tuft.217",
+      "id": "wood-grave-moss-tuft.214",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 321.510009765625,
       "z": 753.2100219726562,
@@ -22858,7 +23402,7 @@
       "scale": 0.7599999904632568
     },
     {
-      "id": "wood-grave-moss-tuft.218",
+      "id": "wood-grave-moss-tuft.215",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 320.57000732421875,
       "z": 754.9400024414062,
@@ -22866,7 +23410,7 @@
       "scale": 0.7400000095367432
     },
     {
-      "id": "wood-grave-reeds-low.226",
+      "id": "wood-grave-reeds-low.225",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 333.45001220703125,
       "z": 752.22998046875,
@@ -22890,7 +23434,7 @@
       "scale": 0.75
     },
     {
-      "id": "wood-grave-reeds-low.227",
+      "id": "wood-grave-reeds-low.226",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 331.1000061035156,
       "z": 752.7999877929688,
@@ -22906,14 +23450,14 @@
       "scale": 0.8299999833106995
     },
     {
-      "id": "wood-grave-moss-tuft.219",
+      "id": "wood-grave-moss-tuft.216",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 354.17999267578125,
       "z": 752.8099975585938,
       "yaw": -0.20000000298023224
     },
     {
-      "id": "wood-grave-reeds-low.228",
+      "id": "wood-grave-reeds-low.227",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 362.1000061035156,
       "z": 755.260009765625,
@@ -22977,7 +23521,7 @@
       "scale": 1.0099999904632568
     },
     {
-      "id": "wood-grave-moss-tuft.220",
+      "id": "wood-grave-moss-tuft.217",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 420.3800048828125,
       "z": 754.5499877929688,
@@ -22985,7 +23529,7 @@
       "scale": 1.2699999809265137
     },
     {
-      "id": "wood-grave-moss-tuft.221",
+      "id": "wood-grave-moss-tuft.218",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 417.7799987792969,
       "z": 758.6900024414062,
@@ -22993,7 +23537,7 @@
       "scale": 1.1100000143051147
     },
     {
-      "id": "wood-grave-moss-tuft.222",
+      "id": "wood-grave-moss-tuft.219",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 504.45001220703125,
       "z": 752.2100219726562,
@@ -23001,7 +23545,7 @@
       "scale": 1.2599999904632568
     },
     {
-      "id": "wood-grave-reeds-low.229",
+      "id": "wood-grave-reeds-low.228",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 517.4600219726562,
       "z": 752.6199951171875,
@@ -23009,7 +23553,7 @@
       "scale": 1.2300000190734863
     },
     {
-      "id": "wood-grave-moss-tuft.223",
+      "id": "wood-grave-moss-tuft.220",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 518.25,
       "z": 756.6400146484375,
@@ -23025,7 +23569,7 @@
       "scale": 0.8999999761581421
     },
     {
-      "id": "wood-grave-moss-tuft.224",
+      "id": "wood-grave-moss-tuft.221",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 524.530029296875,
       "z": 753.9299926757812,
@@ -23041,7 +23585,7 @@
       "scale": 0.75
     },
     {
-      "id": "wood-grave-moss-tuft.225",
+      "id": "wood-grave-moss-tuft.222",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 531.530029296875,
       "z": 759.77001953125,
@@ -23049,7 +23593,7 @@
       "scale": 0.9900000095367432
     },
     {
-      "id": "wood-grave-reeds-low.230",
+      "id": "wood-grave-reeds-low.229",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 527.2999877929688,
       "z": 758.1300048828125,
@@ -23057,7 +23601,7 @@
       "scale": 1.0700000524520874
     },
     {
-      "id": "wood-grave-moss-tuft.226",
+      "id": "wood-grave-moss-tuft.223",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 535.489990234375,
       "z": 752.3800048828125,
@@ -23089,7 +23633,7 @@
       "scale": 0.7699999809265137
     },
     {
-      "id": "wood-grave-reeds-low.231",
+      "id": "wood-grave-reeds-low.230",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 541.739990234375,
       "z": 757.4500122070312,
@@ -23097,7 +23641,7 @@
       "scale": 1.2699999809265137
     },
     {
-      "id": "wood-grave-reeds-low.232",
+      "id": "wood-grave-reeds-low.231",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 544.75,
       "z": 757.1699829101562,
@@ -23105,7 +23649,7 @@
       "scale": 0.8999999761581421
     },
     {
-      "id": "wood-grave-reeds-low.233",
+      "id": "wood-grave-reeds-low.232",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 547.030029296875,
       "z": 751.969970703125,
@@ -23121,7 +23665,7 @@
       "scale": 1.0299999713897705
     },
     {
-      "id": "wood-grave-reeds-low.234",
+      "id": "wood-grave-reeds-low.233",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 542.02001953125,
       "z": 752.3200073242188,
@@ -23129,7 +23673,7 @@
       "scale": 0.9800000190734863
     },
     {
-      "id": "wood-grave-reeds-low.235",
+      "id": "wood-grave-reeds-low.234",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 536.4400024414062,
       "z": 744.5700073242188,
@@ -23161,7 +23705,7 @@
       "scale": 1.090000033378601
     },
     {
-      "id": "wood-grave-moss-tuft.227",
+      "id": "wood-grave-moss-tuft.224",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 534.4400024414062,
       "z": 744.47998046875,
@@ -23185,7 +23729,7 @@
       "scale": 0.8799999952316284
     },
     {
-      "id": "wood-grave-moss-tuft.228",
+      "id": "wood-grave-moss-tuft.225",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 525.969970703125,
       "z": 736.5999755859375,
@@ -23193,7 +23737,7 @@
       "scale": 1.0299999713897705
     },
     {
-      "id": "wood-grave-reeds-low.236",
+      "id": "wood-grave-reeds-low.235",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 521.469970703125,
       "z": 732.6400146484375,
@@ -23225,7 +23769,7 @@
       "scale": 0.7699999809265137
     },
     {
-      "id": "wood-grave-reeds-low.237",
+      "id": "wood-grave-reeds-low.236",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 517.4500122070312,
       "z": 718.260009765625,
@@ -23233,7 +23777,7 @@
       "scale": 1.2699999809265137
     },
     {
-      "id": "wood-grave-reeds-low.238",
+      "id": "wood-grave-reeds-low.237",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 523.030029296875,
       "z": 711.969970703125,
@@ -23241,7 +23785,7 @@
       "scale": 0.7799999713897705
     },
     {
-      "id": "wood-grave-moss-tuft.229",
+      "id": "wood-grave-moss-tuft.226",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 520.7000122070312,
       "z": 717.1300048828125,
@@ -23265,7 +23809,7 @@
       "scale": 1.1799999475479126
     },
     {
-      "id": "wood-grave-moss-tuft.230",
+      "id": "wood-grave-moss-tuft.227",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 516.6799926757812,
       "z": 703.27001953125,
@@ -23289,7 +23833,7 @@
       "scale": 1.090000033378601
     },
     {
-      "id": "wood-grave-moss-tuft.231",
+      "id": "wood-grave-moss-tuft.228",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 508.1000061035156,
       "z": 697.2000122070312,
@@ -23305,7 +23849,7 @@
       "scale": 1.190000057220459
     },
     {
-      "id": "wood-grave-reeds-low.239",
+      "id": "wood-grave-reeds-low.238",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 490.8699951171875,
       "z": 712.75,
@@ -23321,7 +23865,7 @@
       "scale": 0.8700000047683716
     },
     {
-      "id": "wood-grave-moss-tuft.232",
+      "id": "wood-grave-moss-tuft.229",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 491.760009765625,
       "z": 708.6500244140625,
@@ -23337,7 +23881,7 @@
       "scale": 1.2599999904632568
     },
     {
-      "id": "wood-grave-reeds-low.240",
+      "id": "wood-grave-reeds-low.239",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 488.4700012207031,
       "z": 729.7100219726562,
@@ -23361,7 +23905,7 @@
       "scale": 1.2000000476837158
     },
     {
-      "id": "wood-grave-moss-tuft.233",
+      "id": "wood-grave-moss-tuft.230",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 481.42999267578125,
       "z": 735.5800170898438,
@@ -23393,23 +23937,23 @@
       "scale": 0.8500000238418579
     },
     {
-      "id": "wood-grave-fern-upright.175",
-      "asset": "scenery.wood-grave-fern-upright",
+      "id": "wood-grave-ivy-heap.57",
+      "asset": "scenery.wood-grave-ivy-heap",
       "x": 168.39999389648438,
       "z": 429.7200012207031,
       "yaw": -0.07999999821186066,
       "scale": 1.399999976158142
     },
     {
-      "id": "wood-grave-rock-stone-d.18",
-      "asset": "scenery.wood-grave-rock-stone-d",
-      "x": 159.24000549316406,
-      "z": 485.6300048828125,
-      "yaw": 1.9900000095367432,
-      "scale": 2.109999895095825
+      "id": "wood-grave-rock-rubble-c.29",
+      "asset": "scenery.wood-grave-rock-rubble-c",
+      "x": 163.0,
+      "z": 515.2999877929688,
+      "yaw": -1.100000023841858,
+      "scale": 1.3899999856948853
     },
     {
-      "id": "wood-grave-ivy-heap.56",
+      "id": "wood-grave-ivy-heap.58",
       "asset": "scenery.wood-grave-ivy-heap",
       "x": 160.13999938964844,
       "z": 523.1599731445312,
@@ -23417,15 +23961,39 @@
       "scale": 1.2300000190734863
     },
     {
-      "id": "wood-grave-rock-stone-c.12",
-      "asset": "scenery.wood-grave-rock-stone-c",
+      "id": "wood-grave-fern-upright.175",
+      "asset": "scenery.wood-grave-fern-upright",
+      "x": 162.44000244140625,
+      "z": 531.1300048828125,
+      "yaw": 2.2200000286102295,
+      "scale": 1.4700000286102295
+    },
+    {
+      "id": "wood-grave-rock-stone-e.11",
+      "asset": "scenery.wood-grave-rock-stone-e",
+      "x": 202.63999938964844,
+      "z": 749.9400024414062,
+      "yaw": 0.12999999523162842,
+      "scale": 1.7300000190734863
+    },
+    {
+      "id": "wood-grave-rock-rubble-e.24",
+      "asset": "scenery.wood-grave-rock-rubble-e",
+      "x": 256.3299865722656,
+      "z": 748.719970703125,
+      "yaw": -1.5099999904632568,
+      "scale": 1.3899999856948853
+    },
+    {
+      "id": "wood-grave-rock-stone-e.12",
+      "asset": "scenery.wood-grave-rock-stone-e",
       "x": 315.9200134277344,
       "z": 753.9199829101562,
       "yaw": -1.659999966621399,
       "scale": 2.1500000953674316
     },
     {
-      "id": "wood-grave-moss-tuft.234",
+      "id": "wood-grave-moss-tuft.231",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 327.4100036621094,
       "z": 753.5599975585938,
@@ -23433,8 +24001,8 @@
       "scale": 1.840000033378601
     },
     {
-      "id": "wood-grave-rock-stone-a.16",
-      "asset": "scenery.wood-grave-rock-stone-a",
+      "id": "wood-grave-rock-stone-b.12",
+      "asset": "scenery.wood-grave-rock-stone-b",
       "x": 541.4400024414062,
       "z": 753.030029296875,
       "yaw": -0.9300000071525574,
@@ -23465,7 +24033,7 @@
       "scale": 0.8600000143051147
     },
     {
-      "id": "wood-grave-moss-tuft.235",
+      "id": "wood-grave-moss-tuft.232",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 404.739990234375,
       "z": 379.32000732421875,
@@ -23473,7 +24041,7 @@
       "scale": 0.7099999785423279
     },
     {
-      "id": "wood-grave-reeds-low.241",
+      "id": "wood-grave-reeds-low.240",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 393.239990234375,
       "z": 385.04998779296875,
@@ -23481,7 +24049,7 @@
       "scale": 0.9100000262260437
     },
     {
-      "id": "wood-grave-moss-tuft.236",
+      "id": "wood-grave-moss-tuft.233",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 396.3500061035156,
       "z": 389.7699890136719,
@@ -23489,7 +24057,7 @@
       "scale": 1.1799999475479126
     },
     {
-      "id": "wood-grave-moss-tuft.237",
+      "id": "wood-grave-moss-tuft.234",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 404.2799987792969,
       "z": 397.9800109863281,
@@ -23497,7 +24065,7 @@
       "scale": 1.1799999475479126
     },
     {
-      "id": "wood-grave-reeds-low.242",
+      "id": "wood-grave-reeds-low.241",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 421.4800109863281,
       "z": 390.45001220703125,
@@ -23505,15 +24073,7 @@
       "scale": 1.0700000524520874
     },
     {
-      "id": "wood-grave-moss-tuft.238",
-      "asset": "scenery.wood-grave-moss-tuft",
-      "x": 394.2099914550781,
-      "z": 385.1499938964844,
-      "yaw": 1.9500000476837158,
-      "scale": 2.0
-    },
-    {
-      "id": "wood-grave-moss-tuft.239",
+      "id": "wood-grave-moss-tuft.235",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 723.6599731445312,
       "z": 405.8800048828125,
@@ -23537,8 +24097,8 @@
       "scale": 1.0099999904632568
     },
     {
-      "id": "wood-grave-rock-boulder-b.5",
-      "asset": "scenery.wood-grave-rock-boulder-b",
+      "id": "wood-grave-rock-rubble-d.17",
+      "asset": "scenery.wood-grave-rock-rubble-d",
       "x": 717.9000244140625,
       "z": 415.6000061035156,
       "yaw": -0.07999999821186066,
@@ -23553,7 +24113,7 @@
       "scale": 1.190000057220459
     },
     {
-      "id": "wood-grave-reeds-low.243",
+      "id": "wood-grave-reeds-low.242",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 664.719970703125,
       "z": 413.92999267578125,
@@ -23561,7 +24121,7 @@
       "scale": 1.2100000381469727
     },
     {
-      "id": "wood-grave-reeds-low.244",
+      "id": "wood-grave-reeds-low.243",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 673.3699951171875,
       "z": 415.29998779296875,
@@ -23569,7 +24129,7 @@
       "scale": 0.7200000286102295
     },
     {
-      "id": "wood-grave-moss-tuft.240",
+      "id": "wood-grave-moss-tuft.236",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 673.5599975585938,
       "z": 419.32000732421875,
@@ -23585,7 +24145,7 @@
       "scale": 1.25
     },
     {
-      "id": "wood-grave-reeds-low.245",
+      "id": "wood-grave-reeds-low.244",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 670.4299926757812,
       "z": 425.17999267578125,
@@ -23593,7 +24153,7 @@
       "scale": 1.090000033378601
     },
     {
-      "id": "wood-grave-reeds-low.246",
+      "id": "wood-grave-reeds-low.245",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 452.9100036621094,
       "z": 457.760009765625,
@@ -23617,7 +24177,7 @@
       "scale": 0.9399999976158142
     },
     {
-      "id": "wood-grave-moss-tuft.241",
+      "id": "wood-grave-moss-tuft.237",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 465.1400146484375,
       "z": 461.30999755859375,
@@ -23625,7 +24185,7 @@
       "scale": 0.7400000095367432
     },
     {
-      "id": "wood-grave-reeds-low.247",
+      "id": "wood-grave-reeds-low.246",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 474.5199890136719,
       "z": 469.04998779296875,
@@ -23649,7 +24209,7 @@
       "scale": 0.9599999785423279
     },
     {
-      "id": "wood-grave-reeds-low.248",
+      "id": "wood-grave-reeds-low.247",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 478.82000732421875,
       "z": 477.4700012207031,
@@ -23657,7 +24217,7 @@
       "scale": 0.8700000047683716
     },
     {
-      "id": "wood-grave-reeds-low.249",
+      "id": "wood-grave-reeds-low.248",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 476.7900085449219,
       "z": 477.2300109863281,
@@ -23665,7 +24225,7 @@
       "scale": 0.8399999737739563
     },
     {
-      "id": "wood-grave-reeds-low.250",
+      "id": "wood-grave-reeds-low.249",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 476.5899963378906,
       "z": 474.010009765625,
@@ -23689,7 +24249,7 @@
       "scale": 0.8600000143051147
     },
     {
-      "id": "wood-grave-reeds-low.251",
+      "id": "wood-grave-reeds-low.250",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 470.1099853515625,
       "z": 489.2200012207031,
@@ -23721,15 +24281,23 @@
       "scale": 1.1399999856948853
     },
     {
-      "id": "wood-grave-rock-stone-d.19",
-      "asset": "scenery.wood-grave-rock-stone-d",
+      "id": "wood-grave-rock-rubble-b.23",
+      "asset": "scenery.wood-grave-rock-rubble-b",
+      "x": 454.6600036621094,
+      "z": 458.79998779296875,
+      "yaw": 1.4299999475479126,
+      "scale": 1.590000033378601
+    },
+    {
+      "id": "wood-grave-rock-rubble-a.19",
+      "asset": "scenery.wood-grave-rock-rubble-a",
       "x": 446.25,
       "z": 469.07000732421875,
       "yaw": -1.090000033378601,
       "scale": 2.0399999618530273
     },
     {
-      "id": "wood-grave-reeds-low.252",
+      "id": "wood-grave-reeds-low.251",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 431.3900146484375,
       "z": 485.82000732421875,
@@ -23737,7 +24305,7 @@
       "scale": 1.159999966621399
     },
     {
-      "id": "wood-grave-reeds-low.253",
+      "id": "wood-grave-reeds-low.252",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 427.1400146484375,
       "z": 486.3500061035156,
@@ -23745,7 +24313,7 @@
       "scale": 0.8199999928474426
     },
     {
-      "id": "wood-grave-reeds-low.254",
+      "id": "wood-grave-reeds-low.253",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 421.75,
       "z": 489.3699951171875,
@@ -23769,7 +24337,7 @@
       "scale": 1.1100000143051147
     },
     {
-      "id": "wood-grave-moss-tuft.242",
+      "id": "wood-grave-moss-tuft.238",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 426.1499938964844,
       "z": 509.9800109863281,
@@ -23793,7 +24361,7 @@
       "scale": 0.9700000286102295
     },
     {
-      "id": "wood-grave-reeds-low.255",
+      "id": "wood-grave-reeds-low.254",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 437.6000061035156,
       "z": 517.5399780273438,
@@ -23801,7 +24369,7 @@
       "scale": 0.7400000095367432
     },
     {
-      "id": "wood-grave-reeds-low.256",
+      "id": "wood-grave-reeds-low.255",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 446.9200134277344,
       "z": 509.8399963378906,
@@ -23825,16 +24393,24 @@
       "scale": 1.1100000143051147
     },
     {
-      "id": "wood-grave-ivy-heap.57",
-      "asset": "scenery.wood-grave-ivy-heap",
+      "id": "wood-grave-moss-tuft.239",
+      "asset": "scenery.wood-grave-moss-tuft",
       "x": 418.5899963378906,
       "z": 497.8500061035156,
       "yaw": 1.8799999952316284,
       "scale": 1.3600000143051147
     },
     {
-      "id": "wood-grave-rock-stone-c.13",
-      "asset": "scenery.wood-grave-rock-stone-c",
+      "id": "wood-grave-rock-stone-d.7",
+      "asset": "scenery.wood-grave-rock-stone-d",
+      "x": 420.5299987792969,
+      "z": 505.3800048828125,
+      "yaw": 0.7400000095367432,
+      "scale": 1.2899999618530273
+    },
+    {
+      "id": "wood-grave-rock-stone-d.8",
+      "asset": "scenery.wood-grave-rock-stone-d",
       "x": 439.82000732421875,
       "z": 490.3500061035156,
       "yaw": 0.7400000095367432,
@@ -23849,7 +24425,7 @@
       "scale": 1.159999966621399
     },
     {
-      "id": "wood-grave-reeds-low.257",
+      "id": "wood-grave-reeds-low.256",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 169.42999267578125,
       "z": 551.1199951171875,
@@ -23857,7 +24433,7 @@
       "scale": 1.100000023841858
     },
     {
-      "id": "wood-grave-reeds-low.258",
+      "id": "wood-grave-reeds-low.257",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 176.02999877929688,
       "z": 556.9199829101562,
@@ -23905,7 +24481,7 @@
       "scale": 0.8700000047683716
     },
     {
-      "id": "wood-grave-reeds-low.259",
+      "id": "wood-grave-reeds-low.258",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 223.27999877929688,
       "z": 549.9600219726562,
@@ -23913,7 +24489,7 @@
       "scale": 1.25
     },
     {
-      "id": "wood-grave-moss-tuft.243",
+      "id": "wood-grave-moss-tuft.240",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 233.4199981689453,
       "z": 554.1799926757812,
@@ -23961,7 +24537,7 @@
       "scale": 1.1100000143051147
     },
     {
-      "id": "wood-grave-moss-tuft.244",
+      "id": "wood-grave-moss-tuft.241",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 493.3500061035156,
       "z": 584.4600219726562,
@@ -23969,7 +24545,7 @@
       "scale": 0.8299999833106995
     },
     {
-      "id": "wood-grave-moss-tuft.245",
+      "id": "wood-grave-moss-tuft.242",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 488.95001220703125,
       "z": 578.8499755859375,
@@ -23977,7 +24553,7 @@
       "scale": 1.25
     },
     {
-      "id": "wood-grave-reeds-low.260",
+      "id": "wood-grave-reeds-low.259",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 498.3599853515625,
       "z": 594.6199951171875,
@@ -23985,7 +24561,7 @@
       "scale": 0.9399999976158142
     },
     {
-      "id": "wood-grave-reeds-low.261",
+      "id": "wood-grave-reeds-low.260",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 486.5199890136719,
       "z": 598.780029296875,
@@ -23993,7 +24569,7 @@
       "scale": 1.0700000524520874
     },
     {
-      "id": "wood-grave-reeds-low.262",
+      "id": "wood-grave-reeds-low.261",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 493.1000061035156,
       "z": 596.8499755859375,
@@ -24001,7 +24577,7 @@
       "scale": 1.0199999809265137
     },
     {
-      "id": "wood-grave-moss-tuft.246",
+      "id": "wood-grave-moss-tuft.243",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 477.7900085449219,
       "z": 616.5,
@@ -24017,7 +24593,7 @@
       "scale": 1.1299999952316284
     },
     {
-      "id": "wood-grave-moss-tuft.247",
+      "id": "wood-grave-moss-tuft.244",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 467.1099853515625,
       "z": 622.1400146484375,
@@ -24033,7 +24609,7 @@
       "scale": 1.1100000143051147
     },
     {
-      "id": "wood-grave-reeds-low.263",
+      "id": "wood-grave-reeds-low.262",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 442.94000244140625,
       "z": 610.27001953125,
@@ -24041,7 +24617,7 @@
       "scale": 1.25
     },
     {
-      "id": "wood-grave-reeds-low.264",
+      "id": "wood-grave-reeds-low.263",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 442.4100036621094,
       "z": 614.030029296875,
@@ -24065,7 +24641,7 @@
       "scale": 0.949999988079071
     },
     {
-      "id": "wood-grave-reeds-low.265",
+      "id": "wood-grave-reeds-low.264",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 465.6400146484375,
       "z": 599.1400146484375,
@@ -24073,7 +24649,7 @@
       "scale": 0.7200000286102295
     },
     {
-      "id": "wood-grave-reeds-low.266",
+      "id": "wood-grave-reeds-low.265",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 471.6199951171875,
       "z": 596.8499755859375,
@@ -24089,15 +24665,31 @@
       "scale": 0.7799999713897705
     },
     {
-      "id": "wood-grave-rock-stone-f.19",
-      "asset": "scenery.wood-grave-rock-stone-f",
+      "id": "wood-grave-rock-rubble-c.30",
+      "asset": "scenery.wood-grave-rock-rubble-c",
+      "x": 484.1499938964844,
+      "z": 578.989990234375,
+      "yaw": 2.5,
+      "scale": 1.409999966621399
+    },
+    {
+      "id": "wood-grave-rock-rubble-c.31",
+      "asset": "scenery.wood-grave-rock-rubble-c",
+      "x": 464.70001220703125,
+      "z": 621.030029296875,
+      "yaw": 2.1600000858306885,
+      "scale": 1.3799999952316284
+    },
+    {
+      "id": "wood-grave-rock-rubble-c.32",
+      "asset": "scenery.wood-grave-rock-rubble-c",
       "x": 472.4700012207031,
       "z": 597.989990234375,
       "yaw": -0.8600000143051147,
       "scale": 1.6699999570846558
     },
     {
-      "id": "wood-grave-reeds-low.267",
+      "id": "wood-grave-reeds-low.266",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 476.6000061035156,
       "z": 581.239990234375,
@@ -24113,7 +24705,7 @@
       "scale": 1.2000000476837158
     },
     {
-      "id": "wood-grave-moss-tuft.248",
+      "id": "wood-grave-moss-tuft.245",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 380.1000061035156,
       "z": 657.0399780273438,
@@ -24147,21 +24739,13 @@
     {
       "id": "wood-grave-reeds-tall.203",
       "asset": "scenery.wood-grave-reeds-tall",
-      "x": 407.0299987792969,
-      "z": 693.6199951171875,
-      "yaw": -1.6100000143051147,
-      "scale": 0.8100000023841858
-    },
-    {
-      "id": "wood-grave-reeds-tall.204",
-      "asset": "scenery.wood-grave-reeds-tall",
       "x": 410.3299865722656,
       "z": 690.530029296875,
       "yaw": 2.4600000381469727,
       "scale": 0.8999999761581421
     },
     {
-      "id": "wood-grave-reeds-tall.205",
+      "id": "wood-grave-reeds-tall.204",
       "asset": "scenery.wood-grave-reeds-tall",
       "x": 406.94000244140625,
       "z": 697.219970703125,
@@ -24169,7 +24753,7 @@
       "scale": 0.9599999785423279
     },
     {
-      "id": "wood-grave-moss-tuft.249",
+      "id": "wood-grave-moss-tuft.246",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 405.29998779296875,
       "z": 706.9400024414062,
@@ -24185,7 +24769,7 @@
       "scale": 1.1699999570846558
     },
     {
-      "id": "wood-grave-reeds-tall.206",
+      "id": "wood-grave-reeds-tall.205",
       "asset": "scenery.wood-grave-reeds-tall",
       "x": 398.29998779296875,
       "z": 716.3900146484375,
@@ -24193,7 +24777,7 @@
       "scale": 1.25
     },
     {
-      "id": "wood-grave-reeds-low.268",
+      "id": "wood-grave-reeds-low.267",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 402.6199951171875,
       "z": 721.6400146484375,
@@ -24201,7 +24785,7 @@
       "scale": 0.9399999976158142
     },
     {
-      "id": "wood-grave-moss-tuft.250",
+      "id": "wood-grave-moss-tuft.247",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 400.0400085449219,
       "z": 722.7999877929688,
@@ -24209,7 +24793,7 @@
       "scale": 1.1699999570846558
     },
     {
-      "id": "wood-grave-moss-tuft.251",
+      "id": "wood-grave-moss-tuft.248",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 397.239990234375,
       "z": 720.280029296875,
@@ -24217,7 +24801,7 @@
       "scale": 1.059999942779541
     },
     {
-      "id": "wood-grave-reeds-low.269",
+      "id": "wood-grave-reeds-low.268",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 408.4599914550781,
       "z": 729.0499877929688,
@@ -24257,7 +24841,7 @@
       "scale": 0.7099999785423279
     },
     {
-      "id": "wood-grave-reeds-tall.207",
+      "id": "wood-grave-reeds-tall.206",
       "asset": "scenery.wood-grave-reeds-tall",
       "x": 433.3399963378906,
       "z": 740.1199951171875,
@@ -24273,7 +24857,7 @@
       "scale": 1.0800000429153442
     },
     {
-      "id": "wood-grave-reeds-low.270",
+      "id": "wood-grave-reeds-low.269",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 370.239990234375,
       "z": 664.8200073242188,
@@ -24281,7 +24865,7 @@
       "scale": 0.9700000286102295
     },
     {
-      "id": "wood-grave-reeds-low.271",
+      "id": "wood-grave-reeds-low.270",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 367.1000061035156,
       "z": 666.030029296875,
@@ -24297,7 +24881,7 @@
       "scale": 0.9300000071525574
     },
     {
-      "id": "wood-grave-moss-tuft.252",
+      "id": "wood-grave-moss-tuft.249",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 363.20001220703125,
       "z": 674.27001953125,
@@ -24305,7 +24889,7 @@
       "scale": 0.9399999976158142
     },
     {
-      "id": "wood-grave-reeds-low.272",
+      "id": "wood-grave-reeds-low.271",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 362.67999267578125,
       "z": 676.969970703125,
@@ -24321,7 +24905,7 @@
       "scale": 0.7200000286102295
     },
     {
-      "id": "wood-grave-moss-tuft.253",
+      "id": "wood-grave-moss-tuft.250",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 362.8500061035156,
       "z": 679.6099853515625,
@@ -24329,7 +24913,7 @@
       "scale": 1.059999942779541
     },
     {
-      "id": "wood-grave-reeds-low.273",
+      "id": "wood-grave-reeds-low.272",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 367.1300048828125,
       "z": 686.7899780273438,
@@ -24345,7 +24929,7 @@
       "scale": 0.9399999976158142
     },
     {
-      "id": "wood-grave-reeds-low.274",
+      "id": "wood-grave-reeds-low.273",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 370.8399963378906,
       "z": 693.239990234375,
@@ -24369,7 +24953,7 @@
       "scale": 0.7599999904632568
     },
     {
-      "id": "wood-grave-moss-tuft.254",
+      "id": "wood-grave-moss-tuft.251",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 363.80999755859375,
       "z": 708.5999755859375,
@@ -24377,15 +24961,7 @@
       "scale": 1.0199999809265137
     },
     {
-      "id": "wood-grave-reeds-low.275",
-      "asset": "scenery.wood-grave-reeds-low",
-      "x": 366.2300109863281,
-      "z": 708.8300170898438,
-      "yaw": 0.3199999928474426,
-      "scale": 1.1799999475479126
-    },
-    {
-      "id": "wood-grave-reeds-low.276",
+      "id": "wood-grave-reeds-low.274",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 358.32000732421875,
       "z": 722.3699951171875,
@@ -24401,7 +24977,7 @@
       "scale": 0.7200000286102295
     },
     {
-      "id": "wood-grave-moss-tuft.255",
+      "id": "wood-grave-moss-tuft.252",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 355.94000244140625,
       "z": 725.5800170898438,
@@ -24417,15 +24993,7 @@
       "scale": 1.1799999475479126
     },
     {
-      "id": "wood-grave-reeds-low.277",
-      "asset": "scenery.wood-grave-reeds-low",
-      "x": 342.760009765625,
-      "z": 730.8400268554688,
-      "yaw": -1.75,
-      "scale": 0.7400000095367432
-    },
-    {
-      "id": "wood-grave-moss-tuft.256",
+      "id": "wood-grave-moss-tuft.253",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 382.3299865722656,
       "z": 689.4600219726562,
@@ -24441,7 +25009,7 @@
       "scale": 0.75
     },
     {
-      "id": "wood-grave-reeds-low.278",
+      "id": "wood-grave-reeds-low.275",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 386.1499938964844,
       "z": 685.5900268554688,
@@ -24457,7 +25025,7 @@
       "scale": 0.8899999856948853
     },
     {
-      "id": "wood-grave-reeds-low.279",
+      "id": "wood-grave-reeds-low.276",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 394.29998779296875,
       "z": 692.5499877929688,
@@ -24465,7 +25033,7 @@
       "scale": 0.9599999785423279
     },
     {
-      "id": "wood-grave-reeds-low.280",
+      "id": "wood-grave-reeds-low.277",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 383.6300048828125,
       "z": 697.510009765625,
@@ -24473,7 +25041,7 @@
       "scale": 1.059999942779541
     },
     {
-      "id": "wood-grave-reeds-tall.208",
+      "id": "wood-grave-reeds-tall.207",
       "asset": "scenery.wood-grave-reeds-tall",
       "x": 388.9200134277344,
       "z": 698.0499877929688,
@@ -24481,7 +25049,7 @@
       "scale": 0.9200000166893005
     },
     {
-      "id": "wood-grave-reeds-tall.209",
+      "id": "wood-grave-reeds-tall.208",
       "asset": "scenery.wood-grave-reeds-tall",
       "x": 262.04998779296875,
       "z": 700.1799926757812,
@@ -24489,7 +25057,7 @@
       "scale": 1.2200000286102295
     },
     {
-      "id": "wood-grave-moss-tuft.257",
+      "id": "wood-grave-moss-tuft.254",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 267.2300109863281,
       "z": 694.0900268554688,
@@ -24497,7 +25065,7 @@
       "scale": 0.9599999785423279
     },
     {
-      "id": "wood-grave-reeds-tall.210",
+      "id": "wood-grave-reeds-tall.209",
       "asset": "scenery.wood-grave-reeds-tall",
       "x": 266.92999267578125,
       "z": 696.2899780273438,
@@ -24505,7 +25073,7 @@
       "scale": 0.9800000190734863
     },
     {
-      "id": "wood-grave-moss-tuft.258",
+      "id": "wood-grave-moss-tuft.255",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 276.25,
       "z": 702.2999877929688,
@@ -24513,7 +25081,7 @@
       "scale": 1.1799999475479126
     },
     {
-      "id": "wood-grave-moss-tuft.259",
+      "id": "wood-grave-moss-tuft.256",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 274.6499938964844,
       "z": 701.780029296875,
@@ -24521,7 +25089,7 @@
       "scale": 0.8799999952316284
     },
     {
-      "id": "wood-grave-moss-tuft.260",
+      "id": "wood-grave-moss-tuft.257",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 277.5199890136719,
       "z": 706.25,
@@ -24529,7 +25097,7 @@
       "scale": 0.9100000262260437
     },
     {
-      "id": "wood-grave-moss-tuft.261",
+      "id": "wood-grave-moss-tuft.258",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 277.2099914550781,
       "z": 711.4199829101562,
@@ -24537,7 +25105,7 @@
       "scale": 1.2899999618530273
     },
     {
-      "id": "wood-grave-moss-tuft.262",
+      "id": "wood-grave-moss-tuft.259",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 277.739990234375,
       "z": 715.2899780273438,
@@ -24553,7 +25121,7 @@
       "scale": 1.0499999523162842
     },
     {
-      "id": "wood-grave-moss-tuft.263",
+      "id": "wood-grave-moss-tuft.260",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 283.760009765625,
       "z": 723.7999877929688,
@@ -24561,7 +25129,7 @@
       "scale": 1.0299999713897705
     },
     {
-      "id": "wood-grave-moss-tuft.264",
+      "id": "wood-grave-moss-tuft.261",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 278.3699951171875,
       "z": 720.010009765625,
@@ -24569,7 +25137,7 @@
       "scale": 0.7599999904632568
     },
     {
-      "id": "wood-grave-reeds-tall.211",
+      "id": "wood-grave-reeds-tall.210",
       "asset": "scenery.wood-grave-reeds-tall",
       "x": 286.07000732421875,
       "z": 727.6199951171875,
@@ -24577,7 +25145,7 @@
       "scale": 1.0800000429153442
     },
     {
-      "id": "wood-grave-reeds-low.281",
+      "id": "wood-grave-reeds-low.278",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 302.69000244140625,
       "z": 737.6199951171875,
@@ -24585,7 +25153,7 @@
       "scale": 0.9300000071525574
     },
     {
-      "id": "wood-grave-moss-tuft.265",
+      "id": "wood-grave-moss-tuft.262",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 300.760009765625,
       "z": 734.280029296875,
@@ -24593,7 +25161,7 @@
       "scale": 0.800000011920929
     },
     {
-      "id": "wood-grave-reeds-low.282",
+      "id": "wood-grave-reeds-low.279",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 299.82000732421875,
       "z": 729.2999877929688,
@@ -24601,7 +25169,7 @@
       "scale": 0.9300000071525574
     },
     {
-      "id": "wood-grave-moss-tuft.266",
+      "id": "wood-grave-moss-tuft.263",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 307.3699951171875,
       "z": 739.280029296875,
@@ -24625,6 +25193,22 @@
       "scale": 0.7699999809265137
     },
     {
+      "id": "wood-grave-rock-stone-e.13",
+      "asset": "scenery.wood-grave-rock-stone-e",
+      "x": 302.4599914550781,
+      "z": 738.4099731445312,
+      "yaw": 0.20999999344348907,
+      "scale": 1.3200000524520874
+    },
+    {
+      "id": "wood-grave-rock-rubble-d.18",
+      "asset": "scenery.wood-grave-rock-rubble-d",
+      "x": 316.5400085449219,
+      "z": 747.1500244140625,
+      "yaw": 2.5,
+      "scale": 2.059999942779541
+    },
+    {
       "id": "wood-grave-fern-upright.208",
       "asset": "scenery.wood-grave-fern-upright",
       "x": 326.07000732421875,
@@ -24633,7 +25217,7 @@
       "scale": 1.9500000476837158
     },
     {
-      "id": "wood-grave-moss-tuft.267",
+      "id": "wood-grave-moss-tuft.264",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 254.10000610351562,
       "z": 707.8599853515625,
@@ -24641,7 +25225,7 @@
       "scale": 1.1299999952316284
     },
     {
-      "id": "wood-grave-reeds-tall.212",
+      "id": "wood-grave-reeds-tall.211",
       "asset": "scenery.wood-grave-reeds-tall",
       "x": 255.9600067138672,
       "z": 705.8300170898438,
@@ -24657,7 +25241,7 @@
       "scale": 0.949999988079071
     },
     {
-      "id": "wood-grave-moss-tuft.268",
+      "id": "wood-grave-moss-tuft.265",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 598.4099731445312,
       "z": 726.1799926757812,
@@ -24665,7 +25249,7 @@
       "scale": 1.0700000524520874
     },
     {
-      "id": "wood-grave-moss-tuft.269",
+      "id": "wood-grave-moss-tuft.266",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 609.4099731445312,
       "z": 733.7000122070312,
@@ -24673,7 +25257,7 @@
       "scale": 0.7400000095367432
     },
     {
-      "id": "wood-grave-reeds-low.283",
+      "id": "wood-grave-reeds-low.280",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 614.8800048828125,
       "z": 745.3900146484375,
@@ -24689,7 +25273,7 @@
       "scale": 0.9800000190734863
     },
     {
-      "id": "wood-grave-reeds-tall.213",
+      "id": "wood-grave-reeds-tall.212",
       "asset": "scenery.wood-grave-reeds-tall",
       "x": 641.5599975585938,
       "z": 744.3400268554688,
@@ -24713,14 +25297,14 @@
       "scale": 0.699999988079071
     },
     {
-      "id": "wood-grave-reeds-low.284",
+      "id": "wood-grave-reeds-low.281",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 657.6099853515625,
       "z": 749.9600219726562,
       "yaw": 2.4800000190734863
     },
     {
-      "id": "wood-grave-moss-tuft.270",
+      "id": "wood-grave-moss-tuft.267",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 654.1099853515625,
       "z": 743.1300048828125,
@@ -24736,7 +25320,7 @@
       "scale": 1.2400000095367432
     },
     {
-      "id": "wood-grave-reeds-low.285",
+      "id": "wood-grave-reeds-low.282",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 661.6099853515625,
       "z": 752.0,
@@ -24744,7 +25328,7 @@
       "scale": 0.7699999809265137
     },
     {
-      "id": "wood-grave-reeds-low.286",
+      "id": "wood-grave-reeds-low.283",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 670.1599731445312,
       "z": 749.5,
@@ -24752,7 +25336,7 @@
       "scale": 1.100000023841858
     },
     {
-      "id": "wood-grave-reeds-low.287",
+      "id": "wood-grave-reeds-low.284",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 670.719970703125,
       "z": 755.1500244140625,
@@ -24768,7 +25352,7 @@
       "scale": 1.0199999809265137
     },
     {
-      "id": "wood-grave-reeds-low.288",
+      "id": "wood-grave-reeds-low.285",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 663.9299926757812,
       "z": 752.8300170898438,
@@ -24776,7 +25360,7 @@
       "scale": 0.699999988079071
     },
     {
-      "id": "wood-grave-moss-tuft.271",
+      "id": "wood-grave-moss-tuft.268",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 664.72998046875,
       "z": 756.6799926757812,
@@ -24792,7 +25376,7 @@
       "scale": 0.7699999809265137
     },
     {
-      "id": "wood-grave-reeds-low.289",
+      "id": "wood-grave-reeds-low.286",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 662.9199829101562,
       "z": 758.3599853515625,
@@ -24808,7 +25392,7 @@
       "scale": 1.149999976158142
     },
     {
-      "id": "wood-grave-moss-tuft.272",
+      "id": "wood-grave-moss-tuft.269",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 656.3300170898438,
       "z": 754.280029296875,
@@ -24816,7 +25400,7 @@
       "scale": 1.100000023841858
     },
     {
-      "id": "wood-grave-moss-tuft.273",
+      "id": "wood-grave-moss-tuft.270",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 655.969970703125,
       "z": 758.72998046875,
@@ -24824,7 +25408,7 @@
       "scale": 0.8199999928474426
     },
     {
-      "id": "wood-grave-reeds-tall.214",
+      "id": "wood-grave-reeds-tall.213",
       "asset": "scenery.wood-grave-reeds-tall",
       "x": 652.6400146484375,
       "z": 752.9500122070312,
@@ -24832,7 +25416,7 @@
       "scale": 0.800000011920929
     },
     {
-      "id": "wood-grave-reeds-low.290",
+      "id": "wood-grave-reeds-low.287",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 645.5499877929688,
       "z": 758.3099975585938,
@@ -24840,7 +25424,7 @@
       "scale": 0.8899999856948853
     },
     {
-      "id": "wood-grave-moss-tuft.274",
+      "id": "wood-grave-moss-tuft.271",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 641.27001953125,
       "z": 757.1099853515625,
@@ -24848,7 +25432,7 @@
       "scale": 1.0700000524520874
     },
     {
-      "id": "wood-grave-moss-tuft.275",
+      "id": "wood-grave-moss-tuft.272",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 634.3599853515625,
       "z": 752.0399780273438,
@@ -24888,7 +25472,7 @@
       "scale": 1.2000000476837158
     },
     {
-      "id": "wood-grave-moss-tuft.276",
+      "id": "wood-grave-moss-tuft.273",
       "asset": "scenery.wood-grave-moss-tuft",
       "x": 613.030029296875,
       "z": 757.8800048828125,
@@ -24896,7 +25480,7 @@
       "scale": 0.9200000166893005
     },
     {
-      "id": "wood-grave-reeds-low.291",
+      "id": "wood-grave-reeds-low.288",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 610.280029296875,
       "z": 754.239990234375,
@@ -24904,7 +25488,7 @@
       "scale": 0.7799999713897705
     },
     {
-      "id": "wood-grave-reeds-low.292",
+      "id": "wood-grave-reeds-low.289",
       "asset": "scenery.wood-grave-reeds-low",
       "x": 563.0999755859375,
       "z": 756.8699951171875,
@@ -24912,7 +25496,7 @@
       "scale": 0.9900000095367432
     },
     {
-      "id": "wood-grave-reeds-tall.215",
+      "id": "wood-grave-reeds-tall.214",
       "asset": "scenery.wood-grave-reeds-tall",
       "x": 590.75,
       "z": 735.02001953125,
@@ -24920,7 +25504,7 @@
       "scale": 0.8799999952316284
     },
     {
-      "id": "wood-grave-reeds-tall.216",
+      "id": "wood-grave-reeds-tall.215",
       "asset": "scenery.wood-grave-reeds-tall",
       "x": 585.1500244140625,
       "z": 739.0,
@@ -24928,16 +25512,24 @@
       "scale": 0.9800000190734863
     },
     {
-      "id": "wood-grave-moss-tuft.277",
-      "asset": "scenery.wood-grave-moss-tuft",
+      "id": "wood-grave-rock-rubble-e.25",
+      "asset": "scenery.wood-grave-rock-rubble-e",
       "x": 595.260009765625,
       "z": 727.47998046875,
       "yaw": 0.4699999988079071,
       "scale": 2.1600000858306885
     },
     {
-      "id": "wood-grave-rock-stone-b.13",
-      "asset": "scenery.wood-grave-rock-stone-b",
+      "id": "wood-grave-rock-rubble-c.33",
+      "asset": "scenery.wood-grave-rock-rubble-c",
+      "x": 662.6799926757812,
+      "z": 752.5499877929688,
+      "yaw": -2.5899999141693115,
+      "scale": 1.8799999952316284
+    },
+    {
+      "id": "wood-grave-rock-stone-d.9",
+      "asset": "scenery.wood-grave-rock-stone-d",
       "x": 652.5900268554688,
       "z": 756.030029296875,
       "yaw": -1.3899999856948853,
