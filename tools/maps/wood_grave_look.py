@@ -136,6 +136,19 @@ def chains(points, gap):
     return out
 
 
+def smooth(x, z, scale, seed):
+    """Smooth value noise in 0..1 (as tools/terrain/paint_soils.py's)."""
+    def hash2(i, j):
+        h = (i * 374761393 + j * 668265263 + seed * 2147483647) & 0xFFFFFFFF
+        h = ((h ^ (h >> 13)) * 1274126177) & 0xFFFFFFFF
+        return (h ^ (h >> 16)) / 0xFFFFFFFF
+    i, j = math.floor(x / scale), math.floor(z / scale)
+    fx, fz = x / scale - i, z / scale - j
+    fx, fz = fx * fx * (3 - 2 * fx), fz * fz * (3 - 2 * fz)
+    a, b, c, d = hash2(i, j), hash2(i + 1, j), hash2(i, j + 1), hash2(i + 1, j + 1)
+    return (a + (b - a) * fx) * (1 - fz) + (c + (d - c) * fx) * fz
+
+
 def thin(points, spacing):
     kept = []
     for p in points:
@@ -427,6 +440,35 @@ class Dresser:
         kept = self.keep_playable(objs, placed, 'Wood Grave Look: features')
         print('features:', len(spots[:FEATURES]), 'outcrops a side,', len(kept), 'pieces,', len(placed) - len(kept), 'dropped')
 
+    def shoreline(self):
+        """The frame's bank with the water, which runs along the play area's straight edge,
+        made organic: wiggly strokes of forest floor painted cell by cell a few metres into
+        the water (block paint: kinds at any angle, levels untouched)."""
+        cols = self.cols
+        pts = []
+        for j in range(cols.side):
+            for i in range(cols.side):
+                if not cols.frame(i, j):
+                    continue
+                for di, dj in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    if cols.water(i + di, j + dj):
+                        x, z = cols.centre(i, j)
+                        pts.append((x + 2.0 * di, z + 2.0 * dj, di, dj))
+        laid = 0
+        # A wandering line along the bank, pushed into the water by smooth noise.
+        for chain in chains(thin([(p[0], p[1]) for p in pts], 3.0), 6.0):
+            if len(chain) < 3:
+                continue
+            look = {(round(p[0]), round(p[1])): (p[2], p[3]) for p in pts}
+            stroke = []
+            for x, z in chain:
+                di, dj = look.get((round(x), round(z)), (0, 0))
+                push = 3.0 + 9.0 * smooth(x, z, 31, 503)
+                stroke.append([round(x + di * push, 2), round(z + dj * push, 2)])
+            self.c.call('map_blocks', map=M, op='cells', kind='wall', points=stroke, radius=3.5)
+            laid += 1
+        print('shoreline:', laid, 'strokes')
+
     def shore_chains(self):
         cols = self.cols
         shore = cols.edges(lambda a, b: cols.water(*a) and cols.at(*b) is not None and not cols.water(*b))
@@ -439,7 +481,9 @@ class Dresser:
         land = cols.edges(lambda a, b: (cols.open(*a) or cols.frame(*a)) and cols.water(*b))
         laid = 0
         for chain in chains(thin([cols.centre(i, j) for i, j in land], 6.0), 14.0):
-            laid += self.scatter('scatter.bank', chain, radius=6, density=0.3, mode='bank', reach=3)
+            # The frame's banks fuller: its edge with the water is a straight line otherwise.
+            frame = cols.frame(*cols.column(*chain[0]))
+            laid += self.scatter('scatter.bank', chain, radius=6, density=0.55 if frame else 0.3, mode='bank', reach=4 if frame else 3)
             laid += self.scatter('scatter.rim-stones', chain, radius=6, density=0.5, mode='bank', reach=2, scale=[1.2, 2.2])
         print('banks laid', laid)
 
@@ -528,7 +572,7 @@ class Dresser:
         return kept
 
 
-PHASES = ['landmarks', 'wells', 'camps', 'frame', 'giants', 'edge', 'rims', 'banks', 'water', 'groves', 'features']
+PHASES = ['landmarks', 'shoreline', 'wells', 'camps', 'frame', 'giants', 'edge', 'rims', 'banks', 'water', 'groves', 'features']
 
 
 def shot(argv):

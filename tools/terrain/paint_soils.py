@@ -188,6 +188,15 @@ def main():
             for cx in range(span):
                 bi, bj = cx // 4, cz // 4
                 frame[cz * span + cx] = braw[4 * (bj * bside + bi) + 1] == 2
+        # Kinds painted cell by cell over the columns (`terrain/block-paint.grid`: 0 keeps the
+        # column's, otherwise kind + 1).
+        painted = os.path.join(terrain, 'block-paint.grid')
+        if os.path.exists(painted):
+            _, pw, _, praw = grids.read(painted)
+            if pw == span:
+                for i in range(n):
+                    if praw[i]:
+                        frame[i] = praw[i] - 1 == 2
     level, wet = [0] * n, [False] * n
     for cz in range(span):
         for cx in range(span):
@@ -238,7 +247,10 @@ def main():
                 out[i] = a.wet
                 continue
             if frame[i]:
-                out[i] = a.frame
+                # The frame's own shores take the edge band too, so its bank is stony, not a
+                # straight line.
+                edge = a.edge_reach * (0.8 + 1.2 * noise(x, z, 5, 239))
+                out[i] = a.edge if a.edge is not None and to_shore[i] < edge else a.frame
                 continue
             band = a.tops_reach * (0.6 + 0.8 * noise(x, z, 9, 211))
             wander = 0.5 + noise(x, z, 7, 223)
