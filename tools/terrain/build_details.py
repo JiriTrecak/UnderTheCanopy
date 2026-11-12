@@ -421,7 +421,8 @@ def main():
             rgba = np.ascontiguousarray(np.rot90(rgba, entry['turn']))
         w, h = entry['span'][0] * cell, entry['span'][1] * cell
         colour, cover, height_map = piece(rgba, group, w, h)
-        ys, xs = np.nonzero(cover > 0.3)
+        # Visible: the cover over 0.3, or over half its most for a faint stain.
+        ys, xs = np.nonzero(cover > min(0.3, 0.5 * float(cover.max())))
         long_px = max(xs.max() - xs.min() + 1, ys.max() - ys.min() + 1)
         # A piece's width in the set is its square's; what is asked for is the visible side.
         widths = [round(v * w / long_px, 2) for v in entry['long']]
