@@ -25,8 +25,9 @@ Optional per item, applied in this order before sizing:
 - "root": metres of body added under the piece's foot (its lowest band is drawn down), so a
   rock can be placed sunk and on sloping ground without its cut bottom or a gap showing;
 - "weld": true merges the vertices Tripo split along its UV seams before reducing, and fills
-  the holes left after it (a slit too narrow to fill is drawn shut), so a piece reduced
-  here comes out as one closed body; "fill": false welds without filling (a piece kept at
+  the holes left after it (a slit too narrow to fill is drawn shut; loose chips go and
+  spikes are relaxed, tools/props/mend.py), so a piece reduced here comes out as one closed
+  body; "fill": false welds without filling (a piece kept at
   Tripo's full detail, whose few slits lie across UV seams: a filled one would stretch its
   texture into a dark mark);
 - "sway": metres the top of a piece with `capabilities.wind` sways (default 0.5);
@@ -83,6 +84,8 @@ import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'assets'))
 import materials  # noqa: E402
 import stone  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import mend  # noqa: E402
 
 argv = sys.argv[sys.argv.index('--') + 1:]
 spec = json.load(open(argv[0]))
@@ -149,8 +152,9 @@ def glow_image(mat, node, img, glow):
 
 def close_holes(obj):
     """Closes a welded, reduced mesh: Tripo leaves a few holes in deep cracks, and the reduction a
-    few flat fins and slits. Holes are filled, the new faces taking their corners' UVs from the
-    surface beside them; a slit too narrow to fill is drawn shut."""
+    few flat fins and slits, chips and spikes. Holes are filled, the new faces continuing the
+    UV mapping of the surface beside them (`mend.project`); a slit too narrow to fill is drawn
+    shut; loose chips go and spikes sink into the surface round them (tools/props/mend.py)."""
     import bmesh
     import mathutils
     bm = bmesh.new()
@@ -159,14 +163,12 @@ def close_holes(obj):
     bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=1e-4)
     edges = [e for e in bm.edges if e.is_boundary]
     if edges:
-        made = set(bmesh.ops.holes_fill(bm, edges=edges, sides=0)['faces'])
+        made = bmesh.ops.holes_fill(bm, edges=edges, sides=0)['faces']
+        made = {f for f in made + bmesh.ops.triangulate(bm, faces=made)['faces'] if f.is_valid}
         for face in made:
             face.smooth = True
-            for loop in face.loops:
-                beside = [l for l in loop.vert.link_loops if l.face not in made]
-                if uv and beside:
-                    loop[uv].uv = beside[0][uv].uv
-        bmesh.ops.triangulate(bm, faces=list(made))
+        if uv:
+            mend.project(bm, uv, made)
     for _ in range(3):
         # What is still open: each loop's corners meet at their middle.
         rest = {v for e in bm.edges if e.is_boundary for v in e.verts}
@@ -185,6 +187,8 @@ def close_holes(obj):
             middle = sum((v.co for v in loop), mathutils.Vector()) / len(loop)
             bmesh.ops.pointmerge(bm, verts=list(loop), merge_co=middle)
         bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=1e-4)
+    mend.drop_chips(bm)
+    mend.relax_spikes(bm)
     left = sum(e.is_boundary for e in bm.edges)
     if left:
         print('warning: %s keeps %d open edges' % (obj.name, left))
