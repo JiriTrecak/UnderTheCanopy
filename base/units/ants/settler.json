@@ -15,7 +15,7 @@
   "behaviors": {
     "work": {
       "harvests": [
-        "item.amber"
+        "item.nectar"
       ],
       "builds": [
         "building.ants.fort",
@@ -39,7 +39,7 @@
     "method": "train",
     "items": [
       {
-        "item": "item.amber",
+        "item": "item.nectar",
         "amount": 100
       }
     ],

@@ -78,6 +78,8 @@ pub struct Job {
     /// When a harvester arrived at its source: the waiting order.
     pub arrived_tick: Option<u32>,
     pub progress: u32,
+    /// The gnaw spot of its source a harvester works from (D167), when the source has them.
+    pub spot: Option<u8>,
 }
 
 impl Job {
@@ -237,6 +239,7 @@ pub struct Spec {
     pub item: Option<Id>,
     pub amount: u32,
     pub phase: Phase,
+    pub spot: Option<u8>,
 }
 
 impl Default for Spec {
@@ -246,6 +249,7 @@ impl Default for Spec {
             item: None,
             amount: 0,
             phase: Phase::Walk,
+            spot: None,
         }
     }
 }
@@ -265,6 +269,7 @@ pub fn create(ctx: &mut Ctx, kind: JobKind, worker: EntityId, target: EntityId, 
         phase: spec.phase,
         arrived_tick: None,
         progress: 0,
+        spot: spec.spot,
     });
     if let Some(u) = ctx
         .state

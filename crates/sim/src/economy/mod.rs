@@ -73,11 +73,16 @@ impl EconomyState {
 }
 
 /// Goods a carrier holds.
+#[skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Cargo {
     pub item: Id,
     pub amount: u32,
+    /// The model it is carried as when its source names one (a chunk of its fruit kind,
+    /// D167: `resourceVisuals.cargo`); the item's own otherwise. Shown only.
+    #[serde(default)]
+    pub model: Option<Id>,
 }
 
 /// A worker's part in the economy.

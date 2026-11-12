@@ -478,7 +478,7 @@ function on_tick()
   if not get("briar_done", false) and not mission.alive("briar.0") and not mission.alive("briar.1") then
     mission.set("briar_done", true)
     mission.complete_objective("briar")
-    mission.give_stock("player.1", "item.amber", 300)
+    mission.give_stock("player.1", "item.nectar", 300)
   end
   if not get("stag_done", false) and not mission.alive("stag.0") and not mission.alive("stag.1")
       and not mission.alive("stag.2") then

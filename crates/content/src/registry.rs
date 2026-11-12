@@ -615,6 +615,9 @@ fn definition_rules(check: &mut Checker, d: &Definition) {
         {
             check.model(at, id.as_str(), "resource visual");
         }
+        if let Some(cargo) = &visuals.cargo {
+            check.model(at, cargo.as_str(), "resource cargo");
+        }
         let thresholds: Vec<f64> = visuals.stages.iter().map(|s| s.remaining).collect();
         if thresholds.first() != Some(&0.0) || thresholds.windows(2).any(|w| w[1] <= w[0]) {
             check.fail(
@@ -824,6 +827,22 @@ fn definition_rules(check: &mut Checker, d: &Definition) {
     {
         check.fail(at, "harvesting requires a resource reserve");
     }
+    if let Some(h) = &d.harvesting
+        && !h.spots.is_empty()
+    {
+        if h.spots.len() > crate::game::MAX_GNAW_SPOTS {
+            check.fail(at, "a site has at most 8 gnaw spots");
+        }
+        if h.active_workers as usize != h.spots.len() {
+            check.fail(at, "activeWorkers must be the number of gnaw spots");
+        }
+        if h.spots.iter().any(|s| s.work_ticks == 0) {
+            check.fail(at, "a gnaw spot needs work time");
+        }
+        if d.footprint.is_none() {
+            check.fail(at, "gnaw spots need a footprint");
+        }
+    }
     if d.currency == Some(true) && (d.kind != Kind::Item || d.item_effect.is_some()) {
         check.fail(at, "currency must be a non-equipment item");
     }
@@ -847,9 +866,11 @@ fn definition_rules(check: &mut Checker, d: &Definition) {
         if let Some(gathering) = &storage.gathering {
             let item = check.definition(at, gathering.item.as_str(), Kind::Item);
             let staffed_source = match item.and_then(|i| i.creation.as_ref()) {
-                Some(Creation::Harvest { source, .. }) => content
-                    .definition(source.as_str())
-                    .is_some_and(|s| s.kind == Kind::Building && s.harvesting.is_some()),
+                Some(c @ Creation::Harvest { .. }) => c.harvest_sources().iter().all(|source| {
+                    content
+                        .definition(source.as_str())
+                        .is_some_and(|s| s.kind == Kind::Building && s.harvesting.is_some())
+                }),
                 _ => false,
             };
             if storage.dropoff != Some(true)
@@ -1102,7 +1123,6 @@ fn creation_rules(check: &mut Checker, d: &Definition, creation: &Creation) {
             check.fail(at, "train target must be unit")
         }
         Creation::Harvest {
-            source,
             impact_tick,
             animation_ticks,
             work_ticks,
@@ -1112,23 +1132,25 @@ fn creation_rules(check: &mut Checker, d: &Definition, creation: &Creation) {
             if d.kind != Kind::Item {
                 check.fail(at, "harvest targets items");
             }
-            match content.definition(source.as_str()) {
-                None => check.fail(at, format!("unknown harvest source {source}")),
-                Some(source) => {
-                    if source.resource_yield.is_none_or(|y| y == 0) {
-                        check.fail(at, "harvest source requires yield");
-                    }
-                    let cycle = animation_ticks.unwrap_or(*work_ticks);
-                    if source.felling.is_some() != impact_tick.is_some()
-                        || impact_tick.is_some_and(|t| t >= cycle)
-                    {
-                        check.fail(
-                            at,
-                            "felling harvest requires an impact tick inside the work cycle",
-                        );
-                    }
-                    if source.harvesting.is_none() {
-                        check.fail(at, "harvest source requires an extraction policy");
+            for source in creation.harvest_sources() {
+                match content.definition(source.as_str()) {
+                    None => check.fail(at, format!("unknown harvest source {source}")),
+                    Some(source) => {
+                        if source.resource_yield.is_none_or(|y| y == 0) {
+                            check.fail(at, "harvest source requires yield");
+                        }
+                        let cycle = animation_ticks.unwrap_or(*work_ticks);
+                        if source.felling.is_some() != impact_tick.is_some()
+                            || impact_tick.is_some_and(|t| t >= cycle)
+                        {
+                            check.fail(
+                                at,
+                                "felling harvest requires an impact tick inside the work cycle",
+                            );
+                        }
+                        if source.harvesting.is_none() {
+                            check.fail(at, "harvest source requires an extraction policy");
+                        }
                     }
                 }
             }

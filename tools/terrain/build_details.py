@@ -11,7 +11,7 @@ Writes `base/assets/textures/<texture>/{albedo.png,height.png,asset.json}` and
 `base/landscape/details/<id>.json`. `--list` prints each sheet's shapes in reading order
 (what a piece's `pick` counts) instead; `--preview <png>` also writes the atlas over grey.
 
-The manifest: `id`, `name`, `texture`, `size` (atlas side, pixels), `cells`, `sheets`
+The manifest: `id`, `name`, `bases` (true for a set of bases' decals under hall spots, D167), `texture`, `size` (atlas side, pixels), `cells`, `sheets`
 (`{file: {join, bands?, grid?}}`: shapes closer than `join` of the sheet's width are one
 piece; `bands` cut a sheet into rows with their own `join`; a `grid` `[columns, rows]` makes
 one piece of all the shapes in each of its squares: loose groups), `groups` (`{name: {kind, …}}`, kind
@@ -462,8 +462,13 @@ def main():
     entry = 'asset.texture.' + m['texture']
     # In the base package's file format (the editor's: two-space pretty JSON).
     with open(os.path.join(ROOT, 'base', 'landscape', 'details', m['id'] + '.json'), 'w') as f:
-        json.dump({'name': m['name'], 'albedo': entry + '/albedo.png', 'relief': entry + '/height.png',
-                   'cells': cells, 'pieces': out}, f, indent=2, ensure_ascii=False)
+        made = {'name': m['name']}
+        # A set of bases' decals (D167): the editor gives new bases its first piece.
+        if m.get('bases'):
+            made['bases'] = True
+        made.update({'albedo': entry + '/albedo.png', 'relief': entry + '/height.png',
+                     'cells': cells, 'pieces': out})
+        json.dump(made, f, indent=2, ensure_ascii=False)
         f.write('\n')
     if a.preview:
         shown = to_srgb(to_linear(albedo[..., :3]) * np.clip((albedo[..., 3:] - 0.0098) / 0.99, 0, 1)

@@ -53,7 +53,7 @@ pub struct Catalog {
     pub source: usize,
 }
 
-/// An amber mine: a building that is harvested and yields.
+/// A mine: a building that is harvested and yields (a fruit site, D167).
 pub fn is_mine(d: &Definition) -> bool {
     d.kind == Kind::Building && d.harvesting.is_some() && d.resource_yield.is_some()
 }
@@ -74,7 +74,8 @@ impl Catalog {
             });
             list
         }
-        // What some building is placed on (a substance deposit), and the amber mine.
+        // What some building is placed on (a substance deposit), and the fruit sites (a
+        // base places them, D167).
         let deposits: Vec<&str> = content
             .definitions
             .iter()
@@ -140,18 +141,7 @@ impl Catalog {
                 })
                 .collect(),
         };
-        let mut nodes: Vec<Entry> = content
-            .definitions
-            .iter()
-            .filter(|d| is_mine(d))
-            .take(1)
-            .map(|d| Entry {
-                placing: Placing::Amber,
-                name: format!("{} node", d.name),
-                icon: icon(d),
-                neutral: true,
-            })
-            .collect();
+        let mut nodes: Vec<Entry> = Vec::new();
         nodes.extend(
             content
                 .definitions
@@ -194,15 +184,24 @@ impl Catalog {
             }
         }
         items.sort_by(|a, b| (a.name == "Other", &a.name).cmp(&(b.name == "Other", &b.name)));
+        // Bases (D167): each player's main base, and expansions.
         let starts = Group {
-            name: "Player starts".into(),
+            name: "Bases".into(),
             entries: (1..=8u8)
                 .map(|n| Entry {
-                    placing: Placing::Start(n),
-                    name: format!("Start {n}"),
+                    placing: Placing::MainBase(n),
+                    name: format!("Main base P{n}"),
                     icon: None,
                     neutral: false,
                 })
+                .chain(std::iter::once(Entry {
+                    placing: Placing::Expansion,
+                    name: "Expansion".into(),
+                    icon: canopy_content::map::bases::fruit_kinds(content)
+                        .first()
+                        .and_then(|d| icon(d)),
+                    neutral: true,
+                }))
                 .collect(),
         };
         let mut plants: Vec<Group> = Vec::new();

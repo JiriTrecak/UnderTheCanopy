@@ -21,7 +21,7 @@ use canopy_content::{
     Content, Id,
     conditions::Locomotion,
     game::{Creation, Definition, Kind, Rules, StartingSetup},
-    map::{PlayerStart, UtcMap},
+    map::{PlayerStart, UtcMap, bases::Base},
     placement::{Activation, InitialConstruction, InitialState, Owner, Placement, Point},
 };
 use std::collections::{BTreeMap, BTreeSet};
@@ -91,7 +91,8 @@ fn expand(
                 continue;
             }
             let setup = race_setup(rules, slot.and_then(|s| s.race.as_deref()))?;
-            let known = rules.starting_setup.id.as_str() == start.setup
+            let known = start.setup.is_empty()
+                || rules.starting_setup.id.as_str() == start.setup
                 || rules.races.values().any(|r| {
                     r.starting_setup
                         .as_ref()
@@ -259,7 +260,7 @@ fn formation_rotation(
     let Some((item, radius)) = gathering else {
         return rotation;
     };
-    let Some(Creation::Harvest { source, .. }) = content
+    let Some(creation @ Creation::Harvest { .. }) = content
         .definition(item.as_str())
         .and_then(|d| d.creation.as_ref())
     else {
@@ -272,7 +273,7 @@ fn formation_rotation(
     let nearest = resources
         .iter()
         .filter(|p| {
-            p.definition == *source
+            creation.harvested_from(p.definition.as_str())
                 && p.owner == Owner::Nobody
                 && p.activation.is_none()
                 && initial_amount(p, content) > 0
@@ -504,7 +505,227 @@ pub fn playable(map: &UtcMap, catalog: &Catalog, terrain: &Terrain) -> Result<()
         start_problem(map, content, terrain, s)?;
     }
     resource_clearance(map, content, &resources)?;
-    occupancy(map, content, terrain)
+    occupancy(map, content, terrain)?;
+    for base in &map.bases {
+        base_problem(map, content, terrain, base)?;
+    }
+    Ok(())
+}
+
+/// Why `base` cannot be played on `map` (D167), with the map's own placements and bases
+/// round it: see [`base_problem_among`].
+pub fn base_problem(
+    map: &UtcMap,
+    content: &Content,
+    terrain: &Terrain,
+    base: &Base,
+) -> Result<(), String> {
+    base_problem_among(map, content, terrain, base, &map.entities, &map.bases)
+}
+
+/// Why `base` cannot be played (D167) among the placements `others` and the bases
+/// `bases` (its own fruit and itself among them are skipped): a main hall must fit its
+/// hall spot; hall spot and fruit must keep clear of trees, placements and other bases'
+/// hall spots; the ground between them must be open; and every gnaw spot must be reached
+/// on foot from the hall's door, round the hall and the fruit.
+pub fn base_problem_among(
+    map: &UtcMap,
+    content: &Content,
+    terrain: &Terrain,
+    base: &Base,
+    others: &[Placement],
+    bases: &[Base],
+) -> Result<(), String> {
+    use canopy_content::map::bases::{FRUIT_SITE, HALL_SPOT};
+    let name = &base.id;
+    let fort = content
+        .definition(content.rules.starting_setup.fort.as_str())
+        .ok_or("unknown starting fort")?;
+    let rotation = f64::from(base.turn.hall_rotation());
+    if let Some(problem) = site_problem(map, terrain, fort, base.x, base.z, rotation) {
+        return Err(format!("{name}: no hall fits its hall spot: {problem}"));
+    }
+    let fruit = content
+        .definition(base.fruit.as_str())
+        .ok_or_else(|| format!("{name}: unknown fruit {}", base.fruit))?;
+    let (fx, fz) = base.fruit_at();
+    // The fruit stands as a building does: inside the playable area, on dry, open ground
+    // flat enough for it (never over a cliff's edge).
+    if let Some(problem) = site_problem(map, terrain, fruit, fx, fz, base.turn.fruit_rotation()) {
+        return Err(format!("{name}: its fruit cannot stand there: {problem}"));
+    }
+    // The window round the base everything is checked in.
+    let reach = 16.0 + HALL_SPOT.max(FRUIT_SITE);
+    let (x0, z0) = (
+        (base.x.min(fx) - reach).floor() as i64,
+        (base.z.min(fz) - reach).floor() as i64,
+    );
+    let (x1, z1) = (
+        (base.x.max(fx) + reach).ceil() as i64,
+        (base.z.max(fz) + reach).ceil() as i64,
+    );
+    let (w, h) = (x1 - x0 + 1, z1 - z0 + 1);
+    let index = |x: i64, z: i64| {
+        (x >= x0 && z >= z0 && x <= x1 && z <= z1).then(|| ((z - z0) * w + (x - x0)) as usize)
+    };
+    // Closed besides the terrain: trees, every other placement's footprint, and other
+    // bases' hall spots.
+    let mut closed = vec![false; (w * h) as usize];
+    let close = |cells: CellBounds, closed: &mut Vec<bool>| {
+        for (x, z) in cells.cells() {
+            if let Some(i) = index(x, z) {
+                closed[i] = true;
+            }
+        }
+    };
+    for tree in &terrain.scene().resources {
+        let (x, z) = (
+            tree.position.x.floor() as i64,
+            tree.position.y.floor() as i64,
+        );
+        for (dx, dz) in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)] {
+            if let Some(i) = index(x + dx, z + dz) {
+                closed[i] = true;
+            }
+        }
+    }
+    // A hall a mission places on the hall spot stands where a hall goes.
+    let on_spot = |p: &&Placement| p.position.x == base.x && p.position.y == base.z;
+    for p in others.iter().filter(|p| p.id != base.id && !on_spot(p)) {
+        let Some(d) = content.definition(p.definition.as_str()) else {
+            continue;
+        };
+        if d.footprint.is_none() || !matches!(d.kind, Kind::Building | Kind::Resource) {
+            // A unit (a camp's creep) or an item: the cells its body covers.
+            let r = d.dimensions.as_ref().map_or(0.5, |d| d.radius) + 0.5;
+            let (x, z) = (p.position.x, p.position.y);
+            close(
+                CellBounds {
+                    min_x: (x - r).floor() as i64,
+                    min_y: (z - r).floor() as i64,
+                    max_x: (x + r).ceil() as i64,
+                    max_y: (z + r).ceil() as i64,
+                },
+                &mut closed,
+            );
+            continue;
+        }
+        let cells = footprint_cells(
+            p.position.x,
+            p.position.y,
+            Extent::of(d.footprint.as_ref()),
+            p.rotation,
+        );
+        close(cells, &mut closed);
+    }
+    let spot = Extent {
+        width: HALL_SPOT,
+        depth: HALL_SPOT,
+    };
+    // Other bases' lanes stay open: this base's hall and fruit may not stand in them.
+    let mut lanes = vec![false; (w * h) as usize];
+    for other in bases.iter().filter(|b| b.id != base.id) {
+        close(footprint_cells(other.x, other.z, spot, 0.0), &mut closed);
+        for (x, z) in other.lane() {
+            if let Some(i) = index(x, z) {
+                lanes[i] = true;
+            }
+        }
+    }
+    let in_lane = |x: i64, z: i64| index(x, z).is_some_and(|i| lanes[i]);
+    let open = |x: i64, z: i64, closed: &[bool]| {
+        index(x, z).is_some_and(|i| !closed[i])
+            && terrain.cell(x, z).is_some_and(|c| terrain.walkable(c))
+    };
+    let hall = footprint_cells(
+        base.x,
+        base.z,
+        Extent::of(fort.footprint.as_ref()),
+        rotation,
+    );
+    if let Some((x, z)) = hall
+        .cells()
+        .find(|&(x, z)| !open(x, z, &closed) || in_lane(x, z))
+    {
+        return Err(format!(
+            "{name}: its hall spot overlaps a placement, a tree or another base (at {x}, {z})"
+        ));
+    }
+    let half = FRUIT_SITE / 2.0;
+    let in_fruit = |x: i64, z: i64| {
+        let (dx, dz) = ((x as f64 - fx) / half, (z as f64 - fz) / half);
+        dx * dx + dz * dz <= 1.0
+    };
+    let fruit_cells = footprint_cells(fx, fz, Extent::of(fruit.footprint.as_ref()), 0.0);
+    // Its disc stands on open ground; its whole square keeps clear of placements, trees,
+    // other bases' hall spots and lanes (bodies stand off a footprint's square).
+    let taken = |x: i64, z: i64| index(x, z).is_none_or(|i| closed[i]) || in_lane(x, z);
+    if let Some((x, z)) = fruit_cells
+        .cells()
+        .find(|&(x, z)| taken(x, z) || (in_fruit(x, z) && !open(x, z, &closed)))
+    {
+        return Err(format!(
+            "{name}: its fruit stands on closed ground or a placement (at {x}, {z})"
+        ));
+    }
+    for (x, z) in base.lane() {
+        if !open(x, z, &closed) {
+            return Err(format!(
+                "{name}: keep the ground between its hall spot and its fruit open (closed at {x}, {z})"
+            ));
+        }
+    }
+    // The hall and the fruit close their own ground; workers walk from the door round them.
+    close(hall, &mut closed);
+    for (x, z) in fruit_cells.cells().filter(|&(x, z)| in_fruit(x, z)) {
+        if let Some(i) = index(x, z) {
+            closed[i] = true;
+        }
+    }
+    let (ox, oy) = fort.entrance.as_ref().map_or((0.0, 0.0), |e| (e.x, e.y));
+    let (sin, cos) = canopy_content::game::eighth_turn(rotation);
+    let door = (
+        (base.x + ox * cos + oy * sin).round() as i64,
+        (base.z - ox * sin + oy * cos).round() as i64,
+    );
+    // Walk from the door within the window, as ground units step (no steep steps).
+    let steep = terrain.steep_edges();
+    let mut reached = vec![false; (w * h) as usize];
+    let mut queue = Vec::new();
+    if let Some(i) = index(door.0, door.1).filter(|_| open(door.0, door.1, &closed)) {
+        reached[i] = true;
+        queue.push(door);
+    }
+    while let Some((x, z)) = queue.pop() {
+        for (dx, dz) in [(1i32, 0i32), (-1, 0), (0, 1), (0, -1)] {
+            let (nx, nz) = (x + i64::from(dx), z + i64::from(dz));
+            let Some(i) = index(nx, nz) else {
+                continue;
+            };
+            if reached[i]
+                || !open(nx, nz, &closed)
+                || steep.entered(nx as usize, nz as usize, dx, dz)
+            {
+                continue;
+            }
+            reached[i] = true;
+            queue.push((nx, nz));
+        }
+    }
+    let spots = fruit.harvesting.as_ref().map_or(&[][..], |h| &h.spots[..]);
+    for (n, spot) in spots.iter().enumerate() {
+        let (dx, dz) = spot.turned(base.turn.fruit_rotation());
+        let (sx, sz) = ((fx + dx).round() as i64, (fz + dz).round() as i64);
+        let near =
+            (-1..=1).any(|a| (-1..=1).any(|b| index(sx + a, sz + b).is_some_and(|i| reached[i])));
+        if !near {
+            return Err(format!(
+                "{name}: gnaw spot {} cannot be reached from its hall's door",
+                n + 1
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// Cells the map's trees close to armies: each tree's cell and its four neighbours (its
@@ -647,7 +868,13 @@ pub fn connected(map: &UtcMap, terrain: &Terrain) -> Result<(), String> {
     for e in map.entities.iter().filter(|e| {
         e.owner == canopy_content::placement::Owner::Nobody && !members.contains(e.id.as_str())
     }) {
-        if !near(terrain, &reached, e.position.x, e.position.y, 10) {
+        // A base's fruit (D167) is reached at its edge, as its gnaw spots are.
+        let reach = if map.base_of(&e.id).is_some() {
+            10 + (canopy_content::map::bases::FRUIT_SITE / 2.0) as i64
+        } else {
+            10
+        };
+        if !near(terrain, &reached, e.position.x, e.position.y, reach) {
             return Err(format!(
                 "{} cannot be reached on foot from Player {}'s start: cliffs, deep water or trees close the way, or leave it narrower than {} cells.",
                 e.id,

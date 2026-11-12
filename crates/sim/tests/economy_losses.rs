@@ -28,6 +28,7 @@ fn a_carrier_killed_on_its_way_loses_its_goods() {
         .cargo = Some(Cargo {
         item: canopy_content::Id::new(WOOD).unwrap(),
         amount: 5,
+        model: None,
     });
     run_until(&mut world, 200, |w| {
         w.state().entities.get(EntityId(carrier)).is_none()

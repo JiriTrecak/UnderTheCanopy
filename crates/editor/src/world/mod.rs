@@ -8,6 +8,7 @@
 //! becomes one undo step: the blocks and closed cells whole, heights and water as patches
 //! over what changed.
 
+pub mod bases;
 pub mod cameras;
 pub mod catalog;
 pub mod detail;
@@ -201,10 +202,10 @@ pub enum Placing {
     Definition(String),
     /// A camp of creeps of this strength.
     Camp(crate::map::tools::Tier),
-    /// Player `n`'s start (moved here when the map has one).
-    Start(u8),
-    /// One amber node.
-    Amber,
+    /// Player `n`'s main base (D167; moved here when the map has one).
+    MainBase(u8),
+    /// An expansion: a hall spot and its fruit, nobody's.
+    Expansion,
     /// A piece of scenery.
     Scenery(String),
     /// A mission's saved camera, looking at where it is placed.
@@ -213,7 +214,7 @@ pub enum Placing {
 
 impl Default for Placing {
     fn default() -> Self {
-        Placing::Start(1)
+        Placing::MainBase(1)
     }
 }
 
@@ -1414,6 +1415,7 @@ fn area(a: (i32, i32), b: (i32, i32)) -> impl Iterator<Item = (i32, i32)> {
 /// Where the selection stands (world x, z).
 fn selection_at(map: &canopy_content::map::UtcMap, picked: Picked, id: &str) -> Option<(f64, f64)> {
     match picked {
+        Picked::Base => map.base_of(id).map(|b| (b.x, b.z)),
         Picked::Start => map
             .player_starts
             .iter()
@@ -1521,6 +1523,7 @@ fn move_selection(
     let f = |v: &serde_json::Value| v.as_f64().unwrap_or(0.0);
     let mut out = Vec::new();
     match picked {
+        Picked::Base => out.extend(bases::shift(session, docs, id, (dx, dz))),
         Picked::Start => {
             let starts = docs.map["playerStarts"]
                 .as_array()
@@ -1624,14 +1627,23 @@ fn move_selection(
 
 /// Everything placed on the map, with where it stands: starts, entities and scenery.
 fn placed(map: &canopy_content::map::UtcMap) -> Vec<(Picked, String, f64, f64)> {
+    // A base is one thing (D167): its start and its fruit are not picked apart.
+    let based = |player: u8| map.bases.iter().any(|b| b.player == Some(player));
     let mut out: Vec<(Picked, String, f64, f64)> = map
-        .player_starts
+        .bases
         .iter()
-        .map(|s| (Picked::Start, s.player.to_string(), s.x, s.z))
+        .map(|b| (Picked::Base, b.id.clone(), b.x, b.z))
         .collect();
+    out.extend(
+        map.player_starts
+            .iter()
+            .filter(|s| !based(s.player))
+            .map(|s| (Picked::Start, s.player.to_string(), s.x, s.z)),
+    );
     out.extend(
         map.entities
             .iter()
+            .filter(|e| map.base_of(&e.id).is_none())
             .map(|e| (Picked::Entity, e.id.clone(), e.position.x, e.position.y)),
     );
     out.extend(
@@ -1674,7 +1686,7 @@ fn lattice(session: &Session, content: Option<&canopy_content::Content>) -> bool
         .selection
         .iter()
         .any(|(kind, id)| match kind {
-            Picked::Start => true,
+            Picked::Start | Picked::Base => true,
             Picked::Entity => session
                 .map
                 .as_ref()
@@ -1796,42 +1808,12 @@ fn problem(
     };
     let definition = match placing {
         Placing::Definition(id) => content.definition(id),
-        Placing::Amber => content.definitions.iter().find(|d| catalog::is_mine(d)),
+        // Bases are checked whole (`bases::problem`).
+        Placing::MainBase(_) | Placing::Expansion => return None,
         Placing::Camp(_) => content
             .definitions
             .iter()
             .find(|d| d.behaviors.camp_defense.is_some()),
-        Placing::Start(player) => {
-            let start = start_at(map, content, *player, land.x, land.z);
-            if let Err(error) = canopy_sim::spawn::start_problem(map, content, terrain, &start) {
-                return Some(error);
-            }
-            let crowded = map.player_starts.iter().any(|s| {
-                s.player != *player
-                    && !ignore.contains(&(Picked::Start, s.player.to_string()))
-                    && (s.x - land.x).hypot(s.z - land.z) < 20.0
-            });
-            if crowded {
-                return Some("Too close to another start".into());
-            }
-            // The start leaves where it stood: its own room is free.
-            let mut ignore = ignore.to_vec();
-            ignore.push((Picked::Start, player.to_string()));
-            let taken = taken_cells(map, content, terrain, &ignore);
-            return canopy_sim::spawn::start_area(map, content, terrain, &start).and_then(
-                |cells| {
-                    taken
-                        .into_iter()
-                        .find(|(_, other)| {
-                            cells.min_x <= other.max_x
-                                && other.min_x <= cells.max_x
-                                && cells.min_y <= other.max_y
-                                && other.min_y <= cells.max_y
-                        })
-                        .map(|(name, _)| format!("Overlaps {name}"))
-                },
-            );
-        }
         Placing::Scenery(_) | Placing::Camera => return None,
     }?;
     if let Some(error) =
@@ -1867,8 +1849,19 @@ fn move_fits(
     let ignore: Vec<(Picked, String)> =
         items.iter().map(|(k, id, _, _)| (*k, id.clone())).collect();
     for (kind, id, x, z) in &items {
+        if *kind == Picked::Base {
+            let Some(mut base) = map.base_of(id).cloned() else {
+                continue;
+            };
+            base.x += delta.0;
+            base.z += delta.1;
+            if let Some(why) = bases::problem(map, content, terrain, &base) {
+                return Err(why);
+            }
+            continue;
+        }
         let (placing, rotation) = match kind {
-            Picked::Start => (Placing::Start(id.parse().unwrap_or(1)), 0.0),
+            Picked::Base | Picked::Start => continue,
             Picked::Entity => match map.entities.iter().find(|e| &e.id == id) {
                 Some(e) => (Placing::Definition(e.definition.to_string()), e.rotation),
                 None => continue,
@@ -1911,12 +1904,10 @@ fn reason(painter: &egui::Painter, at: egui::Pos2, why: &str) {
 pub fn ghost_look(content: &canopy_content::Content, placing: &Placing) -> Option<(String, f64)> {
     match placing {
         Placing::Definition(id) => crate::map::look_of(content, id),
-        Placing::Amber => content
-            .definitions
-            .iter()
-            .find(|d| catalog::is_mine(d))
+        Placing::Expansion => canopy_content::map::bases::fruit_kinds(content)
+            .first()
             .and_then(|d| crate::map::look_of(content, d.id.as_str())),
-        Placing::Start(_) => {
+        Placing::MainBase(_) => {
             let setup = content
                 .rules
                 .races
@@ -1960,6 +1951,7 @@ fn move_all(
         let key = match kind {
             Picked::Entity => format!("e {}", group(id)),
             Picked::Start => format!("s {id}"),
+            Picked::Base => format!("b {id}"),
             Picked::Object => format!("o {id}"),
             Picked::Camera => format!("c {id}"),
         };
@@ -1999,7 +1991,6 @@ fn landing(
     at: [f32; 2],
     fine: bool,
 ) -> Landing {
-    use crate::map::tools;
     let (x, z) = (f64::from(at[0]), f64::from(at[1]));
     // A block's middle (4k + 1.5) or a cell's centre; units and camps need a cell centre,
     // so a block's middle rounds to the cell beside it.
@@ -2032,12 +2023,8 @@ fn landing(
             Some(d) if d.kind == canopy_content::game::Kind::Building => building(d),
             _ => point(cell(x), cell(z)),
         },
-        Placing::Amber => match content.definitions.iter().find(|d| catalog::is_mine(d)) {
-            Some(d) => building(d),
-            None => point(cell(x), cell(z)),
-        },
-        Placing::Start(_) => {
-            let (x, z) = tools::start_position(x, z);
+        Placing::MainBase(_) | Placing::Expansion => {
+            let (x, z) = canopy_content::map::bases::snap(x, z);
             let setup = content
                 .rules
                 .races
@@ -2060,6 +2047,41 @@ fn landing(
     }
 }
 
+/// The base Place of `placing` puts with its hall spot at (`x`, `z`) (D167): the
+/// session's turn and fruit kind, the biome's first base decal.
+fn base_of_placing(
+    session: &Session,
+    content: &canopy_content::Content,
+    placing: &Placing,
+    x: f64,
+    z: f64,
+) -> Result<canopy_content::map::bases::Base, String> {
+    use canopy_content::map::bases::BaseKind;
+    let map = session.map.as_ref().ok_or("the map is not loaded")?;
+    let (kind, player) = match placing {
+        Placing::MainBase(n) => (BaseKind::Main, Some(*n)),
+        _ => (BaseKind::Expansion, None),
+    };
+    let sets = detail::sets(session)
+        .map(|s| s.light.biome.details.clone())
+        .unwrap_or_default();
+    bases::build(
+        map,
+        content,
+        &bases::Spec {
+            kind,
+            player,
+            x,
+            z,
+            turn: session.tools.turn,
+            fruit: session.tools.fruit.clone(),
+            nectar: None,
+            decal: None,
+        },
+        &sets,
+    )
+}
+
 /// Places what Place puts down at `at`, owned by player `owner` (0: no one) when it can
 /// be: a unit or building, a camp, a player's start (moved when it is there already), one
 /// amber node, or a piece of scenery. In blocks nothing needs a pad: the blocks are the
@@ -2076,7 +2098,7 @@ fn place(
     use serde_json::json;
     let land = landing(content, placing, at, session.blocks.fine);
     let (x, z) = (land.x, land.z);
-    let map = session.map.as_ref()?;
+    session.map.as_ref()?;
     let map_doc = session.path("map.json");
     let list = |v: &serde_json::Value| v.as_array().cloned().unwrap_or_default();
     let entities = list(&docs.map["entities"]);
@@ -2114,76 +2136,19 @@ fn place(
             );
             Some(edit)
         }
-        Placing::Start(player) => {
-            let start = start_at(map, content, *player, x, z);
-            let starts = list(&docs.map["playerStarts"]);
-            let commands = match starts
-                .iter()
-                .position(|s| s["player"].as_u64() == Some(u64::from(*player)))
-            {
-                Some(i) => {
-                    let mut commands = vec![
-                        Command::Set {
-                            document: map_doc.clone(),
-                            pointer: format!("/playerStarts/{i}/x"),
-                            value: x.into(),
-                            at: None,
-                        },
-                        Command::Set {
-                            document: map_doc.clone(),
-                            pointer: format!("/playerStarts/{i}/z"),
-                            value: z.into(),
-                            at: None,
-                        },
-                    ];
-                    commands.extend(turn_start(&map_doc, i, &starts[i], start.rotation));
-                    commands
-                }
-                None => {
-                    let mut start = json!({"mainFort": start.main_fort, "player": player, "setup": start.setup, "x": x, "z": z, "rotation": start.rotation});
-                    if start["rotation"].is_null() {
-                        start.as_object_mut().map(|o| o.remove("rotation"));
-                    }
-                    vec![Command::Insert {
-                        document: map_doc.clone(),
-                        pointer: "/playerStarts".into(),
-                        index: starts.len(),
-                        value: start,
-                    }]
+        Placing::MainBase(_) | Placing::Expansion => {
+            let base = match base_of_placing(session, content, placing, x, z) {
+                Ok(base) => base,
+                Err(why) => {
+                    session.error = Some(why);
+                    return None;
                 }
             };
-            Some(step(session, &format!("Place start {player}"), commands))
-        }
-        Placing::Amber => {
-            let mine = content.definitions.iter().find(|d| catalog::is_mine(d))?;
-            // The mine's numbered looks (`…-1`, `…-2`, …), one picked by the place.
-            let stem = mine
-                .model
-                .as_str()
-                .trim_end_matches(|c: char| c.is_ascii_digit());
-            let looks: Vec<&str> = content
-                .assets
-                .iter()
-                .map(|a| a.id.as_str())
-                .filter(|id| stem.ends_with('-') && id.starts_with(stem))
-                .collect();
-            let mut node = json!({
-                "definition": mine.id.as_str(),
-                "id": fresh("amber.", entity_ids),
-                "initialState": {"amount": session.tools.amber, "construction": "complete"},
-                "owner": "none",
-                "position": {"x": x, "y": z},
-                "rotation": 0.0,
-            });
-            if !looks.is_empty() {
-                let pick = ((x * 7.0 + z * 13.0).abs() as usize) % looks.len();
-                node["appearance"] = json!({"asset": looks[pick]});
-            }
-            Some(step(
-                session,
-                "Place an amber node",
-                vec![insert_entity(node)],
-            ))
+            let label = match base.player {
+                Some(p) => format!("Place main base P{p}"),
+                None => "Place an expansion".into(),
+            };
+            Some(bases::put(session, docs, &base, &label))
         }
         Placing::Definition(id) => {
             let definition = content.definition(id)?;
@@ -2349,8 +2314,23 @@ fn turn_selection(
     let quarter = if by < 0.0 { -90.0 } else { 90.0 };
     let mut commands = Vec::new();
     let mut refused = None;
+    // A base turns its fruit round its hall spot by eighths (Shift: a quarter turn).
+    let eighths = (if by.abs() >= 90.0 { 2 } else { 1 }) * if by < 0.0 { -1 } else { 1 };
+    let mut turned_bases = Vec::new();
     for (kind, id) in session.blocks.selection.clone() {
         match kind {
+            Picked::Base => {
+                let Some(base) = bases::turned(&map, &id, eighths) else {
+                    continue;
+                };
+                if let Some(t) = &terrain
+                    && let Some(why) = bases::problem(&map, content, t, &base)
+                {
+                    refused = Some(why);
+                    continue;
+                }
+                turned_bases.push(base);
+            }
             Picked::Start => {
                 let Some((i, start)) = map
                     .player_starts
@@ -2472,6 +2452,9 @@ fn turn_selection(
         }
     }
     session.blocks.refused = refused.map(|why| (why, time));
+    for base in &turned_bases {
+        commands.extend(bases::put(session, docs, base, "Turn").commands);
+    }
     if commands.is_empty() {
         return None;
     }
@@ -2760,6 +2743,24 @@ pub fn show(
                 }
             }
         }
+        // Q and E turn a base being placed by an eighth (D167).
+        if session.blocks.tool == BlockTool::Place
+            && matches!(
+                session.blocks.placing,
+                Placing::MainBase(_) | Placing::Expansion
+            )
+        {
+            for (key, sign) in [(egui::Key::Q, -1), (egui::Key::E, 1)] {
+                if input.key_pressed(key) {
+                    let now = session
+                        .tools
+                        .turn
+                        .or(session.tools.shown)
+                        .unwrap_or(canopy_content::map::bases::Turn::S);
+                    session.tools.turn = Some(now.turned(sign));
+                }
+            }
+        }
         // Q and E turn what Select holds, 15° a press (Shift: a quarter turn).
         if session.blocks.tool == BlockTool::Select && !session.blocks.selection.is_empty() {
             for (key, sign) in [(egui::Key::Q, -1.0), (egui::Key::E, 1.0)] {
@@ -3036,6 +3037,7 @@ pub fn show(
         op.fill = false;
     }
     let mut ghost = None;
+    let mut shown_turn = None;
     let mut ramp_note: Option<String> = None;
     let mut ramp_hover = None;
     let mut moved: Vec<(usize, Vec3)> = Vec::new();
@@ -3133,9 +3135,22 @@ pub fn show(
                 for (kind, id, x, z) in carried(session) {
                     let (nx, nz) = ((x + delta.0) as f32, (z + delta.1) as f32);
                     let y = crate::map::tools::ground_at(map, nx, nz);
-                    let radius = if kind == Picked::Start { 8.0 } else { 3.0 };
+                    let radius = if matches!(kind, Picked::Start | Picked::Base) {
+                        8.0
+                    } else {
+                        3.0
+                    };
                     ring(Vec3::new(nx, y, nz), radius, color);
-                    if let Some(i) = keys.iter().position(|k| k.0 == kind && k.1 == id) {
+                    // A base shows where it lands whole (its models stay till the drop).
+                    if kind == Picked::Base {
+                        if let Some(mut base) = map.base_of(&id).cloned() {
+                            base.x += delta.0;
+                            base.z += delta.1;
+                            let to_screen = |q: Vec3| project(view_projection, rect, q);
+                            let ground = |x: f32, z: f32| crate::map::tools::ground_at(map, x, z);
+                            bases::draw(&painter, &to_screen, &ground, content, &base, color);
+                        }
+                    } else if let Some(i) = keys.iter().position(|k| k.0 == kind && k.1 == id) {
                         moved.push((i, Vec3::new(nx, y, nz)));
                     }
                 }
@@ -3183,22 +3198,40 @@ pub fn show(
                 let red = Color32::from_rgb(240, 90, 80);
                 if let Some(content) = content {
                     let land = landing(content, &state.placing, [p.x, p.z], state.fine);
-                    let why = terrain
-                        .as_deref()
-                        .and_then(|t| problem(map, content, t, &state.placing, &land, &[]));
+                    // A base shows whole (D167): hall spot, fruit, gnaw spots, decal.
+                    let base_ghost = match &state.placing {
+                        Placing::MainBase(_) | Placing::Expansion => {
+                            base_of_placing(session, content, &state.placing, land.x, land.z).ok()
+                        }
+                        _ => None,
+                    };
+                    let why = match &base_ghost {
+                        Some(base) => terrain
+                            .as_deref()
+                            .and_then(|t| bases::problem(map, content, t, base)),
+                        None => terrain
+                            .as_deref()
+                            .and_then(|t| problem(map, content, t, &state.placing, &land, &[])),
+                    };
                     let color = if why.is_some() { red } else { gold };
                     let (x, z) = (land.x as f32, land.z as f32);
-                    match land.footprint {
-                        Some((w, h)) => {
+                    shown_turn = base_ghost.as_ref().map(|b| b.turn);
+                    match (&base_ghost, land.footprint) {
+                        (Some(base), _) => {
+                            let to_screen = |q: Vec3| project(view_projection, rect, q);
+                            let ground = |x: f32, z: f32| crate::map::tools::ground_at(map, x, z);
+                            bases::draw(&painter, &to_screen, &ground, content, base, color);
+                        }
+                        (None, Some((w, h))) => {
                             ground_rect(x, z, w as f32, h as f32, color);
                         }
-                        None => {
+                        (None, None) => {
                             let y = crate::map::tools::ground_at(map, x, z);
                             ring(Vec3::new(x, y, z), 1.2, color);
                         }
                     }
                     let owner = match &state.placing {
-                        Placing::Start(n) => Some(usize::from(n.saturating_sub(1))),
+                        Placing::MainBase(n) => Some(usize::from(n.saturating_sub(1))),
                         Placing::Definition(_)
                             if state.owner > 0
                                 && state
@@ -3211,22 +3244,9 @@ pub fn show(
                         _ => None,
                     };
                     let degrees = match &state.placing {
-                        Placing::Start(_) => {
-                            let setup = content
-                                .rules
-                                .races
-                                .values()
-                                .filter_map(|r| r.starting_setup.as_ref())
-                                .next()
-                                .unwrap_or(&content.rules.starting_setup);
-                            crate::map::tools::facing_middle(
-                                content,
-                                setup.fort.as_str(),
-                                land.x,
-                                land.z,
-                                map_size,
-                            ) as f32
-                        }
+                        Placing::MainBase(_) => base_ghost
+                            .as_ref()
+                            .map_or(0.0, |b| b.turn.hall_rotation() as f32),
                         _ => 0.0,
                     };
                     if let Some((_, scale)) = session.scene.as_ref().and_then(|s| s.ghost) {
@@ -3258,7 +3278,11 @@ pub fn show(
                         wire(b, Color32::from_white_alpha(170));
                     } else if let Some((x, z)) = selection_at(map, kind, &id) {
                         let y = crate::map::tools::ground_at(map, x as f32, z as f32);
-                        let radius = if kind == Picked::Start { 8.0 } else { 3.0 };
+                        let radius = if matches!(kind, Picked::Start | Picked::Base) {
+                            8.0
+                        } else {
+                            3.0
+                        };
                         ring(
                             Vec3::new(x as f32, y, z as f32),
                             radius,
@@ -3784,7 +3808,7 @@ pub fn show(
                     let next = |n: u8| n % 8 + 1;
                     session.blocks.twin = Some(Twin {
                         placing: match placing {
-                            Placing::Start(n) => Placing::Start(next(n)),
+                            Placing::MainBase(n) => Placing::MainBase(next(n)),
                             other => other,
                         },
                         // The mirror of where the first landed (not of the pointer),
@@ -3943,7 +3967,11 @@ pub fn show(
                     Some(b) => b.base().y,
                     None => crate::map::tools::ground_at(map, x as f32, z as f32),
                 };
-                let radius = if *kind == Picked::Start { 8.0 } else { 3.0 };
+                let radius = if matches!(kind, Picked::Start | Picked::Base) {
+                    12.0
+                } else {
+                    3.0
+                };
                 let points: Vec<_> = (0..=32)
                     .filter_map(|k| {
                         let a = k as f32 / 32.0 * std::f32::consts::TAU;
@@ -3964,6 +3992,10 @@ pub fn show(
                         egui::Align2::CENTER_BOTTOM,
                         match kind {
                             Picked::Start => format!("start of player {id}"),
+                            Picked::Base => match map.base_of(id).and_then(|b| b.player) {
+                                Some(p) => format!("main base P{p}"),
+                                None => format!("expansion {id}"),
+                            },
                             _ => id.clone(),
                         },
                         egui::FontId::proportional(11.0),
@@ -4113,6 +4145,9 @@ pub fn show(
                 .collect();
             list.extend(other, copies);
         });
+    }
+    if shown_turn.is_some() {
+        session.tools.shown = shown_turn;
     }
     if let Some(by) = turn
         && let Some(edit) = turn_selection(session, content, docs, by, input.time)

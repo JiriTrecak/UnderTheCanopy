@@ -360,6 +360,7 @@ pub fn sandbox(entities: Vec<Placement>, camps: Vec<Camp>) -> UtcMap {
         sandbox: true,
         initial_exploration: None,
         stamps: Vec::new(),
+        bases: Vec::new(),
         player_starts: Vec::new(),
         entities,
         camps,

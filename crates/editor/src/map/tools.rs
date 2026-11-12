@@ -1,16 +1,13 @@
-//! What maps are furnished with: starts, amber sites and creep camps, placed as the block
-//! editor's Place and MCP's `map_place` do; a start's level
-//! pad as patches over the heights; the ground's height; the scenery that counts as trees
-//! and as props. (The brush editor of M3 was removed with D81: maps are made in blocks.)
+//! What maps are furnished with: bases (D167) and creep camps, placed as the block
+//! editor's Place and MCP's `map_place` do; a level pad as patches over the heights; the
+//! ground's height; the scenery that counts as trees and as props. (The brush editor of M3 was removed with D81: maps are made in blocks.)
 
-use crate::document::Command;
 use canopy_content::{
     Content,
     game::Kind,
-    map::{MAP_HALO, UtcMap, grid::Grid},
+    map::{MAP_HALO, UtcMap},
 };
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
 
 /// A step between neighbouring vertices above this is a cliff (the simulation's 90 cm).
 pub const CLIFF_STEP: f32 = 0.9;
@@ -47,9 +44,6 @@ impl Tier {
 /// What can be placed with a click.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Placement {
-    /// The next player's start, its amber 26 cells towards the middle.
-    Start,
-    Amber,
     Camp,
 }
 
@@ -58,15 +52,22 @@ pub enum Placement {
 pub struct Tools {
     /// The strength of new camps.
     pub tier: Tier,
-    /// Amber per node of a new site.
-    pub amber: u32,
+    /// The side of its hall a new base's fruit sits on (D167); towards the map's middle
+    /// when none is chosen.
+    pub turn: Option<canopy_content::map::bases::Turn>,
+    /// The fruit kind of new bases; the content's first when none is chosen.
+    pub fruit: Option<String>,
+    /// The turn the base ghost last showed (Q and E turn from it).
+    pub shown: Option<canopy_content::map::bases::Turn>,
 }
 
 impl Default for Tools {
     fn default() -> Self {
         Self {
             tier: Tier::Easy,
-            amber: 2500,
+            turn: None,
+            fruit: None,
+            shown: None,
         }
     }
 }
@@ -75,30 +76,12 @@ impl Default for Tools {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Picked {
     Start,
+    /// A base (D167): its hall spot and fruit, by the base's id.
+    Base,
     Entity,
     Object,
     /// A mission's saved camera (`mission.cameras`), by id.
     Camera,
-}
-
-/// A change to the terrain's grids in progress (a start's pad): the grids as they were,
-/// and the vertices it touched.
-#[derive(Debug, Clone, Default)]
-pub struct Stroke {
-    /// Grid file → its bytes before the change.
-    pub before: BTreeMap<String, Vec<u8>>,
-    /// Touched vertices: min x, min z, max x, max z (inclusive).
-    pub area: Option<[u32; 4]>,
-}
-
-/// The grids of a map's terrain by file, mutably.
-pub fn grid_mut<'a>(map: &'a mut UtcMap, file: &str) -> Option<&'a mut Grid> {
-    let terrain = &mut map.authoring.terrain;
-    match file {
-        "terrain/heights.grid" => Some(&mut terrain.heights),
-        "terrain/water-heights.grid" => Some(&mut terrain.water_heights),
-        _ => None,
-    }
 }
 
 fn read(bytes: &[u8], i: usize) -> f32 {
@@ -108,92 +91,6 @@ fn read(bytes: &[u8], i: usize) -> f32 {
         bytes[i * 4 + 2],
         bytes[i * 4 + 3],
     ])
-}
-
-fn write(bytes: &mut [u8], i: usize, v: f32) {
-    bytes[i * 4..i * 4 + 4].copy_from_slice(&v.to_le_bytes());
-}
-
-impl Stroke {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    /// Remembers `file` as it was before its first change in this stroke.
-    fn keep(&mut self, map: &mut UtcMap, file: &str) {
-        if !self.before.contains_key(file)
-            && let Some(grid) = grid_mut(map, file)
-        {
-            self.before.insert(file.to_string(), grid.0.clone());
-        }
-    }
-
-    fn touch(&mut self, x0: u32, z0: u32, x1: u32, z1: u32) {
-        self.area = Some(match self.area {
-            None => [x0, z0, x1, z1],
-            Some([a, b, c, d]) => [a.min(x0), b.min(z0), c.max(x1), d.max(z1)],
-        });
-    }
-
-    /// The patches that turn the grids as they were into what the stroke made, over the
-    /// touched rectangle; the session's map holds the result.
-    pub fn patches(&self, map: &mut UtcMap, root: &str) -> Vec<Command> {
-        let Some([x0, z0, x1, z1]) = self.area else {
-            return Vec::new();
-        };
-        let side = map.authoring.terrain.vertices();
-        let (width, height) = (x1 - x0 + 1, z1 - z0 + 1);
-        let mut out = Vec::new();
-        for (file, before) in &self.before {
-            let Some(grid) = grid_mut(map, file) else {
-                continue;
-            };
-            if grid.0 == *before {
-                continue;
-            }
-            let mut bytes = Vec::with_capacity((width * height * 4) as usize);
-            for z in z0..=z1 {
-                let at = (z * side + x0) as usize * 4;
-                bytes.extend_from_slice(&grid.0[at..at + width as usize * 4]);
-            }
-            out.push(Command::Patch {
-                document: format!("{root}/{file}"),
-                x: x0,
-                z: z0,
-                width,
-                height,
-                bytes,
-            });
-        }
-        out
-    }
-}
-
-/// Vertices under a brush: (index, x, z, falloff), and their bounds.
-type Footprint = (Vec<(usize, u32, u32, f32)>, [u32; 4]);
-
-/// The vertices within `radius` of world (`cx`, `cz`) and their falloff (1 at the centre,
-/// 0 at the rim).
-fn footprint(map: &UtcMap, cx: f32, cz: f32, radius: f32) -> Footprint {
-    let side = map.authoring.terrain.vertices();
-    let halo = MAP_HALO as f32;
-    let (vx, vz) = (cx + halo, cz + halo);
-    let r = radius.max(0.5);
-    let x0 = ((vx - r).floor().max(0.0)) as u32;
-    let z0 = ((vz - r).floor().max(0.0)) as u32;
-    let x1 = ((vx + r).ceil() as u32).min(side - 1);
-    let z1 = ((vz + r).ceil() as u32).min(side - 1);
-    let mut out = Vec::new();
-    for z in z0..=z1 {
-        for x in x0..=x1 {
-            let d = ((x as f32 - vx).powi(2) + (z as f32 - vz).powi(2)).sqrt() / r;
-            if d < 1.0 {
-                let f = (1.0 - d * d).powi(2);
-                out.push(((z * side + x) as usize, x, z, f));
-            }
-        }
-    }
-    (out, [x0, z0, x1, z1])
 }
 
 /// The ground height at world (`x`, `z`), bilinear between vertices, with the map's
@@ -304,102 +201,6 @@ pub fn prop_kinds(content: &Content) -> Vec<String> {
         })
         .map(|s| s.id.to_string())
         .collect()
-}
-
-/// A building position on its 0.5-cell lattice.
-/// Five amber nodes in an arc around world (`cx`, `cz`), its hollow facing (`fx`, `fz`)
-/// (the hall), as `map.json` entities.
-pub fn amber_site(
-    map: &UtcMap,
-    content: &Content,
-    cx: f64,
-    cz: f64,
-    toward: (f64, f64),
-    amount: u32,
-) -> Vec<Value> {
-    let Some(mine) = content
-        .definitions
-        .iter()
-        .find(|d| d.kind == Kind::Building && d.harvesting.is_some() && d.resource_yield.is_some())
-    else {
-        return Vec::new();
-    };
-    // The mine's look and its numbered variants (`…-1`, `…-2`, …).
-    let stem = mine
-        .model
-        .as_str()
-        .trim_end_matches(|c: char| c.is_ascii_digit());
-    let crystals: Vec<String> = content
-        .assets
-        .iter()
-        .map(|a| a.id.as_str().to_string())
-        .filter(|id| stem.ends_with('-') && id.starts_with(stem))
-        .collect();
-    // On the building lattice, the hollow turned to the nearest of eight directions
-    // towards the hall: an arc across it when straight, a bent line when diagonal.
-    let (cx, cz) = start_position(cx, cz);
-    let angle = (toward.1 - cz).atan2(toward.0 - cx);
-    let octant = ((angle / std::f64::consts::FRAC_PI_4).round() as i64).rem_euclid(8);
-    let offsets = site_offsets(octant as usize);
-    let site = next_id("mine.", map.entities.iter().map(|e| e.id.clone()));
-    offsets
-        .iter()
-        .enumerate()
-        .map(|(k, (a, b))| {
-            let (x, z) = (cx + a, cz + b);
-            let mut node = json!({
-                "definition": mine.id.as_str(),
-                "id": format!("mine.{site}.{k}"),
-                "initialState": {"amount": amount, "construction": "complete"},
-                "owner": "none",
-                "position": {"x": x, "y": z},
-                "rotation": 0.0,
-            });
-            if !crystals.is_empty() {
-                node["appearance"] = json!({"asset": crystals[k % crystals.len()]});
-            }
-            node
-        })
-        .collect()
-}
-
-/// The five nodes of an amber site around its centre, in cells, for the hall in direction
-/// `octant` (0 east, counting towards +z in eighths of a turn): multiples of the 4-cell
-/// building lattice, an arc across a straight direction and a bent line across a diagonal.
-fn site_offsets(octant: usize) -> Vec<(f64, f64)> {
-    let (sx, sz) = [
-        (1, 0),
-        (1, 1),
-        (0, 1),
-        (-1, 1),
-        (-1, 0),
-        (-1, -1),
-        (0, -1),
-        (1, -1),
-    ][octant % 8];
-    let (sx, sz) = (f64::from(sx), f64::from(sz));
-    // u = (sx, sz) points at the hall; p across it.
-    let (px, pz) = (-sz, sx);
-    if sx == 0.0 || sz == 0.0 {
-        [
-            (-8.0, 0.0),
-            (-4.0, -4.0),
-            (0.0, -4.0),
-            (4.0, -4.0),
-            (8.0, 0.0),
-        ]
-        .iter()
-        .map(|(a, b)| (px * a + sx * b, pz * a + sz * b))
-        .collect()
-    } else {
-        vec![
-            (-8.0 * px, -8.0 * pz + 4.0 * sz),
-            (-4.0 * px, -4.0 * pz),
-            (0.0, 0.0),
-            (4.0 * px, 4.0 * pz),
-            (8.0 * px + 4.0 * sx, 8.0 * pz),
-        ]
-    }
 }
 
 /// A creep camp of `tier` at world (`cx`, `cz`): creeps (units that defend camps)
@@ -513,48 +314,9 @@ pub fn facing_middle(content: &Content, fort: &str, x: f64, z: f64, size: u32) -
         .map_or(0, |(r, _, _)| r)
 }
 
-/// The cells within `radius` of world (`cx`, `cz`) levelled to their mean height: a
-/// start's pad, so the hall and its workers stand on buildable ground.
-pub fn level_pad(map: &mut UtcMap, stroke: &mut Stroke, cx: f32, cz: f32, radius: f32) {
-    let (cells, area) = footprint(map, cx, cz, radius);
-    if cells.is_empty() {
-        return;
-    }
-    stroke.keep(map, "terrain/heights.grid");
-    let grid = &mut map.authoring.terrain.heights.0;
-    let mean = cells.iter().map(|&(i, ..)| read(grid, i)).sum::<f32>() / cells.len() as f32;
-    for &(i, _, _, f) in &cells {
-        let h = read(grid, i);
-        write(grid, i, h + (mean - h) * (f * 3.0).min(1.0));
-    }
-    stroke.touch(area[0], area[1], area[2], area[3]);
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn amber_sites_stay_on_the_lattice_without_overlapping_and_open_to_the_hall() {
-        for octant in 0..8 {
-            let nodes = site_offsets(octant);
-            assert_eq!(nodes.len(), 5);
-            for (i, a) in nodes.iter().enumerate() {
-                assert_eq!((a.0 % 4.0, a.1 % 4.0), (0.0, 0.0), "octant {octant}: {a:?}");
-                for b in &nodes[i + 1..] {
-                    // 4×4 footprints: apart by a whole footprint on some axis.
-                    assert!(
-                        (a.0 - b.0).abs() >= 4.0 || (a.1 - b.1).abs() >= 4.0,
-                        "octant {octant}"
-                    );
-                }
-            }
-            // The middle of the site lies behind its ends, seen from the hall.
-            let angle = octant as f64 * std::f64::consts::FRAC_PI_4;
-            let along = |p: &(f64, f64)| p.0 * angle.cos() + p.1 * angle.sin();
-            assert!(along(&nodes[2]) < along(&nodes[0]) && along(&nodes[2]) < along(&nodes[4]));
-        }
-    }
 
     #[test]
     fn starts_snap_to_the_hall_lattice() {

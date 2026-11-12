@@ -87,6 +87,9 @@ pub enum Creation {
         work_animation: Option<WorkAnimation>,
         items: Vec<Cost>,
         source: Id,
+        /// Further sources gathered the same way (other fruit kinds, D167).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        sources: Vec<Id>,
         amount: u32,
         impact_tick: Option<u32>,
         animation_ticks: Option<u32>,
@@ -97,6 +100,27 @@ pub enum Creation {
 }
 
 impl Creation {
+    /// Whether a harvest creation gathers from definition `id` (its `source` or one of its
+    /// `sources`).
+    pub fn harvested_from(&self, id: &str) -> bool {
+        match self {
+            Self::Harvest {
+                source, sources, ..
+            } => source.as_str() == id || sources.iter().any(|s| s.as_str() == id),
+            _ => false,
+        }
+    }
+
+    /// Every source a harvest creation gathers from, `source` first.
+    pub fn harvest_sources(&self) -> Vec<&Id> {
+        match self {
+            Self::Harvest {
+                source, sources, ..
+            } => std::iter::once(source).chain(sources).collect(),
+            _ => Vec::new(),
+        }
+    }
+
     /// Units one training makes (1 unless a `train` creation sets `count`).
     pub fn count(&self) -> u32 {
         match self {
@@ -415,11 +439,32 @@ pub struct Body {
     pub armor_type: Id,
 }
 
+#[skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Footprint {
     pub width: u32,
     pub depth: u32,
+    /// Blocks the ground as the disc (ellipse) inside its square, not the square itself
+    /// (a fruit site, D167). Placement keeps to the square.
+    pub round: Option<bool>,
+}
+
+impl Footprint {
+    pub fn round(&self) -> bool {
+        self.round == Some(true)
+    }
+}
+
+impl Definition {
+    /// The steps a building turns in, degrees: a quarter turn, or an eighth for a round
+    /// square footprint (a fruit site, D167), whose blocker is the same at any turn.
+    pub fn turn_step(&self) -> f64 {
+        match &self.footprint {
+            Some(f) if f.round() && f.width == f.depth => 45.0,
+            _ => 90.0,
+        }
+    }
 }
 
 /// Offset of a building's entrance from its centre, in half navigation cells.
@@ -438,11 +483,15 @@ pub struct ResourceStage {
 }
 
 /// Full alternatives and shared depletion models, chosen by remaining/initial amount.
+#[skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ResourceVisuals {
     pub variants: Vec<Id>,
     pub stages: Vec<ResourceStage>,
+    /// The model a worker carries home from it (a chunk of fruit, D167), in place of the
+    /// harvested item's own model.
+    pub cargo: Option<Id>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -465,7 +514,52 @@ pub struct Harvesting {
     pub needs_building: Option<bool>,
     /// Never runs out: loads leave its amount as it is (D62).
     pub endless: Option<bool>,
+    /// Gnaw spots (D167): the places workers work it from, each holding one worker at a
+    /// time with its own queue. Without them, `activeWorkers` work it from anywhere round.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub spots: Vec<GnawSpot>,
 }
+
+/// One place a worker gnaws a fruit site from (D167): `x`, `y` in cells from the site's
+/// middle in its own frame, where +y faces its hall (turned with the site), and how long
+/// one load takes there.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct GnawSpot {
+    pub x: f64,
+    pub y: f64,
+    pub work_ticks: u32,
+}
+
+impl GnawSpot {
+    /// Its offset from the site's middle in world cells (`x`, `z`) with the site turned by
+    /// `rotation` degrees, taken to the nearest eighth of a turn: exact sines, so the
+    /// simulation may use it (D4). A site at rotation 0 faces +z (its hall lies south).
+    pub fn turned(&self, rotation: f64) -> (f64, f64) {
+        let (sin, cos) = eighth_turn(rotation);
+        (self.x * cos + self.y * sin, -self.x * sin + self.y * cos)
+    }
+}
+
+/// Sine and cosine of `rotation` degrees taken to the nearest eighth of a turn, exactly.
+pub fn eighth_turn(rotation: f64) -> (f64, f64) {
+    const H: f64 = std::f64::consts::FRAC_1_SQRT_2;
+    const TABLE: [(f64, f64); 8] = [
+        (0.0, 1.0),
+        (H, H),
+        (1.0, 0.0),
+        (H, -H),
+        (0.0, -1.0),
+        (-H, -H),
+        (-1.0, 0.0),
+        (-H, H),
+    ];
+    let k = ((rotation / 45.0).round() as i64).rem_euclid(8);
+    TABLE[k as usize]
+}
+
+/// The most gnaw spots one site may have.
+pub const MAX_GNAW_SPOTS: usize = 8;
 
 impl Harvesting {
     pub fn needs_building(&self) -> bool {

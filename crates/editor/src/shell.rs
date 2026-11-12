@@ -2105,7 +2105,7 @@ impl Shell {
                 Dialog::ImportStarcraft { source, found, id, folder } => {
                     ui.label(RichText::new("Import a StarCraft II map").size(14.0).color(TEXT));
                     ui.label(
-                        RichText::new("A melee map becomes a block map: its cliff levels, ramps and chasms (as deep water), its playable area with a forest border, its starts, amber nodes for its mineral fields and substance deposits for its geysers. Rocks, towers and decoration are left out. One of its cells is two here.")
+                        RichText::new("A melee map becomes a block map: its cliff levels, ramps and chasms (as deep water), its playable area with a forest border, its starts, bases for its starts and mineral fields and substance deposits for its geysers. Rocks, towers and decoration are left out. One of its cells is two here.")
                             .color(MUTED)
                             .size(11.0),
                     );
@@ -2215,7 +2215,7 @@ impl Shell {
                         None
                     };
                     ui.label(
-                        RichText::new(problem.clone().unwrap_or_else(|| format!("Creates {root}, flat and empty: add starts, amber and camps with the map tools.")))
+                        RichText::new(problem.clone().unwrap_or_else(|| format!("Creates {root}, flat and empty: add bases and camps with the map tools.")))
                             .color(FAINT)
                             .size(11.0),
                     );

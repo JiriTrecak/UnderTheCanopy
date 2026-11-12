@@ -1,0 +1,17 @@
+{
+  "id": "bases",
+  "name": "Base pads",
+  "bases": true,
+  "texture": "base-pads",
+  "size": 1024,
+  "cells": 1,
+  "sheets": {
+    "decal-stones.png": {"grid": [1, 1]}
+  },
+  "groups": {
+    "Pads": {"kind": "flat", "feather": 0.14, "opacity": 0.5, "margin": 0.02, "saturation": 0.6, "match": {"to": [104, 88, 70], "value": 0.92}}
+  },
+  "pieces": [
+    {"name": "pad", "group": "Pads", "sheet": "decal-stones.png", "pick": 0, "span": [1, 1], "long": [26.0, 26.0]}
+  ]
+}

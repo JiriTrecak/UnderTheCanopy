@@ -82,6 +82,7 @@ pub enum Tool {
     MapPatch(MapPatchArgs),
     MapLights(MapLightsArgs),
     MapPlace(MapPlaceArgs),
+    MapConvertBases(MapConvertBasesArgs),
     MapRemove(MapRemoveArgs),
     MapAtmosphere(MapAtmosphereArgs),
     AtmosphereInfo {
@@ -591,16 +592,35 @@ pub struct SunSet {
 pub struct MapPlaceArgs {
     /// The map: its id or its package path.
     pub map: String,
-    /// amber (a site of five crystals facing the nearest start), camp (creeps guarding
-    /// a point), or start (the next player's start, its amber 26 cells towards the middle
-    /// and a level pad).
+    /// main-base (a player's start: hall spot and fruit, D167), expansion (a hall spot
+    /// and fruit nobody owns) or camp (creeps guarding a point).
     pub kind: String,
+    /// A base: its hall spot's middle, snapped to the building lattice. A camp: its home.
     pub x: f64,
     pub z: f64,
     /// camp: easy, medium or hard.
     pub tier: Option<String>,
-    /// amber and start: amber per crystal (default 2500).
-    pub amount: Option<u32>,
+    /// main-base: its player, 1 to 8 (the next free one when absent; a player's main base
+    /// that is there already moves here).
+    pub player: Option<u8>,
+    /// A base: the side of its hall the fruit sits on, n ne e se s sw w nw (north is
+    /// z = 0); towards the map's middle when absent.
+    pub turn: Option<String>,
+    /// A base: its fruit kind (a fruit site definition); the content's first when absent.
+    pub fruit: Option<String>,
+    /// A base: the Nectar its fruit holds; the kind's own when absent.
+    pub nectar: Option<u32>,
+    /// A base: its decal `{"set", "piece"}` (a piece of the biome's base decals), or
+    /// "none"; the biome's first base decal when absent.
+    pub decal: Option<Value>,
+}
+
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct MapConvertBasesArgs {
+    /// The map: its id or its package path.
+    pub map: String,
+    /// The fruit kind its bases hold; the content's first when absent.
+    pub fruit: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
@@ -625,8 +645,8 @@ pub struct MapRemoveArgs {
     pub z: f64,
     /// Cells around the point.
     pub radius: f64,
-    /// Any of starts, entities (amber, camps: a camp goes whole) and trees (scenery
-    /// objects). All of them when absent.
+    /// Any of bases (by hall spot or fruit), starts, entities (camps: a camp goes whole)
+    /// and trees (scenery objects). All of them when absent.
     pub what: Option<Vec<String>>,
 }
 
@@ -819,7 +839,7 @@ impl Handler {
     }
 
     #[tool(
-        description = "A map's layout: size, biome, starts, amber sites, camps, tree count, paint materials and trees it can use, a coarse height and water grid, and the check's problems for it."
+        description = "A map's layout: size, biome, bases (D167), starts, camps, tree count, paint materials and trees it can use, a coarse height and water grid, and the check's problems for it."
     )]
     async fn map_info(
         &self,
@@ -829,7 +849,7 @@ impl Handler {
     }
 
     #[tool(
-        description = "The map from straight above as a PNG: ground shaded by height and slope, water blue by depth, cliffs dark, trees dark green, amber orange, camps red with their aggro ring, starts in player colours. North (z = 0) is up."
+        description = "The map from straight above as a PNG: ground shaded by height and slope, water blue by depth, cliffs dark, trees dark green, fruit orange, camps red with their aggro ring, starts in player colours. North (z = 0) is up."
     )]
     async fn map_picture(
         &self,
@@ -913,13 +933,23 @@ impl Handler {
     }
 
     #[tool(
-        description = "Places what a click of the editor's tools places: an amber site, a creep camp or a player start (with its amber and a level pad), as one undo step."
+        description = "Places what a click of the editor's Place tool places, as one undo step: a main base (a player's hall spot and its fruit of Nectar, D167), an expansion (the same, nobody's) or a creep camp. A base snaps to the building lattice and is refused with the reason where it may not stand (no hall fits, the ground between hall and fruit is closed, a gnaw spot cannot be reached)."
     )]
     async fn map_place(
         &self,
         Parameters(args): Parameters<MapPlaceArgs>,
     ) -> Result<CallToolResult, ErrorData> {
         self.ask(Tool::MapPlace(args)).await
+    }
+
+    #[tool(
+        description = "Turns an older map's player starts and amber sites into bases (D167), as one undo step: each start becomes a main base whose fruit takes the place of its nearest amber, every other amber cluster an expansion with a hall spot worked out beside it. Answers the bases made and what it could not convert."
+    )]
+    async fn map_convert_bases(
+        &self,
+        Parameters(args): Parameters<MapConvertBasesArgs>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.ask(Tool::MapConvertBases(args)).await
     }
 
     #[tool(
@@ -947,7 +977,7 @@ impl Handler {
     }
 
     #[tool(
-        description = "Writes the map's preview for the map picker (preview.webp in its package, the illustrated atlas with amber, camps and starts) from the map as the editor holds it, and returns it as a PNG. Cook afterwards for the game to show it."
+        description = "Writes the map's preview for the map picker (preview.webp in its package, the illustrated atlas with fruit, camps and starts) from the map as the editor holds it, and returns it as a PNG. Cook afterwards for the game to show it."
     )]
     async fn map_preview(
         &self,
@@ -957,7 +987,7 @@ impl Handler {
     }
 
     #[tool(
-        description = "Imports a StarCraft II melee map as a new block map (cliff levels, ramps, chasms as deep water, its playable area with a forest border, starts, amber nodes for mineral fields, substance deposits for geysers); one of its cells is two here. Without a source, lists the melee maps found on this machine (the game's Maps folder and the Battle.net cache). Written at once with its preview; returns what it did and the problems the check finds."
+        description = "Imports a StarCraft II melee map as a new block map (cliff levels, ramps, chasms as deep water, its playable area with a forest border, bases from its starts and mineral fields, substance deposits for geysers); one of its cells is two here. Without a source, lists the melee maps found on this machine (the game's Maps folder and the Battle.net cache). Written at once with its preview; returns what it did and the problems the check finds."
     )]
     async fn import_starcraft(
         &self,
@@ -1314,6 +1344,7 @@ pub fn parse(name: &str, args: Value) -> Result<Tool, String> {
         "map_patch" => Tool::MapPatch(arg(args)?),
         "map_lights" => Tool::MapLights(arg(args)?),
         "map_place" => Tool::MapPlace(arg(args)?),
+        "map_convert_bases" => Tool::MapConvertBases(arg(args)?),
         "map_remove" => Tool::MapRemove(arg(args)?),
         "map_atmosphere" => Tool::MapAtmosphere(arg(args)?),
         "atmosphere_info" => Tool::AtmosphereInfo {
@@ -1372,7 +1403,7 @@ pub fn needs_approval(name: &str, args: &Value) -> bool {
 
 #[tool_handler(
     name = "Under the Canopy editor",
-    instructions = "Edits the game's base package (units, buildings, items, abilities, effects, races, rules, assets, maps) through the open editor. Find documents with list_elements, read them with read_document and their shape with document_schema, change them with edit (one undo step per call), check with problems, then save. Maps have their own tools: create_map, map_blocks (the block editor, D80), map_ramps (its ramps and hills, D160), map_shape (its Shape brushes, D122), map_details (its Detail brush: stones, pebbles, stains and leaves on the ground, D133), map_scatter (its Scatter brush: clover, moss, lily pads as scenery at a density, D164), map_patch (its Patch tool: a procedural grove of forest floor as one object, D169), map_lights (its lights and the sun), map_place, map_remove, map_info, map_picture and map_atmosphere; atmosphere_info reads an atmosphere (D124). Campaigns too: create_campaign, campaign_steps, add_campaign_step, move_campaign_step, remove_campaign_step, set_campaign_step, set_mission_tech, mission_tech_tree, set_mission_players, campaign_outline, set_campaign_outline and campaign_read_through (docs/campaign.md); outline pictures: generate_image and view_image (skill canopy-outlines for ideation). Sounds: sound_events, generate_sound, pick_sound and keep_voice (D97, skill canopy-sounds). The Combat Lab: lab_run (scenarios are documents under @labs/). open shows a document to the user. read_skill lists and reads the repository's skills (canopy-editor covers the editor and these tools; the canopy-* skills the formats); read_doc reads docs/*.md."
+    instructions = "Edits the game's base package (units, buildings, items, abilities, effects, races, rules, assets, maps) through the open editor. Find documents with list_elements, read them with read_document and their shape with document_schema, change them with edit (one undo step per call), check with problems, then save. Maps have their own tools: create_map, map_blocks (the block editor, D80), map_ramps (its ramps and hills, D160), map_shape (its Shape brushes, D122), map_details (its Detail brush: stones, pebbles, stains and leaves on the ground, D133), map_scatter (its Scatter brush: clover, moss, lily pads as scenery at a density, D164), map_patch (its Patch tool: a procedural grove of forest floor as one object, D169), map_lights (its lights and the sun), map_place (bases and camps, D167), map_convert_bases, map_remove, map_info, map_picture and map_atmosphere; atmosphere_info reads an atmosphere (D124). Campaigns too: create_campaign, campaign_steps, add_campaign_step, move_campaign_step, remove_campaign_step, set_campaign_step, set_mission_tech, mission_tech_tree, set_mission_players, campaign_outline, set_campaign_outline and campaign_read_through (docs/campaign.md); outline pictures: generate_image and view_image (skill canopy-outlines for ideation). Sounds: sound_events, generate_sound, pick_sound and keep_voice (D97, skill canopy-sounds). The Combat Lab: lab_run (scenarios are documents under @labs/). open shows a document to the user. read_skill lists and reads the repository's skills (canopy-editor covers the editor and these tools; the canopy-* skills the formats); read_doc reads docs/*.md."
 )]
 impl ServerHandler for Handler {}
 

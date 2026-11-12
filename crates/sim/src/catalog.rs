@@ -21,6 +21,9 @@ pub struct Catalog {
     pub spells: crate::abilities::Spells,
     /// Item effects by definition (`items`).
     pub items: crate::items::Items,
+    /// Each definition's harvest family: the main `source` of a harvest that also gathers
+    /// it (fruit kinds of one good are one family, D167), else itself.
+    families: Vec<Def>,
 }
 
 impl Catalog {
@@ -29,9 +32,32 @@ impl Catalog {
             content.definitions.len() <= usize::from(u16::MAX),
             "too many definitions"
         );
+        let find = |id: &str| {
+            content
+                .definitions
+                .binary_search_by(|d| d.id.as_str().cmp(id))
+                .ok()
+                .map(|index| Def(index as u16))
+        };
+        let mut families: Vec<Def> = (0..content.definitions.len())
+            .map(|i| Def(i as u16))
+            .collect();
+        for d in &content.definitions {
+            let Some(creation) = &d.creation else {
+                continue;
+            };
+            let sources = creation.harvest_sources();
+            let Some(main) = sources.first().and_then(|s| find(s.as_str())) else {
+                continue;
+            };
+            for other in sources.iter().skip(1).filter_map(|s| find(s.as_str())) {
+                families[usize::from(other.0)] = main;
+            }
+        }
         Self {
             spells: crate::abilities::Spells::new(&content),
             items: crate::items::Items::new(&content),
+            families,
             content,
         }
     }
@@ -50,6 +76,12 @@ impl Catalog {
 
     pub fn id(&self, def: Def) -> &Id {
         &self.get(def).id
+    }
+
+    /// The harvest family `def` belongs to: the main source of a good gathered from
+    /// several kinds (D167), else `def` itself.
+    pub fn family(&self, def: Def) -> Def {
+        self.families[usize::from(def.0)]
     }
 
     pub fn kind(&self, def: Def) -> Kind {

@@ -25,6 +25,9 @@
       "Charred: fine sand, dust, dunes, rock plates and rough crust to paint; carved platforms and flat stone clusters to lay.",
       "Map editor: Slope's Remove hill highlights a whole hill and levels it flat with one click.",
       "Scatter brush for scenery and lily pads on water in the editor.",
+      "Nectar replaces Amber: workers gnaw it from giant fruit at every base.",
+      "Fruit sites have four gnaw spots, two fast in front and two on the flanks; about nine workers saturate one.",
+      "Map editor: main bases and expansions are placed as one object, with a live preview, a pad under the hall and three fruit kinds.",
       "Map editor: the Patch tool paints lush forest-floor groves as one piece, light at the edge and dense at the heart."
     ],
     "improved": [

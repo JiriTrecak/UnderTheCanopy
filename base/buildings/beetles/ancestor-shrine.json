@@ -20,7 +20,7 @@
     "method": "construct",
     "items": [
       {
-        "item": "item.amber",
+        "item": "item.nectar",
         "amount": 200
       }
     ],
@@ -34,7 +34,7 @@
     "storage": {
       "capacity": 100000,
       "accepts": [
-        "item.amber",
+        "item.nectar",
         "item.root"
       ]
     },
@@ -51,13 +51,13 @@
     "revival": {
       "items": [
         {
-          "item": "item.amber",
+          "item": "item.nectar",
           "amount": 220
         }
       ],
       "itemsPerLevel": [
         {
-          "item": "item.amber",
+          "item": "item.nectar",
           "amount": 50
         }
       ],

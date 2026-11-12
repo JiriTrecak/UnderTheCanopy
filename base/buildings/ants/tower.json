@@ -20,7 +20,7 @@
     "method": "construct",
     "items": [
       {
-        "item": "item.amber",
+        "item": "item.nectar",
         "amount": 125
       }
     ],
@@ -87,7 +87,7 @@
     "target": "building.ants.venom-spire",
     "items": [
       {
-        "item": "item.amber",
+        "item": "item.nectar",
         "amount": 125
       },
       {

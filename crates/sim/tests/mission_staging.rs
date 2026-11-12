@@ -26,7 +26,7 @@ fn amber(world: &World) -> u32 {
         .state()
         .wallets
         .get(&Owner::Player(0))
-        .and_then(|w| w.get("item.amber"))
+        .and_then(|w| w.get("item.nectar"))
         .copied()
         .unwrap_or(0)
 }
@@ -229,16 +229,16 @@ fn a_script_gives_and_takes_stock_but_never_below_nothing() {
     let mut world = started(
         r#"
 function on_start()
-  mission.set("before", mission.stock("player.1", "item.amber"))
-  mission.give_stock("player.1", "item.amber", 40)
+  mission.set("before", mission.stock("player.1", "item.nectar"))
+  mission.give_stock("player.1", "item.nectar", 40)
 end
 
 function on_tick()
   if mission.tick() == 4 then
-    mission.set("given", mission.stock("player.1", "item.amber"))
-    mission.give_stock("player.1", "item.amber", -100000)
+    mission.set("given", mission.stock("player.1", "item.nectar"))
+    mission.give_stock("player.1", "item.nectar", -100000)
   elseif mission.tick() == 8 then
-    mission.set("taken", mission.stock("player.1", "item.amber"))
+    mission.set("taken", mission.stock("player.1", "item.nectar"))
   end
 end
 "#,
@@ -289,7 +289,7 @@ function on_start() mission.attack("hunter", "cart") end
         .expect("the bounty rises where the cart fell");
     assert_eq!(
         (bounty.owner, bounty.item.as_str(), bounty.carrier),
-        (Owner::Player(0), "item.amber", None)
+        (Owner::Player(0), "item.nectar", None)
     );
     assert!(
         world

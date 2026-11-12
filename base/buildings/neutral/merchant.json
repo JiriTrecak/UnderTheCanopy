@@ -18,7 +18,7 @@
         "item": "item.resin-salve",
         "price": [
           {
-            "item": "item.amber",
+            "item": "item.nectar",
             "amount": 75
           }
         ],
@@ -29,7 +29,7 @@
         "item": "item.moon-dew",
         "price": [
           {
-            "item": "item.amber",
+            "item": "item.nectar",
             "amount": 75
           }
         ],
@@ -40,7 +40,7 @@
         "item": "item.trailkeeper-flask",
         "price": [
           {
-            "item": "item.amber",
+            "item": "item.nectar",
             "amount": 125
           }
         ],
@@ -51,7 +51,7 @@
         "item": "item.scout-whistle",
         "price": [
           {
-            "item": "item.amber",
+            "item": "item.nectar",
             "amount": 100
           }
         ],
@@ -62,7 +62,7 @@
         "item": "item.quickstep-spurs",
         "price": [
           {
-            "item": "item.amber",
+            "item": "item.nectar",
             "amount": 150
           }
         ],
@@ -73,7 +73,7 @@
         "item": "item.mossweave-wraps",
         "price": [
           {
-            "item": "item.amber",
+            "item": "item.nectar",
             "amount": 150
           }
         ],
@@ -84,7 +84,7 @@
         "item": "item.barkguard",
         "price": [
           {
-            "item": "item.amber",
+            "item": "item.nectar",
             "amount": 150
           }
         ],
@@ -95,7 +95,7 @@
         "item": "item.restoration-draught",
         "price": [
           {
-            "item": "item.amber",
+            "item": "item.nectar",
             "amount": 250
           }
         ],

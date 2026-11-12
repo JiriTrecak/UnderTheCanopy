@@ -64,7 +64,7 @@ def main():
         'entities': [
             # Sandbox maps spawn no start setup: a stocked main hall pays for everything.
             {'definition': 'building.ants.fort', 'id': 'bench.hall', 'owner': 'player.1',
-             'initialState': {'construction': 'complete', 'inventory': {'item.amber': 20000}},
+             'initialState': {'construction': 'complete', 'inventory': {'item.nectar': 20000}},
              'position': {'x': START[0], 'y': START[1]}, 'rotation': 0.0},
         ] + [
             {'definition': d, 'id': 'bench.' + name, 'owner': 'player.1', 'initialState': {'construction': 'complete'},

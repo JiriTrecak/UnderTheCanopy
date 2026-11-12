@@ -10,6 +10,7 @@
 //! per-grid helpers turn them into typed buffers.
 
 mod authoring;
+pub mod bases;
 pub mod blocks;
 mod camera;
 mod check;
@@ -270,6 +271,14 @@ pub struct UtcMap {
     /// Placed catalogue assets.
     #[serde(default)]
     pub stamps: Vec<Stamp>,
+    /// The map's bases (D167), each a hall spot and its fruit. Loading adds each main
+    /// base's start to `player_starts` and every base's fruit site to `entities`
+    /// ([`UtcMap::expand_bases`]); [`UtcMap::authored`] takes them out again.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bases: Vec<bases::Base>,
+    /// Starts without a base: older maps' and tests' (D167 moved the maps' starts into
+    /// `bases`). After loading, also every main base's start.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub player_starts: Vec<PlayerStart>,
     pub entities: Vec<Placement>,
     pub camps: Vec<Camp>,
@@ -313,13 +322,15 @@ impl UtcMap {
     pub fn from_value(mut value: Value, file: &str) -> Result<Self, Errors> {
         let mut errors = Vec::new();
         check::raw(&mut value, file, &mut errors);
-        let map = match crate::error::parse::<Self>(value, file, "") {
+        let mut map = match crate::error::parse::<Self>(value, file, "") {
             Ok(map) => map,
             Err(error) => {
                 errors.push(error);
                 return Err(Errors(errors));
             }
         };
+        check::bases(&map, file, &mut errors);
+        map.expand_bases();
         check::document(&map, file, &mut errors);
         if errors.is_empty() {
             Ok(map.normalised())
@@ -376,6 +387,41 @@ impl UtcMap {
             width: self.size,
             height: self.size,
         })
+    }
+
+    /// Adds what the bases make (D167): each main base's player start, after the starts
+    /// without one, and each base's fruit site after the entities. Done once by loading;
+    /// a base whose start or fruit is already there adds nothing.
+    pub fn expand_bases(&mut self) {
+        for base in &self.bases {
+            if let Some(start) = base.start()
+                && !self.player_starts.iter().any(|s| s.player == start.player)
+            {
+                self.player_starts.push(start);
+            }
+            if !self.entities.iter().any(|e| e.id == base.id) {
+                self.entities.push(base.fruit_placement());
+            }
+        }
+        self.player_starts.sort_by_key(|s| s.player);
+    }
+
+    /// The map as authored: without the starts and fruit sites its bases make (D167).
+    pub fn authored(&self) -> Self {
+        let mut map = self.clone();
+        let made_start = |s: &PlayerStart| {
+            self.bases
+                .iter()
+                .any(|b| b.start().is_some_and(|start| start.player == s.player))
+        };
+        map.player_starts.retain(|s| !made_start(s));
+        map.entities.retain(|e| self.base_of(&e.id).is_none());
+        map
+    }
+
+    /// The base whose fruit site is placement `id`, if any (D167).
+    pub fn base_of(&self, id: &str) -> Option<&bases::Base> {
+        self.bases.iter().find(|b| b.id == id)
     }
 
     pub fn player_start(&self, player: u8) -> Option<&PlayerStart> {

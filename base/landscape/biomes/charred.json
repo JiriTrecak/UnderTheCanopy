@@ -120,7 +120,8 @@
   "details": [
     "charred",
     "charred-platforms",
-    "charred-mesa"
+    "charred-mesa",
+    "bases"
   ],
   "surroundings": {
     "floorTexture": "asset.terrain.charred-sand",

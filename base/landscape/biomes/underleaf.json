@@ -113,5 +113,8 @@
   "ambience": {
     "day": "sound.ambience.underleaf-day",
     "night": "sound.ambience.underleaf-night"
-  }
+  },
+  "details": [
+    "bases"
+  ]
 }

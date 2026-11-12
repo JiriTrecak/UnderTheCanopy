@@ -20,7 +20,7 @@
     "method": "construct",
     "items": [
       {
-        "item": "item.amber",
+        "item": "item.nectar",
         "amount": 150
       }
     ],
@@ -37,7 +37,7 @@
     "target": "building.beetles.arc-tower",
     "items": [
       {
-        "item": "item.amber",
+        "item": "item.nectar",
         "amount": 125
       },
       {

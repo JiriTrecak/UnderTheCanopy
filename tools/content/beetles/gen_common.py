@@ -30,7 +30,7 @@ def remove(rel):
 
 
 def cost(amber, substance=0):
-    items = [{'item': 'item.amber', 'amount': amber}]
+    items = [{'item': 'item.nectar', 'amount': amber}]
     if substance:
         items.append({'item': 'item.root', 'amount': substance})
     return items

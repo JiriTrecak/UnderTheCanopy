@@ -44,6 +44,8 @@ pub struct Profile {
     pub sized: bool,
     pub footprint: Extent,
     pub has_footprint: bool,
+    /// Its footprint blocks only the disc inside its square (a fruit site, D167).
+    pub round: bool,
     pub collision_radius: Option<f64>,
     pub motion: Option<Motion>,
     pub player_control: bool,
@@ -121,6 +123,7 @@ impl Profiles {
                     sized: d.dimensions.is_some(),
                     footprint: Extent::of(d.footprint.as_ref()),
                     has_footprint: d.footprint.is_some(),
+                    round: d.footprint.as_ref().is_some_and(|f| f.round()),
                     collision_radius: d.collision_radius,
                     motion: movement.map(|m| Motion {
                         speed: m.speed,

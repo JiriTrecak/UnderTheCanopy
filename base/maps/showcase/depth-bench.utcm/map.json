@@ -1,195 +1,7 @@
 {
   "biome": "underleaf",
   "camps": [],
-  "entities": [
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "mine.0.0",
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      },
-      "owner": "none",
-      "position": {
-        "x": 105.5,
-        "y": 57.5
-      },
-      "rotation": 0.0,
-      "appearance": {
-        "asset": "asset.models.resources.amber-crystal-1"
-      }
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "mine.0.1",
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      },
-      "owner": "none",
-      "position": {
-        "x": 109.5,
-        "y": 65.5
-      },
-      "rotation": 0.0,
-      "appearance": {
-        "asset": "asset.models.resources.amber-crystal-2"
-      }
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "mine.0.2",
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      },
-      "owner": "none",
-      "position": {
-        "x": 113.5,
-        "y": 69.5
-      },
-      "rotation": 0.0,
-      "appearance": {
-        "asset": "asset.models.resources.amber-crystal-3"
-      }
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "mine.0.3",
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      },
-      "owner": "none",
-      "position": {
-        "x": 117.5,
-        "y": 73.5
-      },
-      "rotation": 0.0,
-      "appearance": {
-        "asset": "asset.models.resources.amber-crystal-4"
-      }
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "mine.0.4",
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      },
-      "owner": "none",
-      "position": {
-        "x": 125.5,
-        "y": 77.5
-      },
-      "rotation": 0.0,
-      "appearance": {
-        "asset": "asset.models.resources.amber-crystal-5"
-      }
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "mine.1.0",
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      },
-      "owner": "none",
-      "position": {
-        "x": 81.5,
-        "y": 141.5
-      },
-      "rotation": 0.0,
-      "appearance": {
-        "asset": "asset.models.resources.amber-crystal-1"
-      }
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "mine.1.1",
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      },
-      "owner": "none",
-      "position": {
-        "x": 77.5,
-        "y": 133.5
-      },
-      "rotation": 0.0,
-      "appearance": {
-        "asset": "asset.models.resources.amber-crystal-2"
-      }
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "mine.1.2",
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      },
-      "owner": "none",
-      "position": {
-        "x": 73.5,
-        "y": 129.5
-      },
-      "rotation": 0.0,
-      "appearance": {
-        "asset": "asset.models.resources.amber-crystal-3"
-      }
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "mine.1.3",
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      },
-      "owner": "none",
-      "position": {
-        "x": 69.5,
-        "y": 125.5
-      },
-      "rotation": 0.0,
-      "appearance": {
-        "asset": "asset.models.resources.amber-crystal-4"
-      }
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "mine.1.4",
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      },
-      "owner": "none",
-      "position": {
-        "x": 61.5,
-        "y": 121.5
-      },
-      "rotation": 0.0,
-      "appearance": {
-        "asset": "asset.models.resources.amber-crystal-5"
-      }
-    }
-  ],
-  "playerStarts": [
-    {
-      "mainFort": "start.player.1/main-fort",
-      "player": 1,
-      "setup": "setup.ants",
-      "x": 129.5,
-      "z": 49.5
-    },
-    {
-      "mainFort": "start.player.2/main-fort",
-      "player": 2,
-      "setup": "setup.ants",
-      "x": 61.5,
-      "z": 153.5,
-      "rotation": 180
-    }
-  ],
+  "entities": [],
   "size": 192,
   "playable": {
     "x": 12,
@@ -202,5 +14,33 @@
       "hour": 15.0,
       "playing": false
     }
-  }
+  },
+  "bases": [
+    {
+      "id": "base.1",
+      "kind": "main",
+      "player": 1,
+      "x": 129.5,
+      "z": 49.5,
+      "turn": "e",
+      "fruit": "building.neutral.physalis",
+      "decal": {
+        "set": "bases",
+        "piece": "pad"
+      }
+    },
+    {
+      "id": "base.2",
+      "kind": "main",
+      "player": 2,
+      "x": 61.5,
+      "z": 153.5,
+      "turn": "ne",
+      "fruit": "building.neutral.physalis",
+      "decal": {
+        "set": "bases",
+        "piece": "pad"
+      }
+    }
+  ]
 }

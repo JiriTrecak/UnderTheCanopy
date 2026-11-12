@@ -20,7 +20,7 @@
     "method": "construct",
     "items": [
       {
-        "item": "item.amber",
+        "item": "item.nectar",
         "amount": 225
       },
       {
@@ -41,7 +41,7 @@
     "storage": {
       "capacity": 800,
       "accepts": [
-        "item.amber",
+        "item.nectar",
         "item.root"
       ]
     },

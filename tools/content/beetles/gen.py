@@ -949,7 +949,7 @@ def write_units(W, fx_):
              selection='worker', sets=('behavior-set.worker',),
              abilities=caster(60, 0.6, [binding('patch-up', 'ability.beetles.patch-up', 1, 'Q', 1,
                                                 preference='wounded-ally', interval=20)]),
-             extra_behaviors={'work': {'carryCapacity': 10, 'harvests': ['item.amber'], 'builds': [
+             extra_behaviors={'work': {'carryCapacity': 10, 'harvests': ['item.nectar'], 'builds': [
                  HALL, b('brood-den'), b('war-lodge'), b('shell-forge'), b('hornwatch'), b('ancestor-shrine'),
                  b('alembic'), b('engine-yard'), b('substance-well')]}},
              vision=28, movement_extra={'walkSpeed': 6}))
@@ -1172,7 +1172,7 @@ def building(name, title, description, hp, armor, size, creation, *, behaviors=N
 
 
 def bills(capacity):
-    return {'capacity': capacity, 'accepts': ['item.amber', 'item.root']}
+    return {'capacity': capacity, 'accepts': ['item.nectar', 'item.root']}
 
 
 def write_buildings(research_ids):
@@ -1182,8 +1182,8 @@ def write_buildings(research_ids):
         out[d['id']] = d
         write('buildings/beetles/' + d['id'].split('.')[-1] + '.json', d)
 
-    hall_storage = {'capacity': 100000, 'accepts': ['item.amber'], 'dropoff': True,
-                    'gathering': {'item': 'item.amber', 'radius': 40}}
+    hall_storage = {'capacity': 100000, 'accepts': ['item.nectar'], 'dropoff': True,
+                    'gathering': {'item': 'item.nectar', 'radius': 40}}
     tinkers = {'mode': 'queued', 'outputs': [u('worker')], 'workerSlots': 0, 'queueCapacity': 6}
     put(building('bastion', 'Bastion',
                  'The beetle colony’s iron-clad main hall: stores goods, trains Tinkers, provides 15 supply and feeds the substance network. Upgrades to the Great Bastion.',
@@ -1366,10 +1366,10 @@ def write_race():
         'description': 'Slow, stubborn and territorial: expensive, durable troops and machines that run on substance they never let touch them.',
         'startingSetup': {
             'fort': HALL,
-            'inventory': {'item.amber': 575},
+            'inventory': {'item.nectar': 575},
             'units': [{'definition': u('worker'), 'offset': {'x': x, 'y': 14}} for x in (-6, -3, 0, 3, 6)],
             'id': 'setup.beetles',
-            'gathering': [{'item': 'item.amber', 'workers': 5, 'radius': 40}],
+            'gathering': [{'item': 'item.nectar', 'workers': 5, 'radius': 40}],
             'hero': {'default': u('hornbreaker'),
                      'choices': [u('hornbreaker'), u('forgemaster'), u('coilkeeper')],
                      'offset': {'x': 0, 'y': -16}},

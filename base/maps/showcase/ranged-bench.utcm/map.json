@@ -48,7 +48,7 @@
       "initialState": {
         "construction": "complete",
         "inventory": {
-          "item.amber": 20000
+          "item.nectar": 20000
         }
       },
       "position": {

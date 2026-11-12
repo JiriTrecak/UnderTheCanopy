@@ -376,7 +376,7 @@ fn player_starts_are_playable() {
                 start(2, 200.5, "setup.test"),
                 start(4, 120.5, "setup.test")
             ]),
-            "consecutive",
+            "without gaps",
         ),
         (
             json!([start(1, 4.5, "setup.test"), start(2, 200.5, "setup.test")]),

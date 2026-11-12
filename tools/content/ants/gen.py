@@ -833,7 +833,7 @@ def building(rel, *, name, description, behaviors=None, upgrade=None, requires=N
 
 
 def bills(capacity):
-    return {'storage': {'capacity': capacity, 'accepts': ['item.amber', 'item.root']}}
+    return {'storage': {'capacity': capacity, 'accepts': ['item.nectar', 'item.root']}}
 
 
 def queued(outputs, capacity=6):

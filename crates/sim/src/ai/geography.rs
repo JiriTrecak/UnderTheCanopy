@@ -142,6 +142,8 @@ pub struct Geography {
     pub fingerprint: u32,
     /// Player starts, sorted by x then y.
     pub starts: Vec<Pt>,
+    /// Every base's hall spot (D167), in the map's order: where a new hall goes.
+    pub halls: Vec<Pt>,
     /// Camps that attack players and are not hidden, sorted by id.
     pub camps: Vec<CampSite>,
     pub resources: Vec<ResourceSite>,
@@ -195,6 +197,7 @@ impl Geography {
                 })
             })
             .collect();
+        let halls: Vec<Pt> = map.bases.iter().map(|b| Pt::new(b.x, b.z)).collect();
         let mut starts: Vec<Pt> = map
             .player_starts
             .iter()
@@ -237,6 +240,7 @@ impl Geography {
             size,
             fingerprint: hash.finish(),
             starts,
+            halls,
             camps,
             resources,
             regions,

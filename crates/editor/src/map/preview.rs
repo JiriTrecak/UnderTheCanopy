@@ -188,7 +188,7 @@ fn symbols(map: &UtcMap, out: &mut image::RgbaImage, area: [f32; 3]) {
     let mut mines: Vec<(f32, f32)> = map
         .entities
         .iter()
-        .filter(|e| e.definition.as_str().contains("amber-mine"))
+        .filter(|e| map.base_of(&e.id).is_some())
         .map(|e| (e.position.x as f32, e.position.y as f32))
         .collect();
     mines.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));

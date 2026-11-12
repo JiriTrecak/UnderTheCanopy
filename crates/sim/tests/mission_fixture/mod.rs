@@ -60,13 +60,13 @@ fn game() -> Value {
     }));
     hero["hero"] = json!(true);
     let mut hall = json!({"body": body, "footprint": {"width": 4, "depth": 4}, "entrance": {"x": 0.5, "y": 2.5}});
-    hall["behaviors"] = json!({"storage": {"capacity": 50, "accepts": ["item.amber"]}});
+    hall["behaviors"] = json!({"storage": {"capacity": 50, "accepts": ["item.nectar"]}});
     let mut big = unit(json!({"movement": movement, "combat": combat}));
     big["body"]["maxHp"] = json!(300);
     // A hostile camp's wagon whose killer takes the amber it carries.
     let mut cart = unit(json!({"movement": movement, "combat": combat, "campDefense": {}}));
     cart["body"]["maxHp"] = json!(3);
-    cart["bounty"] = json!([{"item": "item.amber", "amount": 30}]);
+    cart["bounty"] = json!([{"item": "item.nectar", "amount": 30}]);
     // A hero and a soldier the player commands (autoplay).
     let mut captain = hero.clone();
     captain["behaviors"]["playerControl"] = json!({});
@@ -95,13 +95,13 @@ fn game() -> Value {
             },
             "damageMultipliers": {"damage.plain": {"armor.plain": 1000}, "spell": {"armor.plain": 1000}},
             "startingSetup": {
-                "id": "setup.test", "fort": "building.hall", "inventory": {"item.amber": 10},
+                "id": "setup.test", "fort": "building.hall", "inventory": {"item.nectar": 10},
                 "units": [{"definition": "unit.settler", "offset": {"x": 0, "y": 4}}],
             },
         },
         "definitions": [
             definition("building.hall", "building", hall),
-            definition("item.amber", "item", json!({"stackLimit": 100, "currency": true})),
+            definition("item.nectar", "item", json!({"stackLimit": 100, "currency": true})),
             definition("item.charm", "item", json!({"stackLimit": 1, "itemTier": 1, "itemEffect": equipment})),
             definition("item.wood", "item", json!({"stackLimit": 100})),
             definition("unit.bandit", "unit", unit(json!({"movement": movement, "combat": combat, "campDefense": {}}))),
@@ -172,7 +172,7 @@ impl Mission {
                 unit("hero", "unit.marshal", 60.0, 60.0),
                 unit("guard", "unit.warrior", 63.0, 60.0),
                 json!({"id": "volunteer", "definition": "unit.settler", "position": {"x": 64, "y": 62}, "owner": "none"}),
-                json!({"id": "hall", "definition": "building.hall", "position": {"x": 41.5, "y": 41.5}, "owner": "player.1", "initialState": {"construction": "complete", "inventory": {"item.amber": 25}}}),
+                json!({"id": "hall", "definition": "building.hall", "position": {"x": 41.5, "y": 41.5}, "owner": "player.1", "initialState": {"construction": "complete", "inventory": {"item.nectar": 25}}}),
                 unit("statue", "unit.statue", 66.0, 60.0),
                 json!({"id": "sleeper", "definition": "unit.warrior", "position": {"x": 90, "y": 90}, "owner": "none", "activation": "script"}),
             ],

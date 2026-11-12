@@ -7,7 +7,7 @@
   "startingSetup": {
     "fort": "building.beetles.bastion",
     "inventory": {
-      "item.amber": 575
+      "item.nectar": 575
     },
     "units": [
       {
@@ -49,7 +49,7 @@
     "id": "setup.beetles",
     "gathering": [
       {
-        "item": "item.amber",
+        "item": "item.nectar",
         "workers": 5,
         "radius": 40
       }
