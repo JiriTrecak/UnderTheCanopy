@@ -466,10 +466,13 @@ pub fn advance_jobs(ctx: &mut Ctx) {
             continue;
         }
         let u = w.unit.as_ref().expect("unit");
-        if !u.route.is_empty() {
+        // A gnawer stepping onto its spot from beside it (D167) already gnaws.
+        let stepping =
+            job.kind == JobKind::Harvest && job.phase == super::Phase::Work && job.spot.is_some();
+        if !u.route.is_empty() && !stepping {
             continue;
         }
-        if let Some(goal) = u.goal {
+        if let Some(goal) = u.goal.filter(|_| !stepping) {
             let spot = ctx.spatial.spot(goal);
             if !at(ctx, worker, spot) {
                 if tick >= u.retry_at {

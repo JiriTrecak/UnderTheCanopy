@@ -243,7 +243,7 @@
     {
       "id": "base.3",
       "kind": "expansion",
-      "x": 197.5,
+      "x": 201.5,
       "z": 85.5,
       "turn": "e",
       "fruit": "building.neutral.physalis",
@@ -255,8 +255,8 @@
     {
       "id": "base.4",
       "kind": "expansion",
-      "x": 49.5,
-      "z": 145.5,
+      "x": 45.5,
+      "z": 149.5,
       "turn": "sw",
       "fruit": "building.neutral.physalis",
       "decal": {
@@ -268,7 +268,7 @@
       "id": "base.5",
       "kind": "expansion",
       "x": 233.5,
-      "z": 109.5,
+      "z": 121.5,
       "turn": "s",
       "fruit": "building.neutral.physalis",
       "decal": {
@@ -329,18 +329,6 @@
       "kind": "expansion",
       "x": 201.5,
       "z": 189.5,
-      "turn": "s",
-      "fruit": "building.neutral.physalis",
-      "decal": {
-        "set": "bases",
-        "piece": "pad"
-      }
-    },
-    {
-      "id": "base.11",
-      "kind": "expansion",
-      "x": 213.5,
-      "z": 105.5,
       "turn": "s",
       "fruit": "building.neutral.physalis",
       "decal": {

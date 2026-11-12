@@ -254,6 +254,9 @@ fn ground(
     if access_blocked(ctx, bounds) {
         return Some("message.deposit-access");
     }
+    if near_fruit(ctx, def, x, y) {
+        return Some("message.too-near-fruit");
+    }
     let terrain = ctx.spatial.terrain();
     let wet = on_map.iter().any(|&c| {
         i32::from(terrain.height_cm(c as usize)) <= i32::from(terrain.water_cm(c as usize)) + 10
@@ -397,6 +400,44 @@ fn affordable(ctx: &Ctx, owner: Owner, def: Def) -> Option<String> {
 
 /// Whether a standing resource with a construction clearance keeps this footprint out
 /// (old `resourceBlocksCell` over every resource; only resources near enough can).
+/// Whether `def` is a drop-off for fruit Nectar standing with its middle at (`x`, `y`)
+/// closer to a standing fruit than its base's hall spot would (D167): halls keep the
+/// base gap, as Warcraft III's keep off a gold mine.
+fn near_fruit(ctx: &Ground, def: Def, x: f64, y: f64) -> bool {
+    use canopy_content::map::bases;
+    let d = ctx.catalog.get(def);
+    if d.behaviors
+        .storage
+        .as_ref()
+        .is_none_or(|s| s.dropoff != Some(true))
+    {
+        return false;
+    }
+    let across = bases::across(d);
+    let look = bases::least_reach(64.0, across);
+    ctx.index
+        .resources
+        .near(round_milli(x), round_milli(y), (look * 1000.0) as i64)
+        .into_iter()
+        .filter_map(|id| ctx.state.entities.get(id))
+        .any(|r| {
+            let rd = ctx.catalog.get(r.definition);
+            alive(r)
+                && bases::fruit_site(rd)
+                && bases::drop_off_for(&ctx.catalog.content, d, rd.id.as_str())
+                && bases::too_near_fruit(
+                    f64::from(r.position.x) / 1000.0 - x,
+                    f64::from(r.position.y) / 1000.0 - y,
+                    bases::across(rd),
+                    across,
+                )
+        })
+}
+
+fn round_milli(v: f64) -> i64 {
+    (v * 1000.0).round() as i64
+}
+
 fn access_blocked(ctx: &Ground, bounds: &crate::terrain::CellBounds) -> bool {
     let reach = ctx
         .catalog

@@ -9,7 +9,7 @@
     },
     "playerControl": {},
     "work": {
-      "carryCapacity": 18,
+      "carryCapacity": 10,
       "builds": []
     }
   }

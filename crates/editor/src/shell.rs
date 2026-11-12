@@ -32,6 +32,9 @@ mod pictures;
 mod serve;
 pub(crate) use serve::skills;
 
+/// The widest a notice in the header may grow (points); longer ones are cut short.
+const NOTICE_WIDTH: f32 = 420.0;
+
 /// One editor's state, kept while switching editors.
 struct Workspace {
     library: Library,
@@ -3520,8 +3523,17 @@ impl Shell {
                             .clicked();
                     }
                     if let Some((text, error, _)) = &notice {
+                        // A long notice is cut short (whole on hover), so the header's
+                        // right-hand controls never leave the window.
                         let color = if *error { ERROR } else { MUTED };
-                        ui.label(RichText::new(text).color(color).size(11.0));
+                        let width = NOTICE_WIDTH.min(ui.available_width() * 0.4).max(0.0);
+                        ui.allocate_ui(egui::vec2(width, ui.available_height()), |ui| {
+                            ui.add(
+                                egui::Label::new(RichText::new(text).color(color).size(11.0))
+                                    .truncate(),
+                            )
+                            .on_hover_text(text);
+                        });
                     }
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         ui.spacing_mut().item_spacing.x = 6.0;

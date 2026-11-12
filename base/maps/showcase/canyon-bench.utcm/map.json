@@ -33,7 +33,7 @@
       "id": "base.2",
       "kind": "main",
       "player": 2,
-      "x": 149.5,
+      "x": 145.5,
       "z": 121.5,
       "turn": "w",
       "fruit": "building.neutral.physalis",

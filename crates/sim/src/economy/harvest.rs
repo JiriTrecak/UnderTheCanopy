@@ -395,7 +395,7 @@ fn start_harvest(
     }
     let spot = choose_spot(ctx, resource);
     let planned = match spot {
-        Some(index) => sites::spot_point(ctx, resource, index, worker).is_some(),
+        Some(index) => sites::spot_point(ctx, resource, index, 0, worker).is_some(),
         None => sites::work_point(ctx, resource, worker).is_some(),
     };
     if !planned {
@@ -460,6 +460,7 @@ fn choose_spot(ctx: &Ctx, resource: EntityId) -> Option<u8> {
 /// Arrived harvesters queue at their source and start in arrival order while it has room
 /// (old `admitHarvesters`). The arrival order is kept on the job itself.
 pub fn admit_harvesters(ctx: &mut Ctx) {
+    head_aside(ctx);
     let tick = ctx.state.tick;
     // Places at a source: the whole source, or one gnaw spot of it (D167).
     let mut working: BTreeMap<(EntityId, Option<u8>), u32> = BTreeMap::new();
@@ -511,6 +512,8 @@ pub fn admit_harvesters(ctx: &mut Ctx) {
         }
     }
     waiting.sort_unstable();
+    // Gnaw spots' queues (D167): workers left waiting there, in their order.
+    let mut queued: BTreeMap<(EntityId, u8), Vec<u32>> = BTreeMap::new();
     for (_, id, place) in waiting {
         let used = working.get(&place).copied().unwrap_or(0);
         let limit = match place.1 {
@@ -522,12 +525,117 @@ pub fn admit_harvesters(ctx: &mut Ctx) {
                 .map_or(1, |s| active_workers(ctx.catalog, s) as u32),
         };
         if used >= limit {
+            if let Some(spot) = place.1 {
+                queued.entry((place.0, spot)).or_default().push(id);
+            }
             continue;
         }
         if let Some(job) = ctx.state.economy.job_mut(id) {
             job.phase = Phase::Work;
         }
         working.insert(place, used + 1);
+        // A worker that waited beside its spot steps onto it.
+        if let Some(spot) = place.1 {
+            let worker = ctx.state.economy.job(id).expect("job").worker;
+            let on = sites::spot_cell(ctx, place.0, spot, 0);
+            if on.is_some_and(|cell| !standing_on(ctx, worker, cell)) {
+                sites::spot_point(ctx, place.0, spot, 0, worker);
+            }
+        }
+    }
+    step_aside(ctx, &queued);
+}
+
+/// Cells from its gnaw spot at which a worker walking there sees whether the spot is taken
+/// and, if so, heads for the place beside it instead (D167).
+const SPOT_LOOK: i64 = 6;
+
+/// Workers walking to a taken gnaw spot (someone gnaws or waits there) turn for the next
+/// free place beside it when they come near, so they never stand on the gnawer.
+fn head_aside(ctx: &mut Ctx) {
+    // Per spot: whether someone gnaws there, and how many wait.
+    let mut taken: BTreeMap<(EntityId, u8), (bool, u8)> = BTreeMap::new();
+    let mut walking: Vec<(EntityId, EntityId, u8)> = Vec::new();
+    for job in ctx.state.economy.jobs.iter() {
+        let (JobKind::Harvest, Some(source), Some(spot)) = (job.kind, job.source, job.spot) else {
+            continue;
+        };
+        match job.phase {
+            Phase::Work => taken.entry((source, spot)).or_default().0 = true,
+            Phase::Wait => {
+                let waiting = &mut taken.entry((source, spot)).or_default().1;
+                *waiting = waiting.saturating_add(1);
+            }
+            Phase::Walk => walking.push((job.worker, source, spot)),
+            Phase::Fall | Phase::Return => {}
+        }
+    }
+    for (worker, source, spot) in walking {
+        let Some(&(gnawed, waiting)) = taken.get(&(source, spot)) else {
+            continue;
+        };
+        let place = if gnawed {
+            waiting.saturating_add(1)
+        } else {
+            waiting
+        };
+        if place == 0 {
+            continue;
+        }
+        let Some(cell) = sites::spot_cell(ctx, source, spot, 0) else {
+            continue;
+        };
+        let Some(w) = ctx.state.entities.get(worker) else {
+            continue;
+        };
+        let Some(u) = w.unit.as_ref() else {
+            continue;
+        };
+        let heading = u.goal.map(|g| ctx.spatial.spot(g));
+        let (x, y) = w.position.cell();
+        let near = (i64::from(x - cell.x)).pow(2) + (i64::from(y - cell.y)).pow(2)
+            <= SPOT_LOOK * SPOT_LOOK;
+        if near && heading.is_some_and(|h| (h.x, h.y) == (cell.x, cell.y)) {
+            sites::spot_point(ctx, source, spot, place, worker);
+            // The next one turning here takes the place after it.
+            if let Some(t) = taken.get_mut(&(source, spot)) {
+                t.1 = t.1.saturating_add(1);
+            }
+        }
+    }
+}
+
+/// Whether `worker` stands still on `cell`.
+fn standing_on(ctx: &Ctx, worker: EntityId, cell: Spot) -> bool {
+    ctx.state.entities.get(worker).is_some_and(|w| {
+        let (x, y) = w.position.cell();
+        (x, y) == (cell.x, cell.y) && w.unit.as_ref().is_some_and(|u| u.route.is_empty())
+    })
+}
+
+/// Workers waiting for a busy gnaw spot (D167) stand beside it in their order, out of the
+/// gnawer's way, moving up as the queue does, until the spot frees.
+fn step_aside(ctx: &mut Ctx, queued: &BTreeMap<(EntityId, u8), Vec<u32>>) {
+    for (&(source, spot), ids) in queued {
+        for (n, &id) in ids.iter().enumerate() {
+            let place = u8::try_from(n + 1).unwrap_or(u8::MAX);
+            let worker = ctx.state.economy.job(id).expect("job").worker;
+            let moving = ctx
+                .state
+                .entities
+                .get(worker)
+                .and_then(|w| w.unit.as_ref())
+                .is_none_or(|u| !u.route.is_empty());
+            if moving {
+                continue;
+            }
+            let Some(beside) = sites::spot_cell(ctx, source, spot, place) else {
+                continue;
+            };
+            if !standing_on(ctx, worker, beside) {
+                sites::spot_point(ctx, source, spot, place, worker);
+            }
+        }
     }
 }
 

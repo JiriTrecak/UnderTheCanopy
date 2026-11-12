@@ -9,7 +9,7 @@
     "decal-stones.png": {"grid": [1, 1]}
   },
   "groups": {
-    "Pads": {"kind": "flat", "feather": 0.14, "opacity": 0.5, "margin": 0.02, "saturation": 0.6, "match": {"to": [104, 88, 70], "value": 0.92}}
+    "Pads": {"kind": "flat", "feather": 0.08, "opacity": 0.85, "margin": 0.02, "saturation": 0.75, "contrast": 1.35, "match": {"to": [104, 88, 70], "value": 0.85}}
   },
   "pieces": [
     {"name": "pad", "group": "Pads", "sheet": "decal-stones.png", "pick": 0, "span": [1, 1], "long": [26.0, 26.0]}
