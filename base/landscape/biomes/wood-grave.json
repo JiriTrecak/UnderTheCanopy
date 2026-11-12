@@ -1,5 +1,4 @@
 {
-  "base": "forest-floor",
   "name": "Wood Grave",
   "description": "Warm forest soil, mossy fieldstone, clover heights, dark water.",
   "atmosphere": "atmosphere.wood-grave",
@@ -26,9 +25,16 @@
       "normal": "asset.terrain.forest-soil-24-trodden-normal",
       "tiling": 0.25,
       "blend": 0.3,
-      "fade": 8,
       "breakup": 0.6,
+      "edge": 0,
+      "fade": 8,
       "tint": "#fde6d8"
+    },
+    "waterbed": {
+      "albedo": "asset.terrain.underleaf-streambed",
+      "normal": "asset.terrain.underleaf-streambed-normal",
+      "tiling": 0.4,
+      "blend": -1
     },
     "stones": {
       "albedo": "asset.terrain.forest-soil-35-rim-stones",
@@ -36,6 +42,13 @@
       "tiling": 0.1667,
       "blend": 0.3,
       "breakup": 0.7
+    },
+    "rock": {
+      "albedo": "asset.terrain.underleaf-stone",
+      "normal": "asset.terrain.underleaf-stone-normal",
+      "tiling": 0.4,
+      "blend": -1,
+      "edge": 1
     },
     "extra": [
       {
@@ -76,12 +89,29 @@
   ],
   "blocks": {
     "cliff": {
-      "name": "Mossy fieldstone",
       "albedo": "asset.terrain.wall-mossy-stone/data.bin",
       "normal": "asset.terrain.wall-mossy-stone-normal/data.bin",
       "tile": 3.0,
-      "roughness": 0.85
+      "roughness": 0.85,
+      "frost": 0,
+      "name": "Mossy fieldstone"
     },
+    "walls": [
+      {
+        "name": "Root bank",
+        "albedo": "asset.terrain.wall-root-bank/data.bin",
+        "normal": "asset.terrain.wall-root-bank-normal/data.bin",
+        "tile": 3.0,
+        "roughness": 0.85
+      },
+      {
+        "name": "Mossy stone",
+        "albedo": "asset.terrain.wall-mossy-stone/data.bin",
+        "normal": "asset.terrain.wall-mossy-stone-normal/data.bin",
+        "tile": 3.0,
+        "roughness": 0.85
+      }
+    ],
     "kit": {
       "name": "Mossy fieldstone",
       "manifest": "wood-grave",
@@ -93,5 +123,111 @@
         "roughness": 0.85
       }
     }
-  }
+  },
+  "preview": "asset.biomes.underleaf",
+  "surroundings": {
+    "floorTexture": "asset.terrain.underleaf-litter",
+    "floorColor": "#4b4632",
+    "forest": {
+      "trunk": "scenery.giants-beech-trunk",
+      "mushroom": "scenery.giants-parasol",
+      "log": "scenery.giants-branch",
+      "limbTexture": "asset.textures.forest-giants-bark",
+      "rings": [
+        {
+          "distance": 48,
+          "spacing": 92,
+          "height": 155
+        },
+        {
+          "distance": 145,
+          "spacing": 110,
+          "height": 195
+        },
+        {
+          "distance": 270,
+          "spacing": 120,
+          "height": 240
+        }
+      ],
+      "leafColors": [
+        "#4f6a33",
+        "#6d873d",
+        "#8a964a",
+        "#3c5630",
+        "#9c8a40"
+      ],
+      "leafSpacing": 16,
+      "leafLength": 24
+    }
+  },
+  "groundCover": {
+    "radius": 0,
+    "strength": 0
+  },
+  "motes": {
+    "dust": 400,
+    "dustBrightness": 1.2,
+    "leaves": 50,
+    "leafTexture": "asset.texture.underleaf-falling-leaf/image.png",
+    "leafSize": 1.1
+  },
+  "ambience": {
+    "day": "sound.ambience.underleaf-day",
+    "night": "sound.ambience.underleaf-night"
+  },
+  "grass": [
+    {
+      "name": "Short grass",
+      "height": [
+        0.16,
+        0.3
+      ],
+      "width": 0.06,
+      "density": 150,
+      "color": "#25330f",
+      "tip": "#4d5a20",
+      "root": 0.15,
+      "variation": 0.2,
+      "lean": 0.55,
+      "wind": 0.35,
+      "clump": 0.15
+    },
+    {
+      "name": "Tall grass",
+      "height": [
+        0.45,
+        0.85
+      ],
+      "width": 0.07,
+      "density": 40,
+      "color": "#223210",
+      "tip": "#56602a",
+      "root": 0.12,
+      "variation": 0.2,
+      "lean": 0.5,
+      "wind": 0.6,
+      "clump": 0.7
+    },
+    {
+      "name": "Meadow",
+      "height": [
+        0.16,
+        0.3
+      ],
+      "width": 0.06,
+      "density": 150,
+      "color": "#25330f",
+      "tip": "#4d5a20",
+      "root": 0.15,
+      "variation": 0.2,
+      "lean": 0.55,
+      "wind": 0.35,
+      "clump": 0.15,
+      "mix": {
+        "kind": 2,
+        "share": 0.06
+      }
+    }
+  ]
 }
