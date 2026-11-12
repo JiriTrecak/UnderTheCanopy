@@ -22,7 +22,7 @@ use canopy_content::{
 use canopy_render::{
     environment::{BiomeConfig, Hex, TREE_COVER_RADIUS},
     terrain::{LayerKind, Surroundings, TerrainDesc, TerrainLayer, TextureGrid},
-    water::{DEFAULT_WAVES, WaterDesc, WaterProfile, WaterWaves},
+    water::{Calm, DEFAULT_WAVES, WaterDesc, WaterProfile, WaterWaves},
 };
 use std::collections::BTreeMap;
 
@@ -235,7 +235,9 @@ pub fn water_profile(
             .map(|h| h.linear().to_array())
             .map_err(|e| e.to_string())
     };
-    let waves = water.waves.as_ref().map_or(DEFAULT_WAVES, |w| WaterWaves {
+    // `calm` scales the fine fields, written for its middle, and brings the wind (D171).
+    let calm = water.calm.map_or(Calm::NONE, |c| Calm::of(c as f32));
+    let mut waves = water.waves.as_ref().map_or(DEFAULT_WAVES, |w| WaterWaves {
         height: w.height as f32,
         length: w.length as f32,
         speed: w.speed as f32,
@@ -245,12 +247,13 @@ pub fn water_profile(
         shore_width: w.shore_width as f32,
         crest_strength: w.crest_strength as f32,
     });
+    waves.height *= calm.swell;
     Ok(WaterProfile {
         shallow: color(&water.shallow_color)?,
         deep: color(&water.deep_color)?,
         clarity: water.clarity as f32,
         ripple_scale: water.ripple_scale as f32,
-        ripple_strength: water.ripple_strength as f32,
+        ripple_strength: water.ripple_strength as f32 * calm.ripples,
         foam_strength: water.foam_strength as f32,
         reflection_strength: water.reflection_strength as f32,
         caustic_strength: water.caustic_strength as f32,
@@ -284,6 +287,7 @@ pub fn water_profile(
             None => canopy_render::water::DEFAULT_FOAM,
         },
         motes: water.motes.unwrap_or(0.0).clamp(0.0, 1.0) as f32,
+        wind: calm.wind,
     })
 }
 
@@ -459,9 +463,9 @@ fn clear_lips(weight: &mut [u8], lips: &[crate::generate::Lip], side: usize) {
 /// How far behind a kit's edge no grass grows, metres.
 const LIP_BARE: f32 = 0.5;
 
-/// Builds the render terrain and its water: slot 0 is the biome's water profile, slots
-/// 1… the map's own (`waterProfiles`), cells keep their committed flow (old
-/// `waterSurface`).
+/// Builds the render terrain and its water: slot 0 is the water the map chooses
+/// (`landscape.environment.water`, D171) or else its biome's, slots 1… the map's own
+/// (`waterProfiles`), cells keep their committed flow (old `waterSurface`).
 pub fn build(
     map: &UtcMap,
     landscape: &[LandscapeAsset],
@@ -709,7 +713,12 @@ pub fn build(
             .ok_or_else(|| format!("{id} is not a catalogue water profile"))
             .and_then(water_profile)
     };
-    let mut profiles = vec![profile_of(&biome.water).map_err(|e| format!("biome water: {e}"))?];
+    let chosen = map
+        .landscape
+        .as_ref()
+        .and_then(|l| l.environment.water.as_deref());
+    let mut profiles =
+        vec![profile_of(chosen.unwrap_or(&biome.water)).map_err(|e| format!("map water: {e}"))?];
     for id in &decoded.water_profiles {
         profiles.push(profile_of(id)?);
     }

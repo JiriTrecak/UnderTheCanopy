@@ -438,6 +438,7 @@ fn a_tiny_lake_renders_with_wakes_and_every_post_effect() {
         bank: DEFAULT_BANK,
         foam: DEFAULT_FOAM,
         motes: 0.0,
+        wind: 0.0,
     };
     let world = World {
         water: Some(WaterDesc::still(profile, terrain.span)),

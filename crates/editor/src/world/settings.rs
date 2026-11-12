@@ -406,6 +406,17 @@ fn map_settings(
         ));
     }
 
+    field(ui, "Water");
+    let current = environment.as_ref().and_then(|e| e.water.clone());
+    if let Some(chosen) = water_picker(ui, session, current.as_deref()) {
+        edits.push(environment_edit(
+            session,
+            docs,
+            "Water",
+            &[("water", chosen.map(Value::String))],
+        ));
+    }
+
     // --- Sun (the light layer's, M7) ---------------------------------------------------
     section(ui, "Sun");
     super::lights::sun_fields(ui, session, Some(docs), edits);
@@ -663,6 +674,49 @@ pub fn paint_strip(ui: &Ui, rect: egui::Rect, strip: &[[u8; 3]]) {
         egui::Stroke::new(1.0, BORDER),
         egui::StrokeKind::Inside,
     );
+}
+
+/// The water picker (D171): the biome's own water, or any water profile of the packages
+/// (still pond, breezy lake). Returns the choice when it changed (`Some(None)`: back to
+/// the biome's own).
+fn water_picker(
+    ui: &mut Ui,
+    session: &mut Session,
+    current: Option<&str>,
+) -> Option<Option<String>> {
+    let name = |id: &str| {
+        session
+            .blocks
+            .waters
+            .iter()
+            .find(|(w, _)| w == id)
+            .map_or(id.to_string(), |(_, n)| n.clone())
+    };
+    let shown = current.map_or("The biome's own".to_string(), name);
+    let mut chosen = None;
+    egui::ComboBox::from_id_salt("map-water")
+        .selected_text(shown)
+        .width(ui.available_width() - 8.0)
+        .show_ui(ui, |ui| {
+            if ui
+                .selectable_label(current.is_none(), "The biome's own")
+                .clicked()
+            {
+                chosen = Some(None);
+            }
+            for (id, name) in &session.blocks.waters {
+                if ui
+                    .selectable_label(current == Some(id.as_str()), name)
+                    .on_hover_text(id)
+                    .clicked()
+                {
+                    chosen = Some(Some(id.clone()));
+                }
+            }
+        })
+        .response
+        .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, true, "Water"));
+    chosen.filter(|c| c.as_deref() != current)
 }
 
 /// The atmosphere picker: the biome's own, or any atmosphere of the packages. Returns

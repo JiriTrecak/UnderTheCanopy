@@ -453,6 +453,8 @@ pub struct State {
     /// The atmospheres the map panel's picker offers, and the content they were read from.
     pub atmospheres: Vec<settings::AtmosphereInfo>,
     pub atmospheres_source: usize,
+    /// The water profiles the map panel's picker offers (D171): id and name.
+    pub waters: Vec<(String, String)>,
     pub symmetry: Symmetry,
     pub twin: Option<Twin>,
     /// The minimap's picture, drawn again when the map changes.
@@ -557,6 +559,7 @@ impl Default for State {
             biomes: Vec::new(),
             atmospheres: Vec::new(),
             atmospheres_source: 0,
+            waters: Vec::new(),
             symmetry: Symmetry::default(),
             twin: None,
             minimap: None,

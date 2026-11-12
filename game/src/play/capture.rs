@@ -166,6 +166,7 @@ impl Rig {
                 biome: options.biome.as_deref(),
                 atmosphere: options.atmosphere.as_deref(),
                 weather: None,
+                water: options.water.as_deref(),
                 human: me,
                 content: None,
                 encounter: None,

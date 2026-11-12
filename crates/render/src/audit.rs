@@ -15,6 +15,9 @@ pub const NO_ENVIRONMENT: u32 = 2;
 pub const NO_FRAME_SHADE: u32 = 4;
 /// Shader switch: no point lights (scenery, spells, effects, marks).
 pub const NO_POINT_LIGHTS: u32 = 8;
+/// Switch: no water: neither its surface nor anything seen through it (what the water
+/// costs, D171).
+pub const NO_WATER: u32 = 16;
 
 /// A term of the light and the finish.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -65,6 +68,8 @@ pub enum Term {
     Contact,
     /// Rime on scenery.
     Frost,
+    /// The water's surface and everything seen through it.
+    Water,
 }
 
 /// Every term by its name in `--without`.
@@ -94,6 +99,7 @@ pub const TERMS: &[(&str, Term)] = &[
     ("vignette", Term::Vignette),
     ("contact", Term::Contact),
     ("frost", Term::Frost),
+    ("water", Term::Water),
 ];
 
 /// The terms of a comma-separated list of names.
@@ -154,6 +160,7 @@ impl Term {
             Term::Vignette => l.grade.vignette = 0.0,
             Term::Contact => environment.post.contact.strength = 0.0,
             Term::Frost => l.frost = 0.0,
+            Term::Water => return NO_WATER,
         }
         if regrade {
             environment.grade = bake_grade(&environment.lighting.grade);

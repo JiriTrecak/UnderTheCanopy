@@ -145,6 +145,45 @@ pub struct WaterProfile {
     pub foam: [f32; 3],
     /// Bright specks floating on the surface (0 none, 1 many).
     pub motes: f32,
+    /// The wind on the open water (D171): how much of it its cat's-paws ruffle, and how
+    /// strongly (0 none: glassy everywhere but for the waves). A profile's `calm` sets it
+    /// ([`Calm`]).
+    pub wind: f32,
+}
+
+/// What a profile's `calm` (0 still, 1 wild) makes of its fine fields (D171): the swells'
+/// height and the small waves' strength are the profile's own times these, and the wind's
+/// cat's-paws come with it. The fine fields are written for the middle (0.5: × 1), so
+/// `calm` is one knob over a water whose character they keep.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Calm {
+    /// Times the swells' height.
+    pub swell: f32,
+    /// Times the small waves' strength.
+    pub ripples: f32,
+    /// The wind on the open water ([`WaterProfile::wind`]).
+    pub wind: f32,
+}
+
+impl Calm {
+    /// A water with no `calm`: its fine fields as they are, no wind.
+    pub const NONE: Self = Self {
+        swell: 1.0,
+        ripples: 1.0,
+        wind: 0.0,
+    };
+
+    /// The scales of `calm` (clamped to 0–1): still water keeps a tenth of its swells and
+    /// a fifth of its small waves, wild water nearly four times the swells and about twice
+    /// the waves; the wind grows with it, none on still water.
+    pub fn of(calm: f32) -> Self {
+        let c = calm.clamp(0.0, 1.0);
+        Self {
+            swell: 0.1 + 3.6 * c * c,
+            ripples: 0.2 + 1.6 * c,
+            wind: c,
+        }
+    }
 }
 
 /// The sky a water reflects (linear colours).
@@ -256,7 +295,7 @@ pub fn profile_rows(p: &WaterProfile) -> [[f32; 4]; PROFILE_ROWS] {
             p.caustic_strength,
             p.foam_strength,
         ],
-        [p.cloud_strength, p.flow_speed, p.glint, 0.0],
+        [p.cloud_strength, p.flow_speed, p.glint, p.wind],
         [w.height, w.length, w.speed, w.depth_end],
         [
             w.depth_start,
@@ -575,6 +614,7 @@ pub(crate) mod tests_support {
             bank: DEFAULT_BANK,
             foam: DEFAULT_FOAM,
             motes: 0.0,
+            wind: 0.0,
         }
     }
 }

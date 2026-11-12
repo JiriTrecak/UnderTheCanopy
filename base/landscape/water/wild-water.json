@@ -1,14 +1,15 @@
 {
-  "id": "water.wood-grave-pool",
-  "name": "Wood Grave pool",
+  "id": "water.wild-water",
+  "name": "Wild water",
   "water": {
-    "shallowColor": "#26392f",
-    "deepColor": "#1b2b27",
+    "calm": 0.95,
+    "shallowColor": "#3b4434",
+    "deepColor": "#101b18",
     "clarity": 0.6,
     "rippleScale": 0.15,
     "rippleStrength": 0.035,
     "foamStrength": 0.02,
-    "reflectionStrength": 0.55,
+    "reflectionStrength": 0.7,
     "causticStrength": 0.1,
     "cloudStrength": 0.02,
     "flowSpeed": 0.3,
@@ -24,8 +25,8 @@
       "crestStrength": 0.0
     },
     "sky": {
-      "zenith": "#46524a",
-      "horizon": "#69705c",
+      "zenith": "#4f5b51",
+      "horizon": "#7d806a",
       "clouds": 0.1
     },
     "bankColor": "#14110c",

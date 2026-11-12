@@ -2131,7 +2131,9 @@ impl Renderer {
                     if let Some(forest) = &self.forest {
                         report.draws += forest.draw(&mut rp, &self.frame_group);
                     }
-                    if let (Some(water), Some(mirror)) = (&self.water, self.mirror.group()) {
+                    if let (Some(water), Some(mirror)) = (&self.water, self.mirror.group())
+                        && self.without & crate::audit::NO_WATER == 0
+                    {
                         report.draws += water.draw(&mut rp, &self.frame_group, mirror);
                     }
                     if let Some(statics) = &self.statics {

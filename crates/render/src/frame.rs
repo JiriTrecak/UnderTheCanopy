@@ -292,9 +292,12 @@ impl FrameUniform {
             abyss_grid: p.abyss.map_or([0.0; 4], |a| {
                 [a.origin, 1.0 / a.vertices.max(1) as f32, 0.0, 0.0]
             }),
-            water: p.water.map_or([0.0; 4], |w| {
-                [w.origin, 1.0 / w.vertices.max(1) as f32, 1.0, w.top]
-            }),
+            water: p
+                .water
+                .filter(|_| p.without & crate::audit::NO_WATER == 0)
+                .map_or([0.0; 4], |w| {
+                    [w.origin, 1.0 / w.vertices.max(1) as f32, 1.0, w.top]
+                }),
             penumbra: penumbra(p.shadow_matrix, l.shadow_spread),
             canyon: v4(
                 l.canyon_shade_tint,

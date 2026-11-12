@@ -169,6 +169,7 @@ pub fn run(options: &Options, paths: &Paths, out: &Path, size: [u32; 2]) -> Resu
             biome: options.biome.as_deref(),
             atmosphere: options.atmosphere.as_deref(),
             weather: options.weather.as_deref(),
+            water: options.water.as_deref(),
             human: None,
             content: None,
             encounter: None,

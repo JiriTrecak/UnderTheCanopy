@@ -2,7 +2,7 @@
   "name": "Wood Grave",
   "description": "Warm forest soil, mossy fieldstone, clover heights, dark water.",
   "atmosphere": "atmosphere.wood-grave",
-  "water": "water.wood-grave-pool",
+  "water": "water.forest-pond",
   "terrain": {
     "soil": {
       "albedo": "asset.terrain.forest-soil-31-reference-earth",

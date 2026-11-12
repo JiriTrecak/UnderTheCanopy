@@ -1207,6 +1207,12 @@ impl Shell {
         if session.blocks.atmospheres_source != source {
             session.blocks.atmospheres =
                 crate::atmosphere::infos(&content, &resources.looks[&key].lighting);
+            session.blocks.waters = content
+                .landscape
+                .iter()
+                .filter(|a| a.water.is_some())
+                .map(|a| (a.id.to_string(), a.name.clone()))
+                .collect();
             session.blocks.atmospheres_source = source;
         }
         // The Scatter brush's sets (D164).

@@ -27,6 +27,7 @@
 //!           [--shadow-map <256–4096>]
 //!           [--biome <id>] (preview the map in another biome's look)
 //!           [--atmosphere <id>] (preview the map in another atmosphere, D118)
+//!           [--water <id>] (the map's water as another water profile, D171)
 //!           [--without <term,…>] (shot: lighting and post terms switched off, to measure
 //!           what each adds; `canopy_render::audit::TERMS`, D121)
 //!           [--fov <degrees>] (the camera's vertical field of view at 16:9, framed like
@@ -241,6 +242,8 @@ pub struct Options {
     pub biome: Option<String>,
     /// Another atmosphere for the map (previews, D118).
     pub atmosphere: Option<String>,
+    /// Another water profile for the map's water (previews, D171).
+    pub water: Option<String>,
     /// Lighting and post terms a shot switches off (`--without`, D121).
     pub without: Vec<canopy_render::audit::Term>,
     /// Standalone effects a shot plays at the camera's focus, in a row.
@@ -334,6 +337,7 @@ impl Options {
             tour: None,
             biome: None,
             atmosphere: None,
+            water: None,
             without: Vec::new(),
             effects: Vec::new(),
             damage: Vec::new(),
@@ -474,6 +478,7 @@ impl Options {
                 "--tour" => options.tour = Some(value("--tour")?.into()),
                 "--biome" => options.biome = Some(value("--biome")?),
                 "--atmosphere" => options.atmosphere = Some(value("--atmosphere")?),
+                "--water" => options.water = Some(value("--water")?),
                 "--weather" => options.weather = Some(value("--weather")?),
                 "--without" => {
                     options.without = canopy_render::audit::parse(&value("--without")?)
@@ -539,7 +544,7 @@ impl Options {
                     size = [w.parse().context("--size")?, h.parse().context("--size")?];
                 }
                 other => bail!(
-                    "unknown option {other} (expected --data, --no-vsync, --map, --autoplay, --spectate, --players, --races, --tick, --crowd, --gallery, --only, --colors, --camera, --hour, --render-scale, --no-contact, --no-bloom, --haze, --preset, --lod-pixels, --shadow-map, --biome, --atmosphere, --weather, --fov; shot: --without, --out, --size, --time, --frames, --no-shadows, --pitch, --movers, --sequence, --effect, --flight, --viewer, --select, --health, --damage, --kill, --play, --observe, --input, --scene, --sheet, --compare, --set)"
+                    "unknown option {other} (expected --data, --no-vsync, --map, --autoplay, --spectate, --players, --races, --tick, --crowd, --gallery, --only, --colors, --camera, --hour, --render-scale, --no-contact, --no-bloom, --haze, --preset, --lod-pixels, --shadow-map, --biome, --atmosphere, --water, --weather, --fov; shot: --without, --out, --size, --time, --frames, --no-shadows, --pitch, --movers, --sequence, --effect, --flight, --viewer, --select, --health, --damage, --kill, --play, --observe, --input, --scene, --sheet, --compare, --set)"
                 ),
             }
             first = false;
