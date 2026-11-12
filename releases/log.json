@@ -58,7 +58,8 @@
       "Charred: painted ground fades softly into its neighbours, plus a pale rock floor and a rocky crust to paint.",
       "Cliff rims blend into the ground beside them, and cliff faces in canyon shade are no longer near black.",
       "Map editor: Slope's Rebuild hills remakes every hill on a map.",
-      "Map editor: ramps are objects you can select and resize, with straight or natural hill edges, and they snap to the nearest cliff."
+      "Map editor: ramps are objects you can select and resize, with straight or natural hill edges, and they snap to the nearest cliff.",
+      "Substance Deposits are now glowing blue wells cradled by ancient roots."
     ],
     "fixed": [
       "Changing a map's weather or time of day in the editor no longer resets its atmosphere.",

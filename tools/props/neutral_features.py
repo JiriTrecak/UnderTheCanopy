@@ -5,8 +5,7 @@
 
 Breakable crates and rubble, the two springs, the merchant's cart and the loot sack every
 hero item lies on the ground as (D86, D90). Each is Tripo's image-to-3D model of an approved
-gpt-image concept (`art/styles/neutral-<name>.png`); this script, after
-`tools/props/substance_deposit.py`:
+gpt-image concept (`art/styles/neutral-<name>.png`); this script:
 
 - joins it into one mesh, centres its footprint, puts its lowest point on the ground and
   scales it to fit its footprint (rubble turns its long side along x, the footprint's width);

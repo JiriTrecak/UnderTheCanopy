@@ -8,6 +8,8 @@
   {"name": "deposit-amber", "kind": "building", "faction": "neutral", "dir": "base/assets/portraits/resources/amber-deposit",
    "subject": "AN AMBER DEPOSIT, the node workers mine: a low heap of big glossy, translucent honey-orange amber nuggets bulging out of a dark gnarled root, glowing warmly from within."},
   {"name": "deposit-substance", "kind": "building", "faction": "neutral", "dir": "base/assets/portraits/resources/substance-deposit",
-   "subject": "A SUBSTANCE DEPOSIT: a split in a dark gnarled old root where luminous violet LIQUID wells up into a small round glowing pool, a few drops rising above it. A liquid, never crystals."}
+   "refs": [".asset-work/concepts/substance-well-2026-11-12/out/tripo-ref-2.png"],
+   "refnote": "the first image is the Substance Well's approved model reference: keep its three arching roots, the round pool and the colours, simplified to their biggest forms, and ignore its grey background.",
+   "subject": "THE SUBSTANCE WELL: three thick, dark gnarled old roots arching over a small round pool of luminous sapphire-blue LIQUID with a pale-blue glowing core, one fat glowing blue drop hanging from a root tip. A liquid, never crystals; blue, never green."}
  ]
 }

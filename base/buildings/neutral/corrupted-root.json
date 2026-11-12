@@ -25,5 +25,34 @@
     "searchRadius": 0,
     "needsBuilding": true,
     "endless": true
+  },
+  "presentation": {
+    "effects": [
+      {
+        "effect": "effect.buildings.substance-deposit-glow",
+        "state": "always",
+        "socket": "socket_pool"
+      },
+      {
+        "effect": "effect.buildings.substance-deposit-motes",
+        "state": "always",
+        "socket": "socket_pool"
+      },
+      {
+        "effect": "effect.buildings.substance-deposit-drip",
+        "state": "always",
+        "socket": "socket_drip_a"
+      },
+      {
+        "effect": "effect.buildings.substance-deposit-drip",
+        "state": "always",
+        "socket": "socket_drip_b"
+      },
+      {
+        "effect": "effect.buildings.substance-deposit-drip",
+        "state": "always",
+        "socket": "socket_drip_c"
+      }
+    ]
   }
 }
