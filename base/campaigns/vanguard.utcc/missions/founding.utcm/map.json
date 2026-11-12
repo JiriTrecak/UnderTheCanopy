@@ -82,7 +82,7 @@
       "initialState": {
         "construction": "complete",
         "inventory": {
-          "item.amber": 350
+          "item.nectar": 350
         }
       }
     },
@@ -205,346 +205,6 @@
         "y": 371
       },
       "rotation": 0.0
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "amber.glade.0",
-      "owner": "none",
-      "position": {
-        "x": 185.5,
-        "y": 213.5
-      },
-      "rotation": 0.0,
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      },
-      "appearance": {
-        "asset": "asset.models.resources.amber-crystal-1"
-      }
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "amber.glade.1",
-      "owner": "none",
-      "position": {
-        "x": 181.5,
-        "y": 213.5
-      },
-      "rotation": 0.0,
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      },
-      "appearance": {
-        "asset": "asset.models.resources.amber-crystal-2"
-      }
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "amber.glade.2",
-      "owner": "none",
-      "position": {
-        "x": 177.5,
-        "y": 217.5
-      },
-      "rotation": 0.0,
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      },
-      "appearance": {
-        "asset": "asset.models.resources.amber-crystal-3"
-      }
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "amber.glade.3",
-      "owner": "none",
-      "position": {
-        "x": 173.5,
-        "y": 221.5
-      },
-      "rotation": 0.0,
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      },
-      "appearance": {
-        "asset": "asset.models.resources.amber-crystal-1"
-      }
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "amber.glade.4",
-      "owner": "none",
-      "position": {
-        "x": 173.5,
-        "y": 225.5
-      },
-      "rotation": 0.0,
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      },
-      "appearance": {
-        "asset": "asset.models.resources.amber-crystal-2"
-      }
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "amber.glade-south.0",
-      "owner": "none",
-      "position": {
-        "x": 153.5,
-        "y": 249.5
-      },
-      "rotation": 0.0,
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      },
-      "appearance": {
-        "asset": "asset.models.resources.amber-crystal-1"
-      }
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "amber.glade-south.1",
-      "owner": "none",
-      "position": {
-        "x": 157.5,
-        "y": 257.5
-      },
-      "rotation": 0.0,
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      },
-      "appearance": {
-        "asset": "asset.models.resources.amber-crystal-2"
-      }
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "amber.glade-south.2",
-      "owner": "none",
-      "position": {
-        "x": 161.5,
-        "y": 261.5
-      },
-      "rotation": 0.0,
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      },
-      "appearance": {
-        "asset": "asset.models.resources.amber-crystal-3"
-      }
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "amber.glade-south.3",
-      "owner": "none",
-      "position": {
-        "x": 165.5,
-        "y": 265.5
-      },
-      "rotation": 0.0,
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      },
-      "appearance": {
-        "asset": "asset.models.resources.amber-crystal-1"
-      }
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "amber.glade-south.4",
-      "owner": "none",
-      "position": {
-        "x": 173.5,
-        "y": 269.5
-      },
-      "rotation": 0.0,
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      },
-      "appearance": {
-        "asset": "asset.models.resources.amber-crystal-2"
-      }
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "amber.roots.0",
-      "owner": "none",
-      "position": {
-        "x": 365.5,
-        "y": 233.5
-      },
-      "rotation": 0.0,
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      },
-      "appearance": {
-        "asset": "asset.models.resources.amber-crystal-1"
-      }
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "amber.roots.1",
-      "owner": "none",
-      "position": {
-        "x": 361.5,
-        "y": 225.5
-      },
-      "rotation": 0.0,
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      },
-      "appearance": {
-        "asset": "asset.models.resources.amber-crystal-2"
-      }
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "amber.roots.2",
-      "owner": "none",
-      "position": {
-        "x": 357.5,
-        "y": 221.5
-      },
-      "rotation": 0.0,
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      },
-      "appearance": {
-        "asset": "asset.models.resources.amber-crystal-3"
-      }
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "amber.roots.3",
-      "owner": "none",
-      "position": {
-        "x": 353.5,
-        "y": 217.5
-      },
-      "rotation": 0.0,
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      },
-      "appearance": {
-        "asset": "asset.models.resources.amber-crystal-1"
-      }
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "amber.roots.4",
-      "owner": "none",
-      "position": {
-        "x": 345.5,
-        "y": 213.5
-      },
-      "rotation": 0.0,
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      },
-      "appearance": {
-        "asset": "asset.models.resources.amber-crystal-2"
-      }
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "amber.bog.0",
-      "owner": "none",
-      "position": {
-        "x": 53.5,
-        "y": 281.5
-      },
-      "rotation": 0.0,
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      },
-      "appearance": {
-        "asset": "asset.models.resources.amber-crystal-1"
-      }
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "amber.bog.1",
-      "owner": "none",
-      "position": {
-        "x": 57.5,
-        "y": 289.5
-      },
-      "rotation": 0.0,
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      },
-      "appearance": {
-        "asset": "asset.models.resources.amber-crystal-2"
-      }
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "amber.bog.2",
-      "owner": "none",
-      "position": {
-        "x": 61.5,
-        "y": 293.5
-      },
-      "rotation": 0.0,
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      },
-      "appearance": {
-        "asset": "asset.models.resources.amber-crystal-3"
-      }
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "amber.bog.3",
-      "owner": "none",
-      "position": {
-        "x": 65.5,
-        "y": 297.5
-      },
-      "rotation": 0.0,
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      },
-      "appearance": {
-        "asset": "asset.models.resources.amber-crystal-1"
-      }
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "amber.bog.4",
-      "owner": "none",
-      "position": {
-        "x": 73.5,
-        "y": 301.5
-      },
-      "rotation": 0.0,
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      },
-      "appearance": {
-        "asset": "asset.models.resources.amber-crystal-2"
-      }
     },
     {
       "definition": "building.neutral.corrupted-root",
@@ -836,7 +496,7 @@
             "item": "item.resin-salve",
             "price": [
               {
-                "item": "item.amber",
+                "item": "item.nectar",
                 "amount": 75
               }
             ],
@@ -847,7 +507,7 @@
             "item": "item.moon-dew",
             "price": [
               {
-                "item": "item.amber",
+                "item": "item.nectar",
                 "amount": 75
               }
             ],
@@ -858,7 +518,7 @@
             "item": "item.trailkeeper-flask",
             "price": [
               {
-                "item": "item.amber",
+                "item": "item.nectar",
                 "amount": 125
               }
             ],
@@ -869,7 +529,7 @@
             "item": "item.mossweave-wraps",
             "price": [
               {
-                "item": "item.amber",
+                "item": "item.nectar",
                 "amount": 150
               }
             ],
@@ -880,7 +540,7 @@
             "item": "item.scout-whistle",
             "price": [
               {
-                "item": "item.amber",
+                "item": "item.nectar",
                 "amount": 100
               }
             ],
@@ -1518,5 +1178,43 @@
         "radius": 18
       }
     ]
-  }
+  },
+  "bases": [
+    {
+      "id": "base.1",
+      "kind": "expansion",
+      "x": 201.5,
+      "z": 241.5,
+      "turn": "nw",
+      "fruit": "building.neutral.physalis",
+      "decal": {
+        "set": "bases",
+        "piece": "pad"
+      }
+    },
+    {
+      "id": "base.2",
+      "kind": "expansion",
+      "x": 197.5,
+      "z": 261.5,
+      "turn": "w",
+      "fruit": "building.neutral.physalis",
+      "decal": {
+        "set": "bases",
+        "piece": "pad"
+      }
+    },
+    {
+      "id": "base.4",
+      "kind": "expansion",
+      "x": 65.5,
+      "z": 333.5,
+      "turn": "n",
+      "fruit": "building.neutral.physalis",
+      "decal": {
+        "set": "bases",
+        "piece": "pad"
+      }
+    }
+  ]
 }

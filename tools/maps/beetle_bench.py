@@ -65,7 +65,7 @@ def main():
         'entities': [
             # Sandbox maps spawn no start setup: a stocked main hall pays for the research.
             {'definition': 'building.beetles.great-bastion', 'id': 'bench.hall', 'owner': 'player.1',
-             'initialState': {'construction': 'complete', 'inventory': {'item.amber': 20000}},
+             'initialState': {'construction': 'complete', 'inventory': {'item.nectar': 20000}},
              'position': {'x': START[0], 'y': START[1]}, 'rotation': 0.0},
             {'definition': 'building.beetles.shell-forge', 'id': 'bench.forge', 'owner': 'player.1',
              'initialState': {'construction': 'complete'},

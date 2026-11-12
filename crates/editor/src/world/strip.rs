@@ -336,11 +336,11 @@ fn entry_picture(ui: &Ui, palette: &mut Palette, rect: Rect, entry: &Entry) {
     painter.rect_filled(rect, radius, RAISED);
     let big = FontId::proportional(rect.height() * 0.42);
     match &entry.placing {
-        Placing::Start(n) => {
+        Placing::MainBase(n) => {
             painter.text(
                 rect.center(),
                 Align2::CENTER_CENTER,
-                n.to_string(),
+                format!("P{n}"),
                 big,
                 TEXT,
             );
@@ -749,7 +749,8 @@ pub(super) fn panel(ui: &mut Ui, session: &mut Session, sub: Sub) {
     }
 }
 
-/// Place's settings: how it snaps, whose it is, the amber, and the catalog's section.
+/// Place's settings: how it snaps, whose it is, a base's turn and fruit, and the catalog's
+/// section.
 fn place_settings(ui: &mut Ui, session: &mut Session, section_of: Section) {
     if section_of == Section::Cameras {
         note(
@@ -781,14 +782,12 @@ fn place_settings(ui: &mut Ui, session: &mut Session, section_of: Section) {
             });
             session.blocks.owner = owner;
         }
-        Placing::Amber => {
-            ui.add(
-                egui::Slider::new(&mut session.tools.amber, 500..=6000)
-                    .step_by(100.0)
-                    .text("amber"),
-            );
+        Placing::MainBase(_) | Placing::Expansion => {
+            if matches!(state.placing, Placing::MainBase(_)) {
+                note(ui, "Moves the main base there when the map has it.");
+            }
+            super::bases::place_settings(ui, session);
         }
-        Placing::Start(_) => note(ui, "Moves the start there when the map has it."),
         _ => {}
     }
     section(ui, "Places");

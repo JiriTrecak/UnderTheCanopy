@@ -4,6 +4,7 @@
 //! creeps and start halls); brushes change the grids directly, and a stroke becomes one
 //! undo step of grid patches when it ends.
 
+pub mod convert;
 pub mod picture;
 pub mod preview;
 pub mod tools;

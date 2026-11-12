@@ -37,13 +37,14 @@ impl Shell {
                 Ok(json!({ "png": base64::engine::general_purpose::STANDARD.encode(png) }))
             }
             Tool::MapPlace(args) => self.map_place(args),
+            Tool::MapConvertBases(args) => self.map_convert_bases(args),
             Tool::MapRemove(args) => {
                 let root = self.map_root(&args.map)?;
                 self.loaded_map(&root)?;
                 let docs = self.map_docs(&root)?;
                 let what: Vec<&str> = match &args.what {
                     Some(what) => what.iter().map(String::as_str).collect(),
-                    None => vec!["starts", "entities", "trees"],
+                    None => vec!["bases", "starts", "entities", "trees"],
                 };
                 let session = self.maps.get(&root).expect("loaded");
                 match map_view::remove_area(session, &docs, args.x, args.z, args.radius, &what) {
@@ -1127,32 +1128,199 @@ impl Shell {
         }))
     }
 
+    /// The detail sets of the map's biome: the built scene's, else read as a scene reads them.
+    fn biome_sets(
+        &mut self,
+        root: &str,
+    ) -> Result<Vec<canopy_render::environment::DetailSet>, String> {
+        let content = self.content()?;
+        let data = self.data.clone();
+        let session = self.maps.get(root).ok_or("The map has no session")?;
+        if let Some(scene) = crate::world::detail::sets(session) {
+            return Ok(scene.light.biome.details.clone());
+        }
+        let map = session.map.as_ref().ok_or("The map does not load")?;
+        let data = data.ok_or("No data folder")?;
+        Ok(
+            canopy_scene::Look::for_map(&data, &content, map, None, None)
+                .map_err(|e| e.to_string())?
+                .biome
+                .details,
+        )
+    }
+
     fn map_place(&mut self, args: MapPlaceArgs) -> Result<Value, String> {
+        use canopy_content::map::bases::{BaseDecal, BaseKind, Turn};
         let content = self.content()?;
         let root = self.map_root(&args.map)?;
         self.loaded_map(&root)?;
-        let tool = match args.kind.to_lowercase().as_str() {
-            "amber" => Placement::Amber,
-            "camp" => Placement::Camp,
-            "start" => Placement::Start,
-            other => return Err(format!("Nothing places {other}: amber, camp or start")),
+        let kind = match args.kind.to_lowercase().as_str() {
+            "main-base" | "main" => BaseKind::Main,
+            "expansion" => BaseKind::Expansion,
+            "camp" => {
+                let docs = self.map_docs(&root)?;
+                let session = self.maps.get_mut(&root).expect("loaded");
+                if let Some(tier) = &args.tier {
+                    session.tools.tier = Tier::ALL
+                        .into_iter()
+                        .find(|t| t.name() == tier.as_str())
+                        .ok_or_else(|| format!("No tier {tier}: easy, medium or hard"))?;
+                }
+                let edit =
+                    map_view::place(session, &content, &docs, Placement::Camp, args.x, args.z)?;
+                return match edit {
+                    Some(edit) => self.run_map_edit(&root, edit, false),
+                    None => Ok(json!({ "done": "nothing placed" })),
+                };
+            }
+            other => {
+                return Err(format!(
+                    "Nothing places {other}: main-base, expansion or camp"
+                ));
+            }
         };
+        let turn = match &args.turn {
+            Some(t) => Some(
+                Turn::ALL
+                    .into_iter()
+                    .find(|turn| turn.name() == t.to_lowercase())
+                    .ok_or_else(|| format!("No turn {t}: n, ne, e, se, s, sw, w or nw"))?,
+            ),
+            None => None,
+        };
+        let decal = match &args.decal {
+            None => None,
+            Some(Value::Null) => Some(None),
+            Some(Value::String(s)) if s == "none" => Some(None),
+            Some(v) => Some(Some(
+                serde_json::from_value::<BaseDecal>(v.clone())
+                    .map_err(|e| format!("decal: {e} (give {{\"set\", \"piece\"}} or \"none\")"))?,
+            )),
+        };
+        let sets = self.biome_sets(&root)?;
         let docs = self.map_docs(&root)?;
         let session = self.maps.get_mut(&root).expect("loaded");
-        if let Some(tier) = &args.tier {
-            session.tools.tier = Tier::ALL
-                .into_iter()
-                .find(|t| t.name() == tier.as_str())
-                .ok_or_else(|| format!("No tier {tier}: easy, medium or hard"))?;
+        let map = session.map.as_ref().ok_or("The map does not load")?;
+        let spec = crate::world::bases::Spec {
+            kind,
+            player: args.player,
+            x: args.x,
+            z: args.z,
+            turn,
+            fruit: args.fruit.clone(),
+            nectar: args.nectar,
+            decal,
+        };
+        let base = crate::world::bases::build(map, &content, &spec, &sets)?;
+        let terrain =
+            canopy_sim::terrain::Terrain::compile(map, &content).map_err(|e| e.to_string())?;
+        if let Some(why) = crate::world::bases::problem(map, &content, &terrain, &base) {
+            return Err(format!("A base may not stand there: {why}"));
         }
-        if let Some(amount) = args.amount {
-            session.tools.amber = amount.clamp(100, 100_000);
+        let label = match base.player {
+            Some(p) => format!("Place main base P{p}"),
+            None => "Place an expansion".into(),
+        };
+        let edit = crate::world::bases::put(session, &docs, &base, &label);
+        let mut answer = self.run_map_edit(&root, edit, false)?;
+        answer["base"] = crate::world::bases::json_of(&base);
+        Ok(answer)
+    }
+
+    fn map_convert_bases(
+        &mut self,
+        args: crate::mcp::MapConvertBasesArgs,
+    ) -> Result<Value, String> {
+        let content = self.content()?;
+        let root = self.map_root(&args.map)?;
+        self.loaded_map(&root)?;
+        let sets = self.biome_sets(&root)?;
+        let docs = self.map_docs(&root)?;
+        let session = self.maps.get(&root).expect("loaded");
+        let map = session.map.as_ref().ok_or("The map does not load")?;
+        let fruit = match &args.fruit {
+            Some(f) => f.clone(),
+            None => canopy_content::map::bases::fruit_kinds(&content)
+                .first()
+                .map(|d| d.id.to_string())
+                .ok_or("The content has no fruit kind")?,
+        };
+        let terrain =
+            canopy_sim::terrain::Terrain::compile(map, &content).map_err(|e| e.to_string())?;
+        let done = crate::map::convert::convert(
+            map,
+            &content,
+            &terrain,
+            &fruit,
+            crate::world::bases::default_decal(&sets),
+        );
+        let map_doc = session.path("map.json");
+        let list = |v: &Value| v.as_array().cloned().unwrap_or_default();
+        let mut commands = Vec::new();
+        let mut gone: Vec<usize> = list(&docs.map["entities"])
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| {
+                e["id"]
+                    .as_str()
+                    .is_some_and(|id| done.removed.iter().any(|r| r == id))
+            })
+            .map(|(i, _)| i)
+            .collect();
+        gone.sort_unstable_by(|a, b| b.cmp(a));
+        for i in gone {
+            commands.push(Command::Remove {
+                document: map_doc.clone(),
+                pointer: format!("/entities/{i}"),
+            });
         }
-        let edit = map_view::place(session, &content, &docs, tool, args.x, args.z)?;
-        match edit {
-            Some(edit) => self.run_map_edit(&root, edit, false),
-            None => Ok(json!({ "done": "nothing placed" })),
+        let starts = list(&docs.map["playerStarts"]);
+        let left: Vec<Value> = starts
+            .iter()
+            .filter(|s| {
+                !s["player"]
+                    .as_u64()
+                    .is_some_and(|p| done.starts.contains(&(p as u8)))
+            })
+            .cloned()
+            .collect();
+        if left.len() != starts.len() {
+            commands.push(if left.is_empty() {
+                Command::Remove {
+                    document: map_doc.clone(),
+                    pointer: "/playerStarts".into(),
+                }
+            } else {
+                Command::Set {
+                    document: map_doc.clone(),
+                    pointer: "/playerStarts".into(),
+                    value: Value::Array(left),
+                    at: None,
+                }
+            });
         }
+        if !done.bases.is_empty() {
+            let mut all = list(&docs.map["bases"]);
+            all.extend(done.bases.iter().map(crate::world::bases::json_of));
+            commands.push(Command::Set {
+                document: map_doc.clone(),
+                pointer: "/bases".into(),
+                value: Value::Array(all),
+                at: None,
+            });
+        }
+        let report = json!({
+            "bases": done.bases.iter().map(crate::world::bases::json_of).collect::<Vec<_>>(),
+            "removedAmber": done.removed.len(),
+            "notes": done.notes,
+        });
+        if commands.is_empty() {
+            return Ok(json!({ "done": "nothing to convert", "report": report }));
+        }
+        let edit = map_view::step(session, "Convert to bases", commands);
+        let mut answer = self.run_map_edit(&root, edit, false)?;
+        answer["report"] = report;
+        Ok(answer)
     }
 
     fn map_info(&mut self, name: &str) -> Result<Value, String> {
@@ -1235,10 +1403,10 @@ impl Shell {
             .iter()
             .flat_map(|c| c.members.iter().map(String::as_str))
             .collect();
-        let amber: Vec<Value> = map
+        let neutral: Vec<Value> = map
             .entities
             .iter()
-            .filter(|e| !member.contains(e.id.as_str()))
+            .filter(|e| !member.contains(e.id.as_str()) && map.base_of(&e.id).is_none())
             .map(|e| json!({ "id": e.id, "definition": e.definition.as_str(), "x": e.position.x, "z": e.position.y }))
             .collect();
         Ok(json!({
@@ -1246,8 +1414,12 @@ impl Shell {
             "name": map.name,
             "size": map.size,
             "biome": map.biome(),
+            "bases": map.bases.iter().map(|b| {
+                let (fx, fz) = b.fruit_at();
+                json!({"id": b.id, "kind": b.kind, "player": b.player, "x": b.x, "z": b.z, "turn": b.turn, "fruit": b.fruit.as_str(), "fruitAt": [fx, fz], "nectar": b.nectar, "decal": b.decal})
+            }).collect::<Vec<_>>(),
             "starts": map.player_starts.iter().map(|s| json!({"player": s.player, "x": s.x, "z": s.z})).collect::<Vec<_>>(),
-            "neutralEntities": amber,
+            "neutralEntities": neutral,
             "camps": map.camps.iter().map(|c| json!({"id": c.id, "x": c.home.x, "z": c.home.y, "members": c.members.len(), "loot": c.loot_pool.as_ref().map(|l| l.as_str().to_string())})).collect::<Vec<_>>(),
             "trees": map.authoring.objects.len(),
             "paintMaterials": map.authoring.terrain.paint.iter().map(|p| p.material.clone()).collect::<Vec<_>>(),

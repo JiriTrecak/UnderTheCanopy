@@ -1,6 +1,4 @@
 {
-  "item.amber.name": "Amber",
-  "item.amber.description": "Mined from Amber Nodes.",
   "item.amber-carapace.name": "Amber Carapace",
   "item.amber-carapace.description": "+4 armor. Activate: absorb 180 damage for up to 8s. 45s cooldown.",
   "item.amber-hourglass.name": "Hourglass of Amber",
@@ -62,5 +60,7 @@
   "item.winter-heart.name": "Heart of Winter",
   "item.winter-heart.description": "+180 maximum health. Aura: enemies within 5 tiles move 15% slower. Activate: deal 120 spell damage within 5 tiles and slow attack speed by 20% for 4s. 60s cooldown.",
   "item.worldroot-heart.name": "Worldroot Heart",
-  "item.worldroot-heart.description": "+450 maximum health and +4 health per second. Activate: restore 20% maximum health. 70s cooldown."
+  "item.worldroot-heart.description": "+450 maximum health and +4 health per second. Activate: restore 20% maximum health. 70s cooldown.",
+  "item.nectar.name": "Nectar",
+  "item.nectar.description": "Gnawed from giant fruit."
 }

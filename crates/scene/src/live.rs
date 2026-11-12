@@ -1804,9 +1804,14 @@ impl Presenter {
                     tracked.actor = actor;
                     let current = tracked.animation.as_ref().map(|a| a.animator.current());
                     // Carried goods at the back socket (or the old fixed offset).
+                    // A fruit kind's own chunk (D167), else the item's model.
                     if let Some(cargo) = work.and_then(|w| w.cargo.as_ref())
                         && let Some(item) = content.definition(cargo.item.as_str())
-                        && let Some(item_asset) = content.look(item.id.as_str())
+                        && let Some(item_asset) = cargo
+                            .model
+                            .as_ref()
+                            .and_then(|m| content.asset(m.as_str()))
+                            .or_else(|| content.look(item.id.as_str()))
                         && let Some(item_file) = item_asset.file.clone()
                     {
                         let item_model = self.catalog.index(self.pack.as_deref(), &item_file);

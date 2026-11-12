@@ -31,7 +31,7 @@ Add this complete definition:
   "supplyCost": 1,
   "creation": {
     "method": "train",
-    "items": [{ "item": "item.amber", "amount": 16 }],
+    "items": [{ "item": "item.nectar", "amount": 16 }],
     "workTicks": 40
   }
 }

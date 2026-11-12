@@ -98,6 +98,20 @@ pub fn ignores_units(state: &State, profiles: &Profiles, e: &Entity) -> bool {
         .is_some_and(|s| !profiles.get(s.definition).gathering_collision)
 }
 
+/// Whether cell (`cx`, `cy`)'s middle lies inside the ellipse a round footprint of `extent`
+/// centred at (`x`, `y`) blocks (D167).
+fn inside_disc(
+    (x, y, extent): (f64, f64, crate::terrain::footprint::Extent),
+    cx: i64,
+    cy: i64,
+) -> bool {
+    let (dx, dy) = (
+        (cx as f64 - x) / (extent.width / 2.0),
+        (cy as f64 - y) / (extent.depth / 2.0),
+    );
+    dx * dx + dy * dy <= 1.0
+}
+
 /// Whether a unit is alive and physically present on the map.
 pub fn present(e: &Entity) -> bool {
     e.hp.is_none_or(|hp| hp > 0)
@@ -555,8 +569,10 @@ impl Spatial {
             (cx >= 0 && cy >= 0 && cx < size && cy < size).then(|| (cy * size + cx) as u32)
         };
         if building {
+            let round = profile.round.then_some((x, y, profile.footprint));
             cover.building = bounds
                 .cells()
+                .filter(|&(cx, cy)| round.is_none_or(|r| inside_disc(r, cx, cy)))
                 .filter_map(|(cx, cy)| in_map(cx, cy))
                 .collect();
         }
@@ -581,10 +597,14 @@ impl Spatial {
             (cx >= 0 && cy >= 0 && cx < size && cy < size).then(|| (cy * size + cx) as u32)
         };
         match profile.collision_radius {
-            None => bounds
-                .cells()
-                .filter_map(|(cx, cy)| in_map(cx, cy))
-                .collect(),
+            None => {
+                let round = profile.round.then_some((x, y, profile.footprint));
+                bounds
+                    .cells()
+                    .filter(|&(cx, cy)| round.is_none_or(|r| inside_disc(r, cx, cy)))
+                    .filter_map(|(cx, cy)| in_map(cx, cy))
+                    .collect()
+            }
             Some(radius) => {
                 let scale = e
                     .placement

@@ -303,1462 +303,6 @@
   "biome": "wood-grave",
   "entities": [
     {
-      "id": "amber.2",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 605.5,
-        "y": 277.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.3",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 605.5,
-        "y": 621.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.5",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 693.5,
-        "y": 321.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.6",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 709.5,
-        "y": 505.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.8",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 317.5,
-        "y": 717.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.9",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 461.5,
-        "y": 725.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.10",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 609.5,
-        "y": 625.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.12",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 701.5,
-        "y": 481.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.13",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 293.5,
-        "y": 689.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.14",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 705.5,
-        "y": 493.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.15",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 205.5,
-        "y": 661.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.16",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 289.5,
-        "y": 593.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.17",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 609.5,
-        "y": 381.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.18",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 297.5,
-        "y": 365.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.19",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 601.5,
-        "y": 377.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.22",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 457.5,
-        "y": 249.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.23",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 365.5,
-        "y": 253.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.24",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 533.5,
-        "y": 697.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.25",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 605.5,
-        "y": 269.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.28",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 193.5,
-        "y": 481.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.29",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 701.5,
-        "y": 521.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.30",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 705.5,
-        "y": 517.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.31",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 369.5,
-        "y": 273.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.32",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 293.5,
-        "y": 361.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.33",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 229.5,
-        "y": 681.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.34",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 189.5,
-        "y": 469.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.35",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 589.5,
-        "y": 261.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.36",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 445.5,
-        "y": 729.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.37",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 293.5,
-        "y": 705.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.38",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 469.5,
-        "y": 253.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.39",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 421.5,
-        "y": 257.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.40",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 529.5,
-        "y": 709.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.41",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 705.5,
-        "y": 509.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.42",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 537.5,
-        "y": 685.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.43",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 205.5,
-        "y": 653.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.44",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 309.5,
-        "y": 713.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.45",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 365.5,
-        "y": 277.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.47",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 193.5,
-        "y": 457.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.48",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 617.5,
-        "y": 401.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.49",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 601.5,
-        "y": 265.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.50",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 709.5,
-        "y": 497.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.51",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 361.5,
-        "y": 289.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.52",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 677.5,
-        "y": 297.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.53",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 281.5,
-        "y": 573.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.54",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 293.5,
-        "y": 697.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.55",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 285.5,
-        "y": 577.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.56",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 669.5,
-        "y": 293.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.57",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 293.5,
-        "y": 353.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.58",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 601.5,
-        "y": 609.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.59",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 201.5,
-        "y": 657.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.60",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 309.5,
-        "y": 597.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.62",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 613.5,
-        "y": 389.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.63",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 193.5,
-        "y": 465.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.64",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 285.5,
-        "y": 569.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.65",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 297.5,
-        "y": 709.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.67",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 233.5,
-        "y": 677.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.68",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 613.5,
-        "y": 397.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.69",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 189.5,
-        "y": 477.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.71",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 429.5,
-        "y": 721.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.72",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 705.5,
-        "y": 485.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.73",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 297.5,
-        "y": 597.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.74",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 425.5,
-        "y": 253.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.75",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 533.5,
-        "y": 689.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.76",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 221.5,
-        "y": 677.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.77",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 193.5,
-        "y": 489.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.78",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 593.5,
-        "y": 373.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.79",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 689.5,
-        "y": 301.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.80",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 365.5,
-        "y": 285.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.81",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 197.5,
-        "y": 493.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.82",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 453.5,
-        "y": 245.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.85",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 289.5,
-        "y": 693.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.86",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 305.5,
-        "y": 601.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.87",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 473.5,
-        "y": 257.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.88",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 369.5,
-        "y": 265.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.89",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 605.5,
-        "y": 285.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.90",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 209.5,
-        "y": 673.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.91",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 441.5,
-        "y": 725.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.92",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 205.5,
-        "y": 669.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.94",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 693.5,
-        "y": 305.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.95",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 361.5,
-        "y": 249.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.96",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 609.5,
-        "y": 281.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.97",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 693.5,
-        "y": 313.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.98",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 537.5,
-        "y": 725.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.99",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 285.5,
-        "y": 585.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.100",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 589.5,
-        "y": 377.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.101",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 529.5,
-        "y": 701.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.102",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 289.5,
-        "y": 349.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.103",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 577.5,
-        "y": 261.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.104",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 605.5,
-        "y": 613.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.105",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 365.5,
-        "y": 261.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.106",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 457.5,
-        "y": 729.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.107",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 613.5,
-        "y": 405.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.108",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 425.5,
-        "y": 717.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.109",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 437.5,
-        "y": 249.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.111",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 197.5,
-        "y": 453.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.112",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 441.5,
-        "y": 245.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.113",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 665.5,
-        "y": 297.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.114",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 321.5,
-        "y": 713.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.115",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 533.5,
-        "y": 721.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.116",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 473.5,
-        "y": 721.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.117",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 697.5,
-        "y": 317.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
-      "id": "amber.118",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 533.5,
-        "y": 713.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.119",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 477.5,
-        "y": 717.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 1500
-      }
-    },
-    {
-      "id": "amber.120",
-      "definition": "building.neutral.amber-mine",
-      "position": {
-        "x": 581.5,
-        "y": 257.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete",
-        "amount": 900
-      }
-    },
-    {
       "definition": "unit.ants.bombardier",
       "id": "bombardier.1",
       "owner": "player.1",
@@ -2411,22 +955,190 @@
       }
     }
   ],
-  "playerStarts": [
+  "bases": [
     {
+      "id": "base.1",
+      "kind": "main",
       "player": 1,
       "x": 229.5,
       "z": 653.5,
-      "rotation": 90,
-      "setup": "setup.ants",
-      "mainFort": "start.player.1/main-fort"
+      "turn": "sw",
+      "fruit": "building.neutral.physalis",
+      "nectar": 9600,
+      "decal": {
+        "set": "bases",
+        "piece": "pad"
+      }
     },
     {
+      "id": "base.2",
+      "kind": "main",
       "player": 2,
       "x": 665.5,
       "z": 321.5,
-      "rotation": 270,
-      "setup": "setup.ants",
-      "mainFort": "start.player.2/main-fort"
+      "turn": "ne",
+      "fruit": "building.neutral.physalis",
+      "nectar": 9600,
+      "decal": {
+        "set": "bases",
+        "piece": "pad"
+      }
+    },
+    {
+      "id": "base.3",
+      "kind": "expansion",
+      "x": 561.5,
+      "z": 269.5,
+      "turn": "e",
+      "fruit": "building.neutral.physalis",
+      "nectar": 9600,
+      "decal": {
+        "set": "bases",
+        "piece": "pad"
+      }
+    },
+    {
+      "id": "base.4",
+      "kind": "expansion",
+      "x": 633.5,
+      "z": 589.5,
+      "turn": "sw",
+      "fruit": "building.neutral.physalis",
+      "nectar": 4800,
+      "decal": {
+        "set": "bases",
+        "piece": "pad"
+      }
+    },
+    {
+      "id": "base.5",
+      "kind": "expansion",
+      "x": 677.5,
+      "z": 529.5,
+      "turn": "ne",
+      "fruit": "building.neutral.physalis",
+      "nectar": 9600,
+      "decal": {
+        "set": "bases",
+        "piece": "pad"
+      }
+    },
+    {
+      "id": "base.6",
+      "kind": "expansion",
+      "x": 337.5,
+      "z": 705.5,
+      "turn": "w",
+      "fruit": "building.neutral.physalis",
+      "nectar": 9600,
+      "decal": {
+        "set": "bases",
+        "piece": "pad"
+      }
+    },
+    {
+      "id": "base.7",
+      "kind": "expansion",
+      "x": 485.5,
+      "z": 697.5,
+      "turn": "sw",
+      "fruit": "building.neutral.physalis",
+      "nectar": 9600,
+      "decal": {
+        "set": "bases",
+        "piece": "pad"
+      }
+    },
+    {
+      "id": "base.8",
+      "kind": "expansion",
+      "x": 325.5,
+      "z": 557.5,
+      "turn": "sw",
+      "fruit": "building.neutral.physalis",
+      "nectar": 9600,
+      "decal": {
+        "set": "bases",
+        "piece": "pad"
+      }
+    },
+    {
+      "id": "base.9",
+      "kind": "expansion",
+      "x": 569.5,
+      "z": 397.5,
+      "turn": "e",
+      "fruit": "building.neutral.physalis",
+      "nectar": 9600,
+      "decal": {
+        "set": "bases",
+        "piece": "pad"
+      }
+    },
+    {
+      "id": "base.10",
+      "kind": "expansion",
+      "x": 265.5,
+      "z": 385.5,
+      "turn": "ne",
+      "fruit": "building.neutral.physalis",
+      "nectar": 4800,
+      "decal": {
+        "set": "bases",
+        "piece": "pad"
+      }
+    },
+    {
+      "id": "base.11",
+      "kind": "expansion",
+      "x": 417.5,
+      "z": 277.5,
+      "turn": "ne",
+      "fruit": "building.neutral.physalis",
+      "nectar": 9600,
+      "decal": {
+        "set": "bases",
+        "piece": "pad"
+      }
+    },
+    {
+      "id": "base.12",
+      "kind": "expansion",
+      "x": 337.5,
+      "z": 297.5,
+      "turn": "ne",
+      "fruit": "building.neutral.physalis",
+      "nectar": 9600,
+      "decal": {
+        "set": "bases",
+        "piece": "pad"
+      }
+    },
+    {
+      "id": "base.13",
+      "kind": "expansion",
+      "x": 561.5,
+      "z": 677.5,
+      "turn": "sw",
+      "fruit": "building.neutral.physalis",
+      "nectar": 9600,
+      "decal": {
+        "set": "bases",
+        "piece": "pad"
+      }
+    },
+    {
+      "id": "base.14",
+      "kind": "expansion",
+      "x": 221.5,
+      "z": 445.5,
+      "turn": "sw",
+      "fruit": "building.neutral.physalis",
+      "nectar": 9600,
+      "decal": {
+        "set": "bases",
+        "piece": "pad"
+      }
     }
   ]
 }

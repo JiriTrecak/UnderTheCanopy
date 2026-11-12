@@ -80,6 +80,7 @@ pub fn map(lab: &Lab) -> UtcMap {
         sandbox: true,
         initial_exploration: None,
         stamps: Vec::new(),
+        bases: Vec::new(),
         player_starts: Vec::new(),
         entities,
         camps: Vec::new(),

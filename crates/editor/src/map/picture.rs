@@ -126,7 +126,7 @@ pub fn picture(map: &UtcMap, scale: u32) -> Result<image::RgbImage, String> {
         .collect();
     for e in &map.entities {
         let (x, z) = (e.position.x.floor() as i64, e.position.y.floor() as i64);
-        let colour = if e.definition.as_str().contains("amber") {
+        let colour = if map.base_of(&e.id).is_some() {
             [255, 176, 30]
         } else if member.contains(e.id.as_str()) {
             [235, 60, 60]

@@ -84,7 +84,7 @@ fn count_alive_and_position() {
     assert_eq!(variable(&world, "unspawned"), boolean(true));
     assert_eq!(variable(&world, "dead"), boolean(false));
     assert_eq!(
-        fails("mission.count('player.1', 'item.amber')"),
+        fails("mission.count('player.1', 'item.nectar')"),
         "Count requires a unit or building definition"
     );
     assert_eq!(
@@ -100,14 +100,14 @@ fn count_alive_and_position() {
 #[test]
 fn stock_reads_wallet_currencies() {
     let world = world(
-        "function on_start() mission.set('amber', mission.stock('player.1', 'item.amber')) end",
+        "function on_start() mission.set('amber', mission.stock('player.1', 'item.nectar')) end",
     );
     let mut state = world.state().clone();
     state
         .wallets
         .entry(Owner::Player(0))
         .or_default()
-        .insert(Id::new("item.amber").unwrap(), 42);
+        .insert(Id::new("item.nectar").unwrap(), 42);
     run(&world, &mut state, &Current);
     assert_eq!(variables(&state)["amber"], Variable::Integer(42));
     assert_eq!(
@@ -750,7 +750,7 @@ end"#;
     assert_eq!(variables(&state)["gave"], Variable::Boolean(false));
 
     assert_eq!(
-        fails("mission.give_item('hero', 'item.amber')"),
+        fails("mission.give_item('hero', 'item.nectar')"),
         "Expected a hero inventory item"
     );
     assert_eq!(

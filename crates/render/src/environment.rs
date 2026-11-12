@@ -782,6 +782,10 @@ pub struct DetailSet {
     /// The pieces, in the order they are drawn: a group named earlier lies under the
     /// groups named after it (stains under pebbles under stones).
     pub pieces: Vec<DetailPiece>,
+    /// Its pieces are bases' decals (D167): pads drawn under hall spots; the editor gives
+    /// a new base the first piece of the biome's first such set.
+    #[serde(default)]
+    pub bases: bool,
 }
 
 /// One piece of a [`DetailSet`].
@@ -2356,6 +2360,7 @@ mod tests {
             relief: None,
             cells: 4,
             pieces,
+            bases: false,
         };
         let with = |sets: Vec<DetailSet>| {
             let mut biome = biome();

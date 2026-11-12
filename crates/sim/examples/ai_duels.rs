@@ -531,7 +531,7 @@ fn duel(content: Arc<Content>, map: &UtcMap, seed: u32, cap: u32, args: &Args) -
                         kinds.iter().map(|(k, n)| format!("{k}×{n}")).collect();
                     format!(
                         "{workers}w {army}u worth {value}, bank {}a {}s ({}) {{{}}} [{doing}]",
-                        bank("item.amber"),
+                        bank("item.nectar"),
                         bank("item.root"),
                         kinds.join(" "),
                         built.join(" ")

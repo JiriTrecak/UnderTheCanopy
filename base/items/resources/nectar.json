@@ -1,0 +1,24 @@
+{
+  "id": "item.nectar",
+  "model": "asset.models.cargo.nectar-physalis",
+  "icon": "asset.icons.resources.nectar",
+  "stackLimit": 16,
+  "behaviors": {},
+  "creation": {
+    "method": "harvest",
+    "items": [],
+    "workTicks": 80,
+    "source": "building.neutral.physalis",
+    "sources": [
+      "building.neutral.blackberry",
+      "building.neutral.blueberry"
+    ],
+    "workAnimation": "chop",
+    "amount": 18
+  },
+  "currency": true,
+  "presentation": {
+    "color": "#ffc93c"
+  },
+  "displayOrder": 10
+}

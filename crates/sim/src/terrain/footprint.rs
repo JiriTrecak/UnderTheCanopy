@@ -153,7 +153,7 @@ pub fn placement_geometry_error(
     rotation: f64,
 ) -> Option<&'static str> {
     if definition.kind == Kind::Building {
-        if !rotation.is_finite() || rotation % 90.0 != 0.0 {
+        if !rotation.is_finite() || rotation % definition.turn_step() != 0.0 {
             return Some("Buildings rotate in 90-degree steps");
         }
         let aligned = definition

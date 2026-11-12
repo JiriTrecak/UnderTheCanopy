@@ -1152,6 +1152,7 @@ fn selection(
         );
         let count = |kind: Picked| items.iter().filter(|(k, _)| *k == kind).count();
         for (kind, name) in [
+            (Picked::Base, "bases"),
             (Picked::Start, "starts"),
             (Picked::Entity, "units, buildings and nodes"),
             (Picked::Object, "scenery"),
@@ -1178,6 +1179,7 @@ fn selection(
     let cell = |x: f64, z: f64| format!("{x} , {z}");
     match kind {
         Picked::Camera => super::cameras::panel(ui, session, id, edits),
+        Picked::Base => super::bases::panel(ui, session, content, docs, id, edits),
         Picked::Start => {
             let Some(start) = map
                 .player_starts
@@ -1221,7 +1223,7 @@ fn selection(
             row(ui, "Id", entity.id.clone());
             let kind = definition.map_or("", |d| d.kind.name());
             let kind = if definition.is_some_and(catalog::is_mine) {
-                "amber node"
+                "mine"
             } else {
                 kind
             };

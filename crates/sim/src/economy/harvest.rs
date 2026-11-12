@@ -45,10 +45,11 @@ pub fn harvest_item<'c>(
         .iter()
         .flatten()
         .find(|id| {
-            matches!(
-                catalog.content.definition(id.as_str()).and_then(|d| d.creation.as_ref()),
-                Some(Creation::Harvest { source: s, .. }) if s == source
-            )
+            catalog
+                .content
+                .definition(id.as_str())
+                .and_then(|d| d.creation.as_ref())
+                .is_some_and(|c| c.harvested_from(source.as_str()))
         })
 }
 
@@ -201,8 +202,8 @@ fn active_workers(catalog: &Catalog, e: &Entity) -> i64 {
         .map_or(1, |h| i64::from(h.active_workers.max(1)))
 }
 
-/// Living resources of `def` within `radius` cells of `around` with something left, in id
-/// order.
+/// Living resources of `def`'s family (any fruit kind of its good, D167) within `radius`
+/// cells of `around` with something left, in id order.
 fn standing_near(
     ctx: &Ctx,
     around: (i64, i64),
@@ -216,7 +217,7 @@ fn standing_near(
         .filter(|&id| {
             ctx.state.entities.get(id).is_some_and(|e| {
                 alive(e)
-                    && e.definition == def
+                    && ctx.catalog.family(e.definition) == def
                     && e.resource.as_ref().is_some_and(|r| r.amount > 0)
                     && distance2(coarse(e), around) <= (radius * 1000).pow(2)
             })
@@ -389,7 +390,15 @@ fn start_harvest(
         h,
         Some(item.as_str()),
     ));
-    if amount == 0 || sites::work_point(ctx, resource, worker).is_none() {
+    if amount == 0 {
+        return false;
+    }
+    let spot = choose_spot(ctx, resource);
+    let planned = match spot {
+        Some(index) => sites::spot_point(ctx, resource, index, worker).is_some(),
+        None => sites::work_point(ctx, resource, worker).is_some(),
+    };
+    if !planned {
         return false;
     }
     jobs::create(
@@ -401,18 +410,60 @@ fn start_harvest(
             source: Some(resource),
             item: Some(item.clone()),
             amount,
+            spot,
             ..Spec::default()
         },
     );
     true
 }
 
+/// Work ticks of each gnaw spot of a source (D167); empty when it has none.
+fn spot_ticks(catalog: &Catalog, resource: &Entity) -> Vec<u32> {
+    catalog
+        .get(resource.definition)
+        .harvesting
+        .as_ref()
+        .map(|h| h.spots.iter().map(|s| s.work_ticks).collect())
+        .unwrap_or_default()
+}
+
+/// The gnaw spot a worker setting out for `resource` takes (D167): the one where it would
+/// finish its load soonest, counting the load in progress there and every worker already
+/// walking to or waiting at it; ties go to the spot listed first (the front ones). `None`
+/// for a source without spots.
+fn choose_spot(ctx: &Ctx, resource: EntityId) -> Option<u8> {
+    let r = ctx.state.entities.get(resource)?;
+    let ticks = spot_ticks(ctx.catalog, r);
+    if ticks.is_empty() {
+        return None;
+    }
+    let mut busy: Vec<u64> = vec![0; ticks.len()];
+    for job in ctx.state.economy.jobs.iter() {
+        if job.kind != JobKind::Harvest || job.source != Some(resource) {
+            continue;
+        }
+        let Some(spot) = job.spot.map(usize::from).filter(|&s| s < ticks.len()) else {
+            continue;
+        };
+        let left = match job.phase {
+            Phase::Work => ticks[spot].saturating_sub(job.progress),
+            Phase::Walk | Phase::Wait => ticks[spot],
+            Phase::Fall | Phase::Return => 0,
+        };
+        busy[spot] += u64::from(left);
+    }
+    (0..ticks.len())
+        .min_by_key(|&i| (busy[i] + u64::from(ticks[i]), i))
+        .map(|i| i as u8)
+}
+
 /// Arrived harvesters queue at their source and start in arrival order while it has room
 /// (old `admitHarvesters`). The arrival order is kept on the job itself.
 pub fn admit_harvesters(ctx: &mut Ctx) {
     let tick = ctx.state.tick;
-    let mut working: BTreeMap<EntityId, u32> = BTreeMap::new();
-    let mut waiting: Vec<(u32, u32, EntityId)> = Vec::new();
+    // Places at a source: the whole source, or one gnaw spot of it (D167).
+    let mut working: BTreeMap<(EntityId, Option<u8>), u32> = BTreeMap::new();
+    let mut waiting: Vec<(u32, u32, (EntityId, Option<u8>))> = Vec::new();
     for id in ctx.state.economy.jobs.ids() {
         let job = ctx.state.economy.job(id).expect("job").clone();
         if job.kind != JobKind::Harvest {
@@ -446,8 +497,9 @@ pub fn admit_harvesters(ctx: &mut Ctx) {
             job.arrived_tick = Some(tick);
             phase = Phase::Wait;
         }
+        let place = (source, job.spot);
         if phase == Phase::Work {
-            *working.entry(source).or_default() += 1;
+            *working.entry(place).or_default() += 1;
         } else if phase == Phase::Wait && !held {
             let arrived = ctx
                 .state
@@ -455,24 +507,27 @@ pub fn admit_harvesters(ctx: &mut Ctx) {
                 .job(id)
                 .and_then(|j| j.arrived_tick)
                 .unwrap_or(0);
-            waiting.push((arrived, id, source));
+            waiting.push((arrived, id, place));
         }
     }
     waiting.sort_unstable();
-    for (_, id, source) in waiting {
-        let used = working.get(&source).copied().unwrap_or(0);
-        let limit = ctx
-            .state
-            .entities
-            .get(source)
-            .map_or(1, |s| active_workers(ctx.catalog, s) as u32);
+    for (_, id, place) in waiting {
+        let used = working.get(&place).copied().unwrap_or(0);
+        let limit = match place.1 {
+            Some(_) => 1,
+            None => ctx
+                .state
+                .entities
+                .get(place.0)
+                .map_or(1, |s| active_workers(ctx.catalog, s) as u32),
+        };
         if used >= limit {
             continue;
         }
         if let Some(job) = ctx.state.economy.job_mut(id) {
             job.phase = Phase::Work;
         }
-        working.insert(source, used + 1);
+        working.insert(place, used + 1);
     }
 }
 
@@ -571,6 +626,10 @@ pub fn advance_harvest(ctx: &mut Ctx, id: u32) {
     let s = ctx.state.entities.get(source).expect("source");
     let felled = s.resource.as_ref().is_some_and(|r| r.felling.is_some());
     let speed = if felled { tree_work_rate(ctx, w) } else { 1 };
+    let work_ticks = job
+        .spot
+        .and_then(|i| spot_ticks(ctx.catalog, s).get(usize::from(i)).copied())
+        .unwrap_or(recipe.work_ticks);
     let progress = job.progress + speed;
     ctx.state.economy.job_mut(id).expect("job").progress = progress;
     if felled
@@ -583,7 +642,7 @@ pub fn advance_harvest(ctx: &mut Ctx, id: u32) {
             felling.last_hit_tick = Some(tick);
         }
     }
-    if progress < recipe.work_ticks {
+    if progress < work_ticks {
         return;
     }
     ctx.state.economy.job_mut(id).expect("job").progress = 0;
@@ -606,6 +665,12 @@ pub fn advance_harvest(ctx: &mut Ctx, id: u32) {
         .min(job.amount.saturating_sub(carried))
         .min(if endless { u32::MAX } else { left });
     let remaining = if endless { left } else { left - amount };
+    let model = ctx
+        .catalog
+        .get(ctx.state.entities.get(source).expect("source").definition)
+        .resource_visuals
+        .as_ref()
+        .and_then(|v| v.cargo.clone());
     let s = ctx.state.entities.get_mut(source).expect("source");
     s.resource.as_mut().expect("resource").amount = remaining;
     let owner = {
@@ -615,6 +680,7 @@ pub fn advance_harvest(ctx: &mut Ctx, id: u32) {
         u.work.cargo = Some(super::Cargo {
             item: item.clone(),
             amount: total,
+            model,
         });
         w.owner
     };

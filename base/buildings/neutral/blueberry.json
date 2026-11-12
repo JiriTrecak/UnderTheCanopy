@@ -1,0 +1,26 @@
+{
+  "id": "building.neutral.blueberry",
+  "base": "building.neutral.physalis",
+  "model": "asset.models.resources.nectar-blueberry-full",
+  "icon": "asset.portraits.resources.nectar-blueberry",
+  "resourceVisuals": {
+    "variants": [
+      "asset.models.resources.nectar-blueberry-full"
+    ],
+    "stages": [
+      {
+        "remaining": 0,
+        "asset": "asset.models.resources.nectar-blueberry-seed"
+      },
+      {
+        "remaining": 0.2,
+        "asset": "asset.models.resources.nectar-blueberry-seed"
+      },
+      {
+        "remaining": 0.5,
+        "asset": "asset.models.resources.nectar-blueberry-half"
+      }
+    ],
+    "cargo": "asset.models.cargo.nectar-blueberry"
+  }
+}

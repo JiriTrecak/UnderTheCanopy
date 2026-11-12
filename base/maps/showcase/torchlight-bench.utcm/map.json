@@ -1,196 +1,7 @@
 {
   "biome": "underleaf",
   "camps": [],
-  "entities": [
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "mine.0.0",
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      },
-      "owner": "none",
-      "position": {
-        "x": 189.5,
-        "y": 177.5
-      },
-      "rotation": 0.0,
-      "appearance": {
-        "asset": "asset.models.resources.amber-crystal-1"
-      }
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "mine.0.1",
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      },
-      "owner": "none",
-      "position": {
-        "x": 185.5,
-        "y": 177.5
-      },
-      "rotation": 0.0,
-      "appearance": {
-        "asset": "asset.models.resources.amber-crystal-2"
-      }
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "mine.0.2",
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      },
-      "owner": "none",
-      "position": {
-        "x": 181.5,
-        "y": 181.5
-      },
-      "rotation": 0.0,
-      "appearance": {
-        "asset": "asset.models.resources.amber-crystal-3"
-      }
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "mine.0.3",
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      },
-      "owner": "none",
-      "position": {
-        "x": 177.5,
-        "y": 185.5
-      },
-      "rotation": 0.0,
-      "appearance": {
-        "asset": "asset.models.resources.amber-crystal-4"
-      }
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "mine.0.4",
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      },
-      "owner": "none",
-      "position": {
-        "x": 177.5,
-        "y": 189.5
-      },
-      "rotation": 0.0,
-      "appearance": {
-        "asset": "asset.models.resources.amber-crystal-5"
-      }
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "mine.1.0",
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      },
-      "owner": "none",
-      "position": {
-        "x": 257.5,
-        "y": 237.5
-      },
-      "rotation": 0.0,
-      "appearance": {
-        "asset": "asset.models.resources.amber-crystal-1"
-      }
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "mine.1.1",
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      },
-      "owner": "none",
-      "position": {
-        "x": 253.5,
-        "y": 237.5
-      },
-      "rotation": 0.0,
-      "appearance": {
-        "asset": "asset.models.resources.amber-crystal-2"
-      }
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "mine.1.2",
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      },
-      "owner": "none",
-      "position": {
-        "x": 249.5,
-        "y": 241.5
-      },
-      "rotation": 0.0,
-      "appearance": {
-        "asset": "asset.models.resources.amber-crystal-3"
-      }
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "mine.1.3",
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      },
-      "owner": "none",
-      "position": {
-        "x": 245.5,
-        "y": 245.5
-      },
-      "rotation": 0.0,
-      "appearance": {
-        "asset": "asset.models.resources.amber-crystal-4"
-      }
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "mine.1.4",
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      },
-      "owner": "none",
-      "position": {
-        "x": 245.5,
-        "y": 249.5
-      },
-      "rotation": 0.0,
-      "appearance": {
-        "asset": "asset.models.resources.amber-crystal-5"
-      }
-    }
-  ],
-  "playerStarts": [
-    {
-      "mainFort": "start.player.1/main-fort",
-      "player": 1,
-      "setup": "setup.ants",
-      "x": 197.5,
-      "z": 201.5,
-      "rotation": 180
-    },
-    {
-      "mainFort": "start.player.2/main-fort",
-      "player": 2,
-      "setup": "setup.ants",
-      "x": 269.5,
-      "z": 257.5,
-      "rotation": 270
-    }
-  ],
+  "entities": [],
   "size": 320,
   "playable": {
     "x": 16,
@@ -205,5 +16,33 @@
     }
   },
   "name": "Torchlight",
-  "description": "Torch-lit hollow: hundreds of scenery lights, flames, leaning and tinted props."
+  "description": "Torch-lit hollow: hundreds of scenery lights, flames, leaning and tinted props.",
+  "bases": [
+    {
+      "id": "base.1",
+      "kind": "main",
+      "player": 1,
+      "x": 197.5,
+      "z": 201.5,
+      "turn": "n",
+      "fruit": "building.neutral.physalis",
+      "decal": {
+        "set": "bases",
+        "piece": "pad"
+      }
+    },
+    {
+      "id": "base.2",
+      "kind": "main",
+      "player": 2,
+      "x": 273.5,
+      "z": 261.5,
+      "turn": "nw",
+      "fruit": "building.neutral.physalis",
+      "decal": {
+        "set": "bases",
+        "piece": "pad"
+      }
+    }
+  ]
 }

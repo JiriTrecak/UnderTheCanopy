@@ -1,0 +1,71 @@
+{
+  "id": "building.neutral.physalis",
+  "model": "asset.models.resources.nectar-physalis-full",
+  "icon": "asset.portraits.resources.nectar-physalis",
+  "footprint": {
+    "width": 20,
+    "depth": 20,
+    "round": true
+  },
+  "constructionClearance": 3,
+  "behaviors": {},
+  "yield": 12500,
+  "entrance": {
+    "x": 0.5,
+    "y": 10.5
+  },
+  "body": {
+    "maxHp": 1500,
+    "armor": 5,
+    "armorType": "structure"
+  },
+  "gatheringUnitCollision": false,
+  "harvesting": {
+    "activeWorkers": 4,
+    "recommendedWorkers": 9,
+    "searchRadius": 0,
+    "spots": [
+      {
+        "x": -3.5,
+        "y": 11.5,
+        "workTicks": 100
+      },
+      {
+        "x": 3.5,
+        "y": 11.5,
+        "workTicks": 100
+      },
+      {
+        "x": -9.5,
+        "y": 7.5,
+        "workTicks": 140
+      },
+      {
+        "x": 9.5,
+        "y": 7.5,
+        "workTicks": 140
+      }
+    ]
+  },
+  "modelScale": 1,
+  "resourceVisuals": {
+    "variants": [
+      "asset.models.resources.nectar-physalis-full"
+    ],
+    "stages": [
+      {
+        "remaining": 0,
+        "asset": "asset.models.resources.nectar-physalis-empty"
+      },
+      {
+        "remaining": 0.2,
+        "asset": "asset.models.resources.nectar-physalis-seed"
+      },
+      {
+        "remaining": 0.5,
+        "asset": "asset.models.resources.nectar-physalis-half"
+      }
+    ],
+    "cargo": "asset.models.cargo.nectar-physalis"
+  }
+}

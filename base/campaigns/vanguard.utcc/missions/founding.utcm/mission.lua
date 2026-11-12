@@ -303,7 +303,7 @@ local function hoard()
   end
   if mission.get("offered-hoard") and not any_alive(HORNETS) then
     mission.set("hoard-done", true)
-    mission.give_stock(P1, "item.amber", HOARD)
+    mission.give_stock(P1, "item.nectar", HOARD)
     mission.complete_objective("hoard")
     return true
   end

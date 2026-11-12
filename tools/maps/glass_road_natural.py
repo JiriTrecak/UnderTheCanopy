@@ -246,7 +246,7 @@ def spill_spots():
 
 def entities():
     # --- The forward camp (player 1). ---
-    ent('camp.nest', 'building.ants.fort', *NEST, P1, inventory={'item.amber': 650})
+    ent('camp.nest', 'building.ants.fort', *NEST, P1, inventory={'item.nectar': 650})
     ent('camp.mound', 'building.ants.house', 123.5, 367.5, P1)
     ent('camp.mound.1', 'building.ants.house', 131.5, 351.5, P1)
     for i, (x, z) in enumerate([(66, 324), (61, 333), (60, 342), (62, 351), (67, 359)]):
@@ -318,13 +318,13 @@ def entities():
 
     # --- The toll house: the peddler, and the engineer asleep by its crates. ---
     ent('toll.peddler', 'building.neutral.merchant', 245.5, 277.5, wares=[
-        {'item': 'item.resin-salve', 'price': [{'item': 'item.amber', 'amount': 75}], 'stock': 3, 'restockTicks': 2400},
-        {'item': 'item.moon-dew', 'price': [{'item': 'item.amber', 'amount': 75}], 'stock': 2, 'restockTicks': 2400},
-        {'item': 'item.trailkeeper-flask', 'price': [{'item': 'item.amber', 'amount': 125}], 'stock': 2, 'restockTicks': 3600},
-        {'item': 'item.barkguard', 'price': [{'item': 'item.amber', 'amount': 150}], 'stock': 1, 'restockTicks': 7200},
-        {'item': 'item.firefly-pendant', 'price': [{'item': 'item.amber', 'amount': 175}], 'stock': 1, 'restockTicks': 7200},
-        {'item': 'item.stormwing-spurs', 'price': [{'item': 'item.amber', 'amount': 325}], 'stock': 1, 'restockTicks': 12000},
-        {'item': 'item.amber-carapace', 'price': [{'item': 'item.amber', 'amount': 400}], 'stock': 1, 'restockTicks': 12000},
+        {'item': 'item.resin-salve', 'price': [{'item': 'item.nectar', 'amount': 75}], 'stock': 3, 'restockTicks': 2400},
+        {'item': 'item.moon-dew', 'price': [{'item': 'item.nectar', 'amount': 75}], 'stock': 2, 'restockTicks': 2400},
+        {'item': 'item.trailkeeper-flask', 'price': [{'item': 'item.nectar', 'amount': 125}], 'stock': 2, 'restockTicks': 3600},
+        {'item': 'item.barkguard', 'price': [{'item': 'item.nectar', 'amount': 150}], 'stock': 1, 'restockTicks': 7200},
+        {'item': 'item.firefly-pendant', 'price': [{'item': 'item.nectar', 'amount': 175}], 'stock': 1, 'restockTicks': 7200},
+        {'item': 'item.stormwing-spurs', 'price': [{'item': 'item.nectar', 'amount': 325}], 'stock': 1, 'restockTicks': 12000},
+        {'item': 'item.amber-carapace', 'price': [{'item': 'item.nectar', 'amount': 400}], 'stock': 1, 'restockTicks': 12000},
     ])
     ent('engineer', 'unit.beetles.worker', 226, 284, P4, 30)
     ent('toll.crate.0', 'building.neutral.supply-crate', 221.5, 277.5, inventory={'item.resin-salve': 1})

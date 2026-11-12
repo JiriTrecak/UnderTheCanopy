@@ -23,11 +23,11 @@
     "storage": {
       "capacity": 100000,
       "accepts": [
-        "item.amber"
+        "item.nectar"
       ],
       "dropoff": true,
       "gathering": {
-        "item": "item.amber",
+        "item": "item.nectar",
         "radius": 40
       }
     },

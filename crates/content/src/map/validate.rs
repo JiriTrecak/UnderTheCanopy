@@ -77,6 +77,7 @@ pub fn validate(map: &UtcMap, content: &Content) -> Vec<Error> {
     camps(&mut v, &declared);
     main_forts(&mut v, &declared);
     playable(&mut v);
+    bases(&mut v);
     // Ramps (D160): each on a cliff's edge, on the map, long enough to walk.
     if !map.authoring.terrain.ramps.is_empty()
         && let Some(Ok(blocks)) = super::blocks::Blocks::of(&map.authoring.terrain)
@@ -197,7 +198,8 @@ fn declared_placements<'a>(v: &mut Validator<'a>) -> Vec<Declared<'a>> {
         }
     };
     for start in &map.player_starts {
-        let known = rules.starting_setup.id.as_str() == start.setup
+        let known = start.setup.is_empty()
+            || rules.starting_setup.id.as_str() == start.setup
             || rules.races.values().any(|r| {
                 r.starting_setup
                     .as_ref()
@@ -297,7 +299,7 @@ fn placements(v: &mut Validator, declared: &[Declared]) {
                 "buildings and harvestable resources currently require ground",
             );
         }
-        if d.kind == Kind::Building && (p.rotation / 90.0).fract() != 0.0 {
+        if d.kind == Kind::Building && (p.rotation / d.turn_step()).fract() != 0.0 {
             v.fail(at, "buildings rotate in quarter turns");
         }
         if let Some(state) = &p.initial_state {
@@ -504,6 +506,60 @@ fn camps(v: &mut Validator, declared: &[Declared]) {
     }
 }
 
+/// Bases (D167): each base's fruit is a fruit site (a definition with gnaw spots) with
+/// the base's footprint, and its decal's set is one of the biome's detail sets. The terrain
+/// rules (a hall can stand on the spot, the gnaw spots are reached from its door, the
+/// ground between is open) are the simulation's (`spawn::playable`).
+fn bases(v: &mut Validator) {
+    use super::bases::{FRUIT_SITE, fruit_site};
+    let map = v.map;
+    let content = v.content;
+    let detail_sets = content
+        .biomes
+        .get(map.biome())
+        .and_then(|path| std::fs::read_to_string(path).ok())
+        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+        .map(|biome| {
+            biome["details"]
+                .as_array()
+                .map(|sets| {
+                    sets.iter()
+                        .filter_map(|s| s.as_str().map(String::from))
+                        .collect::<Vec<_>>()
+                })
+                .unwrap_or_default()
+        });
+    for (i, base) in map.bases.iter().enumerate() {
+        let at = format!("bases[{i}]");
+        match content.definition(base.fruit.as_str()) {
+            None => v.fail(&at, format!("Unknown fruit: {}", base.fruit)),
+            Some(d) if !fruit_site(d) => v.fail(&at, format!("{} is no fruit site", base.fruit)),
+            Some(d) => {
+                let fits = d.footprint.as_ref().is_some_and(|f| {
+                    f64::from(f.width) == FRUIT_SITE && f64::from(f.depth) == FRUIT_SITE
+                });
+                if !fits {
+                    v.fail(
+                        &at,
+                        format!(
+                            "{}'s footprint must be {FRUIT_SITE} cells square",
+                            base.fruit
+                        ),
+                    );
+                }
+            }
+        }
+        if let (Some(decal), Some(sets)) = (&base.decal, &detail_sets)
+            && !sets.contains(&decal.set)
+        {
+            v.fail(
+                format!("{at}.decal"),
+                format!("The biome has no detail set {}", decal.set),
+            );
+        }
+    }
+}
+
 fn main_forts(v: &mut Validator, declared: &[Declared]) {
     let map = v.map;
     if map.sandbox {
@@ -536,7 +592,7 @@ fn playable(v: &mut Validator) {
     let size = f64::from(map.size);
     // A mission may start every player with only what the map places for them.
     if starts.is_empty() && map.mission.is_none() {
-        v.fail("playerStarts", "Place a player start.");
+        v.fail("playerStarts", "Place a main base.");
     }
     if let Some(mission) = &map.mission
         && mission
@@ -564,14 +620,14 @@ fn playable(v: &mut Validator) {
         && !map.sandbox
         && !(v.has_start(Owner::Player(0)) && v.has_start(Owner::Player(1)))
     {
-        v.fail("playerStarts", "Place Player 1 and Player 2 start points.");
+        v.fail("playerStarts", "Place Player 1 and Player 2 main bases.");
     }
     if map.mission.is_none()
         && (1..=starts.len()).any(|n| !starts.iter().any(|s| usize::from(s.player) == n))
     {
         v.fail(
             "playerStarts",
-            "Player slots must be consecutive, starting at Player 1.",
+            "Main bases go to Player 1, 2, 3 and on, without gaps.",
         );
     }
     let area = map.playable_area();

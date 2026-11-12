@@ -66,7 +66,7 @@ fn seconds(ticks: f64) -> String {
     }
 }
 
-/// `items: [{item, amount}]` as "425 amber · 100 wood".
+/// `items: [{item, amount}]` as "425 nectar · 100 wood".
 fn cost(items: Option<&Value>) -> String {
     let Some(Value::Array(items)) = items else {
         return "free".into();
@@ -1164,9 +1164,9 @@ mod tests {
         assert!(unit.get("learning").is_none());
         assert_eq!(
             cost(Some(
-                &json!([{"item": "item.amber", "amount": 425}, {"item": "item.wood", "amount": 100}])
+                &json!([{"item": "item.nectar", "amount": 425}, {"item": "item.wood", "amount": 100}])
             )),
-            "425 amber · 100 wood"
+            "425 nectar · 100 wood"
         );
         assert_eq!(seconds(80.0), "2 s");
         assert_eq!(seconds(73.0), "1.82 s");

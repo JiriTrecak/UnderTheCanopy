@@ -543,7 +543,7 @@ def amber(id, cx, cz, toward, amount=2500):
 
 NEST = (lattice(202, 20), lattice(242, 20))
 # Player 1: the Nest (raised as the column arrives), the column on the south road.
-building('building.ants.fort', 'colony.nest', *NEST, 20, 'player.1', state={'inventory': {'item.amber': 350}})
+building('building.ants.fort', 'colony.nest', *NEST, 20, 'player.1', state={'inventory': {'item.nectar': 350}})
 entity('unit.ants.queen', 'queen', 202, 340, 'player.1', 0.0)
 COLUMN = [('unit.ants.warrior', 'raider.1', 198, 346), ('unit.ants.warrior', 'raider.2', 206, 346),
           ('unit.ants.warrior', 'raider.3', 198, 352), ('unit.ants.warrior', 'raider.4', 206, 352),
@@ -617,11 +617,11 @@ camp('hornets', (198, 108), [('unit.neutral.hornet-guard', 192, 108), ('unit.neu
 # Neutral features.
 building('building.neutral.sap-spring', 'sap-spring', 146, 346, 12)
 building('building.neutral.merchant', 'peddler', 306, 314, 12, state={'wares': [
-    {'item': 'item.resin-salve', 'price': [{'item': 'item.amber', 'amount': 75}], 'stock': 3, 'restockTicks': 2400},
-    {'item': 'item.moon-dew', 'price': [{'item': 'item.amber', 'amount': 75}], 'stock': 2, 'restockTicks': 2400},
-    {'item': 'item.trailkeeper-flask', 'price': [{'item': 'item.amber', 'amount': 125}], 'stock': 2, 'restockTicks': 3600},
-    {'item': 'item.mossweave-wraps', 'price': [{'item': 'item.amber', 'amount': 150}], 'stock': 1, 'restockTicks': 7200},
-    {'item': 'item.scout-whistle', 'price': [{'item': 'item.amber', 'amount': 100}], 'stock': 1, 'restockTicks': 4800},
+    {'item': 'item.resin-salve', 'price': [{'item': 'item.nectar', 'amount': 75}], 'stock': 3, 'restockTicks': 2400},
+    {'item': 'item.moon-dew', 'price': [{'item': 'item.nectar', 'amount': 75}], 'stock': 2, 'restockTicks': 2400},
+    {'item': 'item.trailkeeper-flask', 'price': [{'item': 'item.nectar', 'amount': 125}], 'stock': 2, 'restockTicks': 3600},
+    {'item': 'item.mossweave-wraps', 'price': [{'item': 'item.nectar', 'amount': 150}], 'stock': 1, 'restockTicks': 7200},
+    {'item': 'item.scout-whistle', 'price': [{'item': 'item.nectar', 'amount': 100}], 'stock': 1, 'restockTicks': 4800},
 ]})
 building('building.neutral.amber-cache', 'falls-cache', 154, 134, 4,
          state={'inventory': {'item.quickstep-spurs': 1, 'item.restoration-draught': 1}})

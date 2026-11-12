@@ -7,7 +7,7 @@
   "startingSetup": {
     "fort": "building.ants.fort",
     "inventory": {
-      "item.amber": 575
+      "item.nectar": 575
     },
     "units": [
       {
@@ -49,7 +49,7 @@
     "id": "setup.ants",
     "gathering": [
       {
-        "item": "item.amber",
+        "item": "item.nectar",
         "workers": 5,
         "radius": 40
       }

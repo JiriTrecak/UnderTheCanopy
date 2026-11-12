@@ -2,7 +2,7 @@
 //! scene of the map) with its camera, picking the ground under the pointer, the brush
 //! ring, and turning strokes and clicks into undo steps.
 
-use super::tools::{self, Picked, Placement, Stroke};
+use super::tools::{self, Picked, Placement};
 use super::{Camera, Session};
 use crate::document::{Command, Context};
 use crate::library::Kind;
@@ -10,7 +10,7 @@ use crate::tabs::Edit;
 use canopy_content::Content;
 use egui::{Pos2, Rect, pos2, vec2};
 use glam::{Mat4, Vec3, Vec4};
-use serde_json::{Value, json};
+use serde_json::Value;
 
 /// Vertical field of view of the map camera (radians).
 pub const FOV: f32 = 0.8;
@@ -121,10 +121,17 @@ pub(crate) fn nearest_where(
             best = Some((dist, kind, id));
         }
     };
-    for s in &map.player_starts {
+    // A base (D167) by its hall spot or its fruit; its start and fruit are not apart.
+    for b in &map.bases {
+        let (fx, fz) = b.fruit_at();
+        consider(d(b.x, b.z), Picked::Base, b.id.clone(), 10.0);
+        consider(d(fx, fz), Picked::Base, b.id.clone(), 10.0);
+    }
+    let based = |player: u8| map.bases.iter().any(|b| b.player == Some(player));
+    for s in map.player_starts.iter().filter(|s| !based(s.player)) {
         consider(d(s.x, s.z), Picked::Start, s.player.to_string(), 10.0);
     }
-    for e in &map.entities {
+    for e in map.entities.iter().filter(|e| map.base_of(&e.id).is_none()) {
         consider(
             d(e.position.x, e.position.y),
             Picked::Entity,
@@ -213,12 +220,18 @@ pub(crate) fn delete_all(
         gone_objects,
     ));
     commands.extend(crate::world::cameras::remove(session, docs, items));
+    let bases: Vec<&str> = items
+        .iter()
+        .filter(|(k, _)| *k == Picked::Base)
+        .map(|(_, id)| id.as_str())
+        .collect();
+    commands.extend(crate::world::bases::remove(session, docs, &bases));
     commands
 }
 
-/// Removes what lies within `radius` of world (`x`, `z`) as one step: starts, entities
-/// (a camp member takes its whole camp) and scenery objects, as `what` names them. What
-/// MCP's `map_remove` does.
+/// Removes what lies within `radius` of world (`x`, `z`) as one step: bases (by their hall
+/// spot or fruit), starts, entities (a camp member takes its whole camp) and scenery
+/// objects, as `what` names them. What MCP's `map_remove` does.
 pub fn remove_area(
     session: &Session,
     docs: &Docs,
@@ -302,6 +315,21 @@ pub fn remove_area(
         "objects",
         gone_objects,
     ));
+    if what.contains(&"bases")
+        && let Some(map) = session.map.as_ref()
+    {
+        let near = |px: f64, pz: f64| (px - x).powi(2) + (pz - z).powi(2) <= radius * radius;
+        let gone: Vec<&str> = map
+            .bases
+            .iter()
+            .filter(|b| {
+                let (fx, fz) = b.fruit_at();
+                near(b.x, b.z) || near(fx, fz)
+            })
+            .map(|b| b.id.as_str())
+            .collect();
+        commands.extend(crate::world::bases::remove(session, docs, &gone));
+    }
     (!commands.is_empty()).then(|| step(session, "Remove", commands))
 }
 
@@ -330,9 +358,8 @@ pub(crate) fn step(session: &Session, label: &str, commands: Vec<Command>) -> Ed
     }
 }
 
-/// What a click of `tool` at world (`x`, `z`) places: an amber site facing the nearest
-/// start, a creep camp, or a start with its amber and a level pad. Shared by the view and
-/// MCP.
+/// What a click of `tool` at world (`x`, `z`) places: a creep camp. Shared by the view
+/// and MCP. (Bases have their own: `crate::world::bases`.)
 pub fn place(
     session: &mut Session,
     content: &Content,
@@ -353,30 +380,6 @@ pub fn place(
         value,
     };
     Ok(match tool {
-        Placement::Amber => {
-            let toward = map
-                .player_starts
-                .iter()
-                .min_by(|a, b| {
-                    let d = |s: &&canopy_content::map::PlayerStart| {
-                        (s.x - x).powi(2) + (s.z - z).powi(2)
-                    };
-                    d(a).total_cmp(&d(b))
-                })
-                .map_or((map.size as f64 / 2.0, map.size as f64 / 2.0), |s| {
-                    (s.x, s.z)
-                });
-            let nodes = tools::amber_site(map, content, x, z, toward, session.tools.amber);
-            if nodes.is_empty() {
-                return Err("the content has no amber mine".into());
-            }
-            let commands = nodes
-                .into_iter()
-                .enumerate()
-                .map(|(k, n)| insert("/entities", entities + k, n))
-                .collect();
-            Some(step(session, "Place an amber site", commands))
-        }
         Placement::Camp => {
             let (members, camp) = tools::camp(map, content, x, z, session.tools.tier);
             if members.is_empty() {
@@ -394,49 +397,6 @@ pub fn place(
                 &format!("Place a {} camp", session.tools.tier.name()),
                 commands,
             ))
-        }
-        Placement::Start => {
-            let (x, z) = tools::start_position(x, z);
-            // The lowest free slot, so starts stay consecutive after one is removed.
-            let Some(player) = (1..=8u8).find(|n| map.player_starts.iter().all(|s| s.player != *n))
-            else {
-                return Err("A map has eight starts at most.".into());
-            };
-            let setup = content
-                .rules
-                .races
-                .values()
-                .filter_map(|r| r.starting_setup.as_ref())
-                .next()
-                .unwrap_or(&content.rules.starting_setup);
-            // The hall turned so its door faces the middle of the map.
-            let rotation = tools::facing_middle(content, setup.fort.as_str(), x, z, map.size);
-            let mut start = json!({"mainFort": format!("start.player.{player}/main-fort"), "player": player, "setup": setup.id.as_str(), "x": x, "z": z});
-            if rotation != 0 {
-                start["rotation"] = json!(rotation);
-            }
-            let starts = docs.map["playerStarts"].as_array().map_or(0, Vec::len);
-            let mut commands = vec![insert("/playerStarts", starts, start)];
-            // Its amber 26 cells towards the middle, its hollow facing the hall.
-            let (mx, mz) = (map.size as f64 / 2.0, map.size as f64 / 2.0);
-            let (dx, dz) = (mx - x, mz - z);
-            let length = (dx * dx + dz * dz).sqrt().max(1.0);
-            let (ax, az) = (x + dx / length * 26.0, z + dz / length * 26.0);
-            let nodes = tools::amber_site(map, content, ax, az, (x, z), session.tools.amber);
-            commands.extend(
-                nodes
-                    .into_iter()
-                    .enumerate()
-                    .map(|(k, n)| insert("/entities", entities + k, n)),
-            );
-            // A level pad for the hall and its workers.
-            let mut pad = Stroke::new();
-            let root = session.root.clone();
-            if let Some(map) = session.map.as_mut() {
-                tools::level_pad(map, &mut pad, x as f32, z as f32, 16.0);
-                commands.extend(pad.patches(map, &root));
-            }
-            Some(step(session, &format!("Place start {player}"), commands))
         }
     })
 }

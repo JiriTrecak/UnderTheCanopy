@@ -111,7 +111,7 @@ Every document also has **Form** (from its schema) and **JSON** (its text) in th
   - `sun: {direction?, height?, reset?}` writes the map's `landscape.environment.light` `sunDirection` (−180–180) and `sunHeight` (15–85; 60 as the path is); nothing else of the environment changes.
 - **Ground paint** (D125): the block editor's Ground brush (D) paints the biome's soils cell by cell (`terrain/ground.grid`); a script can write the grid with an `edit` `grid` command, or start from levels with `tools/terrain/paint_by_level.py`.
 - **Grass** (D127): the block editor's Grass brush (A) paints the biome's grass kinds cell by cell (`terrain/grass-cover.grid`, 0 none, n the biome's `grass[n - 1]`); Shift clears. A script writes the grid with an `edit` `grid` command as for the ground.
-- **`map_place`** places an `amber` site, a `camp` (`tier`: easy, medium or hard) or the next player's `start`, as the editor's clicks do. **`map_remove`** removes what lies within a radius of a point.
+- **`map_place`** places a base (D167) or a camp, as the editor's clicks do: `kind` `main-base` (a player's start: hall spot and fruit; `player` 1–8, the next free one when absent, an existing main base of that player moves), `expansion` (the same, nobody's) or `camp` (`tier`: easy, medium or hard). A base's `x`, `z` is its hall spot's middle (snapped to the building lattice); `turn` (n ne e se s sw w nw, north z = 0) is the side of the hall its fruit sits on (towards the middle when absent); `fruit` a fruit kind (`building.neutral.physalis`, `…blackberry`, `…blueberry`; the first when absent); `nectar` its amount (the kind's own when absent); `decal` `{set, piece}` or "none" (the biome's first base decal when absent). Refused with the reason where it may not stand. **`map_convert_bases`** turns an older map's `playerStarts` and amber nodes into bases (`tools/maps/convert_bases.py` runs it over maps and saves). **`map_remove`** removes what lies within a radius of a point (`what`: bases, starts, entities, trees).
 - **Looking at a map:**
   - `map_info` gives the layout and the check's problems for this map;
   - `map_picture` shows it from straight above;
@@ -193,9 +193,9 @@ The sidebar on the right of every editor: Claude (Anthropic, the default) or Ope
 - **A map:**
   1. `create_map`.
   2. `map_blocks` for the plateaus, `map_ramps` for the ramps and hills.
-  3. `map_place` the starts, amber and camps.
+  3. `map_place` the main bases, expansions and camps.
   4. `map_info` and `map_picture` to check it.
-  5. `problems`: the starts must be playable and every site reachable.
+  5. `problems`: every base must be playable (a hall fits, the ground to its fruit open, every gnaw spot reached) and every site reachable.
 - **Ideas for a step:** follow canopy-outlines.
   1. Read the context, `campaign_read_through` and docs/story.md.
   2. Pitch two or three takes and ask.
@@ -219,7 +219,7 @@ The sidebar on the right of every editor: Claude (Anthropic, the default) or Ope
 ## Pitfalls
 
 - **Large answers:** `list_elements` with no editor lists everything, which is large. Name the editor (maps, campaigns, units, abilities, effects, buildings, races, assets, lab).
-- **Map geometry:** placements snap as the simulation requires. Buildings, starts and amber go on the 4-cell building lattice, units on cell centres. A placement where it may not stand is refused, with the reason.
+- **Map geometry:** placements snap as the simulation requires. Buildings and bases' hall spots go on the 4-cell building lattice, units on cell centres. A placement where it may not stand is refused, with the reason.
 - **Failed steps:** a step that fails changes nothing (`edit` is all or nothing). Read the error, fix the command, and send it again.
 - **Lost edits:** edits are lost if a headless server stops unsaved.
 - **Files written at once:** imports and map previews write files immediately, outside the undo history.

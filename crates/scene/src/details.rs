@@ -76,7 +76,18 @@ pub fn heights(map: &UtcMap) -> Option<Vec<f32>> {
 /// The details of `map` laid on its ground: `standing` where a generator sculpted it
 /// (its ground per vertex), the map's own heights otherwise.
 pub fn of_map(map: &UtcMap, standing: Option<&[f32]>, sets: &[DetailSet]) -> Option<DetailsDesc> {
-    let details = &map.authoring.details;
+    // The bases' decals under their hall spots (D167), before the authored details.
+    let decals: Vec<Detail> = map.bases.iter().filter_map(|b| b.decal_detail()).collect();
+    let joined: Vec<Detail>;
+    let details: &[Detail] = if decals.is_empty() {
+        &map.authoring.details
+    } else {
+        joined = decals
+            .into_iter()
+            .chain(map.authoring.details.iter().cloned())
+            .collect();
+        &joined
+    };
     if details.is_empty() || sets.is_empty() {
         return None;
     }
@@ -367,6 +378,7 @@ mod tests {
             albedo: "test/albedo.png".into(),
             relief: None,
             cells: 4,
+            bases: false,
             pieces: vec![
                 piece("stain", "stains", [0, 0]),
                 piece("slab", "stones", [1, 0]),

@@ -343,12 +343,14 @@ pub struct Report {
     pub name: String,
     pub size: u32,
     pub starts: usize,
-    pub amber: usize,
+    /// Main bases and expansions made from its starts and mineral fields (D167).
+    pub bases: usize,
     pub deposits: usize,
     pub warnings: Vec<String>,
 }
 
-/// The block map of `source`: blocks, starts, amber nodes and deposits.
+/// The block map of `source`: blocks, bases (D167: its starts with the mineral fields as
+/// fruit) and deposits.
 pub fn convert(
     source: &Source,
     content: &Content,
@@ -540,27 +542,12 @@ pub fn convert(
         }
         Some(entity)
     };
-    let mine = content
-        .definitions
-        .iter()
-        .find(|d| crate::world::catalog::is_mine(d));
     let deposit = content
         .definitions
         .iter()
         .filter_map(|d| d.placement_on.as_ref().map(|p| p.source.clone()))
         .find_map(|id| content.definition(id.as_str()));
     let mut entities = Vec::new();
-    if let Some(mine) = mine {
-        for (i, (at, rich)) in source.minerals.iter().enumerate() {
-            let amount = (1500.0 * rich).round() as u32;
-            if let Some(e) = place(mine, ours(*at), format!("amber.{}", i + 1), Some(amount)) {
-                entities.push(e);
-                report.amber += 1;
-            }
-        }
-    } else {
-        report.warnings.push("the content has no amber mine".into());
-    }
     if let Some(deposit) = deposit {
         for (i, at) in source.geysers.iter().enumerate() {
             if let Some(e) = place(deposit, ours(*at), format!("deposit.{}", i + 1), None) {
@@ -572,6 +559,40 @@ pub fn convert(
     for entity in entities {
         map.entities
             .push(serde_json::from_value(entity).map_err(|e| e.to_string())?);
+    }
+    // Bases (D167): each start a main base, its fruit where its mineral fields were;
+    // every other field an expansion.
+    match canopy_content::map::bases::fruit_kinds(content).first() {
+        Some(fruit) => {
+            let nodes = source
+                .minerals
+                .iter()
+                .map(|(at, rich)| {
+                    let (x, z) = ours(*at);
+                    crate::map::convert::Node {
+                        id: None,
+                        x,
+                        z,
+                        amount: (1500.0 * rich).round() as u32,
+                    }
+                })
+                .collect();
+            let done = crate::map::convert::bases_for(
+                &map,
+                content,
+                &terrain,
+                fruit.id.as_str(),
+                None,
+                nodes,
+            );
+            map.player_starts
+                .retain(|s| !done.starts.contains(&s.player));
+            report.bases = done.bases.len();
+            report.warnings.extend(done.notes);
+            map.bases = done.bases;
+            map.expand_bases();
+        }
+        None => report.warnings.push("the content has no fruit kind".into()),
     }
     Ok((map, report))
 }

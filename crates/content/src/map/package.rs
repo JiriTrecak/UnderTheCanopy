@@ -155,7 +155,11 @@ pub fn load_package(package: &Package) -> Result<UtcMap, Errors> {
     let mut errors = Vec::new();
     check::raw(&mut value, &label, &mut errors);
     let mut map: UtcMap = match parse(value, &package.label(MAP_FILE), "") {
-        Ok(map) => map,
+        Ok(mut map) => {
+            check::bases(&map, &package.label(MAP_FILE), &mut errors);
+            UtcMap::expand_bases(&mut map);
+            map
+        }
         Err(error) => {
             errors.push(error);
             return Err(Errors(errors));
@@ -273,7 +277,9 @@ pub fn write(map: &UtcMap, id: &str, version: &str, dir: &Path) -> std::io::Resu
         dir.join(MANIFEST),
         pretty(&serde_json::to_value(&manifest).expect("manifests serialise")),
     )?;
-    let Value::Object(mut document) = serde_json::to_value(map).expect("maps serialise") else {
+    let authored = map.authored();
+    let Value::Object(mut document) = serde_json::to_value(&authored).expect("maps serialise")
+    else {
         unreachable!("a map is an object");
     };
     for key in ["v", "name", "description", "authoring"] {
@@ -413,12 +419,22 @@ pub fn summary(dir: &Path) -> Result<MapSummary, Errors> {
         size: u32,
         #[serde(default)]
         sandbox: bool,
+        #[serde(default)]
         player_starts: Vec<Start>,
+        #[serde(default)]
+        bases: Vec<Base>,
         #[serde(default)]
         camps: Vec<serde::de::IgnoredAny>,
         #[serde(default)]
         entities: Vec<Placed>,
         mission: Option<serde::de::IgnoredAny>,
+    }
+    #[derive(serde::Deserialize)]
+    struct Base {
+        #[serde(default)]
+        player: Option<u8>,
+        x: f64,
+        z: f64,
     }
     #[derive(serde::Deserialize)]
     struct Placed {
@@ -434,11 +450,21 @@ pub fn summary(dir: &Path) -> Result<MapSummary, Errors> {
         name: manifest.name.clone(),
         size: document.size,
         description: (!manifest.description.is_empty()).then(|| manifest.description.clone()),
-        starts: document
-            .player_starts
-            .iter()
-            .map(|s| (s.player, s.x, s.z))
-            .collect(),
+        starts: {
+            let mut starts: Vec<(u8, f64, f64)> = document
+                .player_starts
+                .iter()
+                .map(|s| (s.player, s.x, s.z))
+                .chain(
+                    document
+                        .bases
+                        .iter()
+                        .filter_map(|b| Some((b.player?, b.x, b.z))),
+                )
+                .collect();
+            starts.sort_by_key(|s| s.0);
+            starts
+        },
         camps: document.camps.len() as u32,
         sandbox: document.sandbox,
         mission: document.mission.is_some(),

@@ -98,7 +98,7 @@
       "rotation": 0.0,
       "initialState": {
         "inventory": {
-          "item.amber": 650
+          "item.nectar": 650
         },
         "construction": "complete"
       }
@@ -126,76 +126,6 @@
       },
       "rotation": 0.0,
       "initialState": {
-        "construction": "complete"
-      }
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "camp.amber.0",
-      "owner": "none",
-      "position": {
-        "x": 65.5,
-        "y": 325.5
-      },
-      "rotation": 0.0,
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      }
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "camp.amber.1",
-      "owner": "none",
-      "position": {
-        "x": 61.5,
-        "y": 333.5
-      },
-      "rotation": 0.0,
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      }
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "camp.amber.2",
-      "owner": "none",
-      "position": {
-        "x": 61.5,
-        "y": 341.5
-      },
-      "rotation": 0.0,
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      }
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "camp.amber.3",
-      "owner": "none",
-      "position": {
-        "x": 61.5,
-        "y": 349.5
-      },
-      "rotation": 0.0,
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      }
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "camp.amber.4",
-      "owner": "none",
-      "position": {
-        "x": 65.5,
-        "y": 357.5
-      },
-      "rotation": 0.0,
-      "initialState": {
-        "amount": 2500,
         "construction": "complete"
       }
     },
@@ -1313,7 +1243,7 @@
             "item": "item.resin-salve",
             "price": [
               {
-                "item": "item.amber",
+                "item": "item.nectar",
                 "amount": 75
               }
             ],
@@ -1324,7 +1254,7 @@
             "item": "item.moon-dew",
             "price": [
               {
-                "item": "item.amber",
+                "item": "item.nectar",
                 "amount": 75
               }
             ],
@@ -1335,7 +1265,7 @@
             "item": "item.trailkeeper-flask",
             "price": [
               {
-                "item": "item.amber",
+                "item": "item.nectar",
                 "amount": 125
               }
             ],
@@ -1346,7 +1276,7 @@
             "item": "item.barkguard",
             "price": [
               {
-                "item": "item.amber",
+                "item": "item.nectar",
                 "amount": 150
               }
             ],
@@ -1357,7 +1287,7 @@
             "item": "item.firefly-pendant",
             "price": [
               {
-                "item": "item.amber",
+                "item": "item.nectar",
                 "amount": 175
               }
             ],
@@ -1368,7 +1298,7 @@
             "item": "item.stormwing-spurs",
             "price": [
               {
-                "item": "item.amber",
+                "item": "item.nectar",
                 "amount": 325
               }
             ],
@@ -1379,7 +1309,7 @@
             "item": "item.amber-carapace",
             "price": [
               {
-                "item": "item.amber",
+                "item": "item.nectar",
                 "amount": 400
               }
             ],
@@ -1453,62 +1383,6 @@
       },
       "rotation": 0.0,
       "initialState": {
-        "construction": "complete"
-      }
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "briar.amber.0",
-      "owner": "none",
-      "position": {
-        "x": 389.5,
-        "y": 237.5
-      },
-      "rotation": 0.0,
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      }
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "briar.amber.1",
-      "owner": "none",
-      "position": {
-        "x": 393.5,
-        "y": 245.5
-      },
-      "rotation": 0.0,
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      }
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "briar.amber.2",
-      "owner": "none",
-      "position": {
-        "x": 393.5,
-        "y": 253.5
-      },
-      "rotation": 0.0,
-      "initialState": {
-        "amount": 2500,
-        "construction": "complete"
-      }
-    },
-    {
-      "definition": "building.neutral.amber-mine",
-      "id": "briar.amber.3",
-      "owner": "none",
-      "position": {
-        "x": 389.5,
-        "y": 261.5
-      },
-      "rotation": 0.0,
-      "initialState": {
-        "amount": 2500,
         "construction": "complete"
       }
     },
@@ -1902,5 +1776,32 @@
         "fov": 40
       }
     ]
-  }
+  },
+  "bases": [
+    {
+      "id": "base.1",
+      "kind": "expansion",
+      "x": 97.5,
+      "z": 349.5,
+      "turn": "w",
+      "fruit": "building.neutral.physalis",
+      "decal": {
+        "set": "bases",
+        "piece": "pad"
+      }
+    },
+    {
+      "id": "base.2",
+      "kind": "expansion",
+      "x": 365.5,
+      "z": 273.5,
+      "turn": "ne",
+      "fruit": "building.neutral.physalis",
+      "nectar": 10000,
+      "decal": {
+        "set": "bases",
+        "piece": "pad"
+      }
+    }
+  ]
 }

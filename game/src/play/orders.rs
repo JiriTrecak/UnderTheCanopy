@@ -6,7 +6,7 @@
 //! `Action`s and never touches the simulation.
 
 use super::know::Knowledge;
-use canopy_content::{game::Creation, game::Kind, placement::Owner};
+use canopy_content::{game::Kind, placement::Owner};
 use canopy_sim::{
     Action,
     action::{CastTarget, CellPoint, PlainPoint},
@@ -195,7 +195,9 @@ pub fn harvests(k: &Knowledge, actor: u32, target: &Target) -> bool {
         .is_some_and(|items| {
             items.iter().any(|item| {
                 k.content.definition(item.as_str()).is_some_and(|i| {
-                    matches!(&i.creation, Some(Creation::Harvest { source: s, .. }) if s == source)
+                    i.creation
+                        .as_ref()
+                        .is_some_and(|c| c.harvested_from(source.as_str()))
                 })
             })
         })

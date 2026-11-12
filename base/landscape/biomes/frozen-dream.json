@@ -89,5 +89,8 @@
       "tile": 2.6,
       "roughness": 0.8
     }
-  }
+  },
+  "details": [
+    "bases"
+  ]
 }

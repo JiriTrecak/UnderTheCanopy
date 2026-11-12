@@ -351,14 +351,12 @@ pub(super) fn show(
                         egui::Rgba::from_rgb(c[0], c[1], c[2]).into()
                     };
                     let dark = Color32::from_black_alpha(200);
-                    // Placements: amber yellow, creeps red, players' their colour, the rest sand.
+                    // Placements: fruit (D167) gold, creeps red, players' their colour, the rest sand.
                     for e in &map.entities {
                         let id = e.id.as_str();
                         let color = match e.owner {
                             canopy_content::placement::Owner::Player(slot) => player(slot + 1),
-                            _ if id.starts_with("amber.") || id.starts_with("mine.") => {
-                                Color32::from_rgb(0xff, 0xd4, 0x3b)
-                            }
+                            _ if map.base_of(id).is_some() => Color32::from_rgb(0xff, 0xd4, 0x3b),
                             _ if camp_members.iter().any(|m| m == id) => {
                                 Color32::from_rgb(0xe0, 0x5a, 0x4f)
                             }

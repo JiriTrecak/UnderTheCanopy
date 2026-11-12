@@ -66,7 +66,7 @@ def main():
         'entities': [
             # Sandbox maps spawn no start setup: a stocked main hall pays for the merchant's wares.
             entity('building.ants.fort', 'bench.hall', START,
-                   state={'construction': 'complete', 'inventory': {'item.amber': 2000}}),
+                   state={'construction': 'complete', 'inventory': {'item.nectar': 2000}}),
         ] + [
             entity(d, 'bench.' + name, p, 'none', r, {'construction': 'complete'}) for d, name, p, r in FEATURES
         ] + [

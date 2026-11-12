@@ -229,6 +229,83 @@ fn known_nulls(report: &mut Report, location: &str, fields: &Map<String, Value>,
 }
 
 /// Every rule `readUtcMap` applies to the typed document.
+/// The bases' own rules (D167), checked before loading adds their starts and fruit:
+/// unique ids, a main base's player (1 to 8, once each, none beside a start of their own),
+/// none for an expansion, hall spots on the building lattice and inside the map, Nectar
+/// above nothing. Which players a map must have is validation's to say.
+pub(super) fn bases(map: &UtcMap, file: &str, errors: &mut Vec<Error>) {
+    use super::bases::{BaseKind, MOST_MAIN_BASES, on_lattice};
+    let mut report = Report { file, errors };
+    let r = &mut report;
+    r.count("bases", map.bases.len(), 0, 256);
+    let mains = map
+        .bases
+        .iter()
+        .filter(|b| b.kind == BaseKind::Main)
+        .count();
+    r.expect(
+        mains <= MOST_MAIN_BASES,
+        "bases",
+        format!("at most {MOST_MAIN_BASES} main bases"),
+    );
+    r.expect(
+        unique(map.bases.iter().map(|b| b.id.as_str())),
+        "bases",
+        "duplicate base id",
+    );
+    r.expect(
+        unique(map.bases.iter().filter_map(|b| b.player)),
+        "bases",
+        "Two main bases for one player",
+    );
+    let size = f64::from(map.size);
+    for (i, base) in map.bases.iter().enumerate() {
+        let at = format!("bases[{i}]");
+        r.text(&format!("{at}.id"), &base.id, 1, 160);
+        r.text(&format!("{at}.fruit"), base.fruit.as_str(), 1, 160);
+        match (base.kind, base.player) {
+            (BaseKind::Main, Some(p)) => {
+                r.range(&format!("{at}.player"), f64::from(p), 1.0, 8.0);
+                r.expect(
+                    !map.player_starts.iter().any(|s| s.player == p),
+                    format!("{at}.player"),
+                    format!("Player {p} has a start beside its main base"),
+                );
+            }
+            (BaseKind::Main, None) => r.fail(format!("{at}.player"), "A main base needs a player"),
+            (BaseKind::Expansion, Some(_)) => {
+                r.fail(format!("{at}.player"), "An expansion belongs to nobody")
+            }
+            (BaseKind::Expansion, None) => {}
+        }
+        r.expect(
+            on_lattice(base.x, base.z),
+            &at,
+            "The hall spot must be on the building lattice",
+        );
+        let (fx, fz) = base.fruit_at();
+        r.expect(
+            [base.x, base.z, fx, fz]
+                .iter()
+                .all(|&v| v >= 0.0 && v < size),
+            &at,
+            format!(
+                "{} at {},{} is outside the {size} map",
+                base.id, base.x, base.z
+            ),
+        );
+        r.expect(
+            base.nectar != Some(0),
+            format!("{at}.nectar"),
+            "must be positive",
+        );
+        if let Some(decal) = &base.decal {
+            r.text(&format!("{at}.decal.set"), &decal.set, 1, 160);
+            r.text(&format!("{at}.decal.piece"), &decal.piece, 1, 160);
+        }
+    }
+}
+
 pub(super) fn document(map: &UtcMap, file: &str, errors: &mut Vec<Error>) {
     let mut report = Report { file, errors };
     let r = &mut report;

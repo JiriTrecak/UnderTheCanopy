@@ -118,6 +118,7 @@
   "water": "water.charred-canyon",
   "shallowWater": "water.charred-shallows",
   "details": [
+    "bases",
     "charred",
     "charred-platforms",
     "charred-mesa"

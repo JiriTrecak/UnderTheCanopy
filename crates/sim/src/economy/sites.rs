@@ -277,6 +277,55 @@ pub fn work_point(ctx: &mut Ctx, target: EntityId, worker: EntityId) -> Option<S
     None
 }
 
+/// Where gnaw spot `index` of `resource` lies (D167), in milli-cells.
+pub fn gnaw_spot(catalog: &Catalog, resource: &Entity, index: u8) -> Option<Milli> {
+    let spot = catalog
+        .get(resource.definition)
+        .harvesting
+        .as_ref()?
+        .spots
+        .get(usize::from(index))?;
+    let (dx, dy) = spot.turned(f64::from(resource.rotation) / 1000.0);
+    Some(Milli {
+        x: resource.position.x + round_half_up(dx * 1000.0) as i32,
+        y: resource.position.y + round_half_up(dy * 1000.0) as i32,
+    })
+}
+
+/// Plans the worker's walk to gnaw spot `index` of `resource` (D167) and returns where it
+/// will stand: the spot's cell, or the nearest open cell beside it when terrain closes
+/// it.
+pub fn spot_point(ctx: &mut Ctx, resource: EntityId, index: u8, worker: EntityId) -> Option<Spot> {
+    let r = ctx.state.entities.get(resource)?;
+    let at = gnaw_spot(ctx.catalog, r, index)?;
+    let mut closed = ctx.spatial.collision_cells(r);
+    closed.sort_unstable();
+    let size = ctx.spatial.size() as i32;
+    let (cx, cy) = at.cell();
+    let mut candidates: Vec<(i64, i32, i32)> = Vec::new();
+    for dy in -2..=2 {
+        for dx in -2..=2 {
+            let (x, y) = (cx + dx, cy + dy);
+            if x < 0 || y < 0 || x >= size || y >= size {
+                continue;
+            }
+            let n = (y * size + x) as u32;
+            if closed.binary_search(&n).is_ok() || !ctx.spatial.walkable(n) {
+                continue;
+            }
+            let d = super::distance2(
+                (i64::from(x) * 1000, i64::from(y) * 1000),
+                (i64::from(at.x), i64::from(at.y)),
+            );
+            candidates.push((d, y, x));
+        }
+    }
+    candidates.sort_unstable();
+    let (_, y, x) = candidates.first().copied()?;
+    let spot = Spot::new(x, y, None);
+    route(ctx, worker, spot).then_some(spot)
+}
+
 /// Plans a route with the old default unit avoidance (old `spatial.route(e, p)`).
 pub fn route(ctx: &mut Ctx, id: EntityId, spot: Spot) -> bool {
     match ctx.state.entities.get_mut(id) {

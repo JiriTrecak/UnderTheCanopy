@@ -1,0 +1,21 @@
+{
+  "name": "Base pads",
+  "bases": true,
+  "albedo": "asset.texture.base-pads/albedo.png",
+  "relief": "asset.texture.base-pads/height.png",
+  "cells": 1,
+  "pieces": [
+    {
+      "name": "pad",
+      "group": "Pads",
+      "cell": [
+        0,
+        0
+      ],
+      "size": [
+        29.62,
+        29.62
+      ]
+    }
+  ]
+}

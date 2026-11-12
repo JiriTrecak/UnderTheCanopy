@@ -252,6 +252,7 @@ impl Shell {
                 | Tool::MapScatter(_)
                 | Tool::MapLights(_)
                 | Tool::MapPlace(_)
+                | Tool::MapConvertBases(_)
                 | Tool::MapRemove(_)
                 | Tool::MapAtmosphere(_)
                 | Tool::AtmosphereInfo { .. }

@@ -36,7 +36,7 @@ Cross-reference rules live in `crates/content/src/registry.rs`. When unsure of a
     },
     "movement": {"speed": 11}
   },
-  "creation": {"method": "train", "items": [{"item": "item.amber", "amount": 110}], "workTicks": 700},
+  "creation": {"method": "train", "items": [{"item": "item.nectar", "amount": 110}], "workTicks": 700},
   "level": 1,
   "supplyCost": 1,
   "dimensions": {"radius": 1.5, "height": 4.8, "formationSpacing": 3.25},
@@ -47,7 +47,7 @@ Cross-reference rules live in `crates/content/src/registry.rs`. When unsure of a
 
 - **Required:** `model` (an asset or scenery id: what it is drawn with), `icon` (an icon asset), `body`, `dimensions`.
 - **Unit-only:** `supplyCost`; `maxOwned` (at most that many living or in training per player: one Juggernaut at a time).
-- **`bounty`** (units and buildings): `[{"item": "item.amber", "amount": 75}]`, currencies its killer's owner gains when an opponent kills it (Warcraft III's bounty; the beetles' Supply Cart spills its amber), rising as "+N" where it fell.
+- **`bounty`** (units and buildings): `[{"item": "item.nectar", "amount": 75}]`, currencies its killer's owner gains when an opponent kills it (Warcraft III's bounty; the beetles' Supply Cart spills its amber), rising as "+N" where it fell.
 - **`presentation`** says how *this* unit shows its model:
   - `projectile` and `projectileSocket` (the missile's visual effect and the model node it leaves from);
   - `launchEffect`: a full effect played as each missile or shell leaves, from the projectile socket to the target and lasting the flight: muzzle flash, steam, a `beam` to the target, and the shot's trail: a `missile` layer on the projectile's arc (a glowing head, or invisible with `intensity: 0`) that particle and ribbon layers `ride` in world space (D77; builders in `tools/content/vfx_layers.py`, shared flights `effect.weapons.*-flight`). A magical shot may drop `projectile` and let the launch effect's glowing head be the shot;
@@ -85,7 +85,7 @@ Cross-reference rules live in `crates/content/src/registry.rs`. When unsure of a
   "vision": 14,
   "footprint": {"width": 12, "depth": 12},
   "entrance": {"x": 0.5, "y": 6.5},
-  "creation": {"method": "construct", "items": [{"item": "item.amber", "amount": 200}], "workTicks": 2000, "workAnimation": "build"},
+  "creation": {"method": "construct", "items": [{"item": "item.nectar", "amount": 200}], "workTicks": 2000, "workAnimation": "build"},
   "behaviorSets": ["behavior-set.player-building"],
   "behaviors": {
     "production": {"mode": "queued", "outputs": ["unit.example.spearman"], "workerSlots": 0, "queueCapacity": 5}
@@ -114,7 +114,7 @@ Cross-reference rules live in `crates/content/src/registry.rs`. When unsure of a
   "body": {"maxHp": 1000, "armor": 5, "armorType": "structure"},
   "footprint": {"width": 8, "depth": 8},
   "entrance": {"x": 0.5, "y": 4.5},
-  "creation": {"method": "construct", "items": [{"item": "item.amber", "amount": 150}], "workTicks": 1600, "workAnimation": "build"},
+  "creation": {"method": "construct", "items": [{"item": "item.nectar", "amount": 150}], "workTicks": 1600, "workAnimation": "build"},
   "behaviorSets": ["behavior-set.player-building"],
   "behaviors": {"storage": {"capacity": 100000, "accepts": ["item.root"], "dropoff": true}},
   "placementOn": {"source": "building.neutral.corrupted-root"},
@@ -124,7 +124,7 @@ Cross-reference rules live in `crates/content/src/registry.rs`. When unsure of a
 
 ## A deposit
 
-A harvested building (a mine, a deposit) has a `yield` and a `harvesting` policy: `activeWorkers` gather at once, `recommendedWorkers` saturate it, `searchRadius` is how far gatherers look for another of its kind. `needsBuilding: true` lets workers gather only through a finished building placed on it (`placementOn`), and only its owner's; `endless: true` never runs out (loads leave the yield as it is). Which workers gather a deposit is the workers' `work.harvests`: the base game's workers harvest Amber only, so the Substance Deposit (`building.neutral.corrupted-root`, needs a building, endless) takes no gatherers (`recommendedWorkers: 0`) and pays only through its well's `income`. A deposit some worker harvests looks like this:
+A harvested building (a fruit site, a deposit) has a `yield` and a `harvesting` policy: `activeWorkers` gather at once, `recommendedWorkers` saturate it, `searchRadius` is how far gatherers look for another of its kind. A **fruit site** (D167, the Nectar at every base: `base/buildings/neutral/physalis.json`, the berries `base`d on it) has `harvesting.spots`, its gnaw spots `[{x, y, workTicks}]` in cells from its middle (+y faces its hall), each one worker at a time with its own queue (`activeWorkers` = their number); `footprint.round` blocks the disc inside its square; `resourceVisuals.cargo` is the chunk its workers carry. A good gathered from several kinds names the others in its harvest's `sources`. `needsBuilding: true` lets workers gather only through a finished building placed on it (`placementOn`), and only its owner's; `endless: true` never runs out (loads leave the yield as it is). Which workers gather a deposit is the workers' `work.harvests`: the base game's workers harvest Nectar only, so the Substance Deposit (`building.neutral.corrupted-root`, needs a building, endless) takes no gatherers (`recommendedWorkers: 0`) and pays only through its well's `income`. A deposit some worker harvests looks like this:
 
 ```json building
 {
@@ -200,7 +200,7 @@ Warcraft III's destructibles, fountains and Goblin Merchant, as neutral building
   "entrance": {"x": 0.5, "y": 6.5},
   "behaviors": {},
   "shop": {"range": 6, "wares": [
-    {"item": "item.resin-salve", "price": [{"item": "item.amber", "amount": 75}], "stock": 3, "restockTicks": 2400}
+    {"item": "item.resin-salve", "price": [{"item": "item.nectar", "amount": 75}], "stock": 3, "restockTicks": 2400}
   ]}
 }
 ```
@@ -223,7 +223,7 @@ On the ground an item shows its `model` (the base game's items all lie as the lo
 }
 ```
 
-Goods the economy counts are items with `"currency": true` and a `harvest` creation. The base game has two (D62): Amber (`item.amber`, finite mines at the base, carried in by workers) and Substance (`item.root`, endless deposits out in the world, pumped by the wells on them). An item's `presentation.color` (`"#rrggbb"`) is the colour its amounts rise in where they reach a player's stock (Amber gold, Substance blue-violet); without one they rise in the label cream. Trees are no resource in the base game; the engine still fells and plants harvestable trees for content that wants them.
+Goods the economy counts are items with `"currency": true` and a `harvest` creation. The base game has two (D62, D167): Nectar (`item.nectar`, finite fruit at each base, gnawed and carried in by workers) and Substance (`item.root`, endless deposits out in the world, pumped by the wells on them). An item's `presentation.color` (`"#rrggbb"`) is the colour its amounts rise in where they reach a player's stock (Amber gold, Substance blue-violet); without one they rise in the label cream. Trees are no resource in the base game; the engine still fells and plants harvestable trees for content that wants them.
 
 ## Race, research, loot pool, behaviour set
 
@@ -236,7 +236,7 @@ Goods the economy counts are items with `"currency": true` and a `harvest` creat
   "startingSetup": {
     "id": "setup.example",
     "fort": "building.example.lodge",
-    "inventory": {"item.amber": 500},
+    "inventory": {"item.nectar": 500},
     "units": [{"definition": "unit.example.spearman", "offset": {"x": 0, "y": 14}}]
   },
   "roster": ["unit.example.spearman", "building.example.lodge"]
@@ -248,7 +248,7 @@ Goods the economy counts are items with `"currency": true` and a `harvest` creat
   "id": "research.example.sharper-spears",
   "icon": "asset.portraits.units.ants-archer",
   "priority": 80,
-  "items": [{"item": "item.amber", "amount": 150}],
+  "items": [{"item": "item.nectar", "amount": 150}],
   "workTicks": 1600,
   "effects": [{"units": ["unit.example.spearman"], "damagePermille": 250}]
 }

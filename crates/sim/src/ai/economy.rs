@@ -705,7 +705,7 @@ pub(super) fn expansion(
         .resources
         .iter()
         .map(|&i| f.at(i))
-        .filter(|r| r.def == source && near_hall(r.p))
+        .filter(|r| catalog.family(r.def) == source && near_hall(r.p))
         .filter_map(|r| r.resource.map(|r| r.amount))
         .sum();
     let gatherers = f
@@ -714,7 +714,7 @@ pub(super) fn expansion(
         .map(|&i| f.at(i))
         .filter(|w| {
             matches!(f.order(w), Some(Order::Gather { target })
-                if f.get(target.0).is_some_and(|r| r.def == source))
+                if f.get(target.0).is_some_and(|r| catalog.family(r.def) == source))
         })
         .count() as u32;
     // An expanding style claims its second field early (D75); otherwise a field is
@@ -728,7 +728,12 @@ pub(super) fn expansion(
     }
     // Fields: each harvest site joins the first field whose middle is near, in map order.
     let mut fields: Vec<(f64, f64, u32)> = Vec::new();
-    for r in f.geo.resources.iter().filter(|r| r.definition == source) {
+    for r in f
+        .geo
+        .resources
+        .iter()
+        .filter(|r| catalog.family(r.definition) == source)
+    {
         let joined = fields.iter_mut().find(|(x, y, n)| {
             let middle = Pt::new(*x / f64::from(*n), *y / f64::from(*n));
             dist(middle, r.point) < FIELD_RADIUS
@@ -757,7 +762,7 @@ pub(super) fn expansion(
     let spent = |p: Pt| {
         f.visible(p)
             && !f.resources.iter().map(|&i| f.at(i)).any(|r| {
-                r.def == source
+                catalog.family(r.def) == source
                     && dist(r.p, p) < FIELD_RADIUS
                     && r.resource.is_some_and(|r| r.amount > 0)
             })
@@ -854,6 +859,25 @@ fn expand(p: &mut Planner, e: Expansion) -> bool {
         .as_ref()
         .map_or(0.0, |fp| f64::from(fp.width.max(fp.depth)) / 2.0);
     let compass = f.geo.compass(f.home);
+    // A base's hall spot beside the field first (D167): the map says where the hall goes.
+    let mut spots: Vec<Pt> = f
+        .geo
+        .halls
+        .iter()
+        .copied()
+        .filter(|&h| dist(h, e.point) < 3.0 * half + FIELD_RADIUS + 16.0)
+        .collect();
+    spots.sort_by(|a, b| {
+        dist(*a, e.point)
+            .total_cmp(&dist(*b, e.point))
+            .then(a.x.total_cmp(&b.x))
+            .then(a.y.total_cmp(&b.y))
+    });
+    for spot in spots {
+        if let Some(action) = p.site(e.hall, worker, spot) {
+            return p.emit(action, "Expand to a new field");
+        }
+    }
     // The nearest ring the field's clearance allows, on the side facing home first.
     for ring in 0..6 {
         let radius = half + 8.0 + f64::from(ring) * 3.0;
@@ -1961,7 +1985,7 @@ fn harvesting(p: &mut Planner, workers: &[&Known]) {
             harvests.iter().any(|id| {
                 get(id)
                     .and_then(harvest_source)
-                    .is_some_and(|s| Some(r.def) == def_of(s))
+                    .is_some_and(|s| Some(catalog.family(r.def)) == def_of(s))
                     && f.accepts(id.as_str())
             }) && orderable(r)
                 && has_room(r)
@@ -1996,7 +2020,11 @@ fn harvesting(p: &mut Planner, workers: &[&Known]) {
             }
         }
     }
-    let source_of_target = |w: &Known| gathering_target(w).and_then(|t| f.get(t)).map(|r| r.def);
+    let source_of_target = |w: &Known| {
+        gathering_target(w)
+            .and_then(|t| f.get(t))
+            .map(|r| catalog.family(r.def))
+    };
     let demand = |id: &Id| -> f64 {
         let source = get(id).and_then(harvest_source).and_then(&def_of);
         let count = workers
@@ -2062,7 +2090,7 @@ fn harvesting(p: &mut Planner, workers: &[&Known]) {
             continue;
         };
         let target = f.nearest_resource(f.home, |r| {
-            r.def == source
+            catalog.family(r.def) == source
                 && orderable(r)
                 && has_room(r)
                 && f.open(r)

@@ -253,10 +253,11 @@ fn base_gathering(
                 .as_ref()
                 .and_then(|s| s.gathering.as_ref())
                 .expect("gathering");
-            let harvests_here = matches!(
-                catalog.content.definition(rule.item.as_str()).and_then(|i| i.creation.as_ref()),
-                Some(Creation::Harvest { source: s, .. }) if s == &d.id
-            );
+            let harvests_here = catalog
+                .content
+                .definition(rule.item.as_str())
+                .and_then(|i| i.creation.as_ref())
+                .is_some_and(|c| c.harvested_from(d.id.as_str()));
             if !harvests_here {
                 continue;
             }

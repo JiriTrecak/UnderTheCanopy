@@ -53,8 +53,6 @@
   "building.beetles.war-lodge.description": "Basic army production.",
   "building.neutral.amber-cache.name": "Amber Cache",
   "building.neutral.amber-cache.description": "Break open for loot.",
-  "building.neutral.amber-mine.name": "Amber Node",
-  "building.neutral.amber-mine.description": "Mined for amber.",
   "building.neutral.beetle-gate.name": "Station Gate",
   "building.neutral.beetle-gate.description": "Blocks the road until destroyed.",
   "building.neutral.corrupted-root.name": "Substance Deposit",
@@ -70,5 +68,11 @@
   "building.neutral.seed-pod.name": "Fallen Seed Pod",
   "building.neutral.seed-pod.description": "Break open for a salve.",
   "building.neutral.supply-crate.name": "Beetle Supply Crate",
-  "building.neutral.supply-crate.description": "Break open for loot."
+  "building.neutral.supply-crate.description": "Break open for loot.",
+  "building.neutral.blackberry.name": "Blackberry",
+  "building.neutral.blackberry.description": "Giant fruit. Gnawed for Nectar.",
+  "building.neutral.blueberry.name": "Blueberry",
+  "building.neutral.blueberry.description": "Giant fruit. Gnawed for Nectar.",
+  "building.neutral.physalis.name": "Physalis",
+  "building.neutral.physalis.description": "Giant fruit. Gnawed for Nectar."
 }
