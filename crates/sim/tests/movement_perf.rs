@@ -320,3 +320,228 @@ fn a_hundred_units_through_a_chokepoint() {
         .count();
     println!("{through} of 100 passed the gap");
 }
+
+#[test]
+#[ignore = "benchmark; run in release with --ignored --nocapture"]
+fn a_group_sent_deep_into_water_on_wood_grave_look() {
+    let content = Arc::new(Content::load(data()).unwrap_or_else(|errors| panic!("{errors}")));
+    let maps = map::library(data()).unwrap_or_else(|errors| panic!("{errors}"));
+    let file = maps
+        .iter()
+        .find(|m| m.id.contains("wood-grave-look"))
+        .expect("Wood Grave Look");
+    let map = file.load().unwrap_or_else(|errors| panic!("{errors}"));
+    let setup = MatchSetup {
+        seed: 3,
+        slots: vec![Slot {
+            difficulty: Default::default(),
+            player: 0,
+            kind: SlotKind::Human,
+            name: None,
+            team: None,
+            hero: None,
+            race: None,
+        }],
+    };
+    let fresh =
+        || World::new(content.clone(), &map, setup.clone()).unwrap_or_else(|e| panic!("{e}"));
+    let mut world = fresh();
+    let catalog = Catalog::new(content.clone());
+    let walker = content
+        .rules
+        .starting_setup
+        .units
+        .iter()
+        .filter_map(|u| content.definition(u.definition.as_str()))
+        .find(|d| {
+            d.behaviors
+                .movement
+                .as_ref()
+                .is_some_and(|m| m.speed > 0.0 && m.locomotion != Some(Locomotion::Air))
+        })
+        .expect("a ground starting unit");
+    let def = catalog.find(walker.id.as_str()).unwrap();
+    let body = world.spatial().profiles.get(def).body;
+    let size = world.terrain().size() as i32;
+    // How far each cell lies from walkable ground.
+    let n = (size * size) as usize;
+    let mut depth = vec![u32::MAX; n];
+    let mut queue = std::collections::VecDeque::new();
+    for (node, d) in depth.iter_mut().enumerate() {
+        if world.spatial().walkable(node as u32) {
+            *d = 0;
+            queue.push_back(node);
+        }
+    }
+    while let Some(node) = queue.pop_front() {
+        let (x, y) = ((node as i32) % size, (node as i32) / size);
+        for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+            let (nx, ny) = (x + dx, y + dy);
+            if nx < 0 || ny < 0 || nx >= size || ny >= size {
+                continue;
+            }
+            let next = (ny * size + nx) as usize;
+            if depth[next] == u32::MAX {
+                depth[next] = depth[node] + 1;
+                queue.push_back(next);
+            }
+        }
+    }
+    let start = &map.player_starts[0];
+    let home = (start.x as i32, start.z as i32);
+    // The deepest unwalkable cell within 150 cells of the base.
+    let (deep, _) = (0..n)
+        .filter(|&c| {
+            let (x, y) = ((c as i32) % size, (c as i32) / size);
+            (x - home.0).abs().max((y - home.1).abs()) <= 150 && depth[c] != u32::MAX
+        })
+        .map(|c| (c, depth[c]))
+        .max_by_key(|&(c, d)| (d, std::cmp::Reverse(c)))
+        .unwrap();
+    let target = ((deep as i32) % size, (deep as i32) / size);
+    let mut taken = Vec::new();
+    let cells = free_cells(
+        &world,
+        &body,
+        (home.0 + 8, home.1 + 8),
+        (body.spacing.ceil() as i32).max(1),
+        24,
+        &mut taken,
+    );
+    let mut ids = Vec::new();
+    for (i, (x, y)) in cells.into_iter().enumerate() {
+        let placement = Placement {
+            activation: None,
+            id: format!("bench.{i}"),
+            map_knowledge: None,
+            definition: walker.id.clone(),
+            position: Point {
+                x: f64::from(x),
+                y: f64::from(y),
+                surface: None,
+            },
+            rotation: 0.0,
+            owner: Owner::Player(0),
+            initial_state: None,
+            appearance: None,
+        };
+        ids.push(
+            spawn::create(world.state_mut(), &catalog, &placement)
+                .unwrap()
+                .0,
+        );
+    }
+    // A cold flood of the region and the nearest-spot search, measured alone.
+    let (sx, sy) = taken[0];
+    let from = world.spatial().node(Spot::new(sx, sy, None)).unwrap();
+    let (mut floods, mut searches, mut nearest) = (Vec::new(), Vec::new(), None);
+    for _ in 0..5 {
+        let mut cold = fresh();
+        let t = Instant::now();
+        cold.spatial_mut().explore(from, &body);
+        floods.push(t.elapsed().as_secs_f64() * 1000.0);
+        let t = Instant::now();
+        let spot =
+            cold.spatial()
+                .nearest_reached(from, Spot::new(target.0, target.1, None), &body, |p| {
+                    cold.spatial().free(p, None, Some(&body), None)
+                });
+        searches.push(t.elapsed().as_secs_f64() * 1000.0);
+        nearest = Some(spot.expect("a reachable spot"));
+    }
+    println!(
+        "{size}-cell map, base {home:?}, target {target:?} {} cells from walkable ground, \
+         nearest reachable {nearest:?}",
+        depth[deep]
+    );
+    report("region flood (cold)", &floods);
+    report("nearest reached spot", &searches);
+    world
+        .enqueue(Queued {
+            tick: world.tick(),
+            player: 0,
+            seq: 0,
+            action: Action::Move {
+                actors: ids.clone(),
+                destination: CellPoint {
+                    x: target.0 as u32,
+                    y: target.1 as u32,
+                    surface: None,
+                },
+                attack_move: None,
+                append: None,
+            },
+        })
+        .unwrap();
+    let mut samples = Vec::new();
+    for _ in 0..3000 {
+        let t = Instant::now();
+        world.step();
+        samples.push(t.elapsed().as_secs_f64() * 1000.0);
+    }
+    println!(
+        "first tick (command, regroup and {} orders planned) {:.2} ms",
+        ids.len(),
+        samples[0]
+    );
+    report("step", &samples[1..]);
+    let units: Vec<_> = ids
+        .iter()
+        .filter_map(|&id| world.state().entities.get(canopy_sim::entity::EntityId(id)))
+        .collect();
+    let done = units
+        .iter()
+        .filter(|e| e.unit.as_ref().is_some_and(|u| u.order.is_none()))
+        .count();
+    let ends: Vec<(i32, i32)> = units.iter().map(|e| e.position.cell()).collect();
+    println!("{done} of {} arrived; ends {ends:?}", ids.len());
+    // For comparison: the same group sent straight to that nearest spot.
+    let mut direct = fresh();
+    let placed: Vec<u32> = (0..ids.len())
+        .map(|i| {
+            let (x, y) = taken[i];
+            let placement = Placement {
+                activation: None,
+                id: format!("bench.{i}"),
+                map_knowledge: None,
+                definition: walker.id.clone(),
+                position: Point {
+                    x: f64::from(x),
+                    y: f64::from(y),
+                    surface: None,
+                },
+                rotation: 0.0,
+                owner: Owner::Player(0),
+                initial_state: None,
+                appearance: None,
+            };
+            spawn::create(direct.state_mut(), &catalog, &placement)
+                .unwrap()
+                .0
+        })
+        .collect();
+    let spot = nearest.expect("a reachable spot");
+    direct
+        .enqueue(Queued {
+            tick: direct.tick(),
+            player: 0,
+            seq: 0,
+            action: Action::Move {
+                actors: placed,
+                destination: CellPoint {
+                    x: spot.x as u32,
+                    y: spot.y as u32,
+                    surface: None,
+                },
+                attack_move: None,
+                append: None,
+            },
+        })
+        .unwrap();
+    let t = Instant::now();
+    direct.step();
+    println!(
+        "first tick of the same group sent straight there {:.2} ms",
+        t.elapsed().as_secs_f64() * 1000.0
+    );
+}

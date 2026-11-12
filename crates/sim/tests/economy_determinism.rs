@@ -85,13 +85,7 @@ fn the_economy_is_deterministic_and_survives_save_and_restore() {
     let second = run_scripted(&mut b, 0, 900);
     assert_eq!(first, second);
     assert_eq!(a.state(), b.state());
-    assert!(
-        !errors(&a)
-            .iter()
-            .any(|e| e != "message.move-destination-is-unreachable"),
-        "{:?}",
-        errors(&a)
-    );
+    assert!(errors(&a).is_empty(), "{:?}", errors(&a));
     assert!(all_of(&a, P1, HOUSE).len() == 1 && all_of(&a, P1, WORKER).len() == 4);
     assert!(wallet(&a, P1, WOOD) > 50);
 
