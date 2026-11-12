@@ -12,7 +12,7 @@
     "causticStrength": 0.1,
     "cloudStrength": 0.02,
     "flowSpeed": 0.3,
-    "glint": 0.5,
+    "glint": 0.0,
     "waves": {
       "height": 0.08,
       "length": 11,
@@ -29,6 +29,6 @@
       "clouds": 0.1
     },
     "bankColor": "#14110c",
-    "motes": 0.35
+    "motes": 0.0
   }
 }
