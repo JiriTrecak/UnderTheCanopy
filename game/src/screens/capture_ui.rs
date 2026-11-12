@@ -706,6 +706,9 @@ fn shell_flows(ui: &mut Ui, scratch: &Path) {
     );
 
     ui.flow("mcp panel");
+    // Nothing left open over the header (a late watcher's conflict, a prompt).
+    ui.escape();
+    ui.settle();
     ui.click("MCP off");
     ui.settle();
     ui.check(
