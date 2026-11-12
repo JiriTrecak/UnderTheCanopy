@@ -433,6 +433,7 @@ pub(super) fn editor_ui(rig: &mut Rig, paths: &Paths) -> Result<()> {
     light_flows(&mut ui);
     detail_flows(&mut ui);
     scatter_flows(&mut ui);
+    patch_flows(&mut ui);
     workbench_flows(&mut ui);
     atmosphere_flows(&mut ui);
     outline_flows(&mut ui, &scratch);
@@ -2127,6 +2128,145 @@ fn scatter_flows(ui: &mut Ui) {
     undo_all(ui, 6);
     let back = objects(ui) == original && unsaved(ui) == 0;
     ui.check(back, "undo takes every stroke back");
+    ui.click("Blocks");
+    ui.frames(6);
+}
+
+/// The Patch tool (D169) on Patch Bench: the tool by Shift U and its labelled controls, a
+/// stroke that makes one patch of tagged scenery, ground details and soil, Reroll making
+/// it again, a density through `map_patch` making it fuller, Delete taking everything it
+/// made in one step, and undo back to the map as it was.
+fn patch_flows(ui: &mut Ui) {
+    use egui::{Key, Modifiers, PointerButton, pos2, vec2};
+    use serde_json::{Value, json};
+    const ROOT: &str = "maps/showcase/patch-bench.utcm";
+    // Open low ground between the pond and the forest-floor frame.
+    const AT: [f32; 2] = [204.0, 208.0];
+    ui.flow("patch: open patch bench");
+    ui.editor.select(canopy_editor::Kind::Maps);
+    ui.settle();
+    load_map(ui, "Patch", "Patch Bench");
+    ui.frames(30);
+    let read = |ui: &mut Ui, file: &str, list: &str| -> Vec<Value> {
+        ui.editor
+            .run_tool(
+                "read_document",
+                json!({"document": format!("{ROOT}/{file}")}),
+            )
+            .ok()
+            .and_then(|d| d["value"][list].as_array().cloned())
+            .unwrap_or_default()
+    };
+    let ids = |ui: &mut Ui| -> Vec<String> {
+        ui.editor
+            .run_tool("map_patch", json!({"map": "patch-bench", "op": "list"}))
+            .ok()
+            .and_then(|l| l["patches"].as_array().cloned())
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|p| p["id"].as_str().map(str::to_owned))
+            .collect()
+    };
+    let of = |items: &[Value], id: &str| -> Vec<Value> {
+        items
+            .iter()
+            .filter(|o| o["patch"].as_str() == Some(id))
+            .cloned()
+            .collect()
+    };
+    let original = read(ui, "scenery.json", "objects");
+    let had = ids(ui);
+    let view = pos2(900.0, 520.0);
+
+    ui.flow("patch: the tool");
+    ui.send(vec![egui::Event::PointerMoved(view)]);
+    ui.key(Key::U, Modifiers::SHIFT);
+    ui.frames(30);
+    ui.check(on(ui, "Patch"), "Shift U picks Patch");
+    ui.check(
+        ui.find("Generated").is_some_and(|w| w.on),
+        "the Patch tool turns to the dressed world",
+    );
+    ui.check(
+        ["radius", "density"].iter().all(|l| ui.find(l).is_some()),
+        "its sliders are labelled",
+    );
+    ui.check(
+        ["Forest grove", "Leaf litter"]
+            .iter()
+            .all(|s| ui.find(s).is_some()),
+        "the panel offers the recipes",
+    );
+    ui.click("Forest grove");
+    ui.editor.set_map_camera(AT, 60.0, 0.0, 0.9);
+    ui.settle();
+    let from = ui.editor.map_screen_point([AT[0] - 10.0, 3.0, AT[1]]);
+    let to = ui.editor.map_screen_point([AT[0] + 10.0, 3.0, AT[1] + 2.0]);
+    let (from, to) = (
+        from.unwrap_or(view - vec2(100.0, 0.0)),
+        to.unwrap_or(view + vec2(100.0, 0.0)),
+    );
+    ui.drag(from, to, PointerButton::Primary);
+    ui.settle();
+    let id = ids(ui)
+        .into_iter()
+        .find(|i| !had.contains(i))
+        .unwrap_or_default();
+    ui.check(!id.is_empty(), "a stroke makes a new patch");
+    let made = read(ui, "scenery.json", "objects");
+    let pieces = of(&made, &id);
+    ui.check(!pieces.is_empty(), "the patch lays scenery tagged with it");
+    let ground = of(&read(ui, "details.json", "details"), &id);
+    ui.check(!ground.is_empty(), "and its soft ground details");
+    ui.check(
+        made.iter()
+            .filter(|o| o["patch"].as_str() != Some(id.as_str()))
+            .eq(original.iter()),
+        "the map's other scenery is untouched",
+    );
+    ui.check(
+        ["Reroll", "Delete", "New patch"]
+            .iter()
+            .all(|s| ui.find(s).is_some()),
+        "the new patch is held, with Reroll, Delete and New patch",
+    );
+    ui.frames(10);
+    ui.settle();
+    ui.frames(10);
+    let _ = ui.shoot("editor-ui-patch");
+
+    ui.flow("patch: made again");
+    click_in_panel(ui, "Reroll");
+    ui.settle();
+    let rerolled = of(&read(ui, "scenery.json", "objects"), &id);
+    ui.check(
+        !rerolled.is_empty() && rerolled != pieces,
+        "Reroll makes the patch again from another seed",
+    );
+    let fuller = ui.editor.run_tool(
+        "map_patch",
+        json!({"map": "patch-bench", "op": "edit", "id": id, "density": 2.0}),
+    );
+    ui.settle();
+    let now = of(&read(ui, "scenery.json", "objects"), &id).len();
+    ui.check(
+        fuller.is_ok() && now > rerolled.len(),
+        "a higher density makes it fuller",
+    );
+
+    ui.flow("patch: deleted whole");
+    ui.send(vec![egui::Event::PointerMoved(view)]);
+    ui.key(Key::Delete, Modifiers::NONE);
+    ui.settle();
+    let after = read(ui, "scenery.json", "objects");
+    let gone = !ids(ui).contains(&id);
+    ui.check(
+        after == original && gone,
+        "Delete takes the patch and everything it made",
+    );
+    undo_all(ui, 6);
+    let back = read(ui, "scenery.json", "objects") == original && unsaved(ui) == 0;
+    ui.check(back, "undo takes every step back");
     ui.click("Blocks");
     ui.frames(6);
 }

@@ -106,6 +106,8 @@ pub struct Content {
     pub atmospheres: BTreeMap<String, Value>,
     /// The Scatter brush's sets (D164, [`crate::scatter`]) by id.
     pub scatter: BTreeMap<String, crate::scatter::ScatterSet>,
+    /// The Patch tool's recipes (D169, [`crate::patch`]) by id.
+    pub patches: BTreeMap<String, crate::patch::PatchRecipe>,
     definition_index: BTreeMap<String, usize>,
     asset_index: BTreeMap<String, usize>,
 }
@@ -693,6 +695,7 @@ impl Content {
         let biomes = biome_files(packages, errors);
         check_biomes(&biomes, &atmospheres, errors);
         let scatter = crate::scatter::read(packages, &index.scenery, &mut files, errors);
+        let patches = crate::patch::read(packages, &index.scenery, &scatter, &mut files, errors);
         Some(Self {
             definitions,
             rules: rules?,
@@ -711,6 +714,7 @@ impl Content {
             biomes,
             atmospheres,
             scatter,
+            patches,
             definition_index,
             asset_index,
         })

@@ -116,6 +116,7 @@ pub fn map(lab: &Lab) -> UtcMap {
             version: Version,
             objects: Vec::new(),
             details: Vec::new(),
+            patches: Vec::new(),
         },
     }
 }

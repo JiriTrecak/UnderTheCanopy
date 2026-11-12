@@ -341,6 +341,8 @@ pub struct Docs {
     pub package: Value,
     /// Whether it has a details.json (the first details laid create it).
     pub details: bool,
+    /// Whether it has a patches.json (the first patch creates it, D169).
+    pub patches: bool,
     /// Its mission script (`mission.lua`) as the store holds it, when it has one.
     pub script: Option<String>,
 }

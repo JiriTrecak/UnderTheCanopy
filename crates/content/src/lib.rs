@@ -17,6 +17,7 @@ pub mod lab;
 pub mod map;
 pub mod outline;
 pub mod package;
+pub mod patch;
 pub mod placement;
 pub mod reach;
 pub mod scatter;

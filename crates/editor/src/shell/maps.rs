@@ -7,6 +7,8 @@ use crate::map::view::{self as map_view, Docs};
 use crate::mcp::{MapCreateArgs, MapPlaceArgs, Tool};
 use serde_json::json;
 
+mod patch;
+
 impl Shell {
     pub(super) fn answer_map(&mut self, tool: Tool) -> Result<Value, String> {
         match tool {
@@ -25,6 +27,7 @@ impl Shell {
             Tool::MapShape(args) => self.map_shape(args),
             Tool::MapDetails(args) => self.map_details(args),
             Tool::MapScatter(args) => self.map_scatter(args),
+            Tool::MapPatch(args) => self.map_patch(args),
             Tool::MapLights(args) => self.map_lights(args),
             Tool::MapPreview { map } => {
                 let root = self.map_root(&map)?;
@@ -231,6 +234,7 @@ impl Shell {
             scenery: get("scenery.json")?,
             package: get("package.json").unwrap_or(Value::Null),
             details: get(canopy_content::map::package::DETAILS_FILE).is_ok(),
+            patches: get(canopy_content::map::package::PATCHES_FILE).is_ok(),
             script: get(canopy_content::map::package::MISSION_SCRIPT)
                 .ok()
                 .and_then(|v| v.as_str().map(str::to_string)),
@@ -750,6 +754,7 @@ impl Shell {
                         z: round(item.z),
                         yaw: round(yaw.to_radians()),
                         size: round(item.size.unwrap_or(middle).clamp(0.02, 64.0)),
+                        patch: None,
                     });
                 }
                 details

@@ -250,6 +250,7 @@ impl Shell {
                 | Tool::MapShape(_)
                 | Tool::MapDetails(_)
                 | Tool::MapScatter(_)
+                | Tool::MapPatch(_)
                 | Tool::MapLights(_)
                 | Tool::MapPlace(_)
                 | Tool::MapConvertBases(_)

@@ -65,6 +65,8 @@ pub enum Icon {
     Detail,
     // The Scatter brush (D164): three-leaved sprigs strewn about.
     Scatter,
+    // The Patch tool (D169): a blob with big caps inside and small dots round its rim.
+    Patch,
     // Campaign outlines (D110): the early access line, the tabletop's eraser and springs.
     Lock,
     Eraser,
@@ -577,6 +579,24 @@ fn parts(icon: Icon) -> Vec<Part> {
             circle([19.0, 18.5], 2.0),
             circle([5.0, 19.5], 1.2),
             circle([19.5, 5.5], 1.2),
+        ],
+        Icon::Patch => vec![
+            Closed(vec![
+                [5.0, 9.0],
+                [9.0, 4.5],
+                [15.0, 4.0],
+                [20.0, 8.0],
+                [20.5, 14.5],
+                [17.0, 19.5],
+                [10.0, 20.5],
+                [4.5, 16.5],
+            ]),
+            circle([10.5, 11.0], 2.6),
+            circle([15.0, 13.5], 2.0),
+            circle([10.0, 16.0], 1.2),
+            circle([7.0, 7.0], 0.6),
+            circle([17.5, 7.0], 0.6),
+            circle([18.5, 17.0], 0.6),
         ],
         Icon::Grass => vec![
             Open(vec![[3.0, 20.0], [21.0, 20.0]]),

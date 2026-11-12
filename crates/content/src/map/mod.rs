@@ -19,6 +19,7 @@ mod library;
 pub mod look;
 mod mission;
 pub mod package;
+pub mod patch;
 pub mod players;
 pub mod ramp;
 pub mod shape;
@@ -36,6 +37,7 @@ pub use camera::{
 };
 pub use library::{MAP_GROUPS, MAPS_FOLDER, MapFile, folder, library};
 pub use mission::{Mission, Objective, Region};
+pub use patch::Patch;
 pub use players::{
     Behaviour, COLOR_NAMES, Grow, MissionPlayer, PlayerAi, PlayerColor, SkirmishLimits, Team,
     WaveLine, WaveSource, WaveTarget, WaveUnit,

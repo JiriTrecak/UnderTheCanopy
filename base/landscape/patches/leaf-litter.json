@@ -1,0 +1,98 @@
+{
+  "id": "patch.leaf-litter",
+  "name": "Leaf litter",
+  "wander": 3,
+  "fade": 3,
+  "soil": {
+    "texture": "asset.terrain.forest-soil-36-leaf-litter",
+    "from": 4
+  },
+  "bands": [
+    {
+      "from": 3,
+      "cover": 0.15,
+      "scale": [
+        0.5,
+        0.9
+      ],
+      "groups": 20,
+      "clump": 0.6,
+      "pieces": [
+        {
+          "scenery": "scenery.giants-acorn",
+          "radius": 4
+        },
+        {
+          "scenery": "scenery.giants-acorn-cup",
+          "radius": 3.5
+        },
+        {
+          "scenery": "scenery.giants-beechnut",
+          "radius": 3.5
+        },
+        {
+          "scenery": "scenery.giants-pebbles",
+          "radius": 4
+        },
+        {
+          "scenery": "scenery.giants-moss",
+          "radius": 3
+        }
+      ]
+    },
+    {
+      "cover": 0.45,
+      "scale": [
+        0.4,
+        0.85
+      ],
+      "groups": 18,
+      "clump": 0.4,
+      "grow": 0.5,
+      "pieces": [
+        {
+          "scenery": "scenery.giants-leaf-oak",
+          "weight": 2,
+          "radius": 10
+        },
+        {
+          "scenery": "scenery.giants-leaf-beech",
+          "weight": 2,
+          "radius": 8
+        },
+        {
+          "scenery": "scenery.giants-leaf-maple",
+          "radius": 10
+        },
+        {
+          "scenery": "scenery.giants-pine-needles-a",
+          "radius": 6
+        },
+        {
+          "scenery": "scenery.giants-pine-needles-b",
+          "radius": 6
+        },
+        {
+          "scenery": "scenery.giants-twig",
+          "radius": 6
+        }
+      ]
+    }
+  ],
+  "ground": [
+    {
+      "set": "wood-grave",
+      "group": "Stains",
+      "cover": 0.6,
+      "size": [
+        0.2,
+        0.8
+      ]
+    },
+    {
+      "set": "wood-grave",
+      "group": "Litter",
+      "cover": 0.15
+    }
+  ]
+}

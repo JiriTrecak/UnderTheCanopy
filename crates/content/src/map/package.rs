@@ -7,6 +7,7 @@
 //! │                    (without its script)
 //! ├─ scenery.json      {"objects": […]}: placed scenery, in placement order
 //! ├─ details.json      {"details": […]}: ground details (D133), when the map has any
+//! ├─ patches.json      {"patches": […]}: the editor's patches (D169), when it has any
 //! ├─ terrain/          blocks, (block-paint), (shape) and (ramps.json), what the map is
 //! │                    made of (D80, D122, D160), and what they make: heights,
 //! │                    water-heights, water-flow and (blocked)
@@ -36,6 +37,8 @@ pub const MAP_FILE: &str = "map.json";
 pub const SCENERY_FILE: &str = "scenery.json";
 /// The map's ground details (D133): `{"details": […]}`, absent without any.
 pub const DETAILS_FILE: &str = "details.json";
+/// The editor's patches (D169): `{"patches": […]}`, absent without any.
+pub const PATCHES_FILE: &str = "patches.json";
 pub const MISSION_SCRIPT: &str = "mission.lua";
 /// A mission's autoplay plan (docs/campaign.md "Autoplay"), outside the map's identity.
 pub const AUTOPLAY_SCRIPT: &str = "autoplay.lua";
@@ -107,6 +110,15 @@ pub fn load_package(package: &Package) -> Result<UtcMap, Errors> {
     } else {
         Value::Array(Vec::new())
     };
+    let patches = if package.is_file(PATCHES_FILE) {
+        read_json(&package, PATCHES_FILE)
+            .map_err(one)?
+            .get("patches")
+            .cloned()
+            .unwrap_or(Value::Array(Vec::new()))
+    } else {
+        Value::Array(Vec::new())
+    };
     // The terrain is the grids in terrain/, filled in below once the map has its size.
     if document.contains_key("terrain") {
         return Err(one(Error::new(
@@ -148,6 +160,7 @@ pub fn load_package(package: &Package) -> Result<UtcMap, Errors> {
             "version": 1,
             "objects": objects,
             "details": details,
+            "patches": patches,
             "terrain": Value::Object(terrain),
         }),
     );
@@ -322,6 +335,17 @@ pub fn write(map: &UtcMap, id: &str, version: &str, dir: &Path) -> std::io::Resu
         std::fs::write(
             dir.join(DETAILS_FILE),
             pretty(&json!({"details": map.authoring.details})),
+        )?;
+    }
+    if map.authoring.patches.is_empty() {
+        match std::fs::remove_file(dir.join(PATCHES_FILE)) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
+            _ => {}
+        }
+    } else {
+        std::fs::write(
+            dir.join(PATCHES_FILE),
+            pretty(&json!({"patches": map.authoring.patches})),
         )?;
     }
     let (vertices, span) = (terrain.vertices(), terrain.span());

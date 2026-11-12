@@ -21,6 +21,7 @@ frozen-dream.utcm/
 ├─ map.json         everything but the terrain and scenery
 ├─ scenery.json     {"objects": [...]}: placed scenery, in order
 ├─ details.json     {"details": [...]}: ground details, in drawing order (optional, D133)
+├─ patches.json     {"patches": [...]}: the editor's procedural patches (optional, D169)
 ├─ terrain/         the blocks, and the grids they make (.grid files)
 ├─ mission.lua      the mission script (missions only)
 └─ preview.webp     the menus' picture (cooked into the pack as maps/<id>/preview.webp)
@@ -101,6 +102,8 @@ Optional, all shown only (D118; the simulation never reads them, and an object w
  "pitch": 0.12, "roll": -0.05, "tint": "#d8c8b0",
  "light": {"color": "#ffa040", "range": 9}, "effects": [{"effect": "effect.fire.torch", "y": 1.6}]}
 ```
+
+- `patch`: the id of the patch (D169) that made it. Patches (`patches.json`: `{"patches": [{id, recipe, seed, density, outline}]}`, `outline` rings of world `[x, z]` filled even-odd, `recipe` a `landscape/patches/` id) are the editor's authoring data: the simulation and the renderer never read them, only the scenery and ground details (`details.json` entries carry `patch` too) they made. A patch whose recipe paints a soil also owns those `ground.grid` cells: its `painted` runs (`[z, x, length, value before]`) put them back when it is made again or deleted. Making a patch again or deleting it takes away everything tagged with it; a piece moved or turned by hand loses its tag. Make and change them with the block editor's Patch tool or MCP `map_patch`, never by hand.
 
 The editor keeps these fields as it moves and copies objects. The map check holds them in range; the content check (with the map) knows the effects and that a light is whole.
 

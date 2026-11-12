@@ -411,6 +411,7 @@ pub fn scatter(details: &mut Vec<Detail>, lay: &Lay, path: &[[f32; 2]]) -> usize
                 z: round(pz),
                 yaw: turned(heading + (turn * 2.0 - 1.0) * lay.turn.clamp(0.0, PI)),
                 size: round(width),
+                patch: None,
             });
         }
     }
@@ -445,6 +446,7 @@ pub fn stamp(
         z: round(at[1]),
         yaw: turned(yaw),
         size: round(width),
+        patch: None,
     });
     1
 }
@@ -837,6 +839,7 @@ mod tests {
             z,
             yaw: 0.0,
             size: 1.0,
+            patch: None,
         };
         let all = vec![
             detail("mark", 10.0, 10.0),
