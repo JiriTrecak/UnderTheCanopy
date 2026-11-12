@@ -469,6 +469,55 @@ class Dresser:
             laid += 1
         print('shoreline:', laid, 'strokes')
 
+    def details(self):
+        """Ground details (the Detail brush, D133; the `wood-grave` set): soft stains, a few
+        pebbles and stray litter over the lanes, and humus, moss, pebbles and litter along
+        every cliff foot and shore. Flat on the ground: texture, never clutter."""
+        lo, hi = -HALO, self.cols.size + HALO
+        path, row, z = [], 0, lo
+        while z <= hi:
+            xs = (lo, hi) if row % 2 == 0 else (hi, lo)
+            path += [[xs[0], z], [xs[1], z]]
+            z += 20
+            row += 1
+        self.c.call('map_details', map=M, op='erase', points=path, radius=12)
+        cols = self.cols
+        laid = 0
+
+        def lay(pick, points, radius, density, **kw):
+            nonlocal laid
+            self.seed += 1
+            try:
+                r = self.c.call('map_details', map=M, op='scatter', pick=pick,
+                                points=[[round(x, 2), round(z, 2)] for x, z in points],
+                                radius=radius, density=density, **kw)
+                laid += r.get('laid', 0) if isinstance(r, dict) else 0
+            except RuntimeError as e:
+                if 'nothing' not in str(e).lower():
+                    raise
+        # The lanes: runs of open ground row by row.
+        step = 5
+        for j in range(0, cols.side, step):
+            run = []
+            for i in range(cols.side + 1):
+                if i < cols.side and cols.open(i, j):
+                    run.append(cols.centre(i, j))
+                    continue
+                if len(run) >= 3:
+                    lay('Stains', run, 12, 0.16)
+                    lay('Litter', run, 8, 0.01)
+                    for x, z in run[::6]:
+                        lay('Pebbles', [(x, z)], 2, 0.12)
+                run = []
+        # The edges: cliff feet and shores.
+        _, feet = self.rim_chains()
+        for chain in feet + self.shore_chains():
+            lay('humus-long', chain, 3, 0.25, turn=15)
+            lay('Moss', chain, 2.5, 0.35)
+            lay('Pebbles', chain, 2, 0.12)
+            lay('Litter', chain, 2.5, 0.05)
+        print('details:', laid, 'laid')
+
     def shore_chains(self):
         cols = self.cols
         shore = cols.edges(lambda a, b: cols.water(*a) and cols.at(*b) is not None and not cols.water(*b))
@@ -572,7 +621,7 @@ class Dresser:
         return kept
 
 
-PHASES = ['landmarks', 'shoreline', 'wells', 'camps', 'frame', 'giants', 'edge', 'rims', 'banks', 'water', 'groves', 'features']
+PHASES = ['landmarks', 'shoreline', 'wells', 'camps', 'frame', 'giants', 'edge', 'rims', 'banks', 'water', 'groves', 'features', 'details']
 
 
 def shot(argv):

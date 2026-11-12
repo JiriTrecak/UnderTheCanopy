@@ -33,31 +33,6 @@
       "radius": 1.4
     },
     {
-      "scenery": "scenery.wood-grave-rock-rubble-a",
-      "weight": 3,
-      "radius": 1.1
-    },
-    {
-      "scenery": "scenery.wood-grave-rock-rubble-b",
-      "weight": 3,
-      "radius": 1.1
-    },
-    {
-      "scenery": "scenery.wood-grave-rock-rubble-c",
-      "weight": 3,
-      "radius": 1.1
-    },
-    {
-      "scenery": "scenery.wood-grave-rock-rubble-d",
-      "weight": 2,
-      "radius": 1.1
-    },
-    {
-      "scenery": "scenery.wood-grave-rock-rubble-e",
-      "weight": 2,
-      "radius": 1.1
-    },
-    {
       "scenery": "scenery.wood-grave-rock-boulder-a",
       "weight": 1,
       "radius": 2.0
