@@ -1,0 +1,45 @@
+{
+  "id": "asset.models.resources.nectar-blackberry-seed",
+  "name": "Blackberry, almost gone",
+  "kind": "prop",
+  "tags": [
+    "original",
+    "neutral",
+    "resource",
+    "nectar",
+    "tripo",
+    "blackberry"
+  ],
+  "resources": [
+    {
+      "role": "geometry",
+      "index": 1,
+      "format": "glb"
+    },
+    {
+      "role": "source",
+      "index": 1,
+      "format": "blend"
+    }
+  ],
+  "transform": {
+    "scale": 1,
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "up": "Y",
+    "forward": "+Z"
+  },
+  "capabilities": {
+    "groundContact": {
+      "mode": "pivot"
+    }
+  },
+  "license": "Generated with Tripo (image to 3D) from a gpt-image-2 concept for Under the Canopy (art/styles/nectar-*.webp); made game-ready by tools/props/import_tripo.py (tools/props/nectar_fruit.json).",
+  "display": {
+    "scale": 1,
+    "healthHeight": 21
+  }
+}

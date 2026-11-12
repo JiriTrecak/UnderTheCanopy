@@ -1,0 +1,31 @@
+{
+  "id": "asset.models.cargo.nectar-blueberry",
+  "name": "Carried nectar, blueberry",
+  "kind": "prop",
+  "tags": [
+    "cargo",
+    "nectar",
+    "blueberry"
+  ],
+  "resources": [
+    {
+      "role": "geometry",
+      "index": 1,
+      "format": "glb"
+    }
+  ],
+  "transform": {
+    "scale": 1,
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "up": "Y",
+    "forward": "+Z"
+  },
+  "display": {
+    "scale": 1
+  },
+  "license": "Original artwork for Under the Canopy: made by tools/props/nectar_cargo.py."
+}
