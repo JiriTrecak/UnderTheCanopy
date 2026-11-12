@@ -116,7 +116,39 @@ fn flyers_cross_walls_and_water_and_ignore_ground_bodies() {
     // Straight over the walkers and the cliff.
     assert_eq!(at(&world, "f"), (80.0, 50.0));
     assert!(max_dy < 0.01, "{max_dy}");
-    // The cliff runs the whole map: the walker cannot follow.
-    assert!(at(&world, "g").0 < 60.0);
-    assert_eq!(errors(&world), ["message.move-destination-is-unreachable"]);
+    // The cliff runs the whole map: the walker goes to its foot nearest the destination.
+    let (x, y) = at(&world, "g");
+    assert!(
+        (56.0..59.0).contains(&x) && (y - 50.0).abs() <= 1.0,
+        "{x},{y}"
+    );
+    assert!(errors(&world).is_empty(), "{:?}", errors(&world));
+}
+
+#[test]
+fn a_walker_sent_into_the_river_crosses_the_bridge_to_the_nearest_bank() {
+    let map = river();
+    let mut world = world(&map);
+    let a = id(&world, "a");
+    // The far bank is nearer the click, and the bridge reaches it.
+    command(
+        &mut world,
+        json!({"type": "move", "actors": [a], "destination": {"x": 150, "y": 70}}),
+    );
+    run(&mut world, 1);
+    let mut crossed = false;
+    for _ in 0..2400 {
+        run(&mut world, 1);
+        crossed |= entity(&world, "a").surface.as_deref() == Some("bridge.1");
+        if entity(&world, "a").unit.as_ref().unwrap().order.is_none() {
+            break;
+        }
+    }
+    assert!(entity(&world, "a").unit.as_ref().unwrap().order.is_none());
+    let (x, y) = at(&world, "a");
+    assert!(
+        crossed && x == 150.0 && (73.0..75.0).contains(&y),
+        "{x},{y}"
+    );
+    assert!(errors(&world).is_empty(), "{:?}", errors(&world));
 }

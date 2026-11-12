@@ -247,7 +247,8 @@ pub(crate) fn patrol(
 }
 
 /// Walks towards `destination`; returns whether the unit has arrived (old `moveOrder`).
-/// An unreachable destination ends the order with an error fact.
+/// A destination it cannot reach takes it to the nearest point it can (as Warcraft III
+/// and StarCraft II do); a unit that can start no route at all ends the order there.
 pub(crate) fn move_order(
     spatial: &mut crate::spatial::Spatial,
     state: &mut State,
@@ -298,28 +299,53 @@ pub(crate) fn move_order(
                 .is_some_and(|other| senses.perceives(state, e, other))
         };
         let goal = spatial.nearest(target, 8, Some(id), None, None, Some(&known));
-        let owner = e.owner;
-        if let Some(goal) = goal {
-            let e = state.entities.get_mut(id).expect("unit");
-            let routed = spatial.route_default(e, goal);
-            if !routed {
-                let body = spatial.body_of(e);
-                let reachable = match (spatial.entity_node(e), spatial.node(goal)) {
-                    (Some(from), Some(to)) => spatial
-                        .find_path(from, to, None, i64::MAX, &body, None)
-                        .is_some(),
-                    _ => false,
+        let body = spatial.body_of(e);
+        let start = spatial.route_start(
+            crate::spatial::Fixed::on(e.position.x, e.position.y, deck),
+            &body,
+        );
+        let e = state.entities.get_mut(id).expect("unit");
+        let routed = goal.is_some_and(|goal| spatial.route_default(e, goal));
+        if !routed && !body.air {
+            let Some(start) = start else {
+                // No route can ever start where it stands.
+                let u = e.unit.as_mut().expect("unit");
+                u.order = None;
+                discard_navigation(u);
+                spatial.update_body(e);
+                return false;
+            };
+            spatial.explore(start, &body);
+            let reached = |spot: Spot| {
+                spatial
+                    .node(spot)
+                    .is_some_and(|n| spatial.reached(start, n, &body))
+            };
+            // A goal it reaches failed to route for another reason: it retries.
+            if !goal.is_some_and(reached) {
+                let e = state.entities.get(id).expect("unit");
+                let known = |b: &crate::spatial::BodyRecord| {
+                    state
+                        .entities
+                        .get(b.id)
+                        .is_some_and(|other| senses.perceives(state, e, other))
                 };
-                if !reachable {
-                    let u = e.unit.as_mut().expect("unit");
-                    u.order = None;
-                    discard_navigation(u);
-                    spatial.update_body(e);
-                    state.fact(
-                        owner,
-                        FactKind::Error,
-                        "message.move-destination-is-unreachable",
-                    );
+                // The nearest free spot it reaches, else the nearest it fits on (arrival
+                // spreads a group there as at any shared goal). A remembered region holds
+                // at most its own start beyond what `start` reaches, and that only when
+                // the body does not fit there, so the answer is the same however the
+                // region was found (a restored match finds it afresh).
+                let spot = spatial
+                    .nearest_reached(start, target, &body, |p| {
+                        spatial.free(p, Some(id), None, Some(&known))
+                    })
+                    .or_else(|| {
+                        spatial.nearest_reached(start, target, &body, |p| {
+                            spatial.unit_walkable(p, &body)
+                        })
+                    });
+                if let Some(spot) = spot {
+                    spatial.route_default(state.entities.get_mut(id).expect("unit"), spot);
                 }
             }
         }

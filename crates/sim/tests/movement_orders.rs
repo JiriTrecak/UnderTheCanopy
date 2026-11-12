@@ -135,24 +135,139 @@ fn wedged_body_steps_free(definition: &str, cell: i32, x: i32) {
     assert!(errors(&world).is_empty(), "{:?}", errors(&world));
 }
 
+/// Deep water from x = 100 to the map's east edge.
+fn lake() -> serde_json::Value {
+    let wet = |x: i32, _: i32| x >= 100;
+    terrain(
+        move |x, y| if wet(x, y) { -0.8 } else { 0.0 },
+        move |x, y| if wet(x, y) { 0.4 } else { -1.0 },
+    )
+}
+
+/// A 3 m plateau without a ramp over x 100–130, y 40–70.
+fn plateau() -> serde_json::Value {
+    walls(|x, y| (100..=130).contains(&x) && (40..=70).contains(&y))
+}
+
+/// Applies the commands, then runs until no unit has an order, at most `ticks`.
+fn settle(world: &mut canopy_sim::World, placements: &[&str], ticks: u32) {
+    run(world, 1);
+    for _ in 0..ticks {
+        if placements.iter().all(|p| order(world, p).is_none()) {
+            return;
+        }
+        run(world, 1);
+    }
+    panic!("orders still running after {ticks} ticks");
+}
+
 #[test]
-fn an_unreachable_destination_ends_the_order_with_an_error() {
-    // A closed ring of cliffs around (80, 80).
-    let ring = |x: i32, y: i32| {
-        let d = (x - 80).abs().max((y - 80).abs());
-        d == 10
-    };
-    let map = map(vec![unit("a", "unit.walker", 20, 20)], walls(ring), vec![]);
+fn a_unit_sent_far_out_into_deep_water_stops_on_the_nearest_shore() {
+    let map = map(vec![unit("a", "unit.walker", 60, 52)], lake(), vec![]);
     let mut world = world(&map);
     let a = id(&world, "a");
     command(
         &mut world,
-        json!({"type": "move", "actors": [a], "destination": {"x": 80, "y": 80}}),
+        json!({"type": "move", "actors": [a], "destination": {"x": 180, "y": 50}}),
     );
-    run(&mut world, 5);
-    assert_eq!(errors(&world), ["message.move-destination-is-unreachable"]);
-    assert!(order(&world, "a").is_none());
-    assert_eq!(at(&world, "a"), (20.0, 20.0));
+    settle(&mut world, &["a"], 1200);
+    let (x, y) = at(&world, "a");
+    assert!((97.0..100.0).contains(&x) && y == 50.0, "{x},{y}");
+    assert!(errors(&world).is_empty(), "{:?}", errors(&world));
+}
+
+#[test]
+fn a_unit_sent_onto_a_plateau_without_a_ramp_stops_at_the_foot_of_its_cliff() {
+    let map = map(vec![unit("a", "unit.walker", 60, 30)], plateau(), vec![]);
+    let mut world = world(&map);
+    let a = id(&world, "a");
+    command(
+        &mut world,
+        json!({"type": "move", "actors": [a], "destination": {"x": 103, "y": 55}}),
+    );
+    settle(&mut world, &["a"], 1200);
+    let (x, y) = at(&world, "a");
+    assert!((97.0..100.0).contains(&x) && y == 55.0, "{x},{y}");
+    assert!(errors(&world).is_empty(), "{:?}", errors(&world));
+}
+
+#[test]
+fn attack_moves_and_patrols_go_as_near_as_they_can() {
+    // A patrol then turns back.
+    let map = map(
+        vec![
+            unit("f", "unit.fighter", 60, 20),
+            unit("p", "unit.walker", 60, 80),
+        ],
+        lake(),
+        vec![],
+    );
+    let mut world = world(&map);
+    let (f, p) = (id(&world, "f"), id(&world, "p"));
+    command(
+        &mut world,
+        json!({"type": "move", "actors": [f], "destination": {"x": 200, "y": 20}, "attackMove": true}),
+    );
+    command(
+        &mut world,
+        json!({"type": "patrol", "actors": [p], "destination": {"x": 200, "y": 80}}),
+    );
+    settle(&mut world, &["f"], 1200);
+    let (x, y) = at(&world, "f");
+    assert!((97.0..100.0).contains(&x) && y == 20.0, "{x},{y}");
+    let mut furthest: f64 = 0.0;
+    for _ in 0..1200 {
+        run(&mut world, 1);
+        furthest = furthest.max(at(&world, "p").0);
+    }
+    assert!((97.0..100.0).contains(&furthest), "{furthest}");
+    assert!(at(&world, "p").0 < 90.0, "turned back");
+    assert!(errors(&world).is_empty(), "{:?}", errors(&world));
+}
+
+#[test]
+fn a_group_sent_where_it_cannot_go_gathers_spread_at_the_nearest_point() {
+    for (terrain, destination) in [(lake(), (190, 55)), (plateau(), (112, 55))] {
+        let placements: Vec<String> = (0..12).map(|i| format!("u{i}")).collect();
+        let units = placements
+            .iter()
+            .enumerate()
+            .map(|(i, p)| {
+                unit(
+                    p,
+                    "unit.walker",
+                    40 + (i % 4) as i32 * 3,
+                    30 + (i / 4) as i32 * 8,
+                )
+            })
+            .collect();
+        let map = map(units, terrain, vec![]);
+        let mut world = world(&map);
+        let actors: Vec<u32> = placements.iter().map(|p| id(&world, p)).collect();
+        command(
+            &mut world,
+            json!({"type": "move", "actors": actors, "destination": {"x": destination.0, "y": destination.1}}),
+        );
+        run(&mut world, 1);
+        let names: Vec<&str> = placements.iter().map(String::as_str).collect();
+        assert!(
+            names.iter().all(|p| order(&world, p).is_some()),
+            "every unit goes"
+        );
+        settle(&mut world, &names, 2400);
+        let spots: Vec<(f64, f64)> = names.iter().map(|p| at(&world, p)).collect();
+        for (i, a) in spots.iter().enumerate() {
+            // Along the near shore or cliff foot, around the click's row.
+            assert!(
+                a.0 < 100.0 && a.0 > 88.0 && (a.1 - 55.0).abs() < 10.0,
+                "{a:?}"
+            );
+            for b in &spots[..i] {
+                assert!(distance(*a, *b) >= 0.8, "{a:?} and {b:?} pile up");
+            }
+        }
+        assert!(errors(&world).is_empty(), "{:?}", errors(&world));
+    }
 }
 
 #[test]

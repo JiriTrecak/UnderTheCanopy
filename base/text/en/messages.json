@@ -72,7 +72,6 @@
   "message.mana-exhausted": "Mana exhausted",
   "message.match-ended": "Match has ended",
   "message.missing-main-fort": "Missing main fort",
-  "message.move-destination-is-unreachable": "Destination unreachable",
   "message.no-actors-support-that-order": "No selected unit can do that",
   "message.no-charges-remaining": "No charges remaining",
   "message.no-clear-arrival-position": "No clear arrival position",

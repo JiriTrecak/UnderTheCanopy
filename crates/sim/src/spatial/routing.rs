@@ -9,7 +9,7 @@ use crate::{
     navigation::{
         cells::{CellSet, Reserved},
         corridors::{CorridorKey, RouteCorridors},
-        grid::{GridNavigation, Search, can_traverse},
+        grid::{GridNavigation, Region, Search, can_traverse},
         mesh::{GroundMesh, build::MeshInput},
         mesh_grid::snapped_mesh_grid_path,
         smoothing::farthest_clear_waypoint,
@@ -228,6 +228,178 @@ impl Spatial {
             }
         }
         queue
+    }
+
+    /// Remembers the region `body` reaches from the node `start` (where its routes start,
+    /// [`Spatial::route_start`]), flooding it unless an exact remembered region holds
+    /// `start` already: the region [`Spatial::reached`] and [`Spatial::nearest_reached`]
+    /// answer from. Ground bodies only.
+    pub fn explore(&mut self, start: u32, body: &Body) {
+        let _span = tracing::trace_span!("explore").entered();
+        if body.air || !self.valid_node(start) || self.region(start, body).is_some() {
+            return;
+        }
+        let terrain = self.terrain.clone();
+        if let Some(layers) = terrain.surfaces() {
+            let key = (body.radius_milli(), body.height.to_bits());
+            let mut scratch = std::mem::take(&mut self.surface_scratch);
+            let mut steps = self.layered_steps.remove(&key).unwrap_or_default();
+            let cells = {
+                let this = &*self;
+                surfaces::region(
+                    layers,
+                    &mut scratch,
+                    start,
+                    |n| this.occupancy.blocked(n.id),
+                    |p, q| {
+                        *steps.entry((p, q)).or_insert_with(|| {
+                            this.clear_segment(this.point(p), this.point(q), None, body)
+                        })
+                    },
+                )
+            };
+            self.stats.searches += 1;
+            self.stats.expanded += u64::from(scratch.expanded);
+            self.surface_scratch = scratch;
+            self.layered_steps.insert(key, steps);
+            let mut bounds = (u32::MAX, u32::MAX, 0, 0);
+            for (node, _) in cells.iter().enumerate().filter(|(_, reached)| **reached) {
+                if let Some(n) = layers.node(node as u32) {
+                    bounds = (
+                        bounds.0.min(n.x),
+                        bounds.1.min(n.y),
+                        bounds.2.max(n.x),
+                        bounds.3.max(n.y),
+                    );
+                }
+            }
+            /// Surface regions remembered in all.
+            const REGIONS: usize = 8;
+            self.surface_regions.truncate(REGIONS - 1);
+            let region = Region {
+                start,
+                cells,
+                exact: true,
+                bounds,
+            };
+            self.surface_regions.insert(0, (key, region));
+            return;
+        }
+        let radius = body.radius_milli();
+        self.ensure_navigation(radius);
+        let mut grid = self.grids.remove(&radius).expect("grid navigation");
+        let mut scratch = std::mem::take(&mut self.scratch);
+        {
+            let mut step = body_step(
+                self.size,
+                &self.walk,
+                self.terrain.heights(),
+                &self.adjacent,
+                radius,
+                planes(&self.clearance, &self.terrain),
+            );
+            grid.explore(&mut scratch, &mut step, start);
+        }
+        self.stats.searches += 1;
+        self.stats.expanded += u64::from(scratch.expanded);
+        self.scratch = scratch;
+        self.grids.insert(radius, grid);
+    }
+
+    /// The exact remembered region `body` reaches from `start`, if one is remembered.
+    fn region(&self, start: u32, body: &Body) -> Option<&Region> {
+        if body.air {
+            return None;
+        }
+        if self.layered() {
+            let key = (body.radius_milli(), body.height.to_bits());
+            return self
+                .surface_regions
+                .iter()
+                .find(|(k, r)| *k == key && r.cells.get(start as usize).copied().unwrap_or(false))
+                .map(|(_, r)| r);
+        }
+        self.grids.get(&body.radius_milli())?.region(start)
+    }
+
+    /// Whether `body` reaches `node` from `start`, by the region [`Spatial::explore`]
+    /// remembered (false when none is).
+    pub fn reached(&self, start: u32, node: u32, body: &Body) -> bool {
+        self.region(start, body)
+            .is_some_and(|r| r.cells.get(node as usize).copied().unwrap_or(false))
+    }
+
+    /// The spot nearest `target` in a straight line among those `body` reaches from
+    /// `start` (by the region [`Spatial::explore`] remembered) that `accept` takes. Ties
+    /// go to the target's own floor, then to the lowest node. Square rings grow outward
+    /// from the target within the region's bounds until no nearer spot can follow.
+    pub fn nearest_reached(
+        &self,
+        start: u32,
+        target: Spot,
+        body: &Body,
+        accept: impl Fn(Spot) -> bool,
+    ) -> Option<Spot> {
+        let _span = tracing::trace_span!("nearest reached").entered();
+        let region = self.region(start, body)?;
+        let (x0, y0, x1, y1) = region.bounds;
+        if x0 > x1 || y0 > y1 {
+            return None;
+        }
+        let (x0, y0, x1, y1) = (x0 as i32, y0 as i32, x1 as i32, y1 as i32);
+        let (tx, ty) = (target.x, target.y);
+        let gap = |lo: i32, hi: i32, t: i32| (lo - t).max(t - hi).max(0);
+        let first = gap(x0, x1, tx).max(gap(y0, y1, ty));
+        let last = (tx - x0)
+            .abs()
+            .max((tx - x1).abs())
+            .max((ty - y0).abs())
+            .max((ty - y1).abs());
+        let surfaces = self.terrain.surfaces();
+        let size = self.size;
+        // (squared distance, off the target's floor, node) of the best spot so far.
+        let mut best: Option<((i64, bool, u32), Spot)> = None;
+        let consider = |best: &mut Option<((i64, bool, u32), Spot)>, x: i32, y: i32| {
+            if x < x0 || x > x1 || y < y0 || y > y1 {
+                return;
+            }
+            let (dx, dy) = (i64::from(x - tx), i64::from(y - ty));
+            let d2 = dx * dx + dy * dy;
+            if best.is_some_and(|(k, _)| d2 > k.0) {
+                return;
+            }
+            let cell = y as u32 * size + x as u32;
+            let column = surfaces.map_or(&[][..], |s| s.column(cell));
+            for node in std::iter::once(cell).chain(column.iter().copied()) {
+                if !region.cells.get(node as usize).copied().unwrap_or(false) {
+                    continue;
+                }
+                let spot = self.spot(node);
+                let key = (d2, spot.deck != target.deck, node);
+                if best.is_some_and(|(k, _)| key >= k) || !accept(spot) {
+                    continue;
+                }
+                *best = Some((key, spot));
+            }
+        };
+        for r in first..=last {
+            if best.is_some_and(|(k, _)| i64::from(r) * i64::from(r) > k.0) {
+                break;
+            }
+            if r == 0 {
+                consider(&mut best, tx, ty);
+                continue;
+            }
+            for x in (tx - r).max(x0)..=(tx + r).min(x1) {
+                consider(&mut best, x, ty - r);
+                consider(&mut best, x, ty + r);
+            }
+            for y in (ty - r + 1).max(y0)..=(ty + r - 1).min(y1) {
+                consider(&mut best, tx - r, y);
+                consider(&mut best, tx + r, y);
+            }
+        }
+        best.map(|(_, spot)| spot)
     }
 
     /// Grid A* (or the walk-surface search on layered maps), confined to a sector corridor

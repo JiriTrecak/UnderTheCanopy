@@ -256,6 +256,9 @@ pub struct Spatial {
     /// Remembered body steps between neighbouring walk-surface nodes, per body (radius,
     /// height bits); cleared on every static change.
     layered_steps: BTreeMap<(i32, u64), BTreeMap<(u32, u32), bool>>,
+    /// Regions flooded on walk surfaces per body (radius, height bits), newest first;
+    /// cleared with `layered_steps`.
+    surface_regions: Vec<((i32, u64), crate::navigation::grid::Region)>,
     /// Prefix sums of ground cells under a deck, `(size + 1)²` (layered maps only).
     deck_cells: Vec<u32>,
     pub stats: Stats,
@@ -328,6 +331,7 @@ impl Spatial {
             present: Vec::new(),
             deck_cells: Vec::new(),
             layered_steps: BTreeMap::new(),
+            surface_regions: Vec::new(),
             steps: BTreeMap::new(),
             stats: Stats::default(),
         };
@@ -359,6 +363,7 @@ impl Spatial {
         self.corridors = None;
         self.steps.clear();
         self.layered_steps.clear();
+        self.surface_regions.clear();
         self.present.clear();
         self.sync_static(state);
         self.sync_bodies(state);
@@ -772,6 +777,7 @@ impl Spatial {
             }
         }
         self.layered_steps.clear();
+        self.surface_regions.clear();
         for (&radius, cache) in &self.steps {
             cache.invalidate(self.size, changed, (radius + 999) / 1000 + 2);
         }

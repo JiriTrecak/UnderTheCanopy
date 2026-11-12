@@ -119,6 +119,41 @@ pub fn path(
     result
 }
 
+/// Every node reached from `start` over the steps [`path`] takes without a cost limit,
+/// marked by node.
+pub fn region(
+    surfaces: &WalkSurfaces,
+    s: &mut SurfaceScratch,
+    start: u32,
+    blocked: impl Fn(&SurfaceNode) -> bool,
+    mut can_step: impl FnMut(u32, u32) -> bool,
+) -> Vec<bool> {
+    let n = surfaces.node_count() as usize;
+    let mut reached = vec![false; n];
+    if start as usize >= n {
+        return reached;
+    }
+    s.expanded = 0;
+    reached[start as usize] = true;
+    let mut queue = vec![start];
+    let mut out = std::mem::take(&mut s.neighbors);
+    let mut cursor = 0;
+    while cursor < queue.len() {
+        let id = queue[cursor];
+        cursor += 1;
+        s.expanded += 1;
+        surfaces.neighbors(id, &blocked, &mut out);
+        for &next in &out {
+            if !reached[next as usize] && can_step(id, next) {
+                reached[next as usize] = true;
+                queue.push(next);
+            }
+        }
+    }
+    s.neighbors = out;
+    reached
+}
+
 /// Whether a body of `radius` (milli-cells) and `height` (world units) can move from
 /// `from` to `to` on the layered grid: the centre line follows real surface edges (a
 /// change of floor is a single portal step), and the footprint sweep may be supported

@@ -8,7 +8,7 @@ use crate::{
     combat::Senses,
     entity::{EntityId, Place},
     movement::formation::{Member, formation_destinations},
-    spatial::{Body, Spatial, Spot},
+    spatial::{Body, Fixed, Spatial, Spot},
     state::State,
 };
 use canopy_content::placement::Owner;
@@ -56,6 +56,32 @@ fn place(point: &CellPoint) -> Place {
         y: point.y as i32,
         surface: point.surface.clone(),
     }
+}
+
+/// Where a ground group sent to `destination` gathers instead, when its member nearest
+/// the destination cannot get there: the nearest spot that member reaches (and the node
+/// its routes start from, whose region holds the spot). `None` when it may get there.
+fn regroup(
+    spatial: &mut Spatial,
+    members: &[Member],
+    destination: Spot,
+    body: &Body,
+) -> Option<(u32, Spot)> {
+    let lead = members.iter().min_by_key(|m| {
+        let dx = i64::from(m.x) - i64::from(destination.x) * 1000;
+        let dy = i64::from(m.y) - i64::from(destination.y) * 1000;
+        (dx * dx + dy * dy, m.id)
+    })?;
+    let start = spatial.route_start(Fixed::on(lead.x, lead.y, lead.deck), body)?;
+    let goal = spatial.node(destination)?;
+    // Static connectivity for the smallest body: unconnected is unreachable for all.
+    if spatial.connected(start, goal) {
+        return None;
+    }
+    spatial.explore(start, body);
+    let spot =
+        spatial.nearest_reached(start, destination, body, |p| spatial.unit_walkable(p, body))?;
+    Some((start, spot))
 }
 
 /// Applies a unit command for `owner`. Errors are the old rejection messages.
@@ -247,20 +273,37 @@ pub fn apply(
                         }
                     })
                     .collect();
-                let target = if air {
-                    Spot::new(destination.x, destination.y, None)
+                // A ground group sent where it cannot go gathers at the nearest point it
+                // reaches, its slots all on ground it reaches.
+                let (target, reached_from) = if air {
+                    (Spot::new(destination.x, destination.y, None), None)
                 } else {
-                    destination
+                    match regroup(spatial, &members, destination, &body) {
+                        Some((start, spot)) => (spot, Some(start)),
+                        None => (destination, None),
+                    }
                 };
                 let spatial_ref: &Spatial = spatial;
-                let found = formation_destinations(
+                let reached = |p: Spot| {
+                    reached_from.is_none_or(|start| {
+                        spatial_ref
+                            .node(p)
+                            .is_some_and(|n| spatial_ref.reached(start, n, &body))
+                    })
+                };
+                let mut found = formation_destinations(
                     &members,
                     target,
                     spatial_ref.size(),
-                    |p| spatial_ref.unit_walkable(p, &body),
+                    |p| spatial_ref.unit_walkable(p, &body) && reached(p),
                     |a, b| spatial_ref.clear_segment(a, b.fixed(), None, &body),
                     body.spacing,
                 );
+                // Members no slot was found for head for the point itself: each walks as
+                // near as it can get ([`super::plan::move_order`]).
+                for m in &members {
+                    found.entry(m.id).or_insert(target);
+                }
                 slots.extend(found);
             }
             for &id in &eligible {

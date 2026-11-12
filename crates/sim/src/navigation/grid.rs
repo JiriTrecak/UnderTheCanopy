@@ -205,15 +205,27 @@ pub struct GridNavigation {
     size: u32,
     edges: Vec<u8>,
     known: Vec<u8>,
-    /// The exact reachable regions of the latest exhausted unrestricted searches and the
-    /// cells they started from, newest first.
-    origins: Vec<(u32, Vec<bool>)>,
+    /// The reachable regions of the latest exhausted unrestricted searches and the cells
+    /// they started from, newest first.
+    origins: Vec<Region>,
     /// Every neighbour step is remembered ([`GridNavigation::warm`]) and none forgotten.
     warm: bool,
 }
 
 /// Exhausted regions remembered per step rule.
 const ORIGINS: usize = 8;
+
+/// The cells an exhausted search reached from `start`.
+#[derive(Debug, Clone)]
+pub struct Region {
+    pub start: u32,
+    pub cells: Vec<bool>,
+    /// Whether no cell has closed since: an inexact region may hold cells no longer
+    /// reached (it still holds every cell its cells reach).
+    pub exact: bool,
+    /// The reached cells' bounds, `(min x, min y, max x, max y)`.
+    pub bounds: (u32, u32, u32, u32),
+}
 
 impl GridNavigation {
     pub fn new(size: u32) -> Self {
@@ -237,6 +249,9 @@ impl GridNavigation {
     /// rule that only passes open cells: no step appears, so a remembered region still
     /// holds everything its cells reach ([`GridNavigation::proven_unreachable`]).
     pub fn invalidate_closed(&mut self, cells: &[u32], padding: i32) {
+        for region in &mut self.origins {
+            region.exact = false;
+        }
         self.forget_edges(Some(cells), padding);
     }
 
@@ -261,7 +276,7 @@ impl GridNavigation {
     pub fn known_unreachable(&self, start: u32, goal: u32) -> bool {
         self.origins
             .first()
-            .is_some_and(|(s, cells)| *s == start && !cells[goal as usize])
+            .is_some_and(|r| r.start == start && !r.cells[goal as usize])
     }
 
     /// Whether an earlier exhausted search proved `goal` unreachable from `start`: it
@@ -270,7 +285,97 @@ impl GridNavigation {
     pub fn proven_unreachable(&self, start: u32, goal: u32) -> bool {
         self.origins
             .iter()
-            .any(|(_, cells)| cells[start as usize] && !cells[goal as usize])
+            .any(|r| r.cells[start as usize] && !r.cells[goal as usize])
+    }
+
+    /// The exact remembered region holding `start`: every cell `start` reaches, and only
+    /// those, when the step rule only refuses steps into cells it would not leave by
+    /// (walls and a body's footprint).
+    pub fn region(&self, start: u32) -> Option<&Region> {
+        self.origins
+            .iter()
+            .find(|r| r.exact && r.cells.get(start as usize).copied().unwrap_or(false))
+    }
+
+    /// Remembers the cells the search of `epoch` closed as the region reached from
+    /// `start`, newest first.
+    fn remember(&mut self, s: &Scratch, epoch: u32, start: u32) {
+        let n = (self.size * self.size) as usize;
+        let mut cells = if self.origins.len() >= ORIGINS {
+            self.origins.pop().map(|r| r.cells).unwrap_or_default()
+        } else {
+            Vec::new()
+        };
+        cells.clear();
+        cells.extend(s.nodes[..n].iter().map(|c| c.closed == epoch));
+        let mut bounds = (u32::MAX, u32::MAX, 0, 0);
+        for (cell, _) in cells.iter().enumerate().filter(|(_, reached)| **reached) {
+            let (x, y) = (cell as u32 % self.size, cell as u32 / self.size);
+            bounds = (
+                bounds.0.min(x),
+                bounds.1.min(y),
+                bounds.2.max(x),
+                bounds.3.max(y),
+            );
+        }
+        self.origins.insert(
+            0,
+            Region {
+                start,
+                cells,
+                exact: true,
+                bounds,
+            },
+        );
+    }
+
+    /// Floods and remembers the region reached from `start` (exactly, as
+    /// [`GridNavigation::region`]), unless an exact remembered region holds it already.
+    pub fn explore(
+        &mut self,
+        s: &mut Scratch,
+        step: &mut impl FnMut(u32, u32) -> bool,
+        start: u32,
+    ) {
+        let size = self.size;
+        let n = size * size;
+        if start >= n || self.region(start).is_some() {
+            return;
+        }
+        let epoch = s.begin(n as usize);
+        let mut queue = std::mem::take(&mut s.queue);
+        queue.clear();
+        queue.push(start);
+        s.nodes[start as usize].closed = epoch;
+        let mut cursor = 0;
+        while cursor < queue.len() {
+            let id = queue[cursor];
+            cursor += 1;
+            s.expanded += 1;
+            let i = id as usize;
+            let (x, y) = ((id % size) as i32, (id / size) as i32);
+            let candidates = self.edges[i] | !self.known[i];
+            // Cardinal steps reach every cell a diagonal does (its sides must be open).
+            for (direction, &(dx, dy)) in DIRECTIONS[..4].iter().enumerate() {
+                if candidates & (1 << direction) == 0 {
+                    continue;
+                }
+                let (nx, ny) = (x + dx, y + dy);
+                if nx < 0 || ny < 0 || nx >= size as i32 || ny >= size as i32 {
+                    continue;
+                }
+                let next = ny as u32 * size + nx as u32;
+                if s.nodes[next as usize].closed == epoch
+                    || !self.edge(id, next, 1 << direction, step)
+                {
+                    continue;
+                }
+                s.nodes[next as usize].closed = epoch;
+                queue.push(next);
+            }
+        }
+        s.queue = queue;
+        self.remember(s, epoch, start);
     }
 
     fn edge(
@@ -521,7 +626,6 @@ impl GridNavigation {
             Err(answer) => return answer,
         };
         let size = self.size;
-        let n = size * size;
         let blocked = q.blocked.filter(|b| !b.is_empty());
         let in_map = |x: i32, y: i32| x >= 0 && y >= 0 && x < size as i32 && y < size as i32;
         let (sx, sy) = ((start % size) as i32, (start / size) as i32);
@@ -626,14 +730,7 @@ impl GridNavigation {
         // Only an exhaustive unrestricted search proves the whole reachable region.
         if q.remember_origin && q.corridor.is_none() && blocked.is_none() && q.max_cost == i64::MAX
         {
-            let mut cells = if self.origins.len() >= ORIGINS {
-                self.origins.pop().map(|(_, c)| c).unwrap_or_default()
-            } else {
-                Vec::new()
-            };
-            cells.clear();
-            cells.extend(s.nodes[..n as usize].iter().map(|c| c.closed == epoch));
-            self.origins.insert(0, (start, cells));
+            self.remember(s, epoch, start);
         }
         None
     }
@@ -663,7 +760,6 @@ impl GridNavigation {
             return true;
         }
         let size = self.size;
-        let n = size * size;
         let blocked = q.blocked.filter(|b| !b.is_empty());
         let in_map = |x: i32, y: i32| x >= 0 && y >= 0 && x < size as i32 && y < size as i32;
         let sector_width = size.div_ceil(super::sectors::SECTOR_SIZE);
@@ -731,14 +827,7 @@ impl GridNavigation {
         }
         s.queue = queue;
         if !found && q.remember_origin && q.corridor.is_none() && blocked.is_none() {
-            let mut cells = if self.origins.len() >= ORIGINS {
-                self.origins.pop().map(|(_, c)| c).unwrap_or_default()
-            } else {
-                Vec::new()
-            };
-            cells.clear();
-            cells.extend(s.nodes[..n as usize].iter().map(|c| c.closed == epoch));
-            self.origins.insert(0, (start, cells));
+            self.remember(s, epoch, start);
         }
         found
     }
@@ -897,5 +986,41 @@ mod tests {
         assert!(nav.proven_unreachable(0, 23));
         nav.invalidate(Some(&[30]), 1);
         assert!(!nav.proven_unreachable(0, 23));
+    }
+
+    #[test]
+    fn an_explored_region_holds_exactly_what_searches_reach() {
+        // A 24-cell map split by a wall with one gap, and a walled pocket at the east edge.
+        let size = 24u32;
+        let open = |_: u32, b: u32| {
+            let (x, y) = (b % size, b / size);
+            !(x == 12 && y != 3) && !(x == 20 && y <= 10) && !(y == 10 && x >= 20)
+        };
+        let mut nav = GridNavigation::new(size);
+        let mut scratch = Scratch::default();
+        let mut step = open;
+        nav.explore(&mut scratch, &mut step, 5 * size + 2);
+        let region = nav.region(5 * size + 2).expect("explored").clone();
+        assert_eq!(region.bounds, (0, 0, 23, 23));
+        for goal in (0..size * size).filter(|&g| open(0, g)) {
+            let mut step = open;
+            let found = nav
+                .path(
+                    &mut scratch,
+                    &mut step,
+                    |_, _| true,
+                    0,
+                    goal,
+                    Search::default(),
+                )
+                .is_some();
+            assert_eq!(region.cells[goal as usize], found || goal == 0, "{goal}");
+        }
+        // Any cell of the region finds it; a closed cell leaves it inexact.
+        assert!(nav.region(20 * size + 20).is_some());
+        assert!(nav.region(5 * size + 22).is_none());
+        nav.invalidate_closed(&[100], 1);
+        assert!(nav.region(5 * size + 2).is_none());
+        assert!(nav.proven_unreachable(5 * size + 2, 5 * size + 22));
     }
 }
