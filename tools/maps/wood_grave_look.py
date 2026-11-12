@@ -621,7 +621,61 @@ class Dresser:
         return kept
 
 
-PHASES = ['landmarks', 'shoreline', 'wells', 'camps', 'frame', 'giants', 'edge', 'rims', 'banks', 'water', 'groves', 'features', 'details']
+    # Frame scatter a patch takes the place of (its own pieces grow there instead).
+    PATCH_CLEARS = ('scatter.forest-floor', 'scatter.forest-giants', 'scatter.big-ferns', 'scatter.edge-trees')
+
+    def patch_spots(self):
+        """Where the forest floor gets procedural patches (D169), on player 1's half (each
+        mirrors): groves of `patch.forest-grove` deep enough on the frame to reach their
+        big core, and smaller groves and leaf litter close along play's edge, where the
+        camera sees them; none in the strip between play and the camera."""
+        cols = self.cols
+        dist = cols.distance(cols.frame)
+        mx, mz = self.mirror()
+        bottom = cols.playable['z'] + cols.playable['height']
+        spots = []
+        for radius, near, far, gap in ((34, 0, 40, 110), (20, 0, 24, 64), (13, 0, 14, 44)):
+            for x, z, r in self.frame_dabs(radii=(radius,)):
+                i, j = cols.column(x, z)
+                d = dist[j * cols.side + i] * BLOCK - 2.0 - r
+                if not (near <= d <= far) or z > bottom - 12 or z < mz / 2:
+                    continue
+                if all(math.hypot(x - a, z - b) >= max(gap, ra + r + 10) for a, b, ra in spots):
+                    spots.append((x, z, r))
+        return spots
+
+    def patches(self):
+        """Lush patches of forest floor on the frame (D169's Patch tool, one object each),
+        mirrored; the frame scatter they cover goes first so the patch grows in its place."""
+        for p in self.c.call('map_patch', map=M, op='list')['patches']:
+            self.c.call('map_patch', map=M, op='delete', id=p['id'])
+        mx, mz = self.mirror()
+        spots = self.patch_spots()
+        spots += [(mx - x, mz - z, r) for x, z, r in spots]
+        clears = set()
+        for set_ in self.PATCH_CLEARS:
+            for piece in json.load(open(os.path.join(ROOT, 'base', 'landscape', 'scatter', set_.split('.')[1] + '.json')))['pieces']:
+                clears.add(piece['scenery'])
+        objs = self.objects()
+        kept = [o for o in objs if o.get('patch') or o['asset'] not in clears or
+                all(math.hypot(o['x'] - x, o['z'] - z) > r for x, z, r in spots)]
+        self.c.call('edit', label='Wood Grave Look: room for the patches', commands=[
+            {'op': 'set', 'document': SCENERY, 'pointer': '/objects', 'value': kept}])
+        made = 0
+        for k, (x, z, r) in enumerate(spots):
+            half = k % (len(spots) // 2)
+            recipe = 'patch.leaf-litter' if r < 30 and half % 3 == 2 else 'patch.forest-grove'
+            # A short wandering stroke, not a disc: the blob reads as grown, not stamped.
+            a = (x * 0.13 + z * 0.07) % math.tau
+            pts = [(x - 0.45 * r * math.cos(a), z - 0.45 * r * math.sin(a)), (x, z),
+                   (x + 0.4 * r * math.cos(a + 0.6), z + 0.4 * r * math.sin(a + 0.6))]
+            p = self.c.call('map_patch', map=M, op='create', recipe=recipe, density=1.0, seed=100 + half,
+                            points=[[round(px, 2), round(pz, 2)] for px, pz in pts], radius=round(r * 0.72, 1))
+            made += 1
+        print('patches:', made, 'made,', len(objs) - len(kept), 'frame pieces cleared')
+
+
+PHASES = ['landmarks', 'shoreline', 'wells', 'camps', 'frame', 'giants', 'edge', 'rims', 'banks', 'water', 'groves', 'features', 'details', 'patches']
 
 
 def shot(argv):
