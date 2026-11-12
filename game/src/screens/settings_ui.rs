@@ -196,6 +196,20 @@ impl SettingsUi {
             .iter()
             .position(|l| *l == settings.gameplay.camera);
         widgets::options(ui, "settings/gameplay/camera", &lenses, lens.unwrap_or(0));
+        for (id, factor) in [
+            ("keyboard-scroll", settings.gameplay.keyboard_scroll),
+            ("edge-scroll", settings.gameplay.edge_scroll),
+        ] {
+            let percent = (factor * 100.0).round();
+            if let Some(n) = ui.find(&format!("settings/gameplay/{id}")) {
+                ui.set_value(n, percent);
+            }
+            widgets::text(
+                ui,
+                &format!("settings/gameplay/{id}-value"),
+                &format!("{percent}%"),
+            );
+        }
         if self.fresh {
             widgets::text(ui, "settings/interface/name", &settings.player_name);
             widgets::text(ui, "settings/keys/search", &self.filter);
@@ -437,6 +451,17 @@ impl SettingsUi {
             "settings.camera" => {
                 if let Some(lens) = selected(&action.kind).and_then(|i| CameraLens::ALL.get(i)) {
                     settings.gameplay.camera = *lens;
+                }
+            }
+            "settings.scroll" => {
+                if let Some(v) = value(&action.kind) {
+                    let (lo, hi) = canopy_render::camera::SCROLL_FACTOR_RANGE;
+                    let factor = (v / 100.0).clamp(lo, hi);
+                    if path.ends_with("edge-scroll") {
+                        settings.gameplay.edge_scroll = factor;
+                    } else if path.ends_with("keyboard-scroll") {
+                        settings.gameplay.keyboard_scroll = factor;
+                    }
                 }
             }
             "settings.delivery-text" => {

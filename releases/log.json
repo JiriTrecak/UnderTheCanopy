@@ -70,7 +70,10 @@
       "Halls can't be built closer to a fruit than its base's stone pad.",
       "Workers carry 10 Nectar a trip.",
       "The stone pad under a base's hall stands out clearly.",
-      "Water lives: clear shallows by the banks fade into a dark deep, wind ripples drift over open water, and reflections waver with the waves. Four water presets: still pond, forest pond, breezy lake and wild water."
+      "Water lives: clear shallows by the banks fade into a dark deep, wind ripples drift over open water, and reflections waver with the waves. Four water presets: still pond, forest pond, breezy lake and wild water.",
+      "Camera scrolling is faster and follows the zoom; keyboard and edge scroll speeds are in the settings.",
+      "Unit speeds follow clear tiers: heroes are as quick as the army, siege is slow, flyers are fast.",
+      "Workers gnaw fruit faster to match their new speed; ten workers still saturate a fruit."
     ],
     "fixed": [
       "Changing a map's weather or time of day in the editor no longer resets its atmosphere.",

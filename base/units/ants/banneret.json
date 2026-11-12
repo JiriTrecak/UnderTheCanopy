@@ -29,7 +29,7 @@
       }
     },
     "movement": {
-      "speed": 11
+      "speed": 15
     },
     "abilities": {
       "maxMana": 250,

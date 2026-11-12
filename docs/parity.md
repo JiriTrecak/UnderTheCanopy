@@ -62,7 +62,7 @@ Nothing a player notices first is still open; the remaining rows are small. Owne
 | North-up 56° perspective, 70° lens, zoom 0.515–1.25, terrain-following eye | `camera.ts` | done | `canopy_render::camera` tests |
 | View kept inside the map | `clamp` | done | `RtsCamera::clamp`, `view::frame` |
 | Smooth wheel zoom, PageUp/PageDown | `zoomMomentum.ts` | done | `run.rs` `wheel`, `KEY_ZOOM` |
-| Arrow pan 28 u/s, edge scroll 20 px | `PAN_SPEED`, `EDGE_PX` | done | `run.rs` `update_camera` |
+| Arrow pan 28 u/s, edge scroll 20 px | `SCROLL_SCREENS_PER_SECOND`, `EDGE_SCROLL_PIXELS` | changed (D173) | `run.rs` `update_camera`: 1.5 screens a second at any zoom, keyboard and edge speeds in the settings |
 | Middle-drag pan | `panPersp` | done | `run.rs`: pans from the centre ray as the old `panPersp` |
 | Centre selection / main building (Home), alerts (Space), next drop-off (Backspace), double-press groups and heroes | `settlementHud.onKey` | done | `idle_workers_menu_keys_tab_and_chat`, `control_groups_assign_recall_and_centre_on_a_double_press` |
 | **Unit cameras: RTS → third person → first person (J, "Camera: …" command), Esc and camera jumps return to RTS, pan/zoom ignored while following, smooth 350 ms blend, first-person body hidden** | `unitCamera.ts`, `renderer.unitCamera`, `unitCameraCommand` | done (added in this audit) | `play/follow.rs` and its tests, `the_camera_command_cycles_unit_cameras_and_escape_returns_to_rts`; `canopy shot --play --input "focus:marshal;key:J"` (captures `m4-play/camera-third-person.png`, `camera-first-person.png`) |

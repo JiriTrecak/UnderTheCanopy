@@ -179,6 +179,24 @@
                   { "kind": "label", "class": "settings-note", "text": "@ui.settings.camera-note" }
                 ]
               },
+              {
+                "class": "settings-row",
+                "children": [
+                  { "kind": "label", "class": "settings-label", "text": "@ui.settings.keyboard-scroll" },
+                  { "class": "st-inline", "children": [
+                    { "id": "keyboard-scroll", "kind": "slider", "class": "slider st-grow", "min": 25, "max": 300, "step": 5, "value": 100, "action": "settings.scroll" },
+                    { "id": "keyboard-scroll-value", "kind": "label", "class": "st-value", "text": "100%" } ] }
+                ]
+              },
+              {
+                "class": "settings-row",
+                "children": [
+                  { "kind": "label", "class": "settings-label", "text": "@ui.settings.edge-scroll" },
+                  { "class": "st-inline", "children": [
+                    { "id": "edge-scroll", "kind": "slider", "class": "slider st-grow", "min": 25, "max": 300, "step": 5, "value": 100, "action": "settings.scroll" },
+                    { "id": "edge-scroll-value", "kind": "label", "class": "st-value", "text": "100%" } ] }
+                ]
+              },
               { "id": "delivery-text", "kind": "checkbox", "class": "check", "text": "@ui.settings.show-resource-deliveries", "action": "settings.delivery-text" },
               { "kind": "label", "class": "settings-note", "text": "@ui.settings.amber-your-workers-bring-in" }
             ]

@@ -211,10 +211,16 @@ fn ten_workers_saturate_a_fruit_site() {
     let races = races(&content, good.as_str());
     assert!(!races.is_empty(), "a race gathers fruit");
     for (race, worker) in races {
-        let [(four, _), (eight, _), (ten, _), (eleven, closest)] =
-            [4, 8, 10, 11].map(|n| gather(&content, &race, &worker, n));
+        let [
+            (four, _),
+            (eight, _),
+            (nine, _),
+            (ten, _),
+            (eleven, closest),
+        ] = [4, 8, 9, 10, 11].map(|n| gather(&content, &race, &worker, n));
         println!(
-            "{race}: Nectar a minute: 4 → {four}, 8 → {eight}, 10 → {ten}, 11 → {eleven}; \
+            "{race}: Nectar a minute: 4 → {four}, 8 → {eight}, 9 → {nine}, 10 → {ten}, \
+             11 → {eleven}; \
              a waiting worker stood {closest:.1} cells from the gnawer at the closest"
         );
         // One worker a spot brings in less than half a saturated fruit…
@@ -222,11 +228,12 @@ fn ten_workers_saturate_a_fruit_site() {
             four * 2 < ten,
             "{race}: 4 workers ({four}) against 10 ({ten})"
         );
-        // …more bring more until ten saturate it…
+        // …more bring more until ten saturate it (the tenth still counts)…
         assert!(
             eight * 100 < ten * 95,
             "{race}: 8 ({eight}) below 10 ({ten})"
         );
+        assert!(nine * 100 < ten * 97, "{race}: 9 ({nine}) below 10 ({ten})");
         // …and the eleventh adds about nothing.
         assert!(
             eleven * 100 <= ten * 101,
