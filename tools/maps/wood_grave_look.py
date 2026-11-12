@@ -35,6 +35,9 @@ ROOTS = 205.0
 # in each middle basin (player 1's side; each mirrors through the map's middle).
 WELL_EXIT = (290.0, 664.0)
 WELLS_MIDDLE = [(351.5, 539.5)]
+# The expansion behind the natural that takes player 1's third deposit (Jiri: "a third
+# substance deposit … somewhere reasonable").
+THIRD_WELL_BASE = (221.5, 445.5)
 # Landscape features (outcrops) on each player's side.
 FEATURES = 5
 # Creep camps on player 1's side (x, z, tier); each mirrors through the map's middle.
@@ -51,6 +54,11 @@ CAMPS = [
 ]
 # Block kinds (canopy_content::map::blocks::BlockKind).
 GROUND, RAMP, WALL, ROCK, SHALLOW, DEEP = 0, 1, 2, 3, 4, 5
+
+
+def mains(m):
+    """The map's main bases (D167), player 1 first."""
+    return sorted((b for b in m['bases'] if b['kind'] == 'main'), key=lambda b: b['player'])
 
 
 class Columns:
@@ -229,7 +237,7 @@ class Dresser:
         # Its twin across the map's middle (Jiri: two landmarks), as the map mirrors its
         # starts through a point.
         m = json.load(open(os.path.join(PACKAGE, 'map.json')))
-        s1, s2 = m['playerStarts'][0], m['playerStarts'][1]
+        s1, s2 = mains(m)[0], mains(m)[1]
         cx, cz = s1['x'] + s2['x'], s1['z'] + s2['z']
         tree = placed[0]
         placed.insert(1, dict(tree, id='look-giant-tree-2', x=round(cx - tree['x'], 2), z=round(cz - tree['z'], 2),
@@ -335,37 +343,105 @@ class Dresser:
     def mirror(self):
         """The point the map's starts mirror through: (x, z) -> (mx - x, mz - z)."""
         m = json.load(open(os.path.join(PACKAGE, 'map.json')))
-        s1, s2 = m['playerStarts'][0], m['playerStarts'][1]
+        s1, s2 = mains(m)[0], mains(m)[1]
         return s1['x'] + s2['x'], s1['z'] + s2['z']
 
-    def wells(self):
-        """Substance (Jiri): one deposit in each base, near its entrance, and a contested
-        well in each of the two middle basins; every other deposit goes."""
+    OPPOSITE = {'n': 's', 's': 'n', 'e': 'w', 'w': 'e', 'ne': 'sw', 'sw': 'ne', 'nw': 'se', 'se': 'nw'}
+
+    def bases(self):
+        """The bases (D167) mirrored exactly: player 1's main and the expansions on its
+        half, and their twins through the map's middle, the fruit turned about."""
         D = f'maps/showcase/{M}.utcm/map.json'
         m = self.c.call('read_document', document=D)['value']
         mx, mz = self.mirror()
-        s1 = m['playerStarts'][0]
+        p1 = mains(m)[0]
+        mine = [p1]
+        ex = [b for b in m['bases'] if b['kind'] == 'expansion']
+        for b in ex:
+            twin = min((c for c in ex if c is not b), key=lambda c: math.hypot(c['x'] - (mx - b['x']), c['z'] - (mz - b['z'])))
+            if math.hypot(b['x'] - p1['x'], b['z'] - p1['z']) < math.hypot(twin['x'] - p1['x'], twin['z'] - p1['z']):
+                mine.append(b)
+        out = []
+        for n, b in enumerate(mine):
+            a = dict(b, id=f'base.{2 * n + 1}')
+            t = dict(b, id=f'base.{2 * n + 2}', x=mx - b['x'], z=mz - b['z'], turn=self.OPPOSITE[b['turn']])
+            if b['kind'] == 'main':
+                t['player'] = 2
+            out += [a, t]
+        # The camps go too (the camps phase lays them again round the new bases).
+        members = {mm for c in m.get('camps', []) for mm in c['members']}
+        self.c.call('edit', label='Wood Grave Look: bases mirrored', commands=[
+            {'op': 'set', 'document': D, 'pointer': '/bases', 'value': out},
+            {'op': 'set', 'document': D, 'pointer': '/camps', 'value': []},
+            {'op': 'set', 'document': D, 'pointer': '/entities',
+             'value': [e for e in m['entities'] if e['id'] not in members]}])
+        # Where the map's ground is not quite symmetric, a twin that cannot stand is
+        # nudged by whole blocks to the nearest place that takes it.
+        nudged = []
+        for k, base in enumerate(out):
+            if not any(base['id'] + ':' in p['message'] for p in self.c.call('problems')['problems']):
+                continue
+            x0, z0 = base['x'], base['z']
+            steps = sorted(((dx, dz) for dx in range(-12, 13, 4) for dz in range(-12, 13, 4) if (dx, dz) != (0, 0)),
+                           key=lambda d: math.hypot(*d))
+            for dx, dz in steps:
+                out[k] = dict(base, x=x0 + dx, z=z0 + dz)
+                self.c.call('edit', label='Wood Grave Look: a base nudged', commands=[
+                    {'op': 'set', 'document': D, 'pointer': '/bases', 'value': out}])
+                if not any(base['id'] + ':' in p['message'] for p in self.c.call('problems')['problems']):
+                    nudged.append((base['id'], dx, dz))
+                    break
+            else:
+                raise RuntimeError(f'bases: {base["id"]} stands nowhere near its twin')
+        problems = self.c.call('problems')['problems']
+        if problems:
+            raise RuntimeError(f'bases: {problems}')
+        print('bases:', len(out), 'mirrored; nudged', nudged)
+
+    def wells(self):
+        """Substance (Jiri): never in a main base. One deposit at each player's natural
+        expansion, a third further out at the expansion behind it, and the contested well
+        in each middle basin; mirrored. Each sits beside its expansion's hall spot, on the
+        first side the map check takes (clear of the fruit and its lane)."""
+        D = f'maps/showcase/{M}.utcm/map.json'
+        m = self.c.call('read_document', document=D)['value']
+        mx, mz = self.mirror()
+        p1 = mains(m)[0]
         deposits = [e for e in m['entities'] if e['definition'] == 'building.neutral.corrupted-root']
         others = [e for e in m['entities'] if e['definition'] != 'building.neutral.corrupted-root']
-        # The base's: the deposit inside player 1's base nearest its way out (its ramp down
-        # towards the middle), and its mirror.
-        def dist(e, x, z):
-            return math.hypot(e['position']['x'] - x, e['position']['y'] - z)
-        exit_ = WELL_EXIT
-        own = min((e for e in deposits if dist(e, s1['x'], s1['z']) < 70), key=lambda e: dist(e, *exit_))
-        template = dict(own)
+        template = dict(deposits[0])
         def deposit(n, x, z):
             return dict(template, id=f'deposit.well-{n}', position={'x': x, 'y': z})
-        x, z = own['position']['x'], own['position']['y']
-        kept = [deposit(1, x, z), deposit(2, mx - x, mz - z)]
-        for n, (x, z) in enumerate(WELLS_MIDDLE):
-            kept += [deposit(3 + 2 * n, x, z), deposit(4 + 2 * n, mx - x, mz - z)]
+        mine = [b for b in m['bases'] if b['kind'] == 'expansion' and
+                math.hypot(b['x'] - p1['x'], b['z'] - p1['z']) < math.hypot(b['x'] - (mx - p1['x']), b['z'] - (mz - p1['z']))]
+        exit_ = WELL_EXIT
+        natural = min(mine, key=lambda b: math.hypot(b['x'] - exit_[0], b['z'] - exit_[1]))
+        third = THIRD_WELL_BASE and min(mine, key=lambda b: math.hypot(b['x'] - THIRD_WELL_BASE[0], b['z'] - THIRD_WELL_BASE[1]))
+        fixed = [deposit(5 + 2 * n, x, z) for n, (x, z) in enumerate(WELLS_MIDDLE)]
+        fixed += [deposit(6 + 2 * n, mx - x, mz - z) for n, (x, z) in enumerate(WELLS_MIDDLE)]
+        cx, cz = mx / 2, mz / 2
+        kept = []
+        for n, base in enumerate((natural, third)):
+            sides = [(dx, dz) for dx in (-26, -6, 26) for dz in (-26, -6, 26) if (dx, dz) != (-6, -6)]
+            # Towards the map's middle first: the well faces the fighting, not the frame.
+            sides.sort(key=lambda d: math.hypot(base['x'] + d[0] - cx, base['z'] + d[1] - cz))
+            for dx, dz in sides:
+                x, z = base['x'] + dx, base['z'] + dz
+                pair = [deposit(1 + 2 * n, x, z), deposit(2 + 2 * n, mx - x, mz - z)]
+                self.c.call('edit', label='Wood Grave Look: substance wells', commands=[
+                    {'op': 'set', 'document': D, 'pointer': '/entities', 'value': others + kept + pair + fixed}])
+                if not self.c.call('problems')['problems']:
+                    kept += pair
+                    break
+                self.c.call('undo')
+            else:
+                raise RuntimeError(f'wells: no side of {base["id"]} takes a deposit')
         self.c.call('edit', label='Wood Grave Look: substance wells', commands=[
-            {'op': 'set', 'document': D, 'pointer': '/entities', 'value': others + kept}])
+            {'op': 'set', 'document': D, 'pointer': '/entities', 'value': others + kept + fixed}])
         problems = self.c.call('problems')['problems']
         if problems:
             raise RuntimeError(f'wells: {problems}')
-        print('wells: kept', len(kept), 'of', len(deposits) + 0, 'deposits')
+        print('wells:', len(kept) + len(fixed), 'deposits at', natural['id'], third['id'], 'and the middle')
 
     def camps(self):
         """Creep camps as a Warcraft III 1v1 map has them (Blizzard's melee guidelines: easy
@@ -411,7 +487,7 @@ class Dresser:
         through the map's middle; any the map check refuses is dropped."""
         objs = [o for o in self.objects() if not o.get('id', '').startswith('look-feature-')]
         m = json.load(open(os.path.join(PACKAGE, 'map.json')))
-        avoid = [(s['x'], s['z'], 60.0) for s in m['playerStarts']]
+        avoid = [(s['x'], s['z'], 60.0) for s in mains(m)]
         avoid += [(e['position']['x'], e['position']['y'], 24.0) for e in m['entities']]
         avoid += [(c['home']['x'], c['home']['y'], 24.0) for c in m.get('camps', [])]
         mx, mz = self.mirror()
@@ -570,7 +646,7 @@ class Dresser:
     def avoid(self):
         """What a pocket keeps away from: the starts, the mines and the camps' places."""
         m = json.load(open(os.path.join(PACKAGE, 'map.json')))
-        pts = [(s['x'], s['z'], 48.0) for s in m['playerStarts']]
+        pts = [(s['x'], s['z'], 48.0) for s in mains(m)]
         pts += [(e['position']['x'], e['position']['y'], 14.0) for e in m['entities']]
         return pts
 
@@ -675,7 +751,7 @@ class Dresser:
         print('patches:', made, 'made,', len(objs) - len(kept), 'frame pieces cleared')
 
 
-PHASES = ['landmarks', 'shoreline', 'wells', 'camps', 'frame', 'giants', 'edge', 'rims', 'banks', 'water', 'groves', 'features', 'details', 'patches']
+PHASES = ['landmarks', 'shoreline', 'bases', 'wells', 'camps', 'frame', 'giants', 'edge', 'rims', 'banks', 'water', 'groves', 'features', 'details', 'patches']
 
 
 def shot(argv):

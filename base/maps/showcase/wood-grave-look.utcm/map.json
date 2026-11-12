@@ -51,8 +51,8 @@
       "aggression": "players",
       "aggroRange": 8,
       "home": {
-        "x": 601.0,
-        "y": 382.0
+        "x": 608.0,
+        "y": 377.0
       },
       "id": "camp.3",
       "leash": 18,
@@ -323,6 +323,84 @@
       "rotation": 0.0
     },
     {
+      "id": "deposit.well-1",
+      "definition": "building.neutral.corrupted-root",
+      "position": {
+        "x": 363.5,
+        "y": 679.5
+      },
+      "rotation": 0.0,
+      "owner": "none",
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "deposit.well-2",
+      "definition": "building.neutral.corrupted-root",
+      "position": {
+        "x": 531.5,
+        "y": 295.5
+      },
+      "rotation": 0.0,
+      "owner": "none",
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "deposit.well-3",
+      "definition": "building.neutral.corrupted-root",
+      "position": {
+        "x": 247.5,
+        "y": 471.5
+      },
+      "rotation": 0.0,
+      "owner": "none",
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "deposit.well-4",
+      "definition": "building.neutral.corrupted-root",
+      "position": {
+        "x": 647.5,
+        "y": 503.5
+      },
+      "rotation": 0.0,
+      "owner": "none",
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "deposit.well-5",
+      "definition": "building.neutral.corrupted-root",
+      "position": {
+        "x": 351.5,
+        "y": 539.5
+      },
+      "rotation": 0.0,
+      "owner": "none",
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "deposit.well-6",
+      "definition": "building.neutral.corrupted-root",
+      "position": {
+        "x": 543.5,
+        "y": 435.5
+      },
+      "rotation": 0.0,
+      "owner": "none",
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
       "definition": "unit.neutral.nest-mother",
       "id": "camp.0/1",
       "owner": "none",
@@ -407,18 +485,18 @@
       "id": "camp.3/1",
       "owner": "none",
       "position": {
-        "x": 604.0,
-        "y": 382.0
+        "x": 611.0,
+        "y": 377.0
       },
       "rotation": 180.0
     },
     {
-      "definition": "unit.neutral.old-root",
+      "definition": "unit.neutral.willow-wisp",
       "id": "camp.3/2",
       "owner": "none",
       "position": {
-        "x": 598.0,
-        "y": 382.0
+        "x": 604.0,
+        "y": 377.0
       },
       "rotation": 0.0
     },
@@ -901,58 +979,6 @@
         "y": 435.0
       },
       "rotation": 0.0
-    },
-    {
-      "id": "deposit.well-1",
-      "definition": "building.neutral.corrupted-root",
-      "position": {
-        "x": 247.5,
-        "y": 683.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete"
-      }
-    },
-    {
-      "id": "deposit.well-2",
-      "definition": "building.neutral.corrupted-root",
-      "position": {
-        "x": 647.5,
-        "y": 291.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete"
-      }
-    },
-    {
-      "id": "deposit.well-3",
-      "definition": "building.neutral.corrupted-root",
-      "position": {
-        "x": 351.5,
-        "y": 539.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete"
-      }
-    },
-    {
-      "id": "deposit.well-4",
-      "definition": "building.neutral.corrupted-root",
-      "position": {
-        "x": 543.5,
-        "y": 435.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete"
-      }
     }
   ],
   "bases": [
@@ -976,7 +1002,7 @@
       "player": 2,
       "x": 665.5,
       "z": 321.5,
-      "turn": "ne",
+      "turn": "n",
       "fruit": "building.neutral.physalis",
       "nectar": 9600,
       "decal": {
@@ -986,45 +1012,6 @@
     },
     {
       "id": "base.3",
-      "kind": "expansion",
-      "x": 561.5,
-      "z": 269.5,
-      "turn": "e",
-      "fruit": "building.neutral.physalis",
-      "nectar": 9600,
-      "decal": {
-        "set": "bases",
-        "piece": "pad"
-      }
-    },
-    {
-      "id": "base.4",
-      "kind": "expansion",
-      "x": 633.5,
-      "z": 589.5,
-      "turn": "sw",
-      "fruit": "building.neutral.physalis",
-      "nectar": 4800,
-      "decal": {
-        "set": "bases",
-        "piece": "pad"
-      }
-    },
-    {
-      "id": "base.5",
-      "kind": "expansion",
-      "x": 677.5,
-      "z": 529.5,
-      "turn": "ne",
-      "fruit": "building.neutral.physalis",
-      "nectar": 9600,
-      "decal": {
-        "set": "bases",
-        "piece": "pad"
-      }
-    },
-    {
-      "id": "base.6",
       "kind": "expansion",
       "x": 337.5,
       "z": 705.5,
@@ -1037,7 +1024,20 @@
       }
     },
     {
-      "id": "base.7",
+      "id": "base.4",
+      "kind": "expansion",
+      "x": 557.5,
+      "z": 269.5,
+      "turn": "e",
+      "fruit": "building.neutral.physalis",
+      "nectar": 9600,
+      "decal": {
+        "set": "bases",
+        "piece": "pad"
+      }
+    },
+    {
+      "id": "base.5",
       "kind": "expansion",
       "x": 485.5,
       "z": 697.5,
@@ -1050,7 +1050,20 @@
       }
     },
     {
-      "id": "base.8",
+      "id": "base.6",
+      "kind": "expansion",
+      "x": 413.5,
+      "z": 277.5,
+      "turn": "ne",
+      "fruit": "building.neutral.physalis",
+      "nectar": 9600,
+      "decal": {
+        "set": "bases",
+        "piece": "pad"
+      }
+    },
+    {
+      "id": "base.7",
       "kind": "expansion",
       "x": 325.5,
       "z": 557.5,
@@ -1063,11 +1076,11 @@
       }
     },
     {
-      "id": "base.9",
+      "id": "base.8",
       "kind": "expansion",
       "x": 569.5,
-      "z": 397.5,
-      "turn": "e",
+      "z": 417.5,
+      "turn": "ne",
       "fruit": "building.neutral.physalis",
       "nectar": 9600,
       "decal": {
@@ -1076,7 +1089,7 @@
       }
     },
     {
-      "id": "base.10",
+      "id": "base.9",
       "kind": "expansion",
       "x": 261.5,
       "z": 385.5,
@@ -1089,33 +1102,20 @@
       }
     },
     {
+      "id": "base.10",
+      "kind": "expansion",
+      "x": 633.5,
+      "z": 589.5,
+      "turn": "sw",
+      "fruit": "building.neutral.physalis",
+      "nectar": 4800,
+      "decal": {
+        "set": "bases",
+        "piece": "pad"
+      }
+    },
+    {
       "id": "base.11",
-      "kind": "expansion",
-      "x": 417.5,
-      "z": 277.5,
-      "turn": "ne",
-      "fruit": "building.neutral.physalis",
-      "nectar": 9600,
-      "decal": {
-        "set": "bases",
-        "piece": "pad"
-      }
-    },
-    {
-      "id": "base.12",
-      "kind": "expansion",
-      "x": 337.5,
-      "z": 297.5,
-      "turn": "ne",
-      "fruit": "building.neutral.physalis",
-      "nectar": 9600,
-      "decal": {
-        "set": "bases",
-        "piece": "pad"
-      }
-    },
-    {
-      "id": "base.13",
       "kind": "expansion",
       "x": 561.5,
       "z": 677.5,
@@ -1128,11 +1128,37 @@
       }
     },
     {
-      "id": "base.14",
+      "id": "base.12",
+      "kind": "expansion",
+      "x": 333.5,
+      "z": 297.5,
+      "turn": "ne",
+      "fruit": "building.neutral.physalis",
+      "nectar": 9600,
+      "decal": {
+        "set": "bases",
+        "piece": "pad"
+      }
+    },
+    {
+      "id": "base.13",
       "kind": "expansion",
       "x": 221.5,
       "z": 445.5,
       "turn": "sw",
+      "fruit": "building.neutral.physalis",
+      "nectar": 9600,
+      "decal": {
+        "set": "bases",
+        "piece": "pad"
+      }
+    },
+    {
+      "id": "base.14",
+      "kind": "expansion",
+      "x": 673.5,
+      "z": 529.5,
+      "turn": "ne",
       "fruit": "building.neutral.physalis",
       "nectar": 9600,
       "decal": {

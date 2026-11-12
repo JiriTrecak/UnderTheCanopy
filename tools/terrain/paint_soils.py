@@ -77,7 +77,7 @@ def track(a, span, n, wet, frame, to_edge, dry):
     import heapq, json
     _, w, _, blocked = grids.read(os.path.join(a.map, 'terrain', 'blocked.grid'))
     m = json.load(open(os.path.join(a.map, 'map.json')))
-    starts = [(s['x'], s['z']) for s in m['playerStarts']]
+    starts = [(b['x'], b['z']) for b in m['bases'] if b['kind'] == 'main']
     wells = [(e['position']['x'], e['position']['y']) for e in m['entities']
              if e['definition'] == 'building.neutral.corrupted-root'
              and min(math.hypot(e['position']['x'] - x, e['position']['y'] - z) for x, z in starts) > 120]
