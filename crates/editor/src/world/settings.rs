@@ -313,13 +313,6 @@ fn map_settings(
     if let Some(biome) = biome_picker(ui, session, map.biome()) {
         edits.push(set(session, "Biome", "/biome", json!(biome)));
     }
-    if ui
-        .button("Ground textures…")
-        .on_hover_text("The biome's layers: their textures, scale and tint")
-        .clicked()
-    {
-        session.blocks.open_ground = true;
-    }
     let environment = map.landscape.as_ref().map(|l| l.environment.clone());
     let weather = environment
         .as_ref()
@@ -411,6 +404,16 @@ fn map_settings(
             "Atmosphere",
             &[("atmosphere", chosen.map(Value::String))],
         ));
+    }
+    // The biome's ground layers at their scale (D171), last: what the panel lays out
+    // above stays where it was.
+    ui.add_space(6.0);
+    if ui
+        .button("Ground textures…")
+        .on_hover_text("The biome's layers: their textures, scale and tint")
+        .clicked()
+    {
+        session.blocks.open_ground = true;
     }
 
     // --- Sun (the light layer's, M7) ---------------------------------------------------

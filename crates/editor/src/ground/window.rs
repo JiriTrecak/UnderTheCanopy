@@ -165,7 +165,9 @@ fn contents(
     }
     let pack = session.blocks.palette.pack().cloned();
     let library = content.map(super::library).unwrap_or_default();
-    let below = if lab.keep.is_some() { 560.0 } else { 400.0 };
+    // The window stands below the header (`window`'s constraint): the rest of it is
+    // its header rows and the outside texture's section (Keep's above them when open).
+    let below = if lab.keep.is_some() { 700.0 } else { 540.0 };
     let height = (ui.ctx().content_rect().height() - below).clamp(160.0, 640.0);
     egui::ScrollArea::vertical()
         .max_height(height)
