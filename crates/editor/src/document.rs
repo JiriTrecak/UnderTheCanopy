@@ -842,6 +842,43 @@ impl Store {
         }
     }
 
+    /// Gives up the unsaved edits of the documents and grids `keep` lets through (a tab
+    /// closed with Don't save): each is as its file again, and the undo steps that touched
+    /// them are forgotten, as when a file changes on disk ([`Store::take`]).
+    pub fn discard_where(&mut self, keep: impl Fn(&str) -> bool) -> Vec<String> {
+        let documents: Vec<String> = self
+            .documents
+            .iter()
+            .filter(|(p, d)| keep(p) && d.dirty())
+            .map(|(p, _)| p.clone())
+            .collect();
+        let grids: Vec<String> = self
+            .grids
+            .iter()
+            .filter(|(p, g)| keep(p) && g.dirty())
+            .map(|(p, _)| p.clone())
+            .collect();
+        for path in &documents {
+            let saved = self.documents.get(path).and_then(|d| d.saved.clone());
+            self.conflicts.remove(path);
+            self.take(path, saved);
+        }
+        for path in &grids {
+            self.revision += 1;
+            self.structure += 1;
+            let revision = self.revision;
+            if let Some(g) = self.grids.get_mut(path) {
+                g.value = g.saved.clone();
+                g.revision = revision;
+                g.compared.set(None);
+            }
+            let touches = |step: &Step| step.done.iter().any(|c| c.document() == path);
+            self.done.retain(|s| !touches(s));
+            self.undone.retain(|s| !touches(s));
+        }
+        documents.into_iter().chain(grids).collect()
+    }
+
     /// Shows the file's version and forgets the undo steps that touched the document:
     /// they were made against a version that is gone.
     fn take(&mut self, document: &str, disk: Option<Value>) {
@@ -860,9 +897,15 @@ impl Store {
 
     /// Writes every changed document (and removes deleted ones); returns what it wrote.
     pub fn save(&mut self) -> Result<Vec<String>, Error> {
+        self.save_where(|_| true)
+    }
+
+    /// [`Store::save`] for the documents and grids `keep` lets through (one map's files,
+    /// one document closed with Save).
+    pub fn save_where(&mut self, keep: impl Fn(&str) -> bool) -> Result<Vec<String>, Error> {
         let mut written = Vec::new();
         for (path, document) in &mut self.documents {
-            if !document.dirty() {
+            if !keep(path) || !document.dirty() {
                 continue;
             }
             let file = mounted_file(&self.root, &self.mounts, path);
@@ -894,7 +937,7 @@ impl Store {
             written.push(path.clone());
         }
         for (path, grid) in &mut self.grids {
-            if !grid.dirty() {
+            if !keep(path) || !grid.dirty() {
                 continue;
             }
             let file = mounted_file(&self.root, &self.mounts, path);
@@ -1295,6 +1338,46 @@ mod tests {
     }
 
     const KNIGHT: &str = "units/knight.json";
+
+    #[test]
+    fn closing_without_saving_gives_up_only_that_documents_edits() {
+        let folder = Folder::new("discard");
+        std::fs::write(
+            folder.0.join("units/archer.json"),
+            format(&json!({"id": "unit.archer", "cost": {"wood": 3}})),
+        )
+        .unwrap();
+        let mut store = Store::new(&folder.0);
+        let archer = "units/archer.json";
+        let set = |document: &str, value: i64| Command::Set {
+            document: document.into(),
+            pointer: "/cost/wood".into(),
+            value: json!(value),
+            at: None,
+        };
+        store
+            .run("Knight", here(KNIGHT), vec![set(KNIGHT, 9)])
+            .unwrap();
+        store
+            .run("Archer", here(archer), vec![set(archer, 7)])
+            .unwrap();
+        let gone = store.discard_where(|p| p == KNIGHT);
+        assert_eq!(gone, vec![KNIGHT.to_string()]);
+        assert!(!store.is_dirty(KNIGHT) && store.is_dirty(archer));
+        assert_eq!(store.get(KNIGHT).unwrap().unwrap()["cost"]["wood"], 5);
+        // Its step is forgotten; the other's undoes as before.
+        assert_eq!(store.undo().map(|c| c.document), Some(archer.to_string()));
+        assert!(store.undo().is_none());
+        // Saving one document writes only it.
+        store
+            .run("Knight", here(KNIGHT), vec![set(KNIGHT, 2)])
+            .unwrap();
+        store
+            .run("Archer", here(archer), vec![set(archer, 4)])
+            .unwrap();
+        assert_eq!(store.save_where(|p| p == archer).unwrap(), vec![archer]);
+        assert!(store.is_dirty(KNIGHT) && !store.is_dirty(archer));
+    }
 
     #[test]
     fn mounted_documents_live_in_their_folder_and_stay_out_of_the_check() {

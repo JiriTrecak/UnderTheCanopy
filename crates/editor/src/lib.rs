@@ -435,6 +435,12 @@ impl Editor {
         self.shell.map_selection()
     }
 
+    /// Whether the open map's Generated view draws the ground details its map lays now,
+    /// bases' decals included (captures).
+    pub fn map_details_current(&mut self) -> Option<bool> {
+        self.shell.map_details_current()
+    }
+
     /// Where world point `point` shows in the open map's view, in points (captures).
     pub fn map_screen_point(&mut self, point: [f32; 3]) -> Option<egui::Pos2> {
         self.shell.map_screen_point(point)
