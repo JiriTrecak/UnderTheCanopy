@@ -124,6 +124,7 @@ fn expand(
                     ..InitialState::default()
                 }),
                 appearance: None,
+                locked: None,
             });
             let rotation = formation_rotation(start, setup, &resources, content);
             let hero = slot.and_then(|s| {
@@ -151,6 +152,7 @@ fn expand(
                     owner,
                     initial_state: None,
                     appearance: None,
+                    locked: None,
                 });
             }
         }

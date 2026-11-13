@@ -168,6 +168,7 @@ fn four_hundred_units_cross_the_largest_shipped_map() {
                 owner: Owner::Player(player as u8),
                 initial_state: None,
                 appearance: None,
+                locked: None,
             };
             ids.push(
                 spawn::create(world.state_mut(), &catalog, &placement)
@@ -424,6 +425,7 @@ fn a_group_sent_deep_into_water_on_mushroom_grove() {
             owner: Owner::Player(0),
             initial_state: None,
             appearance: None,
+            locked: None,
         };
         ids.push(
             spawn::create(world.state_mut(), &catalog, &placement)
@@ -514,6 +516,7 @@ fn a_group_sent_deep_into_water_on_mushroom_grove() {
                 owner: Owner::Player(0),
                 initial_state: None,
                 appearance: None,
+                locked: None,
             };
             spawn::create(direct.state_mut(), &catalog, &placement)
                 .unwrap()

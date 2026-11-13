@@ -79,6 +79,7 @@ fn vision_cost_with_400_moving_sensors() {
                 owner: Owner::Player(player),
                 initial_state: None,
                 appearance: None,
+                locked: None,
             };
             let id = spawn::create(world.state_mut(), &catalog, &placement).unwrap();
             let p = world.state().entities.get(id).unwrap().position;

@@ -128,6 +128,7 @@ pub fn on_death(state: &mut State, catalog: &Catalog, spatial: &Spatial, dead: E
                     ..Default::default()
                 }),
                 appearance: None,
+                locked: None,
             };
             if let Ok(id) = crate::spawn::create(state, catalog, &placement) {
                 let e = state.entities.get_mut(id).expect("created");

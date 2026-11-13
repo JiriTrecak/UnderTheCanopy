@@ -254,6 +254,7 @@ pub fn on_death(
                 ..Default::default()
             }),
             appearance: None,
+            locked: None,
         };
         if let Ok(id) = crate::spawn::create(state, catalog, &placement) {
             let tick = state.tick;

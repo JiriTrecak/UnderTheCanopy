@@ -73,7 +73,7 @@ impl Default for Tools {
 }
 
 /// What the select tool picked.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Picked {
     Start,
     /// A base (D167): its hall spot and fruit, by the base's id.

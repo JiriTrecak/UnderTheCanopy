@@ -14,6 +14,7 @@ pub mod catalog;
 pub mod detail;
 mod features;
 pub mod lights;
+pub mod lock;
 pub mod mesh;
 mod minimap;
 pub mod palette;
@@ -449,6 +450,8 @@ pub struct State {
     pub place_search: String,
     /// What Select holds.
     pub selection: Vec<(Picked, String)>,
+    /// What the right click's menu is open on (Lock, D175).
+    pub context: Option<(Picked, String)>,
     /// The map panel's state, and the biomes its picker offers.
     pub settings: settings::State,
     pub biomes: Vec<settings::BiomeInfo>,
@@ -558,6 +561,7 @@ impl Default for State {
             place_group: 0,
             place_search: String::new(),
             selection: Vec::new(),
+            context: None,
             settings: settings::State::default(),
             biomes: Vec::new(),
             atmospheres: Vec::new(),
@@ -3284,11 +3288,30 @@ pub fn show(
                     ring(p, 4.0, gold);
                 }
             }
-            // Select outlines what a click would pick: its model box, or a ring.
+            // Select outlines what a click would pick: its model box, or a ring. Over
+            // something locked (D175) and nothing else, its outline shows faint with a
+            // lock beside the pointer: why a click picks nothing there.
             BlockTool::Select => {
-                if let Some(ray) = &ray
-                    && let Some((kind, id)) = picking::under(session, ray, Some(p))
+                let picked = ray
+                    .as_ref()
+                    .and_then(|r| picking::under(session, r, Some(p)));
+                if picked.is_none()
+                    && let Some(ray) = &ray
+                    && let Some((kind, id)) = picking::under_any(session, ray, Some(p))
+                    && lock::is_locked(map, kind, &id)
                 {
+                    let faint = Color32::from_white_alpha(60);
+                    if let Some(b) = picking::of(picking::boxes(session), kind, &id) {
+                        wire(b, faint);
+                    } else if let Some((x, z)) = selection_at(map, kind, &id) {
+                        let y = crate::map::tools::ground_at(map, x as f32, z as f32);
+                        ring(Vec3::new(x as f32, y, z as f32), 3.0, faint);
+                    }
+                    if let Some(at) = response.hover_pos() {
+                        lock::mark(&painter, at);
+                    }
+                }
+                if let Some((kind, id)) = picked {
                     if let Some(b) = picking::of(picking::boxes(session), kind, &id) {
                         wire(b, Color32::from_white_alpha(170));
                     } else if let Some((x, z)) = selection_at(map, kind, &id) {
@@ -3676,8 +3699,10 @@ pub fn show(
                             // anything else by where it stands on the ground.
                             let area = Rect::from_two_pos(a, b);
                             let boxes = picking::boxes(session);
+                            let locked = lock::locked(map);
                             let inside: Vec<(Picked, String)> = placed(map)
                                 .into_iter()
+                                .filter(|(kind, id, _, _)| !locked.contains(&(*kind, id.clone())))
                                 .filter(|(kind, id, x, z)| {
                                     let at = match picking::of(boxes, *kind, id) {
                                         Some(b) => b.centre(),
@@ -3720,7 +3745,17 @@ pub fn show(
                                         &picking::Ray::through(view_projection, eye, rect, o),
                                         pick(session, view_projection, eye, rect, o),
                                     ),
-                                    None => crate::map::view::nearest(session, at[0], at[1]),
+                                    None => crate::map::view::nearest_where(
+                                        session,
+                                        at[0],
+                                        at[1],
+                                        |kind, id| {
+                                            session
+                                                .map
+                                                .as_ref()
+                                                .is_none_or(|m| !lock::is_locked(m, kind, id))
+                                        },
+                                    ),
                                 });
                         // A patch's piece picks its patch, whole (D169; Alt: the piece).
                         let picked = patch::claim(session, picked, input.modifiers.alt);
@@ -3878,6 +3913,45 @@ pub fn show(
                 twin.owner,
                 twin.at,
             ));
+        }
+    }
+    // A right click (without moving: a right drag pans) on something opens its menu:
+    // Lock or Unlock (D175). It finds locked things too.
+    if response.secondary_clicked() && session.blocks.drag.is_none() {
+        let at = input.pointer.interact_pos().or(pointer);
+        session.blocks.context = at.and_then(|o| {
+            let ray = picking::Ray::through(view_projection, eye, rect, o);
+            picking::under_any(session, &ray, pick(session, view_projection, eye, rect, o))
+        });
+    }
+    if let Some((kind, id)) = session.blocks.context.clone() {
+        let locked = session
+            .map
+            .as_ref()
+            .is_some_and(|m| lock::is_locked(m, kind, &id));
+        let mut chosen = None;
+        let shown = response.context_menu(|ui| {
+            let text = if locked { "Unlock" } else { "Lock" };
+            let item = ui.add_enabled(lock::lockable(kind), egui::Button::new(text));
+            let item = item.on_disabled_hover_text("Starts and cameras don't lock");
+            if item.clicked() {
+                chosen = Some(!locked);
+                ui.close();
+            }
+        });
+        if let (Some(lock_it), Some(docs)) = (chosen, docs) {
+            out.edits
+                .extend(lock::set(session, docs, kind, &id, lock_it));
+            // A locked thing leaves the selection: nothing moves it by accident.
+            if lock_it {
+                session
+                    .blocks
+                    .selection
+                    .retain(|s| *s != (kind, id.clone()));
+            }
+        }
+        if shown.is_none() || chosen.is_some() {
+            session.blocks.context = None;
         }
     }
     // The rectangle a Select drag is drawing.

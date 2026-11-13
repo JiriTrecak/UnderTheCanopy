@@ -240,6 +240,7 @@ pub fn bases_for(
                 fruit: canopy_content::Id::new(fruit).expect("a fruit id"),
                 nectar: nectar(home.map(|i| &clusters[i])),
                 decal: decal.clone(),
+                locked: None,
             };
             match fits(&base, &others, &made) {
                 Ok(()) => {
@@ -342,6 +343,7 @@ pub fn bases_for(
                 fruit: canopy_content::Id::new(fruit).expect("a fruit id"),
                 nectar: nectar(Some(&clusters[i])),
                 decal: decal.clone(),
+                locked: None,
             };
             match fits(&base, &others, &made) {
                 Ok(()) => {
