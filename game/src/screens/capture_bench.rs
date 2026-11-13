@@ -484,7 +484,7 @@ pub(super) fn editor_bench(rig: &mut Rig, paths: &Paths) -> Result<()> {
     // stroke in the Generated view, the world regenerating after each.
     if on("world") {
         let maps = elements(&mut b.ui, "maps");
-        for search in ["wood-grave", "canyon-bench"] {
+        for search in ["mushroom-grove", "canyon-bench"] {
             let Some(map) = maps
                 .iter()
                 .find(|m| field(m, "document").contains(&format!("/{search}.utcm/")))

@@ -1924,16 +1924,36 @@ fn editor(rig: &mut Rig, paths: &Paths) -> Result<()> {
         editor.unsaved().is_empty(),
         "undo takes every map edit back"
     );
-    // The light layer (M7) on the torchlight bench at night, in the generated world: every
-    // light with its reach, a box of the path's torches selected, made blue as one step
-    // (as map_lights does it), the budget overlay, the sun picked.
-    editor.open_document("maps/showcase/torchlight-bench.utcm/map.json");
+    // The light layer (M7) on the depth bench lit with a grid of lanterns (placed here: the
+    // base package's maps carry no lights), in the generated world: every light with its
+    // reach, a box of them selected, made blue as one step (as map_lights does it), the
+    // budget overlay, the sun picked.
+    editor.open_document("maps/showcase/depth-bench.utcm/map.json");
     for _ in 0..60 {
         frame(&mut editor, rig, vec![]);
     }
+    let lanterns: Vec<serde_json::Value> = (0..16)
+        .map(|k| {
+            let (x, z) = (84 + 8 * (k / 4), 36 + 8 * (k % 4));
+            serde_json::json!({
+                "op": "insert",
+                "document": "maps/showcase/depth-bench.utcm/scenery.json",
+                "pointer": "/objects",
+                "index": k,
+                "value": {"id": format!("lantern.{k}"), "asset": "scenery.glass-road-lantern",
+                          "x": x, "z": z},
+            })
+        })
+        .collect();
+    editor
+        .run_tool(
+            "edit",
+            serde_json::json!({"label": "Lanterns", "commands": lanterns}),
+        )
+        .map_err(anyhow::Error::msg)?;
     editor.set_block_view("generated");
     editor.set_block_tool("lights:none");
-    editor.set_map_camera([72.0, 154.0], 80.0, 0.0, 0.95);
+    editor.set_map_camera([96.0, 48.0], 70.0, 0.0, 0.95);
     for _ in 0..30 {
         frame(&mut editor, rig, vec![]);
     }
@@ -1941,12 +1961,12 @@ fn editor(rig: &mut Rig, paths: &Paths) -> Result<()> {
     let (w, h) = (rig.size[0] as f32, rig.size[1] as f32);
     drag(&mut editor, rig, (w * 0.30, h * 0.36), (w * 0.62, h * 0.62));
     shoot(&mut editor, rig, "editor-lights-selected")?;
-    let path: Vec<String> = (0..24).map(|k| format!("torch.{k}")).collect();
+    let path: Vec<String> = (0..16).map(|k| format!("lantern.{k}")).collect();
     editor
         .run_tool(
             "map_lights",
             serde_json::json!({
-                "map": "torchlight-bench",
+                "map": "depth-bench",
                 "ids": path,
                 "set": { "color": "#58a6ff", "intensity": 1.8 },
             }),
@@ -1957,7 +1977,7 @@ fn editor(rig: &mut Rig, paths: &Paths) -> Result<()> {
     }
     shoot(&mut editor, rig, "editor-lights-edited")?;
     editor.set_block_tool("lights:budget");
-    editor.set_map_camera([160.0, 160.0], 260.0, 0.0, 1.1);
+    editor.set_map_camera([96.0, 96.0], 200.0, 0.0, 1.1);
     for _ in 0..20 {
         frame(&mut editor, rig, vec![]);
     }
@@ -1967,7 +1987,7 @@ fn editor(rig: &mut Rig, paths: &Paths) -> Result<()> {
     shoot(&mut editor, rig, "editor-lights-budget")?;
     // The sun is Map's (D142).
     editor.set_block_tool("map");
-    editor.set_map_camera([72.0, 154.0], 80.0, 0.0, 0.95);
+    editor.set_map_camera([96.0, 48.0], 70.0, 0.0, 0.95);
     for _ in 0..20 {
         frame(&mut editor, rig, vec![]);
     }

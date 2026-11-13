@@ -431,6 +431,10 @@ pub(super) fn editor_ui(rig: &mut Rig, paths: &Paths) -> Result<()> {
     reference_flows(&mut ui, &scratch);
     select_flows(&mut ui);
     light_flows(&mut ui);
+    lock_flows(&mut ui);
+    decal_flows(&mut ui);
+    test_flows(&mut ui);
+    last_map_flows(&mut ui, paths, &scratch);
     detail_flows(&mut ui);
     scatter_flows(&mut ui);
     patch_flows(&mut ui);
@@ -438,6 +442,7 @@ pub(super) fn editor_ui(rig: &mut Rig, paths: &Paths) -> Result<()> {
     workbench_flows(&mut ui);
     atmosphere_flows(&mut ui);
     outline_flows(&mut ui, &scratch);
+    close_tab_flows(&mut ui, &scratch);
     leaving_flows(&mut ui, &scratch);
     println!("{}", ui.summary());
     let failures = std::mem::take(&mut ui.failures);
@@ -2090,7 +2095,7 @@ fn scatter_flows(ui: &mut Ui) {
 
     ui.flow("scatter: lily pads");
     let pads = json!({
-        "map": "wood-grave", "op": "scatter", "set": "scatter.lily-pads",
+        "map": "mushroom-grove", "op": "scatter", "set": "scatter.lily-pads",
         "points": [POND, [POND[0] + 4.0, POND[1] + 2.0]], "radius": 16.0, "density": 0.55, "seed": 3,
     });
     let first = ui.editor.run_tool("map_scatter", pads.clone());
@@ -2114,14 +2119,14 @@ fn scatter_flows(ui: &mut Ui) {
     ui.check(again == with_pads, "the same call lays the same pieces");
     let ground = ui.editor.run_tool(
         "map_scatter",
-        json!({"map": "wood-grave", "op": "scatter", "set": "scatter.clover", "mode": "water", "points": [POND]}),
+        json!({"map": "mushroom-grove", "op": "scatter", "set": "scatter.clover", "mode": "water", "points": [POND]}),
     );
     ui.check(ground.is_err(), "a ground set refuses the water mode");
 
     ui.flow("scatter: erase and undo");
     let erased = ui.editor.run_tool(
         "map_scatter",
-        json!({"map": "wood-grave", "op": "erase", "set": "scatter.lily-pads", "points": [POND], "radius": 30.0}),
+        json!({"map": "mushroom-grove", "op": "erase", "set": "scatter.lily-pads", "points": [POND], "radius": 30.0}),
     );
     ui.settle();
     let left = objects(ui).len();
@@ -2515,16 +2520,51 @@ fn ground_flows(ui: &mut Ui, scratch: &Path) {
     ui.frames(6);
 }
 
-/// The light layer (M7) on the torchlight bench: the Lights tool by key, a box round
-/// many lights, a change to all of them as one undo step, a typed intensity, the sun
-/// picked and dragged, the budget overlay, the layer with every tool (Shift L).
+/// The light layer (M7) on the depth bench, lit first with a grid of lanterns (the base
+/// package's maps carry no lights; saved to the scratch copy): the Lights tool by key, a
+/// box round the lanterns, Put out and Relight, a typed intensity and a falloff as one step
+/// each, a click; the sun dragged in Map's panel; the budget overlay; Shift L.
 fn light_flows(ui: &mut Ui) {
     use egui::{Key, Modifiers, PointerButton, pos2};
-    ui.flow("lights: open the torchlight bench");
-    load_map(ui, "Torchlight", "Torchlight");
+    use serde_json::json;
+    const SCENERY: &str = "maps/showcase/depth-bench.utcm/scenery.json";
+    ui.flow("lights: the depth bench, lit");
+    load_map(ui, "Depth", "Depth Bench");
     ui.frames(30);
-    ui.check(ui.shows("Torchlight"), "the torchlight bench opens");
+    ui.check(ui.shows("Depth Bench"), "the depth bench opens");
+    let spots: Vec<[f64; 2]> = (0..4)
+        .flat_map(|i| (0..4).map(move |j| [84.0 + 8.0 * f64::from(i), 36.0 + 8.0 * f64::from(j)]))
+        .collect();
+    let commands: Vec<serde_json::Value> = spots
+        .iter()
+        .enumerate()
+        .map(|(k, [x, z])| {
+            json!({"op": "insert", "document": SCENERY, "pointer": "/objects", "index": k,
+                   "value": {"id": format!("lantern.{k}"), "asset": "scenery.glass-road-lantern",
+                             "x": x, "z": z}})
+        })
+        .collect();
+    let placed = ui
+        .editor
+        .run_tool("edit", json!({"label": "Lanterns", "commands": commands}));
+    ui.check(placed.is_ok(), "lanterns are placed through the tools");
+    ui.settle();
+    ui.key(Key::S, Modifiers::COMMAND);
+    ui.settle();
+    ui.check(unsaved(ui) == 0, "the lanterns are saved");
+    ui.editor.set_map_camera([96.0, 48.0], 70.0, 0.0, 0.95);
+    ui.frames(10);
     let view = pos2(690.0, 560.0);
+    // The box round every lantern, as the view shows them.
+    let shown: Vec<egui::Pos2> = spots
+        .iter()
+        .filter_map(|[x, z]| ui.editor.map_screen_point([*x as f32, 3.0, *z as f32]))
+        .collect();
+    let (lo, hi) = shown.iter().fold(
+        (pos2(f32::MAX, f32::MAX), pos2(f32::MIN, f32::MIN)),
+        |(lo, hi), p| (lo.min(*p), hi.max(*p)),
+    );
+    ui.check(shown.len() == spots.len(), "the lanterns are in view");
 
     ui.flow("lights: the tool");
     ui.send(vec![egui::Event::PointerMoved(view)]);
@@ -2541,8 +2581,8 @@ fn light_flows(ui: &mut Ui) {
 
     ui.flow("lights: many at once");
     ui.drag(
-        pos2(430.0, 330.0),
-        pos2(1250.0, 880.0),
+        lo - egui::vec2(60.0, 60.0),
+        hi + egui::vec2(60.0, 60.0),
         PointerButton::Primary,
     );
     ui.settle();
@@ -2922,6 +2962,414 @@ fn workbench_flows(ui: &mut Ui) {
     ui.click("Close");
     ui.settle();
     ui.check(!ui.shows("Ask, and it works"), "the assistant closes");
+}
+
+/// Lock (D175) on the depth bench's generated world: a piece of scenery right-clicked and
+/// locked from its menu (one undo step), then passed over by a left click and a box, a
+/// right drag that pans without opening the menu, Unlock from the menu, and undo.
+fn lock_flows(ui: &mut Ui) {
+    use egui::{Key, Modifiers, PointerButton};
+    use serde_json::json;
+    const SCENERY: &str = "maps/showcase/depth-bench.utcm/scenery.json";
+    ui.flow("lock: a piece of scenery");
+    let placed = ui.editor.run_tool(
+        "edit",
+        json!({"label": "A rock to lock", "commands": [{
+            "op": "insert", "document": SCENERY, "pointer": "/objects", "index": 0,
+            "value": {"id": "ui-lock", "asset": "scenery.charred-mass-shelf", "x": 100.0,
+                      "z": 76.0}
+        }]}),
+    );
+    ui.check(placed.is_ok(), "a rock is placed through the tools");
+    ui.editor.set_block_view("generated");
+    ui.editor.set_block_tool("select");
+    ui.editor.set_map_camera([100.0, 70.0], 60.0, 0.0, 0.8);
+    ui.settle();
+    ui.frames(20);
+    let locked = |ui: &mut Ui| -> Option<bool> {
+        let doc = ui
+            .editor
+            .run_tool("read_document", json!({"document": SCENERY}))
+            .ok()?;
+        let o = doc["value"]["objects"]
+            .as_array()?
+            .iter()
+            .find(|o| o["id"] == "ui-lock")?
+            .clone();
+        Some(o["locked"].as_bool().unwrap_or(false))
+    };
+    let Some(at) = ui.editor.map_screen_point([100.0, 4.0, 76.0]) else {
+        ui.check(false, "the rock is in view");
+        return;
+    };
+    ui.escape();
+    ui.click_at(at, PointerButton::Primary);
+    ui.frames(4);
+    let ok = ui.editor.map_selection() == ["ui-lock"];
+    ui.check(ok, "a click picks the rock while it is unlocked");
+    ui.click_at(at, PointerButton::Secondary);
+    ui.settle();
+    let ok = ui.find("Lock").is_some_and(|w| w.enabled);
+    ui.check(ok, "a right click on it opens its menu with Lock");
+    let _ = ui.shoot("editor-ui-lock-menu");
+    let before = unsaved(ui);
+    ui.click("Lock");
+    ui.settle();
+    let ok = locked(ui) == Some(true);
+    ui.check(ok, "Lock stores locked: true");
+    let ok = unsaved(ui) > 0 || before > 0;
+    ui.check(ok, "locking is an edit");
+    let ok = ui.find("Lock").is_none();
+    ui.check(ok, "the menu closes once it is used");
+    let ok = ui.editor.map_selection().is_empty();
+    ui.check(ok, "a locked piece leaves the selection");
+
+    ui.flow("lock: passed over");
+    ui.click_at(at, PointerButton::Primary);
+    ui.frames(4);
+    let ok = !ui.editor.map_selection().contains(&"ui-lock".to_string());
+    ui.check(ok, "a left click passes over the locked rock");
+    ui.send(vec![egui::Event::PointerMoved(at)]);
+    ui.frames(2);
+    let _ = ui.shoot("editor-ui-lock-hover");
+    let corner = |dx: f32, dy: f32| at + egui::vec2(dx, dy);
+    ui.drag(
+        corner(-160.0, -120.0),
+        corner(160.0, 120.0),
+        PointerButton::Primary,
+    );
+    ui.frames(4);
+    let ok = !ui.editor.map_selection().contains(&"ui-lock".to_string());
+    ui.check(ok, "a box passes over the locked rock");
+
+    ui.flow("lock: a right drag pans");
+    let still = [96.0, 3.0, 60.0];
+    let before = ui.editor.map_screen_point(still);
+    ui.drag(at, at + egui::vec2(120.0, 40.0), PointerButton::Secondary);
+    ui.frames(4);
+    let after = ui.editor.map_screen_point(still);
+    ui.check(before != after, "a right drag still moves the view");
+    let ok = ui.find("Lock").is_none() && ui.find("Unlock").is_none();
+    ui.check(ok, "a right drag opens no menu");
+    ui.editor.set_map_camera([100.0, 70.0], 60.0, 0.0, 0.8);
+    ui.frames(6);
+
+    ui.flow("lock: unlock");
+    let at = ui.editor.map_screen_point([100.0, 4.0, 76.0]).unwrap_or(at);
+    ui.click_at(at, PointerButton::Secondary);
+    ui.settle();
+    let ok = ui.find("Unlock").is_some();
+    ui.check(ok, "a right click still finds the locked rock: Unlock");
+    ui.click("Unlock");
+    ui.settle();
+    let ok = locked(ui) == Some(false);
+    ui.check(ok, "Unlock stores locked: false");
+    ui.click_at(at, PointerButton::Primary);
+    ui.frames(4);
+    let ok = ui.editor.map_selection() == ["ui-lock"];
+    ui.check(ok, "an unlocked rock is picked again");
+    ui.key(Key::Z, Modifiers::COMMAND);
+    ui.settle();
+    let ok = locked(ui) == Some(true);
+    ui.check(ok, "undo takes the unlock back");
+    ui.key(Key::Z, Modifiers::COMMAND);
+    ui.settle();
+    let ok = locked(ui) == Some(false);
+    ui.check(ok, "and the lock");
+    undo_all(ui, 6);
+    let ok = unsaved(ui) == 0;
+    ui.check(ok, "undo takes the rock away");
+    ui.escape();
+    ui.editor.set_block_view("blocks");
+    ui.frames(6);
+}
+
+/// A base's decal (D167) on the depth bench's generated world: the view's ground details
+/// are those the map lays now after a click picks the base, an arrow moves it and E turns
+/// it, and after undo.
+fn decal_flows(ui: &mut Ui) {
+    use egui::{Key, Modifiers, PointerButton};
+    use serde_json::json;
+    const MAP: &str = "maps/showcase/depth-bench.utcm/map.json";
+    ui.flow("decal: the base's pad follows it");
+    ui.editor.set_block_view("generated");
+    ui.editor.set_block_tool("select");
+    ui.editor.set_map_camera([61.5, 153.5], 80.0, 0.0, 0.9);
+    ui.settle();
+    ui.frames(30);
+    ui.settle();
+    let ok = ui.editor.map_details_current() == Some(true);
+    ui.check(ok, "the view lays the bases' decals where they stand");
+    let base = |ui: &mut Ui| -> Option<(f64, f64, String)> {
+        let doc = ui
+            .editor
+            .run_tool("read_document", json!({"document": MAP}))
+            .ok()?;
+        let b = doc["value"]["bases"]
+            .as_array()?
+            .iter()
+            .find(|b| b["id"] == "base.2")?
+            .clone();
+        Some((
+            b["x"].as_f64()?,
+            b["z"].as_f64()?,
+            b["turn"].as_str()?.into(),
+        ))
+    };
+    let Some(at) = ui.editor.map_screen_point([61.5, 6.0, 153.5]) else {
+        ui.check(false, "the base is in view");
+        return;
+    };
+    ui.escape();
+    ui.click_at(at, PointerButton::Primary);
+    ui.frames(4);
+    let ok = ui.editor.map_selection() == ["base.2"];
+    ui.check(ok, "a click picks the base");
+    ui.key(Key::ArrowRight, Modifiers::NONE);
+    ui.settle();
+    ui.frames(6);
+    let ok = base(ui).is_some_and(|b| b.0 > 61.5);
+    ui.check(ok, "an arrow moves the base");
+    let ok = ui.editor.map_details_current() == Some(true);
+    ui.check(ok, "its decal moves with it at once");
+    let _ = ui.shoot("editor-ui-decal-moved");
+    ui.key(Key::E, Modifiers::NONE);
+    ui.settle();
+    ui.frames(6);
+    let ok = base(ui).is_some_and(|b| b.2 != "ne");
+    ui.check(ok, "E turns the base");
+    let ok = ui.editor.map_details_current() == Some(true);
+    ui.check(ok, "its decal turns with it");
+    undo_all(ui, 4);
+    ui.frames(6);
+    let ok = base(ui).is_some_and(|b| b.0 == 61.5 && b.2 == "ne");
+    ui.check(ok, "undo puts the base back");
+    let ok = ui.editor.map_details_current() == Some(true);
+    ui.check(ok, "and its decal");
+    ui.escape();
+}
+
+/// Test in game with the open map's unsaved edits asks first: Cancel plays nothing, Don't
+/// save plays the edited map, and in that match the game menu's surrender is Back to
+/// editor, straight out of the match; Save writes the map, then plays it.
+fn test_flows(ui: &mut Ui) {
+    use serde_json::json;
+    const PACKAGE: &str = "maps/showcase/depth-bench.utcm/package.json";
+    ui.flow("test: asks to save first");
+    let renamed = ui.editor.run_tool(
+        "edit",
+        json!({"label": "Rename", "commands": [
+            {"op": "set", "document": PACKAGE, "pointer": "/name", "value": "Depth Bench UI"}
+        ]}),
+    );
+    ui.check(renamed.is_ok(), "the map is edited through the tools");
+    ui.settle();
+    ui.test = None;
+    ui.click("Test in game");
+    ui.settle();
+    let ok = ui.shows("Save the map first?") && ui.find("Don't save").is_some();
+    ui.check(ok, "Test in game with unsaved edits asks first");
+    click_modal(ui, "Cancel");
+    ui.settle();
+    let ok = ui.test.is_none() && unsaved(ui) > 0;
+    ui.check(ok, "Cancel plays nothing and keeps the edits");
+
+    ui.flow("test: don't save");
+    ui.click("Test in game");
+    ui.settle();
+    click_modal(ui, "Don't save");
+    ui.frames(4);
+    let test = ui.test.take();
+    ui.check(
+        test.as_ref()
+            .is_some_and(|t| t.map.is_some() && t.map_package.is_some()),
+        "Don't save plays the edited map",
+    );
+    let ok = unsaved(ui) > 0;
+    ui.check(ok, "and leaves its edits unsaved");
+
+    ui.flow("test: back to editor");
+    if let Some(test) = test {
+        let started =
+            ui.rig
+                .game
+                .test_in_game(test.content, test.map, test.map_package, None, false);
+        ui.check(started.is_ok(), "the game starts the test match");
+        let loaded = ui
+            .rig
+            .until("the test match", Duration::from_secs(180), |g| {
+                g.flow.in_match()
+            });
+        ui.check(loaded.is_ok(), "the test match loads");
+        ui.rig.game.apply(Intent::Show(Overlay::GameMenu));
+        ui.rig.game.menu_page = MenuPage::Main;
+        ui.rig.settle(0.3);
+        let label = ui
+            .rig
+            .game
+            .host
+            .ui
+            .find("game-menu/main/surrender")
+            .and_then(|id| ui.rig.game.host.ui.text(id).map(str::to_string));
+        ui.check(
+            label.as_deref() == Some("Back to editor"),
+            "the test's game menu offers Back to editor",
+        );
+        let _ = ui.rig.shoot("editor-ui-test-menu");
+        ui.rig.click("gm.surrender");
+        ui.check(
+            !ui.rig.game.flow.in_match() && ui.rig.game.result.is_none(),
+            "Back to editor leaves the match at once, with no result",
+        );
+        let ok = ui.rig.game.test_finished();
+        ui.check(ok, "and hands the window back to the editor");
+    }
+
+    ui.flow("test: save");
+    ui.click("Test in game");
+    ui.settle();
+    click_modal(ui, "Save");
+    ui.settle();
+    let ok = unsaved(ui) == 0;
+    ui.check(ok, "Save writes the map");
+    let ok = ui
+        .test
+        .as_ref()
+        .is_some_and(|t| t.map.is_some() && t.map_package.is_none());
+    ui.check(ok, "then plays it as saved");
+    ui.test = None;
+    let renamed = ui.editor.run_tool(
+        "edit",
+        json!({"label": "Rename", "commands": [
+            {"op": "set", "document": PACKAGE, "pointer": "/name", "value": "Depth Bench"}
+        ]}),
+    );
+    ui.check(renamed.is_ok(), "the name goes back");
+    ui.key(egui::Key::S, egui::Modifiers::COMMAND);
+    ui.settle();
+}
+
+/// The map last open comes back: a second editor on the same user folder shows the depth
+/// bench as soon as it shows Maps.
+fn last_map_flows(ui: &mut Ui, paths: &Paths, scratch: &Path) {
+    ui.flow("last map: opened again");
+    let mut setup = crate::app::editor_setup(paths);
+    setup.base = scratch.to_path_buf();
+    let format = CAPTURE_FORMAT.remove_srgb_suffix();
+    let fresh = Editor::headless(&ui.rig.gpu, format, setup);
+    let editor = std::mem::replace(&mut ui.editor, fresh);
+    ui.editor.record_widgets();
+    ui.editor.select(canopy_editor::Kind::Maps);
+    ui.settle();
+    let ok =
+        ui.editor.active_document().as_deref() == Some("maps/showcase/depth-bench.utcm/map.json");
+    ui.check(ok, "the Maps editor opens the map last open");
+    let _ = ui.shoot("editor-ui-last-map");
+    ui.editor = editor;
+    ui.frames(2);
+    // Later captures start without it.
+    let _ = std::fs::remove_file(paths.user.join("editor/state.json"));
+}
+
+/// Cmd+W closes the tab in front: at once when it is saved; with unsaved edits it asks
+/// (Cancel keeps it, Don't save gives the edits up, Save writes them).
+fn close_tab_flows(ui: &mut Ui, scratch: &Path) {
+    use egui::{Key, Modifiers};
+    use serde_json::{Value, json};
+    ui.flow("close tab: asks for unsaved edits");
+    ui.editor.select(canopy_editor::Kind::Units);
+    ui.editor.open_first(2);
+    ui.settle();
+    let Some(document) = ui.editor.active_document() else {
+        ui.check(false, "a unit is open");
+        return;
+    };
+    let hp = |ui: &mut Ui| -> Option<i64> {
+        let doc = ui
+            .editor
+            .run_tool("read_document", json!({"document": document}))
+            .ok()?;
+        doc["value"]["body"]["maxHp"].as_i64()
+    };
+    let Some(original) = hp(ui) else {
+        ui.check(false, "the unit has health");
+        return;
+    };
+    let edit = |ui: &mut Ui, value: i64| {
+        let _ = ui.editor.run_step(
+            "Health",
+            vec![canopy_editor::Command::Set {
+                document: document.clone(),
+                pointer: "/body/maxHp".into(),
+                value: Value::from(value),
+                at: None,
+            }],
+        );
+        ui.settle();
+    };
+    edit(ui, original + 7);
+    let close = |ui: &mut Ui| {
+        ui.send(vec![egui::Event::PointerMoved(egui::pos2(800.0, 500.0))]);
+        ui.key(Key::W, Modifiers::COMMAND);
+        ui.settle();
+    };
+    close(ui);
+    let ok = ui.find("Don't save").is_some()
+        && ui.editor.active_document().as_deref() == Some(&document);
+    ui.check(ok, "Cmd+W on unsaved edits asks first");
+    click_modal(ui, "Cancel");
+    ui.settle();
+    let ok =
+        ui.editor.active_document().as_deref() == Some(&document) && hp(ui) == Some(original + 7);
+    ui.check(ok, "Cancel keeps the tab and its edits");
+    close(ui);
+    click_modal(ui, "Don't save");
+    ui.settle();
+    let ok = ui.editor.active_document().as_deref() != Some(&document);
+    ui.check(ok, "Don't save closes the tab");
+    let ok = hp(ui) == Some(original) && unsaved(ui) == 0;
+    ui.check(ok, "and gives its edits up");
+
+    ui.flow("close tab: save");
+    ui.editor.open_document(&document);
+    ui.settle();
+    edit(ui, original + 9);
+    close(ui);
+    click_modal(ui, "Save");
+    ui.settle();
+    let file = std::fs::read_to_string(scratch.join(&document)).unwrap_or_default();
+    let ok = ui.editor.active_document().as_deref() != Some(&document)
+        && file.contains(&format!("\"maxHp\": {}", original + 9));
+    ui.check(ok, "Save writes the document and closes its tab");
+    ui.editor.open_document(&document);
+    ui.settle();
+    edit(ui, original);
+    ui.key(Key::S, Modifiers::COMMAND);
+    ui.settle();
+
+    ui.flow("close tab: saved closes at once");
+    let open = ui.editor.active_document();
+    close(ui);
+    let ok = ui.find("Don't save").is_none() && ui.editor.active_document() != open;
+    ui.check(ok, "Cmd+W closes a saved tab without asking");
+}
+
+/// Clicks the lowest widget named `label`: a dialog's button rather than the header's
+/// of the same name (Save).
+fn click_modal(ui: &mut Ui, label: &str) -> bool {
+    let found = ui
+        .widgets()
+        .iter()
+        .filter(|w| CLICKABLE.contains(&w.role.as_str()) && w.label == label && w.enabled)
+        .max_by(|a, b| a.rect.center().y.total_cmp(&b.rect.center().y))
+        .cloned();
+    match found {
+        Some(w) => {
+            ui.click_at(w.rect.center(), egui::PointerButton::Primary);
+            true
+        }
+        None => ui.check(false, &format!("no “{label}” in a dialog")),
+    }
 }
 
 /// What leaves the editor (Test in game, Try it, Play from a step) and what reaches the
