@@ -1177,5 +1177,13 @@
         "piece": "pad"
       }
     }
-  ]
+  ],
+  "landscape": {
+    "environment": {
+      "hour": 12.0,
+      "playing": true,
+      "water": "water.breezy-lake",
+      "atmosphere": "atmosphere.woodland-day"
+    }
+  }
 }

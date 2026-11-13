@@ -323,13 +323,13 @@ fn a_hundred_units_through_a_chokepoint() {
 
 #[test]
 #[ignore = "benchmark; run in release with --ignored --nocapture"]
-fn a_group_sent_deep_into_water_on_wood_grave_look() {
+fn a_group_sent_deep_into_water_on_mushroom_grove() {
     let content = Arc::new(Content::load(data()).unwrap_or_else(|errors| panic!("{errors}")));
     let maps = map::library(data()).unwrap_or_else(|errors| panic!("{errors}"));
     let file = maps
         .iter()
-        .find(|m| m.id.contains("wood-grave-look"))
-        .expect("Wood Grave Look");
+        .find(|m| m.id.contains("mushroom-grove"))
+        .expect("Mushroom Grove");
     let map = file.load().unwrap_or_else(|errors| panic!("{errors}"));
     let setup = MatchSetup {
         seed: 3,

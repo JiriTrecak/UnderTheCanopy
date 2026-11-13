@@ -1989,23 +1989,23 @@ fn detail_flows(ui: &mut Ui) {
     ui.frames(6);
 }
 
-/// The Scatter brush (D164) on Wood Grave: the tool by key and the dressed world it turns
+/// The Scatter brush (D164) on Mushroom Grove: the tool by key and the dressed world it turns
 /// to, its labelled controls, a stroke of clover along a rim that lays ordinary scenery,
 /// lily pads on a pond (only on its water, drawn on the surface), the same call twice
 /// alike, erasing, and undo back to the map as it was.
 fn scatter_flows(ui: &mut Ui) {
     use egui::{Key, Modifiers, PointerButton, pos2, vec2};
     use serde_json::{Value, json};
-    const SCENERY: &str = "maps/skirmish/wood-grave.utcm/scenery.json";
+    const SCENERY: &str = "maps/skirmish/mushroom-grove.utcm/scenery.json";
     // The south-west start plateau.s rim (level 3 over level 2), and a pond in the middle.
     const RIM: [f32; 2] = [304.0, 634.0];
     const POND: [f32; 2] = [434.0, 502.0];
-    ui.flow("scatter: open wood grave");
+    ui.flow("scatter: open mushroom grove");
     ui.editor.select(canopy_editor::Kind::Maps);
     ui.settle();
-    load_map(ui, "Wood", "Wood grave");
+    load_map(ui, "Mushroom", "Mushroom Grove");
     ui.frames(30);
-    ui.check(ui.shows("Wood grave"), "wood grave opens");
+    ui.check(ui.shows("Mushroom Grove"), "mushroom grove opens");
     let objects = |ui: &mut Ui| -> Vec<Value> {
         ui.editor
             .run_tool("read_document", json!({"document": SCENERY}))
@@ -2326,7 +2326,7 @@ fn ground_standin(scratch: &Path, user: &Path) -> Result<PathBuf> {
     Ok(folder)
 }
 
-/// Ground textures (D171) on Wood Grave Look: the window from the Ground tool, the soil's
+/// Ground textures (D171) on Mushroom Grove: the window from the Ground tool, the soil's
 /// scale typed twice and seen at once without a new world, undo and redo, an outside
 /// texture from a folder shown in the soil's place (nothing written), Keep's licence
 /// warning (cancelled: the scratch package's assets are the repository's), and the soil
@@ -2335,10 +2335,10 @@ fn ground_flows(ui: &mut Ui, scratch: &Path) {
     use egui::{Key, Modifiers, PointerButton, pos2};
     use serde_json::{Value, json};
     const BIOME: &str = "landscape/biomes/wood-grave.json";
-    ui.flow("ground textures: open Wood Grave Look");
+    ui.flow("ground textures: open Mushroom Grove");
     ui.editor.select(canopy_editor::Kind::Maps);
     ui.settle();
-    load_map(ui, "Wood Grave Look", "Wood Grave Look");
+    load_map(ui, "Mushroom Grove", "Mushroom Grove");
     ui.frames(10);
     let soil = |ui: &mut Ui, field: &str| -> Value {
         ui.editor

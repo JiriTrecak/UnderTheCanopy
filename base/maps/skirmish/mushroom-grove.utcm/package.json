@@ -1,8 +1,8 @@
 {
   "format": 1,
-  "id": "torchlight-bench",
+  "id": "mushroom-grove",
   "kind": "map",
-  "name": "Torchlight",
+  "name": "Mushroom Grove",
   "version": "1.0.0",
   "dependencies": {
     "base": ">=0.4.1"

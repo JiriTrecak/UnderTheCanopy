@@ -1,11 +1,11 @@
-"""Dresses Wood Grave Look (`base/maps/showcase/wood-grave-look.utcm`, D163) towards the
+"""Dresses Mushroom Grove (`base/maps/skirmish/mushroom-grove.utcm`, D163) towards the
 whole-map target (`art/styles/target-wood-grave.webp`, its groves take
 `target-wood-grave-groves.webp`), through the editor's MCP tools: the Scatter brush
 (`map_scatter`, D164) and scenery placements, so everything it lays is ordinary scenery the
 editor selects, moves and deletes.
 
     CANOPY_MCP_PORT=<port> just mcp          # or ./target/release/canopy mcp --data "$PWD"
-    CANOPY_MCP_PORT=<port> python3 tools/maps/wood_grave_look.py [phase ...] [--no-save]
+    CANOPY_MCP_PORT=<port> python3 tools/maps/mushroom_grove.py [phase ...] [--no-save]
 
 Phases (all, in this order, when none is named): `landmarks` (the giant tree and the hand
 placed pieces), `frame` (the forest floor round the play area), `giants` (the frame's giant
@@ -14,7 +14,7 @@ mushrooms and ferns), `edge` (a wall of young trees and big ferns along the play
 `groves` (the mushroom pockets on islands and corners). Each phase first takes its own
 sets' pieces away, so it can run again.
 
-    python3 tools/maps/wood_grave_look.py shot [--out <png>] [extra shot arguments]
+    python3 tools/maps/mushroom_grove.py shot [--out <png>] [extra shot arguments]
 
 renders the target's view."""
 import json, math, os, subprocess, sys
@@ -22,9 +22,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'terrain'))
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-M = 'wood-grave-look'
-PACKAGE = os.path.join(ROOT, 'base', 'maps', 'showcase', f'{M}.utcm')
-SCENERY = f'maps/showcase/{M}.utcm/scenery.json'
+M = 'mushroom-grove'
+PACKAGE = os.path.join(ROOT, 'base', 'maps', 'skirmish', f'{M}.utcm')
+SCENERY = f'maps/skirmish/{M}.utcm/scenery.json'
 HALO, BLOCK = 16, 4
 # The target's view: the whole map from the south, the frame round it.
 VIEW = {'camera': '420,560,5.9', 'pitch': '53', 'hour': '12', 'size': '2000x1250'}
@@ -251,11 +251,11 @@ class Dresser:
         # The expansions under the trees' roots go (Jiri): every mine and deposit within
         # 215 m of either trunk's axis.
         axes = [axis, (cx - axis[0], cz - axis[1])]
-        D = f'maps/showcase/{M}.utcm/map.json'
+        D = f'maps/skirmish/{M}.utcm/map.json'
         entities = m['entities']
         kept = [e for e in entities
                 if all(math.hypot(e['position']['x'] - a, e['position']['y'] - b) >= 215 for a, b in axes)]
-        self.c.call('edit', label='Wood Grave Look: landmarks', commands=[
+        self.c.call('edit', label='Mushroom Grove: landmarks', commands=[
             {'op': 'set', 'document': SCENERY, 'pointer': '/objects', 'value': objs + placed},
             {'op': 'set', 'document': D, 'pointer': '/entities', 'value': kept}])
         # The ground under the roots is the forest floor's, so nothing walks under them
@@ -356,7 +356,7 @@ class Dresser:
     def bases(self):
         """The bases (D167) mirrored exactly: player 1's main and the expansions on its
         half, and their twins through the map's middle, the fruit turned about."""
-        D = f'maps/showcase/{M}.utcm/map.json'
+        D = f'maps/skirmish/{M}.utcm/map.json'
         m = self.c.call('read_document', document=D)['value']
         mx, mz = self.mirror()
         p1 = mains(m)[0]
@@ -375,7 +375,7 @@ class Dresser:
             out += [a, t]
         # The camps go too (the camps phase lays them again round the new bases).
         members = {mm for c in m.get('camps', []) for mm in c['members']}
-        self.c.call('edit', label='Wood Grave Look: bases mirrored', commands=[
+        self.c.call('edit', label='Mushroom Grove: bases mirrored', commands=[
             {'op': 'set', 'document': D, 'pointer': '/bases', 'value': out},
             {'op': 'set', 'document': D, 'pointer': '/camps', 'value': []},
             {'op': 'set', 'document': D, 'pointer': '/entities',
@@ -391,7 +391,7 @@ class Dresser:
                            key=lambda d: math.hypot(*d))
             for dx, dz in steps:
                 out[k] = dict(base, x=x0 + dx, z=z0 + dz)
-                self.c.call('edit', label='Wood Grave Look: a base nudged', commands=[
+                self.c.call('edit', label='Mushroom Grove: a base nudged', commands=[
                     {'op': 'set', 'document': D, 'pointer': '/bases', 'value': out}])
                 if not any(base['id'] + ':' in p['message'] for p in self.c.call('problems')['problems']):
                     nudged.append((base['id'], dx, dz))
@@ -408,7 +408,7 @@ class Dresser:
         expansion, a third further out at the expansion behind it, and the contested well
         in each middle basin; mirrored. Each sits beside its expansion's hall spot, on the
         first side the map check takes (clear of the fruit and its lane)."""
-        D = f'maps/showcase/{M}.utcm/map.json'
+        D = f'maps/skirmish/{M}.utcm/map.json'
         m = self.c.call('read_document', document=D)['value']
         mx, mz = self.mirror()
         p1 = mains(m)[0]
@@ -433,7 +433,7 @@ class Dresser:
             for dx, dz in sides:
                 x, z = base['x'] + dx, base['z'] + dz
                 pair = [deposit(1 + 2 * n, x, z), deposit(2 + 2 * n, mx - x, mz - z)]
-                self.c.call('edit', label='Wood Grave Look: substance wells', commands=[
+                self.c.call('edit', label='Mushroom Grove: substance wells', commands=[
                     {'op': 'set', 'document': D, 'pointer': '/entities', 'value': others + kept + pair + fixed}])
                 if not self.c.call('problems')['problems']:
                     kept += pair
@@ -441,7 +441,7 @@ class Dresser:
                 self.c.call('undo')
             else:
                 raise RuntimeError(f'wells: no side of {base["id"]} takes a deposit')
-        self.c.call('edit', label='Wood Grave Look: substance wells', commands=[
+        self.c.call('edit', label='Mushroom Grove: substance wells', commands=[
             {'op': 'set', 'document': D, 'pointer': '/entities', 'value': others + kept + fixed}])
         problems = self.c.call('problems')['problems']
         if problems:
@@ -454,11 +454,11 @@ class Dresser:
         expansion guarded, the same for both players): two easy camps for each player to
         creep, a guard at every expansion, hard camps at the far expansions and the middle
         wells. Laid with the editor's camp tool, mirrored through the map's middle."""
-        D = f'maps/showcase/{M}.utcm/map.json'
+        D = f'maps/skirmish/{M}.utcm/map.json'
         m = self.c.call('read_document', document=D)['value']
         camp_ids = {c['id'] for c in m.get('camps', [])}
         members = {mm for c in m.get('camps', []) for mm in c['members']}
-        self.c.call('edit', label='Wood Grave Look: camps cleared', commands=[
+        self.c.call('edit', label='Mushroom Grove: camps cleared', commands=[
             {'op': 'set', 'document': D, 'pointer': '/camps', 'value': []},
             {'op': 'set', 'document': D, 'pointer': '/entities',
              'value': [e for e in m['entities'] if e['id'] not in members]}])
@@ -518,7 +518,7 @@ class Dresser:
                                    'x': round(px, 2), 'z': round(pz, 2), 'elevation': 0,
                                    'yaw': round((k * 1.3 + n * 0.7 + side * math.pi) % 6.28, 3), 'scale': sc,
                                    'heightMode': 'terrain', 'visible': True, 'locked': False})
-        kept = self.keep_playable(objs, placed, 'Wood Grave Look: features')
+        kept = self.keep_playable(objs, placed, 'Mushroom Grove: features')
         print('features:', len(spots[:FEATURES]), 'outcrops a side,', len(kept), 'pieces,', len(placed) - len(kept), 'dropped')
 
     def shoreline(self):
@@ -552,7 +552,7 @@ class Dresser:
 
     def protected(self):
         """Places a bend or a hill keeps away from: bases' halls and fruit, deposits, camps."""
-        m = self.c.call('read_document', document=f'maps/showcase/{M}.utcm/map.json')['value']
+        m = self.c.call('read_document', document=f'maps/skirmish/{M}.utcm/map.json')['value']
         pts = [(b['x'], b['z'], 52.0) for b in m['bases']]
         pts += [(e['position']['x'], e['position']['y'], 30.0) for e in m['entities']
                 if e['definition'] == 'building.neutral.corrupted-root']
@@ -677,7 +677,7 @@ class Dresser:
     def base_ferns(self):
         """A few big ferns round each main base's plateau, on its frame side, so the base
         sits in a forest (Jiri: "maybe you put some bigger ferns maybe around the base")."""
-        m = self.c.call('read_document', document=f'maps/showcase/{M}.utcm/map.json')['value']
+        m = self.c.call('read_document', document=f'maps/skirmish/{M}.utcm/map.json')['value']
         mx, mz = self.mirror()
         objs = [o for o in self.objects() if not o.get('id', '').startswith('look-base-fern-')]
         p1 = mains(m)[0]
@@ -688,7 +688,7 @@ class Dresser:
                 placed.append({'id': f'look-base-fern-{k}-{side}', 'asset': ferns[k % len(ferns)], 'x': round(x, 2),
                                'z': round(z, 2), 'elevation': 0, 'yaw': round((k * 1.7 + side * math.pi) % math.tau, 3),
                                'scale': round(0.5 + 0.08 * (k % 3), 2), 'heightMode': 'terrain', 'visible': True, 'locked': False})
-        kept = self.keep_playable(objs, placed, 'Wood Grave Look: ferns round the bases')
+        kept = self.keep_playable(objs, placed, 'Mushroom Grove: ferns round the bases')
         print('base ferns:', len(kept), 'of', len(placed))
 
     def moat(self):
@@ -782,7 +782,7 @@ class Dresser:
     def clear_bases(self):
         """Nothing dressed stands on a base's hall spot or its fruit (the scatter keeps out
         of starts, not expansions): such pieces go."""
-        m = self.c.call('read_document', document=f'maps/showcase/{M}.utcm/map.json')['value']
+        m = self.c.call('read_document', document=f'maps/skirmish/{M}.utcm/map.json')['value']
         objs = self.objects()
         # Each fruit's middle: 32 cells straight out on its side, (24, 24) on a diagonal
         # (D167's fixed gap; north is z = 0).
@@ -791,7 +791,7 @@ class Dresser:
         spots = [(b['x'], b['z']) for b in m['bases']]
         spots += [(b['x'] + step[b['turn']][0], b['z'] + step[b['turn']][1]) for b in m['bases']]
         keep = [o for o in objs if all(math.hypot(o['x'] - x, o['z'] - z) > 17.0 for x, z in spots)]
-        self.c.call('edit', label='Wood Grave Look: bases kept clear', commands=[
+        self.c.call('edit', label='Mushroom Grove: bases kept clear', commands=[
             {'op': 'set', 'document': SCENERY, 'pointer': '/objects', 'value': keep}])
         print('clear bases:', len(objs) - len(keep), 'pieces moved off hall spots')
 
@@ -870,14 +870,14 @@ class Dresser:
                                    'yaw': round((a + side * math.pi) % math.tau, 3),
                                    'scale': round((1.6 if i == 0 else 1.1) + 0.5 * smooth(px, pz, 7.0, 79), 2),
                                    'heightMode': 'terrain', 'visible': True, 'locked': False})
-        kept = self.keep_playable(objs, placed, 'Wood Grave Look: boulders')
+        kept = self.keep_playable(objs, placed, 'Mushroom Grove: boulders')
         print('boulders:', len(kept), 'of', len(placed))
 
     def ramp_ferns(self):
         """Big ferns flanking each main base's way out (Jiri: "some fern close to the
         entrance of the base"): at the foot of the ramp that leaves the plateau, either side."""
         cols = self.cols
-        m = self.c.call('read_document', document=f'maps/showcase/{M}.utcm/map.json')['value']
+        m = self.c.call('read_document', document=f'maps/skirmish/{M}.utcm/map.json')['value']
         p1 = mains(m)[0]
         mx, mz = self.mirror()
         ramps = [(i, j) for j in range(cols.side) for i in range(cols.side)
@@ -901,7 +901,7 @@ class Dresser:
                                'elevation': 0, 'yaw': round((k * 1.9 + side * math.pi) % math.tau, 3),
                                'scale': 0.55 if pieces[k].startswith('scenery.giants') else 1.6,
                                'heightMode': 'terrain', 'visible': True, 'locked': False})
-        kept = self.keep_playable(objs, placed, 'Wood Grave Look: ferns at the base ramps')
+        kept = self.keep_playable(objs, placed, 'Mushroom Grove: ferns at the base ramps')
         print('ramp ferns:', len(kept), 'of', len(placed))
 
     def hills(self):
@@ -1065,7 +1065,7 @@ class Dresser:
                 laid += self.scatter('scatter.edge-trees', [(cx, cz)], radius=r + 2, density=0.35, scale=[0.7, 1.1])
         # Read after the brush has laid, so the hand placements join what it laid.
         objs = [o for o in self.objects() if not o.get('id', '').startswith('look-grove-')]
-        kept = self.keep_playable(objs, placed, 'Wood Grave Look: groves')
+        kept = self.keep_playable(objs, placed, 'Mushroom Grove: groves')
         print('groves:', laid, 'pieces on islands,', len(kept), 'placed,', len(placed) - len(kept), 'dropped')
 
     def keep_playable(self, objs, placed, label):
@@ -1121,7 +1121,7 @@ class Dresser:
         objs = self.objects()
         kept = [o for o in objs if o.get('patch') or o['asset'] not in clears or
                 all(math.hypot(o['x'] - x, o['z'] - z) > r for x, z, r in spots)]
-        self.c.call('edit', label='Wood Grave Look: room for the patches', commands=[
+        self.c.call('edit', label='Mushroom Grove: room for the patches', commands=[
             {'op': 'set', 'document': SCENERY, 'pointer': '/objects', 'value': kept}])
         made = 0
         for k, (x, z, r) in enumerate(spots):
@@ -1221,7 +1221,7 @@ PHASES = ['landmarks', 'shoreline', 'frame_level', 'bends', 'hills', 'moat', 'th
 def shot(argv):
     import argparse
     p = argparse.ArgumentParser()
-    p.add_argument('--out', default=os.path.join(ROOT, 'target', 'shots', 'wood-grave-look.png'))
+    p.add_argument('--out', default=os.path.join(ROOT, 'target', 'shots', 'mushroom-grove.png'))
     p.add_argument('extra', nargs='*')
     a = p.parse_args(argv)
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
