@@ -13,6 +13,7 @@ pub mod cameras;
 pub mod catalog;
 pub mod detail;
 mod features;
+pub mod gallery;
 pub mod lights;
 pub mod lock;
 pub mod mesh;
@@ -201,8 +202,8 @@ impl BlockTool {
 pub enum Placing {
     /// A unit or building: the Place tool's owner's, or no one's when it is neutral.
     Definition(String),
-    /// A camp of creeps of this strength.
-    Camp(crate::map::tools::Tier),
+    /// A camp of these creeps.
+    Camp(crate::map::tools::Composition),
     /// Player `n`'s main base (D167; moved here when the map has one).
     MainBase(u8),
     /// An expansion: a hall spot and its fruit, nobody's.
@@ -388,9 +389,10 @@ pub struct State {
     /// The kind Paint and Cells lay down.
     pub kind: BlockKind,
     pub cell_kind: BlockKind,
-    /// The soil Ground paints, and the soils the map's biome offers: (value, name).
+    /// The soil Ground paints, and the soils the map's biome offers: (value, name,
+    /// texture).
     pub ground: u8,
-    pub grounds: Vec<(u8, String)>,
+    pub grounds: Vec<(u8, String, String)>,
     /// The wall Walls paints, and the walls the map's biome offers: (value, name).
     pub wall: u8,
     pub walls: Vec<(u8, String)>,
@@ -2136,8 +2138,9 @@ fn place(
                 None
             }
         },
-        Placing::Camp(tier) => {
-            session.tools.tier = *tier;
+        Placing::Camp(camp) => {
+            session.tools.tier = camp.tier;
+            session.tools.camp = Some(camp.clone());
             let mut edit = crate::map::view::place(session, content, docs, Placement::Camp, x, z)
                 .ok()
                 .flatten()?;

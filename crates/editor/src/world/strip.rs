@@ -1,15 +1,18 @@
 //! The chosen tool's settings in the map panel (D142): its brush, the kinds it lays
 //! down, what Place puts down, each laid out down the panel under the toolbar's
 //! subtool; and the view switch floating at the top of the view (the blocks, the
-//! generated world, both side by side). Kinds, pieces and what Place puts down are
-//! shown as grids of their pictures.
+//! generated world, both side by side). The brush's settings come first; kinds, soils,
+//! faces, grass, pieces and what Place puts down are galleries of their pictures
+//! (`gallery`), a set or category a dropdown above its gallery.
 
 use super::catalog::{Entry, Section};
+use super::gallery;
 use super::palette::{Choice, Palette};
 use super::toolbar::Sub;
 use super::{BlockTool, Placing, View, mesh};
 use crate::icons::{self, Icon};
 use crate::map::Session;
+use crate::previews;
 use crate::theme::*;
 use canopy_content::map::blocks::{Block, BlockKind};
 use egui::{Align2, Color32, FontId, Id, Order, Rect, RichText, Sense, Stroke, Ui, pos2, vec2};
@@ -170,18 +173,24 @@ fn kind_picks(water: bool) -> Vec<Pick> {
         .collect()
 }
 
-/// `choice`'s picture in `rect`: its texture or portrait, else its colour in the block
-/// view (water, or a biome without the texture).
+/// `choice`'s picture in `rect`: its generated preview, its texture or portrait, else its
+/// colour in the block view (water, or a biome without the texture).
 fn picture(ui: &Ui, palette: &mut Palette, rect: Rect, choice: Choice) {
-    let radius = (rect.width() * 0.12).clamp(3.0, 6.0) as u8;
+    let radius = gallery::corner(rect);
+    if let Choice::Kind(kind) = choice
+        && gallery::image(
+            ui,
+            rect,
+            palette.preview(ui.ctx(), &previews::kind(kind.name())),
+        )
+    {
+        return;
+    }
     // A ground detail lies on the biome's ground.
     if matches!(choice, Choice::Piece(..) | Choice::Mix(..)) {
         picture(ui, palette, rect, Choice::Kind(BlockKind::Ground));
     }
-    if let Some(texture) = palette.texture(ui.ctx(), choice) {
-        egui::Image::from_texture((texture, rect.size()))
-            .corner_radius(radius)
-            .paint_at(ui, rect);
+    if gallery::image(ui, rect, palette.texture(ui.ctx(), choice)) {
         return;
     }
     let painter = ui.painter();
@@ -212,20 +221,9 @@ fn picture(ui: &Ui, palette: &mut Palette, rect: Rect, choice: Choice) {
         }
         Choice::Piece(..) | Choice::Mix(..) => {}
     }
-    painter.rect_stroke(
-        rect,
-        radius,
-        Stroke::new(1.0, Color32::from_black_alpha(60)),
-        egui::StrokeKind::Inside,
-    );
 }
 
-/// The width of a tile in a grid of `columns` filling the panel.
-fn tile_width(ui: &Ui, columns: usize) -> f32 {
-    ((ui.available_width() - 4.0 * (columns as f32 - 1.0)) / columns as f32).floor()
-}
-
-/// A grid of choices with their pictures and names; the one clicked.
+/// A gallery of choices with their pictures and names; the one clicked.
 fn tiles(
     ui: &mut Ui,
     palette: &mut Palette,
@@ -233,59 +231,54 @@ fn tiles(
     current: Choice,
     picks: &[Pick],
 ) -> Option<Choice> {
-    let mut chosen = None;
-    let columns = 3;
-    let width = tile_width(ui, columns);
-    egui::Grid::new(("tool-tiles", salt))
-        .spacing(vec2(4.0, 4.0))
-        .show(ui, |ui| {
-            for (i, pick) in picks.iter().enumerate() {
-                if tile(ui, palette, pick, pick.choice == current, width) {
-                    chosen = Some(pick.choice);
-                }
-                if i % columns == columns - 1 {
-                    ui.end_row();
-                }
-            }
-        });
-    chosen
+    gallery::grid(ui, ("tool-tiles", salt), picks, |ui, pick, width| {
+        gallery::tile(
+            ui,
+            width,
+            &pick.name,
+            None,
+            None,
+            pick.choice == current,
+            true,
+            |ui, r| picture(ui, palette, r, pick.choice),
+        )
+        .clicked()
+    })
+    .map(|i| picks[i].choice)
 }
 
-/// One choice in a grid: its picture, its name under it, the chosen one in the accent.
-fn tile(ui: &mut Ui, palette: &mut Palette, pick: &Pick, on: bool, width: f32) -> bool {
-    let (rect, response) = ui.allocate_exact_size(vec2(width, width + 18.0), Sense::click());
-    response
-        .widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, true, on, &pick.name));
-    let hovered = response.hovered();
-    if on || hovered {
-        ui.painter().rect(
-            rect,
-            8,
-            if on { ACCENT_FILL } else { RAISED },
-            Stroke::new(1.0, if on { ACCENT } else { BORDER }),
-            egui::StrokeKind::Inside,
-        );
-    }
-    let image = Rect::from_min_size(rect.min + vec2(6.0, 6.0), vec2(width - 12.0, width - 12.0));
-    picture(ui, palette, image, pick.choice);
-    let mut job = egui::text::LayoutJob::simple(
-        pick.name.clone(),
-        FontId::proportional(11.5),
-        if on {
-            ACCENT_TEXT
-        } else if hovered {
-            TEXT
-        } else {
-            SOFT
-        },
-        rect.width() - 6.0,
-    );
-    job.wrap.max_rows = 1;
-    job.halign = egui::Align::Center;
-    let galley = ui.painter().layout_job(job);
-    ui.painter()
-        .galley(pos2(rect.center().x, image.bottom() + 3.0), galley, TEXT);
-    response.on_hover_text(&pick.name).clicked()
+/// A gallery of a biome's layers (soils, wall faces, grass kinds: value, name and its
+/// preview's key), each its generated preview or `fallback`'s picture; the value clicked.
+fn layers(
+    ui: &mut Ui,
+    palette: &mut Palette,
+    salt: &str,
+    current: u8,
+    items: &[(u8, String, String)],
+    icon: Icon,
+    mut fallback: impl FnMut(&Ui, &mut Palette, Rect, usize) -> bool,
+) -> Option<u8> {
+    let indexed: Vec<(usize, &(u8, String, String))> = items.iter().enumerate().collect();
+    gallery::grid(ui, salt, &indexed, |ui, (i, (value, name, key)), width| {
+        gallery::tile(
+            ui,
+            width,
+            name,
+            None,
+            None,
+            *value == current,
+            true,
+            |ui, r| {
+                if !gallery::image(ui, r, palette.preview(ui.ctx(), key))
+                    && !fallback(ui, palette, r, *i)
+                {
+                    gallery::sign(ui, r, icon);
+                }
+            },
+        )
+        .clicked()
+    })
+    .map(|i| items[i].0)
 }
 
 /// How an area tool takes its blocks: a box, a brush stroke, or a lasso; and the brush's
@@ -323,129 +316,121 @@ fn shape(ui: &mut Ui, session: &mut Session, cells: bool) {
     }
 }
 
-/// A catalog entry's picture in `rect`: its icon, or for what has none, a sign of it.
+/// A catalog entry's picture in `rect`: its generated preview, its icon (a camp's leader
+/// with its followers), or for what has none, a sign of it.
 fn entry_picture(ui: &Ui, palette: &mut Palette, rect: Rect, entry: &Entry) {
-    let radius = (rect.width() * 0.12).clamp(3.0, 6.0) as u8;
-    if let Some(texture) = entry
-        .icon
+    if entry
+        .preview
         .as_deref()
-        .and_then(|e| palette.icon(ui.ctx(), e))
+        .is_some_and(|key| gallery::image(ui, rect, palette.preview(ui.ctx(), key)))
     {
-        egui::Image::from_texture((texture, rect.size()))
-            .corner_radius(radius)
-            .paint_at(ui, rect);
         return;
     }
-    let painter = ui.painter();
-    painter.rect_filled(rect, radius, RAISED);
-    let big = FontId::proportional(rect.height() * 0.42);
-    match &entry.placing {
-        Placing::MainBase(n) => {
-            painter.text(
-                rect.center(),
-                Align2::CENTER_CENTER,
-                format!("P{n}"),
-                big,
-                TEXT,
-            );
-        }
-        Placing::Camp(tier) => {
-            painter.text(
-                rect.center(),
-                Align2::CENTER_CENTER,
-                tier.name().to_uppercase(),
-                FontId::proportional(rect.height() * 0.2),
-                SOFT,
-            );
-        }
-        Placing::Scenery(_) => icons::paint(
-            painter,
-            icons::square(rect.center(), rect.width() * 0.5),
-            Icon::World,
-            MUTED,
-        ),
-        Placing::Camera => icons::paint(
-            painter,
-            icons::square(rect.center(), rect.width() * 0.5),
-            Icon::Camera,
-            MUTED,
-        ),
-        _ => icons::paint(
-            painter,
-            icons::square(rect.center(), rect.width() * 0.5),
-            Icon::Place,
-            MUTED,
-        ),
+    let icon = entry
+        .icon
+        .as_deref()
+        .and_then(|e| palette.icon(ui.ctx(), e));
+    if let Some((with, n)) = &entry.with {
+        camp_picture(ui, palette, rect, icon, with, *n);
+        return;
     }
+    if gallery::image(ui, rect, icon) {
+        return;
+    }
+    let sign = match &entry.placing {
+        Placing::Scenery(_) => Icon::World,
+        Placing::Camera => Icon::Camera,
+        _ => Icon::Place,
+    };
+    gallery::sign(ui, rect, sign);
 }
 
-/// One entry in a catalog grid: its picture, its name under it.
-fn place_tile(ui: &mut Ui, palette: &mut Palette, entry: &Entry, on: bool, width: f32) -> bool {
-    let (rect, response) = ui.allocate_exact_size(vec2(width, width + 26.0), Sense::click());
-    response.widget_info(|| {
-        egui::WidgetInfo::selected(egui::WidgetType::Button, true, on, &entry.name)
-    });
-    let hovered = response.hovered();
-    if on || hovered {
-        ui.painter().rect(
-            rect,
-            8,
-            if on { ACCENT_FILL } else { RAISED },
-            Stroke::new(1.0, if on { ACCENT } else { BORDER }),
-            egui::StrokeKind::Inside,
-        );
+/// A camp's picture: its leader's portrait, its followers' in the lower right corner with
+/// how many of them there are.
+fn camp_picture(
+    ui: &Ui,
+    palette: &mut Palette,
+    rect: Rect,
+    leader: Option<egui::TextureId>,
+    with: &str,
+    n: u8,
+) {
+    if !gallery::image(ui, rect, leader) {
+        gallery::sign(ui, rect, Icon::Units);
     }
-    let image = Rect::from_min_size(rect.min + vec2(7.0, 6.0), vec2(width - 14.0, width - 14.0));
-    entry_picture(ui, palette, image, entry);
-    let mut job = egui::text::LayoutJob::simple(
-        entry.name.clone(),
-        FontId::proportional(11.0),
-        if on {
-            ACCENT_TEXT
-        } else if hovered {
-            TEXT
-        } else {
-            SOFT
-        },
-        rect.width() - 6.0,
-    );
-    job.wrap.max_rows = 2;
-    job.halign = egui::Align::Center;
-    let galley = ui.painter().layout_job(job);
+    let side = (rect.width() * 0.44).round();
+    let small = Rect::from_min_size(rect.max - vec2(side + 3.0, side + 3.0), vec2(side, side));
     ui.painter()
-        .galley(pos2(rect.center().x, image.bottom() + 3.0), galley, TEXT);
-    response.on_hover_text(&entry.name).clicked()
+        .rect_filled(small.expand(2.0), gallery::corner(small) + 1, PANEL);
+    if !gallery::image(ui, small, palette.icon(ui.ctx(), with)) {
+        gallery::sign(ui, small, Icon::Units);
+    }
+    let text = format!("×{n}");
+    let font = FontId::proportional(10.0);
+    let galley = ui.painter().layout_no_wrap(text, font, Color32::WHITE);
+    let chip = Rect::from_min_size(
+        pos2(small.left() - 4.0, small.bottom() - 14.0),
+        vec2(galley.size().x + 8.0, 14.0),
+    );
+    ui.painter()
+        .rect_filled(chip, 4, Color32::from_black_alpha(210));
+    ui.painter().galley(
+        pos2(chip.left() + 4.0, chip.center().y - galley.size().y / 2.0),
+        galley,
+        Color32::WHITE,
+    );
 }
 
-/// A grid of entries; the one clicked.
+/// Player `n`'s colour (from 1) on the map, for a main base's tag.
+fn player_color(session: &Session, n: u8) -> Option<Color32> {
+    let c = session
+        .scene
+        .as_ref()?
+        .colors
+        .get(usize::from(n).checked_sub(1)?)?;
+    Some(egui::Rgba::from_rgb(c[0], c[1], c[2]).into())
+}
+
+/// A gallery of entries; the one clicked.
 fn place_grid(
     ui: &mut Ui,
     palette: &mut Palette,
     salt: impl std::hash::Hash + std::fmt::Debug,
     entries: &[&Entry],
     current: &Placing,
+    colors: &[Option<Color32>],
 ) -> Option<Placing> {
-    let mut chosen = None;
-    let columns = 3;
-    let width = tile_width(ui, columns);
-    egui::Grid::new(salt)
-        .spacing(vec2(4.0, 4.0))
-        .show(ui, |ui| {
-            for (i, entry) in entries.iter().enumerate() {
-                if place_tile(ui, palette, entry, &entry.placing == current, width) {
-                    chosen = Some(entry.placing.clone());
-                }
-                if i % columns == columns - 1 {
-                    ui.end_row();
-                }
-            }
-        });
-    chosen
+    gallery::grid(ui, salt, entries, |ui, entry, width| {
+        let tag = match (&entry.placing, &entry.tag) {
+            (Placing::MainBase(n), Some(tag)) => Some(gallery::Tag {
+                color: colors
+                    .get(usize::from(*n).saturating_sub(1))
+                    .copied()
+                    .flatten()
+                    .unwrap_or(tag.color),
+                ..tag.clone()
+            }),
+            (_, tag) => tag.clone(),
+        };
+        gallery::tile(
+            ui,
+            width,
+            &entry.name,
+            entry.hover.as_deref(),
+            tag.as_ref(),
+            &entry.placing == current,
+            true,
+            |ui, r| entry_picture(ui, palette, r, entry),
+        )
+        .clicked()
+    })
+    .map(|i| entries[i].placing.clone())
 }
 
 /// What Place puts down from `section` of the catalog: a search over the section, its
-/// categories and their groups, and a grid of what is in the group.
+/// category and group in dropdowns, and a gallery of what is in the group.
 fn catalog(ui: &mut Ui, session: &mut Session, section: Section) {
+    let colors: Vec<Option<Color32>> = (1..=8).map(|n| player_color(session, n)).collect();
     let state = &mut session.blocks;
     let current = state.placing.clone();
     let mut chosen = None;
@@ -480,21 +465,14 @@ fn catalog(ui: &mut Ui, session: &mut Session, section: Section) {
         }
         if categories.len() > 1 {
             ui.add_space(4.0);
-            ui.horizontal_wrapped(|ui| {
-                ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
-                for (i, category) in &categories {
-                    if ui
-                        .selectable_label(
-                            state.place_category == *i,
-                            RichText::new(&category.name).size(12.5),
-                        )
-                        .clicked()
-                    {
-                        state.place_category = *i;
-                        state.place_group = 0;
-                    }
-                }
-            });
+            let options: Vec<(usize, String)> = categories
+                .iter()
+                .map(|(i, c)| (*i, c.name.clone()))
+                .collect();
+            if let Some(c) = gallery::dropdown(ui, "Category", &state.place_category, &options) {
+                state.place_category = c;
+                state.place_group = 0;
+            }
         }
         let Some(category) = catalog.categories.get(state.place_category) else {
             return;
@@ -504,20 +482,15 @@ fn catalog(ui: &mut Ui, session: &mut Session, section: Section) {
             .min(category.groups.len().saturating_sub(1));
         if category.groups.len() > 1 {
             ui.add_space(2.0);
-            ui.horizontal_wrapped(|ui| {
-                ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
-                for (i, group) in category.groups.iter().enumerate() {
-                    if ui
-                        .selectable_label(
-                            state.place_group == i,
-                            RichText::new(&group.name).size(11.5).color(MUTED),
-                        )
-                        .clicked()
-                    {
-                        state.place_group = i;
-                    }
-                }
-            });
+            let options: Vec<(usize, String)> = category
+                .groups
+                .iter()
+                .enumerate()
+                .map(|(i, g)| (i, g.name.clone()))
+                .collect();
+            if let Some(g) = gallery::dropdown(ui, "Group", &state.place_group, &options) {
+                state.place_group = g;
+            }
         }
         ui.add_space(6.0);
         if let Some(group) = category.groups.get(state.place_group) {
@@ -528,6 +501,7 @@ fn catalog(ui: &mut Ui, session: &mut Session, section: Section) {
                 ("place-grid", state.place_category, state.place_group),
                 &entries,
                 &current,
+                &colors,
             );
         }
     } else {
@@ -555,6 +529,7 @@ fn catalog(ui: &mut Ui, session: &mut Session, section: Section) {
                     ("place-search", &category.name, &group.name),
                     &entries,
                     &current,
+                    &colors,
                 ) {
                     chosen = Some(p);
                 }
@@ -677,6 +652,7 @@ pub(super) fn panel(ui: &mut Ui, session: &mut Session, sub: Sub) {
                     "Drag over blocks to make them the chosen kind.   Shift C"
                 },
             );
+            shape(ui, session, cells);
             section(ui, "Kind");
             let state = &mut session.blocks;
             let current = if cells { state.cell_kind } else { state.kind };
@@ -693,20 +669,29 @@ pub(super) fn panel(ui: &mut Ui, session: &mut Session, sub: Sub) {
                     state.kind = kind;
                 }
             }
-            shape(ui, session, cells);
         }
         Sub::Soil => {
+            shape(ui, session, true);
             let state = &mut session.blocks;
             section(ui, "Soil");
             if state.grounds.is_empty() {
                 note(ui, "This biome paints no soils.");
             }
-            let options: Vec<(u8, &str)> = state
+            let items: Vec<(u8, String, String)> = state
                 .grounds
                 .iter()
-                .map(|(v, n)| (*v, n.as_str()))
+                .map(|(v, n, texture)| (*v, n.clone(), previews::soil(texture)))
                 .collect();
-            if let Some(v) = segments(ui, state.ground, &options) {
+            let textures: Vec<String> = state.grounds.iter().map(|g| g.2.clone()).collect();
+            if let Some(v) = layers(
+                ui,
+                &mut state.palette,
+                "soils",
+                state.ground,
+                &items,
+                Icon::Ground,
+                |ui, palette, r, i| gallery::image(ui, r, palette.ground(ui.ctx(), &textures[i])),
+            ) {
                 state.ground = v;
             }
             note(ui, "Shift paints the base.");
@@ -717,38 +702,56 @@ pub(super) fn panel(ui: &mut Ui, session: &mut Session, sub: Sub) {
             {
                 session.blocks.open_ground = true;
             }
-            shape(ui, session, true);
         }
         Sub::CliffFace => {
+            shape(ui, session, true);
             let state = &mut session.blocks;
             section(ui, "Face");
-            let options: Vec<(u8, &str)> =
-                state.walls.iter().map(|(v, n)| (*v, n.as_str())).collect();
-            if let Some(v) = segments(ui, state.wall, &options) {
+            let items: Vec<(u8, String, String)> = state
+                .walls
+                .iter()
+                .map(|(v, n)| (*v, n.clone(), previews::wall(n)))
+                .collect();
+            if let Some(v) = layers(
+                ui,
+                &mut state.palette,
+                "faces",
+                state.wall,
+                &items,
+                Icon::Wall,
+                |_, _, _, _| false,
+            ) {
                 state.wall = v;
             }
             note(
                 ui,
                 "Paint the cells at a wall's top; Shift paints the biome's wall.",
             );
-            shape(ui, session, true);
         }
         Sub::Grass => {
+            shape(ui, session, true);
             let state = &mut session.blocks;
             section(ui, "Grass");
             if state.grasses.is_empty() {
                 note(ui, "This biome grows no grass.");
             }
-            let options: Vec<(u8, &str)> = state
+            let items: Vec<(u8, String, String)> = state
                 .grasses
                 .iter()
-                .map(|(v, n)| (*v, n.as_str()))
+                .map(|(v, n)| (*v, n.clone(), previews::grass(n)))
                 .collect();
-            if let Some(v) = segments(ui, state.grass, &options) {
+            if let Some(v) = layers(
+                ui,
+                &mut state.palette,
+                "grasses",
+                state.grass,
+                &items,
+                Icon::Grass,
+                |_, _, _, _| false,
+            ) {
                 state.grass = v;
             }
             note(ui, "Shift clears the grass.");
-            shape(ui, session, true);
         }
         Sub::Details => detail_settings(ui, session),
         Sub::Scatter => scatter_settings(ui, session),
@@ -912,9 +915,10 @@ fn sculpt_settings(ui: &mut Ui, session: &mut Session) {
     }
 }
 
-/// The Detail brush (D133): what it lays (a kind's pieces mixed, one piece, or nothing:
-/// the eraser), how wide it is, how much of the ground it covers, and how the pieces'
-/// size and turn vary.
+/// The Detail brush (D133): its brush first (how wide it is, how much of the ground it
+/// covers, how the pieces' size and turn vary), then what it lays: the set and the kind
+/// (a group of the set's pieces, or the eraser) in dropdowns, and a gallery of the kind's
+/// pieces, mixed or one by one.
 fn detail_settings(ui: &mut Ui, session: &mut Session) {
     use super::detail::{Pick as Laid, SCATTER_FROM, WIDEST};
     let Some(scene) = super::detail::sets(session) else {
@@ -927,64 +931,6 @@ fn detail_settings(ui: &mut Ui, session: &mut Session) {
     );
     let sets = &scene.light.biome.details;
     let state = &mut session.blocks;
-    if sets.len() > 1 {
-        section(ui, "Set");
-        let chosen = state.detail.set(sets).map(|s| s.id.clone());
-        let options: Vec<(Option<&str>, &str)> = sets
-            .iter()
-            .map(|s| (Some(s.id.as_str()), s.name.as_str()))
-            .collect();
-        if let Some(Some(id)) = segments(ui, chosen.as_deref(), &options) {
-            state.detail.set = id.to_string();
-        }
-    }
-    let Some(set) = state.detail.set(sets) else {
-        return;
-    };
-    let s = sets.iter().position(|x| x.id == set.id).unwrap_or(0) as u8;
-    let first = |group: &str| {
-        let at = set.pieces.iter().position(|p| p.group == group);
-        Choice::Mix(s, at.unwrap_or(0) as u16)
-    };
-    let pick = |choice: Choice, name: &str| Pick {
-        choice,
-        name: name.replace('-', " "),
-    };
-    // The kind: the eraser, or one of the set's groups.
-    section(ui, "Lays");
-    let mut kinds = vec![pick(Choice::Eraser, "Eraser")];
-    kinds.extend(set.groups().into_iter().map(|g| pick(first(g), g)));
-    let group = state.detail.group(set).map(str::to_string);
-    let current = group.as_deref().map_or(Choice::Eraser, first);
-    if let Some(choice) = tiles(ui, &mut state.palette, "detail-kind", current, &kinds) {
-        state.detail.pick = match choice {
-            Choice::Mix(_, i) => Laid::Group(set.pieces[i as usize].group.clone()),
-            _ => Laid::Eraser,
-        };
-    }
-    // One of the kind's pieces, or all of them mixed.
-    if let Some(group) = state.detail.group(set).map(str::to_string) {
-        section(ui, "Piece");
-        let mixed = first(&group);
-        let mut pieces = vec![pick(mixed, "Mixed")];
-        for (i, p) in set.pieces.iter().enumerate() {
-            if p.group == group {
-                pieces.push(pick(Choice::Piece(s, i as u16), &p.name));
-            }
-        }
-        let current = match &state.detail.pick {
-            Laid::Piece(name) => set
-                .piece(name)
-                .map_or(mixed, |(i, _)| Choice::Piece(s, i as u16)),
-            _ => mixed,
-        };
-        if let Some(choice) = tiles(ui, &mut state.palette, "detail-piece", current, &pieces) {
-            state.detail.pick = match choice {
-                Choice::Piece(_, i) => Laid::Piece(set.pieces[i as usize].name.clone()),
-                _ => Laid::Group(group),
-            };
-        }
-    }
     section(ui, "Brush   [ ]");
     let brush = &mut state.detail;
     ui.add(
@@ -1028,36 +974,92 @@ fn detail_settings(ui: &mut Ui, session: &mut Session) {
     } else {
         note(ui, "Click lays one · drag turns it · Shift erases.");
     }
+    section(ui, "Lays");
+    if sets.len() > 1 {
+        let chosen = state.detail.set(sets).map(|s| s.id.clone());
+        let options: Vec<(Option<String>, String)> = sets
+            .iter()
+            .map(|s| (Some(s.id.clone()), s.name.clone()))
+            .collect();
+        if let Some(Some(id)) = gallery::dropdown(ui, "Set", &chosen, &options) {
+            state.detail.set = id;
+        }
+    }
+    let Some(set) = state.detail.set(sets) else {
+        return;
+    };
+    let s = sets.iter().position(|x| x.id == set.id).unwrap_or(0) as u8;
+    let first = |group: &str| {
+        let at = set.pieces.iter().position(|p| p.group == group);
+        Choice::Mix(s, at.unwrap_or(0) as u16)
+    };
+    let pick = |choice: Choice, name: &str| Pick {
+        choice,
+        name: name.replace('-', " "),
+    };
+    // The kind: the eraser, or one of the set's groups.
+    let mut kinds: Vec<(Option<String>, String)> = vec![(None, "Eraser".into())];
+    kinds.extend(
+        set.groups()
+            .into_iter()
+            .map(|g| (Some(g.to_string()), g.replace('-', " "))),
+    );
+    let group = state.detail.group(set).map(str::to_string);
+    if let Some(kind) = gallery::dropdown(ui, "Kind", &group, &kinds) {
+        state.detail.pick = match kind {
+            Some(g) => Laid::Group(g),
+            None => Laid::Eraser,
+        };
+    }
+    // One of the kind's pieces, or all of them mixed.
+    if let Some(group) = state.detail.group(set).map(str::to_string) {
+        ui.add_space(6.0);
+        let mixed = first(&group);
+        let mut pieces = vec![pick(mixed, "Mixed")];
+        for (i, p) in set.pieces.iter().enumerate() {
+            if p.group == group {
+                pieces.push(pick(Choice::Piece(s, i as u16), &p.name));
+            }
+        }
+        let current = match &state.detail.pick {
+            Laid::Piece(name) => set
+                .piece(name)
+                .map_or(mixed, |(i, _)| Choice::Piece(s, i as u16)),
+            _ => mixed,
+        };
+        if let Some(choice) = tiles(ui, &mut state.palette, "detail-piece", current, &pieces) {
+            state.detail.pick = match choice {
+                Choice::Piece(_, i) => Laid::Piece(set.pieces[i as usize].name.clone()),
+                _ => Laid::Group(group),
+            };
+        }
+    } else {
+        ui.add_space(6.0);
+        let eraser = [pick(Choice::Eraser, "Eraser")];
+        tiles(
+            ui,
+            &mut state.palette,
+            "detail-eraser",
+            Choice::Eraser,
+            &eraser,
+        );
+    }
 }
 
-/// The Scatter brush (D164): the set it lays, its size, density and scale, and where it
-/// lays (anywhere, along a rim, a cliff's foot or a bank; a water set on water).
+/// The Scatter brush (D164): its brush first (size, density, scale, and where it lays:
+/// anywhere, along a rim, a cliff's foot or a bank; a water set on water), then the set
+/// it lays in a dropdown of their pictures, and a gallery of the set's pieces.
 fn scatter_settings(ui: &mut Ui, session: &mut Session) {
     use super::scatter::{Mode, REACH_MOST, WIDEST};
     let dressed = matches!(
         session.blocks.view,
         super::View::Generated | super::View::Split
     );
-    let brush = &mut session.blocks.scatter;
+    let state = &mut session.blocks;
+    let brush = &mut state.scatter;
     if brush.sets.is_empty() {
         note(ui, "No scatter sets: add one in landscape/scatter.");
         return;
-    }
-    section(ui, "Set");
-    let chosen = brush
-        .sets
-        .iter()
-        .find(|s| s.id == brush.set)
-        .unwrap_or(&brush.sets[0])
-        .id
-        .clone();
-    let options: Vec<(&str, &str)> = brush
-        .sets
-        .iter()
-        .map(|s| (s.id.as_str(), s.name.as_str()))
-        .collect();
-    if let Some(id) = segments(ui, chosen.as_str(), &options) {
-        brush.set = id.to_string();
     }
     let Some(set) = brush
         .sets
@@ -1068,7 +1070,6 @@ fn scatter_settings(ui: &mut Ui, session: &mut Session) {
     else {
         return;
     };
-    note(ui, &set.pieces.join(", "));
     section(ui, "Brush   [ ]");
     ui.add(
         egui::Slider::new(&mut brush.radius, 1.0..=WIDEST)
@@ -1100,7 +1101,6 @@ fn scatter_settings(ui: &mut Ui, session: &mut Session) {
     if brush.scale.is_some() && segment(ui, false, "Set's own scale") {
         brush.scale = None;
     }
-    section(ui, "Lays");
     if set.water {
         note(ui, "On water, densest at the banks.");
     } else {
@@ -1124,6 +1124,37 @@ fn scatter_settings(ui: &mut Ui, session: &mut Session) {
         note(ui, "Scenery shows in the Generated view.");
     }
     note(ui, "Drag to lay · Shift takes the set's pieces away.   U");
+    section(ui, "Set");
+    let items: Vec<(String, String, Option<String>)> = brush
+        .sets
+        .iter()
+        .map(|s| (s.id.clone(), s.name.clone(), Some(s.pieces.join(", "))))
+        .collect();
+    let palette = &mut state.palette;
+    if let Some(id) = gallery::picture_dropdown(ui, "Scatter set", &set.id, &items, |ui, r, id| {
+        if !gallery::image(ui, r, palette.preview(ui.ctx(), &previews::scatter(id))) {
+            gallery::sign(ui, r, Icon::Scatter);
+        }
+    }) {
+        state.scatter.set = id;
+    }
+    ui.add_space(6.0);
+    let pieces: Vec<(&String, &(String, f64))> = set.pieces.iter().zip(&set.scenery).collect();
+    let palette = &mut state.palette;
+    gallery::grid(
+        ui,
+        ("scatter-pieces", &set.id),
+        &pieces,
+        |ui, (name, (id, weight)), w| {
+            let tag = (*weight != 1.0).then(|| gallery::Tag::new(format!("×{weight}"), MUTED));
+            gallery::tile(ui, w, name, None, tag.as_ref(), false, false, |ui, r| {
+                if !gallery::image(ui, r, palette.preview(ui.ctx(), &previews::scenery(id))) {
+                    gallery::sign(ui, r, Icon::World);
+                }
+            });
+            false
+        },
+    );
 }
 
 /// A key's chip beside the view switch's buttons.

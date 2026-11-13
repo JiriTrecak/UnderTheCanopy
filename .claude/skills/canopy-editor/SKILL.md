@@ -226,6 +226,12 @@ The sidebar on the right of every editor: Claude (Anthropic, the default) or Ope
 - **Label new hand-drawn widgets** (`response.widget_info(...)`), so screen readers and the test can find them.
 - **Tabs and unsaved edits** (D175): closing a tab (its × or Cmd+W) with unsaved edits asks Save, Don't save or Cancel (`shell/prompts.rs`); Don't save gives that document's edits up (`Store::discard_where`). The Maps editor reopens the last map from the user folder's `editor/state.json`. A flow that leaves that file behind changes later captures: `editor-ui` removes it at the end of its last-map check.
 
+## Previews (D176)
+
+- **The map panel's galleries** show every placeable as a picture: block kinds, soils, wall faces, grass, detail pieces, patch recipes, scatter sets and their pieces, Place's catalog, the map's water. Sets and categories are dropdowns above them; the brush's settings come first. Camps are the content's camps (a leader and its followers, tagged Easy, Medium or Hard), not three strengths; MCP's `map_place` camp still takes a `tier`.
+- **Regenerate the pictures** after adding or changing a patch recipe, scatter set, scenery piece, soil, grass kind, wall face or water profile: `just previews` (everything, a few minutes) or `just previews patch scatter` (only those kinds: scenery, patch, scatter, soil, grass, wall, kind, water, base); `--missing` renders only what has none. They land in `base/previews/<kind>/<id>.jpg` (192 px JPEGs on a zinc stage, not cooked or shipped); commit them with the content. An open editor shows them at once.
+- New gallery widgets go through `world/gallery.rs` (`tile`, `grid`, `dropdown`, `picture_dropdown`), which label themselves for `capture-screens`.
+
 ## Pitfalls
 
 - **Large answers:** `list_elements` with no editor lists everything, which is large. Name the editor (maps, campaigns, units, abilities, effects, buildings, races, assets, lab).

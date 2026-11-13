@@ -379,7 +379,10 @@ pub fn place(
     };
     Ok(match tool {
         Placement::Camp => {
-            let (members, camp) = tools::camp(map, content, x, z, session.tools.tier);
+            let (members, camp) = match &session.tools.camp {
+                Some(c) => tools::camp_of(map, content, x, z, c.tier, &c.members()),
+                None => tools::camp(map, content, x, z, session.tools.tier),
+            };
             if members.is_empty() {
                 return Err("the content has no creeps for camps".into());
             }

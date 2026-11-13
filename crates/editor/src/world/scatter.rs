@@ -125,6 +125,8 @@ pub struct SetInfo {
     pub water: bool,
     /// Its pieces' scenery names, for the panel.
     pub pieces: Vec<String>,
+    /// Its pieces' scenery ids and weights, for their pictures.
+    pub scenery: Vec<(String, f64)>,
 }
 
 /// The sets of `content` as the panel offers them, ground sets first.
@@ -146,6 +148,11 @@ pub fn infos(content: &Content) -> Vec<SetInfo> {
                     .pieces
                     .iter()
                     .map(|p| scenery(&p.scenery).map_or(p.scenery.clone(), |s| s.name.clone()))
+                    .collect(),
+                scenery: set
+                    .pieces
+                    .iter()
+                    .map(|p| (p.scenery.clone(), p.weight.unwrap_or(1.0)))
                     .collect(),
             }
         })

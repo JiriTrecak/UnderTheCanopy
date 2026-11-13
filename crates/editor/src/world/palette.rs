@@ -21,6 +21,9 @@ pub enum Choice {
     Mix(u8, u16),
 }
 
+/// The generated previews' file type: small, lossy pictures of rendered stages.
+pub const PREVIEW_EXTENSION: &str = "jpg";
+
 /// Pictures smaller than this are taken from a larger mip.
 const SIZE: u32 = 96;
 
@@ -34,6 +37,12 @@ pub struct Palette {
     /// entry has no picture).
     pack: Option<Arc<Pack>>,
     icons: Vec<(String, Option<TextureHandle>)>,
+    /// The package's generated previews (`previews/`, `canopy previews`), and those shown so
+    /// far by key (none when the key has no picture).
+    previews: Option<std::path::PathBuf>,
+    shown: Vec<(String, Option<TextureHandle>)>,
+    /// When the previews' folder last changed (`canopy previews` touches it when done).
+    made: Option<std::time::SystemTime>,
 }
 
 impl std::fmt::Debug for Palette {
@@ -102,7 +111,54 @@ impl Palette {
             textures: Vec::new(),
             pack: Some(pack.clone()),
             icons: Vec::new(),
+            previews: None,
+            shown: Vec::new(),
+            made: None,
         }
+    }
+
+    /// Where the package's previews are (`<package>/previews`); pictures are read again
+    /// when the folder was made again.
+    pub fn set_previews(&mut self, dir: Option<std::path::PathBuf>) {
+        let made = dir
+            .as_ref()
+            .and_then(|d| std::fs::metadata(d).ok())
+            .and_then(|m| m.modified().ok());
+        if self.previews != dir || self.made != made {
+            self.previews = dir;
+            self.made = made;
+            self.shown.clear();
+        }
+    }
+
+    /// The generated preview `key` (`scenery/<id>`, `patch/<id>`, `soil/<texture>`…: the
+    /// file `previews/<key>.jpg`), if it has been made.
+    pub fn preview(&mut self, ctx: &egui::Context, key: &str) -> Option<egui::TextureId> {
+        if let Some((_, t)) = self.shown.iter().find(|(k, _)| k == key) {
+            return t.as_ref().map(TextureHandle::id);
+        }
+        let image = self
+            .previews
+            .as_ref()
+            .map(|dir| dir.join(format!("{key}.{PREVIEW_EXTENSION}")))
+            .and_then(|file| image::open(file).ok())
+            .map(|image| {
+                let image = image.to_rgba8();
+                ColorImage::from_rgba_unmultiplied(
+                    [image.width() as usize, image.height() as usize],
+                    image.as_raw(),
+                )
+            });
+        let handle = image.map(|image| {
+            ctx.load_texture(
+                format!("block-palette/preview/{key}"),
+                image,
+                egui::TextureOptions::LINEAR,
+            )
+        });
+        let id = handle.as_ref().map(TextureHandle::id);
+        self.shown.push((key.to_string(), handle));
+        id
     }
 
     /// The picture of pack entry `entry` (an icon's `…/image.png`), if it has one.

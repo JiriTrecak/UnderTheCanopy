@@ -687,46 +687,34 @@ pub fn paint_strip(ui: &Ui, rect: egui::Rect, strip: &[[u8; 3]]) {
 }
 
 /// The water picker (D171): the biome's own water, or any water profile of the packages
-/// (still pond, breezy lake). Returns the choice when it changed (`Some(None)`: back to
-/// the biome's own).
+/// (still pond, breezy lake), each with its preview. Returns the choice when it changed
+/// (`Some(None)`: back to the biome's own).
 fn water_picker(
     ui: &mut Ui,
     session: &mut Session,
     current: Option<&str>,
 ) -> Option<Option<String>> {
-    let name = |id: &str| {
+    let biome = session
+        .map
+        .as_ref()
+        .map_or_else(|| "wood-grave".to_string(), |m| m.biome().to_string());
+    let mut items: Vec<(Option<String>, String, Option<String>)> =
+        vec![(None, "The biome's own".to_string(), None)];
+    items.extend(
         session
             .blocks
             .waters
             .iter()
-            .find(|(w, _)| w == id)
-            .map_or(id.to_string(), |(_, n)| n.clone())
-    };
-    let shown = current.map_or("The biome's own".to_string(), name);
-    let mut chosen = None;
-    egui::ComboBox::from_id_salt("map-water")
-        .selected_text(shown)
-        .width(ui.available_width() - 8.0)
-        .show_ui(ui, |ui| {
-            if ui
-                .selectable_label(current.is_none(), "The biome's own")
-                .clicked()
-            {
-                chosen = Some(None);
-            }
-            for (id, name) in &session.blocks.waters {
-                if ui
-                    .selectable_label(current == Some(id.as_str()), name)
-                    .on_hover_text(id)
-                    .clicked()
-                {
-                    chosen = Some(Some(id.clone()));
-                }
-            }
-        })
-        .response
-        .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, true, "Water"));
-    chosen.filter(|c| c.as_deref() != current)
+            .map(|(id, name)| (Some(id.clone()), name.clone(), Some(id.clone()))),
+    );
+    let palette = &mut session.blocks.palette;
+    let current = current.map(str::to_string);
+    super::gallery::picture_dropdown(ui, "Water", &current, &items, |ui, r, id| {
+        let key = crate::previews::water(id.as_deref().unwrap_or(&format!("biome.{biome}")));
+        if !super::gallery::image(ui, r, palette.preview(ui.ctx(), &key)) {
+            super::gallery::sign(ui, r, crate::icons::Icon::Wave);
+        }
+    })
 }
 
 /// The atmosphere picker: the biome's own, or any atmosphere of the packages. Returns

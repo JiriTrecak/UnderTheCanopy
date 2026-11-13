@@ -16,6 +16,7 @@ mod live;
 mod options;
 mod paths;
 mod play;
+mod previews;
 mod replay;
 mod saves;
 mod screens;
@@ -72,6 +73,7 @@ fn main() -> Result<()> {
         Command::Replay {
             file, verify: true, ..
         } => replay::verify::run(&paths, file),
+        Command::Previews { kinds, missing } => previews::run(&paths, kinds, *missing),
         Command::Mcp => {
             canopy_editor::serve_headless(app::editor_setup(&paths)).map_err(anyhow::Error::msg)
         }

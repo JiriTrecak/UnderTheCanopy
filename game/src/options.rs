@@ -9,6 +9,8 @@
 //! canopy replay <out.utcr> --record <map> [--ticks <n>]  (records a stand-in match: a computer player's commands sent as a human's)
 //! canopy capture-screens --out <folder> [--size <w>x<h>] [--scale <s>] [--only releases|multiplayer|editor|blocks|shape|neutrals|settings|feedback|replays|campaign|editor-campaigns]
 //!                         [--data <folder>]
+//! canopy previews [scenery|patch|scatter|soil|grass|wall|kind|water|base]… [--missing]
+//!                 (the map panel's pictures, rendered into base/previews; D176)
 //! canopy shot --map <id> --camera <x,z,zoom[,yaw] | battle[,zoom]> --out <png>
 //!             [--tick <n>] [--players <n>] [--races <race,…>] [--crowd <n> | --gallery [--only <text>]] [--colors <i,j,…>] [--size <w>x<h>]
 //!             [--hour <h>] [--time <s>] [--frames <n>] [--no-shadows] [--pitch <deg>]
@@ -175,6 +177,8 @@ pub enum Command {
         /// `--record <map> [--ticks n]`: writes a stand-in match to `file` (developers).
         record: Option<(String, u32)>,
     },
+    /// Render the map panel's previews (`canopy previews [kind…] [--missing]`).
+    Previews { kinds: Vec<String>, missing: bool },
     /// Render every screen offscreen into a folder.
     CaptureScreens {
         out: PathBuf,
@@ -357,6 +361,9 @@ impl Options {
         let mut size = [1920, 1080];
         let mut shot = false;
         let mut capture = false;
+        let mut previews = false;
+        let mut kinds: Vec<String> = Vec::new();
+        let mut missing = false;
         let mut scale = 1.0f32;
         let mut only = None;
         let mut first = true;
@@ -371,6 +378,9 @@ impl Options {
             match arg.as_str() {
                 "shot" if first => shot = true,
                 "capture-screens" if first => capture = true,
+                "previews" if first => previews = true,
+                "--missing" if previews => missing = true,
+                kind if previews && !kind.starts_with("--") => kinds.push(kind.to_string()),
                 "--scale" => scale = value("--scale")?.parse().context("--scale")?,
                 "--only" if capture => only = Some(value("--only")?),
                 "play" if first => {}
@@ -549,7 +559,9 @@ impl Options {
             }
             first = false;
         }
-        if replay {
+        if previews {
+            options.command = Command::Previews { kinds, missing };
+        } else if replay {
             let file =
                 replay_file.context("replay needs a file: canopy replay <file.utcr> [--verify]")?;
             options.command = Command::Replay {
