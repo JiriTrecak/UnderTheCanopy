@@ -881,7 +881,8 @@ impl Rig {
             .mission
             .as_ref()
             .is_some_and(|m| m.cinema.on && m.error.is_none());
-        if let Some(m) = view0.mission.as_ref() {
+        let hidden = self.play.interface_hidden;
+        if let Some(m) = view0.mission.as_ref().filter(|_| !hidden || cinema) {
             ui.show("mission-hud", true);
             ui.frame(now.as_secs_f64());
             let icon = m
@@ -921,8 +922,8 @@ impl Rig {
             );
         }
         hud.update(ui, &self.play);
-        // Cinematic mode hides the HUD.
-        if cinema {
+        // Cinematic mode and the hidden interface hide the HUD.
+        if cinema || hidden {
             ui.show("hud", false);
         }
         // Atlas uploads are incremental and only this frame reaches the GPU.
@@ -930,7 +931,9 @@ impl Rig {
         let mut list = ui.frame(now.as_secs_f64()).clone();
         let world_ui = self.play.world_ui();
         overlay::draw(&mut list, screen.scale, &world_ui);
-        hud.draw_motes(&mut list, self.play.now(), screen.scale);
+        if !hidden {
+            hud.draw_motes(&mut list, self.play.now(), screen.scale);
+        }
         self.live.world_ui_input = super::run::world_ui_input(&world_ui, screen.scale, self.me);
         self.live.eye = Some(screen.camera.eye);
         self.renderer.set_cutaway(

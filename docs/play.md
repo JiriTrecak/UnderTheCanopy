@@ -59,6 +59,7 @@ Default keys follow the content (`base/rules/commands.json`: actions, categories
 | Enter | Chat (Enter sends, Escape closes; 300 characters). Single player shows the line at once; multiplayer sends it to the match server, which delivers it to every seat (D39). | as old |
 | F10, Menu button | Opens the game menu (`Event::OpenMenu`; the screens pause single player). | as old |
 | F9 (Ctrl+F3) | Debug overlay. | old F3 |
+| Alt+Z | Hides the interface (HUD, chat, mission panels, health bars, labels; the world, selection rings and markers stay; keys and the camera keep working). Alt+Z, Escape, Enter, the game menu or a pause bring it back. | old Ctrl+Shift+H; Alt+Z as Warcraft III |
 | Arrows, screen edges, wheel, PageUp/PageDown, middle drag | Camera (unchanged from M3). | as old |
 | Q / E, B (spectating) | Turn the view; jump to the largest fight. | new (not in the old game; fixed keys) |
 | Space, ← / → (replays) | Play and pause; skip 10 s back or ahead ([ui §Replays](ui.md#replays)). | new (D60) |

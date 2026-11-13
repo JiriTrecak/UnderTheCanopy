@@ -313,7 +313,7 @@ pub fn catalog() -> Vec<Entry> {
     }
     for (id, key) in [
         ("interface.gameMenu", "F10"),
-        ("interface.toggleHud", "Ctrl+Shift+KeyH"),
+        ("interface.toggleHud", "Alt+KeyZ"),
         ("interface.debug", "Ctrl+F3"),
         ("interface.cancel", "Escape"),
     ] {

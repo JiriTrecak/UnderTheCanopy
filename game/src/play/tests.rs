@@ -931,6 +931,40 @@ fn idle_workers_menu_keys_tab_and_chat() {
 }
 
 #[test]
+fn alt_z_hides_the_interface_and_the_keys_keep_working() {
+    let mut h = Harness::new(vec![]);
+    let alt_z = |h: &mut Harness| {
+        h.mods(Mods {
+            alt: true,
+            ..Mods::default()
+        });
+        h.key("Z");
+        h.mods(Mods::default());
+    };
+    h.play.take_events();
+    alt_z(&mut h);
+    assert!(h.play.interface_hidden);
+    let ui = h.play.world_ui();
+    assert!(ui.interface_hidden && !ui.deliveries, "no bars or labels");
+    // Hotkeys still act while hidden.
+    let idle = h.play.idle_workers();
+    h.key("F8");
+    assert_eq!(h.play.selection.ids(), idle.as_slice());
+    assert!(h.play.interface_hidden);
+    // Escape brings it back without opening the menu; Alt+Z toggles; Enter (chat) too.
+    h.play.take_events();
+    h.key("Escape");
+    assert!(!h.play.interface_hidden);
+    assert!(h.play.take_events().is_empty());
+    alt_z(&mut h);
+    alt_z(&mut h);
+    assert!(!h.play.interface_hidden);
+    alt_z(&mut h);
+    h.key("Enter");
+    assert!(!h.play.interface_hidden && h.play.chat_open);
+}
+
+#[test]
 fn the_idle_worker_key_skips_stunned_held_and_releasing_workers() {
     let mut h = Harness::new(vec![]);
     let idle = h.play.idle_workers();

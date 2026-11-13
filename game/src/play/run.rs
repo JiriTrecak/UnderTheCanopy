@@ -125,7 +125,6 @@ pub struct InMatch {
     cursor: Option<(f32, f32)>,
     drag: Option<(f32, f32)>,
     focused: bool,
-    hud_hidden: bool,
     last_tick: Option<u32>,
     camera_view: Option<CameraView>,
     /// The unit camera's blend between poses.
@@ -340,7 +339,6 @@ impl InMatch {
             cursor: None,
             drag: None,
             focused: true,
-            hud_hidden: false,
             last_tick: None,
             camera_view: None,
             follow: follow::Follow::default(),
@@ -594,13 +592,6 @@ impl InMatch {
                     self.sim.control(sim::Control::Autoplay(control));
                     return;
                 }
-            }
-            // Escape also brings a hidden HUD back (old `enableHudToggle`).
-            if shortcuts.contains(&Shortcut::ToggleHud)
-                || (self.hud_hidden && code == KeyCode::Escape)
-            {
-                self.hud_hidden = !self.hud_hidden;
-                return;
             }
             // Spectators jump to the largest fight.
             if code == KeyCode::KeyB
@@ -1113,7 +1104,7 @@ impl InMatch {
         // 2026-10-25: unlike Warcraft III, which lets go of it).
         let cinema = self.cinema_on();
         host.audio.set_duck(cinema);
-        ui.show("hud", !self.hud_hidden && !cinema);
+        ui.show("hud", !self.play.interface_hidden && !cinema);
         for name in self.hud.take_image_requests() {
             // Each image is uploaded and registered once (missing ones are not retried).
             if !self.images.insert(name.clone()) {
@@ -1241,7 +1232,9 @@ impl InMatch {
             return;
         };
         overlay::draw(list, screen.scale, &self.play.world_ui());
-        self.hud.draw_motes(list, self.play.now(), screen.scale);
+        if !self.play.interface_hidden {
+            self.hud.draw_motes(list, self.play.now(), screen.scale);
+        }
     }
 
     /// Renders the frame into `output` with the UI (already submitted to the renderer's
@@ -1368,6 +1361,7 @@ pub(crate) fn world_ui_input(
             .map(|r| [r.position[0], r.position[1], r.radius]),
         network: world_ui.network.clone(),
         deliveries: world_ui.deliveries,
+        overlays: !world_ui.interface_hidden,
         ..WorldUiInput::default()
     }
 }

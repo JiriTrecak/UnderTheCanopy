@@ -186,7 +186,7 @@ Nothing a player notices first is still open; the remaining rows are small. Owne
 | Live 3D portrait | `selectionPortrait.ts` | done (no rim light, D40) | capture `m3-effects/ui-observer-all-bars-portrait.png` |
 | HUD size 30–100 % | `--hud-scale` | done | `apply_hud` |
 | **HUD layout: spread / compact (≤ 1240 px, centred)** | `data-layout=compact` | done (added) | `Hud::dock_scale`, `the_compact_hud_is_at_most_1240_pixels_wide` |
-| Hide / show HUD (Ctrl+Shift+H); Esc brings it back | `enableHudToggle` | done (Esc added) | `run.rs` |
+| Hide / show HUD (Ctrl+Shift+H); Esc brings it back | `enableHudToggle` | done (Esc added; Alt+Z by default, hides bars and labels too) | `play/mod.rs` |
 | Unit cards for groups (health, click focus, double click isolate, Shift remove) | `cards` | done | `Play::card_click` |
 | Queued orders of the focus with tooltips | `unitOrderCard` | done | `Hud::order_queue` |
 | Tooltips: title with key, cost rows in display order, description, reason, eligible actors, autocast note | `CommandTooltips` | done | `Hud::tooltip` |

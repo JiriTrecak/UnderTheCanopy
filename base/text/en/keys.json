@@ -36,7 +36,7 @@
   "keys.interface.cancel": "Cancel targeting",
   "keys.interface.debug": "Debug overlay",
   "keys.interface.gameMenu": "Game menu",
-  "keys.interface.toggleHud": "Toggle HUD",
+  "keys.interface.toggleHud": "Hide interface",
   "keys.inventory.slot": "Use inventory slot {number}",
   "keys.numpad": "Num {number}",
   "keys.page-down": "PgDn",
