@@ -52,5 +52,14 @@
     "size": "small",
     "height": 3.3
   },
-  "modelScale": 1.65
+  "modelScale": 1.65,
+  "presentation": {
+    "voice": {
+      "select": "sound.ants.worker.select",
+      "order": "sound.ants.worker.order",
+      "attack": "sound.ants.worker.attack",
+      "annoyed": "sound.ants.worker.annoyed",
+      "ready": "sound.ants.worker.ready"
+    }
+  }
 }

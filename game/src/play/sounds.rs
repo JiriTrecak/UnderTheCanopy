@@ -4,7 +4,7 @@
 //! named by content, nothing here names a sound.
 
 use super::{Answer, Cue, know::Knowledge};
-use canopy_audio::{At, Audio, LoopGroup};
+use canopy_audio::{At, Audio, Category, LoopGroup};
 use canopy_content::Content;
 use canopy_render::environment::Ambience;
 
@@ -19,6 +19,9 @@ pub struct MatchSounds {
     ambience: Option<Ambience>,
     /// The spoken line playing, by its dialogue id.
     line: Option<u32>,
+    /// The unit being pestered and how many of its annoyed lines it has said: they come
+    /// in order, as Warcraft III's do, and a new answer starts them over.
+    annoyed: Option<(u32, usize)>,
     ended: bool,
 }
 
@@ -39,6 +42,7 @@ impl MatchSounds {
             music,
             ambience,
             line: None,
+            annoyed: None,
             ended: false,
         }
     }
@@ -76,8 +80,31 @@ impl MatchSounds {
     }
 
     /// Plays what the player asked for: units answering, messages a race voices.
-    pub fn cues(&self, audio: &mut Audio, content: &Content, know: &Knowledge, cues: Vec<Cue>) {
+    pub fn cues(&mut self, audio: &mut Audio, content: &Content, know: &Knowledge, cues: Vec<Cue>) {
         for cue in cues {
+            if let Cue::Answer { unit, answer } = &cue {
+                if *answer == Answer::Annoyed
+                    && let Some(event) = know
+                        .def_of(*unit)
+                        .and_then(|d| d.presentation.as_ref()?.voice.as_ref()?.annoyed.as_ref())
+                        .and_then(|id| audio.event(id.as_str()))
+                {
+                    let said = match self.annoyed {
+                        Some((pestered, said)) if pestered == *unit => said,
+                        _ => 0,
+                    };
+                    // A click while it is still complaining lets it finish.
+                    if said > 0 && audio.speaking(Category::Voice) {
+                        continue;
+                    }
+                    audio.play_event_clip(event, said, At::Listener);
+                    self.annoyed = Some((*unit, said + 1));
+                    continue;
+                }
+                if *answer != Answer::Ready {
+                    self.annoyed = None;
+                }
+            }
             let id = match &cue {
                 Cue::Answer { unit, answer } => know
                     .def_of(*unit)

@@ -29,7 +29,8 @@
       "Fruit sites have four gnaw spots: two in front take two workers, two on the flanks take three, so ten workers saturate a fruit. Waiting workers stand aside.",
       "Map editor: main bases and expansions are placed as one object, with a live preview, a pad under the hall and three fruit kinds.",
       "Map editor: the Patch tool paints lush forest-floor groves as one piece, light at the edge and dense at the heart.",
-      "Map editor: Ground textures window: set each ground layer's scale, tint and blend live, swap its texture, and try a texture from disk."
+      "Map editor: Ground textures window: set each ground layer's scale, tint and blend live, swap its texture, and try a texture from disk.",
+      "Ant Workers have their own voice."
     ],
     "improved": [
       "Big battles run steadier: the simulation and falling bodies get priority, and settled bodies cost nothing",
@@ -73,7 +74,8 @@
       "Water lives: clear shallows by the banks fade into a dark deep, wind ripples drift over open water, and reflections waver with the waves. Four water presets: still pond, forest pond, breezy lake and wild water.",
       "Camera scrolling is faster and follows the zoom; keyboard and edge scroll speeds are in the settings.",
       "Unit speeds follow clear tiers: heroes are as quick as the army, siege is slow, flyers are fast.",
-      "Workers gnaw fruit faster to match their new speed; ten workers still saturate a fruit."
+      "Workers gnaw fruit faster to match their new speed; ten workers still saturate a fruit.",
+      "Pestering a unit plays its complaints in order, Warcraft style."
     ],
     "fixed": [
       "Changing a map's weather or time of day in the editor no longer resets its atmosphere.",

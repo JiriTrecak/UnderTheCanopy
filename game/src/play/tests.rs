@@ -4,7 +4,7 @@
 //! and that the simulation accepts them. Headless: no window, GPU or UI.
 
 use super::{
-    Event, Mode, Play, Sink,
+    Answer, Cue, Event, Mode, Play, Sink,
     input::{Button, Input, Mods},
     know::Knowledge,
     picking::{Body, Screen},
@@ -294,6 +294,33 @@ fn clicks_select_one_shift_toggles_and_a_double_click_selects_the_type() {
     );
     assert!(h.play.selection.ids().is_empty());
     assert!(h.take().is_empty(), "selection sends nothing");
+}
+
+#[test]
+fn pestering_a_unit_annoys_it_for_as_long_as_the_clicks_keep_coming() {
+    let mut h = Harness::new(vec![]);
+    let worker = h.mine(fx::WORKER)[0];
+    h.play.take_cues();
+    let answers = |h: &mut Harness, clicks: usize| {
+        for _ in 0..clicks {
+            h.click(worker);
+        }
+        h.play
+            .take_cues()
+            .into_iter()
+            .filter_map(|cue| match cue {
+                Cue::Answer { unit, answer } if unit == worker => Some(answer),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    // The fourth click annoys it, and every click after that is its next complaint.
+    let mut expected = vec![Answer::Select; 3];
+    expected.extend([Answer::Annoyed; 4]);
+    assert_eq!(answers(&mut h, 7), expected);
+    // Left alone a while, it answers plainly again.
+    h.advance(2000);
+    assert_eq!(answers(&mut h, 1), [Answer::Select]);
 }
 
 #[test]

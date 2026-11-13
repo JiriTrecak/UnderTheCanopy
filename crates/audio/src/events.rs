@@ -115,6 +115,16 @@ impl SoundBank {
     /// A start of `event` at `now` (seconds on its category's clock), or `None` while its
     /// cooldown runs.
     pub fn start(&mut self, event: EventId, now: f64) -> Option<Start> {
+        self.start_with(event, now, None)
+    }
+
+    /// A start of `event` with its clip number `index` (counted round its clips), for
+    /// clips heard in order: a unit's annoyed lines.
+    pub fn start_clip(&mut self, event: EventId, index: usize, now: f64) -> Option<Start> {
+        self.start_with(event, now, Some(index))
+    }
+
+    fn start_with(&mut self, event: EventId, now: f64, index: Option<usize>) -> Option<Start> {
         let mut roll = {
             let seed = &mut self.seed;
             move || {
@@ -135,8 +145,12 @@ impl SoundBank {
             return None;
         }
         let count = e.clips.len();
-        let mut pick = ((roll() * count as f64) as usize).min(count - 1);
+        let mut pick = index.map_or_else(
+            || ((roll() * count as f64) as usize).min(count - 1),
+            |i| i % count,
+        );
         if let Some((last, _)) = e.last
+            && index.is_none()
             && count > 1
             && pick == last
         {

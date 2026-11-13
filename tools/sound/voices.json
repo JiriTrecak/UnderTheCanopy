@@ -1,4 +1,10 @@
 {
+  "speaker.ant-worker": {
+    "description": "A busy worker ant, a grown man in his thirties, always in a hurry: a quick, clipped, slightly gravelly mid-range voice, talking fast between jobs, mildly annoyed at being interrupted, snarky and sarcastic with a sharp dry wit, exasperated sighs in his tone. Never childish, squeaky or cartoonish: an adult with somewhere to be. He speaks English with a soft, neutral accent, close to the microphone in a quiet room, performing a character in a fantasy strategy game.",
+    "model": "eleven_ttv_v3",
+    "preview": "take-1-3.mp3",
+    "voice_id": "6nMj02S2AzpWBDMpKRaL"
+  },
   "speaker.aurelith": {
     "description": "A young queen in her mid-twenties: a clear, warm mezzo-soprano voice with quiet authority, compassionate yet fierce and certain, a hint of pride. Regal but not cold, youthful and alive, never breathy. She speaks English with a soft, neutral accent, close to the microphone in a quiet room, performing a character in a fantasy game.",
     "model": "eleven_ttv_v3",

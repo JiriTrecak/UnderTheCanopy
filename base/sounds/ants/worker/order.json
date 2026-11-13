@@ -1,0 +1,12 @@
+{
+  "id": "sound.ants.worker.order",
+  "category": "voice",
+  "clips": [
+    "asset.audio.voice.ants-worker-order-1",
+    "asset.audio.voice.ants-worker-order-2",
+    "asset.audio.voice.ants-worker-order-3",
+    "asset.audio.voice.ants-worker-order-4",
+    "asset.audio.voice.ants-worker-order-5",
+    "asset.audio.voice.ants-worker-order-6"
+  ]
+}

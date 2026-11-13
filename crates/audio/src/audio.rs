@@ -214,8 +214,22 @@ impl Audio {
     /// category. `None` while its cooldown runs or when the sound is dropped. A unit's
     /// answer or a spoken line ends the one before it.
     pub fn play_event(&mut self, event: EventId, at: At) -> Option<Handle> {
+        self.play_event_with(event, None, at)
+    }
+
+    /// Starts a sound event with its clip number `index` (counted round its clips), as
+    /// [`Self::play_event`]: for clips heard in order.
+    pub fn play_event_clip(&mut self, event: EventId, index: usize, at: At) -> Option<Handle> {
+        self.play_event_with(event, Some(index), at)
+    }
+
+    fn play_event_with(&mut self, event: EventId, index: Option<usize>, at: At) -> Option<Handle> {
         let category = self.bank.category(event);
-        let start = self.bank.start(event, self.clocks.now(category))?;
+        let now = self.clocks.now(category);
+        let start = match index {
+            Some(index) => self.bank.start_clip(event, index, now),
+            None => self.bank.start(event, now),
+        }?;
         if category.exclusive()
             && let Some(before) = self.exclusive.remove(&category)
         {

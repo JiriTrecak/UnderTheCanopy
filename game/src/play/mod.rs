@@ -1041,11 +1041,8 @@ impl Play {
             } else {
                 Answer::Select
             };
-            self.answered = Some((
-                unit,
-                if clicks >= ANNOY_CLICKS { 0 } else { clicks },
-                self.now,
-            ));
+            // Clicking on keeps it annoyed: each further click is its next annoyed line.
+            self.answered = Some((unit, clicks, self.now));
             self.cues.push(Cue::Answer { unit, answer });
         }
         self.selection.set(ids, focus, |id| k.card_order(id));

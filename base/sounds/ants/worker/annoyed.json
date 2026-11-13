@@ -1,0 +1,13 @@
+{
+  "id": "sound.ants.worker.annoyed",
+  "category": "voice",
+  "clips": [
+    "asset.audio.voice.ants-worker-annoyed-1",
+    "asset.audio.voice.ants-worker-annoyed-2",
+    "asset.audio.voice.ants-worker-annoyed-3",
+    "asset.audio.voice.ants-worker-annoyed-4",
+    "asset.audio.voice.ants-worker-annoyed-5",
+    "asset.audio.voice.ants-worker-annoyed-6",
+    "asset.audio.voice.ants-worker-annoyed-7"
+  ]
+}

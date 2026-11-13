@@ -1,0 +1,8 @@
+{
+  "id": "sound.ants.worker.ready",
+  "category": "voice",
+  "clips": [
+    "asset.audio.voice.ants-worker-ready-1",
+    "asset.audio.voice.ants-worker-ready-2"
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "provider": "elevenlabs",
+  "kind": "line",
+  "spec": {
+    "name": "v-worker-order-5",
+    "kind": "line",
+    "line": "voice.ants.worker.order-5",
+    "speaker": "speaker.ant-worker",
+    "model": "eleven_v3",
+    "settings": {
+      "stability": 0.5,
+      "speed": 1.0
+    },
+    "takes": 1,
+    "dir": "base/assets/audio/voices/ants/worker/order-5",
+    "id": "asset.audio.voice.ants-worker-order-5",
+    "title": "Ants worker: Chew, spit, build.",
+    "event": {
+      "id": "sound.ants.worker.order",
+      "category": "voice"
+    }
+  },
+  "takes": [
+    "take-1.mp3"
+  ],
+  "picked": "take-1.mp3",
+  "request": {
+    "text": "Chew, spit, build.",
+    "model_id": "eleven_v3",
+    "voice_settings": {
+      "stability": 0.5,
+      "speed": 1.0
+    }
+  },
+  "endpoint": "/v1/text-to-speech/6nMj02S2AzpWBDMpKRaL",
+  "text": "Chew, spit, build.",
+  "voice": {
+    "description": "A busy worker ant, a grown man in his thirties, always in a hurry: a quick, clipped, slightly gravelly mid-range voice, talking fast between jobs, mildly annoyed at being interrupted, snarky and sarcastic with a sharp dry wit, exasperated sighs in his tone. Never childish, squeaky or cartoonish: an adult with somewhere to be. He speaks English with a soft, neutral accent, close to the microphone in a quiet room, performing a character in a fantasy strategy game.",
+    "model": "eleven_ttv_v3",
+    "preview": "take-1-3.mp3",
+    "voice_id": "6nMj02S2AzpWBDMpKRaL"
+  }
+}
