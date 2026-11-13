@@ -107,6 +107,18 @@ pub struct Overlay {
     /// The ghost of what Place would put down: where (model space to world), its owner's
     /// colour, and whether it may stand there.
     pub ghost: Option<(glam::Mat4, Option<[f32; 3]>, bool)>,
+    /// The walk's stand-in (D177).
+    pub walker: Option<Walker>,
+}
+
+/// The walk's stand-in as drawn: its model (pack entry), where it stands, its owner's
+/// colour and its blended clips.
+#[derive(Debug, Clone)]
+pub struct Walker {
+    pub model: String,
+    pub transform: glam::Mat4,
+    pub owner: Option<[f32; 3]>,
+    pub poses: canopy_scene::animation::Poses,
 }
 
 /// One picture of a scene in a light of its own (the atmosphere workbench, D124).
@@ -143,6 +155,8 @@ pub struct SceneShot {
     pub details: Option<Details>,
     /// The biome's ground layers as the Ground textures window has them (D171).
     pub ground_look: Option<Arc<crate::ground::Shot>>,
+    /// Look through this camera instead of `camera`: the walk's (D177).
+    pub close: Option<CameraView>,
 }
 
 /// A pane's picture read back: RGBA8, display values.
@@ -432,6 +446,17 @@ impl Stage {
                 }
             })
             .collect();
+        let walker = shot.overlay.walker.as_ref().map(|w| {
+            let index = match self.models.iter().position(|l| *l == w.model) {
+                Some(i) => i as u32,
+                None => {
+                    self.models.push(w.model.clone());
+                    joined = true;
+                    (self.models.len() - 1) as u32
+                }
+            };
+            (index, w)
+        });
         if joined {
             self.renderer
                 .sync_actor_models(gpu, &self.pack, &self.models);
@@ -461,18 +486,28 @@ impl Stage {
             }
             self.actors.push(ghost);
         }
+        // The walk's stand-in, posed by its clips (D177).
+        if let Some((index, w)) = walker {
+            let mut actor = ActorInstance::rest(index, w.transform);
+            actor.owner_color = w.owner;
+            actor.poses = w.poses.poses;
+            actor.pose_count = w.poses.count;
+            self.actors.push(actor);
+        }
         self.renderer.set_actors(&self.actors);
         let (eye, target) = shot.camera.eye_target(shot.ground);
         let distance = shot.camera.distance.max(1.0);
         let aspect = size[0] as f32 / size[1].max(1) as f32;
-        let camera = CameraView::look_at(
-            eye,
-            target,
-            shot.camera.fov_y(aspect),
-            aspect,
-            distance * 0.02,
-            distance * 6.0,
-        );
+        let camera = shot.close.unwrap_or_else(|| {
+            CameraView::look_at(
+                eye,
+                target,
+                shot.camera.fov_y(aspect),
+                aspect,
+                distance * 0.02,
+                distance * 6.0,
+            )
+        });
         let seconds = self.started.elapsed().as_secs_f32();
         if shot.panes.is_empty() {
             self.fit_panes(gpu, egui, 0);

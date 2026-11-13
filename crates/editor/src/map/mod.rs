@@ -173,7 +173,7 @@ pub struct Built {
 impl Built {
     /// The ground height at world (x, z) as the world shows it: the generated surface, or
     /// the block view's sculpted one.
-    fn ground(&self, map: &UtcMap, x: f64, z: f64) -> f64 {
+    pub(crate) fn ground(&self, map: &UtcMap, x: f64, z: f64) -> f64 {
         self.field.sample(x, z)
             + if self.surface.shaped() {
                 self.surface.lift(x, z)
