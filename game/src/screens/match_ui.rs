@@ -770,7 +770,15 @@ pub enum MenuPage {
     Surrender,
 }
 
-pub fn show_game_menu(host: &mut UiHost, playing: &Playing, page: MenuPage, status: &str) {
+/// The game menu over a match; `testing`: the editor's Test in game, whose Surrender
+/// goes straight back to the editor.
+pub fn show_game_menu(
+    host: &mut UiHost,
+    playing: &Playing,
+    page: MenuPage,
+    status: &str,
+    testing: bool,
+) {
     let ui = &mut host.ui;
     let local = !playing.networked;
     let decided = playing.outcome.is_some();
@@ -834,7 +842,16 @@ pub fn show_game_menu(host: &mut UiHost, playing: &Playing, page: MenuPage, stat
     widgets::enabled(
         ui,
         "game-menu/main/surrender",
-        playing.me.is_some() && !decided,
+        testing || (playing.me.is_some() && !decided),
+    );
+    widgets::text(
+        ui,
+        "game-menu/main/surrender",
+        &if testing {
+            tr!("ui.game-menu.back-to-editor")
+        } else {
+            tr!("ui.game-menu.surrender")
+        },
     );
     // A networked match pauses for everyone (three times per player, D107).
     let pauses_left = canopy_net::wire::PAUSES.saturating_sub(playing.net.pauses_used);

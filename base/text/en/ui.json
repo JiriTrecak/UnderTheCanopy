@@ -52,6 +52,7 @@
   "ui.game-menu.skirmish-menu": "Skirmish menu",
   "ui.game-menu.submit-feedback": "Submit feedback",
   "ui.game-menu.surrender": "Surrender",
+  "ui.game-menu.back-to-editor": "Back to editor",
   "ui.game-menu.pause-match": "Pause match",
   "ui.hud.colony-overview": "Colony overview",
   "ui.hud.debug": "Debug",

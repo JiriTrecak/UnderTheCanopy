@@ -231,6 +231,9 @@ pub struct Game {
     clear_actors: bool,
     /// Test in game: the game's own data while a match plays the editor's.
     testing: Option<Arc<GameData>>,
+    /// The test match was given up from its game menu: back to the editor at once,
+    /// wherever the match would have returned to.
+    to_editor: bool,
     /// The feedback form, its screenshot and the reports going out (D59).
     feedback: feedback::FeedbackForm,
     grab: crate::feedback::grab::Grab,
@@ -357,6 +360,7 @@ impl Game {
             apply_all: true,
             clear_actors: false,
             testing: None,
+            to_editor: false,
             feedback: feedback::FeedbackForm::default(),
             grab: crate::feedback::grab::Grab::default(),
             feedback_server: None,
@@ -455,9 +459,11 @@ impl Game {
 
     /// The test match was left: the game's own data is back. True once, when it happens.
     pub fn test_finished(&mut self) -> bool {
-        if self.testing.is_none() || !matches!(self.flow.screen(), Screen::MainMenu) {
+        let given_up = self.to_editor && !self.flow.in_match();
+        if self.testing.is_none() || !(given_up || matches!(self.flow.screen(), Screen::MainMenu)) {
             return false;
         }
+        self.to_editor = false;
         self.data = self.testing.take();
         true
     }
@@ -2304,6 +2310,11 @@ impl Game {
             }
             "gm.page-back" if clicked => self.menu_page = MenuPage::Main,
             "gm.load" if clicked => self.open_saves(),
+            // Test in game: Back to editor, at once (no surrender, no result).
+            "gm.surrender" if clicked && self.testing.is_some() => {
+                self.to_editor = true;
+                self.apply(Intent::LeaveMatch);
+            }
             "gm.restart" | "gm.surrender" | "gm.exit" if clicked => {
                 self.menu_status.clear();
                 self.menu_page = match name {
@@ -3102,6 +3113,7 @@ impl Game {
                     playing,
                     self.menu_page,
                     &self.menu_status,
+                    self.testing.is_some(),
                 );
             }
             if let (Some(result), Some(Overlay::Result)) = (&self.result, top) {
