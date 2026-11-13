@@ -76,8 +76,7 @@
       "Camera scrolling is faster and follows the zoom; keyboard and edge scroll speeds are in the settings.",
       "Unit speeds follow clear tiers: heroes are as quick as the army, siege is slow, flyers are fast.",
       "Workers gnaw fruit faster to match their new speed; ten workers still saturate a fruit.",
-      "Pestering a unit plays its complaints in order, Warcraft style.",
-      "Map editor: everything you place or paint shows as a picture in a gallery, with sets in dropdowns and camps by their creeps."
+      "Pestering a unit plays its complaints in order, Warcraft style."
     ],
     "fixed": [
       "Changing a map's weather or time of day in the editor no longer resets its atmosphere.",
