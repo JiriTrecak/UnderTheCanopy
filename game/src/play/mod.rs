@@ -179,6 +179,8 @@ pub struct WorldUi {
     pub network: Vec<[f32; 3]>,
     /// Deliveries into the viewer's stock rise as "+N" text (a setting).
     pub deliveries: bool,
+    /// The interface is hidden: no health bars, badges or labels over bodies.
+    pub interface_hidden: bool,
 }
 
 /// A ground ring (world units).
@@ -295,6 +297,10 @@ pub struct Play {
     pub sent: Vec<(Duration, Action)>,
     /// The unit camera (J cycles it; Escape and camera jumps return to RTS).
     pub camera_mode: follow::CameraMode,
+    /// The interface is hidden (Alt+Z by default, as in Warcraft III): the HUD, chat,
+    /// mission panels, health bars and labels go; the world, selection rings, markers
+    /// and the keys stay. Escape, Enter (chat) and the game menu bring it back.
+    pub interface_hidden: bool,
 }
 
 impl Play {
@@ -349,6 +355,7 @@ impl Play {
             show_network: false,
             sent: Vec::new(),
             camera_mode: follow::CameraMode::Rts,
+            interface_hidden: false,
         };
         // Facts from before the match was shown are not news.
         play.seen_fact = play.know.view.facts.last().map(|f| f.id);
@@ -913,7 +920,8 @@ impl Play {
             aim: self.aim(),
             tree: self.tree_ring(),
             network: self.network_discs(),
-            deliveries: self.delivery_text,
+            deliveries: self.delivery_text && !self.interface_hidden,
+            interface_hidden: self.interface_hidden,
         }
     }
 
@@ -1380,7 +1388,13 @@ impl Play {
 
     fn key(&mut self, key: &'static str) {
         if key == "Enter" {
+            self.interface_hidden = false;
             self.chat_open = true;
+            return;
+        }
+        // Escape brings a hidden interface back first (old `enableHudToggle`).
+        if key == "Escape" && self.interface_hidden {
+            self.interface_hidden = false;
             return;
         }
         // The engine's shortcuts from the player's bindings, then the content's command
@@ -1456,6 +1470,12 @@ impl Play {
             }
             Shortcut::Inventory(slot) => self.use_item(slot),
             Shortcut::GameMenu => self.events.push(Event::OpenMenu),
+            Shortcut::ToggleHud => {
+                self.interface_hidden = !self.interface_hidden;
+                if self.interface_hidden {
+                    self.chat_open = false;
+                }
+            }
             Shortcut::Cancel => {
                 if self.mode != Mode::Idle {
                     self.mode = Mode::Idle;
@@ -1495,7 +1515,6 @@ impl Play {
             | Shortcut::HealthAll
             | Shortcut::HealthFriendly
             | Shortcut::HealthEnemy
-            | Shortcut::ToggleHud
             | Shortcut::Debug
             | Shortcut::TakeOver
             | Shortcut::AutoplayFaster

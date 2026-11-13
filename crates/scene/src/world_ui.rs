@@ -93,6 +93,9 @@ pub struct WorldUiInput {
     pub network: Vec<[f32; 3]>,
     /// Goods arriving in the viewer's stock rise as floating "+N" text (a setting).
     pub deliveries: bool,
+    /// Health bars, badges and labels over bodies (off while the game's interface is
+    /// hidden).
+    pub overlays: bool,
     /// The walking surface's revision: while it stays the same `Some`, the ground under
     /// buildings has not changed, so their contact shadows are kept from earlier frames
     /// instead of being draped again. `None` drapes them every frame.
@@ -114,6 +117,7 @@ impl Default for WorldUiInput {
             tree: None,
             network: Vec::new(),
             deliveries: true,
+            overlays: true,
             ground_revision: None,
         }
     }
@@ -722,12 +726,14 @@ impl WorldUi {
         // Bars, badges and labels, farthest first so nearer ones draw on top.
         let mut order = std::mem::take(&mut self.order);
         order.clear();
-        order.extend(
-            bodies
-                .iter()
-                .enumerate()
-                .map(|(i, b)| (camera.eye.distance_squared(at(b)), i)),
-        );
+        if input.overlays {
+            order.extend(
+                bodies
+                    .iter()
+                    .enumerate()
+                    .map(|(i, b)| (camera.eye.distance_squared(at(b)), i)),
+            );
+        }
         // Equal distances keep the bodies' order (as a stable sort would) without the
         // stable sort's scratch allocation.
         order.sort_unstable_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));

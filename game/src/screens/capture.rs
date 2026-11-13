@@ -3019,6 +3019,23 @@ fn a_match(rig: &mut Rig) -> Result<()> {
     }
     rig.settle(0.1);
     rig.shoot("match-chat")?;
+    // Alt+Z hides the interface; the game menu brings it back.
+    if let Some(p) = &mut rig.game.playing {
+        p.game.play.interface_hidden = true;
+    }
+    rig.settle(0.1);
+    rig.shoot("match-interface-hidden")?;
+    rig.game.apply(Intent::Show(Overlay::GameMenu));
+    rig.settle(0.1);
+    rig.game.apply(Intent::Back);
+    rig.settle(0.1);
+    anyhow::ensure!(
+        rig.game
+            .playing
+            .as_ref()
+            .is_some_and(|p| !p.game.play.interface_hidden),
+        "the game menu brings the interface back"
+    );
 
     // The mission HUD with a sample mission state.
     let mut hud = MissionHud::new(vec![

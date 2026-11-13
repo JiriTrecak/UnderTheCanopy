@@ -2955,6 +2955,15 @@ impl Game {
             .playing
             .as_ref()
             .is_some_and(|p| p.newest().is_some_and(|s| s.view.mission.is_some()));
+        // A menu, a dialog or a pause brings a hidden interface back.
+        let mut hidden = false;
+        if let Some(p) = &mut self.playing {
+            if top.is_some() || p.net.paused.is_some() {
+                p.game.play.interface_hidden = false;
+            }
+            // Cinematic mode keeps its letterbox and lines.
+            hidden = p.game.play.interface_hidden && !p.game.play.cinema_on();
+        }
         let shows = [
             ("main-menu", screen == Screen::MainMenu),
             ("campaign", screen == Screen::Campaigns),
@@ -2964,13 +2973,13 @@ impl Game {
             ("replays", screen == Screen::Replays),
             (
                 "replay",
-                in_match && self.playing.as_ref().is_some_and(|p| p.watching.is_some()),
+                in_match && !hidden && self.playing.as_ref().is_some_and(|p| p.watching.is_some()),
             ),
             ("multiplayer", screen == Screen::Multiplayer),
             ("lobby", screen == Screen::Lobby),
             ("loading", matches!(screen, Screen::Loading | Screen::Boot)),
             ("match-overlay", in_match),
-            ("mission-hud", in_match && mission),
+            ("mission-hud", in_match && mission && !hidden),
             ("game-menu", top == Some(Overlay::GameMenu)),
             (
                 "result",
