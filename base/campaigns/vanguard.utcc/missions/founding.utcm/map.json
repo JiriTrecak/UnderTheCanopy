@@ -224,8 +224,8 @@
       "id": "burrow.ne.1",
       "owner": "player.2",
       "position": {
-        "x": 313.5,
-        "y": 69.5
+        "x": 315.5,
+        "y": 71.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -237,8 +237,8 @@
       "id": "burrow.ne.2",
       "owner": "player.2",
       "position": {
-        "x": 345.5,
-        "y": 97.5
+        "x": 343.5,
+        "y": 95.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -263,8 +263,8 @@
       "id": "burrow.nw",
       "owner": "player.2",
       "position": {
-        "x": 81.5,
-        "y": 89.5
+        "x": 83.5,
+        "y": 87.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -910,17 +910,17 @@
               "every": 90,
               "units": [
                 {
-                  "unit": "unit.ants.burster",
+                  "unit": "unit.ants.warrior",
                   "count": 1
                 },
                 {
-                  "unit": "unit.ants.archer",
+                  "unit": "unit.ants.spitter",
                   "count": 1
                 }
               ],
               "grow": {
                 "every": 2,
-                "unit": "unit.ants.burster",
+                "unit": "unit.ants.warrior",
                 "count": 1
               },
               "from": "trained",
@@ -933,13 +933,13 @@
               "every": 130,
               "units": [
                 {
-                  "unit": "unit.ants.archer",
+                  "unit": "unit.ants.spitter",
                   "count": 2
                 }
               ],
               "grow": {
                 "every": 3,
-                "unit": "unit.ants.archer",
+                "unit": "unit.ants.spitter",
                 "count": 1
               },
               "from": "trained",
