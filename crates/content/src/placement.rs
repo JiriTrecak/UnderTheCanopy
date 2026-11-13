@@ -106,6 +106,8 @@ pub struct Placement {
     pub owner: Owner,
     pub initial_state: Option<InitialState>,
     pub appearance: Option<Appearance>,
+    /// The map editor's Lock (D175): a click there passes over it. Nothing else reads it.
+    pub locked: Option<bool>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]

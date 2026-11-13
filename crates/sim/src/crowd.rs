@@ -117,6 +117,7 @@ pub fn crowd_of(
                 owner: Owner::Player(player),
                 initial_state: None,
                 appearance: None,
+                locked: None,
             });
         };
         building(
@@ -186,6 +187,7 @@ pub fn crowd_of(
                 owner: Owner::Player(player),
                 initial_state: None,
                 appearance: None,
+                locked: None,
             });
         }
     }
@@ -277,6 +279,7 @@ pub fn gallery(
                 owner: owner(d),
                 initial_state: None,
                 appearance: None,
+                locked: None,
             });
             x += room(d) / 2.0;
         }
@@ -298,6 +301,7 @@ pub fn gallery(
             owner: owner(d),
             initial_state: None,
             appearance: None,
+            locked: None,
         });
     }
     Ok(MatchSetup {
@@ -371,6 +375,7 @@ pub fn encounter(map: &mut UtcMap, content: &Content, caster: &str) -> Result<Ma
             ..Default::default()
         }),
         appearance: None,
+        locked: None,
     };
     map.entities.push(place(
         "encounter-caster".into(),

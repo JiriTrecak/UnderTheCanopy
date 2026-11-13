@@ -157,20 +157,42 @@ pub fn of<'a>(boxes: &'a [Bounds], kind: Picked, id: &str) -> Option<&'a Bounds>
 
 /// What the pointer's `ray` picks: the nearest box it enters before it meets the ground
 /// at `ground` (a box hidden behind the ground is not seen there), else, among what has
-/// no box, what stands nearest the ground point.
+/// no box, what stands nearest the ground point. Locked things (D175) are passed over.
 pub fn under(session: &Session, ray: &Ray, ground: Option<Vec3>) -> Option<(Picked, String)> {
+    let locked = session
+        .map
+        .as_ref()
+        .map(super::lock::locked)
+        .unwrap_or_default();
+    pick(session, ray, ground, &|key| !locked.contains(key))
+}
+
+/// [`under`], locked things too (the right click's menu, the hover's lock mark).
+pub fn under_any(session: &Session, ray: &Ray, ground: Option<Vec3>) -> Option<(Picked, String)> {
+    pick(session, ray, ground, &|_| true)
+}
+
+fn pick(
+    session: &Session,
+    ray: &Ray,
+    ground: Option<Vec3>,
+    allowed: &dyn Fn(&(Picked, String)) -> bool,
+) -> Option<(Picked, String)> {
     let _span = tracing::info_span!("map_pick").entered();
     let boxes = boxes(session);
     // A little slack: the picking ground is the levels', the drawn one may differ.
     let reach = ground.map_or(f32::MAX, |g| (g - ray.origin).length() + 0.75);
     let hit = boxes
         .iter()
+        .filter(|b| allowed(&b.key))
         .filter_map(|b| b.hit(ray).filter(|t| *t <= reach).map(|t| (t, b)))
         .min_by(|a, b| a.0.total_cmp(&b.0))
         .map(|(_, b)| b.key.clone());
     hit.or_else(|| {
         let g = ground?;
-        crate::map::view::nearest_where(session, g.x, g.z, |kind, id| of(boxes, kind, id).is_none())
+        crate::map::view::nearest_where(session, g.x, g.z, |kind, id| {
+            of(boxes, kind, id).is_none() && allowed(&(kind, id.to_string()))
+        })
     })
 }
 

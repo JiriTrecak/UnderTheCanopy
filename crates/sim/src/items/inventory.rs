@@ -276,6 +276,7 @@ pub fn drop(
             ..Default::default()
         }),
         appearance: None,
+        locked: None,
     };
     let dropped = crate::spawn::create(state, ctx.catalog(), &placement).expect("item definition");
     let tick = state.tick;

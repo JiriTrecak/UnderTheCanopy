@@ -107,6 +107,7 @@ fn drive(world: &mut World, catalog: &Catalog, units: &[EntityId], trees: &[Enti
             owner: Owner::Nobody,
             initial_state: None,
             appearance: None,
+            locked: None,
         };
         spawn::create(state, catalog, &placement).unwrap();
     }

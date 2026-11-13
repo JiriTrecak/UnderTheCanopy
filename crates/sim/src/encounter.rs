@@ -568,6 +568,7 @@ impl Fixture {
                 owner,
                 initial_state: None,
                 appearance: None,
+                locked: None,
             })
         };
         let mut entities = vec![place(

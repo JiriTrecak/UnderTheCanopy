@@ -257,6 +257,7 @@ fn declared_placements<'a>(v: &mut Validator<'a>) -> Vec<Declared<'a>> {
                     ..InitialState::default()
                 }),
                 appearance: None,
+                locked: None,
             }),
             positioned: true,
         });
@@ -278,6 +279,7 @@ fn declared_placements<'a>(v: &mut Validator<'a>) -> Vec<Declared<'a>> {
                     owner,
                     initial_state: None,
                     appearance: None,
+                    locked: None,
                 }),
                 positioned: false,
             });

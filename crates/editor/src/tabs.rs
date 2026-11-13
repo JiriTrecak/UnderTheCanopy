@@ -238,6 +238,8 @@ pub struct Viewer<'a> {
     pub readback: Option<&'a crate::stage::Readback>,
     /// The user folder (the reference overlay remembers each map's there).
     pub user: Option<&'a std::path::Path>,
+    /// A tab whose × was clicked while it has unsaved edits: the shell asks first.
+    pub closing: &'a mut Option<String>,
 }
 
 impl TabViewer for Viewer<'_> {
@@ -245,6 +247,16 @@ impl TabViewer for Viewer<'_> {
 
     fn id(&mut self, tab: &mut Doc) -> Id {
         Id::new(&tab.document)
+    }
+
+    fn on_close(&mut self, tab: &mut Doc) -> egui_dock::widgets::tab_viewer::OnCloseResponse {
+        use egui_dock::widgets::tab_viewer::OnCloseResponse;
+        if unsaved(self.store, &tab.document) {
+            *self.closing = Some(tab.document.clone());
+            OnCloseResponse::Ignore
+        } else {
+            OnCloseResponse::Close
+        }
     }
 
     fn title(&mut self, tab: &mut Doc) -> egui::WidgetText {

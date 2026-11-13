@@ -188,6 +188,8 @@ pub struct Base {
     pub nectar: Option<u32>,
     /// The ground detail under its hall spot; none when absent.
     pub decal: Option<BaseDecal>,
+    /// The map editor's Lock (D175): a click there passes over it. Nothing else reads it.
+    pub locked: Option<bool>,
 }
 
 impl Base {
@@ -254,6 +256,7 @@ impl Base {
                 ..InitialState::default()
             }),
             appearance: None,
+            locked: None,
         }
     }
 

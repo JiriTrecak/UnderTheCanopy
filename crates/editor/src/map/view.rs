@@ -101,12 +101,8 @@ pub(crate) fn project(view_projection: Mat4, rect: Rect, p: Vec3) -> Option<Pos2
     ))
 }
 
-/// The nearest start, entity or object to world (`x`, `z`) within 4 cells.
-pub(crate) fn nearest(session: &Session, x: f32, z: f32) -> Option<(Picked, String)> {
-    nearest_where(session, x, z, |_, _| true)
-}
-
-/// [`nearest`] among what `allowed` lets through.
+/// The nearest base, start, entity, object or camera to world (`x`, `z`) within its
+/// reach, among what `allowed` lets through.
 pub(crate) fn nearest_where(
     session: &Session,
     x: f32,

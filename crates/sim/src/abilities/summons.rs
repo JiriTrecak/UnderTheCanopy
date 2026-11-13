@@ -50,6 +50,7 @@ pub fn spawn(
         owner,
         initial_state: Some(InitialState::default()),
         appearance: None,
+        locked: None,
     };
     let id = crate::spawn::create(state, catalog, &placement).expect("summon definition");
     let tick = state.tick;

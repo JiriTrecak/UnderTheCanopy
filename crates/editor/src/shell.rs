@@ -29,6 +29,7 @@ mod art;
 mod campaigns;
 mod maps;
 mod pictures;
+mod prompts;
 mod serve;
 pub(crate) use serve::skills;
 
@@ -220,6 +221,14 @@ pub struct Shell {
     chat: crate::assistant::Assistant,
     /// Asking about unsaved changes before leaving.
     leaving: Option<Leave>,
+    /// Test in game asked while the open map has unsaved edits: whether with AI.
+    test_ask: Option<bool>,
+    /// A tab asked to close while its document has unsaved edits: (editor, document).
+    closing: Option<(Kind, String)>,
+    /// The map the Maps editor had open last (the user folder's editor state), and
+    /// whether the editor has shown Maps yet (it opens that map again then, if none is).
+    last_map: Option<String>,
+    map_restored: bool,
     /// A short message in the header (saved, an error) and when it was set.
     notice: Option<(String, bool, Instant)>,
     /// The loader's check of the package with the unsaved edits, and the generation of
@@ -371,6 +380,7 @@ impl Shell {
         let chat = crate::assistant::Assistant::new(user.clone(), data.clone());
         let token = serve::token(user.as_deref());
         let autostart = serve::autostart(user.as_deref());
+        let last_map = prompts::last_map(user.as_deref());
         Self {
             calls: std::sync::mpsc::channel(),
             queued_calls: Vec::new(),
@@ -444,6 +454,10 @@ impl Shell {
             assistant: false,
             chat,
             leaving: None,
+            test_ask: None,
+            closing: None,
+            last_map,
+            map_restored: false,
             notice: None,
             campaigns: Default::default(),
             close: None,
@@ -500,6 +514,7 @@ impl Shell {
         let package = package.clone();
         let derived = tracing::info_span!("shell_derived").entered();
         self.refresh_libraries(&package);
+        self.follow_last_map();
         let kind = self.current;
         // The content lags behind edits that do not pass the check.
         let stale = self.problem_count().is_some_and(|n| n > 0);
@@ -675,6 +690,7 @@ impl Shell {
         let mut lab_size = None;
         let mut atmosphere_request = None;
         let readback = self.stage_readback.take();
+        let mut closing = None;
         let documents = tracing::info_span!("shell_documents").entered();
         tabs::documents(
             ui,
@@ -713,6 +729,7 @@ impl Shell {
                 pane_textures: &self.viewport_pane_textures,
                 readback: readback.as_ref(),
                 user: self.user.as_deref(),
+                closing: &mut closing,
                 pack,
                 looks,
                 wanted_looks: &mut self.wanted_looks,
@@ -725,6 +742,10 @@ impl Shell {
             },
         );
         drop(documents);
+        // A tab's × on unsaved edits asks first (the tab stays till it is answered).
+        if let Some(document) = closing {
+            self.closing = Some((kind, document));
+        }
         let span = tracing::info_span!("shell_after").entered();
         if let Some((document, size)) = encounter_size
             && let Some(session) = self.encounters.get(&document)
@@ -897,6 +918,8 @@ impl Shell {
         self.conflict_dialog(ui.ctx());
         self.leave_dialog(ui.ctx());
         self.save_dialog(ui.ctx());
+        self.test_dialog(ui.ctx());
+        self.close_dialog(ui.ctx());
         self.element_dialog(ui.ctx());
         self.mcp_dialog(ui.ctx());
         let _span = tracing::info_span!("shell_serve").entered();
@@ -1529,6 +1552,19 @@ impl Shell {
                     });
                 match loaded {
                     Ok(map) => {
+                        // A base's decal is a ground detail under its hall spot (D167): a
+                        // base moved, turned or given another decal lays the details again
+                        // (its world, which bases do not decide, stays).
+                        let decals = |m: &canopy_content::map::UtcMap| {
+                            m.bases
+                                .iter()
+                                .filter_map(|b| b.decal_detail())
+                                .collect::<Vec<_>>()
+                        };
+                        let decals_moved = session
+                            .map
+                            .as_ref()
+                            .is_some_and(|old| decals(old) != decals(&map));
                         if session.map.is_none() {
                             session.camera = crate::map::Camera::over(map.size);
                             if let Some(start) = map.player_starts.first() {
@@ -1538,9 +1574,10 @@ impl Shell {
                         }
                         session.map = Some(map);
                         session.error = None;
-                        if details_only {
+                        if details_only || decals_moved {
                             session.refresh_details();
-                        } else {
+                        }
+                        if !details_only {
                             session.stale = true;
                         }
                     }
@@ -3088,6 +3125,12 @@ impl Shell {
         if ctx.input_mut(|i| i.consume_shortcut(&save)) {
             self.request_save();
         }
+        // Cmd+W (Ctrl+W elsewhere) closes the tab in front, asking first when it has
+        // unsaved edits, as its × does.
+        let close = KeyboardShortcut::new(Modifiers::COMMAND, Key::W);
+        if ctx.input_mut(|i| i.consume_shortcut(&close)) {
+            self.close_focused_tab();
+        }
         let load = KeyboardShortcut::new(Modifiers::COMMAND, Key::O);
         if self.current == Kind::Maps && ctx.input_mut(|i| i.consume_shortcut(&load)) {
             self.map_load = true;
@@ -3270,6 +3313,28 @@ impl Shell {
                     .collect()
             })
             .unwrap_or_default()
+    }
+
+    /// Whether the ground details the open map's Generated view draws are those its map
+    /// lays as it stands now (bases' decals included): `None` without a dressed scene
+    /// (captures).
+    pub fn map_details_current(&mut self) -> Option<bool> {
+        let root = self.active_map_root()?;
+        let session = self.maps.get(&root)?;
+        if session.blocks.view != crate::world::View::Generated {
+            return None;
+        }
+        let (scene, map) = (session.scene.as_ref()?, session.map.as_ref()?);
+        let fresh = canopy_scene::details::of_map(
+            map,
+            scene.built.standing.as_deref(),
+            &scene.light.biome.details,
+        );
+        let drawn = match &session.details {
+            Some((_, details)) => details.as_ref().clone(),
+            None => scene.built.world.details.clone(),
+        };
+        Some(drawn == fresh)
     }
 
     /// Where world point `point` showed in the open map's view last frame (captures).
@@ -3768,35 +3833,8 @@ impl Shell {
         if let Some(ahead) = travel {
             self.travel(ahead);
         }
-        if (clicked.3 || clicked.4)
-            && let Some(content) = testable
-        {
-            // The open map, when the maps editor shows one.
-            let open = (self.current == Kind::Maps)
-                .then(|| self.active_document())
-                .flatten()
-                .and_then(|d| self.workspaces.get(&Kind::Maps).map(|w| w.element(&d)));
-            let map_package = match &open {
-                Some(element) => match self.unsaved_map(&element.path, &element.id) {
-                    Ok(path) => path,
-                    Err(error) => {
-                        self.say(
-                            format!("The map's edits could not be copied: {error}"),
-                            true,
-                        );
-                        return;
-                    }
-                },
-                None => None,
-            };
-            self.test = Some(crate::Test {
-                content,
-                map: open.map(|e| e.id),
-                map_package,
-                encounter: None,
-                campaign: None,
-                autoplay: clicked.4,
-            });
+        if (clicked.3 || clicked.4) && testable.is_some() {
+            self.ask_test(clicked.4);
         }
     }
 

@@ -87,6 +87,7 @@ fn place(
         owner,
         initial_state: None,
         appearance: None,
+        locked: None,
     };
     spawn::create(world.state_mut(), catalog, &placement)
         .unwrap()

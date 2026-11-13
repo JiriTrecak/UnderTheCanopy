@@ -97,6 +97,7 @@ fn resource(
             asset: appearance_asset,
             scale: Some(object.scale),
         }),
+        locked: None,
     })
 }
 

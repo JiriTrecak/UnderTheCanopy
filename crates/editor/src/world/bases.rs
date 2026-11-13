@@ -135,6 +135,7 @@ pub fn build(
                 None => default_decal(sets),
             },
         },
+        locked: None,
     })
 }
 
