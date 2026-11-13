@@ -27,7 +27,7 @@
 //! Alt-click picks one piece) leaves its patch and stays as plain scenery.
 
 use super::scatter::{Chance, Field, Ground, rounded};
-use super::strip::{note, section, segment, segments};
+use super::strip::{note, section, segment};
 use crate::document::Command;
 use crate::map::Session;
 use crate::map::tools::Picked;
@@ -1679,8 +1679,9 @@ pub fn draw(
     }
 }
 
-/// The Patch tool's panel: the recipe, the brush, and the held patch's density and seed
-/// (each change makes it again), its counts, Reroll and Delete.
+/// The Patch tool's panel: the brush, the recipes as a gallery of their previews, and the
+/// held patch's density and seed (each change makes it again), its counts, Reroll and
+/// Delete.
 pub fn panel(
     ui: &mut Ui,
     session: &mut Session,
@@ -1694,14 +1695,6 @@ pub fn panel(
         note(ui, "No patch recipes: add one in landscape/patches.");
         return;
     }
-    section(ui, "Recipe");
-    let current = chosen_recipe(tool).unwrap_or_default();
-    let options: Vec<(&str, &str)> = tool
-        .recipes
-        .iter()
-        .map(|(id, name)| (id.as_str(), name.as_str()))
-        .collect();
-    let picked = segments(ui, current.as_str(), &options).map(str::to_string);
     section(ui, "Brush   [ ]");
     ui.add(
         egui::Slider::new(&mut tool.radius, 1.0..=WIDEST)
@@ -1714,6 +1707,21 @@ pub fn panel(
             .step_by(0.05)
             .text("density"),
     );
+    section(ui, "Recipe");
+    let current = chosen_recipe(tool).unwrap_or_default();
+    let recipes = tool.recipes.clone();
+    let palette = &mut session.blocks.palette;
+    let picked = super::gallery::grid(ui, "patch-recipes", &recipes, |ui, (id, name), w| {
+        super::gallery::tile(ui, w, name, None, None, *id == current, true, |ui, r| {
+            let key = crate::previews::patch(id);
+            if !super::gallery::image(ui, r, palette.preview(ui.ctx(), &key)) {
+                super::gallery::sign(ui, r, crate::icons::Icon::Patch);
+            }
+        })
+        .clicked()
+    })
+    .map(|i| recipes[i].0.clone())
+    .filter(|id| *id != current);
     let density_done = density.drag_stopped() || (density.changed() && !density.dragged());
     let held = held(session).cloned();
     let mut reroll = false;

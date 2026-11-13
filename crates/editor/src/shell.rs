@@ -1149,66 +1149,11 @@ impl Shell {
         let started = Instant::now();
         // The Patch tool's biome (D169): its soils and detail sets, whatever the view shows.
         session.blocks.patch.biome = Some(Arc::new(resources.looks[&key].biome.clone()));
-        // The soils Ground paints (D125): the biome's ground layers, once each, by their
-        // texture's name (the water's bed is the water's).
-        session.blocks.grounds = {
-            let layers = resources.looks[&key].biome.terrain.ordered();
-            let mut out: Vec<(u8, String)> = Vec::new();
-            let mut seen: Vec<&str> = Vec::new();
-            for (i, layer) in layers.iter().enumerate() {
-                if i == 3 || seen.contains(&layer.albedo.as_str()) {
-                    continue;
-                }
-                seen.push(&layer.albedo);
-                let name = layer
-                    .albedo
-                    .trim_start_matches("asset.terrain.")
-                    .replace('-', " ");
-                let mut name = name.chars();
-                let name = name
-                    .next()
-                    .map(|c| c.to_uppercase().chain(name).collect())
-                    .unwrap_or_default();
-                out.push((i as u8, name));
-            }
-            out
-        };
-        // The walls Walls paints (D125): the biome's own, then its others.
-        session.blocks.walls = resources.looks[&key]
-            .biome
-            .blocks
-            .as_ref()
-            .map(|b| {
-                // A wall with a cliff kit goes by its kit's name.
-                let named = |kit: Option<&canopy_render::environment::KitLook>, wall: &str| {
-                    kit.map(|k| k.name.clone())
-                        .filter(|n| !n.is_empty())
-                        .unwrap_or_else(|| wall.to_owned())
-                };
-                let wall = b
-                    .cliff
-                    .as_ref()
-                    .map(|c| c.name.clone())
-                    .filter(|n| !n.is_empty())
-                    .unwrap_or_else(|| "The biome's wall".into());
-                std::iter::once((0, named(b.kit.as_ref(), &wall)))
-                    .chain(
-                        b.walls
-                            .iter()
-                            .enumerate()
-                            .map(|(i, w)| (i as u8 + 1, named(w.kit.as_ref(), &w.name))),
-                    )
-                    .collect()
-            })
-            .unwrap_or_default();
-        // The grass Grass paints (D127): the biome's kinds.
-        session.blocks.grasses = resources.looks[&key]
-            .biome
-            .grass
-            .iter()
-            .enumerate()
-            .map(|(i, g)| (i as u8 + 1, g.name.clone()))
-            .collect();
+        // The soils, wall faces and grass kinds the panels paint (D125, D127).
+        let layers = crate::previews::Layers::of(&resources.looks[&key].biome);
+        session.blocks.grounds = layers.grounds;
+        session.blocks.walls = layers.walls;
+        session.blocks.grasses = layers.grasses;
         if !session
             .blocks
             .grasses
@@ -1224,6 +1169,12 @@ impl Shell {
                 &resources.looks[&key],
             );
         }
+        session.blocks.palette.set_previews(
+            self.package
+                .as_ref()
+                .ok()
+                .map(|p| p.root.join(crate::previews::DIR)),
+        );
         // The biomes the map panel's picker offers.
         if session.blocks.biomes.is_empty()
             && let Some(data) = &self.data

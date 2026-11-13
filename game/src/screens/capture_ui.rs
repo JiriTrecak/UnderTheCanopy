@@ -373,7 +373,7 @@ impl<'a> Ui<'a> {
 
 /// A scratch copy of the base package: its documents copied, its asset folders linked
 /// (read, never written by the flows).
-pub(super) fn scratch_package(base: &Path, to: &Path) -> Result<()> {
+pub(crate) fn scratch_package(base: &Path, to: &Path) -> Result<()> {
     let _ = std::fs::remove_dir_all(to);
     std::fs::create_dir_all(to)?;
     for entry in std::fs::read_dir(base)? {
@@ -789,6 +789,38 @@ fn click_in_panel(ui: &mut Ui, label: &str) -> bool {
     }
 }
 
+/// Opens the panel's dropdown labelled `label` (a gallery's set or category); whether it
+/// is there.
+fn open_dropdown(ui: &mut Ui, label: &str) -> bool {
+    let found = ui.field(|w| w.role == "ComboBox" && w.label == label);
+    match found {
+        Some(w) => {
+            ui.click_at(w.rect.center(), egui::PointerButton::Primary);
+            ui.frames(3);
+            true
+        }
+        None => {
+            ui.check(false, &format!("the panel has the dropdown “{label}”"));
+            false
+        }
+    }
+}
+
+/// Picks `option` in the panel's dropdown `label`; whether it was offered.
+fn choose(ui: &mut Ui, label: &str, option: &str) -> bool {
+    if !open_dropdown(ui, label) {
+        return false;
+    }
+    let offered = ui.find(option).is_some();
+    if ui.check(offered, &format!("“{label}” offers {option}")) {
+        ui.click(option);
+        ui.settle();
+    } else {
+        ui.escape();
+    }
+    offered
+}
+
 /// Whether the toolbar, flyout or panel shows `label` chosen.
 fn on(ui: &Ui, label: &str) -> bool {
     ui.find(label).is_some_and(|w| w.on)
@@ -1078,6 +1110,51 @@ fn map_flows(ui: &mut Ui) {
         "Water lays water and ice",
     );
 
+    ui.flow("galleries");
+    let _ = ui.shoot("editor-ui-gallery-water-kinds");
+    ui.click("Kinds");
+    ui.settle();
+    let _ = ui.shoot("editor-ui-gallery-kinds");
+    // By key: the Kinds gallery has a tile named Ground.
+    ui.send(vec![egui::Event::PointerMoved(view)]);
+    ui.key(Key::D, Modifiers::NONE);
+    ui.settle();
+    let brush = ui.find("cells").map(|w| w.rect.top());
+    let soil = ui
+        .widgets()
+        .iter()
+        .find(|w| w.role == "Button" && w.label.starts_with("Forest soil"))
+        .map(|w| w.rect.top());
+    ui.check(
+        matches!((brush, soil), (Some(b), Some(s)) if b < s),
+        "the brush comes before the soils' gallery",
+    );
+    let _ = ui.shoot("editor-ui-gallery-soil");
+    ui.send(vec![egui::Event::PointerMoved(view)]);
+    ui.key(Key::F, Modifiers::NONE);
+    ui.settle();
+    let _ = ui.shoot("editor-ui-gallery-faces");
+    ui.send(vec![egui::Event::PointerMoved(view)]);
+    ui.key(Key::A, Modifiers::NONE);
+    ui.settle();
+    ui.check(
+        ui.find("Short grass").is_some(),
+        "Grass shows its kinds as tiles",
+    );
+    let _ = ui.shoot("editor-ui-gallery-grass");
+    ui.click("Map");
+    ui.settle();
+    if open_dropdown(ui, "Water") {
+        ui.check(
+            ui.shows("The biome's own") && ui.shows("Still pond"),
+            "the map's water is a gallery of the water profiles",
+        );
+        let _ = ui.shoot("editor-ui-gallery-water");
+        ui.escape();
+    }
+    ui.click("Terrain");
+    ui.settle();
+
     ui.flow("slope");
     ui.click("Edges");
     ui.click("Slope");
@@ -1125,27 +1202,55 @@ fn map_flows(ui: &mut Ui) {
     ui.click("Doodads");
     ui.click("Gameplay");
     ui.settle();
+    if open_dropdown(ui, "Category") {
+        ui.check(
+            ui.shows("Starts") && ui.shows("Breakables") && ui.shows("Camps"),
+            "Gameplay's categories are a dropdown of what plays",
+        );
+        ui.escape();
+    }
     ui.check(
-        ui.shows("Starts") && ui.shows("Breakables"),
-        "Gameplay's panel lists what plays",
+        ui.find("Starts").is_none_or(|w| w.role == "ComboBox") && ui.find("Main base P1").is_some(),
+        "the chosen category is a gallery under its dropdown",
     );
-    click_in_panel(ui, "Buildings");
-    click_in_panel(ui, "Ants");
+    choose(ui, "Category", "Camps");
+    ui.check(
+        !ui.shows("easy camp") && {
+            let edge = ui.rig.size[0] as f32 / ui.rig.scale - 340.0;
+            ui.widgets()
+                .iter()
+                .filter(|w| w.role == "Button" && w.rect.left() > edge)
+                .count()
+                >= 6
+        },
+        "camps are a gallery of the content's camps, not three strengths",
+    );
+    let _ = ui.shoot("editor-ui-camps");
+    choose(ui, "Category", "Buildings");
+    choose(ui, "Group", "Ants");
     let spire = ui.find("Acid Spire");
     ui.check(spire.is_some(), "the catalog lists a race's buildings");
     ui.click("Acid Spire");
     ui.settle();
+    let _ = ui.shoot("editor-ui-place-gallery");
     ui.click("Scenery");
-    ui.check(
-        !ui.shows("Plants and trees") && ui.shows("Landmarks"),
-        "Scenery holds the scenery but its plants",
-    );
+    ui.settle();
+    if open_dropdown(ui, "Group") {
+        ui.check(
+            !ui.shows("Plants and trees") && ui.shows("Landmarks"),
+            "Scenery holds the scenery but its plants",
+        );
+        ui.escape();
+    }
+    let _ = ui.shoot("editor-ui-scenery-gallery");
     ui.click("Foliage");
     ui.click("Plants");
+    ui.settle();
     ui.check(
         on(ui, "Plants") && !ui.shows("Landmarks"),
         "Plants holds the foliage alone",
     );
+    let _ = ui.shoot("editor-ui-plants-gallery");
     ui.click("Doodads");
     ui.click("Gameplay");
     ui.settle();
@@ -2036,11 +2141,20 @@ fn scatter_flows(ui: &mut Ui) {
             .all(|label| ui.find(label).is_some()),
         "the brush's sliders are labelled",
     );
+    if open_dropdown(ui, "Scatter set") {
+        ui.check(
+            ["Clover", "Lily pads"].iter().all(|s| ui.find(s).is_some()),
+            "the set's dropdown offers the sets as pictures",
+        );
+        let _ = ui.shoot("editor-ui-scatter-sets");
+        ui.click("Clover");
+        ui.settle();
+    }
+    let set = ui.field(|w| w.role == "ComboBox" && w.label == "Scatter set");
     ui.check(
-        ["Clover", "Lily pads"].iter().all(|s| ui.find(s).is_some()),
-        "the panel offers the sets",
+        set.is_some_and(|w| w.value == "Clover"),
+        "Clover is the set",
     );
-    ui.click("Clover");
     ui.click("Rim");
     ui.settle();
     ui.check(

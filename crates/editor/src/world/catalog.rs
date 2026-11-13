@@ -7,6 +7,7 @@
 //! appear by themselves; a new kind of thing is a new category here.
 
 use super::Placing;
+use super::gallery::Tag;
 use crate::map::tools::Tier;
 use canopy_content::Content;
 use canopy_content::assets::SceneryCategory;
@@ -19,8 +20,41 @@ pub struct Entry {
     pub name: String,
     /// Its picture: a pack entry (a definition's icon).
     pub icon: Option<String>,
+    /// Its generated picture (`crate::previews`), before the icon.
+    pub preview: Option<String>,
+    /// A camp's followers: their icon and how many, drawn with the leader's.
+    pub with: Option<(String, u8)>,
+    /// The small label on its tile (a camp's strength, a base's player).
+    pub tag: Option<Tag>,
+    /// What its tile says on hover, when more than its name.
+    pub hover: Option<String>,
     /// Whether it belongs to no player (creeps, nodes, neutral buildings).
     pub neutral: bool,
+}
+
+impl Entry {
+    fn new(placing: Placing, name: impl Into<String>, neutral: bool) -> Self {
+        Self {
+            placing,
+            name: name.into(),
+            icon: None,
+            preview: None,
+            with: None,
+            tag: None,
+            hover: None,
+            neutral,
+        }
+    }
+}
+
+/// A camp's strength as its tag shows it.
+pub fn tier_tag(tier: Tier) -> Tag {
+    let color = match tier {
+        Tier::Easy => egui::Color32::from_rgb(0x4a, 0xde, 0x80),
+        Tier::Medium => egui::Color32::from_rgb(0xfb, 0xbf, 0x24),
+        Tier::Hard => egui::Color32::from_rgb(0xf8, 0x71, 0x71),
+    };
+    Tag::new(tier.title(), color)
 }
 
 #[derive(Debug, Clone)]
@@ -62,10 +96,12 @@ impl Catalog {
     pub fn new(content: &Content) -> Self {
         let icon = |d: &Definition| Some(format!("{}/image.png", d.icon.as_str()));
         let entry = |d: &Definition, neutral: bool| Entry {
-            placing: Placing::Definition(d.id.to_string()),
-            name: d.name.clone(),
             icon: icon(d),
-            neutral,
+            ..Entry::new(
+                Placing::Definition(d.id.to_string()),
+                d.name.clone(),
+                neutral,
+            )
         };
         fn sorted(mut list: Vec<&Definition>) -> Vec<&Definition> {
             list.sort_by(|a, b| {
@@ -129,15 +165,31 @@ impl Catalog {
             }
             groups
         };
+        // The camps the content offers (`tools::compositions`), strongest leaders first
+        // within each strength.
         let camps = Group {
             name: "Camps".into(),
-            entries: Tier::ALL
+            entries: crate::map::tools::compositions(content)
                 .into_iter()
-                .map(|tier| Entry {
-                    placing: Placing::Camp(tier),
-                    name: format!("{} camp", tier.name()),
-                    icon: None,
-                    neutral: true,
+                .filter_map(|camp| {
+                    let leader = content.definition(&camp.leader)?;
+                    let follower = content.definition(&camp.follower)?;
+                    let levels = leader.level.unwrap_or(1)
+                        + follower.level.unwrap_or(1) * u32::from(camp.followers);
+                    let hover = format!(
+                        "{} camp: {}, {} × {} · {levels} levels",
+                        camp.tier.title(),
+                        leader.name,
+                        camp.followers,
+                        follower.name,
+                    );
+                    Some(Entry {
+                        icon: icon(leader),
+                        with: icon(follower).map(|i| (i, camp.followers)),
+                        tag: Some(tier_tag(camp.tier)),
+                        hover: Some(hover),
+                        ..Entry::new(Placing::Camp(camp), leader.name.clone(), true)
+                    })
                 })
                 .collect(),
         };
@@ -189,18 +241,16 @@ impl Catalog {
             name: "Bases".into(),
             entries: (1..=8u8)
                 .map(|n| Entry {
-                    placing: Placing::MainBase(n),
-                    name: format!("Main base P{n}"),
-                    icon: None,
-                    neutral: false,
+                    preview: Some(crate::previews::base("main")),
+                    tag: Some(Tag::new(format!("P{n}"), egui::Color32::WHITE)),
+                    ..Entry::new(Placing::MainBase(n), format!("Main base P{n}"), false)
                 })
                 .chain(std::iter::once(Entry {
-                    placing: Placing::Expansion,
-                    name: "Expansion".into(),
+                    preview: Some(crate::previews::base("expansion")),
                     icon: canopy_content::map::bases::fruit_kinds(content)
                         .first()
                         .and_then(|d| icon(d)),
-                    neutral: true,
+                    ..Entry::new(Placing::Expansion, "Expansion", true)
                 }))
                 .collect(),
         };
@@ -219,10 +269,12 @@ impl Catalog {
                 SceneryCategory::Other => (&mut scenery, "Other"),
             };
             let entry = Entry {
-                placing: Placing::Scenery(item.id.to_string()),
-                name: item.name.clone(),
-                icon: None,
-                neutral: true,
+                preview: Some(crate::previews::scenery(item.id.as_str())),
+                ..Entry::new(
+                    Placing::Scenery(item.id.to_string()),
+                    item.name.clone(),
+                    true,
+                )
             };
             match list.iter_mut().find(|g| g.name == group) {
                 Some(g) => g.entries.push(entry),
@@ -262,12 +314,7 @@ impl Catalog {
                 Section::Cameras,
                 vec![Group {
                     name: "Cinematics".into(),
-                    entries: vec![Entry {
-                        placing: Placing::Camera,
-                        name: "Camera".into(),
-                        icon: None,
-                        neutral: true,
-                    }],
+                    entries: vec![Entry::new(Placing::Camera, "Camera", true)],
                 }],
             ),
         ];

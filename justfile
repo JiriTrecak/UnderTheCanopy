@@ -23,6 +23,10 @@ mcp *args:
 replay *args: cook
     cargo run -q --release -p canopy -- replay --data "{{justfile_directory()}}" {{args}}
 
+# The map panel's pictures (D176): everything it places or paints rendered on a zinc stage into base/previews; `just previews patch scatter` for some kinds, `--missing` for only what has none
+previews *args: cook
+    cargo run -q --release -p canopy -- previews --data "{{justfile_directory()}}" {{args}}
+
 # Render one view offscreen to a PNG: `just shot --map <id> --camera <x,z,zoom[,yaw]> --out <png>` (see docs/renderer.md, "Reference captures")
 shot *args: cook
     cargo run -q --release -p canopy -- shot --data "{{justfile_directory()}}" {{args}}

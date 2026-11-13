@@ -1165,6 +1165,9 @@ impl Shell {
             "camp" => {
                 let docs = self.map_docs(&root)?;
                 let session = self.maps.get_mut(&root).expect("loaded");
+                // The tier's creeps, picked by the place (the gallery's camps are the
+                // panel's).
+                session.tools.camp = None;
                 if let Some(tier) = &args.tier {
                     session.tools.tier = Tier::ALL
                         .into_iter()

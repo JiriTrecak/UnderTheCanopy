@@ -110,6 +110,7 @@ impl Target {
 
 #[path = "capture_ui.rs"]
 mod ui;
+pub(crate) use ui::scratch_package;
 
 #[path = "capture_bench.rs"]
 mod bench;

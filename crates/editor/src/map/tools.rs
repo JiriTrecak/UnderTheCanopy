@@ -30,6 +30,15 @@ impl Tier {
         }
     }
 
+    /// Its name as a tile's tag shows it.
+    pub fn title(self) -> &'static str {
+        match self {
+            Tier::Easy => "Easy",
+            Tier::Medium => "Medium",
+            Tier::Hard => "Hard",
+        }
+    }
+
     /// The camp's summed creep levels (up to 9 easy, 10 to 19 medium, 20 and more
     /// hard).
     fn levels(self) -> (u32, u32) {
@@ -59,6 +68,8 @@ pub struct Tools {
     pub fruit: Option<String>,
     /// The turn the base ghost last showed (Q and E turn from it).
     pub shown: Option<canopy_content::map::bases::Turn>,
+    /// The creeps of new camps; picked by the place for the tier when none.
+    pub camp: Option<Composition>,
 }
 
 impl Default for Tools {
@@ -68,6 +79,7 @@ impl Default for Tools {
             turn: None,
             fruit: None,
             shown: None,
+            camp: None,
         }
     }
 }
@@ -203,9 +215,31 @@ pub fn prop_kinds(content: &Content) -> Vec<String> {
         .collect()
 }
 
-/// A creep camp of `tier` at world (`cx`, `cz`): creeps (units that defend camps)
-/// whose levels add up to the tier's range, picked by the place for variety.
-pub fn camp(map: &UtcMap, content: &Content, cx: f64, cz: f64, tier: Tier) -> (Vec<Value>, Value) {
+/// A camp the gallery offers: a leader and its followers, whose levels add up to its
+/// tier's range.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Composition {
+    pub tier: Tier,
+    pub leader: String,
+    pub follower: String,
+    /// Followers with the leader.
+    pub followers: u8,
+}
+
+impl Composition {
+    /// Its creeps' definitions, the leader first.
+    pub fn members(&self) -> Vec<&str> {
+        std::iter::once(self.leader.as_str())
+            .chain(std::iter::repeat_n(
+                self.follower.as_str(),
+                self.followers as usize,
+            ))
+            .collect()
+    }
+}
+
+/// The creeps that defend camps, by level (weakest first), with their levels.
+fn creeps(content: &Content) -> Vec<(&str, u32)> {
     let mut creeps: Vec<(&str, u32)> = content
         .definitions
         .iter()
@@ -213,6 +247,56 @@ pub fn camp(map: &UtcMap, content: &Content, cx: f64, cz: f64, tier: Tier) -> (V
         .map(|d| (d.id.as_str(), d.level.unwrap_or(1).max(1)))
         .collect();
     creeps.sort_by_key(|c| (c.1, c.0));
+    creeps
+}
+
+/// The camps the content offers, by tier: each creep strong enough to lead a camp of the
+/// tier (above a quarter of its most levels, at most half of them) with one kind of
+/// follower, as many of them (one to four) as bring the camp into the tier's range. The
+/// follower is the leader's level or lower, picked by the leader so camps differ.
+pub fn compositions(content: &Content) -> Vec<Composition> {
+    let creeps = creeps(content);
+    let mut out = Vec::new();
+    for tier in Tier::ALL {
+        let (low, high) = tier.levels();
+        let mut leaders: Vec<&(&str, u32)> = creeps
+            .iter()
+            .filter(|c| c.1 * 4 > high && c.1 <= high / 2 + 1)
+            .collect();
+        leaders.sort_by_key(|c| (std::cmp::Reverse(c.1), c.0));
+        for &&(leader, level) in &leaders {
+            // Followers that bring the camp into range with one to four of them.
+            let fits: Vec<(&str, u32)> = creeps
+                .iter()
+                .filter(|c| c.1 <= level)
+                .filter_map(|&(id, l)| {
+                    let n = low.saturating_sub(level).div_ceil(l).max(1);
+                    (n <= 4 && level + n * l <= high).then_some((id, n))
+                })
+                .collect();
+            if fits.is_empty() {
+                continue;
+            }
+            let seed = leader
+                .bytes()
+                .fold(tier as i64, |h, b| h.wrapping_mul(31) + i64::from(b));
+            let pick = (noise(seed, i64::from(level), 7) * fits.len() as f32) as usize % fits.len();
+            let (follower, n) = fits[pick];
+            out.push(Composition {
+                tier,
+                leader: leader.to_string(),
+                follower: follower.to_string(),
+                followers: n as u8,
+            });
+        }
+    }
+    out
+}
+
+/// A creep camp of `tier` at world (`cx`, `cz`): creeps (units that defend camps)
+/// whose levels add up to the tier's range, picked by the place for variety.
+pub fn camp(map: &UtcMap, content: &Content, cx: f64, cz: f64, tier: Tier) -> (Vec<Value>, Value) {
+    let creeps = creeps(content);
     let (low, high) = tier.levels();
     // Seeded by the distance from the middle along each axis, the same for a camp and its
     // mirror in any symmetry, so mirrored camps hold the same creeps.
@@ -242,6 +326,19 @@ pub fn camp(map: &UtcMap, content: &Content, cx: f64, cz: f64, tier: Tier) -> (V
             total += pick.1;
         }
     }
+    camp_of(map, content, cx, cz, tier, &members)
+}
+
+/// A camp of `members` (definitions, the leader first) with `tier`'s loot at world
+/// (`cx`, `cz`), its creeps on a ring round its home.
+pub fn camp_of(
+    map: &UtcMap,
+    content: &Content,
+    cx: f64,
+    cz: f64,
+    tier: Tier,
+    members: &[&str],
+) -> (Vec<Value>, Value) {
     let n = next_id("camp.", map.camps.iter().map(|c| c.id.clone()));
     let id = format!("camp.{n}");
     let count = members.len().max(1) as f64;
