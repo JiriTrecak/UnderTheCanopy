@@ -125,6 +125,7 @@ Every document also has **Form** (from its schema) and **JSON** (its text) in th
   - `map_picture` shows it from straight above;
   - `map_preview` writes the map picker's picture, and asks first.
 - **Other placements** (units, buildings, scenery, items, cameras, a mission's regions) are edits of `map.json` and `scenery.json`. Read the map first, and follow skill canopy-maps.
+- **Lock** (D175): a locked piece of scenery (`locked: true` in `scenery.json`), unit, building or base (`locked: true` in `map.json`'s entity or base; absent when unlocked) is passed over by the user's left clicks, hover and boxes; their right click locks and unlocks. An agent locks or unlocks with `edit` on that field (`set` true; for an entity or base, `remove` it to unlock). Nothing but the editor reads it.
 - **Atmospheres** (D124): `map_atmosphere {map, atmosphere?}` sets the atmosphere a map is seen in (none: its biome's own), changing only that field. A shipped map keeps Wood Grave's own (D170: no one-off looks); tune `atmosphere.wood-grave` instead. `atmosphere_info {atmosphere}` gives an atmosphere as the renderer reads it: its base, moods and keys, the light on flat ground at night, dawn, day and dusk, its fog and weather, and who uses it. Change one with `edit` on `landscape/atmospheres/<name>.json`: a derived one (`base`) holds only its differences, and `daylight` is replaced whole (`{"keys": [...]}`, by ascending hour; a mood's `until` must end before the next key).
 
 ## Campaigns (D85)
@@ -160,7 +161,7 @@ Every document also has **Form** (from its schema) and **JSON** (its text) in th
   - It returns the measures per group: arrivals, held up, flips, damage, the first swing, the most in reach, and the overlap.
   - Scenarios are documents: change one with `edit` on `@labs/<id>.lab.json`.
   - Its format is `canopy_content::lab`: size, duration, closed spans, units with groups, and orders by tick.
-- **Test in game,** and Play on a campaign's step, are the user's buttons. Suggest them when a change wants playing.
+- **Test in game,** and Play on a campaign's step, are the user's buttons. Suggest them when a change wants playing. With the open map's edits unsaved, Test in game asks Save, Don't save or Cancel; in the test match the game menu's Back to editor returns at once (D175).
 
 ## Assets and sounds
 
@@ -223,6 +224,7 @@ The sidebar on the right of every editor: Claude (Anthropic, the default) or Ope
 - **After a change to the editor, run** `canopy capture-screens --only editor-ui`. It uses every workbench by hand (clicks, typing, keys, drags), on a copy of the base package, and fails with a picture and the widget list of each failed check.
 - **Run** `--only editor`, `blocks`, `lab`, `editor-campaigns` and `cameras` for the pictures.
 - **Label new hand-drawn widgets** (`response.widget_info(...)`), so screen readers and the test can find them.
+- **Tabs and unsaved edits** (D175): closing a tab (its × or Cmd+W) with unsaved edits asks Save, Don't save or Cancel (`shell/prompts.rs`); Don't save gives that document's edits up (`Store::discard_where`). The Maps editor reopens the last map from the user folder's `editor/state.json`. A flow that leaves that file behind changes later captures: `editor-ui` removes it at the end of its last-map check.
 
 ## Pitfalls
 

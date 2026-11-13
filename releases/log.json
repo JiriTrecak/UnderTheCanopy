@@ -76,7 +76,8 @@
       "Camera scrolling is faster and follows the zoom; keyboard and edge scroll speeds are in the settings.",
       "Unit speeds follow clear tiers: heroes are as quick as the army, siege is slow, flyers are fast.",
       "Workers gnaw fruit faster to match their new speed; ten workers still saturate a fruit.",
-      "Pestering a unit plays its complaints in order, Warcraft style."
+      "Pestering a unit plays its complaints in order, Warcraft style.",
+      "Map editor: reopens your last map, asks before testing or closing with unsaved changes, Back to editor from a test match, and Lock from the right-click menu."
     ],
     "fixed": [
       "Changing a map's weather or time of day in the editor no longer resets its atmosphere.",
@@ -93,7 +94,8 @@
       "Hills end cleanly where they meet a cliff: the cliff runs on down to the hill, and the hill's sides fall gently.",
       "No flat dark slabs show beside cliffs where they meet hills, tilted ground or water.",
       "Dark gaps no longer show along the foot of cliffs.",
-      "Units ordered to an unreachable spot walk to the nearest point they can reach."
+      "Units ordered to an unreachable spot walk to the nearest point they can reach.",
+      "Map editor: a base's stone pad now moves and turns with its base."
     ],
     "knownIssues": [
       "Maps no longer grow generated ground cover, rubble or scenery; hand-placed dressing comes next.",
