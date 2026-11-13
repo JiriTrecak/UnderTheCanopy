@@ -31,7 +31,8 @@
       "Map editor: the Patch tool paints lush forest-floor groves as one piece, light at the edge and dense at the heart.",
       "Map editor: Ground textures window: set each ground layer's scale, tint and blend live, swap its texture, and try a texture from disk.",
       "Ant Workers have their own voice.",
-      "The ants' army is being reforged: the War Nest trains the new Warrior, a chitin knight with a spiked sword, and the Spitter."
+      "The ants' army is being reforged: the War Nest trains the new Warrior, a chitin knight with a spiked sword, and the Spitter.",
+      "Units and buildings under attack blink red on the minimap."
     ],
     "improved": [
       "Big battles run steadier: the simulation and falling bodies get priority, and settled bodies cost nothing",
@@ -76,7 +77,9 @@
       "Camera scrolling is faster and follows the zoom; keyboard and edge scroll speeds are in the settings.",
       "Unit speeds follow clear tiers: heroes are as quick as the army, siege is slow, flyers are fast.",
       "Workers gnaw fruit faster to match their new speed; ten workers still saturate a fruit.",
-      "Pestering a unit plays its complaints in order, Warcraft style."
+      "Pestering a unit plays its complaints in order, Warcraft style.",
+      "The minimap shows Substance Deposits and Substance Wells in violet.",
+      "The fog of war glides smoothly as units move instead of stepping."
     ],
     "fixed": [
       "Changing a map's weather or time of day in the editor no longer resets its atmosphere.",

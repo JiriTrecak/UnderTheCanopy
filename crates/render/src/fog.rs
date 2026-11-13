@@ -6,11 +6,24 @@
 //! explored level, black where unexplored and outside the map); the volumetric haze is
 //! masked by it as well. Without fog (observers) the texture is a white texel and the
 //! function returns the colour unchanged.
+//!
+//! The texture eases towards the light each frame ([`FogGpu::advance`]): sight moves a
+//! cell at a time, so revealed ground fades in and lost ground fades out instead of
+//! stepping (render-side only; the simulation's cells are untouched).
 
 /// Light of a cell in sight, explored and unexplored (old raster values).
 pub const LIGHT: [u8; 3] = [0, 90, 255];
 /// Half the box filter's side.
 const RADIUS: i32 = 2;
+
+/// Seconds for the shown light to close most of its gap (exponential, 1/e) as ground
+/// comes into sight, and as it falls out of sight.
+pub const EASE_REVEAL: f32 = 0.09;
+pub const EASE_COVER: f32 = 0.22;
+/// A frame further apart than this (a hitch, a still capture) shows the light at once.
+const EASE_MAX_STEP: f32 = 0.25;
+/// The side of the squares of texels that ease and upload together.
+const TILE: u32 = 32;
 
 /// A rectangle of cells, inclusive.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -19,6 +32,25 @@ pub struct Rect {
     pub z0: u32,
     pub x1: u32,
     pub z1: u32,
+}
+
+/// Moves `shown` towards `target` over `dt` seconds (`None`: at once); returns the new
+/// value, exactly `target` once within a hair of it.
+fn ease(shown: f32, target: f32, dt: Option<f32>) -> f32 {
+    let Some(dt) = dt else {
+        return target;
+    };
+    let tau = if target > shown {
+        EASE_REVEAL
+    } else {
+        EASE_COVER
+    };
+    let next = shown + (target - shown) * (1.0 - (-dt / tau).exp());
+    if (target - next).abs() < 0.6 {
+        target
+    } else {
+        next
+    }
 }
 
 /// The CPU side: the filtered light of every cell, kept up to date by rectangle.
@@ -137,8 +169,17 @@ pub struct FogGpu {
     pub raster: Option<FogRaster>,
     texture: wgpu::Texture,
     pub view: wgpu::TextureView,
-    /// Bytes uploaded by the latest update (for measurements).
+    /// Bytes uploaded by the latest update or advance (for measurements).
     pub uploaded: u64,
+    /// The light the texture shows, easing towards the raster's.
+    shown: Vec<f32>,
+    /// The tiles (`TILE`² texels, row by row) where the shown light may still differ
+    /// from the raster's, flagged and listed.
+    moving: Vec<bool>,
+    queue: Vec<u32>,
+    /// The frame time of the latest advance.
+    clock: Option<f32>,
+    rows: Vec<u8>,
 }
 
 impl FogGpu {
@@ -156,6 +197,11 @@ impl FogGpu {
             view: texture.create_view(&Default::default()),
             texture,
             uploaded: 0,
+            shown: Vec::new(),
+            moving: Vec::new(),
+            queue: Vec::new(),
+            clock: None,
+            rows: Vec::new(),
         }
     }
 
@@ -207,8 +253,17 @@ impl FogGpu {
         }
         let raster = self.raster.as_mut().expect("made above");
         // A new texture needs every cell.
+        let full = replaced || changed.is_none();
         let changed = if replaced { None } else { changed };
         let rect = raster.update(cells, changed);
+        if replaced {
+            self.shown.clear();
+            self.shown.resize((size * size) as usize, 0.0);
+            let side = size.div_ceil(TILE);
+            self.moving.clear();
+            self.moving.resize((side * side) as usize, false);
+            self.queue.clear();
+        }
         let rect = if replaced {
             Some(Rect {
                 x0: 0,
@@ -220,25 +275,67 @@ impl FogGpu {
             rect
         };
         if let Some(r) = rect {
-            let width = r.x1 - r.x0 + 1;
-            let height = r.z1 - r.z0 + 1;
-            let mut rows = Vec::with_capacity((width * height) as usize);
-            for z in r.z0..=r.z1 {
-                let start = (z * size + r.x0) as usize;
-                rows.extend_from_slice(&raster.light[start..start + width as usize]);
+            let side = size.div_ceil(TILE);
+            for tz in r.z0 / TILE..=r.z1 / TILE {
+                for tx in r.x0 / TILE..=r.x1 / TILE {
+                    let t = tz * side + tx;
+                    if !std::mem::replace(&mut self.moving[t as usize], true) {
+                        self.queue.push(t);
+                    }
+                }
             }
+        }
+        // A whole new picture (the start, a replay seek) shows at once.
+        if full {
+            self.step(queue, None);
+        }
+        replaced
+    }
+
+    /// Eases the shown light towards the latest cells for a frame at `seconds` (real
+    /// time); a still frame or a long gap shows them at once.
+    pub fn advance(&mut self, queue: &impl crate::upload::Writes, seconds: f32) {
+        let dt = self
+            .clock
+            .map(|c| seconds - c)
+            .filter(|dt| *dt > 0.0 && *dt <= EASE_MAX_STEP);
+        self.clock = Some(seconds);
+        self.uploaded = 0;
+        self.step(queue, dt);
+    }
+
+    fn step(&mut self, queue: &impl crate::upload::Writes, dt: Option<f32>) {
+        let Some(raster) = &self.raster else {
+            return;
+        };
+        let size = raster.size();
+        let side = size.div_ceil(TILE);
+        let mut k = 0;
+        while k < self.queue.len() {
+            let t = self.queue[k];
+            let (x0, z0) = (t % side * TILE, t / side * TILE);
+            let (x1, z1) = ((x0 + TILE).min(size), (z0 + TILE).min(size));
+            let mut still = false;
+            self.rows.clear();
+            for z in z0..z1 {
+                let row = (z * size) as usize;
+                for i in row + x0 as usize..row + x1 as usize {
+                    let target = f32::from(raster.light[i]);
+                    let shown = ease(self.shown[i], target, dt);
+                    self.shown[i] = shown;
+                    still |= shown != target;
+                    self.rows.push(shown.round() as u8);
+                }
+            }
+            let (width, height) = (x1 - x0, z1 - z0);
             queue.write_texture(
                 wgpu::TexelCopyTextureInfo {
                     texture: &self.texture,
                     mip_level: 0,
-                    origin: wgpu::Origin3d {
-                        x: r.x0,
-                        y: r.z0,
-                        z: 0,
-                    },
+                    origin: wgpu::Origin3d { x: x0, y: z0, z: 0 },
                     aspect: wgpu::TextureAspect::All,
                 },
-                &rows,
+                &self.rows,
                 wgpu::TexelCopyBufferLayout {
                     offset: 0,
                     bytes_per_row: Some(width),
@@ -250,15 +347,40 @@ impl FogGpu {
                     depth_or_array_layers: 1,
                 },
             );
-            self.uploaded = rows.len() as u64;
+            self.uploaded += self.rows.len() as u64;
+            if still {
+                k += 1;
+            } else {
+                self.moving[t as usize] = false;
+                self.queue.swap_remove(k);
+            }
         }
-        replaced
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shown_light_eases_and_settles_exactly() {
+        // A still frame shows the light at once.
+        assert_eq!(ease(0.0, 255.0, None), 255.0);
+        // At 60 frames a second, ground in sight fades in faster than it fades out, and
+        // both land exactly on the light within a second and a half.
+        let frames = |from: f32, to: f32| {
+            let (mut shown, mut n) = (from, 0);
+            while shown != to {
+                shown = ease(shown, to, Some(1.0 / 60.0));
+                n += 1;
+                assert!(n < 90, "{from} → {to} still {shown}");
+            }
+            n
+        };
+        let (reveal, cover) = (frames(90.0, 255.0), frames(255.0, 90.0));
+        assert!(reveal < cover, "{reveal} {cover}");
+        assert!(ease(90.0, 255.0, Some(1.0 / 60.0)) < 255.0);
+    }
 
     #[test]
     fn light_is_a_box_filtered_level_updated_by_rectangle() {

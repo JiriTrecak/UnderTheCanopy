@@ -1815,13 +1815,16 @@ pub fn ground_footprint(camera: &CameraView) -> [[f32; 2]; 4] {
 }
 
 /// The minimap's markers (old `entityMarker`): units as 2-pixel squares and buildings at
-/// their footprint in player colours lifted by 1.4, deposits yellow, other unowned
-/// buildings sand, remembered ones at half strength; then the camera's view quad with a
-/// dark outline. Map cells span the minimap's `pixels`.
+/// their footprint in player colours lifted by 1.4, deposits and the buildings on them in
+/// their resource's colour (yellow when it has none), other unowned buildings sand,
+/// remembered ones at half strength, the bodies in `alarmed` (sorted ids) red; then the
+/// camera's view quad with a dark outline. Map cells span the minimap's `pixels`.
+#[allow(clippy::too_many_arguments)]
 pub fn minimap_frame(
     bodies: &[Body],
     position: &dyn Fn(u64) -> Option<Vec3>,
     colors: &[[f32; 3]],
+    alarmed: &[u32],
     area: [f32; 3],
     pixels: u32,
     view: [[f32; 2]; 4],
@@ -1857,16 +1860,19 @@ pub fn minimap_frame(
             (true, Some([w, h])) => [(w * scale).max(1.0), (h * scale).max(1.0)],
             _ => [2.0, 2.0],
         };
-        let color = match b.owner {
-            Some(slot) => {
+        let resource = b.resource_color.filter(|_| b.deposit || b.owner.is_some());
+        let color = match (b.owner, resource) {
+            _ if alarmed.binary_search(&b.id).is_ok() => linear(MINIMAP_ALARM),
+            (_, Some(color)) => color,
+            (Some(slot), None) => {
                 let c = colors
                     .get(usize::from(slot) % colors.len().max(1))
                     .copied()
                     .unwrap_or([1.0; 3]);
                 c.map(|v| lin((srgb(v) * 1.4).min(1.0)))
             }
-            None if b.deposit => linear(0xffd43b),
-            None => linear(0xa99c78),
+            (None, None) if b.deposit => linear(0xffd43b),
+            (None, None) => linear(0xa99c78),
         };
         let alpha = if b.remembered { 0.5 } else { 1.0 };
         let (x, y) = ((p.x - ox) * scale, (p.z - oz) * scale);
@@ -1887,6 +1893,9 @@ pub fn minimap_frame(
         }
     }
 }
+
+/// The red an attacked body blinks on the minimap.
+const MINIMAP_ALARM: u32 = 0xff2a1a;
 
 /// A team ping on the minimap: cell, seconds since it was made, the pinging player's
 /// colour (linear).
@@ -1998,6 +2007,7 @@ mod tests {
             portrait: None,
             footprint: None,
             deposit: false,
+            resource_color: None,
             unpowered: false,
         }
     }

@@ -74,7 +74,8 @@ impl LiveScene {
         self.world_ui = Some(WorldUi::new(data, Some(pack), content, colors));
     }
 
-    /// The minimap's markers and the camera's view quad for the latest frame.
+    /// The minimap's markers and the camera's view quad for the latest frame; the bodies
+    /// in `alarmed` (sorted ids) show red.
     pub fn draw_minimap(
         &mut self,
         renderer: &mut Renderer,
@@ -82,6 +83,7 @@ impl LiveScene {
         scene: &canopy_scene::MapScene,
         pixels: u32,
         pings: &[canopy_scene::world_ui::MinimapPing],
+        alarmed: &[u32],
     ) {
         let keys = &self.keys;
         let instances = &self.instances;
@@ -95,6 +97,7 @@ impl LiveScene {
             &self.ui_bodies,
             &position,
             &scene.colors,
+            alarmed,
             scene.minimap,
             pixels,
             canopy_scene::world_ui::ground_footprint(camera),
