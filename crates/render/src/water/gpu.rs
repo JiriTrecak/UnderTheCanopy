@@ -22,7 +22,10 @@ use wgpu::util::DeviceExt;
 pub const CAUSTICS_SIZE: u32 = 256;
 /// Formats of the generated fields.
 pub const RIPPLE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
+/// The caustics' sharp lines, and their glow half blurred.
 pub const CAUSTICS_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R16Float;
+/// What the water reads: r the sharp lines, g their glow.
+pub const CAUSTICS_GLOW_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rg16Float;
 
 /// The old woodland reflection cube in the pack: an entry of RGBA8 sRGB faces (+X, −X,
 /// +Y, −Y, +Z, −Z) for every level, largest first.
@@ -107,6 +110,12 @@ pub struct WaterGpu {
     caustics_pipeline: wgpu::RenderPipeline,
     caustics_group: wgpu::BindGroup,
     caustics_uniform: wgpu::Buffer,
+    /// The glow round the caustics' lines: blurred across into `caustics_across`, then
+    /// down into `caustics_glow`, which the water reads.
+    caustics_across: wgpu::TextureView,
+    caustics_glow: wgpu::TextureView,
+    blur_across: (wgpu::RenderPipeline, wgpu::BindGroup),
+    blur_down: (wgpu::RenderPipeline, wgpu::BindGroup),
     /// Bytes of GPU memory.
     pub bytes: u64,
     pub stats: WaterStats,
@@ -464,7 +473,23 @@ impl WaterGpu {
             target_usage,
         )
         .create_view(&Default::default());
-        bytes += u64::from(r * r) * 8 + u64::from(CAUSTICS_SIZE * CAUSTICS_SIZE) * 2;
+        let caustics_across = texture_2d(
+            device,
+            "caustics across",
+            CAUSTICS_FORMAT,
+            [CAUSTICS_SIZE, CAUSTICS_SIZE],
+            target_usage,
+        )
+        .create_view(&Default::default());
+        let caustics_glow = texture_2d(
+            device,
+            "caustics glow",
+            CAUSTICS_GLOW_FORMAT,
+            [CAUSTICS_SIZE, CAUSTICS_SIZE],
+            target_usage,
+        )
+        .create_view(&Default::default());
+        bytes += u64::from(r * r) * 8 + u64::from(CAUSTICS_SIZE * CAUSTICS_SIZE) * 8;
 
         let frag = wgpu::ShaderStages::FRAGMENT;
         let vf = wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT;
@@ -518,7 +543,7 @@ impl WaterGpu {
                 },
                 wgpu::BindGroupEntry {
                     binding: 4,
-                    resource: wgpu::BindingResource::TextureView(&caustics_view),
+                    resource: wgpu::BindingResource::TextureView(&caustics_glow),
                 },
                 wgpu::BindGroupEntry {
                     binding: 5,
@@ -710,6 +735,55 @@ impl WaterGpu {
             CAUSTICS_FORMAT,
             None,
         );
+        // The caustics' glow: one blur pass per axis.
+        let blur_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("caustics blur"),
+            entries: &[
+                entry(0, frag, tex(FILTERABLE, D2)),
+                entry(1, frag, tex(FILTERABLE, D2)),
+            ],
+        });
+        let blur_group = |label: &str, blurred: &wgpu::TextureView| {
+            device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some(label),
+                layout: &blur_layout,
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: wgpu::BindingResource::TextureView(blurred),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: wgpu::BindingResource::TextureView(&caustics_view),
+                    },
+                ],
+            })
+        };
+        let blur_source = include_str!("../../shaders/caustics_blur.wgsl");
+        let blur_across = (
+            fullscreen_entry(
+                device,
+                "caustics across",
+                &[],
+                blur_source,
+                &blur_layout,
+                CAUSTICS_FORMAT,
+                "fs_across",
+            ),
+            blur_group("caustics across", &caustics_view),
+        );
+        let blur_down = (
+            fullscreen_entry(
+                device,
+                "caustics down",
+                &[],
+                blur_source,
+                &blur_layout,
+                CAUSTICS_GLOW_FORMAT,
+                "fs_down",
+            ),
+            blur_group("caustics down", &caustics_across),
+        );
         tracing::info!(cells = mesh.cells(), "water");
         Ok(Some(Self {
             draws: Vec::with_capacity(mesh.ranges.len()),
@@ -731,6 +805,10 @@ impl WaterGpu {
             caustics_pipeline,
             caustics_group,
             caustics_uniform,
+            caustics_across,
+            caustics_glow,
+            blur_across,
+            blur_down,
             bytes,
             stats: WaterStats::default(),
         }))
@@ -845,32 +923,67 @@ impl WaterGpu {
         1
     }
 
-    /// Renders this frame's caustics.
+    /// Renders this frame's caustics, then their glow (a blur along each axis); the
+    /// timestamps span all three passes.
     pub fn encode_caustics(
         &self,
         encoder: &mut wgpu::CommandEncoder,
         timestamps: Option<wgpu::RenderPassTimestampWrites<'_>>,
     ) -> u32 {
-        let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("caustics"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: &self.caustics_view,
-                depth_slice: None,
-                resolve_target: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                    store: wgpu::StoreOp::Store,
-                },
-            })],
-            depth_stencil_attachment: None,
-            timestamp_writes: timestamps,
-            occlusion_query_set: None,
-            multiview_mask: None,
-        });
-        rp.set_pipeline(&self.caustics_pipeline);
-        rp.set_bind_group(0, &self.caustics_group, &[]);
-        rp.draw(0..3, 0..1);
-        1
+        let passes = [
+            (
+                "caustics",
+                &self.caustics_view,
+                &self.caustics_pipeline,
+                &self.caustics_group,
+            ),
+            (
+                "caustics across",
+                &self.caustics_across,
+                &self.blur_across.0,
+                &self.blur_across.1,
+            ),
+            (
+                "caustics down",
+                &self.caustics_glow,
+                &self.blur_down.0,
+                &self.blur_down.1,
+            ),
+        ];
+        let last = passes.len() - 1;
+        for (i, (label, view, pipeline, group)) in passes.into_iter().enumerate() {
+            // The first pass writes the start, the last the end; a pass between writes none.
+            let timestamp_writes = timestamps
+                .as_ref()
+                .filter(|_| i == 0 || i == last)
+                .map(|t| wgpu::RenderPassTimestampWrites {
+                    query_set: t.query_set,
+                    beginning_of_pass_write_index: t
+                        .beginning_of_pass_write_index
+                        .filter(|_| i == 0),
+                    end_of_pass_write_index: t.end_of_pass_write_index.filter(|_| i == last),
+                });
+            let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some(label),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            rp.set_pipeline(pipeline);
+            rp.set_bind_group(0, group, &[]);
+            rp.draw(0..3, 0..1);
+        }
+        3
     }
 
     /// Triangles of the latest prepared frame.
@@ -1081,6 +1194,18 @@ fn decals(
 }
 
 /// A pipeline drawing into one single-sample target with no vertex buffers.
+fn fullscreen_entry(
+    device: &wgpu::Device,
+    label: &str,
+    modules: &[crate::shader::Module],
+    source: &str,
+    layout: &wgpu::BindGroupLayout,
+    format: wgpu::TextureFormat,
+    entry: &str,
+) -> wgpu::RenderPipeline {
+    pipeline(device, label, modules, source, layout, format, None, entry)
+}
+
 fn fullscreen_like(
     device: &wgpu::Device,
     label: &str,
@@ -1089,6 +1214,22 @@ fn fullscreen_like(
     layout: &wgpu::BindGroupLayout,
     format: wgpu::TextureFormat,
     blend: Option<wgpu::BlendState>,
+) -> wgpu::RenderPipeline {
+    pipeline(
+        device, label, modules, source, layout, format, blend, "fs_main",
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn pipeline(
+    device: &wgpu::Device,
+    label: &str,
+    modules: &[crate::shader::Module],
+    source: &str,
+    layout: &wgpu::BindGroupLayout,
+    format: wgpu::TextureFormat,
+    blend: Option<wgpu::BlendState>,
+    entry: &str,
 ) -> wgpu::RenderPipeline {
     let module = crate::shader::module(device, label, modules, source);
     let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -1110,7 +1251,7 @@ fn fullscreen_like(
         multisample: wgpu::MultisampleState::default(),
         fragment: Some(wgpu::FragmentState {
             module: &module,
-            entry_point: Some("fs_main"),
+            entry_point: Some(entry),
             compilation_options: Default::default(),
             targets: &[Some(wgpu::ColorTargetState {
                 format,

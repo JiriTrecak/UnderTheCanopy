@@ -1320,6 +1320,35 @@ pub struct GroundLayer {
     pub fade: f32,
     #[serde(default = "white")]
     pub tint: Hex,
+    /// Painted edges (Warcraft III's corner tiles): where the layer meets the ground under
+    /// it, its outline comes from an edge sheet, one tile for each way its paint can cover
+    /// a block's corners, raised into a lip the sun lights, with a shadow on the ground
+    /// beside it. None: the soft blend.
+    #[serde(default)]
+    pub edges: Option<GroundEdges>,
+}
+
+/// A ground layer's painted edges.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct GroundEdges {
+    /// Terrain-material asset whose `data.bin` holds the 16 corner tiles, four by four,
+    /// tile `m` for the corner mask `m` (NW 1, NE 2, SW 4, SE 8), its coverage in alpha.
+    pub sheet: String,
+    /// How high the lip stands, in metres.
+    #[serde(default = "edge_height")]
+    pub height: f32,
+    /// How dark its shadow on the ground beside it is, 0–1.
+    #[serde(default = "edge_shadow")]
+    pub shadow: f32,
+}
+
+fn edge_height() -> f32 {
+    0.3
+}
+
+fn edge_shadow() -> f32 {
+    0.6
 }
 
 /// Render-only ground and forest beyond the map's halo.
@@ -2049,6 +2078,7 @@ mod tests {
             breakup: 0.0,
             fade: 0.0,
             tint: white(),
+            edges: None,
         }
     }
 

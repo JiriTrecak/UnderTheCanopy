@@ -29,6 +29,9 @@ pub const MAX_CELL_LAYERS: usize = 4;
 pub const NO_LAYER: u8 = 255;
 /// Most layers a terrain may have.
 pub const MAX_LAYERS: usize = 64;
+/// Metres beyond its texture cells a painted edge's shadow may fall (`edge_lip` in
+/// `terrain.wgsl` keeps within it).
+pub const EDGE_SHADOW_REACH: f32 = 1.5;
 
 /// How a layer covers the ground.
 #[derive(Debug, Clone, PartialEq)]
@@ -74,9 +77,24 @@ pub struct TerrainLayer {
     pub painted: bool,
     /// Vertex weights, 0–255, `vertices²`.
     pub mask: Vec<u8>,
-    /// Atlas layers: per texture cell, the corner code (`| 16` when the cell is full)
-    /// and the full tile.
+    /// Atlas layers and tiled layers with edges: per texture cell, the corner code (`| 16`
+    /// when the cell is full) and the full tile.
     pub cells: Vec<[u8; 2]>,
+    /// A tiled layer's painted edges: its outline at its borders from a sheet of corner
+    /// tiles on the texture cells, by [`Self::cells`].
+    pub edges: Option<EdgeSheet>,
+}
+
+/// A tiled layer's painted edges (Warcraft III's corner tiles, `GroundEdges`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct EdgeSheet {
+    /// Pack entry of the sheet: 4 × 4 tiles, tile `m` for the corner mask `m`, coverage
+    /// in alpha.
+    pub sheet: String,
+    /// Metres the lip stands.
+    pub height: f32,
+    /// How dark its shadow is, 0–1.
+    pub shadow: f32,
 }
 
 impl TerrainLayer {
@@ -386,6 +404,16 @@ pub fn select_layers(desc: &TerrainDesc) -> (Vec<[u8; MAX_CELL_LAYERS]>, usize) 
             {
                 texture_cells[i] = desc.grid.cell(wx + dx, wz + dz).unwrap_or(usize::MAX);
             }
+            // Painted edges throw their lip's shadow up to [`EDGE_SHADOW_REACH`] beyond
+            // their texture cells: the cells around within that reach.
+            let mut shadow_cells = [usize::MAX; 4];
+            let r = EDGE_SHADOW_REACH;
+            for (i, (dx, dz)) in [(-r, -r), (1.0 + r, -r), (-r, 1.0 + r), (1.0 + r, 1.0 + r)]
+                .into_iter()
+                .enumerate()
+            {
+                shadow_cells[i] = desc.grid.cell(wx + dx, wz + dz).unwrap_or(usize::MAX);
+            }
             // Vertices whose weights reach into the cell.
             let reach = |v: usize| (v, (v + 1 + usize::from(offset > 0.0)).min(w - 1));
             let (x0, x1) = reach(x);
@@ -422,6 +450,14 @@ pub fn select_layers(desc: &TerrainDesc) -> (Vec<[u8; MAX_CELL_LAYERS]>, usize) 
                             .iter()
                             .all(|&c| c != usize::MAX && layer.atlas_full(c));
                         (weight > 0 || touched, full)
+                    }
+                    // Painted edges reach as far as the texture cells their corners touch.
+                    LayerKind::Tiled { .. } if layer.edges.is_some() => {
+                        let touched = texture_cells
+                            .iter()
+                            .chain(&shadow_cells)
+                            .any(|&c| c != usize::MAX && layer.atlas_corners(c) != 0);
+                        (weight > 0 || touched, false)
                     }
                     LayerKind::Tiled { .. } | LayerKind::Cliff { .. } => (weight > 0, false),
                 };
@@ -732,6 +768,7 @@ mod tests {
                 painted: false,
                 mask: vec![255; n],
                 cells: Vec::new(),
+                edges: None,
             }],
             grid: TextureGrid {
                 start: [-20.5, -20.5],
@@ -868,11 +905,38 @@ mod tests {
                 corners: [0; 16],
             },
             cells: vec![[16, 3]; cells],
+            edges: None,
             ..tiled(n, |_| 255)
         });
         desc.layers.push(tiled(n, |_| 40));
         let (lists, _) = select_layers(&desc);
         assert!(lists.iter().all(|l| *l == [2, 3, NO_LAYER, NO_LAYER]));
+    }
+
+    #[test]
+    fn painted_edges_reach_as_far_as_their_shadow() {
+        let mut desc = flat(32);
+        let n = 33 * 33;
+        let cells = (desc.grid.cells[0] * desc.grid.cells[1]) as usize;
+        // No paint of its own: only texture cell (4, 4), world -0.5..4.5, has corners.
+        let mut codes = vec![[0u8, 0]; cells];
+        codes[4 * desc.grid.cells[0] as usize + 4] = [3, 0];
+        desc.layers.push(TerrainLayer {
+            cells: codes,
+            edges: Some(EdgeSheet {
+                sheet: "s".into(),
+                height: 0.5,
+                shadow: 0.5,
+            }),
+            ..tiled(n, |_| 0)
+        });
+        let (lists, _) = select_layers(&desc);
+        // List cells start at world -15.5: x 16 lies inside the texture cell, x 20 within
+        // the shadow's reach past it, x 23 beyond.
+        let at = |x: usize| lists[16 * 32 + x].contains(&1);
+        assert!(at(16));
+        assert!(at(20));
+        assert!(!at(23));
     }
 
     #[test]

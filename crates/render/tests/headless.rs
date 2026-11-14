@@ -253,6 +253,7 @@ fn terrain() -> TerrainDesc {
             painted: false,
             mask: vec![255; n],
             cells: Vec::new(),
+            edges: None,
         }],
         grid: TextureGrid {
             start: [-16.5, -16.5],
@@ -425,6 +426,7 @@ fn a_tiny_lake_renders_with_wakes_and_every_post_effect() {
         foam_strength: 0.02,
         reflection_strength: 0.5,
         caustic_strength: 0.18,
+        caustic_color: None,
         cloud_strength: 0.03,
         glint: 0.0,
         ice: Default::default(),
@@ -438,6 +440,7 @@ fn a_tiny_lake_renders_with_wakes_and_every_post_effect() {
         bank: DEFAULT_BANK,
         foam: DEFAULT_FOAM,
         motes: 0.0,
+        patches: 0.0,
         wind: 0.0,
     };
     let world = World {

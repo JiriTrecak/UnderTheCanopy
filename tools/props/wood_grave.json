@@ -71,6 +71,12 @@
     {"name": "wood-grave-sapling", "title": "Sapling", "glb": "saplings.glb", "pick": {"x": [0, 0.5]}, "kind": "tree", "height": 9, "sink": 0.02, "weld": true, "triangles": 1200, "texture": 1024, "tone": 0.82, "saturation": 0.88, "tags": ["sapling"], "sway": 0.35, "capabilities": {"canopy": true, "wind": {"mode": "tree", "strength": 0.04, "speed": 0.5, "stiffness": 0.7}},
      "scenery": {"group": "plants", "label": "Sapling", "blocker": "foot"}},
     {"name": "wood-grave-sapling-forked", "title": "Forked sapling", "glb": "saplings.glb", "pick": {"x": [0.5, 1]}, "kind": "tree", "height": 7, "sink": 0.02, "weld": true, "triangles": 1200, "texture": 1024, "tone": 0.82, "saturation": 0.88, "tags": ["sapling"], "sway": 0.3, "capabilities": {"canopy": true, "wind": {"mode": "tree", "strength": 0.04, "speed": 0.5, "stiffness": 0.7}},
-     "scenery": {"group": "plants", "label": "Forked sapling", "blocker": "foot"}}
+     "scenery": {"group": "plants", "label": "Forked sapling", "blocker": "foot"}},
+    {"name": "wood-grave-puff-bush-round", "title": "Puff bush", "glb": "puff-bushes.glb", "pick": {"x": [0, 0.3]}, "kind": "foliage", "width": 2.6, "squash": 0.7, "sink": 0.1, "weld": true, "triangles": 1500, "texture": 1024, "tone": 0.84, "saturation": 0.88, "tags": ["cover", "bush"],
+     "scenery": {"group": "cover", "label": "Puff bush"}},
+    {"name": "wood-grave-puff-bush-bank", "title": "Puff bank", "glb": "puff-bushes.glb", "pick": {"x": [0.3, 0.68]}, "kind": "foliage", "width": 4.2, "squash": 0.7, "sink": 0.1, "weld": true, "triangles": 1500, "texture": 1024, "tone": 0.84, "saturation": 0.88, "tags": ["cover", "bush"],
+     "scenery": {"group": "cover", "label": "Puff bank"}},
+    {"name": "wood-grave-puff-bush-twin", "title": "Puff bush, twin", "glb": "puff-bushes.glb", "pick": {"x": [0.68, 1]}, "kind": "foliage", "width": 3.6, "squash": 0.7, "sink": 0.1, "weld": true, "triangles": 1500, "texture": 1024, "tone": 0.84, "saturation": 0.88, "tags": ["cover", "bush"],
+     "scenery": {"group": "cover", "label": "Puff bush, twin"}}
   ]
 }

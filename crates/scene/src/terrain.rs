@@ -21,7 +21,7 @@ use canopy_content::{
 };
 use canopy_render::{
     environment::{BiomeConfig, Hex, TREE_COVER_RADIUS},
-    terrain::{LayerKind, Surroundings, TerrainDesc, TerrainLayer, TextureGrid},
+    terrain::{EdgeSheet, LayerKind, Surroundings, TerrainDesc, TerrainLayer, TextureGrid},
     water::{Calm, DEFAULT_WAVES, WaterDesc, WaterProfile, WaterWaves},
 };
 use std::collections::BTreeMap;
@@ -257,6 +257,10 @@ pub fn water_profile(
         foam_strength: water.foam_strength as f32,
         reflection_strength: water.reflection_strength as f32,
         caustic_strength: water.caustic_strength as f32,
+        caustic_color: match &water.caustic_color {
+            Some(hex) => Some(color(hex)?),
+            None => None,
+        },
         cloud_strength: water.cloud_strength as f32,
         flow_speed: water.flow_speed as f32,
         glint: water.glint.unwrap_or(0.0) as f32,
@@ -287,6 +291,7 @@ pub fn water_profile(
             None => canopy_render::water::DEFAULT_FOAM,
         },
         motes: water.motes.unwrap_or(0.0).clamp(0.0, 1.0) as f32,
+        patches: water.patches.unwrap_or(0.0).clamp(0.0, 1.0) as f32,
         wind: calm.wind,
     })
 }
@@ -628,6 +633,27 @@ pub fn build(
                 fade: layer.fade,
             }
         };
+        // Painted edges: the layer's corner codes on the texture cells, from its weights.
+        let (cells, edges) = match &layer.edges {
+            Some(edges) if c != SOIL => {
+                let codes = atlas_codes(
+                    std::slice::from_ref(&masks[c]),
+                    &[false],
+                    w,
+                    &layout,
+                    origin,
+                );
+                (
+                    codes[0].iter().map(|&code| [code, 0]).collect(),
+                    Some(EdgeSheet {
+                        sheet: tile_entry(&edges.sheet, 1),
+                        height: edges.height,
+                        shadow: edges.shadow,
+                    }),
+                )
+            }
+            _ => (Vec::new(), None),
+        };
         layers.push(TerrainLayer {
             kind,
             albedo: tile_entry(&layer.albedo, 1),
@@ -636,7 +662,8 @@ pub fn build(
             tint: layer.tint.linear().to_array(),
             painted: false,
             mask: std::mem::take(&mut masks[c]),
-            cells: Vec::new(),
+            cells,
+            edges,
         });
     }
     let variants: Vec<Option<Vec<u8>>> = decoded.paint.iter().map(|p| p.variants.clone()).collect();
@@ -703,6 +730,7 @@ pub fn build(
             painted: ground.shading == Some(Shading::Painted),
             mask: std::mem::take(&mut masks[FIXED + extras + k]),
             cells: cells_data,
+            edges: None,
         });
     }
 

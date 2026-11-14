@@ -16,6 +16,30 @@
       "size": 18.0,
       "height": 3.0,
       "intensity": 30.0
+    },
+    {
+      "id": "sound",
+      "enabled": true,
+      "startTick": 0,
+      "shape": "sound",
+      "sound": {
+        "asset": "asset.audio.spells.level-up",
+        "role": "audio",
+        "index": 1,
+        "volume": 0.85,
+        "pitch": 1.0,
+        "loop": false,
+        "fadeInTicks": 0,
+        "fadeOutTicks": 4,
+        "referenceDistance": 16,
+        "maxDistance": 100
+      },
+      "colour": "#ffffff",
+      "accent": "#ffffff",
+      "durationTicks": 80,
+      "count": 1,
+      "size": 1,
+      "height": 0
     }
   ],
   "description": "A hero gains a level.",

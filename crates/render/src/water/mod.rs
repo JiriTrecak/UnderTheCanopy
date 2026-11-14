@@ -129,6 +129,8 @@ pub struct WaterProfile {
     pub foam_strength: f32,
     pub reflection_strength: f32,
     pub caustic_strength: f32,
+    /// Linear colour of the caustics' light; `None` tints sunlight by the shallow colour.
+    pub caustic_color: Option<[f32; 3]>,
     pub cloud_strength: f32,
     pub flow_speed: f32,
     /// The sun's sparkle on the ripples (0 none).
@@ -145,6 +147,8 @@ pub struct WaterProfile {
     pub foam: [f32; 3],
     /// Bright specks floating on the surface (0 none, 1 many).
     pub motes: f32,
+    /// Darker patches in its body (0 none, 1 strong).
+    pub patches: f32,
     /// The wind on the open water (D171): how much of it its cat's-paws ruffle, and how
     /// strongly (0 none: glassy everywhere but for the waves). A profile's `calm` sets it
     /// ([`Calm`]).
@@ -279,7 +283,7 @@ impl WaterDesc {
 }
 
 /// Rows per profile, as `WaterProfile` in `frame.wgsl` reads them.
-pub const PROFILE_ROWS: usize = 12;
+pub const PROFILE_ROWS: usize = 13;
 
 /// A profile's rows, as `WaterProfile` in `frame.wgsl` reads them.
 pub fn profile_rows(p: &WaterProfile) -> [[f32; 4]; PROFILE_ROWS] {
@@ -307,8 +311,12 @@ pub fn profile_rows(p: &WaterProfile) -> [[f32; 4]; PROFILE_ROWS] {
         [p.ice.color[0], p.ice.color[1], p.ice.color[2], 0.0],
         [sky.zenith[0], sky.zenith[1], sky.zenith[2], sky.clouds],
         [sky.horizon[0], sky.horizon[1], sky.horizon[2], own_sky],
-        [p.bank[0], p.bank[1], p.bank[2], 0.0],
+        [p.bank[0], p.bank[1], p.bank[2], p.patches],
         [p.foam[0], p.foam[1], p.foam[2], p.motes],
+        match p.caustic_color {
+            Some(c) => [c[0], c[1], c[2], 1.0],
+            None => [0.0; 4],
+        },
     ]
 }
 
@@ -579,6 +587,7 @@ pub(crate) mod tests_support {
                 painted: false,
                 mask: vec![255; w * w],
                 cells: Vec::new(),
+                edges: None,
             }],
             grid: TextureGrid {
                 start: [-16.5, -16.5],
@@ -605,6 +614,7 @@ pub(crate) mod tests_support {
             foam_strength: 0.02,
             reflection_strength: 0.5,
             caustic_strength: 0.18,
+            caustic_color: None,
             cloud_strength: 0.03,
             flow_speed: 1.0,
             glint: 0.0,
@@ -614,6 +624,7 @@ pub(crate) mod tests_support {
             bank: DEFAULT_BANK,
             foam: DEFAULT_FOAM,
             motes: 0.0,
+            patches: 0.0,
             wind: 0.0,
         }
     }

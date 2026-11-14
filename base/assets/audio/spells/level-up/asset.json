@@ -1,0 +1,24 @@
+{
+  "id": "asset.audio.spells.level-up",
+  "name": "Hero level up",
+  "kind": "audio",
+  "tags": [
+    "spell",
+    "audio",
+    "level-up"
+  ],
+  "license": "Generated with ElevenLabs for Under the Canopy (generation.json).",
+  "resources": [
+    {
+      "role": "audio",
+      "index": 1,
+      "format": "wav"
+    },
+    {
+      "role": "generation",
+      "index": 1,
+      "format": "json"
+    }
+  ],
+  "seconds": 1.98
+}

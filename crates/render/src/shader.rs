@@ -144,6 +144,11 @@ pub fn all() -> Vec<(&'static str, &'static [Module], &'static str)> {
             &[Module::Color],
             include_str!("../shaders/caustics.wgsl"),
         ),
+        (
+            "caustics_blur",
+            &[],
+            include_str!("../shaders/caustics_blur.wgsl"),
+        ),
         ("post", POST, include_str!("../shaders/post.wgsl")),
         (
             "contact",

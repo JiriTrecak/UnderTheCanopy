@@ -1166,6 +1166,7 @@ mod tests {
                 painted: false,
                 mask: vec![255; w * w],
                 cells: Vec::new(),
+                edges: None,
             }],
             grid: TextureGrid {
                 start: [-16.5, -16.5],

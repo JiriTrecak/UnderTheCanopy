@@ -32,7 +32,8 @@
       "Map editor: Ground textures window: set each ground layer's scale, tint and blend live, swap its texture, and try a texture from disk.",
       "Ant Workers have their own voice.",
       "The ants' army is being reforged: the War Nest trains the new Warrior, a chitin knight with a spiked sword, and the Spitter.",
-      "Units and buildings under attack blink red on the minimap."
+      "Units and buildings under attack blink red on the minimap.",
+      "A hero levelling up now sounds it, with a deep boom."
     ],
     "improved": [
       "Big battles run steadier: the simulation and falling bodies get priority, and settled bodies cost nothing",
@@ -79,7 +80,8 @@
       "Workers gnaw fruit faster to match their new speed; ten workers still saturate a fruit.",
       "Pestering a unit plays its complaints in order, Warcraft style.",
       "The minimap shows Substance Deposits and Substance Wells in violet.",
-      "The fog of war glides smoothly as units move instead of stepping."
+      "The fog of war glides smoothly as units move instead of stepping.",
+      "Ponds are deep emerald with darker patches, and sunlight gathers in soft glowing streaks that drift across the bed."
     ],
     "fixed": [
       "Changing a map's weather or time of day in the editor no longer resets its atmosphere.",

@@ -52,6 +52,24 @@ const GLINT_SPREAD: f32 = 0.07;
 const GLINT_GRAINS: f32 = 14.0;
 // How far a thin sheet's facets lean with its bed's slope.
 const GLINT_LEAN: f32 = 1.5;
+// Caustics on the bed: repeats of the caustics pattern a metre, how bright the glow round
+// its lines is against their cores, its brightness at a profile's strength 1, how fast it
+// fades with depth, the spots it shows through (their lattice a metre) and the share of
+// the noise kept dark.
+const CAUSTIC_SCALE: f32 = 0.05;
+const CAUSTIC_HALO: f32 = 1.5;
+const CAUSTIC_GAIN: f32 = 1.2;
+const CAUSTIC_DEPTH_FADE: f32 = 0.3;
+const CAUSTIC_SPOTS: f32 = 0.8;
+const CAUSTIC_COVER: f32 = 0.66;
+
+// The caustics' two drifting webs at `cuv`: their brightest threads, each a crisp core
+// with its light glowing round it.
+fn caustic_threads(cuv: vec2f, t: f32) -> f32 {
+    let ca = textureSampleLevel(caustics, repeat_sampler, cuv + vec2f(t * 0.006, 0.0), 0.0).rg;
+    let cb = textureSampleLevel(caustics, repeat_sampler, cuv * 0.83 - vec2f(0.0, t * 0.005), 0.0).rg;
+    return ca.r + cb.r + (ca.g + cb.g) * CAUSTIC_HALO;
+}
 
 fn water_time() -> f32 {
     return frame.eye.w;
@@ -599,12 +617,23 @@ fn fs_main(in: VsOut) -> SceneOut {
     // surface keeps `m` of it and adds `a`. Caustics light the bed, faded at the shore
     // and with depth, seen through the column above it.
     let through = absorption(column, pr);
-    let cuv = vec2f(p.x, p.y) * 0.075;
-    let ca = textureSampleLevel(caustics, repeat_sampler, cuv + vec2f(t * 0.006, 0.0), 0.0).r;
-    let cb = textureSampleLevel(caustics, repeat_sampler, cuv * 0.83 - vec2f(0.0, t * 0.005), 0.0).r;
-    let caustic_fade = smoothstep(0.08, 0.5, column) * exp(-column * 0.7);
+    let cuv = vec2f(p.x, p.y) * CAUSTIC_SCALE;
+    // Two drifting webs of light, each sharpened on its own so only its brightest threads
+    // survive: a crisp core, its light glowing round it and dimming outwards. Only a few
+    // places catch the focused light at a time: a slow noise field that drifts and changes
+    // lets the threads through in scattered spots.
+    let threads = caustic_threads(cuv, t);
+    let spots = water_noise(p * CAUSTIC_SPOTS + vec2f(t * 0.11, -t * 0.07)) * 0.6
+        + water_noise(p * CAUSTIC_SPOTS * 1.7 + vec2f(31.0 - t * 0.09, t * 0.13)) * 0.4;
+    let web = threads * smoothstep(CAUSTIC_COVER - 0.04, CAUSTIC_COVER + 0.3, spots);
+    let hue = pr.shallow.rgb / max(max(pr.shallow.r, pr.shallow.g), max(pr.shallow.b, 0.0001));
+    // The profile's own colour, else sunlight tinted by the shallow water.
+    let caustic_tint = select(mix(vec3f(1.0), hue, 0.55), pr.caustic.rgb, pr.caustic.a > 0.5);
+    let caustic_fade = smoothstep(0.08, 0.5, column) * exp(-column * CAUSTIC_DEPTH_FADE);
     var m = 1.0;
-    var a = ca * cb * pr.effects.z * 0.12 * light * caustic_fade * shadow * through;
+    // The focused light outshines the water over it: it dims with depth far less than the
+    // bed does, and keeps its own colour.
+    var a = web * caustic_tint * pr.effects.z * CAUSTIC_GAIN * light * caustic_fade * shadow * pow(luminance(through), 0.35);
     // Small ripples catch light even in transparent shallows; broad swells shade deep
     // water in rounded bands (relative to flat water, which they leave as it is).
     let ripple_light = clamp(1.0 + dot(ripple, normalize(sun_dir.xz + vec2f(0.001))) * 5.0, 0.7, 1.3);
