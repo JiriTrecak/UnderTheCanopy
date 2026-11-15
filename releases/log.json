@@ -81,8 +81,7 @@
       "Pestering a unit plays its complaints in order, Warcraft style.",
       "The minimap shows Substance Deposits and Substance Wells in violet.",
       "The fog of war glides smoothly as units move instead of stepping.",
-      "Ponds are deep emerald with darker patches, and sunlight gathers in soft glowing streaks that drift across the bed.",
-      "Updates download only what changed."
+      "Ponds are deep emerald with darker patches, and sunlight gathers in soft glowing streaks that drift across the bed."
     ],
     "fixed": [
       "Changing a map's weather or time of day in the editor no longer resets its atmosphere.",
