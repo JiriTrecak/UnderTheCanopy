@@ -1,21 +1,26 @@
-//! The real updater backend: the release feed over HTTPS, the package downloaded into the
-//! user's cache folder and verified against the updater key and the advertised version,
-//! the install over the running bundle and the relaunch.
+//! The real updater backend: the release feed over HTTPS, the update downloaded into the
+//! user's cache folder (only the changed pieces when the release has a manifest, else the
+//! package) and verified against the updater key and the advertised version, the install
+//! over the running bundle and the relaunch.
 
 use super::http::{Http, Progress};
-use super::{Backend, Event, Offer, install};
-use canopy_release::{BASE_URL, FEED_URL, PUBLIC_KEY, ReleaseEntry, StableFeed, Version};
+use super::{Backend, Event, Offer, delta, install};
+use canopy_release::{
+    BASE_URL, FEED_URL, PUBLIC_KEY, PlatformPackage, ReleaseEntry, StableFeed, Version,
+};
 use std::path::{Path, PathBuf};
-use std::sync::mpsc;
+use std::sync::{Arc, Mutex, mpsc};
 use std::time::Duration;
 
 /// The old updater's check timeout.
 const CHECK_TIMEOUT: Duration = Duration::from_secs(30);
 /// The old What's new timeout for a version's changelog.
 const CHANGELOG_TIMEOUT: Duration = Duration::from_secs(10);
+/// A diff update's manifest and each of its pieces (at most 16 MiB).
+const PIECE_TIMEOUT: Duration = Duration::from_secs(300);
 
 pub struct Remote {
-    http: Result<Http, String>,
+    http: Result<Arc<Http>, String>,
     tx: mpsc::Sender<Event>,
     rx: mpsc::Receiver<Event>,
     installed: Version,
@@ -30,11 +35,11 @@ impl Remote {
     /// A backend for the copy at `installed`, downloading into `downloads`.
     pub fn new(installed: Version, downloads: PathBuf) -> Self {
         let (tx, rx) = mpsc::channel();
-        let http = Http::new();
+        let http = Http::new().map(Arc::new);
         if let Err(error) = &http {
             tracing::warn!(%error, "the updater's network thread did not start");
         }
-        Self {
+        let remote = Self {
             http,
             tx,
             rx,
@@ -42,7 +47,14 @@ impl Remote {
             platform: canopy_release::host_platform(),
             exe: std::env::current_exe().ok(),
             downloads,
+        };
+        // A bundle a diff update rebuilt in an earlier session but never installed.
+        if let Ok(bundle) = remote.bundle() {
+            let _ = std::thread::Builder::new()
+                .name("canopy-update-tidy".into())
+                .spawn(move || delta::remove_stale(&bundle));
         }
+        remote
     }
 
     fn bundle(&self) -> Result<PathBuf, String> {
@@ -58,6 +70,45 @@ fn read_feed(body: &[u8], installed: Version, platform: &str) -> Result<Option<O
     let feed: StableFeed =
         serde_json::from_slice(body).map_err(|e| format!("the update feed does not read: {e}"))?;
     Ok(super::offer(feed, installed, platform))
+}
+
+/// Blocking GETs through the network thread, for a diff update's worker threads.
+struct HttpFetch<'a>(&'a Http);
+
+impl delta::Fetch for HttpFetch<'_> {
+    fn get(&self, url: &str) -> Result<Vec<u8>, String> {
+        let (tx, rx) = mpsc::channel();
+        self.0.get(url, PIECE_TIMEOUT, move |result| {
+            let _ = tx.send(result);
+        });
+        rx.recv()
+            .map_err(|_| "the network thread has stopped".to_string())?
+    }
+}
+
+/// Downloads the full package into `file` and verifies it (blocking; on a worker thread).
+fn download_package(
+    http: &Http,
+    package: &PlatformPackage,
+    version: Version,
+    file: PathBuf,
+    tx: &mpsc::Sender<Event>,
+) -> Result<PathBuf, String> {
+    let progress_tx = tx.clone();
+    let progress = move |p: Progress| {
+        let _ = progress_tx.send(match p {
+            Progress::Started(total) => Event::Started(total),
+            Progress::Received(n) => Event::Received(n),
+        });
+    };
+    let (done_tx, done_rx) = mpsc::channel();
+    http.download(&package.url, file.clone(), progress, move |result| {
+        let _ = done_tx.send(result);
+    });
+    done_rx
+        .recv()
+        .map_err(|_| "the network thread has stopped".to_string())??;
+    verify(&file, &package.signature, version).map(|()| file)
 }
 
 /// Verifies a downloaded package; removes it if it does not verify.
@@ -127,39 +178,48 @@ impl Backend for Remote {
         let Ok(http) = &self.http else {
             return fail("the network thread is not running".into());
         };
+        let http = http.clone();
         let version = offer.version;
         let file = self
             .downloads
             .join(format!("canopy-{version}-{}.tar.gz", self.platform));
-        let progress_tx = tx.clone();
-        let progress = move |p: Progress| {
-            let _ = progress_tx.send(match p {
-                Progress::Started(total) => Event::Started(total),
-                Progress::Received(n) => Event::Received(n),
+        let bundle = self.bundle();
+        let (platform, cache) = (self.platform.clone(), self.downloads.clone());
+        // Hashing, rebuilding and verifying take a while: on a worker thread, which waits
+        // on the network thread.
+        let spawned = std::thread::Builder::new()
+            .name("canopy-download".into())
+            .spawn({
+                let tx = tx.clone();
+                move || {
+                    let full = || download_package(&http, &package, version, file, &tx);
+                    let result = match &bundle {
+                        Ok(bundle) => {
+                            let progress_tx = Mutex::new(tx.clone());
+                            let progress = |p: Progress| {
+                                let _ = progress_tx.lock().unwrap().send(match p {
+                                    Progress::Started(total) => Event::Started(total),
+                                    Progress::Received(n) => Event::Received(n),
+                                });
+                            };
+                            let request = delta::Request {
+                                base_url: BASE_URL,
+                                public_key: PUBLIC_KEY,
+                                version,
+                                platform: &platform,
+                                bundle,
+                                cache: &cache,
+                            };
+                            delta::download_update(&HttpFetch(&http), &request, &progress, full)
+                        }
+                        Err(_) => full(),
+                    };
+                    let _ = tx.send(Event::Downloaded(result));
+                }
             });
-        };
-        let done_file = file.clone();
-        http.download(&package.url, file, progress, move |result| {
-            if let Err(error) = result {
-                let _ = tx.send(Event::Downloaded(Err(error)));
-                return;
-            }
-            // Hashing a large package takes a moment: off the network thread.
-            let spawned = std::thread::Builder::new()
-                .name("canopy-verify".into())
-                .spawn({
-                    let tx = tx.clone();
-                    let file = done_file.clone();
-                    move || {
-                        let result = verify(&file, &package.signature, version).map(|()| file);
-                        let _ = tx.send(Event::Downloaded(result));
-                    }
-                });
-            if let Err(error) = spawned {
-                let _ = std::fs::remove_file(&done_file);
-                let _ = tx.send(Event::Downloaded(Err(error.to_string())));
-            }
-        });
+        if let Err(error) = spawned {
+            let _ = tx.send(Event::Downloaded(Err(error.to_string())));
+        }
     }
 
     fn install(&mut self, package: &Path) {
@@ -177,10 +237,16 @@ impl Backend for Remote {
             .spawn({
                 let tx = tx.clone();
                 move || {
-                    let result = install::install_app_archive(&package, &bundle);
-                    if result.is_ok() {
-                        let _ = std::fs::remove_file(&package);
-                    }
+                    // A diff update rebuilt a bundle; a full download is the package.
+                    let result = if package.is_dir() {
+                        install::install_bundle(&package, &bundle)
+                    } else {
+                        let result = install::install_app_archive(&package, &bundle);
+                        if result.is_ok() {
+                            let _ = std::fs::remove_file(&package);
+                        }
+                        result
+                    };
                     let _ = tx.send(Event::Installed(result));
                 }
             });

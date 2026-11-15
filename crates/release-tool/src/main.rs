@@ -2,6 +2,7 @@
 //! normally through `just release-note`, `release-check`, `release-prepare`,
 //! `release-build` and `release-publish`.
 
+mod delta;
 mod installer;
 mod media;
 mod notes;
@@ -20,11 +21,14 @@ usage: canopy-release <command>
   prepare VERSION --title \"Short release title\" [--milestone]
   build
   publish --artifact build/releases/VERSION/PLATFORM/artifact.json [--apply] [--profile NAME]
-  installer --version VERSION [--apply] [--profile NAME]";
+  installer --version VERSION [--apply] [--profile NAME]
+  delta --from OLD.app.tar.gz|OLD.app --to NEW.app.tar.gz|NEW.app [--rebuild]";
 
 /// Options that take a value, and flags.
-const VALUES: [&str; 6] = ["kind", "text", "title", "artifact", "profile", "version"];
-const FLAGS: [&str; 3] = ["milestone", "apply", "allow-lfs-pointers"];
+const VALUES: [&str; 8] = [
+    "kind", "text", "title", "artifact", "profile", "version", "from", "to",
+];
+const FLAGS: [&str; 4] = ["milestone", "apply", "allow-lfs-pointers", "rebuild"];
 
 struct Args {
     positionals: Vec<String>,
@@ -119,6 +123,16 @@ fn run() -> Result<()> {
             args.flag("apply"),
             args.value("profile"),
         ),
+        "delta" => {
+            let (Some(from), Some(to)) = (args.value("from"), args.value("to")) else {
+                bail!("use delta --from OLD --to NEW (each an .app.tar.gz or an .app)");
+            };
+            delta::cmd_delta(
+                &repo.root.join(from),
+                &repo.root.join(to),
+                args.flag("rebuild"),
+            )
+        }
         other => bail!("unknown command {other:?}\n{USAGE}"),
     }
 }
@@ -151,6 +165,15 @@ fn cmd_publish(repo: &repo::Repo, args: &Args) -> Result<()> {
             "Verified the disk image {} ({} MiB).",
             installer.filename,
             installer.bytes / 1024 / 1024
+        );
+    }
+    if let Some(manifest) = &staged.manifest {
+        let pieces = manifest.manifest.unique_pieces();
+        println!(
+            "Verified the update manifest: {} files, {} pieces ({} MiB compressed).",
+            manifest.manifest.files.len(),
+            pieces.len(),
+            pieces.iter().map(|p| p.packed).sum::<u64>() / 1024 / 1024
         );
     }
     if !args.flag("apply") {

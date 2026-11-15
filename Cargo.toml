@@ -95,6 +95,8 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 tracing-tracy = "0.12"
 wgpu = "30"
 winit = "0.30"
+# Diff-based updates: the release tool compresses the pieces, the updater decompresses them.
+zstd = "0.13"
 
 [workspace.lints.rust]
 unsafe_code = "deny"

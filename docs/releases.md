@@ -110,20 +110,23 @@ just release-publish --artifact build/releases/0.3.1/darwin-aarch64/artifact.jso
    signature must verify against the game's public key and bind the version. The result is
    staged under `build/releases/<version>/<platform>/`: the package
    `under-the-canopy-<version>-<platform>.app.tar.gz`, its `.sig`, the first-install disk
-   image (macOS, below), `artifact.json`, `changelog.json` and the gallery in `media/`.
+   image (macOS, below), the update manifest and its `pieces/` (macOS, "Diff-based
+   updates" below), `artifact.json`, `changelog.json` and the gallery in `media/`.
    `build/` is ignored by Git.
 3. **Publish without `--apply`** verifies the staged package's hash, size and signature
-   (bound to the version), the disk image's hash and size, that the notes still equal the
-   log's, the gallery, and that the AWS identity is the release account. Nothing is
-   uploaded.
+   (bound to the version), the disk image's hash and size, the update manifest (hash,
+   signature, every piece, and that it describes the package exactly), that the notes
+   still equal the log's, the gallery, and that the AWS identity is the release account.
+   Nothing is uploaded.
 4. **Publish with `--apply`** takes the publisher lock (`publishing.lock`, written only if
    absent), refuses to downgrade the feed or to strand other platforms, uploads every
    versioned file immutably, the disk image included (an existing key must hold the same
    bytes; files over 64 MiB go up in 32 MiB parts and complete only if the key is still absent; failed multipart
    uploads are aborted), verifies the stored objects and the public CDN downloads of the
-   package and the disk image byte for byte with ranged reads, writes the version's `changelog.json` and `<platform>.json`,
-   updates the changelog index, and writes `stable.json` **last**. The lock is removed in
-   every case.
+   package and the disk image byte for byte with ranged reads, uploads the update pieces
+   the host lacks and then the manifest (both verified from the CDN), writes the version's
+   `changelog.json` and `<platform>.json` (which links the manifest), updates the
+   changelog index, and writes `stable.json` **last**. The lock is removed in every case.
 
 After publishing, the release commit gets an annotated tag `v<version>` and `main` holds
 everything released; the work branch is fast-forwarded to it. Every release from 0.3.0
@@ -184,12 +187,81 @@ and rewrites nothing. If CloudFront had cached the old `<platform>.json`, the to
 invalidates that one path (`DistributionId` in `releases/deployment.json`) or prints the
 command when it may not.
 
+### Diff-based updates
+
+The game downloads only what changed between releases ([D181](decisions.md)). 97% of the
+bundle is `canopy.pack`, and the cook is deterministic, so an unchanged asset is the same
+bytes in the next release wherever its offset moved to.
+
+**The manifest** (`canopy_release::manifest`, shared by the tool and the game) is
+`under-the-canopy-<version>-<platform>.manifest.json`, compact JSON: the version, the
+platform, the bundle's folder name, the pieces URL (`<base>/chunks/`) and every path of
+the bundle, sorted: folders and files with their permission bits, links with their
+targets, files with their size, SHA-256 and pieces. A piece is a byte range of a file
+(offset, size, SHA-256, compressed size), and a file's pieces cover it exactly:
+
+- the asset pack is cut along its own structure (`canopy_assets::pack_layout`): the
+  64-byte header, each distinct blob with the padding after it, any gap, the index;
+- every other file is one piece;
+- a range over 16 MiB is cut into 16 MiB pieces. Nearly every blob is under 8 MiB (in
+  0.5.2, 796 pieces of 1–8 MiB held 2.5 GB, and only the 58 MB binary needed cutting),
+  so the size bounds memory, retries and the cost of a change without adding pieces.
+
+It is signed exactly as the package is: the same key, minisign prehashed, the trusted
+comment `timestamp:…\tfile:<manifest file name>\tversion:<version>`; the game checks the
+version and the file name. `artifact.json`, published as the version's `<platform>.json`,
+links it as `manifest: {url, sha256, signature}`; artifacts without it still read, and
+the game reads only that field from `<platform>.json`. `stable.json` does not change.
+
+**Pieces** are stored at `updates/chunks/<sha256>` (the SHA-256 of the uncompressed
+bytes), each one zstd frame at level 19 (`application/zstd`), immutable and cached for a
+year. On the 0.5.2 pack per-piece zstd 19 gives 1.29 GB for 2.75 GB, 12% under the
+package's gzip. A piece is shared by every release that has it.
+
+**Staging.** `release-build` scans the sealed bundle, writes the manifest and the pieces
+into the staged folder's `pieces/` (pieces staged for an earlier version are copied, which
+clones them on APFS; only new ones are compressed, about 35 s on all cores for a whole
+pack), signs the manifest and checks it against the package it just archived.
+
+**Publishing** lists `updates/chunks/` once, uploads only the pieces missing there
+(`aws s3 cp --recursive` of a folder of links to them), checks they are listed and that
+the CDN serves each byte for byte, then uploads the manifest, then `<platform>.json`, and
+`stable.json` last, so a failed publish still leaves the feed as it was. A stored piece is
+never uploaded again; one stored with other compressed bytes must still decompress to it,
+or the publish stops.
+
+**Updating** (`game/src/update/delta.rs`): when the release's `<platform>.json` links a
+manifest, the game fetches it, checks its hash and signature with the embedded key, and
+that it is this version's and platform's. It hashes the installed bundle the same way
+(the installed pack is cut along its own index), downloads the missing pieces (six at a
+time, three tries each, each decompressed and checked before it is kept in the cache
+folder), and shows their compressed size as the download. It rebuilds the bundle in
+`.<app name>.delta-<version>/` beside the installed one: unchanged files are copied
+(`std::fs::copy` clones on APFS: `fclonefileat`), the others written from installed and
+downloaded pieces, with the manifest's modes and links; then it checks **every** path,
+mode, link and file hash against the manifest. Installing is the package's swap with its
+rollback. The rebuilt bundle is the signed one byte for byte, so its code signature holds
+(a test checks `codesign --verify --strict`). Any failure (no manifest, a bad signature
+or hash, a download error, a mismatch) removes the rebuilt folder and downloads the full
+package as before. A rebuilt bundle never installed is removed at the next start.
+
+**Measuring:** `just release-delta --from OLD.app.tar.gz --to NEW.app` (either side a
+package or a bundle; `--rebuild` also rebuilds and checks NEW from OLD as the updater
+does) reports the download, the uploads and the pieces. Nothing is signed or uploaded.
+
+The full `.app.tar.gz` and the DMG are still published: old copies update from the
+package, first installs use the DMG, and every diff update can fall back to the package.
+Pieces of old releases stay on the host; nothing removes them yet.
+
 ### Before publishing
 
 Test a real older-to-newer update in a disposable copy of the app: the old version finds
 the release, shows its notes, downloads, verifies, installs, restarts into the new version
 (check its `Info.plist`), and then reports itself up to date. Test every platform you
-advertise; report only what you actually built and tested.
+advertise; report only what you actually built and tested. A release with a manifest is
+tested from a copy that has the diff updater (the first is the release after D181 lands):
+check the download shows the diff's size, and that the restarted copy's `codesign --verify
+--strict` passes; then once more with the manifest unreachable, to see the package fallback.
 
 ## Signing key
 
@@ -238,7 +310,9 @@ updates/releases/<version>/<platform>.json
 updates/releases/<version>/<package>
 updates/releases/<version>/<package>.sig
 updates/releases/<version>/<installer>      (the first-install .dmg)
+updates/releases/<version>/<manifest>       (under-the-canopy-<version>-<platform>.manifest.json)
 updates/releases/<version>/media/<sha256>.webp
+updates/chunks/<sha256>                     → /chunks/<sha256> (diff-update pieces, zstd)
 publishing.lock                             (private; never served)
 ```
 

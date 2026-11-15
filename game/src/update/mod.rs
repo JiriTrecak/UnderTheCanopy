@@ -11,7 +11,12 @@
 //! outcomes arrive as [`Event`]s, drained by [`Updater::poll`] each frame, so the window
 //! thread never waits on the network or the disk. The real backend is [`remote::Remote`]
 //! (the network thread, verification and the package install); tests use a fake.
+//!
+//! A release with a manifest downloads only what changed ([`delta`]): the new bundle is
+//! rebuilt beside the installed one from its pieces and checked against the signed
+//! manifest; any failure falls back to the full package.
 
+pub mod delta;
 pub mod history;
 pub mod http;
 pub mod install;
@@ -101,11 +106,13 @@ pub enum Event {
     Checked(Result<Option<Offer>, String>),
     /// The structured notes of a version (`releases/<v>/changelog.json`), if readable.
     Changelog(Version, Option<ReleaseEntry>),
-    /// The download started; the package size if the server said.
+    /// The download started (again, after a diff update fell back to the package); its
+    /// size if known: the missing pieces' for a diff update.
     Started(Option<u64>),
     /// More bytes arrived.
     Received(u64),
-    /// The package was downloaded and verified (its path), or not.
+    /// The update was downloaded and verified: the package, or the bundle a diff update
+    /// rebuilt (its path); or not.
     Downloaded(Result<PathBuf, String>),
     /// The package was installed over the running copy, or not (nothing changed).
     Installed(Result<(), String>),
@@ -300,6 +307,7 @@ impl Updater {
             }
             Event::Started(total) if self.state.phase == Phase::Downloading => {
                 self.state.total = total;
+                self.state.received = 0;
             }
             Event::Received(n) if self.state.phase == Phase::Downloading => {
                 self.state.received += n;
@@ -496,6 +504,9 @@ mod tests {
         u.download();
         assert_eq!(u.state().phase, Phase::Downloading);
         u.download(); // a second click does nothing
+        // A diff update that falls back to the package starts again from nothing.
+        send(&mut u, &s, Event::Started(Some(30)));
+        send(&mut u, &s, Event::Received(20));
         send(&mut u, &s, Event::Started(Some(100)));
         send(&mut u, &s, Event::Received(40));
         send(&mut u, &s, Event::Received(60));
