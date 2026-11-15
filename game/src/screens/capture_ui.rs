@@ -437,6 +437,7 @@ pub(super) fn editor_ui(rig: &mut Rig, paths: &Paths) -> Result<()> {
     last_map_flows(&mut ui, paths, &scratch);
     detail_flows(&mut ui);
     scatter_flows(&mut ui);
+    walk_flows(&mut ui);
     patch_flows(&mut ui);
     ground_flows(&mut ui, &scratch);
     workbench_flows(&mut ui);
@@ -2253,6 +2254,122 @@ fn scatter_flows(ui: &mut Ui) {
     ui.check(back, "undo takes every stroke back");
     ui.click("Blocks");
     ui.frames(6);
+}
+
+/// The walk (D180) on Mushroom Grove: Third person beside the view switch and Shift J, the
+/// stand-in on the ground under the view's centre, a second of W walking it at its speed
+/// with the camera after it and its eye at its eye height over the ground, up a ramp, and
+/// Esc back to the RTS camera over where it stands.
+fn walk_flows(ui: &mut Ui) {
+    use egui::{Event, Key, Modifiers};
+    use std::f32::consts::FRAC_PI_2;
+    ui.flow("walk: third person on mushroom grove");
+    ui.editor.select(canopy_editor::Kind::Maps);
+    ui.settle();
+    load_map(ui, "Mushroom", "Mushroom Grove");
+    ui.editor.set_block_view("generated");
+    // Before the south-west start's hall, looking west at it.
+    ui.editor
+        .set_map_camera([278.0, 653.0], 90.0, FRAC_PI_2, 0.95);
+    ui.settle();
+    ui.frames(20);
+    let _ = ui.shoot("editor-ui-walk-rts");
+    ui.check(
+        ui.find("Third person").is_some(),
+        "the view switch offers Third person",
+    );
+    ui.key(Key::J, Modifiers::SHIFT);
+    ui.settle();
+    ui.frames(20);
+    let Some(start) = ui.editor.walk_probe() else {
+        ui.check(false, "Shift J walks");
+        return;
+    };
+    ui.check(
+        (start.feet.x - 278.0).abs() < 0.01 && (start.feet.z - 653.0).abs() < 0.01,
+        "the stand-in stands under the centre of the view",
+    );
+    let offered = ui
+        .field(|w| w.role == "ComboBox" && w.label == "Stand-in")
+        .is_some();
+    ui.check(offered, "the walk offers the stand-in");
+    // A unit's eye over the ground under it, wherever it stands.
+    let eye_kept = |p: canopy_editor::WalkProbe| {
+        (p.focus.y - (p.ground + p.eye_height)).abs() < 0.01 && p.eye_height > 0.2
+    };
+    ui.check(eye_kept(start), "the camera follows the stand-in's eye");
+    let hold = |ui: &mut Ui, key: Key, frames: usize| {
+        let event = |pressed| Event::Key {
+            key,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        };
+        ui.send(vec![event(true)]);
+        ui.frames(frames);
+        ui.send(vec![event(false)]);
+        ui.frames(2);
+    };
+    // A second of W (the headless frames are a thirtieth of a second each).
+    hold(ui, Key::W, 30);
+    let Some(walked) = ui.editor.walk_probe() else {
+        ui.check(false, "the walk lasts while walking");
+        return;
+    };
+    let moved = walked.feet.distance(start.feet);
+    ui.check(
+        (moved - walked.speed).abs() < walked.speed * 0.2,
+        &format!(
+            "a second of W walks the stand-in its speed ({moved:.1} of {:.1})",
+            walked.speed
+        ),
+    );
+    ui.check(
+        walked.feet.x < start.feet.x,
+        "W walks the way the view looked",
+    );
+    ui.check(
+        walked.eye.distance(start.eye) > moved * 0.5,
+        "the camera follows the stand-in",
+    );
+    ui.check(
+        eye_kept(walked),
+        "the eye stays at the stand-in's eye height",
+    );
+    let _ = ui.shoot("editor-ui-walk-flat");
+    ui.escape();
+    ui.settle();
+    let stopped = ui.editor.walk_probe().is_none();
+    ui.check(stopped, "Esc stops walking");
+    // Up the ramp near (640, 468), from 3 m to 6 m, walking +x.
+    ui.editor
+        .set_map_camera([622.0, 468.0], 90.0, -FRAC_PI_2, 0.95);
+    ui.settle();
+    ui.key(Key::J, Modifiers::SHIFT);
+    ui.settle();
+    ui.frames(20);
+    let low = ui.editor.walk_probe();
+    hold(ui, Key::W, 42);
+    let high = ui.editor.walk_probe();
+    if let (Some(low), Some(high)) = (low, high) {
+        ui.check(
+            high.ground > low.ground + 1.0,
+            &format!(
+                "the stand-in walks up the ramp ({:.2} to {:.2})",
+                low.ground, high.ground
+            ),
+        );
+        ui.check(eye_kept(high), "on the ramp the eye keeps its height");
+    } else {
+        ui.check(false, "the walk starts again");
+    }
+    let _ = ui.shoot("editor-ui-walk-slope");
+    ui.key(Key::J, Modifiers::SHIFT);
+    ui.settle();
+    let stopped = ui.editor.walk_probe().is_none();
+    ui.check(stopped, "Shift J stops walking");
+    ui.frames(4);
 }
 
 /// The Patch tool (D169) on Patch Bench: the tool by Shift U and its labelled controls, a

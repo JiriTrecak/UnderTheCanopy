@@ -794,6 +794,7 @@ impl Shell {
                 reference: session.blocks.reference.overlay(),
                 details: session.details.clone(),
                 ground_look: ground_generated,
+                close: None,
             });
         }
         if let Some(request) = atmosphere_request
@@ -815,6 +816,7 @@ impl Shell {
                 reference: None,
                 details: None,
                 ground_look: ground_scene.clone(),
+                close: None,
             });
         }
         if let Some((root, size)) = map_size
@@ -839,6 +841,8 @@ impl Shell {
                     .clone()
                     .filter(|_| session.blocks.view == crate::world::View::Generated),
                 ground_look: ground_scene,
+                // Walking: through the stand-in's camera (D180).
+                close: session.blocks.walk.as_ref().and_then(|w| w.view),
             });
         }
         for edit in edits {
@@ -3250,6 +3254,12 @@ impl Shell {
             session.blocks.category = crate::world::toolbar::Category::Select;
             session.blocks.selection = vec![(crate::map::tools::Picked::Entity, id.to_string())];
         }
+    }
+
+    /// The open map's walk this frame (captures).
+    pub fn walk_probe(&mut self) -> Option<crate::world::walk::Probe> {
+        let root = self.active_map_root()?;
+        crate::world::walk::probe(self.maps.get(&root)?)
     }
 
     /// What the open map's Select holds: its placements' ids (captures).
