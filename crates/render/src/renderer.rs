@@ -1549,6 +1549,8 @@ impl Renderer {
             .unwrap_or_else(|| wgpu::util::StagingBelt::new(device.clone(), crate::upload::CHUNK));
         let uploads = crate::upload::Uploads::new(device, &gpu.queue, &mut belt);
         let queue = &uploads;
+        // The fog of war eases towards the latest sight.
+        self.fog.advance(queue, seconds);
         // A sampled frame is measured by timestamps when the device has them (results a
         // few frames late, never waited for), else from submit to idle.
         let sample = std::mem::take(&mut self.sample_gpu_time);

@@ -1,0 +1,26 @@
+{
+  "id": "scatter.puff-lip",
+  "name": "Puff lip",
+  "pieces": [
+    {
+      "scenery": "scenery.wood-grave-puff-bush-round",
+      "weight": 4
+    },
+    {
+      "scenery": "scenery.wood-grave-puff-bush-twin",
+      "weight": 3
+    },
+    {
+      "scenery": "scenery.wood-grave-puff-bush-bank",
+      "weight": 3
+    },
+    {
+      "scenery": "scenery.pl-fern-bushy",
+      "weight": 1
+    },
+    {
+      "scenery": "scenery.pl-flowers-blue",
+      "weight": 1
+    }
+  ]
+}

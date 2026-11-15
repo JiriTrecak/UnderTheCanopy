@@ -1,0 +1,34 @@
+{
+  "id": "scatter.lush-rim",
+  "name": "Lush rim",
+  "pieces": [
+    {
+      "scenery": "scenery.wood-grave-clover-round",
+      "weight": 3
+    },
+    {
+      "scenery": "scenery.wood-grave-clover-spread",
+      "weight": 3
+    },
+    {
+      "scenery": "scenery.wood-grave-clover-wide",
+      "weight": 2
+    },
+    {
+      "scenery": "scenery.pl-fern-bushy",
+      "weight": 2
+    },
+    {
+      "scenery": "scenery.wood-grave-moss-cushion",
+      "weight": 2
+    },
+    {
+      "scenery": "scenery.pl-flowers-blue",
+      "weight": 1
+    },
+    {
+      "scenery": "scenery.pl-daisy",
+      "weight": 1
+    }
+  ]
+}

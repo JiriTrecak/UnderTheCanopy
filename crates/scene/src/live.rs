@@ -318,8 +318,39 @@ pub struct Body {
     pub footprint: Option<[f32; 2]>,
     /// A deposit with something left to harvest.
     pub deposit: bool,
+    /// The colour (linear) of the resource this building yields, as a deposit or standing
+    /// on one (`placementOn`): the minimap draws it so.
+    pub resource_color: Option<[f32; 3]>,
     /// A building that needs power stands outside its owner's network (D66).
     pub unpowered: bool,
+}
+
+/// Resource colours by building id: each harvested item's colour on the deposits it is
+/// gathered from, and on the buildings placed on those deposits.
+fn resource_colors(
+    world: &World,
+    item_colors: &BTreeMap<String, [f32; 3]>,
+) -> BTreeMap<String, [f32; 3]> {
+    let definitions = &world.catalog().content.definitions;
+    let mut colors = BTreeMap::new();
+    for d in definitions.iter().filter(|d| d.kind == Kind::Item) {
+        let (Some(color), Some(creation)) = (item_colors.get(d.id.as_str()), &d.creation) else {
+            continue;
+        };
+        for source in creation.harvest_sources() {
+            colors.insert(source.to_string(), *color);
+        }
+    }
+    for d in definitions.iter() {
+        if let Some(color) = d
+            .placement_on
+            .as_ref()
+            .and_then(|on| colors.get(on.source.as_str()).copied())
+        {
+            colors.insert(d.id.to_string(), color);
+        }
+    }
+    colors
 }
 
 /// The foundations drawn under the buildings of `bodies` (D44): each footprint on the
@@ -766,6 +797,9 @@ pub struct Presenter {
     pops: Vec<Pop>,
     /// Item colours (linear) by item id, from the items' `presentation.color`.
     item_colors: BTreeMap<String, [f32; 3]>,
+    /// Resource colours (linear) by building id: the deposits a coloured item is harvested
+    /// from and the buildings placed on them.
+    resource_colors: BTreeMap<String, [f32; 3]>,
     /// The world jumped (a replay seek): the next presentation rebuilds the hidden trees
     /// from the world instead of from the change since the last one.
     jumped: bool,
@@ -1002,7 +1036,9 @@ impl Presenter {
                 .collect(),
             jumped: false,
             point_effects: BTreeMap::new(),
+            resource_colors: BTreeMap::new(),
         };
+        presenter.resource_colors = resource_colors(world, &presenter.item_colors);
         presenter.preload(world);
         presenter
     }
@@ -2696,6 +2732,7 @@ impl Presenter {
                     if quarter { [h, w] } else { [w, h] }
                 }),
             deposit: e.public.resource.as_ref().is_some_and(|r| r.amount > 0),
+            resource_color: self.resource_colors.get(d.id.as_str()).copied(),
             unpowered: !e.remembered && e.work.as_ref().is_some_and(|w| w.unpowered),
         }
     }

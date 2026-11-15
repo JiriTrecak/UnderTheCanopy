@@ -127,6 +127,9 @@ pub struct WaterProfile {
     /// The light the waves gather on the bed (0 none).
     #[schemars(range(min = 0.0, max = 1.0))]
     pub caustic_strength: f64,
+    /// `#rrggbb`: the colour of that light (absent: sunlight tinted by the shallow colour).
+    #[schemars(extend("format" = "color"))]
+    pub caustic_color: Option<String>,
     /// Cloudy patches drifting on the surface, pale with the sky they reflect (0 none).
     #[schemars(range(min = 0.0, max = 1.0))]
     pub cloud_strength: f64,
@@ -153,6 +156,10 @@ pub struct WaterProfile {
     /// earth by default).
     #[schemars(extend("format" = "color"))]
     pub bank_color: Option<String>,
+    /// Darker patches in the water's body, broad blotches where it reads deeper (0 or
+    /// absent: none, 1 strong).
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub patches: Option<f64>,
 }
 
 /// The sky a water reflects: a gradient from its horizon to its zenith with drifting

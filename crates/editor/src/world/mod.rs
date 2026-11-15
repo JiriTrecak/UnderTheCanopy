@@ -495,7 +495,7 @@ pub struct State {
     pub refused: Option<(String, f64)>,
     /// The view's last projection and rectangle (captures find world points on screen).
     pub last_view: Option<(glam::Mat4, Rect)>,
-    /// Walking the map through a stand-in unit's third-person camera (D177).
+    /// Walking the map through a stand-in unit's third-person camera (D180).
     pub walk: Option<walk::Walk>,
     /// The unit the walk stands in, kept between walks.
     pub walker: Option<String>,
@@ -2652,7 +2652,7 @@ pub fn show(
         }
     }
     let input = ui.input(|i| i.clone());
-    // Walking (D177): Shift+J or the view switch's Third person starts and stops it, Esc
+    // Walking (D180): Shift+J or the view switch's Third person starts and stops it, Esc
     // stops it; while it lasts the keys and drags walk the stand-in, and no tool works.
     if let Some(content) = content {
         let keys = !input.modifiers.command && !ui.ctx().egui_wants_keyboard_input();

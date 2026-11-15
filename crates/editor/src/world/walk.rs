@@ -1,4 +1,4 @@
-//! The walk view (D177): the map seen through a unit's third-person camera, to check it
+//! The walk view (D180): the map seen through a unit's third-person camera, to check it
 //! as the camera an artist builds assets for shows it, besides the RTS view.
 //!
 //! A stand-in unit (any unit that moves, heroes too) walks freely over the generated

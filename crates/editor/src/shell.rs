@@ -841,7 +841,7 @@ impl Shell {
                     .clone()
                     .filter(|_| session.blocks.view == crate::world::View::Generated),
                 ground_look: ground_scene,
-                // Walking: through the stand-in's camera (D177).
+                // Walking: through the stand-in's camera (D180).
                 close: session.blocks.walk.as_ref().and_then(|w| w.view),
             });
         }

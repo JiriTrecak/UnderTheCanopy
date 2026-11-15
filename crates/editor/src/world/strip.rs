@@ -1220,7 +1220,7 @@ pub(super) fn view_bar(ctx: &egui::Context, session: &mut Session, view: Rect) {
                             }
                         }
                         key_chip(ui, "V");
-                        // The walk (D177): the generated world through a unit's camera.
+                        // The walk (D180): the generated world through a unit's camera.
                         if view_button(
                             ui,
                             Icon::Units,

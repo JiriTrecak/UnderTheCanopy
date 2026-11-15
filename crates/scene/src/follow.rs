@@ -1,7 +1,7 @@
 //! Unit cameras (old `shared/camera/modes.ts`, `render/camera/unitCamera.ts` and the
 //! close pose of `camera.ts`): the RTS view, or a third- or first-person camera locked
 //! to a unit. The game cycles them on the focused unit (J, `game/src/play/follow.rs`);
-//! the editor's walk view (D177) stands a unit's third-person camera on a stand-in.
+//! the editor's walk view (D180) stands a unit's third-person camera on a stand-in.
 //!
 //! The pose is a pure function of the unit as the frame draws it (feet, facing, scale)
 //! and its render asset's camera anchor; a pose change (mode or unit) blends from the

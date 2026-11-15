@@ -432,7 +432,7 @@ impl Editor {
         self.shell.select_placement(id);
     }
 
-    /// The open map's walk this frame (D177): the stand-in's feet, eye and camera
+    /// The open map's walk this frame (D180): the stand-in's feet, eye and camera
     /// (captures); `None` while not walking.
     pub fn walk_probe(&mut self) -> Option<WalkProbe> {
         self.shell.walk_probe()

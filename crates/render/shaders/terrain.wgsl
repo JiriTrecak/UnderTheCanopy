@@ -19,8 +19,10 @@ struct Layer {
     params: vec4f,
     // rgb tint, a: painted
     tint: vec4f,
-    // tiled: fade (metres, the mask carries it), 0, 0, 0
+    // tiled: fade (metres, the mask carries it), 1 with painted edges, 0, 0
     soft: vec4f,
+    // atlas: the tile per corner mask. Tiled with painted edges: the first row holds the
+    // texture cells' slot, the sheet's albedo layer, and the lip's height and shadow as bits.
     corners: array<vec4u, 4>,
 }
 
@@ -201,6 +203,70 @@ fn ground_basis(n: vec3f) -> mat3x3f {
     return mat3x3f(t, b, n);
 }
 
+// Painted edges (a tiled layer's `edges`, Warcraft III's corner tiles): how much of the
+// ground at `xz` the layer covers, from its sheet's tile for the texture cell's corner
+// mask (tile `m` at column m % 4, row m / 4). `soft` widens the read (in metres), for the
+// smooth shape of the lip; the read stays inside the tile, so neighbouring tiles of the
+// sheet never bleed in.
+fn edge_cover(layer: Layer, xz: vec2f, soft: f32) -> f32 {
+    let size = terrain.cells.z;
+    let grid = (xz - terrain.cells.xy) / size;
+    let cell = vec2i(floor(grid));
+    if (any(cell < vec2i(0)) || any(cell >= vec2i(terrain.counts.xy))) {
+        return 0.0;
+    }
+    let code = textureLoad(atlas_cells, vec2u(cell), layer.corners[0].x, 0).r;
+    let corners = code & 15u;
+    if (corners == 0u) {
+        return 0.0;
+    }
+    if (corners == 15u) {
+        return 1.0;
+    }
+    let reach = max(soft / size, 1.0 / 256.0);
+    let local = clamp(fract(grid), vec2f(reach * 0.5), vec2f(1.0 - reach * 0.5));
+    let uv = (vec2f(f32(corners % 4u), f32(corners / 4u)) + local) / 4.0;
+    let d = vec2f(reach / 4.0, 0.0);
+    return textureSampleGrad(albedo_tiles, tile_sampler, uv, layer.corners[0].y, d, d.yx).a;
+}
+
+// A layer's painted lip at `xz`: x its sharp coverage, yz the slope of the raised lip
+// (rise per metre along world x and z), w the shadow it throws on the ground beside it.
+// Only sharp reads, a few taps each: a softened read would have to stay clear of its
+// tile's border and leave the shape cut square there.
+fn edge_lip(layer: Layer, xz: vec2f, pixel: f32) -> vec4f {
+    let height = bitcast<f32>(layer.corners[0].z);
+    let shadow = bitcast<f32>(layer.corners[0].w);
+    let cover = edge_cover(layer, xz, pixel);
+    // The lip's shape: the coverage's change over a rounded bank about its height wide.
+    let e = clamp(height * 0.3, max(pixel, 0.05), 0.5);
+    var hx = 0.0;
+    var hz = 0.0;
+    for (var k = 1; k <= 2; k++) {
+        let d = e * f32(k);
+        hx += (edge_cover(layer, xz + vec2f(d, 0.0), pixel) - edge_cover(layer, xz - vec2f(d, 0.0), pixel)) / f32(k);
+        hz += (edge_cover(layer, xz + vec2f(0.0, d), pixel) - edge_cover(layer, xz - vec2f(0.0, d), pixel)) / f32(k);
+    }
+    let slope = vec2f(hx, hz) / (3.0 * e) * height;
+    // Its shadow: how much of the way towards the sun, as far as the lip's height reaches
+    // at the sun's angle, the layer covers (within EDGE_SHADOW_REACH, terrain/mod.rs).
+    let sun = frame.sun_direction.xyz;
+    let flat = length(sun.xz);
+    var shade = 0.0;
+    if (flat > 0.001 && shadow > 0.0 && cover < 1.0) {
+        let reach = min(height * flat / max(sun.y, 0.25), 1.4);
+        let towards = sun.xz / flat;
+        // Taps close enough together that the falloff shows no copies of the outline (only
+        // pixels by a painted edge run them).
+        var held = 0.0;
+        for (var k = 0; k < 14; k++) {
+            held += edge_cover(layer, xz + towards * reach * (f32(k) + 0.5) / 14.0, pixel);
+        }
+        shade = shadow * smoothstep(0.0, 0.8, held / 14.0) * (1.0 - cover);
+    }
+    return vec4f(cover, slope, shade);
+}
+
 fn corner_tile(layer: Layer, mask: u32) -> u32 {
     let v = layer.corners[mask / 4u];
     return v[mask % 4u];
@@ -353,6 +419,17 @@ fn ground_at(
             }
         }
 
+        // Painted edges: the sheet's coverage is the layer's weight, its lip tilts the
+        // layer's normal, and its shadow darkens the ground beside it.
+        var lip = vec4f(0.0);
+        let edged = kind == KIND_TILED && layer.soft.y > 0.5 && !covers;
+        if (edged) {
+            let pixel = max(length(dx), length(dy));
+            lip = edge_lip(layer, xz, pixel);
+            weight0 = lip.x;
+            plain = lip.x;
+            g.ar = vec4f(g.ar.rgb * (1.0 - lip.w), g.ar.a);
+        }
         if (kind == KIND_BASE || kind == KIND_TILED) {
             if (!covers && max(weight0, plain) <= 0.0) {
                 continue;
@@ -360,8 +437,13 @@ fn ground_at(
             let scale = layer.params.x * 0.08;
             let uv = xz * scale;
             var lar = sample_tile(layer.kind.y, 0u, uv, dx * scale, dy * scale);
-            let lnh = sample_tile(layer.kind.z, 1u, uv, dx * scale, dy * scale);
+            var lnh = sample_tile(layer.kind.z, 1u, uv, dx * scale, dy * scale);
             lar = vec4f(lar.rgb * layer.tint.rgb, lar.a);
+            if (edged) {
+                // The lip's slope bends the layer's own normal (x along world x, y along z).
+                let n = normalize(vec3f((lnh.rgb * 2.0 - 1.0).xy - lip.yz, max(lnh.b * 2.0 - 1.0, 0.2)));
+                lnh = vec4f(n * 0.5 + 0.5, lnh.a);
+            }
             if (covers) {
                 g.ar = lar;
                 g.nh = lnh;

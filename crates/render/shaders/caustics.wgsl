@@ -1,8 +1,13 @@
 // Caustics on the water bed (old `SourceCaustics`, `WaterCompute.fx::causticsPS`): the
 // woodland caustics texture sampled with mirrored tiling, its red and green channels
-// distorting two scrolling reads of its blue channel. Rendered every frame into a small
-// repeating texture the water shader samples twice. The pack stores the image as sRGB
+// distorting two scrolling reads of its blue channel, every line lifted to full light. Rendered every frame into a small repeating texture, blurred for the glow round
+// its lines (`caustics_blur.wgsl`), which the water shader samples twice. The pack stores the image as sRGB
 // colour; the old game read its raw values, so samples are re-encoded.
+
+// The source's lines are about this bright (where the two reads cross, twice that):
+// each line is lifted to full light, and `SHARPNESS` narrows it (higher: thinner).
+const LINE: f32 = 0.3;
+const SHARPNESS: f32 = 2.0;
 
 struct Params {
     // x: seconds
@@ -46,7 +51,9 @@ fn fs_main(in: VsOut) -> @location(0) vec4f {
     let t = params.time.x;
     let uv = in.uv;
     let distort = mirrored(uv, uv + vec2f(0.5, t * 0.1), 0.16).rg + mirrored(uv, uv - vec2f(0.0, t * 0.1), 0.16).rg;
-    let light = mirrored(uv, uv + distort * 0.15 + vec2f(0.1, -0.035) * t, 1.12).b
-        + mirrored(uv, uv - distort.yx * 0.15 + vec2f(-0.17, 0.0) * t, 1.4).b;
-    return vec4f(light, 0.0, 0.0, 1.0);
+    // Bent well past the old game's 0.15 so the cells' straight edges curve into the
+    // wavy lines light makes through moving water.
+    let light = mirrored(uv, uv + distort * 0.4 + vec2f(0.1, -0.035) * t, 1.12).b
+        + mirrored(uv, uv - distort.yx * 0.4 + vec2f(-0.17, 0.0) * t, 1.4).b;
+    return vec4f(pow(clamp(light / LINE, 0.0, 1.0), SHARPNESS), 0.0, 0.0, 1.0);
 }

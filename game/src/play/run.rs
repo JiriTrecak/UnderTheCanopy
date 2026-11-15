@@ -1090,6 +1090,7 @@ impl InMatch {
             &self.loaded.scene,
             MINIMAP_PIXELS,
             &pings,
+            &self.play.minimap_alarmed(),
         );
         // A cinematic line's speaker talks in the portrait, else the selection shows.
         let speaker = self

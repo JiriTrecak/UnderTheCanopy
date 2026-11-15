@@ -2256,7 +2256,7 @@ fn scatter_flows(ui: &mut Ui) {
     ui.frames(6);
 }
 
-/// The walk (D177) on Mushroom Grove: Third person beside the view switch and Shift J, the
+/// The walk (D180) on Mushroom Grove: Third person beside the view switch and Shift J, the
 /// stand-in on the ground under the view's centre, a second of W walking it at its speed
 /// with the camera after it and its eye at its eye height over the ground, up a ramp, and
 /// Esc back to the RTS camera over where it stands.

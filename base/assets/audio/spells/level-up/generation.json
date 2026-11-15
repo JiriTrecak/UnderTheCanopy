@@ -1,0 +1,44 @@
+{
+  "provider": "elevenlabs",
+  "kind": "effect",
+  "note": "A light pillar take layered with two low-passed sub-boom takes on its hit, the pillar trimmed so the hit lands 0.3 s in (the effect's burst).",
+  "sources": [
+    {
+      "spec": {
+        "name": "levelup-light-pillar",
+        "kind": "effect",
+        "prompt": "A holy beam of light erupting upward: a brief inward suction of air, then a resonant glowing burst like a soft gong bloom with a rising airy whoosh and crystalline shimmering ringing that sustains and fades, about 2.5 seconds, radiant and powerful but soft. No music track, no voices, no speech, clean, no reverb wash.",
+        "seconds": 2.5,
+        "takes": 2,
+        "influence": 0.4
+      },
+      "take": "take-2.mp3"
+    },
+    {
+      "spec": {
+        "name": "levelup-boom",
+        "kind": "effect",
+        "seconds": 1.5,
+        "takes": 2,
+        "influence": 0.5,
+        "prompt": "A single deep cinematic sub-bass boom impact: a soft punchy low thump with a warm rumbling low-end tail decaying smoothly, no high frequencies, no crack, no metal, about 1.5 seconds. No music track, no voices, no speech, clean, no reverb wash."
+      },
+      "take": "take-1.mp3"
+    },
+    {
+      "spec": {
+        "name": "levelup-boom",
+        "kind": "effect",
+        "seconds": 1.5,
+        "takes": 2,
+        "influence": 0.5,
+        "prompt": "A single deep cinematic sub-bass boom impact: a soft punchy low thump with a warm rumbling low-end tail decaying smoothly, no high frequencies, no crack, no metal, about 1.5 seconds. No music track, no voices, no speech, clean, no reverb wash."
+      },
+      "take": "take-2.mp3"
+    }
+  ],
+  "mix": {
+    "tool": "ffmpeg",
+    "filter": "[0]atrim=start=0.50,asetpts=PTS-STARTPTS,aformat=channel_layouts=mono[a];[1]lowpass=f=260,volume=1.1,adelay=300,aformat=channel_layouts=mono[b];[2]lowpass=f=180,volume=0.45,adelay=300,aformat=channel_layouts=mono[c];[a][b][c]amix=inputs=3:normalize=0:duration=first,alimiter=limit=0.95[o]"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "id": "scatter.meadow-flowers",
+  "name": "Meadow flowers",
+  "pieces": [
+    {
+      "scenery": "scenery.pl-daisy",
+      "weight": 3
+    },
+    {
+      "scenery": "scenery.pl-flowers-blue",
+      "weight": 3
+    },
+    {
+      "scenery": "scenery.pl-clover-sorrel",
+      "weight": 2
+    },
+    {
+      "scenery": "scenery.pl-fern-bushy",
+      "weight": 1
+    }
+  ]
+}

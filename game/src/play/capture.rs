@@ -962,6 +962,7 @@ impl Rig {
             &self.loaded.scene,
             super::run::MINIMAP_PIXELS,
             &pings,
+            &self.play.minimap_alarmed(),
         );
         let subject = speaker.or_else(|| {
             world_ui

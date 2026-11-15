@@ -123,6 +123,9 @@ const ANNOY_CLICKS: u32 = 4;
 /// The least time between two spoken "under attack" alerts of one kind.
 const ATTACK_ALERT_GAP: Duration = Duration::from_secs(20);
 /// The alert keys the match raises itself.
+/// How long an own entity's minimap square blinks red after a hit, and each blink.
+const MINIMAP_ALARM: Duration = Duration::from_millis(3000);
+const MINIMAP_BLINK: Duration = Duration::from_millis(200);
 pub const ALERT_UNDER_ATTACK: &str = "alert.under-attack";
 pub const ALERT_BASE_UNDER_ATTACK: &str = "alert.base-under-attack";
 
@@ -265,6 +268,8 @@ pub struct Play {
     alerts: Vec<Alert>,
     alert_cursor: usize,
     known_hp: BTreeMap<u32, (u32, bool)>,
+    /// Own entities hit lately: when their alarm began and when they were last hit.
+    hurt: BTreeMap<u32, (Duration, Duration)>,
     events: Vec<Event>,
     /// Sounds asked for since the match last took them.
     cues: Vec<Cue>,
@@ -336,6 +341,7 @@ impl Play {
             alerts: Vec::new(),
             alert_cursor: 0,
             known_hp: BTreeMap::new(),
+            hurt: BTreeMap::new(),
             events: Vec::new(),
             cues: Vec::new(),
             answered: None,
@@ -571,6 +577,12 @@ impl Play {
                     }
                     if hp < old {
                         self.attacked_at(k.position(e), !k.is_unit(e));
+                        let now = self.now;
+                        let alarm = self.hurt.entry(id).or_insert((now, now));
+                        if now.saturating_sub(alarm.1) >= MINIMAP_ALARM {
+                            alarm.0 = now;
+                        }
+                        alarm.1 = now;
                     }
                 }
                 None if !first && k.is_unit(e) => {
@@ -586,6 +598,10 @@ impl Play {
             }
             now.insert(id, (hp, building));
         }
+        let clock = self.now;
+        self.hurt.retain(|id, (_, last)| {
+            now.contains_key(id) && clock.saturating_sub(*last) < MINIMAP_ALARM
+        });
         self.known_hp = now;
         let tick = k.view.tick;
         for position in fresh {
@@ -1943,6 +1959,20 @@ impl Play {
                     canopy_content::placement::Owner::Nobody => [1.0; 3],
                 },
             })
+            .collect()
+    }
+
+    /// Own entities whose minimap square shows red this frame: they blink for a while
+    /// after each hit (sorted ids).
+    pub fn minimap_alarmed(&self) -> Vec<u32> {
+        let blink = MINIMAP_BLINK.as_millis();
+        self.hurt
+            .iter()
+            .filter(|(_, (start, last))| {
+                self.now.saturating_sub(*last) < MINIMAP_ALARM
+                    && (self.now.saturating_sub(*start).as_millis() / blink).is_multiple_of(2)
+            })
+            .map(|(&id, _)| id)
             .collect()
     }
 

@@ -107,7 +107,7 @@ pub struct Overlay {
     /// The ghost of what Place would put down: where (model space to world), its owner's
     /// colour, and whether it may stand there.
     pub ghost: Option<(glam::Mat4, Option<[f32; 3]>, bool)>,
-    /// The walk's stand-in (D177).
+    /// The walk's stand-in (D180).
     pub walker: Option<Walker>,
 }
 
@@ -155,7 +155,7 @@ pub struct SceneShot {
     pub details: Option<Details>,
     /// The biome's ground layers as the Ground textures window has them (D171).
     pub ground_look: Option<Arc<crate::ground::Shot>>,
-    /// Look through this camera instead of `camera`: the walk's (D177).
+    /// Look through this camera instead of `camera`: the walk's (D180).
     pub close: Option<CameraView>,
 }
 
@@ -486,7 +486,7 @@ impl Stage {
             }
             self.actors.push(ghost);
         }
-        // The walk's stand-in, posed by its clips (D177).
+        // The walk's stand-in, posed by its clips (D180).
         if let Some((index, w)) = walker {
             let mut actor = ActorInstance::rest(index, w.transform);
             actor.owner_color = w.owner;

@@ -91,10 +91,12 @@ struct WaterProfile {
     // rgb the reflected sky's horizon, a 1 when the water reflects its own sky (else the
     // shared woodland cube)
     sky_horizon: vec4f,
-    // rgb the banks' and walls' colour in the reflection
+    // rgb the banks' and walls' colour in the reflection, a darker patches in the body
     bank: vec4f,
     // rgb the foam's colour, a floating motes (0 none, 1 many)
     foam: vec4f,
+    // rgb the caustics' colour (linear), a 1 when the profile sets it
+    caustic: vec4f,
 }
 
 struct PointLight {
@@ -680,6 +682,16 @@ fn water_absorption(pr: WaterProfile) -> vec3f {
     return 0.7 + 0.5 * -log(max(tint, vec3f(0.03)));
 }
 
+// How much darker the water's body reads at `p` (0 not at all), by its profile's
+// `patches` (0–1): broad soft-edged blotches a few metres across, still as the bed.
+fn water_patches(p: vec2f, patches: f32) -> f32 {
+    if (patches <= 0.0) {
+        return 0.0;
+    }
+    let n = waterline_noise(p * 0.24 + 41.0) * 0.65 + waterline_noise(p * 0.55 + 7.0) * 0.35;
+    return smoothstep(0.42, 0.72, n) * patches;
+}
+
 // Within this many metres of a bank (more or less, along it) the water reads shallow:
 // the bed shows there as through a shelf, and the deep middle sinks into the body colour.
 const SHALLOWS_REACH: f32 = 10.0;
@@ -802,14 +814,18 @@ fn under_water(world: vec3f, color: vec3f) -> Sunk {
     if (below <= 0.0) {
         return Sunk(seen, world);
     }
-    let way = sunk_way(world, below);
+    var way = sunk_way(world, below);
     let clarity = max(0.2, pr.shallow.a);
+    // Darker patches: broad blotches where the water reads deeper, hiding more of the bed
+    // and sinking into a darker body.
+    let deeper = water_patches(way.surface.xz, pr.bank.a);
+    way.path *= 1.0 + deeper * 2.5;
     // Gentle near the surface (rock just under it keeps its colour and shading, a little
     // tinted), then the full absorption with depth: no line at the waterline.
     let through = exp(-way.path / clarity * water_absorption(pr));
     // The body: the shallow tint where the way is short, the deep colour where it is long.
     let body = mix(pr.shallow.rgb, pr.deep.rgb, 1.0 - exp(-way.path / (clarity * 1.5)))
-        * water_body_light(way.surface);
+        * water_body_light(way.surface) * (1.0 - deeper * 0.5);
     return Sunk(seen * through + body * (1.0 - through), way.surface);
 }
 

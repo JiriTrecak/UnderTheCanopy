@@ -631,7 +631,7 @@ impl TerrainGpu {
             .layers
             .iter()
             .enumerate()
-            .filter(|(_, l)| matches!(l.kind, LayerKind::Atlas { .. }))
+            .filter(|(_, l)| matches!(l.kind, LayerKind::Atlas { .. }) || l.edges.is_some())
             .map(|(i, _)| i)
             .collect();
         let [cx, cz] = desc.grid.cells;
@@ -697,10 +697,26 @@ impl TerrainGpu {
         let mut layer_uniforms = [LayerUniform::zeroed(); MAX_LAYERS];
         let mut atlas_slot = 0u32;
         for (i, layer) in desc.layers.iter().enumerate() {
-            let soft = match &layer.kind {
+            let mut soft = match &layer.kind {
                 LayerKind::Tiled { fade, .. } => [*fade, 0.0, 0.0, 0.0],
                 _ => [0.0; 4],
             };
+            // Painted edges: `soft.y` 1, and in the corners' first row the texture cells'
+            // slot, the sheet's albedo layer, the lip's height and its shadow (as bits).
+            let mut edge_row = None;
+            if let (Some(edges), true) = (&layer.edges, used[i]) {
+                let slot = atlas_slot;
+                atlas_slot += 1;
+                soft[1] = 1.0;
+                edge_row = Some([
+                    slot,
+                    index_of(&mut albedo_names, &edges.sheet),
+                    edges.height.to_bits(),
+                    edges.shadow.clamp(0.0, 1.0).to_bits(),
+                ]);
+            } else if layer.edges.is_some() {
+                atlas_slot += 1;
+            }
             let (kind, params, corners) = match &layer.kind {
                 LayerKind::Base { tiling } => (KIND_BASE, [*tiling, -1.0, 0.0, 0.0], [0u8; 16]),
                 LayerKind::Tiled {
@@ -748,6 +764,9 @@ impl TerrainGpu {
             let mut packed = [[0u32; 4]; 4];
             for (m, &tile) in corners.iter().enumerate() {
                 packed[m / 4][m % 4] = u32::from(tile);
+            }
+            if let Some(row) = edge_row {
+                packed[0] = row;
             }
             layer_uniforms[i] = LayerUniform {
                 kind: [kind, ar, nh, om],
