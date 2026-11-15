@@ -57,6 +57,8 @@ winit.workspace = true
 [dev-dependencies]
 # The spectate smoke test borrows the simulation's test-owned AI fixture.
 canopy-content = { path = "../crates/content", features = ["testing"] }
+# The diff-update test signs its own release with a key it generates.
+minisign.workspace = true
 
 [lints]
 workspace = true

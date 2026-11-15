@@ -5,12 +5,17 @@
 
 pub mod feed;
 pub mod log;
+pub mod manifest;
 pub mod signature;
 pub mod version;
 
-pub use feed::{Artifact, ChangelogIndex, ChangelogLink, Installer, PlatformPackage, StableFeed};
+pub use feed::{
+    Artifact, ChangelogIndex, ChangelogLink, Installer, ManifestLink, PlatformPackage,
+    ReleaseLinks, StableFeed,
+};
 pub use log::{ChangeKind, ChangeSet, ReleaseEntry, ReleaseImage, ReleaseLog};
-pub use signature::{SignatureError, verify_package};
+pub use manifest::Manifest;
+pub use signature::{SignatureError, verify_file, verify_package};
 pub use version::Version;
 
 /// Where releases are served (CloudFront over the release bucket).
