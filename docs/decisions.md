@@ -2016,7 +2016,7 @@ It replaces the Slope tool's Make hill: a hill is a ramp with natural edges.
 - **The stand-in** is chosen in the walk's panel at the view's top left, a gallery of every unit that moves (heroes too), each race's roster first; by default the first race's first unit that is neither a hero nor a worker (no content id in code). It is drawn in player 1's colour, with its run clip at its stride rate while it moves (what a moving unit plays in a match) and idle while still.
 - **Checked** by `capture-screens --only editor-ui` on Mushroom Grove: Shift J, the stand-in under the view's centre, a second of W walking it its speed, the camera after it with the eye at the stand-in's eye height over the ground, up the ramp east of the south-west plateau, and Esc and Shift J back.
 
-## D181. Diff-based updates: a signed release manifest and content-addressed pieces (2026-11-15, Jiri: "I will be introducing many, many things and it will be bloating the app, with lightmaps and everything, so I'd like to have it bit more optimized"; he approved the design; chunk size, compression and the details below Claude's, review: technical)
+## D181. Diff-based updates: a signed release manifest and content-addressed pieces (2026-11-15, Jiri: "I will be introducing many, many things and it will be bloating the app, with lightmaps and everything, so I'd like to have it bit more optimized", and approved the design; chunk size, compression and the details below Claude's, review: technical)
 
 The update was the whole 1.48 GB `.app.tar.gz` every time; 97% of the bundle is `canopy.pack`, which the deterministic cook keeps byte-identical for every unchanged asset. Updates now download only what changed ([releases](releases.md#diff-based-updates)).
 
