@@ -46,6 +46,7 @@ pub use document::Command;
 pub use library::{KINDS, Kind};
 use std::path::PathBuf;
 use winit::{event::WindowEvent, window::Window};
+pub use world::walk::Probe as WalkProbe;
 
 /// What the editor needs from the game.
 pub struct Setup {
@@ -429,6 +430,12 @@ impl Editor {
     /// Selects a map placement by id, so the map's panel shows it (captures).
     pub fn select_placement(&mut self, id: &str) {
         self.shell.select_placement(id);
+    }
+
+    /// The open map's walk this frame (D180): the stand-in's feet, eye and camera
+    /// (captures); `None` while not walking.
+    pub fn walk_probe(&mut self) -> Option<WalkProbe> {
+        self.shell.walk_probe()
     }
 
     /// What the open map's Select holds: its placements' ids (captures).

@@ -31,6 +31,7 @@ pub mod settings;
 pub mod slope;
 mod strip;
 pub mod toolbar;
+pub mod walk;
 
 use crate::document::{Command, Sample};
 use crate::map::Session;
@@ -494,6 +495,12 @@ pub struct State {
     pub refused: Option<(String, f64)>,
     /// The view's last projection and rectangle (captures find world points on screen).
     pub last_view: Option<(glam::Mat4, Rect)>,
+    /// Walking the map through a stand-in unit's third-person camera (D180).
+    pub walk: Option<walk::Walk>,
+    /// The unit the walk stands in, kept between walks.
+    pub walker: Option<String>,
+    /// Start or stop walking on the next frame (the view switch's Walk).
+    pub walk_toggle: bool,
 }
 
 impl State {
@@ -584,6 +591,9 @@ impl Default for State {
             reference: reference::Reference::default(),
             refused: None,
             last_view: None,
+            walk: None,
+            walker: None,
+            walk_toggle: false,
         }
     }
 }
@@ -2641,6 +2651,32 @@ pub fn show(
             }
         }
     }
+    let input = ui.input(|i| i.clone());
+    // Walking (D180): Shift+J or the view switch's Third person starts and stops it, Esc
+    // stops it; while it lasts the keys and drags walk the stand-in, and no tool works.
+    if let Some(content) = content {
+        let keys = !input.modifiers.command && !ui.ctx().egui_wants_keyboard_input();
+        let walking = session.blocks.walk.is_some();
+        // The key's own modifiers count: Shift held as J went down.
+        let shift_j = input.events.iter().any(|e| {
+            matches!(e, egui::Event::Key { key, pressed: true, modifiers, .. }
+                if *key == walk::KEY && (modifiers.shift || input.modifiers.shift))
+        });
+        let toggle = std::mem::take(&mut session.blocks.walk_toggle) || (keys && shift_j);
+        if toggle && !walking {
+            walk::enter(session, content);
+        } else if walking && (toggle || (keys && input.key_pressed(egui::Key::Escape))) {
+            walk::leave(session);
+            strip::view_bar(ui.ctx(), session, full);
+            return out;
+        }
+        if session.blocks.walk.is_some() {
+            walk::frame(ui, session, content, &response, &input, rect);
+            walk::panel(ui.ctx(), session, content, rect);
+            strip::view_bar(ui.ctx(), session, full);
+            return out;
+        }
+    }
     let Some(map) = session.map.as_ref() else {
         return out;
     };
@@ -2651,7 +2687,6 @@ pub fn show(
         ground,
         rect.width() / rect.height().max(1.0),
     );
-    let input = ui.input(|i| i.clone());
     // A mission map's Tech view (U) stands in for the map while it shows.
     let tech = session.mission.as_ref().is_some_and(|m| m.step.is_some());
     if !tech && session.blocks.view == View::Tech {

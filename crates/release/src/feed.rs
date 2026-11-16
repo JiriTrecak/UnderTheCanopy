@@ -57,7 +57,36 @@ pub struct Artifact {
     /// feed never names it: updaters only read `stable.json` and the package.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub installer: Option<Installer>,
+    /// The release manifest diff-based updates read ([`crate::manifest`]), when the release
+    /// has one. Updaters that do not know it download the package.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub manifest: Option<ManifestLink>,
     pub changelog: ReleaseEntry,
+}
+
+/// Where a release's manifest is and how to trust it: its hash, and its signature
+/// (base64 of the minisign signature file, binding the version and the manifest's file
+/// name). Readers ignore fields they do not know.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ManifestLink {
+    pub url: String,
+    pub sha256: String,
+    pub signature: String,
+}
+
+impl ManifestLink {
+    /// The manifest's file name: the last part of its URL.
+    pub fn filename(&self) -> &str {
+        self.url.rsplit('/').next().unwrap_or("")
+    }
+}
+
+/// What the updater reads from a version's `<platform>.json` (the published
+/// [`Artifact`]): only the manifest link, ignoring everything else.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+pub struct ReleaseLinks {
+    #[serde(default)]
+    pub manifest: Option<ManifestLink>,
 }
 
 /// A release's first-install file (`under-the-canopy-<version>-<platform>.dmg`): the same
@@ -116,6 +145,22 @@ impl Artifact {
                     "the installer URL {:?} must be https and end with its file name",
                     installer.url
                 ));
+            }
+        }
+        if let Some(manifest) = &self.manifest {
+            let name = manifest.filename();
+            check_file("manifest", name, &manifest.sha256, 1)?;
+            if !manifest.url.starts_with("https://")
+                || name == self.filename
+                || !name.ends_with(".manifest.json")
+            {
+                return Err(format!(
+                    "the manifest URL {:?} must be https and end with its own .manifest.json name",
+                    manifest.url
+                ));
+            }
+            if manifest.signature.len() < 80 || manifest.signature.len() > 4096 {
+                return Err("manifest signature length out of range".into());
             }
         }
         Ok(())
@@ -223,5 +268,41 @@ mod tests {
         assert!(bad(&|i| i.bytes = 0));
         assert!(bad(&|i| i.filename = "../x.dmg".into()));
         assert!(bad(&|i| i.filename = artifact.filename.clone()));
+    }
+
+    #[test]
+    fn manifest_links_are_optional_and_the_updater_reads_only_them() {
+        let url =
+            "https://cdn.test/releases/0.4.2/under-the-canopy-0.4.2-darwin-aarch64.manifest.json";
+        let mut with = artifact_json(None);
+        with["manifest"] =
+            serde_json::json!({"url": url, "sha256": "c".repeat(64), "signature": "s".repeat(100)});
+        let artifact: Artifact = serde_json::from_value(with.clone()).unwrap();
+        artifact.validate().unwrap();
+        assert_eq!(serde_json::to_value(&artifact).unwrap(), with);
+        assert_eq!(
+            artifact.manifest.as_ref().unwrap().filename(),
+            "under-the-canopy-0.4.2-darwin-aarch64.manifest.json"
+        );
+        let bad = |change: &dyn Fn(&mut ManifestLink)| {
+            let mut a = artifact.clone();
+            change(a.manifest.as_mut().unwrap());
+            a.validate().is_err()
+        };
+        assert!(bad(&|m| m.url = url.replace("https", "http")));
+        assert!(bad(
+            &|m| m.url = "https://cdn.test/releases/0.4.2/x.json".into()
+        ));
+        assert!(bad(&|m| m.sha256 = "C".repeat(64)));
+
+        // The updater reads `manifest` from any artifact, old or newer, and nothing else.
+        let links: ReleaseLinks = serde_json::from_value(with).unwrap();
+        assert_eq!(links.manifest.unwrap().url, url);
+        let mut newer = artifact_json(None);
+        newer["somethingLater"] = serde_json::json!(1);
+        assert_eq!(
+            serde_json::from_value::<ReleaseLinks>(newer).unwrap(),
+            ReleaseLinks::default()
+        );
     }
 }

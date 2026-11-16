@@ -233,6 +233,79 @@ impl Pack {
     }
 }
 
+/// The byte ranges a pack file of `file_len` bytes is made of, in order and covering it
+/// exactly: the header, each distinct blob with the padding after it, any bytes between
+/// them, the index and anything after it. A blob's range depends only on its bytes, so an
+/// unchanged asset is the same range of bytes in the next pack wherever it moved to (the
+/// updater downloads only the ranges it does not have, docs/releases.md).
+///
+/// Only the header and the index are read, and the format version is not checked: older
+/// packs whose header and index read alike (format 5 on) lay out the same way.
+pub fn pack_layout(path: &Path) -> Result<Vec<std::ops::Range<u64>>, Error> {
+    let io = |source| Error::Io {
+        path: path.to_owned(),
+        source,
+    };
+    let mut file = File::open(path).map_err(io)?;
+    let len = file.metadata().map_err(io)?.len();
+    let mut head = [0u8; std::mem::size_of::<Header>()];
+    file.read_exact(&mut head).map_err(io)?;
+    let header: Header = bytemuck::pod_read_unaligned(&head);
+    if header.magic != MAGIC {
+        return Err(Error::Magic);
+    }
+    if header.index_offset.saturating_add(header.index_len) > len {
+        return Err(Error::corrupt("index past the end of the file"));
+    }
+    file.seek(SeekFrom::Start(header.index_offset))
+        .map_err(io)?;
+    let mut index = vec![0; header.index_len as usize];
+    file.read_exact(&mut index).map_err(io)?;
+    layout(&header, &parse_index(&index, len)?, len)
+}
+
+fn layout(
+    header: &Header,
+    entries: &[IndexEntry],
+    file_len: u64,
+) -> Result<Vec<std::ops::Range<u64>>, Error> {
+    let mut blobs: Vec<(u64, u64)> = entries.iter().map(|e| (e.offset, e.len)).collect();
+    blobs.sort_unstable();
+    blobs.dedup();
+    let index = header.index_offset..header.index_offset + header.index_len;
+    let mut ranges = Vec::with_capacity(blobs.len() + 3);
+    let mut cursor = std::mem::size_of::<Header>() as u64;
+    ranges.push(0..cursor);
+    for (offset, len) in blobs {
+        if offset < cursor {
+            return Err(Error::corrupt("overlapping blobs"));
+        }
+        if offset > cursor {
+            ranges.push(cursor..offset);
+        }
+        let padded = (offset + len)
+            .next_multiple_of(crate::ALIGN as u64)
+            .min(index.start);
+        if padded < offset + len {
+            return Err(Error::corrupt("a blob overlaps the index"));
+        }
+        ranges.push(offset..padded);
+        cursor = padded;
+    }
+    if index.start < cursor || index.end > file_len {
+        return Err(Error::corrupt("index out of place"));
+    }
+    if index.start > cursor {
+        ranges.push(cursor..index.start);
+    }
+    ranges.push(index.clone());
+    if file_len > index.end {
+        ranges.push(index.end..file_len);
+    }
+    ranges.retain(|r| !r.is_empty());
+    Ok(ranges)
+}
+
 fn read_header(bytes: &[u8]) -> Result<Header, Error> {
     let head = bytes
         .get(..std::mem::size_of::<Header>())

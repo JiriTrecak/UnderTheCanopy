@@ -128,6 +128,13 @@ Every document also has **Form** (from its schema) and **JSON** (its text) in th
 - **Lock** (D175): a locked piece of scenery (`locked: true` in `scenery.json`), unit, building or base (`locked: true` in `map.json`'s entity or base; absent when unlocked) is passed over by the user's left clicks, hover and boxes; their right click locks and unlocks. An agent locks or unlocks with `edit` on that field (`set` true; for an entity or base, `remove` it to unlock). Nothing but the editor reads it.
 - **Atmospheres** (D124): `map_atmosphere {map, atmosphere?}` sets the atmosphere a map is seen in (none: its biome's own), changing only that field. A shipped map keeps Wood Grave's own (D170: no one-off looks); tune `atmosphere.wood-grave` instead. `atmosphere_info {atmosphere}` gives an atmosphere as the renderer reads it: its base, moods and keys, the light on flat ground at night, dawn, day and dusk, its fog and weather, and who uses it. Change one with `edit` on `landscape/atmospheres/<name>.json`: a derived one (`base`) holds only its differences, and `daylight` is replaced whole (`{"keys": [...]}`, by ascending hour; a mood's `until` must end before the next key).
 
+## Walking a map in third person (D180)
+
+- **Third person** on the map view's switch, or **Shift J**, walks the Generated world through a unit's camera, the game's own (`canopy_scene::follow`: eye height, boom, look-up, 55°, the boom kept in front of ground, scenery and buildings). Esc or Shift J returns to the RTS camera over where the stand-in stands.
+- **Keys**: W/S walk, A/D step sideways, a drag or ← → turns, Shift three times faster, at the stand-in's `movement.speed`; no pathing, so it goes anywhere on the terrain, in water on the bed.
+- **The stand-in** is the walk panel's gallery at the top left (any unit that moves, heroes too). Use it to judge a map or an asset at the scale a unit sees it.
+- It is a person's view: there is no MCP tool for it. In captures, `Editor::walk_probe` gives the stand-in's feet, eye and camera (`walk_flows` in `game/src/screens/capture_ui.rs`).
+
 ## Campaigns (D85)
 
 - **`create_campaign`** takes `{id, name, race}`. **`campaign_steps`** lists the steps, each mission's map and tech, its problems, and the `missionMaps`.

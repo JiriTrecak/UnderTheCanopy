@@ -9,6 +9,7 @@ pub mod damage;
 pub mod details;
 pub mod effects;
 pub mod fog;
+pub mod follow;
 pub mod generate;
 pub mod interpolate;
 pub mod live;

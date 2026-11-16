@@ -56,7 +56,12 @@ fn err(s: &str) -> Result<String, AwsError> {
 impl Aws for FakeAws {
     fn run(&self, args: &[String]) -> Result<String, AwsError> {
         let op = args[..2.min(args.len())].join(" ");
-        let key = opt(args, "--key").unwrap_or("").to_owned();
+        let key = match op.as_str() {
+            "s3api list-objects-v2" => opt(args, "--prefix").unwrap_or(""),
+            "s3 cp" => args[3].strip_prefix("s3://bucket/").unwrap(),
+            _ => opt(args, "--key").unwrap_or(""),
+        }
+        .to_owned();
         let call = format!("{} {key}", args[1]);
         self.calls.borrow_mut().push(call.clone());
         if self
@@ -143,6 +148,31 @@ impl Aws for FakeAws {
             "s3api abort-multipart-upload" => {
                 self.parts.borrow_mut().clear();
                 Ok("{}".into())
+            }
+            "s3api list-objects-v2" => {
+                let contents: Vec<_> = objects
+                    .iter()
+                    .filter(|(k, _)| k.starts_with(&key))
+                    .map(|(k, v)| serde_json::json!({"Key": k, "Size": v.len()}))
+                    .collect();
+                // The CLI prints nothing when nothing matches.
+                Ok(if contents.is_empty() {
+                    String::new()
+                } else {
+                    serde_json::json!({ "Contents": contents }).to_string()
+                })
+            }
+            "s3 cp" => {
+                assert!(args.contains(&"--recursive".to_string()));
+                assert_eq!(opt(args, "--cache-control"), Some(IMMUTABLE));
+                for file in fs::read_dir(&args[2]).unwrap() {
+                    let file = file.unwrap();
+                    objects.insert(
+                        format!("{key}{}", file.file_name().to_string_lossy()),
+                        fs::read(file.path()).unwrap(),
+                    );
+                }
+                Ok(String::new())
             }
             other => panic!("unexpected aws {other}"),
         }
@@ -240,6 +270,62 @@ impl Fixture {
             bytes: bytes.len() as u64,
             signature,
             installer: None,
+            manifest: None,
+            changelog: Self::entry(version),
+        };
+        let path = out.join("artifact.json");
+        fs::write(&path, json(&artifact)).unwrap();
+        let log = ReleaseLog {
+            schema_version: 1,
+            unreleased: ChangeSet::default(),
+            releases: vec![Self::entry(version)],
+        };
+        (verify_staged(&path, &log, &self.public_key).unwrap(), log)
+    }
+
+    fn secret_key(&self) -> minisign::SecretKey {
+        crate::package::secret_key_from_tauri(
+            &base64::engine::general_purpose::STANDARD
+                .encode(self.keys.sk.to_box(None).unwrap().to_string()),
+            String::new(),
+        )
+        .unwrap()
+    }
+
+    /// Stages `app` as `version` as `release-build` does: the package, its signature, and
+    /// the update manifest with its pieces.
+    fn stage_app(&self, version: &str, app: &Path) -> (Staged, ReleaseLog) {
+        let platform = "darwin-aarch64";
+        let out = self.dir.join(version).join(platform);
+        fs::create_dir_all(&out).unwrap();
+        let filename = format!("under-the-canopy-{version}-{platform}.app.tar.gz");
+        let package = out.join(&filename);
+        crate::package::create_tar_gz(app, &package).unwrap();
+        let sk = self.secret_key();
+        let signature =
+            crate::package::sign_package(&sk, &package, "Under the Canopy.app.tar.gz", version, 1)
+                .unwrap();
+        let link = crate::delta::stage(
+            app,
+            &out,
+            &self.dir,
+            version.parse().unwrap(),
+            platform,
+            "https://cdn.test",
+            &sk,
+        )
+        .unwrap();
+        let (sha256, bytes) = digest_file(&package).unwrap();
+        let artifact = Artifact {
+            schema_version: 1,
+            version: version.parse().unwrap(),
+            platform: platform.into(),
+            filename,
+            sha256,
+            bytes,
+            signature,
+            installer: None,
+            manifest: Some(link),
             changelog: Self::entry(version),
         };
         let path = out.join("artifact.json");
@@ -588,4 +674,104 @@ fn the_backfill_adds_only_the_installer_to_a_published_release() {
     assert!(format!("{e:#}").contains("not published"), "{e:#}");
     assert_eq!(aws.object(metadata).unwrap(), after[metadata]);
     assert!(aws.object(LOCK_KEY).is_none());
+}
+
+#[cfg(unix)]
+#[test]
+fn diff_update_pieces_go_up_once_before_the_manifest_and_the_feed() {
+    let fixture = Fixture::new("pieces");
+    let app = fixture.dir.join("build/Game.app");
+    fs::create_dir_all(app.join("Contents/MacOS")).unwrap();
+    fs::create_dir_all(app.join("Contents/Resources")).unwrap();
+    fs::write(app.join("Contents/Info.plist"), b"<plist/>").unwrap();
+    fs::write(app.join("Contents/MacOS/game"), b"first binary").unwrap();
+    let art: Vec<u8> = (0..300_000u32).map(|i| (i * 31 % 251) as u8).collect();
+    fs::write(app.join("Contents/Resources/art"), &art).unwrap();
+    let (first, _) = fixture.stage_app("0.3.0", &app);
+    let aws = FakeAws::new();
+    let cdn = FakeCdn(&aws);
+    publisher(&aws, &cdn).publish(&first).unwrap();
+
+    let staged = first.manifest.as_ref().unwrap();
+    let pieces = staged.manifest.unique_pieces();
+    for piece in &pieces {
+        assert_eq!(
+            aws.object(&format!("updates/chunks/{}", piece.sha256))
+                .unwrap(),
+            fs::read(staged.piece(&piece.sha256)).unwrap()
+        );
+    }
+    let link = first.artifact.manifest.as_ref().unwrap();
+    let manifest_key = format!("updates/releases/0.3.0/{}", link.filename());
+    assert_eq!(
+        aws.object(&manifest_key).unwrap(),
+        fs::read(&staged.path).unwrap()
+    );
+    // Pieces, then the manifest, then the metadata linking it, then the feed.
+    let order = |calls: &[String]| {
+        // When a key was written (in one request or in parts).
+        let at = |key: &str| {
+            calls
+                .iter()
+                .position(|x| {
+                    x == &format!("put-object {key}")
+                        || x == &format!("complete-multipart-upload {key}")
+                        || x == &format!("cp {key}")
+                })
+                .unwrap_or_else(|| panic!("{key} was not written: {calls:?}"))
+        };
+        assert!(at("updates/chunks/") < at(&manifest_key));
+        assert!(at(&manifest_key) < at("updates/releases/0.3.0/darwin-aarch64.json"));
+        let last_put = calls
+            .iter()
+            .rev()
+            .find(|c| c.starts_with("put-object"))
+            .unwrap();
+        assert_eq!(last_put, "put-object updates/stable.json");
+    };
+    order(&aws.calls.borrow());
+    // stable.json keeps the shape old updaters read.
+    let feed = aws.json("updates/stable.json");
+    let keys: Vec<_> = feed.as_object().unwrap().keys().cloned().collect();
+    assert_eq!(keys, ["version", "notes", "pub_date", "platforms"]);
+
+    // A retry uploads no piece again.
+    publisher(&aws, &cdn).publish(&first).unwrap();
+    assert_eq!(aws.calls_of("cp "), 1);
+
+    // The next release changed the binary: only its piece goes up.
+    let chunks = |aws: &FakeAws| {
+        aws.objects
+            .borrow()
+            .keys()
+            .filter(|k| k.starts_with("updates/chunks/"))
+            .count()
+    };
+    let before = chunks(&aws);
+    fs::write(app.join("Contents/MacOS/game"), b"second binary").unwrap();
+    let (next, _) = fixture.stage_app("0.3.1", &app);
+    publisher(&aws, &cdn).publish(&next).unwrap();
+    assert_eq!(chunks(&aws), before + 1);
+    assert_eq!(aws.json("updates/stable.json")["version"], "0.3.1");
+
+    // A broken staged piece is refused before anything is uploaded.
+    let staged = next.manifest.as_ref().unwrap();
+    let piece = &staged.manifest.unique_pieces()[0].sha256;
+    fs::write(staged.piece(piece), b"junk").unwrap();
+    assert!(
+        verify_staged(
+            &next.artifact_path,
+            &fixture_log("0.3.1"),
+            &fixture.public_key
+        )
+        .is_err()
+    );
+}
+
+fn fixture_log(version: &str) -> ReleaseLog {
+    ReleaseLog {
+        schema_version: 1,
+        unreleased: ChangeSet::default(),
+        releases: vec![Fixture::entry(version)],
+    }
 }

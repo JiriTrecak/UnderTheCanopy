@@ -4,8 +4,9 @@
 //! whose one top-level entry is the `.app` bundle. It is unpacked next to the installed
 //! bundle (same volume, so the swap is two renames), the installed bundle is moved aside,
 //! the new one moved into its place, and the old one removed. If moving the new bundle in
-//! fails, the old one is moved back. Only macOS installs for now; other platforms check
-//! and show updates (the feed has no packages for them yet).
+//! fails, the old one is moved back. A bundle a diff update rebuilt beside the installed
+//! one is swapped in the same way ([`install_bundle`]). Only macOS installs for now; other
+//! platforms check and show updates (the feed has no packages for them yet).
 
 use flate2::read::GzDecoder;
 use std::ffi::OsString;
@@ -44,13 +45,38 @@ pub fn blocker(exe: &Path) -> Option<String> {
 
 /// Installs the verified package `archive` over the bundle at `bundle`.
 pub fn install_app_archive(archive: &Path, bundle: &Path) -> Result<(), String> {
-    install_with(archive, bundle, &mut |from, to| std::fs::rename(from, to))
+    install_with(
+        bundle,
+        &mut |staging| unpack(archive, &staging.join("new")),
+        &mut |from, to| std::fs::rename(from, to),
+    )
 }
 
-/// [`install_app_archive`] with the move step given (tests make it fail).
+/// Installs a bundle rebuilt and verified by a diff update ([`super::delta`]) over the
+/// bundle at `bundle`: the same swap as a package's, then its folder is removed. The
+/// rebuilt bundle must be in its own folder beside `bundle` (same volume: two renames).
+pub fn install_bundle(fresh: &Path, bundle: &Path) -> Result<(), String> {
+    let folder = fresh
+        .parent()
+        .filter(|f| f.parent().is_some() && f.parent() == bundle.parent())
+        .ok_or_else(|| format!("{} is not beside {}", fresh.display(), bundle.display()))?;
+    if !fresh.join("Contents/Info.plist").is_file() {
+        return Err(format!("{} is not an app bundle", fresh.display()));
+    }
+    install_with(bundle, &mut |_| Ok(fresh.to_path_buf()), &mut |from, to| {
+        std::fs::rename(from, to)
+    })?;
+    if let Err(error) = std::fs::remove_dir_all(folder) {
+        tracing::warn!(%error, folder = %folder.display(), "cannot remove the update's folder");
+    }
+    Ok(())
+}
+
+/// Installs the bundle `fresh` makes in the staging folder over `bundle`, with the move
+/// step given (tests make it fail).
 fn install_with(
-    archive: &Path,
     bundle: &Path,
+    fresh: &mut dyn FnMut(&Path) -> Result<PathBuf, String>,
     rename: &mut dyn FnMut(&Path, &Path) -> io::Result<()>,
 ) -> Result<(), String> {
     let (Some(parent), Some(name)) = (bundle.parent(), bundle.file_name()) else {
@@ -66,7 +92,7 @@ fn install_with(
     ));
     let _ = std::fs::remove_dir_all(&staging);
     std::fs::create_dir(&staging).map_err(|e| format!("{}: {e}", staging.display()))?;
-    let result = unpack(archive, &staging.join("new"))
+    let result = fresh(&staging)
         .map_err(Swap::Failed)
         .and_then(|fresh| swap(bundle, &fresh, &staging.join("old"), rename));
     match &result {
@@ -283,7 +309,8 @@ mod tests {
 
         // Moving the new bundle in (the second move) fails.
         let mut moves = 0;
-        let error = install_with(&archive, &installed, &mut |from, to| {
+        let unpacked = &mut |s: &Path| unpack(&archive, &s.join("new"));
+        let error = install_with(&installed, unpacked, &mut |from, to| {
             moves += 1;
             if moves == 2 {
                 Err(io::Error::other("disk full"))
@@ -299,7 +326,7 @@ mod tests {
 
         // Moving it back fails too: the old copy is kept in the staging folder.
         let mut moves = 0;
-        let error = install_with(&archive, &installed, &mut |from, to| {
+        let error = install_with(&installed, unpacked, &mut |from, to| {
             moves += 1;
             if moves >= 2 {
                 Err(io::Error::other("gone"))

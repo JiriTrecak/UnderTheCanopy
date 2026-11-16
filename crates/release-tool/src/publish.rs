@@ -7,16 +7,24 @@
 //! immutably (never overwriting), verifies the stored and the public copies byte for byte,
 //! updates the changelog index and writes `stable.json` last: the feed is the commit
 //! point, so a failure anywhere before it leaves the published release unchanged.
+//! Diff-update pieces go up before the manifest that names them, and the manifest before
+//! the `<platform>.json` that links it; only pieces the host lacks are uploaded.
 
-use crate::{media, package::digest_file, stage::json};
+use crate::{
+    delta::{self, StagedManifest},
+    media,
+    package::digest_file,
+    stage::json,
+};
 use anyhow::{Context, Result, anyhow, bail};
 use canopy_release::{
-    Artifact, ChangelogIndex, ChangelogLink, Installer, PlatformPackage, ReleaseLog, StableFeed,
-    Version, verify_package,
+    Artifact, ChangelogIndex, ChangelogLink, Installer, ManifestLink, PlatformPackage, ReleaseLog,
+    StableFeed, Version, verify_package,
 };
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use std::{
+    collections::BTreeMap,
     fs,
     io::{Read, Seek, SeekFrom},
     path::{Path, PathBuf},
@@ -27,6 +35,8 @@ use std::{
 const MIB: u64 = 1024 * 1024;
 const IMMUTABLE: &str = "public, max-age=31536000, immutable";
 const SHORT: &str = "public, max-age=60";
+/// Where diff-update pieces are stored (served at `<base>/chunks/`).
+const PIECES_PREFIX: &str = "updates/chunks/";
 const LOCK_KEY: &str = "publishing.lock";
 
 /// `releases/deployment.json`: the release host's identifiers.
@@ -188,12 +198,15 @@ pub struct Staged {
     pub package: PathBuf,
     /// The first-install disk image, when the artifact names one.
     pub installer: Option<PathBuf>,
+    /// The diff-update manifest and its pieces, when the artifact links one.
+    pub manifest: Option<StagedManifest>,
     pub media: PathBuf,
 }
 
 /// Verifies a staged artifact: its package's hash, size and signature (bound to the
-/// version) against `public_key`, its installer's hash and size, its notes against the
-/// log, and its gallery.
+/// version) against `public_key`, its installer's hash and size, its update manifest (hash,
+/// signature, pieces, and that it describes the package), its notes against the log, and
+/// its gallery.
 pub fn verify_staged(artifact_path: &Path, log: &ReleaseLog, public_key: &str) -> Result<Staged> {
     let text = fs::read_to_string(artifact_path)
         .with_context(|| format!("reading {}", artifact_path.display()))?;
@@ -226,6 +239,17 @@ pub fn verify_staged(artifact_path: &Path, log: &ReleaseLog, public_key: &str) -
         }
         None => None,
     };
+    let manifest = match &artifact.manifest {
+        Some(link) => Some(delta::verify_staged(
+            dir,
+            link,
+            artifact.version,
+            &artifact.platform,
+            &package,
+            public_key,
+        )?),
+        None => None,
+    };
     if log.release(artifact.version) != Some(&artifact.changelog) {
         bail!("the release notes changed after this build; rebuild before publishing");
     }
@@ -238,6 +262,7 @@ pub fn verify_staged(artifact_path: &Path, log: &ReleaseLog, public_key: &str) -
         artifact_path: artifact_path.to_owned(),
         package,
         installer,
+        manifest,
         media,
     })
 }
@@ -573,6 +598,9 @@ impl<'a> Publisher<'a> {
         let artifact = &staged.artifact;
         let version = artifact.version.to_string();
         let installer = self.installer(staged)?;
+        if let (Some(link), Some(manifest)) = (&artifact.manifest, &staged.manifest) {
+            self.check_manifest_place(artifact.version, link, &manifest.manifest)?;
+        }
 
         let previous: Option<StableFeed> = self.read("updates/stable.json", temp)?;
         if let Some(previous) = &previous {
@@ -652,7 +680,10 @@ impl<'a> Publisher<'a> {
         if let Some((installer, file)) = installer {
             self.upload_installer(artifact.version, installer, file, temp)?;
         }
-        // Names the installer, so it goes up after it.
+        if let (Some(link), Some(manifest)) = (&artifact.manifest, &staged.manifest) {
+            self.upload_manifest(artifact.version, link, manifest, temp)?;
+        }
+        // Names the installer and the manifest, so it goes up after them.
         self.immutable(
             &format!("{prefix}/{}.json", artifact.platform),
             &staged.artifact_path,
@@ -710,6 +741,137 @@ impl<'a> Publisher<'a> {
             false,
         )?;
         println!("Published {version}: {}/stable.json", self.base_url);
+        Ok(())
+    }
+
+    /// Every stored object under `prefix`, with its size.
+    fn list(&self, prefix: &str) -> Result<BTreeMap<String, u64>> {
+        let out = self.aws(&[
+            "s3api",
+            "list-objects-v2",
+            "--bucket",
+            &self.bucket,
+            "--prefix",
+            prefix,
+        ])?;
+        let mut found = BTreeMap::new();
+        if out.trim().is_empty() {
+            return Ok(found);
+        }
+        let listing: serde_json::Value = serde_json::from_str(&out)?;
+        for object in listing["Contents"].as_array().into_iter().flatten() {
+            let (Some(key), Some(size)) = (object["Key"].as_str(), object["Size"].as_u64()) else {
+                bail!("S3 listed an object without a key or size");
+            };
+            found.insert(key.to_owned(), size);
+        }
+        Ok(found)
+    }
+
+    /// Uploads the pieces the host lacks, then the manifest (immutably), and verifies both
+    /// from the public CDN. Pieces are content-addressed: one already stored is this piece,
+    /// so it is never uploaded again (one stored with other compressed bytes must still
+    /// decompress to it).
+    /// The manifest and its pieces must be where this host serves them.
+    fn check_manifest_place(
+        &self,
+        version: Version,
+        link: &ManifestLink,
+        manifest: &canopy_release::Manifest,
+    ) -> Result<()> {
+        let expected = format!("{}/releases/{version}/{}", self.base_url, link.filename());
+        if link.url != expected || manifest.pieces != delta::pieces_url(&self.base_url) {
+            bail!("the manifest or its pieces are not where this host serves them ({expected})");
+        }
+        Ok(())
+    }
+
+    fn upload_manifest(
+        &self,
+        version: Version,
+        link: &ManifestLink,
+        staged: &StagedManifest,
+        temp: &Path,
+    ) -> Result<()> {
+        let manifest = &staged.manifest;
+        self.check_manifest_place(version, link, manifest)?;
+        let stored = self.list(PIECES_PREFIX)?;
+        let pieces = manifest.unique_pieces();
+        let mut missing = Vec::new();
+        for piece in &pieces {
+            match stored.get(&format!("{PIECES_PREFIX}{}", piece.sha256)) {
+                None => missing.push(*piece),
+                Some(&size) if size == piece.packed => {}
+                Some(_) => {
+                    let bytes = self.cdn.get(&manifest.piece_url(&piece.sha256))?;
+                    canopy_release::manifest::decompress_piece(&bytes, piece).with_context(
+                        || {
+                            format!(
+                                "the stored piece {} is broken; remove it by hand",
+                                piece.sha256
+                            )
+                        },
+                    )?;
+                    println!(
+                        "The stored piece {} was compressed differently; it decompresses correctly.",
+                        piece.sha256
+                    );
+                }
+            }
+        }
+        let bytes: u64 = missing.iter().map(|p| p.packed).sum();
+        println!(
+            "Uploading {} of {} update pieces ({} MiB); the host has the rest…",
+            missing.len(),
+            pieces.len(),
+            bytes / MIB
+        );
+        if !missing.is_empty() {
+            let upload = temp.join("pieces");
+            fs::create_dir_all(&upload)?;
+            for piece in &missing {
+                let from = staged.piece(&piece.sha256);
+                let to = upload.join(piece.sha256.hex());
+                if fs::hard_link(&from, &to).is_err() {
+                    fs::copy(&from, &to)?;
+                }
+            }
+            self.aws(&[
+                "s3",
+                "cp",
+                &upload.to_string_lossy(),
+                &format!("s3://{}/{PIECES_PREFIX}", self.bucket),
+                "--recursive",
+                "--only-show-errors",
+                "--content-type",
+                "application/zstd",
+                "--cache-control",
+                IMMUTABLE,
+            ])?;
+            let _ = fs::remove_dir_all(&upload);
+            let stored = self.list(PIECES_PREFIX)?;
+            println!("Verifying the public pieces…");
+            for piece in &missing {
+                let key = format!("{PIECES_PREFIX}{}", piece.sha256);
+                if stored.get(&key) != Some(&piece.packed) {
+                    bail!("the piece {} was not stored", piece.sha256);
+                }
+                let public = self.cdn.get(&manifest.piece_url(&piece.sha256))?;
+                if public != fs::read(staged.piece(&piece.sha256))? {
+                    bail!("the public piece {} differs", piece.sha256);
+                }
+            }
+        }
+        // Names the pieces, so it goes up after them.
+        self.immutable(
+            &format!("updates/releases/{version}/{}", link.filename()),
+            &staged.path,
+            "application/json",
+            temp,
+        )?;
+        if self.cdn.get(&link.url)? != fs::read(&staged.path)? {
+            bail!("the public manifest differs");
+        }
         Ok(())
     }
 

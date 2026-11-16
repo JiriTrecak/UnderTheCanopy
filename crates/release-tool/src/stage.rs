@@ -5,7 +5,7 @@
 #[cfg(target_os = "macos")]
 use crate::installer;
 use crate::{
-    media,
+    delta, media,
     package::{self, check_tar_gz, create_tar_gz, digest_file, sign_package},
     repo::{self, Repo},
 };
@@ -33,6 +33,9 @@ struct Built {
     signed_name: String,
     /// The staged name's extension (`.app.tar.gz`, `.exe`).
     extension: &'static str,
+    /// The app bundle the package holds, when it is one: diff-based updates rebuild it
+    /// from the release manifest.
+    bundle: Option<PathBuf>,
 }
 
 pub fn cmd_build(repo: &Repo) -> Result<()> {
@@ -90,6 +93,7 @@ pub fn cmd_build(repo: &Repo) -> Result<()> {
         bytes,
         signature: signature.clone(),
         installer: None,
+        manifest: None,
         changelog: entry.clone(),
     };
     artifact.validate().map_err(|e| anyhow!("artifact: {e}"))?;
@@ -126,6 +130,22 @@ pub fn cmd_build(repo: &Repo) -> Result<()> {
         bail!("staged package size mismatch");
     }
     artifact.installer = make_installer(&staged, &out, version, &platform)?;
+    if let Some(app) = &built.bundle {
+        let releases = repo.root.join("build/releases");
+        let link = delta::stage(
+            app,
+            &out,
+            &releases,
+            version,
+            &platform,
+            canopy_release::BASE_URL,
+            &key,
+        )?;
+        println!("Checking the update manifest against the package…");
+        delta::verify_staged(&out, &link, version, &platform, &staged, PUBLIC_KEY)
+            .context("the staged update manifest does not verify; is this the release key?")?;
+        artifact.manifest = Some(link);
+    }
     artifact.validate().map_err(|e| anyhow!("artifact: {e}"))?;
     fs::write(out.join("artifact.json"), json(&artifact))?;
     fs::write(out.join("changelog.json"), json(&entry))?;
@@ -230,6 +250,7 @@ fn build_package(repo: &Repo, release: &Path, version: Version) -> Result<Built>
         path,
         signed_name,
         extension: ".app.tar.gz",
+        bundle: Some(app),
     })
 }
 
@@ -305,6 +326,7 @@ fn build_package(repo: &Repo, release: &Path, _version: Version) -> Result<Built
         path: path.clone(),
         signed_name,
         extension: ".exe",
+        bundle: None,
     })
 }
 

@@ -1197,6 +1197,7 @@ pub fn camera(
     selection: &[u32],
     mode: super::follow::CameraMode,
 ) -> Option<Command> {
+    use super::follow::ModeName;
     let meta = k.content.actions.navigation.camera.as_ref()?;
     let focus = selection.first().and_then(|&id| k.entity(id))?;
     if !k.is_unit(focus) || focus.remembered || k.held(focus.id().0) || !k.alive(focus) {

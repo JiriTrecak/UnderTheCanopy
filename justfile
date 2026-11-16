@@ -166,6 +166,12 @@ release-publish *args:
 release-installer *args:
     cargo run -q -p canopy-release-tool -- installer "$@"
 
+# Measure a diff update: `just release-delta --from OLD.app.tar.gz --to NEW.app [--rebuild]` reports what updating would download and publishing upload (nothing is signed or uploaded)
+[positional-arguments]
+[unix]
+release-delta *args:
+    cargo run -q --release -p canopy-release-tool -- delta "$@"
+
 # Upload the download page (releases/site/download.html) to <BaseUrl>/download: it reads the feed, so one link always offers the newest release
 [unix]
 release-site *args:

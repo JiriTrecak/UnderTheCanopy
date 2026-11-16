@@ -1159,8 +1159,9 @@ fn scatter_settings(ui: &mut Ui, session: &mut Session) {
 
 /// A key's chip beside the view switch's buttons.
 fn key_chip(ui: &mut Ui, key: &str) {
-    let (rect, _) = ui.allocate_exact_size(vec2(22.0, 30.0), Sense::hover());
-    let chip = Rect::from_center_size(rect.center(), vec2(17.0, 17.0));
+    let wide = 17.0f32.max(key.chars().count() as f32 * 6.5 + 5.0);
+    let (rect, _) = ui.allocate_exact_size(vec2(wide + 5.0, 30.0), Sense::hover());
+    let chip = Rect::from_center_size(rect.center(), vec2(wide, 17.0));
     ui.painter()
         .rect_stroke(chip, 4, Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
     ui.painter().text(
@@ -1201,12 +1202,15 @@ pub(super) fn view_bar(ctx: &egui::Context, session: &mut Session, view: Rect) {
                                 "The blocks and the generated world side by side, one camera; the world follows two seconds after the last edit   V",
                             ),
                         ];
+                        let walking = session.blocks.walk.is_some();
                         for (shown, icon, name, hint) in views {
                             if shown == View::Split {
                                 key_chip(ui, "G");
                             }
-                            let on = session.blocks.view == shown;
+                            let on = !walking && session.blocks.view == shown;
                             if view_button(ui, icon, name, hint, on) && !on {
+                                // A view chosen while walking ends the walk.
+                                super::walk::leave(session);
                                 let next = match shown {
                                     View::Split => session.blocks.toggle(shown),
                                     other => other,
@@ -1216,6 +1220,17 @@ pub(super) fn view_bar(ctx: &egui::Context, session: &mut Session, view: Rect) {
                             }
                         }
                         key_chip(ui, "V");
+                        // The walk (D180): the generated world through a unit's camera.
+                        if view_button(
+                            ui,
+                            Icon::Units,
+                            "Third person",
+                            "Walk the generated world as a unit, through its third-person camera: W A S D, drag to turn, Shift faster, Esc leaves   ⇧J",
+                            walking,
+                        ) {
+                            session.blocks.walk_toggle = true;
+                        }
+                        key_chip(ui, "⇧J");
                     });
                 });
         });

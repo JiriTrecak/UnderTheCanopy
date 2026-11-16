@@ -18,6 +18,11 @@ pub enum SignatureError {
         expected: String,
         found: Option<String>,
     },
+    #[error("the signature is for {found:?}, not {expected}")]
+    File {
+        expected: String,
+        found: Option<String>,
+    },
     #[error("reading the package: {0}")]
     Io(#[from] std::io::Error),
 }
@@ -31,12 +36,42 @@ fn text(b64: &str) -> Result<String, SignatureError> {
 
 /// The version a signature's trusted comment binds, if any.
 pub fn signed_version(signature_b64: &str) -> Result<Option<String>, SignatureError> {
+    trusted_field(signature_b64, "version:")
+}
+
+/// The file name a signature's trusted comment names, if any.
+pub fn signed_file(signature_b64: &str) -> Result<Option<String>, SignatureError> {
+    trusted_field(signature_b64, "file:")
+}
+
+fn trusted_field(signature_b64: &str, field: &str) -> Result<Option<String>, SignatureError> {
     let sig = Signature::decode(&text(signature_b64)?).map_err(|_| SignatureError::Encoding)?;
     Ok(sig
         .trusted_comment()
         .split('\t')
-        .find_map(|f| f.strip_prefix("version:"))
+        .find_map(|f| f.strip_prefix(field))
         .map(str::to_owned))
+}
+
+/// [`verify_package`] for a release file that must also be signed under its own name
+/// (`file:<file_name>` in the trusted comment), such as the release manifest: one signed
+/// file cannot be passed off as another.
+pub fn verify_file(
+    public_key_b64: &str,
+    signature_b64: &str,
+    version: &str,
+    file_name: &str,
+    file: impl Read,
+) -> Result<(), SignatureError> {
+    verify_package(public_key_b64, signature_b64, version, file, |_| {})?;
+    let found = signed_file(signature_b64)?;
+    if found.as_deref() != Some(file_name) {
+        return Err(SignatureError::File {
+            expected: file_name.to_owned(),
+            found,
+        });
+    }
+    Ok(())
 }
 
 /// Verifies `package` (read to the end) against `signature_b64` and `public_key_b64`
@@ -127,6 +162,17 @@ mod tests {
         assert!(matches!(
             verify_package(&public, &unbound, "0.3.0", &package[..], |_| {}),
             Err(SignatureError::Version { found: None, .. })
+        ));
+        // A file signed under its own name verifies only as that file.
+        let named = sign(&package, "timestamp:1\tfile:m.manifest.json\tversion:0.3.0");
+        verify_file(&public, &named, "0.3.0", "m.manifest.json", &package[..]).unwrap();
+        assert!(matches!(
+            verify_file(&public, &named, "0.3.0", "other.json", &package[..]),
+            Err(SignatureError::File { .. })
+        ));
+        assert!(matches!(
+            verify_file(&public, &sig, "0.3.0", "m.manifest.json", &package[..]),
+            Err(SignatureError::File { .. })
         ));
         assert!(matches!(
             verify_package(
