@@ -87,6 +87,23 @@ pub struct AuthoredObject {
     /// again or deleted. Moved or turned by hand, it leaves the patch.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub patch: Option<String>,
+    /// Its baked light, on a map whose landscape carries baked mesh lightmaps (Unreal's
+    /// lightmaps, the Unreal lighting model only): its model's second texture coordinates
+    /// are looked up in that entry.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub baked: Option<BakedPlacement>,
+}
+
+/// A placed object's baked light: the entry of its map's landscape's mesh lightmaps
+/// (`LandscapeFile::meshes`) and where this placement's own rectangle starts in the entry's
+/// lightmap and in its shadow map (each instance of an instanced set has its own; a single
+/// mesh's are its entry's).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct BakedPlacement {
+    pub entry: u32,
+    pub lightmap: [f32; 2],
+    pub shadow: [f32; 2],
 }
 
 fn is_zero(v: &f64) -> bool {
@@ -113,6 +130,7 @@ impl AuthoredObject {
             light: None,
             effects: None,
             patch: None,
+            baked: None,
         }
     }
 }

@@ -594,6 +594,8 @@ struct GpuRockKit {
 pub struct RocksGpu {
     kits: Vec<GpuRockKit>,
     forward: wgpu::RenderPipeline,
+    /// Into the occlusion prepass ([`crate::occlusion`]).
+    occlusion: wgpu::RenderPipeline,
     shadow: wgpu::RenderPipeline,
     pub bytes: u64,
     /// Model vertices held, over all kits.
@@ -909,13 +911,37 @@ impl RocksGpu {
                 cull_mode: None,
                 ..Default::default()
             },
-            depth_stencil: Some(targets::scene_depth(true)),
+            depth_stencil: Some(targets::scene_depth_prepassed(true)),
             multisample: targets::scene_multisample(false),
             fragment: Some(wgpu::FragmentState {
                 module: shader,
                 entry_point: Some("fs_rock"),
                 compilation_options: Default::default(),
                 targets: &targets::forward_targets(None, true),
+            }),
+            multiview_mask: None,
+            cache: None,
+        });
+        let occlusion = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("rock occlusion"),
+            layout: Some(&forward_layout),
+            vertex: wgpu::VertexState {
+                module: shader,
+                entry_point: Some("vs_rock"),
+                compilation_options: Default::default(),
+                buffers: &buffers,
+            },
+            primitive: wgpu::PrimitiveState {
+                cull_mode: None,
+                ..Default::default()
+            },
+            depth_stencil: Some(crate::occlusion::depth_state()),
+            multisample: wgpu::MultisampleState::default(),
+            fragment: Some(wgpu::FragmentState {
+                module: shader,
+                entry_point: Some("fs_rock_occlusion"),
+                compilation_options: Default::default(),
+                targets: &crate::occlusion::targets(),
             }),
             multiview_mask: None,
             cache: None,
@@ -944,6 +970,7 @@ impl RocksGpu {
         Ok(Some(Self {
             kits,
             forward,
+            occlusion,
             shadow,
             bytes,
             vertices: held,
@@ -1000,13 +1027,31 @@ impl RocksGpu {
         pass: &mut wgpu::RenderPass<'a>,
         terrain: &'a wgpu::BindGroup,
     ) -> u32 {
+        self.draw_main(pass, terrain, &self.forward)
+    }
+
+    /// The same rock into the occlusion prepass.
+    pub fn draw_occlusion<'a>(
+        &'a self,
+        pass: &mut wgpu::RenderPass<'a>,
+        terrain: &'a wgpu::BindGroup,
+    ) -> u32 {
+        self.draw_main(pass, terrain, &self.occlusion)
+    }
+
+    fn draw_main<'a>(
+        &'a self,
+        pass: &mut wgpu::RenderPass<'a>,
+        terrain: &'a wgpu::BindGroup,
+        pipeline: &'a wgpu::RenderPipeline,
+    ) -> u32 {
         let mut draws = 0;
         for kit in &self.kits {
             if kit.main.iter().all(Vec::is_empty) {
                 continue;
             }
             if draws == 0 {
-                pass.set_pipeline(&self.forward);
+                pass.set_pipeline(pipeline);
                 pass.set_bind_group(1, terrain, &[]);
             }
             pass.set_bind_group(2, &kit.group, &[]);

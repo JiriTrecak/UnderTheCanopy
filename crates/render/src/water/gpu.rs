@@ -89,7 +89,31 @@ struct Decals {
     batches: Vec<DecalBatch>,
 }
 
+/// Unreal's Single Layer Water on the GPU (`water.wgsl fs_unreal`, group 3): its values,
+/// its ripples, and what lies behind the water (`set_behind`).
+struct UnrealGpu {
+    pipeline: wgpu::RenderPipeline,
+    base: wgpu::BindGroup,
+    layout: wgpu::BindGroupLayout,
+    uniform: wgpu::Buffer,
+    ripples: wgpu::TextureView,
+    sampler: wgpu::Sampler,
+    group: Option<wgpu::BindGroup>,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct UnrealWaterUniform {
+    absorption: [f32; 4],
+    scattering: [f32; 4],
+    refraction: [f32; 4],
+    surface: [f32; 4],
+    ripples: [f32; 4],
+    strength: [f32; 4],
+}
+
 pub struct WaterGpu {
+    unreal: Option<UnrealGpu>,
     mesh: WaterMesh,
     decals: Option<Decals>,
     origin: f32,
@@ -785,7 +809,81 @@ impl WaterGpu {
             blur_group("caustics down", &caustics_across),
         );
         tracing::info!(cells = mesh.cells(), "water");
+        // Unreal's Single Layer Water, when the water has its look.
+        // Its own slim group 1 (what its vertex stage and fragment read: the water's levels,
+        // depths, flow, hash, profiles and info), so the stage stays within WebGPU's 16
+        // sampled textures with the scene and depth behind it.
+        let unreal = match &water.unreal {
+            Some(look) => {
+                let base_layout =
+                    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                        label: Some("unreal water base"),
+                        entries: &[
+                            entry(0, vf, tex(UNFILTERED, D2)),
+                            entry(1, vf, tex(FILTERABLE, D2)),
+                            entry(2, vf, tex(FILTERABLE, D2)),
+                            entry(3, vf, tex(FILTERABLE, D2)),
+                            entry(7, vf, storage()),
+                            entry(8, vf, uniform()),
+                            entry(
+                                9,
+                                vf,
+                                wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                            ),
+                        ],
+                    });
+                let t = wgpu::BindingResource::TextureView;
+                let base = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                    label: Some("unreal water base"),
+                    layout: &base_layout,
+                    entries: &[
+                        wgpu::BindGroupEntry {
+                            binding: 0,
+                            resource: t(&views[0]),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 1,
+                            resource: t(&views[1]),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 2,
+                            resource: t(&views[2]),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 3,
+                            resource: t(&views[3]),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 7,
+                            resource: profiles.as_entire_binding(),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 8,
+                            resource: info.as_entire_binding(),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 9,
+                            resource: wgpu::BindingResource::Sampler(&clamp_linear),
+                        },
+                    ],
+                });
+                Some(unreal_gpu(
+                    device,
+                    queue,
+                    features,
+                    pack,
+                    look,
+                    &module,
+                    frame_layout,
+                    &base_layout,
+                    base,
+                    &mut bytes,
+                )?)
+            }
+            None => None,
+        };
         Ok(Some(Self {
+            unreal,
             draws: Vec::with_capacity(mesh.ranges.len()),
             origin: terrain.origin,
             mesh,
@@ -1028,6 +1126,72 @@ impl WaterGpu {
         draws
     }
 
+    /// Whether the water draws as Unreal's Single Layer Water (`draw_unreal`), reading what
+    /// lies behind it.
+    pub fn unreal_active(&self) -> bool {
+        self.unreal.is_some()
+    }
+
+    /// What lies behind the water for Unreal's Single Layer Water: the scene and its linear
+    /// depth as the opaque pass left them (call when they are made).
+    pub fn set_behind(
+        &mut self,
+        device: &wgpu::Device,
+        scene: &wgpu::TextureView,
+        depth: &wgpu::TextureView,
+    ) {
+        let Some(u) = &mut self.unreal else { return };
+        let t = wgpu::BindingResource::TextureView;
+        u.group = Some(device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("unreal water"),
+            layout: &u.layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: u.uniform.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: t(&u.ripples),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 5,
+                    resource: wgpu::BindingResource::Sampler(&u.sampler),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 6,
+                    resource: t(scene),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 7,
+                    resource: t(depth),
+                },
+            ],
+        }));
+    }
+
+    /// The water as Unreal's Single Layer Water, over the scene the opaque pass left (with
+    /// its depth): it writes its own colour and depth.
+    pub fn draw_unreal<'a>(
+        &'a self,
+        pass: &mut wgpu::RenderPass<'a>,
+        frame: &'a wgpu::BindGroup,
+    ) -> u32 {
+        let (Some(u), false) = (&self.unreal, self.draws.is_empty()) else {
+            return 0;
+        };
+        let Some(group) = &u.group else { return 0 };
+        pass.set_bind_group(0, frame, &[]);
+        pass.set_bind_group(1, &u.base, &[]);
+        pass.set_bind_group(3, group, &[]);
+        pass.set_index_buffer(self.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
+        pass.set_pipeline(&u.pipeline);
+        for &(start, count) in &self.draws {
+            pass.draw_indexed(start..start + count, 0, 0..1);
+        }
+        self.draws.len() as u32
+    }
+
     /// How many pieces lie on the surface (D164).
     pub fn decals(&self) -> u32 {
         self.decals.as_ref().map_or(0, |d| {
@@ -1261,5 +1425,146 @@ fn pipeline(
         }),
         multiview_mask: None,
         cache: None,
+    })
+}
+
+/// Unreal's Single Layer Water's pipeline, values and ripples (`water.wgsl fs_unreal`).
+#[allow(clippy::too_many_arguments)]
+fn unreal_gpu(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    features: GpuFeatures,
+    pack: &canopy_assets::Pack,
+    look: &super::UnrealWater,
+    module: &wgpu::ShaderModule,
+    frame_layout: &wgpu::BindGroupLayout,
+    base_layout: &wgpu::BindGroupLayout,
+    base: wgpu::BindGroup,
+    bytes: &mut u64,
+) -> Result<UnrealGpu> {
+    let frag = wgpu::ShaderStages::FRAGMENT;
+    let tex = |binding| wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: frag,
+        ty: wgpu::BindingType::Texture {
+            sample_type: wgpu::TextureSampleType::Float { filterable: true },
+            view_dimension: wgpu::TextureViewDimension::D2,
+            multisampled: false,
+        },
+        count: None,
+    };
+    let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("unreal water"),
+        entries: &[
+            wgpu::BindGroupLayoutEntry {
+                binding: 3,
+                visibility: frag,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            },
+            tex(4),
+            wgpu::BindGroupLayoutEntry {
+                binding: 5,
+                visibility: frag,
+                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                count: None,
+            },
+            tex(6),
+            tex(7),
+        ],
+    });
+    let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("unreal water"),
+        bind_group_layouts: &[Some(frame_layout), Some(base_layout), None, Some(&layout)],
+        immediate_size: 0,
+    });
+    let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("unreal water"),
+        layout: Some(&pipeline_layout),
+        vertex: wgpu::VertexState {
+            module,
+            entry_point: Some("vs_main"),
+            compilation_options: Default::default(),
+            buffers: &[],
+        },
+        primitive: wgpu::PrimitiveState::default(),
+        // Unreal's water is a surface of the scene: it takes and keeps the depth
+        depth_stencil: Some(targets::scene_depth(true)),
+        multisample: targets::scene_multisample(false),
+        fragment: Some(wgpu::FragmentState {
+            module,
+            entry_point: Some("fs_unreal"),
+            compilation_options: Default::default(),
+            targets: &targets::forward_targets(None, true),
+        }),
+        multiview_mask: None,
+        cache: None,
+    });
+    let t = pack
+        .texture(&look.ripples)
+        .with_context(|| look.ripples.clone())?;
+    *bytes += t.meta.mips.iter().map(|m| u64::from(m.len)).sum::<u64>();
+    let ripples = texture::upload(device, queue, features, &t).create_view(&Default::default());
+    let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+        label: Some("unreal water ripples"),
+        address_mode_u: wgpu::AddressMode::Repeat,
+        address_mode_v: wgpu::AddressMode::Repeat,
+        mag_filter: wgpu::FilterMode::Linear,
+        min_filter: wgpu::FilterMode::Linear,
+        mipmap_filter: wgpu::MipmapFilterMode::Linear,
+        anisotropy_clamp: 8,
+        ..Default::default()
+    });
+    let l = look;
+    let values = UnrealWaterUniform {
+        absorption: [
+            l.absorption[0],
+            l.absorption[1],
+            l.absorption[2],
+            l.anisotropy,
+        ],
+        scattering: [
+            l.scattering[0],
+            l.scattering[1],
+            l.scattering[2],
+            l.specular,
+        ],
+        refraction: [
+            l.refraction_near,
+            l.refraction_far,
+            l.refraction_distance,
+            0.0,
+        ],
+        surface: [l.roughness, l.fresnel_roughness, l.bend, l.ripple_speed],
+        ripples: [
+            l.ripple_near,
+            l.ripple_far,
+            l.ripple_far_start,
+            l.ripple_far_length,
+        ],
+        strength: [
+            l.ripple_strength,
+            l.distant_strength[0],
+            l.distant_strength[1],
+            l.distant_power,
+        ],
+    };
+    let uniform = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some("unreal water"),
+        contents: bytemuck::bytes_of(&values),
+        usage: wgpu::BufferUsages::UNIFORM,
+    });
+    Ok(UnrealGpu {
+        pipeline,
+        base,
+        layout,
+        uniform,
+        ripples,
+        sampler,
+        group: None,
     })
 }

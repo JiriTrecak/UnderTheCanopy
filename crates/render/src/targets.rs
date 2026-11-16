@@ -8,6 +8,25 @@ pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 pub const SHADOW_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 /// MSAA samples of the scene (D24, Q2).
 pub const SAMPLES: u32 = 4;
+
+static SAMPLE_COUNT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(SAMPLES);
+
+static SAMPLES_CHOSEN: std::sync::Once = std::sync::Once::new();
+
+/// The scene's samples a pixel: [`SAMPLES`] (multisampled), or 1 under the Unreal model with
+/// its finishing passes, whose anti-aliasing is FXAA after the tone curve (D182). One count per
+/// process: every scene pipeline and target is made for it, on whichever thread builds them,
+/// so the first renderer chooses it from its look ([`choose_samples`]) and it never changes.
+/// A later look that asks for the other count is drawn at this one (FXAA over multisampling
+/// still works, at the multisampling's cost).
+pub fn samples() -> u32 {
+    SAMPLE_COUNT.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Chooses the scene's sample count, the first time only ([`samples`]).
+pub fn choose_samples(count: u32) {
+    SAMPLES_CHOSEN.call_once(|| SAMPLE_COUNT.store(count, std::sync::atomic::Ordering::Relaxed));
+}
 /// Linear view depth of opaque surfaces, written by every opaque forward pipeline as its
 /// second colour target and resolved with the colour: `rg` = the depth rounded to half
 /// precision and the remainder, so interior pixels keep full precision through the
@@ -67,6 +86,16 @@ pub fn scene_depth_equal() -> wgpu::DepthStencilState {
     }
 }
 
+/// Depth state of geometry the occlusion prepass may already have drawn into the scene's
+/// depth (the ground and opaque placed models, [`crate::occlusion`]): its own depth passes.
+/// Its vertex position is invariant, so both passes place it exactly alike.
+pub fn scene_depth_prepassed(write: bool) -> wgpu::DepthStencilState {
+    wgpu::DepthStencilState {
+        depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
+        ..scene_depth(write)
+    }
+}
+
 /// Depth state of scene geometry.
 pub fn scene_depth(write: bool) -> wgpu::DepthStencilState {
     wgpu::DepthStencilState {
@@ -95,9 +124,10 @@ pub fn shadow_depth() -> wgpu::DepthStencilState {
 
 pub fn scene_multisample(alpha_to_coverage: bool) -> wgpu::MultisampleState {
     wgpu::MultisampleState {
-        count: SAMPLES,
+        count: samples(),
         mask: !0,
-        alpha_to_coverage_enabled: alpha_to_coverage,
+        // (one sample a pixel has no coverage to share: cut-outs discard instead)
+        alpha_to_coverage_enabled: alpha_to_coverage && samples() > 1,
     }
 }
 
@@ -114,6 +144,11 @@ pub struct Targets {
     /// Multisampled linear depth (transient) and its resolve.
     pub linear: wgpu::TextureView,
     pub linear_resolved: wgpu::TextureView,
+    pub linear_resolved_texture: wgpu::Texture,
+    /// The linear depth as the opaque scene left it, for water that reads what lies behind
+    /// it (Unreal's Single Layer Water, `water.wgsl fs_unreal`), with `scene_copy`.
+    pub linear_copy_texture: wgpu::Texture,
+    pub linear_copy: wgpu::TextureView,
     bytes: u64,
 }
 
@@ -157,23 +192,53 @@ impl Targets {
         // attachments stay in tile memory on Apple GPUs (memoryless).
         let transient = attachment | wgpu::TextureUsages::TRANSIENT_ATTACHMENT;
         let pixels = u64::from(extent.width) * u64::from(extent.height);
+        // With one sample a pixel the scene draws straight into the resolved colour and depth.
+        let single = samples() == 1;
+        let linear_resolved_texture = texture(
+            "linear depth resolved",
+            LINEAR_DEPTH_FORMAT,
+            1,
+            attachment | wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_SRC,
+        );
+        let linear_resolved =
+            linear_resolved_texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let linear_copy_texture = texture(
+            "linear depth copy",
+            LINEAR_DEPTH_FORMAT,
+            1,
+            wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        );
+        let linear_copy = linear_copy_texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let resolved = resolved_texture.create_view(&wgpu::TextureViewDescriptor::default());
         Self {
             size,
-            color: make("scene colour", HDR_FORMAT, SAMPLES, transient),
-            resolved: resolved_texture.create_view(&wgpu::TextureViewDescriptor::default()),
+            color: if single {
+                resolved.clone()
+            } else {
+                make("scene colour", HDR_FORMAT, SAMPLES, transient)
+            },
+            resolved,
             scene_copy: scene_copy_texture.create_view(&wgpu::TextureViewDescriptor::default()),
             resolved_texture,
             scene_copy_texture,
-            depth: make("scene depth", DEPTH_FORMAT, SAMPLES, transient),
-            linear: make("linear depth", LINEAR_DEPTH_FORMAT, SAMPLES, transient),
-            linear_resolved: make(
-                "linear depth resolved",
-                LINEAR_DEPTH_FORMAT,
-                1,
-                attachment | wgpu::TextureUsages::TEXTURE_BINDING,
-            ),
+            // One sample a pixel: in memory, as the occlusion prepass draws it before the
+            // forward pass keeps it (renderer.rs, Unreal's prepass).
+            depth: if single {
+                make("scene depth", DEPTH_FORMAT, 1, attachment)
+            } else {
+                make("scene depth", DEPTH_FORMAT, SAMPLES, transient)
+            },
+            linear: if single {
+                linear_resolved.clone()
+            } else {
+                make("linear depth", LINEAR_DEPTH_FORMAT, SAMPLES, transient)
+            },
+            linear_resolved,
+            linear_resolved_texture,
+            linear_copy_texture,
+            linear_copy,
             // Transient attachments take no memory where they are memoryless.
-            bytes: pixels * 20,
+            bytes: pixels * if single { 28 } else { 24 },
         }
     }
 

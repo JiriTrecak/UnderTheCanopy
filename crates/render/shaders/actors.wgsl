@@ -43,7 +43,8 @@ struct VertexIn {
 }
 
 struct VsOut {
-    @builtin(position) clip: vec4f,
+    // invariant: the occlusion prepass and the forward pass place it exactly alike
+    @builtin(position) @invariant clip: vec4f,
     @location(0) world: vec3f,
     @location(1) normal: vec3f,
     @location(2) uv: vec2f,
@@ -127,10 +128,24 @@ fn actor_color(in: VsOut, front: bool) -> vec4f {
 @fragment
 fn fs_main(in: VsOut, @builtin(front_facing) front: bool) -> SceneOut {
     let shaded = actor_color(in, front);
-    if ((has(ALPHA_MASK) && shaded.a <= 0.0) || dither_discard(1.0 - actors[in.instance].look.x, in.clip.xy)) {
+    if ((has(ALPHA_MASK) && shaded.a <= select(0.0, 0.5, frame.cascades.w > 0.5)) || dither_discard(1.0 - actors[in.instance].look.x, in.clip.xy)) {
         discard;
     }
     return material_out(shaded, in.world);
+}
+
+// Into the occlusion prepass (occlusion.rs): opaque sections of fully opaque instances, their
+// shading normal and view depth.
+@fragment
+fn fs_occlusion(in: VsOut, @builtin(front_facing) front: bool) -> OcclusionOut {
+    var f: MaterialFragment;
+    f.frag = in.clip;
+    f.world = in.world;
+    f.normal = in.normal;
+    f.uv = in.uv;
+    f.color = in.color;
+    f.front = front;
+    return occlusion_out(material_normal(f), in.world);
 }
 
 // Opaque sections of fully opaque instances: nothing to discard, so the GPU shades only

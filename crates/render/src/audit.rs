@@ -18,6 +18,16 @@ pub const NO_POINT_LIGHTS: u32 = 8;
 /// Switch: no water: neither its surface nor anything seen through it (what the water
 /// costs, D171).
 pub const NO_WATER: u32 = 16;
+/// Shader switch (the Unreal model): no specular at all, neither the sun's highlights nor
+/// reflections: diffuse light only, as Unreal renders its reflection captures.
+pub const NO_SPECULAR: u32 = 32;
+/// Shader switch (the Unreal model): no screen-space ambient occlusion.
+pub const NO_OCCLUSION: u32 = 64;
+/// Shader switch (the Unreal model): the screen-space ambient occlusion itself as the
+/// picture (a measuring view, not a term switched off).
+pub const SHOW_OCCLUSION: u32 = 128;
+/// The sun's baked shadows give way to the live shadow map (`Surface.static_shadow`).
+pub const NO_BAKED_SHADOW: u32 = 256;
 
 /// A term of the light and the finish.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,6 +42,15 @@ pub enum Term {
     Environment,
     /// The environment's reflections.
     Reflections,
+    /// Every specular term under the Unreal model (highlights and reflections).
+    Specular,
+    /// The screen-space ambient occlusion under the Unreal model.
+    Occlusion,
+    /// Not a term: shows the screen-space ambient occlusion in place of the lit surfaces.
+    ShowOcclusion,
+    /// The sun's baked shadows on lightmapped surfaces: without them the live shadow map
+    /// shades those too (as Unreal does inside a stationary light's dynamic shadow distance).
+    BakedShadow,
     /// The terrain's ambient probe (flat white without it).
     GroundProbe,
     /// The canopy's dappled shade.
@@ -79,6 +98,10 @@ pub const TERMS: &[(&str, Term)] = &[
     ("hemisphere", Term::Hemisphere),
     ("environment", Term::Environment),
     ("reflections", Term::Reflections),
+    ("specular", Term::Specular),
+    ("occlusion", Term::Occlusion),
+    ("all-but-occlusion", Term::ShowOcclusion),
+    ("baked-shadow", Term::BakedShadow),
     ("probe", Term::GroundProbe),
     ("canopy", Term::Canopy),
     ("canopy-sky", Term::CanopySky),
@@ -131,6 +154,10 @@ impl Term {
             Term::Hemisphere => l.sky = Vec3::ZERO,
             Term::Environment => return NO_ENVIRONMENT,
             Term::Reflections => return NO_REFLECTIONS,
+            Term::Specular => return NO_SPECULAR,
+            Term::Occlusion => return NO_OCCLUSION,
+            Term::ShowOcclusion => return SHOW_OCCLUSION,
+            Term::BakedShadow => return NO_BAKED_SHADOW,
             Term::GroundProbe => l.ground_probe = [Vec3::ONE; 3],
             Term::Canopy => l.canopy.strength = 0.0,
             Term::CanopySky => l.canopy.sky_shade = 0.0,

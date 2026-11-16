@@ -447,6 +447,13 @@ pub struct VisualLayer {
     /// How much the bright centre of each additive sprite burns white (0–1): hot cores
     /// with the layer's colour at the fringe.
     pub core: Option<f64>,
+    /// Lit as a translucent surface facing up, as Unreal lights one (its Subsurface model
+    /// through the translucency volume; the Unreal model only): the sky light by its colour
+    /// plus `subsurface`, the sun's light without direction by its colour.
+    pub lit: Option<bool>,
+    /// A lit layer's subsurface colour as a grey (0–1; Unreal's is white by default): the
+    /// sky light it takes whatever its own colour, so its clear parts veil too.
+    pub subsurface: Option<f64>,
     pub spread: Option<f64>,
     pub length: Option<f64>,
     pub trail: Option<Trail>,

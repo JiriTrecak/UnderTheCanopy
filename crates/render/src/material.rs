@@ -30,6 +30,8 @@ const FLAG_ACTIVE: u32 = 512;
 const FLAG_ADDITIVE: u32 = 1024;
 /// Unlit, multiplies the scene (D118).
 const FLAG_MODULATE: u32 = 2048;
+/// Layered rock (`Material::rock`).
+const FLAG_ROCK: u32 = 4096;
 
 /// Mirrors `Material` in `shaders/lib/material.wgsl`.
 #[repr(C)]
@@ -47,6 +49,12 @@ struct MaterialUniform {
     motion: [f32; 4],
     pulse: [f32; 4],
     curve: [[f32; 4]; 2],
+    // rgb: the light a leaf lets through, a: how far it follows the base colour
+    subsurface: [f32; 4],
+    // x: the specular level (1: a dielectric's 4 %), y: 1 with a dithered opacity mask
+    shading: [f32; 4],
+    // layered rock's rows
+    rock: [[f32; 4]; 8],
 }
 
 /// The pipeline a material draws with.
@@ -185,6 +193,8 @@ pub struct GpuMaterial {
     pub bind_group: wgpu::BindGroup,
     pub variant: Variant,
     pub casts_shadow: bool,
+    /// Layered rock: drawn with the rock program.
+    pub rock: bool,
 }
 
 /// A world's model textures, each resident once: keyed by the pack blob it is read from,
@@ -441,6 +451,9 @@ impl Textures {
         if material.active.is_some() {
             flags |= FLAG_ACTIVE;
         }
+        if material.rock.is_some() {
+            flags |= FLAG_ROCK;
+        }
         match material.alpha {
             AlphaMode::Mask => flags |= FLAG_ALPHA_MASK,
             AlphaMode::Blend => flags |= FLAG_ALPHA_BLEND,
@@ -512,6 +525,19 @@ impl Textures {
             pulse: material.pulse.as_ref().map_or([0.0; 4], |p| {
                 [p.min, p.max, p.curve.len().min(8) as f32, 0.0]
             }),
+            subsurface: [
+                material.subsurface[0],
+                material.subsurface[1],
+                material.subsurface[2],
+                material.subsurface_tint,
+            ],
+            shading: [
+                material.specular,
+                f32::from(u8::from(material.dithered)),
+                0.0,
+                0.0,
+            ],
+            rock: material.rock.unwrap_or([[0.0; 4]; 8]),
             curve: {
                 let mut curve = [[0.0; 4]; 2];
                 for (i, v) in material
@@ -567,6 +593,7 @@ impl Textures {
             }),
             variant: Variant::of(material),
             casts_shadow: material.casts_shadow,
+            rock: material.rock.is_some(),
         })
     }
 }

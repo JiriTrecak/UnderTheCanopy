@@ -250,6 +250,12 @@ pub struct Options {
     pub water: Option<String>,
     /// Lighting and post terms a shot switches off (`--without`, D121).
     pub without: Vec<canopy_render::audit::Term>,
+    /// A shot's sight in place of a viewer's fog of war (`--sight`): a square greyscale
+    /// picture over the whole map, white in sight.
+    pub sight: Option<PathBuf>,
+    /// The noise at the edge of the Unreal model's fog of war (`--sight-noise`): a picture
+    /// whose red and green are read.
+    pub sight_noise: Option<PathBuf>,
     /// Standalone effects a shot plays at the camera's focus, in a row.
     pub effects: Vec<EffectSpec>,
     /// Watch as this player (0-based slot): their fog of war. Observers see everything.
@@ -343,6 +349,8 @@ impl Options {
             atmosphere: None,
             water: None,
             without: Vec::new(),
+            sight: None,
+            sight_noise: None,
             effects: Vec::new(),
             damage: Vec::new(),
             kill: None,
@@ -548,13 +556,17 @@ impl Options {
                         .push((name.trim().to_owned(), value.trim().to_owned()));
                 }
                 "--out" => out = Some(PathBuf::from(value("--out")?)),
+                "--sight" => options.sight = Some(PathBuf::from(value("--sight")?)),
+                "--sight-noise" => {
+                    options.sight_noise = Some(PathBuf::from(value("--sight-noise")?));
+                }
                 "--size" => {
                     let text = value("--size")?;
                     let (w, h) = text.split_once('x').context("--size is <width>x<height>")?;
                     size = [w.parse().context("--size")?, h.parse().context("--size")?];
                 }
                 other => bail!(
-                    "unknown option {other} (expected --data, --no-vsync, --map, --autoplay, --spectate, --players, --races, --tick, --crowd, --gallery, --only, --colors, --camera, --hour, --render-scale, --no-contact, --no-bloom, --haze, --preset, --lod-pixels, --shadow-map, --biome, --atmosphere, --water, --weather, --fov; shot: --without, --out, --size, --time, --frames, --no-shadows, --pitch, --movers, --sequence, --effect, --flight, --viewer, --select, --health, --damage, --kill, --play, --observe, --input, --scene, --sheet, --compare, --set)"
+                    "unknown option {other} (expected --data, --no-vsync, --map, --autoplay, --spectate, --players, --races, --tick, --crowd, --gallery, --only, --colors, --camera, --hour, --render-scale, --no-contact, --no-bloom, --haze, --preset, --lod-pixels, --shadow-map, --biome, --atmosphere, --water, --weather, --fov; shot: --without, --out, --size, --time, --frames, --no-shadows, --pitch, --movers, --sequence, --effect, --flight, --viewer, --select, --health, --damage, --kill, --play, --observe, --input, --scene, --sheet, --compare, --set, --sight, --sight-noise)"
                 ),
             }
             first = false;

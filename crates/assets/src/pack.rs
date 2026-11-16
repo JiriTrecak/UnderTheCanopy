@@ -496,6 +496,14 @@ impl Model<'_> {
             check::<[u16; 4]>(data, span, name)?;
             sized(span, 8, n, "leaves")?;
         }
+        if let Some(span) = m.lightmap_uvs {
+            check::<[f32; 2]>(data, span, name)?;
+            sized(span, 8, n, "lightmap coordinates")?;
+        }
+        if let Some(span) = m.tangents {
+            check::<[i16; 4]>(data, span, name)?;
+            sized(span, 8, n, "tangents")?;
+        }
         check_indices(data, m.index_format, m.indices, name)?;
         let index_count = m.indices.len as usize / m.index_format.size();
         for s in &m.sections {
@@ -561,6 +569,16 @@ impl Model<'_> {
 
     pub fn leaves(&self) -> Option<&[[u16; 4]]> {
         self.meta.leaves.map(|s| cast(self.data(), s))
+    }
+
+    /// The second texture coordinate set, for baked lightmaps.
+    pub fn lightmap_uvs(&self) -> Option<&[[f32; 2]]> {
+        self.meta.lightmap_uvs.map(|s| cast(self.data(), s))
+    }
+
+    /// Tangents: xyz and the bitangent's sign, snorm16.
+    pub fn tangents(&self) -> Option<&[[i16; 4]]> {
+        self.meta.tangents.map(|s| cast(self.data(), s))
     }
 
     pub fn skin(&self) -> Option<&[SkinVertex]> {

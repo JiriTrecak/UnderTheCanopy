@@ -160,6 +160,54 @@ pub struct WaterProfile {
     /// absent: none, 1 strong).
     #[schemars(range(min = 0.0, max = 1.0))]
     pub patches: Option<f64>,
+    /// Under the Unreal lighting model: Unreal's Single Layer Water in place of the look
+    /// above (D182, under trial). The surface only reflects; under it what lies behind is
+    /// refracted, dimmed through the water's depth and lit by the sun scattered in it.
+    pub unreal: Option<UnrealWater>,
+}
+
+/// Unreal's Single Layer Water (D182, under trial), in metres.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct UnrealWater {
+    /// Light absorbed per metre of water, linear red, green, blue.
+    pub absorption: [f64; 3],
+    /// Light scattered per metre of water.
+    pub scattering: [f64; 3],
+    /// How much of the scattered sun keeps going forwards (−1 to 1).
+    #[schemars(range(min = -1.0, max = 1.0))]
+    pub anisotropy: f64,
+    /// The refraction index near, far, and the metres of depth it moves between them over.
+    #[schemars(range(min = 1.0, max = 2.0))]
+    pub refraction_near: f64,
+    #[schemars(range(min = 1.0, max = 2.0))]
+    pub refraction_far: f64,
+    pub refraction_distance: f64,
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub roughness: f64,
+    /// The roughness towards grazing.
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub fresnel_roughness: f64,
+    /// Unreal's specular (0.5: 4 % reflected head on).
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub specular: f64,
+    /// The ripples' normal map: `<asset id>/<file>`.
+    pub ripples: String,
+    /// The ripples' tile near and far, metres, where far starts and how far it comes in over.
+    pub ripple_near: f64,
+    pub ripple_far: f64,
+    pub ripple_far_start: f64,
+    pub ripple_far_length: f64,
+    /// The ripples' strength near the eye; the distant normal's strength head on and at a
+    /// slant, and the power of that slant.
+    pub ripple_strength: f64,
+    pub distant_strength: [f64; 2],
+    pub distant_power: f64,
+    /// How fast the ripples drift.
+    pub ripple_speed: f64,
+    /// How far the normals bend towards the view's forward axis (0–1).
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub bend: f64,
 }
 
 /// The sky a water reflects: a gradient from its horizon to its zenith with drifting

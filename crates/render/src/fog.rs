@@ -180,6 +180,9 @@ pub struct FogGpu {
     /// The frame time of the latest advance.
     clock: Option<f32>,
     rows: Vec<u8>,
+    /// A still picture in place of the viewer's cells ([`FogGpu::picture`]): the side of the
+    /// world it spans, in cells.
+    still: Option<u32>,
 }
 
 impl FogGpu {
@@ -202,12 +205,64 @@ impl FogGpu {
             queue: Vec::new(),
             clock: None,
             rows: Vec::new(),
+            still: None,
         }
+    }
+
+    /// Texels across the fog texture.
+    pub fn side(&self) -> u32 {
+        self.texture.width()
     }
 
     /// Whether fog applies.
     pub fn enabled(&self) -> bool {
-        self.raster.is_some()
+        self.raster.is_some() || self.still.is_some()
+    }
+
+    /// The side of the world the texture spans, in cells; none without fog.
+    pub fn span(&self) -> Option<u32> {
+        self.still.or(self.raster.as_ref().map(FogRaster::size))
+    }
+
+    /// A still picture in place of the viewer's cells, for captures that take a sight read
+    /// from elsewhere: `side`² texels of light (255 in sight, 0 out of it) over a world
+    /// `size` cells across, shown as it is (no filter, no easing).
+    pub fn picture(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        size: u32,
+        side: u32,
+        light: &[u8],
+    ) {
+        *self = Self::new(device, queue);
+        let extent = wgpu::Extent3d {
+            width: side,
+            height: side,
+            depth_or_array_layers: 1,
+        };
+        self.texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("fog of war picture"),
+            size: extent,
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::R8Unorm,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+        queue.write_texture(
+            self.texture.as_image_copy(),
+            light,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(side),
+                rows_per_image: Some(side),
+            },
+            extent,
+        );
+        self.view = self.texture.create_view(&Default::default());
+        self.still = Some(size);
     }
 
     /// Takes the viewer's cells; `None` turns fog off. True when the texture was
@@ -231,6 +286,7 @@ impl FogGpu {
             }
             return replaced;
         };
+        self.still = None;
         let mut replaced = false;
         if self.raster.as_ref().is_none_or(|r| r.size() != size) {
             self.raster = Some(FogRaster::new(size));

@@ -145,6 +145,10 @@ fn cube_blob() -> Vec<u8> {
         painted: false,
         foliage: false,
         backside_lighting: 0.0,
+        subsurface: [0.0; 3],
+        subsurface_tint: 0.0,
+        dithered: false,
+        rock: None,
         crown_normal: 0.0,
         snow_surface: false,
         team_color: None,
@@ -167,6 +171,8 @@ fn cube_blob() -> Vec<u8> {
         vertices: vertex_span,
         colors: None,
         leaves: None,
+        lightmap_uvs: None,
+        tangents: None,
         skin: None,
         index_format: IndexFormat::U16,
         indices: index_span,
@@ -295,6 +301,7 @@ fn a_tiny_world_renders_without_holes() {
             transform: Mat4::from_translation(Vec3::new(0.0, 2.0, 0.0)),
             owner_color: None,
             tint: None,
+            baked: None,
         }],
         ..Default::default()
     };

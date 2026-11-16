@@ -136,7 +136,7 @@ const M_PILLAR: u32 = 6u;
 const M_FLAME: u32 = 7u;
 const M_SMOKE: u32 = 8u;
 
-const PI: f32 = 3.141592653589793;
+// PI comes from lighting.wgsl.
 const TAU: f32 = 6.283185307179586;
 const GOLDEN: f32 = 2.399963;
 
@@ -714,7 +714,7 @@ struct VsOut {
     @location(3) rect: vec4f,
     // mask, flags, curve block (ramp), curve flags
     @location(4) @interpolate(flat) mask: vec4u,
-    // white-hot core, soft fade (m), flipbook blend, 0
+    // white-hot core, soft fade (m), flipbook blend, lit: 0 unlit, else 1 + its subsurface grey
     @location(5) @interpolate(flat) look: vec4f,
     // the next flipbook frame's rectangle
     @location(6) rect2: vec4f,
@@ -807,7 +807,7 @@ fn vs_quad(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> 
         blend = flip.blend;
     }
     out.mask = vec4u(mask, flags, e.ints2.x, e.ints2.y);
-    out.look = vec4f(e.e5.x, e.e6.w, blend, 0.0);
+    out.look = vec4f(e.e5.x, e.e6.w, blend, e.e5.z * (1.0 + e.e5.w));
     out.shade = vec4f(p.look.x, p.look.y, e.e8.z, p.look.z);
     return out;
 }
@@ -837,7 +837,7 @@ fn vs_pillar(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -
     out.rect = vec4f(1.0, 1.0, 0.0, 0.0);
     out.rect2 = out.rect;
     out.mask = vec4u(M_PILLAR, e.ints.y, NO_CURVES, 0u);
-    out.look = vec4f(e.e5.x, e.e6.w, 0.0, 0.0);
+    out.look = vec4f(e.e5.x, e.e6.w, 0.0, e.e5.z * (1.0 + e.e5.w));
     out.shade = vec4f(p.look.x, 0.0, 0.1, 1.0);
     return out;
 }
@@ -990,7 +990,20 @@ fn fs_main(in: VsOut) -> @location(0) vec4f {
     if (alpha <= 0.0) {
         discard;
     }
+    if (in.look.w > 0.5 && frame.counts.z == 1u) {
+        color = translucent_lit(color, in.look.w - 1.0);
+    }
     return effect_out(color, alpha, in.shade.x, in.world);
+}
+
+// A lit translucent surface facing up, as Unreal shades one (its Subsurface shading model
+// with non-directional volume lighting): the sky
+// light's harmonics on its normal by its colour plus its subsurface colour; the sun as the
+// translucency volume holds it, without direction, a light of irradiance E over every
+// facing (E / 4π), by its colour. No baked light and no sky occlusion reach it.
+fn translucent_lit(color: vec3f, subsurface: f32) -> vec3f {
+    let sky = environment_irradiance(vec3f(0.0, 1.0, 0.0));
+    return sky * (color + vec3f(subsurface)) + color * frame.sun.rgb / (4.0 * PI);
 }
 
 // --- Ribbons ---------------------------------------------------------------------------

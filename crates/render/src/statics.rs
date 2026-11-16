@@ -37,6 +37,19 @@ pub struct StaticInstance {
     /// Linear colour multiplying the model's albedo (a placement's tint, D118); `None`
     /// keeps it.
     pub tint: Option<[f32; 3]>,
+    /// Its baked light (the Unreal lighting model, on a landscape with mesh lightmaps):
+    /// `None` is lit from the volume's baked light as before.
+    pub baked: Option<BakedLight>,
+}
+
+/// A placed model's baked light: the entry of the landscape's mesh lightmaps
+/// ([`crate::landscape::MeshLightmapsFile`]) and where this placement's own rectangle starts
+/// in the entry's lightmap and shadow map.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BakedLight {
+    pub entry: u32,
+    pub lightmap: [f32; 2],
+    pub shadow: [f32; 2],
 }
 
 /// A colour-keyed glow added to a model's emission (old deposit glow): `color ·
@@ -76,6 +89,8 @@ const LISTS: usize = 3;
 const CAMERA_LIST: usize = 0;
 const SUN_LIST: usize = 1;
 const CUT_LIST: usize = 2;
+/// Most levels of detail a placed model draws (its full mesh and four hand-made ones).
+const MAX_LEVELS: usize = 5;
 /// What may cut a canopy instance (`CullItem::info[3]`, cull.wgsl `CUT_*`): the cutaway
 /// (the instance is tall enough) and the RTS ceiling (it reaches it).
 const CUT_CUTAWAY: u32 = 1;
@@ -134,6 +149,101 @@ impl ModelCells {
     }
 }
 
+impl ModelCells {
+    /// The streams (a model at a level of detail, `levels(model)`: its first stream, its
+    /// levels, their screen sizes and its instances' smallest and largest radius) the cells
+    /// inside `planes` may hold, by their distance from `eye`: a level is possible when some
+    /// instance size at some distance of the cell gives it (`scale`: radius over distance to
+    /// share). As a bit set over `streams`.
+    pub fn streams(
+        &self,
+        planes: &[Vec4],
+        eye: Vec3,
+        scale: f32,
+        streams: usize,
+        levels: impl Fn(usize) -> (usize, usize, [f32; 4], [f32; 2]),
+    ) -> Vec<u64> {
+        let mut set = vec![0u64; streams.div_ceil(64).max(1)];
+        let level = |share: f32, n: usize, screens: &[f32; 4]| {
+            (1..n).rev().find(|&i| share < screens[i - 1]).unwrap_or(0)
+        };
+        for (lo, hi, models) in &self.cells {
+            let inside = planes.iter().all(|p| {
+                let n = p.truncate();
+                let corner = Vec3::select(n.cmpge(Vec3::ZERO), *hi, *lo);
+                n.dot(corner) + p.w >= -0.01
+            });
+            if !inside {
+                continue;
+            }
+            let near = (eye.clamp(*lo, *hi) - eye).length().max(1.0);
+            let far = (Vec3::select(eye.cmplt((*lo + *hi) * 0.5), *hi, *lo) - eye)
+                .length()
+                .max(1.0);
+            for (w, &word) in models.iter().enumerate() {
+                let mut bits = word;
+                while bits != 0 {
+                    let m = w * 64 + bits.trailing_zeros() as usize;
+                    bits &= bits - 1;
+                    let (first, n, screens, [rmin, rmax]) = levels(m);
+                    let finest = level(scale * rmax / near, n, &screens);
+                    let coarsest = level(scale * rmin / far, n, &screens);
+                    for l in finest..=coarsest.max(finest) {
+                        let stream = first + l;
+                        set[stream / 64] |= 1 << (stream % 64);
+                    }
+                }
+            }
+        }
+        set
+    }
+}
+
+/// A placement as uploaded: its input index, itself, and where its own vertex colours start
+/// in `paints` when it shares its model's geometry with other painted ones.
+type PaintedPlacement<'a> = (usize, &'a StaticInstance, Option<u32>);
+
+/// What a model is apart from its vertex colours: models alike in it may draw as one, each
+/// placement with its own colours.
+/// Its textures count by their content: a cooked model names its textures under its own
+/// entry, so painted copies of one model name the same pictures differently.
+fn geometry_key(pack: &Pack, name: &str, model: &canopy_assets::Model<'_>) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    let mut meta = model.meta.clone();
+    meta.colors = None;
+    meta.asset.clear();
+    let text = format!("{meta:?}");
+    let asset = name.split('/').next().unwrap_or(name);
+    let own = format!("\"{asset}/");
+    let mut rest = text.as_str();
+    while let Some(at) = rest.find(&own) {
+        let entry = &rest[at + 1..];
+        let end = entry.find('"').unwrap_or(entry.len());
+        pack.blob_id(&entry[..end]).hash(&mut h);
+        rest = &entry[end..];
+    }
+    text.replace(&own, "\"/").hash(&mut h);
+    bytemuck::cast_slice::<_, u8>(model.vertices()).hash(&mut h);
+    model.indices().bytes().hash(&mut h);
+    model
+        .lightmap_uvs()
+        .map(bytemuck::cast_slice::<_, u8>)
+        .hash(&mut h);
+    model
+        .tangents()
+        .map(bytemuck::cast_slice::<_, u8>)
+        .hash(&mut h);
+    model
+        .leaves()
+        .map(bytemuck::cast_slice::<_, u8>)
+        .hash(&mut h);
+    bytemuck::cast_slice::<_, u8>(model.depth_positions()).hash(&mut h);
+    model.depth_indices().bytes().hash(&mut h);
+    model.colors().map(<[_]>::len).hash(&mut h);
+    h.finish()
+}
+
 fn has_model(set: &[u64], model: usize) -> bool {
     set.get(model / 64)
         .is_some_and(|w| w & (1 << (model % 64)) != 0)
@@ -174,6 +284,10 @@ struct InstanceGpu {
     color: [f32; 4],
     /// rgb: albedo tint; a: 1 when tinted.
     tint: [f32; 4],
+    /// The baked light's offsets: its lightmap's (xy) and its shadow map's (zw).
+    baked: [f32; 4],
+    /// x: the baked light's entry; y: 1 with baked light.
+    baked_entry: [f32; 4],
 }
 
 #[repr(C)]
@@ -194,6 +308,25 @@ struct CullParams {
     sun_depth: [f32; 4],
     view_proj: [[f32; 4]; 4],
     cutaway: [f32; 4],
+    /// xyz: the camera's eye; w: the scale of a sphere's radius over its distance to the
+    /// share of the view's height it covers (levels of detail).
+    eye: [f32; 4],
+}
+
+/// A model's levels of detail as the culling pass reads them: its first stream and its levels;
+/// the screen sizes below which levels 1 to 4 are drawn.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, Pod, Zeroable)]
+struct ModelLevels {
+    stream: [u32; 4],
+    screens: [f32; 4],
+}
+
+/// One level of detail of a placed model: index ranges per section and in the depth stream.
+struct StaticLevel {
+    screen: f32,
+    sections: Vec<[u32; 2]>,
+    depth: [u32; 2],
 }
 
 /// One indirect draw.
@@ -204,6 +337,9 @@ struct DrawRecord {
     /// The visible list it draws ([`CAMERA_LIST`], [`SUN_LIST`] or [`CUT_LIST`]).
     list: usize,
     args: usize,
+    /// The model's level of detail it draws, and that level's stream (a model's instances at
+    /// one level, with lists of their own).
+    stream: usize,
 }
 
 struct GpuModel {
@@ -211,6 +347,10 @@ struct GpuModel {
     vertices: wgpu::Buffer,
     colors: wgpu::Buffer,
     leaves: wgpu::Buffer,
+    /// The second texture coordinates (zeros without them).
+    lightmap_uvs: wgpu::Buffer,
+    /// Tangents and their bitangents' sides (zeros without them).
+    tangents: wgpu::Buffer,
     indices: wgpu::Buffer,
     index_format: wgpu::IndexFormat,
     depth_positions: Option<wgpu::Buffer>,
@@ -224,9 +364,11 @@ struct GpuModel {
     reach: f32,
     /// What may cut any instance (`CUT_*`).
     cuts: u32,
-    /// First visible slot per list.
-    region: [u32; LISTS],
-    depth_index_count: u32,
+    /// Its levels of detail (the full mesh first) and the stream of the first.
+    levels: Vec<StaticLevel>,
+    first_stream: usize,
+    /// The smallest and largest world bounding radius of its instances.
+    radius: [f32; 2],
     instances: u32,
 }
 
@@ -258,6 +400,12 @@ pub struct StaticsGpu {
     /// equal, no discard).
     prepass_pipelines: HashMap<bool, wgpu::RenderPipeline>,
     cut_pipelines: HashMap<bool, wgpu::RenderPipeline>,
+    /// The occlusion prepass ([`crate::occlusion`]) of opaque and masked sections, by
+    /// double-sidedness.
+    occlusion_pipelines: HashMap<bool, wgpu::RenderPipeline>,
+    /// Layered rock sections' forward and occlusion pipelines: the rock program
+    /// (`shader::MODEL_ROCK`).
+    rock_pipelines: [wgpu::RenderPipeline; 2],
     depth_pipeline: wgpu::RenderPipeline,
     /// The depth stream of models no shadow ceiling cuts: no fragment stage.
     plain_depth_pipeline: wgpu::RenderPipeline,
@@ -279,14 +427,31 @@ pub struct StaticsGpu {
     item_buffer: wgpu::Buffer,
     item_info: Vec<[u32; 4]>,
     slot_of: Vec<u32>,
-    /// Where each model's instances are, and the models the camera's and the sun's views
-    /// may hold this frame ([`ModelCells::touching`]).
+    /// Where each model's instances are, and the streams (a model at a level of detail) the
+    /// camera's and the sun's views may hold this frame ([`ModelCells::streams`]).
     cells: ModelCells,
     in_camera: Vec<u64>,
     in_sun: Vec<u64>,
+    /// The streams the near shadow cascade's map can hold (Unreal's cascades; none: one map).
+    in_near_cascade: Option<Vec<u64>>,
+    /// First visible slot per list, per stream.
+    stream_regions: Vec<[u32; LISTS]>,
     /// Bytes of GPU memory in buffers (textures are the world's [`TextureTable`]'s).
     pub bytes: u64,
     pub stats: StaticsStats,
+}
+
+fn picture_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
+    wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: wgpu::ShaderStages::FRAGMENT,
+        ty: wgpu::BindingType::Texture {
+            sample_type: wgpu::TextureSampleType::Float { filterable: true },
+            view_dimension: wgpu::TextureViewDimension::D2Array,
+            multisampled: false,
+        },
+        count: None,
+    }
 }
 
 fn wgpu_index(format: IndexFormat) -> wgpu::IndexFormat {
@@ -333,6 +498,8 @@ impl StaticsGpu {
         frame_layout: &wgpu::BindGroupLayout,
         kept: &crate::kept::Kept,
         table: std::sync::Arc<TextureTable>,
+        baked: Option<&crate::landscape::MeshLightmaps>,
+        ground: &crate::landscape::GroundPicture,
     ) -> Result<Self> {
         let _span = tracing::info_span!("statics_upload").entered();
         // Instances by model, each with its input index (for `set_hidden`).
@@ -342,6 +509,50 @@ impl StaticsGpu {
                 .entry(&instance.model)
                 .or_default()
                 .push((input, instance));
+        }
+        // Placements painted with their own vertex colours are models of their own only for
+        // those colours (a map's painted rock: Unreal paints colours per component). Models
+        // alike in all else draw as one: each member's colours go to a storage buffer, and
+        // each instance reads its own (`paints`, the instance's `baked_entry.zw`), so a map of
+        // one-off painted rocks costs a draw a geometry, not a draw a rock.
+        let mut paints: Vec<[u8; 4]> = Vec::new();
+        let mut groups: Vec<(&str, Vec<PaintedPlacement<'_>>)> = Vec::new();
+        {
+            let mut members: Vec<(&str, Vec<&str>)> = Vec::new();
+            let mut by_key: BTreeMap<u64, usize> = BTreeMap::new();
+            for name in by_model.keys() {
+                let model = pack.model(name).with_context(|| (*name).to_owned())?;
+                match model.colors().map(|_| geometry_key(pack, name, &model)) {
+                    Some(key) => match by_key.get(&key) {
+                        Some(&g) => members[g].1.push(name),
+                        None => {
+                            by_key.insert(key, members.len());
+                            members.push((name, vec![name]));
+                        }
+                    },
+                    None => members.push((name, vec![name])),
+                }
+            }
+            for (first, names) in members {
+                let shared = names.len() > 1;
+                let mut placed = Vec::new();
+                for name in names {
+                    let base = if shared {
+                        let model = pack.model(name).with_context(|| name.to_owned())?;
+                        let base = paints.len() as u32;
+                        paints.extend_from_slice(model.colors().unwrap_or_default());
+                        Some(base)
+                    } else {
+                        None
+                    };
+                    placed.extend(
+                        by_model[name]
+                            .iter()
+                            .map(|&(input, instance)| (input, instance, base)),
+                    );
+                }
+                groups.push((first, placed));
+            }
         }
         let mut slot_of = vec![u32::MAX; instances.len()];
         let mut textures = Textures::new(device, queue, features, table);
@@ -375,6 +586,28 @@ impl StaticsGpu {
                 },
                 storage(3, false, wgpu::ShaderStages::VERTEX, true),
                 storage(4, false, wgpu::ShaderStages::VERTEX, true),
+                // painted placements' own vertex colours
+                storage(9, false, wgpu::ShaderStages::VERTEX, true),
+                // Baked light: the entries, their pages, a sampler.
+                storage(5, false, wgpu::ShaderStages::FRAGMENT, true),
+                wgpu::BindGroupLayoutEntry {
+                    binding: 6,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2Array,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 7,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
+                // The ground's material picture: colour and specular, normal and roughness.
+                picture_entry(8),
             ],
         });
 
@@ -388,8 +621,9 @@ impl StaticsGpu {
         let mut model_uniforms: Vec<u8> = Vec::new();
         let mut slots = 0u32;
         let mut largest = SLOT_ALIGN;
+        let mut stream_regions: Vec<[u32; LISTS]> = Vec::new();
         let mut bytes = 0u64;
-        for (model_index, (name, placed)) in by_model.iter().enumerate() {
+        for (model_index, (name, placed)) in groups.iter().enumerate() {
             let model = pack.model(name).with_context(|| (*name).to_owned())?;
             let meta = &model.meta;
             let buffer = |label: &str, contents: &[u8], usage| {
@@ -414,12 +648,24 @@ impl StaticsGpu {
             );
             let colors = buffer("model colours", bytemuck::cast_slice(&colors), vertex);
             let leaves = buffer("model leaves", bytemuck::cast_slice(&leaves), vertex);
+            let lightmap_uvs: Vec<[f32; 2]> = model
+                .lightmap_uvs()
+                .map_or_else(|| vec![[0.0; 2]; n], <[_]>::to_vec);
+            let lightmap_uvs = buffer(
+                "model lightmap coordinates",
+                bytemuck::cast_slice(&lightmap_uvs),
+                vertex,
+            );
+            let tangents: Vec<[i16; 4]> = model
+                .tangents()
+                .map_or_else(|| vec![[0; 4]; n], <[_]>::to_vec);
+            let tangents = buffer("model tangents", bytemuck::cast_slice(&tangents), vertex);
             let indices = buffer(
                 "model indices",
                 model.indices().bytes(),
                 wgpu::BufferUsages::INDEX,
             );
-            bytes += (n * (16 + 4 + 8)) as u64 + model.indices().bytes().len() as u64;
+            bytes += (n * (16 + 4 + 8 + 8 + 8)) as u64 + model.indices().bytes().len() as u64;
             let has_depth = meta.depth.index_count > 0;
             let depth_positions = has_depth.then(|| {
                 buffer(
@@ -518,7 +764,8 @@ impl StaticsGpu {
             let (center, radius) = sphere(meta);
             let height = meta.rest_bounds.max[1] - meta.rest_bounds.min[1];
             let (mut reach, mut model_cuts) = (0.0f32, 0);
-            for &(input, instance) in placed {
+            let (mut rmin, mut rmax) = (f32::MAX, 0.0f32);
+            for &(input, instance, paint) in placed {
                 slot_of[input] = items.len() as u32;
                 let t = instance.transform;
                 let rows = t.transpose();
@@ -534,9 +781,28 @@ impl StaticsGpu {
                     tint: instance
                         .tint
                         .map_or([1.0, 1.0, 1.0, 0.0], |c| [c[0], c[1], c[2], 1.0]),
+                    baked: instance.baked.map_or([0.0; 4], |b| {
+                        [b.lightmap[0], b.lightmap[1], b.shadow[0], b.shadow[1]]
+                    }),
+                    // Only where the landscape carries the entry and the model the
+                    // coordinates to look it up with.
+                    baked_entry: instance
+                        .baked
+                        .filter(|b| {
+                            meta.lightmap_uvs.is_some()
+                                && baked.is_some_and(|m| b.entry < m.file.entries)
+                        })
+                        .map_or([0.0; 4], |b| [b.entry as f32, 1.0, 0.0, 0.0]),
                 });
+                if let Some(base) = paint {
+                    let entry = &mut gpu_instances.last_mut().expect("pushed").baked_entry;
+                    entry[2] = base as f32;
+                    entry[3] = 1.0;
+                }
                 let scale_y = t.y_axis.truncate().length();
                 let sphere = world_sphere(&t, center, radius);
+                rmin = rmin.min(sphere.w);
+                rmax = rmax.max(sphere.w);
                 let top = sphere.y + sphere.w - t.w_axis.y + SWAY_REACH;
                 reach = reach.max(top);
                 // What may cut it, with a margin over the shader's own tests.
@@ -563,8 +829,34 @@ impl StaticsGpu {
             let count = placed.len() as u32;
             let padded = count.next_multiple_of(SLOT_ALIGN).max(SLOT_ALIGN);
             largest = largest.max(padded);
-            let region = [slots, slots + padded, slots + padded * 2];
-            slots += padded * LISTS as u32;
+            // Its levels of detail: the full mesh, then the hand-made levels that switch by
+            // screen size (Unreal's for its static meshes), each a stream with its own lists.
+            let mut levels = vec![StaticLevel {
+                screen: f32::INFINITY,
+                sections: meta
+                    .sections
+                    .iter()
+                    .map(|s| [s.first_index, s.index_count])
+                    .collect(),
+                depth: [0, meta.depth.index_count],
+            }];
+            levels.extend(
+                meta.lods
+                    .iter()
+                    .filter_map(|l| {
+                        l.screen_size.map(|screen| StaticLevel {
+                            screen,
+                            sections: l.sections.clone(),
+                            depth: l.depth,
+                        })
+                    })
+                    .take(MAX_LEVELS - 1),
+            );
+            let first_stream = stream_regions.len();
+            for _ in &levels {
+                stream_regions.push([slots, slots + padded, slots + padded * 2]);
+                slots += padded * LISTS as u32;
+            }
             let masked_shadow_sections = meta
                 .depth
                 .masked
@@ -577,6 +869,8 @@ impl StaticsGpu {
                 vertices,
                 colors,
                 leaves,
+                lightmap_uvs,
+                tangents,
                 indices,
                 index_format: wgpu_index(meta.index_format),
                 depth_positions,
@@ -587,8 +881,9 @@ impl StaticsGpu {
                 canopy: uniform.wind[2] > 0.0,
                 reach,
                 cuts: model_cuts,
-                region,
-                depth_index_count: meta.depth.index_count,
+                levels,
+                first_stream,
+                radius: [rmin.min(rmax), rmax],
                 instances: count,
             });
         }
@@ -606,64 +901,78 @@ impl StaticsGpu {
             } else {
                 &[CAMERA_LIST]
             };
-            for (s, section) in model.sections.iter().enumerate() {
-                for &list in lists {
-                    let record = DrawRecord {
+            for (level, lod) in model.levels.iter().enumerate() {
+                let stream = model.first_stream + level;
+                for (s, section) in model.sections.iter().enumerate() {
+                    let [first_index, index_count] = lod.sections.get(s).copied().unwrap_or([0, 0]);
+                    if index_count == 0 {
+                        continue;
+                    }
+                    for &list in lists {
+                        let record = DrawRecord {
+                            model: m,
+                            section: Some(s),
+                            list,
+                            args: args.len(),
+                            stream,
+                        };
+                        args.push(wgpu::util::DrawIndexedIndirectArgs {
+                            index_count,
+                            instance_count: 0,
+                            first_index,
+                            base_vertex: section.base_vertex as i32,
+                            first_instance: 0,
+                        });
+                        draw_info.push([stream as u32, list as u32, 0, 0]);
+                        if model.materials[section.material as usize]
+                            .variant
+                            .is_blend()
+                        {
+                            blend_draws.push(record);
+                        } else {
+                            forward_draws.push(record);
+                        }
+                    }
+                }
+                if lod.depth[1] > 0 {
+                    shadow_draws.push(DrawRecord {
+                        model: m,
+                        section: None,
+                        list: SUN_LIST,
+                        args: args.len(),
+                        stream,
+                    });
+                    args.push(wgpu::util::DrawIndexedIndirectArgs {
+                        index_count: lod.depth[1],
+                        instance_count: 0,
+                        first_index: lod.depth[0],
+                        base_vertex: 0,
+                        first_instance: 0,
+                    });
+                    draw_info.push([stream as u32, SUN_LIST as u32, 0, 0]);
+                }
+                for &s in &model.masked_shadow_sections {
+                    let section = model.sections[s];
+                    let [first_index, index_count] = lod.sections.get(s).copied().unwrap_or([0, 0]);
+                    if index_count == 0 {
+                        continue;
+                    }
+                    shadow_draws.push(DrawRecord {
                         model: m,
                         section: Some(s),
-                        list,
+                        list: SUN_LIST,
                         args: args.len(),
-                    };
+                        stream,
+                    });
                     args.push(wgpu::util::DrawIndexedIndirectArgs {
-                        index_count: section.index_count,
+                        index_count,
                         instance_count: 0,
-                        first_index: section.first_index,
+                        first_index,
                         base_vertex: section.base_vertex as i32,
                         first_instance: 0,
                     });
-                    draw_info.push([m as u32, list as u32, 0, 0]);
-                    if model.materials[section.material as usize]
-                        .variant
-                        .is_blend()
-                    {
-                        blend_draws.push(record);
-                    } else {
-                        forward_draws.push(record);
-                    }
+                    draw_info.push([stream as u32, SUN_LIST as u32, 0, 0]);
                 }
-            }
-            if model.depth_index_count > 0 {
-                shadow_draws.push(DrawRecord {
-                    model: m,
-                    section: None,
-                    list: SUN_LIST,
-                    args: args.len(),
-                });
-                args.push(wgpu::util::DrawIndexedIndirectArgs {
-                    index_count: model.depth_index_count,
-                    instance_count: 0,
-                    first_index: 0,
-                    base_vertex: 0,
-                    first_instance: 0,
-                });
-                draw_info.push([m as u32, 1, 0, 0]);
-            }
-            for &s in &model.masked_shadow_sections {
-                let section = model.sections[s];
-                shadow_draws.push(DrawRecord {
-                    model: m,
-                    section: Some(s),
-                    list: SUN_LIST,
-                    args: args.len(),
-                });
-                args.push(wgpu::util::DrawIndexedIndirectArgs {
-                    index_count: section.index_count,
-                    instance_count: 0,
-                    first_index: section.first_index,
-                    base_vertex: section.base_vertex as i32,
-                    first_instance: 0,
-                });
-                draw_info.push([m as u32, 1, 0, 0]);
             }
         }
         // Group draws by pipeline to save state changes.
@@ -674,6 +983,7 @@ impl StaticsGpu {
                 model.materials[section.material as usize].variant,
                 d.list,
                 d.model,
+                d.stream,
             )
         });
 
@@ -699,10 +1009,28 @@ impl StaticsGpu {
             bytemuck::cast_slice(&items),
             wgpu::BufferUsages::COPY_DST,
         );
-        let regions: Vec<[u32; 4]> = models
+        let regions: Vec<[u32; 4]> = stream_regions
             .iter()
-            .map(|m| [m.region[0], m.region[1], m.region[2], 0])
+            .map(|r| [r[0], r[1], r[2], 0])
             .collect();
+        let model_levels: Vec<ModelLevels> = models
+            .iter()
+            .map(|m| {
+                let mut screens = [0.0f32; 4];
+                for (i, l) in m.levels.iter().skip(1).enumerate() {
+                    screens[i] = l.screen;
+                }
+                ModelLevels {
+                    stream: [m.first_stream as u32, m.levels.len() as u32, 0, 0],
+                    screens,
+                }
+            })
+            .collect();
+        let level_buffer = storage_init(
+            "static levels of detail",
+            bytemuck::cast_slice(&model_levels),
+            wgpu::BufferUsages::empty(),
+        );
         let region_buffer = storage_init(
             "static regions",
             bytemuck::cast_slice(&regions),
@@ -721,7 +1049,7 @@ impl StaticsGpu {
         );
         let counters = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("static counters"),
-            size: (models.len().max(1) * LISTS * 4) as u64,
+            size: (stream_regions.len().max(1) * LISTS * 4) as u64,
             usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -733,6 +1061,12 @@ impl StaticsGpu {
             usage: wgpu::BufferUsages::STORAGE,
             mapped_at_creation: false,
         });
+        let paint_buffer = storage_init(
+            "static paints",
+            bytemuck::cast_slice(&paints),
+            wgpu::BufferUsages::empty(),
+        );
+        bytes += paints.len() as u64 * 4;
         let idle_skin_buffer = storage_init(
             "static idle skin",
             bytemuck::cast_slice(&idle_skin),
@@ -769,6 +1103,49 @@ impl StaticsGpu {
             + slots as usize * 4
             + args.len() * 20) as u64;
 
+        // The baked light of placed models (the landscape's mesh lightmaps): its entries and
+        // pages, or one blank entry and texel.
+        let blank_entry = [0.0f32; crate::landscape::MESH_ENTRY_WORDS];
+        let baked_entries = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("baked light entries"),
+            contents: bytemuck::cast_slice(baked.map_or(&blank_entry[..], |b| &b.entries[..])),
+            usage: wgpu::BufferUsages::STORAGE,
+        });
+        let (page_size, pages, page_bytes) = match baked {
+            Some(b) => (b.file.page_size, b.file.pages.max(1), &b.pages[..]),
+            None => ([1, 1], 1, &[0u8; 4][..]),
+        };
+        let baked_texture = device.create_texture_with_data(
+            queue,
+            &wgpu::TextureDescriptor {
+                label: Some("baked light pages"),
+                size: wgpu::Extent3d {
+                    width: page_size[0],
+                    height: page_size[1],
+                    depth_or_array_layers: pages,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: wgpu::TextureFormat::Rgba8Unorm,
+                usage: wgpu::TextureUsages::TEXTURE_BINDING,
+                view_formats: &[],
+            },
+            wgpu::util::TextureDataOrder::LayerMajor,
+            page_bytes,
+        );
+        bytes += page_bytes.len() as u64;
+        let baked_view = baked_texture.create_view(&wgpu::TextureViewDescriptor {
+            dimension: Some(wgpu::TextureViewDimension::D2Array),
+            ..Default::default()
+        });
+        let baked_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("baked light"),
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            ..Default::default()
+        });
+
         let instance_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("static instances"),
             layout: &instance_layout,
@@ -798,8 +1175,28 @@ impl StaticsGpu {
                     resource: idle_skin_buffer.as_entire_binding(),
                 },
                 wgpu::BindGroupEntry {
+                    binding: 9,
+                    resource: paint_buffer.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
                     binding: 4,
                     resource: idle_frame_buffer.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 5,
+                    resource: baked_entries.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 6,
+                    resource: wgpu::BindingResource::TextureView(&baked_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 7,
+                    resource: wgpu::BindingResource::Sampler(&baked_sampler),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 8,
+                    resource: wgpu::BindingResource::TextureView(&ground.view),
                 },
             ],
         });
@@ -826,6 +1223,7 @@ impl StaticsGpu {
                 storage(5, false, comp, true),
                 storage(6, false, comp, false),
                 storage(7, false, comp, true),
+                storage(8, false, comp, true),
             ],
         });
         let cull_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -864,6 +1262,10 @@ impl StaticsGpu {
                     binding: 7,
                     resource: cut_blocks.as_entire_binding(),
                 },
+                wgpu::BindGroupEntry {
+                    binding: 8,
+                    resource: level_buffer.as_entire_binding(),
+                },
             ],
         });
         let (cull_pipeline, finish_pipeline) = kept.get("statics cull", || {
@@ -893,6 +1295,8 @@ impl StaticsGpu {
             pipelines,
             prepass_pipelines,
             cut_pipelines,
+            occlusion_pipelines,
+            rock_pipelines,
             depth_pipeline,
             plain_depth_pipeline,
             masked_pipeline,
@@ -916,6 +1320,8 @@ impl StaticsGpu {
                 wgpu::vertex_attr_array![0 => Unorm16x4, 1 => Snorm16x2, 2 => Unorm16x2];
             let color_attributes = wgpu::vertex_attr_array![3 => Unorm8x4];
             let leaf_attributes = wgpu::vertex_attr_array![4 => Unorm16x4];
+            let lightmap_attributes = wgpu::vertex_attr_array![5 => Float32x2];
+            let tangent_attributes = wgpu::vertex_attr_array![6 => Snorm16x4];
             let main_buffers = [
                 Some(wgpu::VertexBufferLayout {
                     array_stride: 16,
@@ -931,6 +1337,16 @@ impl StaticsGpu {
                     array_stride: 8,
                     step_mode: wgpu::VertexStepMode::Vertex,
                     attributes: &leaf_attributes,
+                }),
+                Some(wgpu::VertexBufferLayout {
+                    array_stride: 8,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &lightmap_attributes,
+                }),
+                Some(wgpu::VertexBufferLayout {
+                    array_stride: 8,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &tangent_attributes,
                 }),
             ];
             let mut pipelines = HashMap::new();
@@ -950,7 +1366,11 @@ impl StaticsGpu {
                         cull_mode,
                         ..Default::default()
                     },
-                    depth_stencil: Some(targets::scene_depth(blend.is_none())),
+                    depth_stencil: Some(if blend.is_none() {
+                        targets::scene_depth_prepassed(true)
+                    } else {
+                        targets::scene_depth(false)
+                    }),
                     multisample: targets::scene_multisample(a2c),
                     fragment: Some(wgpu::FragmentState {
                         module: &module,
@@ -963,6 +1383,90 @@ impl StaticsGpu {
                 });
                 pipelines.insert(variant, pipeline);
             }
+            let mut occlusion_pipelines = HashMap::new();
+            for double_sided in [false, true] {
+                occlusion_pipelines.insert(
+                    double_sided,
+                    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                        label: Some("statics occlusion"),
+                        layout: Some(&layout),
+                        vertex: wgpu::VertexState {
+                            module: &module,
+                            entry_point: Some("vs_main"),
+                            compilation_options: Default::default(),
+                            buffers: &main_buffers,
+                        },
+                        primitive: wgpu::PrimitiveState {
+                            cull_mode: (!double_sided).then_some(wgpu::Face::Back),
+                            ..Default::default()
+                        },
+                        depth_stencil: Some(crate::occlusion::depth_state()),
+                        multisample: wgpu::MultisampleState::default(),
+                        fragment: Some(wgpu::FragmentState {
+                            module: &module,
+                            entry_point: Some("fs_occlusion"),
+                            compilation_options: Default::default(),
+                            targets: &crate::occlusion::targets(),
+                        }),
+                        multiview_mask: None,
+                        cache: None,
+                    }),
+                );
+            }
+            // Layered rock: opaque, single-sided, never cut; its own program.
+            let rock_module = crate::shader::module(
+                device,
+                "statics rock",
+                crate::shader::MODEL_ROCK,
+                include_str!("../shaders/statics.wgsl"),
+            );
+            let rock_pipeline =
+                |label,
+                 depth,
+                 multisample,
+                 fragment,
+                 targets: &[Option<wgpu::ColorTargetState>]| {
+                    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                        label: Some(label),
+                        layout: Some(&layout),
+                        vertex: wgpu::VertexState {
+                            module: &rock_module,
+                            entry_point: Some("vs_main"),
+                            compilation_options: Default::default(),
+                            buffers: &main_buffers,
+                        },
+                        primitive: wgpu::PrimitiveState {
+                            cull_mode: Some(wgpu::Face::Back),
+                            ..Default::default()
+                        },
+                        depth_stencil: Some(depth),
+                        multisample,
+                        fragment: Some(wgpu::FragmentState {
+                            module: &rock_module,
+                            entry_point: Some(fragment),
+                            compilation_options: Default::default(),
+                            targets,
+                        }),
+                        multiview_mask: None,
+                        cache: None,
+                    })
+                };
+            let rock_pipelines = [
+                rock_pipeline(
+                    "statics rock",
+                    targets::scene_depth_prepassed(true),
+                    targets::scene_multisample(false),
+                    "fs_opaque",
+                    &targets::forward_targets(None, true),
+                ),
+                rock_pipeline(
+                    "statics rock occlusion",
+                    crate::occlusion::depth_state(),
+                    wgpu::MultisampleState::default(),
+                    "fs_occlusion",
+                    &crate::occlusion::targets(),
+                ),
+            ];
             let mut prepass_pipelines = HashMap::new();
             let mut cut_pipelines = HashMap::new();
             for double_sided in [false, true] {
@@ -1088,6 +1592,8 @@ impl StaticsGpu {
                 pipelines,
                 prepass_pipelines,
                 cut_pipelines,
+                occlusion_pipelines,
+                rock_pipelines,
                 depth_pipeline,
                 plain_depth_pipeline,
                 masked_pipeline,
@@ -1127,8 +1633,10 @@ impl StaticsGpu {
                 .collect()
         };
         Ok(Self {
-            in_camera: vec![!0; cells.words],
-            in_sun: vec![!0; cells.words],
+            in_camera: vec![!0; stream_regions.len().div_ceil(64).max(1)],
+            in_sun: vec![!0; stream_regions.len().div_ceil(64).max(1)],
+            in_near_cascade: None,
+            stream_regions,
             cells,
             items: items.len() as u32,
             draws: args.len() as u32,
@@ -1144,6 +1652,8 @@ impl StaticsGpu {
             pipelines,
             prepass_pipelines,
             cut_pipelines,
+            occlusion_pipelines,
+            rock_pipelines,
             depth_pipeline,
             plain_depth_pipeline,
             masked_pipeline,
@@ -1163,6 +1673,7 @@ impl StaticsGpu {
 
     /// Sets the culling planes of the camera and the sun, and the cutaway's units (`None`
     /// while the cutaway is shut; `changed`: the mask changed since the last frame).
+    #[allow(clippy::too_many_arguments)]
     pub fn prepare(
         &mut self,
         queue: &impl crate::upload::Writes,
@@ -1171,9 +1682,37 @@ impl StaticsGpu {
         casters: &CasterCull,
         cutaway: Option<&crate::cutaway::CutawayMask>,
         changed: bool,
+        eye: Vec3,
+        lod_scale: f32,
+        near_cascade: Option<Mat4>,
     ) {
-        self.in_camera = self.cells.touching(&frustum_planes(camera));
-        self.in_sun = self.cells.touching(&frustum_planes(sun));
+        let streams = self.stream_regions.len();
+        let models = &self.models;
+        let levels = |m: usize| {
+            let model = &models[m];
+            let mut screens = [0.0f32; 4];
+            for (i, l) in model.levels.iter().skip(1).enumerate() {
+                screens[i] = l.screen;
+            }
+            (
+                model.first_stream,
+                model.levels.len(),
+                screens,
+                model.radius,
+            )
+        };
+        self.in_camera =
+            self.cells
+                .streams(&frustum_planes(camera), eye, lod_scale, streams, levels);
+        self.in_sun = self
+            .cells
+            .streams(&frustum_planes(sun), eye, lod_scale, streams, levels);
+        // A caster outside a cascade's box casts nothing into its map (the map is an
+        // orthographic projection along the sun).
+        self.in_near_cascade = near_cascade.map(|near| {
+            self.cells
+                .streams(&frustum_planes(near), eye, lod_scale, streams, levels)
+        });
         if self.blend_draws.len() > 1 {
             // Each alpha-blended model's nearest instance in view (`w` of the view).
             let planes = frustum_planes(camera);
@@ -1221,6 +1760,7 @@ impl StaticsGpu {
                 crate::cutaway::BLOCKS[1] as f32,
                 0.0,
             ],
+            eye: [eye.x, eye.y, eye.z, lod_scale],
         };
         queue.write_buffer(&self.params, 0, bytemuck::bytes_of(&params));
         match cutaway {
@@ -1253,9 +1793,9 @@ impl StaticsGpu {
         pass.dispatch_workgroups(self.draws.div_ceil(64), 1, 1);
     }
 
-    fn offsets(&self, model: usize, list: usize) -> [u32; 2] {
+    fn offsets(&self, model: usize, stream: usize, list: usize) -> [u32; 2] {
         [
-            self.models[model].region[list] * 4,
+            self.stream_regions[stream][list] * 4,
             (model as u64 * MODEL_STRIDE) as u32,
         ]
     }
@@ -1276,14 +1816,14 @@ impl StaticsGpu {
         draws: impl Iterator<Item = &'a DrawRecord>,
         cutaway: bool,
     ) -> u32 {
-        let mut current: Option<(Variant, bool)> = None;
+        let mut current: Option<(Variant, bool, bool)> = None;
         let mut bound_model = (usize::MAX, usize::MAX);
         let mut count = 0;
         for draw in draws {
             // No instance of a model nothing can cut this frame is in its cut list, nor of
             // a model out of view in any list.
             if (draw.list == CUT_LIST && !self.may_cut(draw.model, cutaway))
-                || !has_model(&self.in_camera, draw.model)
+                || !has_model(&self.in_camera, draw.stream)
             {
                 continue;
             }
@@ -1292,28 +1832,32 @@ impl StaticsGpu {
             let section = model.sections[draw.section.expect("a section draw")];
             let material = &model.materials[section.material as usize];
             let cut = matches!(material.variant, Variant::Opaque { .. }) && draw.list == CUT_LIST;
-            if current != Some((material.variant, cut)) {
+            let rock = material.rock && !cut;
+            if current != Some((material.variant, cut, rock)) {
                 match material.variant {
+                    _ if rock => pass.set_pipeline(&self.rock_pipelines[0]),
                     Variant::Opaque { double_sided } if cut => {
                         pass.set_pipeline(&self.cut_pipelines[&double_sided]);
                     }
                     variant => pass.set_pipeline(&self.pipelines[&variant]),
                 }
-                current = Some((material.variant, cut));
+                current = Some((material.variant, cut, rock));
             }
             if bound_model.0 != draw.model {
                 pass.set_vertex_buffer(0, model.vertices.slice(..));
                 pass.set_vertex_buffer(1, model.colors.slice(..));
                 pass.set_vertex_buffer(2, model.leaves.slice(..));
+                pass.set_vertex_buffer(3, model.lightmap_uvs.slice(..));
+                pass.set_vertex_buffer(4, model.tangents.slice(..));
                 pass.set_index_buffer(model.indices.slice(..), model.index_format);
             }
-            if bound_model != (draw.model, draw.list) {
+            if bound_model != (draw.model, draw.stream * LISTS + draw.list) {
                 pass.set_bind_group(
                     2,
                     &self.instance_group,
-                    &self.offsets(draw.model, draw.list),
+                    &self.offsets(draw.model, draw.stream, draw.list),
                 );
-                bound_model = (draw.model, draw.list);
+                bound_model = (draw.model, draw.stream * LISTS + draw.list);
             }
             pass.set_bind_group(1, &material.bind_group, &[]);
             pass.draw_indexed_indirect(&self.args, (draw.args * 20) as u64);
@@ -1343,7 +1887,7 @@ impl StaticsGpu {
             };
             if draw.list != CUT_LIST
                 || !self.may_cut(draw.model, cutaway)
-                || !has_model(&self.in_camera, draw.model)
+                || !has_model(&self.in_camera, draw.stream)
             {
                 continue;
             }
@@ -1351,15 +1895,77 @@ impl StaticsGpu {
                 pass.set_pipeline(&self.prepass_pipelines[&double_sided]);
                 current = Some(double_sided);
             }
-            if bound_model != draw.model {
-                pass.set_bind_group(2, &self.instance_group, &self.offsets(draw.model, CUT_LIST));
+            if bound_model != draw.stream {
+                pass.set_bind_group(
+                    2,
+                    &self.instance_group,
+                    &self.offsets(draw.model, draw.stream, CUT_LIST),
+                );
                 pass.set_vertex_buffer(0, model.vertices.slice(..));
                 pass.set_vertex_buffer(1, model.colors.slice(..));
                 pass.set_vertex_buffer(2, model.leaves.slice(..));
+                pass.set_vertex_buffer(3, model.lightmap_uvs.slice(..));
+                pass.set_vertex_buffer(4, model.tangents.slice(..));
                 pass.set_index_buffer(model.indices.slice(..), model.index_format);
-                bound_model = draw.model;
+                bound_model = draw.stream;
             }
             // The vertex stage reads the material (foliage flutter).
+            pass.set_bind_group(1, &material.bind_group, &[]);
+            pass.draw_indexed_indirect(&self.args, (draw.args * 20) as u64);
+            count += 1;
+        }
+        count
+    }
+
+    /// Into the occlusion prepass: the opaque and masked sections the forward pass shades.
+    pub fn draw_occlusion(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        frame: &wgpu::BindGroup,
+        cutaway: bool,
+    ) -> u32 {
+        pass.set_bind_group(0, frame, &[]);
+        let mut current = None;
+        let mut bound_model = (usize::MAX, usize::MAX);
+        let mut count = 0;
+        for draw in &self.forward_draws {
+            if (draw.list == CUT_LIST && !self.may_cut(draw.model, cutaway))
+                || !has_model(&self.in_camera, draw.stream)
+            {
+                continue;
+            }
+            let model = &self.models[draw.model];
+            let section = model.sections[draw.section.expect("a section draw")];
+            let material = &model.materials[section.material as usize];
+            let (Variant::Opaque { double_sided } | Variant::Mask { double_sided }) =
+                material.variant
+            else {
+                continue;
+            };
+            if current != Some((double_sided, material.rock)) {
+                pass.set_pipeline(if material.rock {
+                    &self.rock_pipelines[1]
+                } else {
+                    &self.occlusion_pipelines[&double_sided]
+                });
+                current = Some((double_sided, material.rock));
+            }
+            if bound_model.0 != draw.model {
+                pass.set_vertex_buffer(0, model.vertices.slice(..));
+                pass.set_vertex_buffer(1, model.colors.slice(..));
+                pass.set_vertex_buffer(2, model.leaves.slice(..));
+                pass.set_vertex_buffer(3, model.lightmap_uvs.slice(..));
+                pass.set_vertex_buffer(4, model.tangents.slice(..));
+                pass.set_index_buffer(model.indices.slice(..), model.index_format);
+            }
+            if bound_model != (draw.model, draw.stream * LISTS + draw.list) {
+                pass.set_bind_group(
+                    2,
+                    &self.instance_group,
+                    &self.offsets(draw.model, draw.stream, draw.list),
+                );
+                bound_model = (draw.model, draw.stream * LISTS + draw.list);
+            }
             pass.set_bind_group(1, &material.bind_group, &[]);
             pass.draw_indexed_indirect(&self.args, (draw.args * 20) as u64);
             count += 1;
@@ -1391,20 +1997,30 @@ impl StaticsGpu {
     }
 
     /// The casters' depth; `ceiling`: the biome's shadow ceiling over a giant's base.
+    /// `near`: the near cascade's map (only what can reach it).
     pub fn draw_shadow(
         &self,
         pass: &mut wgpu::RenderPass<'_>,
         frame: &wgpu::BindGroup,
         ceiling: f32,
+        near: bool,
     ) -> u32 {
         pass.set_bind_group(0, frame, &[]);
         let mut count = 0;
+        let set = match (&self.in_near_cascade, near) {
+            (Some(near), true) => near,
+            _ => &self.in_sun,
+        };
         for draw in &self.shadow_draws {
-            if !has_model(&self.in_sun, draw.model) {
+            if !has_model(set, draw.stream) {
                 continue;
             }
             let model = &self.models[draw.model];
-            pass.set_bind_group(2, &self.instance_group, &self.offsets(draw.model, SUN_LIST));
+            pass.set_bind_group(
+                2,
+                &self.instance_group,
+                &self.offsets(draw.model, draw.stream, SUN_LIST),
+            );
             match draw.section {
                 None => {
                     let (Some(positions), Some((indices, format))) =
@@ -1434,6 +2050,8 @@ impl StaticsGpu {
                     pass.set_vertex_buffer(0, model.vertices.slice(..));
                     pass.set_vertex_buffer(1, model.colors.slice(..));
                     pass.set_vertex_buffer(2, model.leaves.slice(..));
+                    pass.set_vertex_buffer(3, model.lightmap_uvs.slice(..));
+                    pass.set_vertex_buffer(4, model.tangents.slice(..));
                     pass.set_index_buffer(model.indices.slice(..), model.index_format);
                 }
             }

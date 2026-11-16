@@ -198,6 +198,8 @@ fn layer(
         height: l.height as f32,
         intensity: l.intensity.map(|v| v as f32),
         core: l.core.unwrap_or(0.0).clamp(0.0, 1.0) as f32,
+        lit: l.lit.unwrap_or(false),
+        subsurface: l.subsurface.unwrap_or(0.0).clamp(0.0, 1.0) as f32,
         spread: l.spread.map(|v| v as f32),
         length: l.length.map(|v| v as f32),
         arc_height: l.arc_height.unwrap_or(0.0) as f32,

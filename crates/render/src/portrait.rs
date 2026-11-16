@@ -152,14 +152,14 @@ impl PortraitGpu {
         let color = make(
             "portrait colour",
             targets::HDR_FORMAT,
-            targets::SAMPLES,
+            targets::samples(),
             attachment,
         );
         let resolved = make("portrait resolved", targets::HDR_FORMAT, 1, sampled);
         let linear = make(
             "portrait depth",
             targets::LINEAR_DEPTH_FORMAT,
-            targets::SAMPLES,
+            targets::samples(),
             attachment,
         );
         let linear_resolved = make(
@@ -171,7 +171,7 @@ impl PortraitGpu {
         let depth = make(
             "portrait z",
             targets::DEPTH_FORMAT,
-            targets::SAMPLES,
+            targets::samples(),
             attachment,
         );
         let texture = device.create_texture(&wgpu::TextureDescriptor {
@@ -280,6 +280,7 @@ impl PortraitGpu {
             lighting: &light,
             shadow_matrix: Mat4::IDENTITY,
             shadow_texel: 1.0,
+            cascades: None,
             shadows: false,
             without: 0,
             seconds: 0.0,
@@ -293,6 +294,10 @@ impl PortraitGpu {
             world_fog: Default::default(),
             abyss: None,
             water: None,
+            volume: None,
+            fog_volume: None,
+            occlusion: None,
+            ground_picture: [[0.0; 4]; 2],
         });
         queue.write_buffer(&self.frame_buffer, 0, bytemuck::bytes_of(&uniform));
     }
@@ -304,26 +309,43 @@ impl PortraitGpu {
         timestamps: Option<wgpu::RenderPassTimestampWrites<'_>>,
         draw: impl FnOnce(&mut wgpu::RenderPass<'_>) -> u32,
     ) -> u32 {
+        let multisampled = targets::samples() > 1;
         let mut draws = {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("portrait"),
                 color_attachments: &[
                     Some(wgpu::RenderPassColorAttachment {
-                        view: &self.color,
+                        view: if multisampled {
+                            &self.color
+                        } else {
+                            &self.resolved
+                        },
                         depth_slice: None,
-                        resolve_target: Some(&self.resolved),
+                        resolve_target: multisampled.then_some(&self.resolved),
                         ops: wgpu::Operations {
                             load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
-                            store: wgpu::StoreOp::Discard,
+                            store: if multisampled {
+                                wgpu::StoreOp::Discard
+                            } else {
+                                wgpu::StoreOp::Store
+                            },
                         },
                     }),
                     Some(wgpu::RenderPassColorAttachment {
-                        view: &self.linear,
+                        view: if multisampled {
+                            &self.linear
+                        } else {
+                            &self.linear_resolved
+                        },
                         depth_slice: None,
-                        resolve_target: Some(&self.linear_resolved),
+                        resolve_target: multisampled.then_some(&self.linear_resolved),
                         ops: wgpu::Operations {
                             load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
-                            store: wgpu::StoreOp::Discard,
+                            store: if multisampled {
+                                wgpu::StoreOp::Discard
+                            } else {
+                                wgpu::StoreOp::Store
+                            },
                         },
                     }),
                 ],

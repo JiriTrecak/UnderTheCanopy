@@ -17,7 +17,10 @@ struct Frame {
     probe_up: vec4f,
     probe_side: vec4f,
     probe_down: vec4f,
-    // environment radiance, order-2 spherical harmonics (y up), times its intensity
+    // environment radiance, order-2 spherical harmonics (y up), times its intensity; the
+    // first's w: the average brightness reflections are normalised by (the Unreal model, 0: none);
+    // the second's and third's w, as bits: the screen occlusion's width in pixels (0: none)
+    // and its first word in `volume_light`
     environment: array<vec4f, 9>,
     // x: 1/scale, y: height, z: strength, w: enabled
     canopy: vec4f,
@@ -31,7 +34,9 @@ struct Frame {
     // shadow ceiling (metres over their base)
     haze: vec4f,
     haze_range: vec4f,
-    // x: point light count; y: terms a capture measures without (audit.rs, 0 in play)
+    // x: point light count; y: terms a capture measures without (audit.rs, 0 in play);
+    // z: 1 under the Unreal lighting model; w: the stationary sun's dynamic shadow distance in
+    // metres (0: none)
     counts: vec4u,
     // x: 1 / fog size, y: fog on (0/1), z: fog size
     fog: vec4f,
@@ -66,6 +71,58 @@ struct Frame {
     // The canyons' shade (`light.canyonShade`). rgb: what the ambient light keeps where
     // the terrain hides the whole sky; w: its strength (0: none)
     canyon: vec4f,
+    // The volume's baked light (landscape.rs `VolumeFile`): xyz its origin, w its step;
+    // xyz its voxels along x, height and z, w 1 when there is one.
+    volume: vec4f,
+    volume_size: vec4f,
+    // The fog slab (landscape.rs `FogVolumeFile`): xyz its box's low corner, w its
+    // extinction per metre; xyz the high corner, w 1 when there is one; base, thickness,
+    // soften, soften power; low colour, shape power; high colour, colour power; its shape
+    // map's first word in `volume_light`, texels per side, the sun's scattering, the
+    // phase's g; its uv axes; its centre (xy).
+    fog_low: vec4f,
+    fog_high: vec4f,
+    fog_shape: vec4f,
+    fog_color_low: vec4f,
+    fog_color_high: vec4f,
+    fog_map: vec4f,
+    fog_axes: vec4f,
+    fog_centre: vec4f,
+    // The ground's material picture (landscape.rs `GroundPicture`): xy the world x and z of
+    // its low corner, z 1 / its side in metres, w 1 when there is one.
+    ground_picture: vec4f,
+    // Unreal's shadow cascades (shadow.rs `cascades`): the far cascade's matrix (the near one
+    // is `shadow_matrix`; the map's layers 1 and 0); x the view depth where the near cascade
+    // starts to give way, y 1 / the depth it gives way over, z 1 with cascades; xy the near
+    // and the far cascade's depth bias; cascades.w: 1 when the scene has one sample a pixel
+    // (cut-outs then discard below half coverage: there is no alpha to coverage)
+    shadow_matrix_far: mat4x4f,
+    cascades: vec4f,
+    cascade_bias: vec4f,
+    // The ground's picture's coarse level, as `ground_picture` the fine one
+    ground_picture_far: vec4f,
+}
+
+// Where the ground's picture (landscape.rs `GroundPicture`, Unreal's virtual texture of the
+// ground's material) holds a point of the ground: its uv in the picture, which scrolls as a ring
+// over the world (so the uv wraps), and its level (0 the fine, 1 the coarse); level -1 where
+// neither level holds it yet.
+fn ground_picture_at(xz: vec2f) -> vec3f {
+    let fine = frame.ground_picture;
+    if (fine.w > 0.5) {
+        let q = (xz - fine.xy) * fine.z;
+        if (all(q >= vec2f(0.0)) && all(q < vec2f(1.0))) {
+            return vec3f(fract(xz * fine.z), 0.0);
+        }
+    }
+    let coarse = frame.ground_picture_far;
+    if (coarse.w > 0.5) {
+        let q = (xz - coarse.xy) * coarse.z;
+        if (all(q >= vec2f(0.0)) && all(q < vec2f(1.0))) {
+            return vec3f(fract(xz * coarse.z), 1.0);
+        }
+    }
+    return vec3f(0.0, 0.0, -1.0);
 }
 
 // A water profile (water/mod.rs, `profile_rows`).
@@ -108,7 +165,7 @@ struct PointLight {
 }
 
 @group(0) @binding(0) var<uniform> frame: Frame;
-@group(0) @binding(1) var shadow_map: texture_depth_2d;
+@group(0) @binding(1) var shadow_map: texture_depth_2d_array;
 @group(0) @binding(2) var shadow_sampler: sampler_comparison;
 @group(0) @binding(3) var canopy_pattern: texture_2d<f32>;
 @group(0) @binding(4) var repeat_sampler: sampler;
@@ -139,6 +196,7 @@ struct Lights {
 // level reaching a little past the water's edge.
 @group(0) @binding(11) var water_medium: texture_2d<f32>;
 @group(0) @binding(12) var<storage, read> water_profiles: array<WaterProfile>;
+@group(0) @binding(13) var<storage, read> volume_light: array<vec2u>;
 
 // How close to the horizon the camera looks: 0 at RTS pitches, 1 for close cameras.
 fn view_fade() -> f32 {
@@ -171,6 +229,13 @@ struct SceneOut {
     @location(1) depth: vec2f,
 }
 
+// What the occlusion prepass records of a surface (occlusion.rs): its shading normal (0–1)
+// and its view depth.
+struct OcclusionOut {
+    @location(0) normal: vec4f,
+    @location(1) depth: vec4f,
+}
+
 fn encode_depth(d: f32) -> vec2f {
     // Keep 11 significant bits (exact in half precision); the remainder is far smaller.
     let hi = bitcast<f32>(bitcast<u32>(d) & 0xffffe000u);
@@ -185,7 +250,8 @@ fn view_depth(world: vec3f) -> f32 {
 // The fog of war's light at a world position: 1 in sight, about 0.35 explored, 0
 // unexplored or outside the map (old `FogOfWar`); 1 everywhere without fog.
 fn fog_light(world: vec3f) -> f32 {
-    if (frame.fog.y < 0.5) {
+    // (the Unreal model shows the fog of war in the final pass, post.wgsl)
+    if (frame.fog.y < 0.5 || frame.counts.z == 1u) {
         return 1.0;
     }
     let uv = (world.xz + 0.5) * frame.fog.x;
@@ -199,7 +265,7 @@ fn fog_light(world: vec3f) -> f32 {
 
 // The old fog look: explored ground desaturates and cools, unexplored goes black.
 fn apply_fog(world: vec3f, color: vec3f) -> vec3f {
-    if (frame.fog.y < 0.5) {
+    if (frame.fog.y < 0.5 || frame.counts.z == 1u) {
         return color;
     }
     let light = fog_light(world);
@@ -305,6 +371,100 @@ fn world_fog(world: vec3f) -> vec4f {
         add = add * (1.0 - f) + frame.height_fog_color.rgb * f;
         keep *= 1.0 - f;
     }
+    if (frame.fog_high.w > 0.5) {
+        // the slab lies by the surfaces, behind the rest of the fog
+        let v = fog_slab(world);
+        add += v.rgb * keep;
+        keep *= v.a;
+    }
+    return vec4f(add, keep);
+}
+
+fn occlusion_out(normal: vec3f, world: vec3f) -> OcclusionOut {
+    return OcclusionOut(vec4f(normal * 0.5 + 0.5, 1.0), vec4f(view_depth(world), 0.0, 0.0, 1.0));
+}
+
+// The screen-space ambient occlusion of the pixel at `frag` (occlusion.wgsl; a word a pixel
+// after the fog's shape map in `volume_light`): the share of ambient light it keeps, 1
+// without.
+fn screen_occlusion(frag: vec2f) -> f32 {
+    let width = bitcast<u32>(frame.environment[1].w);
+    if (width == 0u) {
+        return 1.0;
+    }
+    let k = bitcast<u32>(frame.environment[2].w) + u32(frag.y) * width + u32(frag.x);
+    let w = volume_light[k / 2u];
+    return bitcast<f32>(select(w.x, w.y, (k & 1u) == 1u));
+}
+
+// One word of the fog slab's shape map (after the volume's light in `volume_light`).
+fn fog_word(k: u32) -> f32 {
+    let w = volume_light[k / 2u];
+    return bitcast<f32>(select(w.x, w.y, (k & 1u) == 1u));
+}
+
+// The fog slab's shape map at world (x, z), bilinear, repeating.
+fn fog_shape_at(xz: vec2f) -> f32 {
+    let o = xz - frame.fog_centre.xy;
+    let uv = vec2f(dot(frame.fog_axes.xy, o), dot(frame.fog_axes.zw, o)) + 0.5;
+    let n = u32(frame.fog_map.y);
+    let p = fract(uv) * f32(n) - 0.5;
+    let i = vec2i(floor(p));
+    let f = p - floor(p);
+    let ni = i32(n);
+    let x0 = u32((i.x + ni) % ni);
+    let x1 = u32((i.x + 1 + ni) % ni);
+    let y0 = u32((i.y + ni) % ni);
+    let y1 = u32((i.y + 1 + ni) % ni);
+    let base = u32(frame.fog_map.x);
+    let a = mix(fog_word(base + y0 * n + x0), fog_word(base + y0 * n + x1), f.x);
+    let b = mix(fog_word(base + y1 * n + x0), fog_word(base + y1 * n + x1), f.x);
+    return mix(a, b, f.y);
+}
+
+// The fog slab between the eye and `world` (landscape.rs `FogVolumeFile`, Unreal's volume
+// fog): rgb the light it scatters towards the eye, a what it leaves of the surface's.
+fn fog_slab(world: vec3f) -> vec4f {
+    let eye = frame.eye.xyz;
+    let span = world - eye;
+    let len = length(span);
+    let dir = span / max(len, 1e-4);
+    let inv = 1.0 / select(dir, vec3f(1e-6), abs(dir) < vec3f(1e-6));
+    let t0 = (frame.fog_low.xyz - eye) * inv;
+    let t1 = (frame.fog_high.xyz - eye) * inv;
+    let near = max(max(min(t0.x, t1.x), min(t0.y, t1.y)), min(t0.z, t1.z));
+    let far = min(min(max(t0.x, t1.x), max(t0.y, t1.y)), max(t0.z, t1.z));
+    let a = max(near, 0.0);
+    let b = min(far, len);
+    if (b <= a) {
+        return vec4f(0.0, 0.0, 0.0, 1.0);
+    }
+    const STEPS: u32 = 16u;
+    let dt = (b - a) / f32(STEPS);
+    // Henyey–Greenstein towards the eye, the sun's light times its scattering; the sky's
+    // light scattered evenly is its mean radiance
+    let g = frame.fog_map.w;
+    let c = dot(frame.sun_direction.xyz, dir);
+    let hg = (1.0 - g * g) / (12.566371 * pow(max(1.0 + g * g - 2.0 * g * c, 1e-4), 1.5));
+    let light = frame.sun.rgb * hg * frame.fog_map.z + frame.environment[0].rgb * 0.282095;
+    let height = max(frame.fog_high.y - frame.fog_low.y, 1e-3);
+    let s = frame.fog_shape;
+    // a fixed jitter per point keeps the steps from banding
+    let jitter = fract(sin(dot(world.xz, vec2f(12.9898, 78.233))) * 43758.5453);
+    var keep = 1.0;
+    var add = vec3f(0.0);
+    for (var i = 0u; i < STEPS; i++) {
+        let p = eye + dir * (a + (f32(i) + jitter) * dt);
+        let h = (p.y - frame.fog_low.y) / height;
+        let shape = pow(max(fog_shape_at(p.xz), 0.0), frame.fog_color_low.w);
+        let top = s.x + shape * s.y;
+        let density = frame.fog_low.w * pow(clamp((top - h) / max(s.z, 1e-3), 0.0, 1.0), s.w);
+        let up = pow(clamp(h / max(top, 1e-3), 0.0, 1.0), frame.fog_color_high.w);
+        let albedo = mix(frame.fog_color_low.rgb, frame.fog_color_high.rgb, up);
+        let through = exp(-density * dt);
+        add += keep * albedo * light * (1.0 - through);
+        keep *= through;
+    }
     return vec4f(add, keep);
 }
 
@@ -400,7 +560,7 @@ fn disk_sun_shadow(uv: vec2f, depth: f32, angle: f32, radius: f32) -> f32 {
     for (var i = 0; i < VOGEL_TAPS; i++) {
         let d = VOGEL_DISK[i];
         let offset = vec2f(d.x * c - d.y * s, d.x * s + d.y * c);
-        lit += textureSampleCompareLevel(shadow_map, shadow_sampler, uv + offset, depth);
+        lit += textureSampleCompareLevel(shadow_map, shadow_sampler, uv + offset, 0, depth);
     }
     return lit / f32(VOGEL_TAPS);
 }
@@ -503,7 +663,7 @@ fn far_sun_shadow(uv: vec2f, depth: f32, angle: f32, least: f32) -> f32 {
         for (var i = SEARCH_ROUNDS - 1 - lap; i < SEARCH_TAPS; i += SEARCH_ROUNDS) {
             let d = SEARCH_DISK[i];
             let offset = vec2f(d.x * c - d.y * s, d.x * s + d.y * c) * reach;
-            let over = depth - textureLoad(shadow_map, clamp(vec2i((uv + offset) * size), vec2i(0), last), 0);
+            let over = depth - textureLoad(shadow_map, clamp(vec2i((uv + offset) * size), vec2i(0), last), 0, 0);
             if (over * cone >= d.z * reach) {
                 casters += 1.0;
                 gap += over;
@@ -527,7 +687,7 @@ fn far_sun_shadow(uv: vec2f, depth: f32, angle: f32, least: f32) -> f32 {
     for (var i = 0; i < taps; i++) {
         let d = SPREAD_DISK[i];
         let offset = vec2f(d.x * c - d.y * s, d.x * s + d.y * c) * scale;
-        let over = depth - textureLoad(shadow_map, clamp(vec2i((uv + offset) * size), vec2i(0), last), 0);
+        let over = depth - textureLoad(shadow_map, clamp(vec2i((uv + offset) * size), vec2i(0), last), 0, 0);
         lit += select(1.0, 0.0, over * cone >= d.z * scale);
     }
     return lit / f32(taps);
@@ -580,7 +740,7 @@ fn soft_sun_shadow_at(world: vec3f) -> f32 {
         let a = f32(k) * 2.3999632;
         let r = sqrt((f32(k) + 0.5) / 8.0) * reach;
         let o = vec2f(cos(a), sin(a)) * r;
-        lit += textureSampleCompareLevel(shadow_map, shadow_sampler, uv + o, clip.z - frame.shadow.w * 2.0);
+        lit += textureSampleCompareLevel(shadow_map, shadow_sampler, uv + o, 0, clip.z - frame.shadow.w * 2.0);
     }
     return lit / 8.0;
 }
@@ -605,7 +765,7 @@ fn water_shade_at(world: vec3f) -> f32 {
         let r = sqrt((f32(k) + 0.5) / 16.0);
         let c = clip + (ex * cos(a) + ez * sin(a)) * r;
         let uv = c.xy * vec2f(0.5, -0.5) + 0.5;
-        let tap = textureSampleCompareLevel(shadow_map, shadow_sampler, uv, c.z - frame.shadow.w * 2.0);
+        let tap = textureSampleCompareLevel(shadow_map, shadow_sampler, uv, 0, c.z - frame.shadow.w * 2.0);
         lit += select(tap, 1.0, any(uv < vec2f(0.0)) || any(uv > vec2f(1.0)) || c.z >= 1.0);
     }
     return lit / 16.0;

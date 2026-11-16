@@ -70,7 +70,8 @@ fn height_at(x: u32, z: u32) -> f32 {
 }
 
 struct VsOut {
-    @builtin(position) clip: vec4f,
+    // invariant: the occlusion prepass and the forward pass place it exactly alike
+    @builtin(position) @invariant clip: vec4f,
     @location(0) world: vec3f,
 }
 
@@ -631,6 +632,30 @@ fn fs_main(in: VsOut) -> SceneOut {
     return scene_out(vec4f(color, 1.0), world);
 }
 
+// Into the occlusion prepass (occlusion.rs): `fs_main`'s shading normal and the view depth.
+@fragment
+fn fs_occlusion(in: VsOut) -> OcclusionOut {
+    let world = in.world;
+    let base_normal = terrain_normal(world.xz);
+    let dx = dpdx(world.xz);
+    let dy = dpdy(world.xz);
+    let height_dx = dpdx(world.y);
+    let height_dy = dpdy(world.y);
+    let face = cross(dpdx(world), dpdy(world));
+    let sunk = through_water(world);
+    let seen = vec3f(world.x + sunk.x, world.y, world.z + sunk.y);
+    let g = ground_at(seen, seen.xz, base_normal, dx * sunk.z, dy * sunk.z, height_dx, height_dy);
+    let tangent = 2.0 * (g.nh.rgb - 0.50196) * vec3f(1.0, 1.0, 0.55);
+    var normal = normalize(ground_basis(base_normal) * tangent);
+    let backing = (1.0 - smoothstep(BACKING_SLOPE.x, BACKING_SLOPE.y, abs(face.y) / max(length(face), 1e-9)))
+        * select(0.0, 1.0, terrain.counts.w != 0u);
+    if (backing > 0.0) {
+        let out = normalize(face) * select(-1.0, 1.0, face.y >= 0.0);
+        normal = normalize(mix(normal, out, backing));
+    }
+    return occlusion_out(normal, world);
+}
+
 // --- Building foundations (D44, `terrain/foundations.rs`) -----------------------------
 
 // The terrain surface as its triangles draw it (diagonal from (x + 1, z) to (x, z + 1)).
@@ -915,7 +940,8 @@ const ROCK_TOP_LIFT: f32 = 1.12;
 const ROCK_UP: vec2f = vec2f(0.35, 0.95);
 
 struct RockOut {
-    @builtin(position) clip: vec4f,
+    // invariant: the occlusion prepass and the forward pass place it exactly alike
+    @builtin(position) @invariant clip: vec4f,
     @location(0) world: vec3f,
     @location(1) normal: vec3f,
     // Out over the drop (x, z), and metres behind the piece's lip.
@@ -995,8 +1021,17 @@ fn vs_rock_shadow(
 // is the ground: the terrain's own material where it lies (`ground_at`, read behind the
 // edge near the lip as a wall's top is), so the ground runs on over the rock, which shows
 // only on a thin, frayed band along its lip, on its bevel and on its faces (D144).
-@fragment
-fn fs_rock(in: RockOut, @builtin(front_facing) facing: bool) -> SceneOut {
+// The rock's own surface (before its top's colour and the ground's paint), with what its
+// shading goes on to need.
+struct RockSurface {
+    surface: Surface,
+    detail: f32,
+    inside: f32,
+    dx: vec3f,
+    dy: vec3f,
+}
+
+fn rock_surface(in: RockOut, facing: bool) -> RockSurface {
     let world = in.world;
     // A mirrored instance's triangles face the other way round.
     let front = facing != ((in.layers & ROCK_FLIPPED) != 0u);
@@ -1100,6 +1135,18 @@ fn fs_rock(in: RockOut, @builtin(front_facing) facing: bool) -> SceneOut {
         surface.albedo = frosted(rock_grade(albedo), n, world, frost) * fall * inside;
         surface.occlusion = inside;
     }
+    return RockSurface(surface, detail, inside, dx, dy);
+}
+
+@fragment
+fn fs_rock(in: RockOut, @builtin(front_facing) facing: bool) -> SceneOut {
+    let world = in.world;
+    let own = rock_surface(in, facing);
+    var surface = own.surface;
+    let detail = own.detail;
+    let inside = own.inside;
+    let dx = own.dx;
+    let dy = own.dy;
     // Colour only, in three layers, the rock's own shape, maps and light kept under them
     // (D144): the rock; over its up-facing facets the kit's lighter top colour; over that
     // the ground painted there (any layer over the base ground), its colour from above,
@@ -1136,6 +1183,12 @@ fn fs_rock(in: RockOut, @builtin(front_facing) facing: bool) -> SceneOut {
         color = mix(surface_light(surface, view, in.clip.xy), color, up);
     }
     return scene_out(vec4f(color, 1.0), world);
+}
+
+// Into the occlusion prepass (occlusion.rs): the rock's own normal and the view depth.
+@fragment
+fn fs_rock_occlusion(in: RockOut, @builtin(front_facing) facing: bool) -> OcclusionOut {
+    return occlusion_out(rock_surface(in, facing).surface.normal, in.world);
 }
 
 // --- The ground's colour from above (grass roots, `terrain/grass.rs`) -----------------

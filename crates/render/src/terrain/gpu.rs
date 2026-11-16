@@ -474,6 +474,8 @@ pub struct TerrainGpu {
     main_group: wgpu::BindGroup,
     shadow_group: wgpu::BindGroup,
     forward: wgpu::RenderPipeline,
+    /// Into the occlusion prepass ([`crate::occlusion`]).
+    occlusion: wgpu::RenderPipeline,
     shadow: wgpu::RenderPipeline,
     floor: Option<(wgpu::Buffer, u32, wgpu::RenderPipeline)>,
     /// The walls' tops (D125): vertices, indices, their count and the pipeline.
@@ -1110,13 +1112,34 @@ impl TerrainGpu {
                 buffers: &[],
             },
             primitive,
-            depth_stencil: Some(targets::scene_depth(true)),
+            depth_stencil: Some(targets::scene_depth_prepassed(true)),
             multisample: targets::scene_multisample(false),
             fragment: Some(wgpu::FragmentState {
                 module: &shader,
                 entry_point: Some("fs_main"),
                 compilation_options: Default::default(),
                 targets: &targets::forward_targets(None, true),
+            }),
+            multiview_mask: None,
+            cache: None,
+        });
+        let occlusion = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("terrain occlusion"),
+            layout: Some(&pipeline_layout),
+            vertex: wgpu::VertexState {
+                module: &shader,
+                entry_point: Some("vs_main"),
+                compilation_options: Default::default(),
+                buffers: &[],
+            },
+            primitive,
+            depth_stencil: Some(crate::occlusion::depth_state()),
+            multisample: wgpu::MultisampleState::default(),
+            fragment: Some(wgpu::FragmentState {
+                module: &shader,
+                entry_point: Some("fs_occlusion"),
+                compilation_options: Default::default(),
+                targets: &crate::occlusion::targets(),
             }),
             multiview_mask: None,
             cache: None,
@@ -1500,6 +1523,7 @@ impl TerrainGpu {
             main_group,
             shadow_group,
             forward,
+            occlusion,
             shadow,
             floor,
             caps,
@@ -1700,6 +1724,33 @@ impl TerrainGpu {
             Some(planes) => upload(planes, &f.shadow.0),
             None => 0,
         };
+    }
+
+    /// Into the occlusion prepass: the ground and the cliff kit's rock (as `draw_forward`
+    /// shades them).
+    pub fn draw_occlusion<'a>(
+        &'a self,
+        pass: &mut wgpu::RenderPass<'a>,
+        frame: &'a wgpu::BindGroup,
+    ) -> u32 {
+        pass.set_pipeline(&self.occlusion);
+        pass.set_bind_group(0, frame, &[]);
+        pass.set_bind_group(1, &self.bind_group, &[]);
+        pass.set_bind_group(2, &self.main_group, &[]);
+        pass.set_index_buffer(self.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
+        let mut draws = 0;
+        for (lod, &(start, count)) in self.main_counts.iter().enumerate() {
+            if count == 0 {
+                continue;
+            }
+            let (first, n) = self.ranges[lod];
+            pass.draw_indexed(first..first + n, 0, start..start + count);
+            draws += 1;
+        }
+        if let Some(rocks) = &self.rocks {
+            draws += rocks.draw_occlusion(pass, &self.bind_group);
+        }
+        draws
     }
 
     pub fn draw_forward<'a>(

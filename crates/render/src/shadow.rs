@@ -125,6 +125,87 @@ pub fn fit(
     }
 }
 
+/// Unreal's two shadow cascades for a view ([`cascades`]).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CascadeViews {
+    pub near: ShadowView,
+    pub far: ShadowView,
+    /// The view depth at which the near cascade starts to give way to the far one, and the
+    /// depth it gives way over.
+    pub fade: [f32; 2],
+    /// Each cascade's depth bias, in its map's depth.
+    pub bias: [f32; 2],
+}
+
+/// Unreal's near clipping plane (10 cm): where its first cascade starts.
+const UNREAL_NEAR: f32 = 0.1;
+
+/// Unreal's cascaded shadow maps for its directional light, by its rules (its 4.26 source,
+/// `FDirectionalLightSceneProxy`, as remembered): two cascades out to `distance`, split at
+/// 1 / (1 + exponent) of it, the near one lengthened by its transition; each a square map
+/// over the sphere round its slice of the view (centred on the view's axis where the sphere
+/// is smallest, never outside the slice), with a four-texel border, snapped to whole texels.
+/// The depth bias is Unreal's: 10 cm (`r.Shadow.CSMDepthBias`) times a texel's share of the
+/// sphere's radius in its centimetres, times the light's `ShadowBias` (0.5). Both maps
+/// share one depth range.
+pub fn cascades(
+    camera: &CameraView,
+    towards_sun: Vec3,
+    distance: f32,
+    config: &crate::environment::UnrealCascades,
+) -> CascadeViews {
+    let resolution = config.resolution.max(64) as f32;
+    let split = UNREAL_NEAR + (distance - UNREAL_NEAR) / (1.0 + config.exponent.max(0.0));
+    let fade = ((split - UNREAL_NEAR) * config.transition).max(1e-3);
+    let forward = (camera.target - camera.eye).normalize_or(Vec3::NEG_Z);
+    let tan_y = (camera.fov_y * 0.5).tan();
+    let tan_x = tan_y * camera.aspect;
+    let diagonal = tan_x * tan_x + tan_y * tan_y;
+    let sphere = |near: f32, far: f32| {
+        let (a, b) = (far * far * diagonal, near * near * diagonal);
+        let length = far - near;
+        let offset = (b - a) / (2.0 * length) + length * 0.5;
+        let centre = (far - offset).clamp(near, far);
+        let radius = ((far - centre).powi(2) + a)
+            .max((centre - near).powi(2) + b)
+            .sqrt();
+        (camera.eye + forward * centre, radius.max(1.0))
+    };
+    let (near_centre, near_radius) = sphere(UNREAL_NEAR, split + fade);
+    let (far_centre, far_radius) = sphere(split, distance.max(split + 1.0));
+    let light = light_view(towards_sun);
+    let depth_centre = (light * far_centre.extend(1.0)).z;
+    // View space looks down −z: the sun side has the largest z.
+    let near_plane = -(depth_centre + far_radius + CASTER_REACH);
+    let far_plane = -(depth_centre - far_radius - RECEIVER_REACH);
+    let view = |centre: Vec3, radius: f32| {
+        let texel = 2.0 * radius / (resolution - 8.0);
+        let size = texel * resolution;
+        let q = (light * centre.extend(1.0)).xyz();
+        let left = ((q.x - size / 2.0) / texel).floor() * texel;
+        let bottom = ((q.y - size / 2.0) / texel).floor() * texel;
+        ShadowView {
+            view_projection: Mat4::orthographic_rh(
+                left,
+                left + size,
+                bottom,
+                bottom + size,
+                near_plane,
+                far_plane,
+            ) * light,
+            size: [size, size],
+            texel,
+        }
+    };
+    let bias = |radius: f32| 0.10 * (radius * 100.0 / resolution) * 0.5 / (far_plane - near_plane);
+    CascadeViews {
+        near: view(near_centre, near_radius),
+        far: view(far_centre, far_radius),
+        fade: [split, fade],
+        bias: [bias(near_radius), bias(far_radius)],
+    }
+}
+
 /// Which shadow casters can darken anything the camera sees.
 ///
 /// Every surface that reads the sun's map (lit surfaces, water, the haze march) lies

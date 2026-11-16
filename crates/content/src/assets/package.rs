@@ -94,6 +94,8 @@ pub struct TextureBinding {
     pub metallic_roughness: Option<String>,
     pub occlusion: Option<String>,
     pub emissive: Option<String>,
+    /// A layered rock's overlay mask (metallic, roughness, occlusion, blend height).
+    pub overlay_mask: Option<String>,
 }
 
 impl TextureBinding {
@@ -104,6 +106,7 @@ impl TextureBinding {
             metallic_roughness: self.metallic_roughness.clone(),
             occlusion: self.occlusion.clone(),
             emissive: self.emissive.clone(),
+            overlay_mask: self.overlay_mask.clone(),
         }
     }
 }

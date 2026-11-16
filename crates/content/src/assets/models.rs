@@ -64,6 +64,8 @@ pub struct TextureSlots {
     pub metallic_roughness: Option<String>,
     pub occlusion: Option<String>,
     pub emissive: Option<String>,
+    /// A layered rock's overlay mask (metallic, roughness, occlusion, blend height).
+    pub overlay_mask: Option<String>,
 }
 
 impl TextureSlots {
@@ -75,6 +77,7 @@ impl TextureSlots {
             ("metallicRoughness", &self.metallic_roughness),
             ("occlusion", &self.occlusion),
             ("emissive", &self.emissive),
+            ("overlayMask", &self.overlay_mask),
         ]
         .into_iter()
         .filter_map(|(slot, value)| value.as_ref().map(|v| (slot, v)))
@@ -88,6 +91,7 @@ impl TextureSlots {
             metallic_roughness: self.metallic_roughness.as_ref().and_then(&f),
             occlusion: self.occlusion.as_ref().and_then(&f),
             emissive: self.emissive.as_ref().and_then(&f),
+            overlay_mask: self.overlay_mask.as_ref().and_then(&f),
         }
     }
 }

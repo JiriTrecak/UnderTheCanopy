@@ -226,6 +226,34 @@ struct Painted<'a> {
 
 /// A catalogue water profile as the renderer draws it (linear colours; old
 /// `DEFAULT_WATER_WAVES` when it declares no swells).
+/// Unreal's Single Layer Water as the renderer takes it (D182).
+fn unreal_water(
+    u: &canopy_content::assets::landscape::UnrealWater,
+) -> canopy_render::water::UnrealWater {
+    let v3 = |v: [f64; 3]| v.map(|x| x as f32);
+    canopy_render::water::UnrealWater {
+        absorption: v3(u.absorption),
+        scattering: v3(u.scattering),
+        anisotropy: u.anisotropy as f32,
+        refraction_near: u.refraction_near as f32,
+        refraction_far: u.refraction_far as f32,
+        refraction_distance: u.refraction_distance as f32,
+        roughness: u.roughness as f32,
+        fresnel_roughness: u.fresnel_roughness as f32,
+        specular: u.specular as f32,
+        ripples: u.ripples.clone(),
+        ripple_near: u.ripple_near as f32,
+        ripple_far: u.ripple_far as f32,
+        ripple_far_start: u.ripple_far_start as f32,
+        ripple_far_length: u.ripple_far_length as f32,
+        ripple_strength: u.ripple_strength as f32,
+        distant_strength: u.distant_strength.map(|x| x as f32),
+        distant_power: u.distant_power as f32,
+        ripple_speed: u.ripple_speed as f32,
+        bend: u.bend as f32,
+    }
+}
+
 pub fn water_profile(
     water: &canopy_content::assets::landscape::WaterProfile,
 ) -> Result<WaterProfile, String> {
@@ -778,10 +806,21 @@ pub fn build(
             }
         }
     }
+    let unreal = map
+        .landscape
+        .as_ref()
+        .and_then(|l| l.environment.water.as_deref())
+        .unwrap_or(&biome.water);
+    let unreal = catalogue
+        .get(unreal)
+        .and_then(|a| a.water.as_ref())
+        .and_then(|w| w.unreal.as_ref())
+        .map(unreal_water);
     let water = WaterDesc {
         profiles,
         flow,
         decals: Vec::new(),
+        unreal,
     };
     let s = &biome.surroundings;
     let abyss = abyss(data, &decoded.heights, biome);

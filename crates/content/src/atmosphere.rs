@@ -163,6 +163,109 @@ pub struct Light {
     /// Share of the environment's sky light and reflections surfaces take, 0–4 (1 when
     /// absent); they follow the ambient's tint and strength and the hour (D121).
     pub environment_strength: Option<f64>,
+    /// The Unreal lighting model under trial (docs/renderer.md, the Unreal lighting model, D182): when set, it alone
+    /// lights the frame and the rest of `light` is ignored.
+    pub unreal: Option<UnrealLight>,
+}
+
+/// Unreal's lighting terms (under trial): one directional light in lux, one sky light,
+/// a fixed exposure; colours linear.
+#[skip_serializing_none]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct UnrealLight {
+    /// Unit vector towards the sun, in the world's frame.
+    pub sun_direction: [f64; 3],
+    pub sun_color: [f64; 3],
+    /// Lux.
+    pub sun_intensity: f64,
+    /// The sky light's radiance as an upward face sees it.
+    pub sky_color: [f64; 3],
+    pub sky_intensity: f64,
+    /// The lower hemisphere's radiance (Unreal's `LowerHemisphereColor`).
+    pub lower_color: Option<[f64; 3]>,
+    /// The sky light as 9 spherical-harmonic coefficients (rgb each), before `sky_intensity`.
+    pub sky_sh: Option<Vec<[f64; 3]>>,
+    /// Scene light times this before the tone mapper.
+    pub exposure: f64,
+    /// The average brightness reflections are normalised by (Unreal's reflection captures' and
+    /// sky light's, composited): reflections scale with a surface's indirect light over this.
+    pub reflection_average: Option<f64>,
+    /// Unreal's screen-space ambient occlusion, with its post-process settings.
+    pub ambient_occlusion: Option<UnrealOcclusion>,
+    /// The stationary sun's dynamic shadow distance, metres: inside it every surface takes
+    /// the live shadow map, beyond it lightmapped ones their baked shadow. None: baked
+    /// shadows wherever a surface has one.
+    pub dynamic_shadow_distance: Option<f64>,
+    /// How ground out of sight is shown (in place of the game's own fog of war look).
+    pub fog_of_war: Option<UnrealFogOfWar>,
+    /// The sun's live shadows as Unreal's cascades, out to `dynamic_shadow_distance`.
+    pub shadow_cascades: Option<UnrealCascades>,
+    /// What follows the tone mapper: Unreal's FXAA, then a luma sharpen.
+    pub finish: Option<UnrealFinish>,
+}
+
+/// Unreal's cascaded shadow maps for its directional light: two cascades, the split at
+/// 1 / (1 + `exponent`) of the dynamic shadow distance.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct UnrealCascades {
+    /// Texels across each cascade's map (512 to 4096).
+    pub resolution: u32,
+    /// Unreal's `CascadeDistributionExponent`.
+    pub exponent: f64,
+    /// The share of the near cascade's length it crosses into the far one over
+    /// (`CascadeTransitionFraction` x `r.Shadow.CSM.TransitionScale`).
+    pub transition: f64,
+}
+
+/// The passes after the tone mapper: Unreal's FXAA (its console variant) on the display
+/// colour, then a luma sharpen held back where neighbouring depths differ.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct UnrealFinish {
+    pub sharpen_intensity: f64,
+    pub sharpen_clamp: f64,
+    pub sharpen_relaxation: f64,
+    /// Centimetres of depth between neighbours at which the sharpening is still whole.
+    pub sharpen_depth_threshold: f64,
+}
+
+/// A fog of war on the scene's light: out of sight it becomes
+/// saturate(0.8 x light + 0.1) x `color`, a quarter desaturated, before the tone mapper.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct UnrealFogOfWar {
+    pub color: [f64; 3],
+    /// Metres between the 16 rings the sight's edge is blurred over.
+    pub ring: f64,
+    /// Metres one repeat of the edge's drifting noise covers.
+    pub noise_tile: f64,
+    /// The fog's strength multiplier and sum: the scene's own share
+    /// is saturate(multiplier x the display-encoded sight + sum), so a sum above 0 lets the
+    /// scene through everywhere.
+    pub strength_multiplier: f64,
+    pub strength_sum: f64,
+}
+
+/// Unreal's ambient occlusion settings (its post-process volume's names).
+#[skip_serializing_none]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct UnrealOcclusion {
+    pub intensity: f64,
+    pub radius: f64,
+    pub power: f64,
+    pub bias: f64,
+    pub fade_distance: f64,
+    pub fade_radius: f64,
+    pub mip_blend: f64,
+    pub mip_scale: f64,
+    pub mip_threshold: f64,
+    /// Unreal's quality, 0 to 100 (the volume's, capped by the player's setting): above 70
+    /// three levels with six directions, else two with three at the picture's own level.
+    /// 100 when absent.
+    pub quality: Option<f64>,
 }
 
 /// The light on units and buildings alone: a key and a fill described like the sun and
@@ -222,6 +325,18 @@ pub struct Grade {
     pub highlight_tint: String,
     pub split_strength: f64,
     pub vignette: f64,
+    /// A colour look-up table blended over the grade (the Unreal model: on the tone curve's
+    /// log-encoded input, as Unreal's `ColorGradingLUT`).
+    pub lut: Option<GradeLut>,
+}
+
+/// A 16³ colour look-up table: `rgb` is 4096 `rrggbb` entries, red fastest, then green,
+/// then blue; `intensity` 0–1 blends it over the identity.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct GradeLut {
+    pub intensity: f64,
+    pub rgb: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]

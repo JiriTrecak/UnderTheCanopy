@@ -177,6 +177,8 @@ mod tests {
             height: 0.0,
             intensity: None,
             core: 0.0,
+            lit: false,
+            subsurface: 0.0,
             spread: None,
             length: None,
             arc_height: 0.0,

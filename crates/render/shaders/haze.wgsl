@@ -43,7 +43,7 @@ fn sunlight(p: vec3f) -> f32 {
     if (any(uv < vec2f(0.0)) || any(uv > vec2f(1.0)) || clip.z < 0.0 || clip.z > 1.0) {
         return 0.0;
     }
-    return textureSampleCompareLevel(shadow_map, shadow_sampler, uv, clip.z - 0.00025);
+    return textureSampleCompareLevel(shadow_map, shadow_sampler, uv, 0, clip.z - 0.00025);
 }
 
 // The shafts' light direction: the sun's, or the sun's bearing at the biome's steeper

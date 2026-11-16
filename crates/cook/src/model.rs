@@ -90,6 +90,10 @@ const READ_EXTRAS: &[&str] = &[
     "noShadow",
     "foliage",
     "backsideLighting",
+    "subsurface",
+    "subsurfaceTint",
+    "ditheredOpacity",
+    "rock",
     "painted",
     "vertexColorUsage",
     "crownNormal",
@@ -390,6 +394,14 @@ pub fn cook(source: &ModelSource, glb: &[u8], diags: &mut Diagnostics) -> Option
         .iter()
         .chain(level_prims())
         .any(|p| p.leaves.is_some());
+    let has_lightmap_uvs = prims
+        .iter()
+        .chain(level_prims())
+        .any(|p| p.lightmap_uvs.is_some());
+    let has_tangents = prims
+        .iter()
+        .chain(level_prims())
+        .any(|p| p.tangents.is_some());
     let mut stream = Stream::default();
     let mut sections = Vec::new();
     // Each hand-made level's section-local index lists, per section: a section holds the
@@ -592,6 +604,8 @@ pub fn cook(source: &ModelSource, glb: &[u8], diags: &mut Diagnostics) -> Option
     let vertices_span = builder.push(&vertices);
     let colors_span = has_colors.then(|| builder.push(&stream.colors));
     let leaves_span = has_leaves.then(|| builder.push(&stream.leaves));
+    let lightmap_uvs_span = has_lightmap_uvs.then(|| builder.push(&stream.lightmap_uvs));
+    let tangents_span = has_tangents.then(|| builder.push(&stream.tangents));
     let skin_span = skin.as_ref().map(|s| builder.push(s));
     let max_section_vertices = sections.iter().map(|s| s.vertex_count).max().unwrap_or(0);
     let index_format = if max_section_vertices <= 65536 {
@@ -672,6 +686,8 @@ pub fn cook(source: &ModelSource, glb: &[u8], diags: &mut Diagnostics) -> Option
         vertices: vertices_span,
         colors: colors_span,
         leaves: leaves_span,
+        lightmap_uvs: lightmap_uvs_span,
+        tangents: tangents_span,
         skin: skin_span,
         index_format,
         indices: indices_span,
@@ -771,6 +787,10 @@ struct Prim {
     uvs: Vec<[f64; 2]>,
     colors: Option<Vec<[f32; 4]>>,
     leaves: Option<Vec<[f32; 4]>>,
+    /// `TEXCOORD_1`: the lightmap's coordinates.
+    lightmap_uvs: Option<Vec<[f32; 2]>>,
+    /// `TANGENT`: xyz and the bitangent's sign.
+    tangents: Option<Vec<[f32; 4]>>,
     skin: Option<PrimSkin>,
     indices: Vec<u32>,
     /// Palette index per skin joint (or the node's own entry for rigid primitives).
@@ -829,10 +849,19 @@ fn read_primitive(
         .get(&gltf::Semantic::Extras("LEAF".into()))
         .and_then(|accessor| gltf::accessor::Iter::<[f32; 4]>::new(accessor, |_| Some(blob)))
         .map(|it| it.collect::<Vec<_>>());
-    if [colors.as_ref().map(Vec::len), leaves.as_ref().map(Vec::len)]
-        .into_iter()
-        .flatten()
-        .any(|n| n != count)
+    let lightmap_uvs = reader
+        .read_tex_coords(1)
+        .map(|uv| uv.into_f32().collect::<Vec<_>>());
+    let tangents = reader.read_tangents().map(|t| t.collect::<Vec<_>>());
+    if [
+        colors.as_ref().map(Vec::len),
+        leaves.as_ref().map(Vec::len),
+        lightmap_uvs.as_ref().map(Vec::len),
+        tangents.as_ref().map(Vec::len),
+    ]
+    .into_iter()
+    .flatten()
+    .any(|n| n != count)
         || local_normals.len() != count
         || uvs.len() != count
     {
@@ -893,6 +922,8 @@ fn read_primitive(
         uvs,
         colors,
         leaves,
+        lightmap_uvs,
+        tangents,
         skin,
         indices,
         palette_map: Vec::new(),
@@ -954,6 +985,8 @@ struct Stream {
     bend: Vec<f64>,
     colors: Vec<[u8; 4]>,
     leaves: Vec<[u16; 4]>,
+    lightmap_uvs: Vec<[f32; 2]>,
+    tangents: Vec<[i16; 4]>,
     skin: Vec<SkinVertex>,
     /// Section-local indices.
     indices: Vec<u32>,
@@ -1011,6 +1044,20 @@ impl Stream {
             let leaf = prim.leaves.as_ref().map_or([0.0; 4], |l| l[v]);
             self.leaves
                 .push(leaf.map(|c| (c.clamp(0.0, 1.0) * 65535.0 + 0.5) as u16));
+            self.lightmap_uvs
+                .push(prim.lightmap_uvs.as_ref().map_or([0.0; 2], |l| l[v]));
+            // a tangent turns with the surface; a mirroring transform turns its bitangent over
+            let tangent = prim.tangents.as_ref().map_or([0.0; 4], |t| {
+                let d = normalize(matrix.transform_vector([
+                    f64::from(t[v][0]),
+                    f64::from(t[v][1]),
+                    f64::from(t[v][2]),
+                ]));
+                let side = if (t[v][3] < 0.0) != flip { -1.0 } else { 1.0 };
+                [d[0], d[1], d[2], side]
+            });
+            self.tangents
+                .push(tangent.map(|c| (c.clamp(-1.0, 1.0) * 32767.0).round() as i16));
             if animated {
                 self.skin.push(match &prim.skin {
                     Some(skin) => {
@@ -1541,6 +1588,10 @@ fn default_material(skinned: bool, has_colors: bool) -> Material {
         painted: false,
         foliage: false,
         backside_lighting: 0.0,
+        subsurface: [0.0; 3],
+        subsurface_tint: 0.0,
+        dithered: false,
+        rock: None,
         crown_normal: 1.0,
         snow_surface: false,
         team_color: None,
@@ -1833,8 +1884,39 @@ fn cook_material(
             diags,
         );
     }
+    // Layered rock: eight rows of four numbers; its vertex colour is paint, read by the rock
+    // shading alone.
+    let rock = x.get("rock").and_then(Value::as_array).and_then(|rows| {
+        let numbers: Vec<f32> = rows
+            .iter()
+            .filter_map(Value::as_f64)
+            .map(|v| v as f32)
+            .collect();
+        if numbers.len() != 32 {
+            diags.warn(format!("{what}: extras rock is not 32 numbers; ignored"));
+            return None;
+        }
+        Some(std::array::from_fn(|r| {
+            std::array::from_fn(|c| numbers[r * 4 + c])
+        }))
+    });
+    if let Some(mask) = kit.and_then(|k| k.overlay_mask.as_ref()) {
+        let params = TextureParams {
+            alpha: AlphaPolicy::Data,
+            ..linear
+        };
+        out.team_mask = request(
+            None,
+            Some(mask),
+            "overlay_mask",
+            Select::Image,
+            params,
+            textures,
+            diags,
+        );
+    }
     let vertex_color = match (
-        has_colors,
+        has_colors && rock.is_none(),
         x.get("vertexColorUsage").and_then(Value::as_str),
     ) {
         (false, _) => VertexColor::None,
@@ -1873,6 +1955,17 @@ fn cook_material(
         painted: flag("painted"),
         foliage,
         backside_lighting: number("backsideLighting").unwrap_or(0.0) as f32,
+        subsurface: x
+            .get("subsurface")
+            .and_then(Value::as_array)
+            .map_or([0.0; 3], |a| {
+                std::array::from_fn(|i| {
+                    a.get(i).and_then(Value::as_f64).unwrap_or(0.0).max(0.0) as f32
+                })
+            }),
+        subsurface_tint: number("subsurfaceTint").unwrap_or(0.0).clamp(0.0, 1.0) as f32,
+        dithered: flag("ditheredOpacity"),
+        rock,
         crown_normal: number("crownNormal").unwrap_or(1.0).clamp(0.0, 1.0) as f32,
         snow_surface: flag("snowSurface"),
         team_color,

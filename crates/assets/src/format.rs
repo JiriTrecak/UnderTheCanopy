@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 /// First bytes of every pack.
 pub const MAGIC: [u8; 8] = *b"CANOPYPK";
 /// Version of the pack layout and of every metadata type.
-pub const FORMAT_VERSION: u32 = 8;
+pub const FORMAT_VERSION: u32 = 12;
 /// Version of the texture blob alone ([`TextureMeta`], [`TextureFormat`] and the mip
 /// layout): the cooker keys encoded textures by it, so a change to models alone does not
 /// encode every texture again. Bump it with any change to those.
@@ -166,6 +166,15 @@ pub struct ModelMeta {
     /// Per-leaf pivot data (`_LEAF`) as unorm16 RGBA: offset = (rgb · 2 − 1) · 4, a > 0
     /// marks leaf vertices.
     pub leaves: Option<Span>,
+    /// The second texture coordinate set (`TEXCOORD_1`) as f32 pairs, as authored, when
+    /// present: where each vertex lies in the model's baked lightmap (Unreal's lightmap
+    /// coordinates; a placement's baked light scales and offsets them into its atlas).
+    pub lightmap_uvs: Option<Span>,
+    /// Tangents (`TANGENT`) as snorm16 xyz and a sign, when present: the direction of the
+    /// texture's u on the surface, and the side its v runs to (glTF's: the bitangent is
+    /// cross(normal, tangent) x sign). Layered rock reads its normal maps in this frame;
+    /// every other material takes its frame from screen derivatives.
+    pub tangents: Option<Span>,
     /// [`SkinVertex`] × `vertex_count` for animated models.
     pub skin: Option<Span>,
     pub index_format: IndexFormat,
@@ -301,6 +310,20 @@ pub struct Material {
     pub foliage: bool,
     /// Wrap-lighting factor for thin foliage.
     pub backside_lighting: f32,
+    /// Unreal's two-sided foliage (the Unreal lighting model only): the linear colour of the
+    /// light a leaf lets through; black for none.
+    pub subsurface: [f32; 3],
+    /// How far that colour follows the base colour, 0–1 (Unreal's lerp of the subsurface colour
+    /// to base colour times subsurface colour).
+    pub subsurface_tint: f32,
+    /// Unreal's dithered opacity mask (the Unreal lighting model only): a pixel is drawn when
+    /// its alpha plus a per-pixel dither passes, so coverage follows alpha instead of a cut.
+    pub dithered: bool,
+    /// Layered rock (the Unreal lighting model only; Unreal's cliff materials): a second,
+    /// world-aligned texture set over the base one, and the ground's own material where the
+    /// vertex colour's red is painted down. Eight rows, as `Material.rock` in
+    /// `shaders/lib/material.wgsl` lists them.
+    pub rock: Option<[[f32; 4]; 8]>,
     /// How much crown normals replace mesh normals on foliage, 0–1.
     pub crown_normal: f32,
     pub snow_surface: bool,
@@ -352,7 +375,8 @@ pub struct TeamColor {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MaterialTextures {
     pub base_color: Option<String>,
-    /// R8, lossless: the player-colour mask.
+    /// R8, lossless: the player-colour mask. A layered rock's overlay mask instead (RGBA:
+    /// metallic, roughness, occlusion, blend height).
     pub team_mask: Option<String>,
     pub normal: Option<String>,
     /// glTF layout: g = roughness, b = metalness.

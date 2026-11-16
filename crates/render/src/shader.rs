@@ -16,6 +16,10 @@ pub enum Module {
     Wind,
     /// `surface_light` and its parts; needs `Frame` and `Dither`.
     Lighting,
+    /// Which of the two model programs a shader is: the standard one or the rock one
+    /// (`ROCK_PROGRAM`; `rock_shaded` in the material module says why there are two).
+    Program,
+    RockProgram,
     /// Cooked model materials (group 1) and `shade_material`; needs everything above.
     Material,
     /// Group 1 of post passes: the view uniform, the resolved linear depth, surface
@@ -33,6 +37,8 @@ impl Module {
             Self::Team => include_str!("../shaders/lib/team.wgsl"),
             Self::Wind => include_str!("../shaders/lib/wind.wgsl"),
             Self::Lighting => include_str!("../shaders/lib/lighting.wgsl"),
+            Self::Program => include_str!("../shaders/lib/program.wgsl"),
+            Self::RockProgram => include_str!("../shaders/lib/program_rock.wgsl"),
             Self::Material => include_str!("../shaders/lib/material.wgsl"),
             Self::View => include_str!("../shaders/lib/view.wgsl"),
         }
@@ -59,6 +65,20 @@ pub const MODEL: &[Module] = &[
     Module::Team,
     Module::Wind,
     Module::Lighting,
+    Module::Program,
+    Module::Material,
+];
+
+/// The modules of the model passes' rock program (layered rock sections).
+pub const MODEL_ROCK: &[Module] = &[
+    Module::Frame,
+    Module::Color,
+    Module::Packing,
+    Module::Dither,
+    Module::Team,
+    Module::Wind,
+    Module::Lighting,
+    Module::RockProgram,
     Module::Material,
 ];
 
@@ -105,12 +125,17 @@ pub fn all() -> Vec<(&'static str, &'static [Module], &'static str)> {
     vec![
         ("terrain", LIT, include_str!("../shaders/terrain.wgsl")),
         ("statics", MODEL, include_str!("../shaders/statics.wgsl")),
+        (
+            "statics rock",
+            MODEL_ROCK,
+            include_str!("../shaders/statics.wgsl"),
+        ),
         ("water", LIT, include_str!("../shaders/water.wgsl")),
         ("floor", LIT, include_str!("../shaders/floor.wgsl")),
         ("actors", MODEL, include_str!("../shaders/actors.wgsl")),
         (
             "effects",
-            &[Module::Frame],
+            &[Module::Frame, Module::Dither, Module::Lighting],
             include_str!("../shaders/effects.wgsl"),
         ),
         (
@@ -156,6 +181,11 @@ pub fn all() -> Vec<(&'static str, &'static [Module], &'static str)> {
             include_str!("../shaders/contact.wgsl"),
         ),
         (
+            "finish",
+            &[Module::Color, Module::View],
+            include_str!("../shaders/finish.wgsl"),
+        ),
+        (
             "bloom",
             &[Module::View],
             include_str!("../shaders/bloom.wgsl"),
@@ -170,6 +200,8 @@ pub fn all() -> Vec<(&'static str, &'static [Module], &'static str)> {
         ("blockout", LIT, include_str!("../shaders/blockout.wgsl")),
         ("dressing", LIT, include_str!("../shaders/dressing.wgsl")),
         ("details", LIT, include_str!("../shaders/details.wgsl")),
+        ("landscape", LIT, include_str!("../shaders/landscape.wgsl")),
+        ("occlusion", &[], include_str!("../shaders/occlusion.wgsl")),
     ]
 }
 
@@ -186,7 +218,9 @@ mod tests {
                 .unwrap_or_else(|e| panic!("{name}: {}", e.emit_to_string(&source)));
             naga::valid::Validator::new(
                 naga::valid::ValidationFlags::all(),
-                naga::valid::Capabilities::empty(),
+                // `unpack2x16float` (core WGSL; the volume's baked light) is a capability
+                // of its own in naga
+                naga::valid::Capabilities::SHADER_FLOAT16_IN_FLOAT32,
             )
             .validate(&module)
             .unwrap_or_else(|e| panic!("{name}: {e:?}"));

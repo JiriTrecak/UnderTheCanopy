@@ -1031,6 +1031,99 @@ pub fn tone_weights(hour: f32) -> (f32, f32, f32) {
     (bump(6.5, 1.5), bump(18.0, 1.5), 1.0 - day)
 }
 
+/// Unreal's lighting terms (under trial, docs/renderer.md, the Unreal lighting model, D182): one directional light,
+/// one sky light, a fixed exposure; their units as Unreal takes them (lux for the sun,
+/// radiance for the sky), colours linear.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct UnrealLight {
+    /// Unit vector towards the sun, in the world's frame.
+    pub sun_direction: [f32; 3],
+    /// The sun's linear colour (its light colour times its temperature's).
+    pub sun_color: [f32; 3],
+    /// The sun's illuminance (Unreal's directional `Intensity`, lux).
+    pub sun_intensity: f32,
+    /// The sky light's linear radiance (its upper hemisphere, as an upward face sees it).
+    pub sky_color: [f32; 3],
+    pub sky_intensity: f32,
+    /// The lower hemisphere's linear radiance (Unreal's `LowerHemisphereColor`).
+    #[serde(default)]
+    pub lower_color: [f32; 3],
+    /// The sky light's radiance as 9 spherical-harmonic coefficients in the world's frame
+    /// (lighting.wgsl `environment_irradiance`), before `sky_intensity`; without them the
+    /// sky is the upper colour over the lower.
+    #[serde(default)]
+    pub sky_sh: Option<[[f32; 3]; 9]>,
+    /// Scene-referred light times this before the tone curve (Unreal's exposure).
+    pub exposure: f32,
+    /// The average brightness Unreal's reflection environment normalises reflections by (its
+    /// reflection captures' and sky light's, composited): reflections are scaled by a
+    /// surface's indirect irradiance over this, so they dim where little light arrives.
+    /// None: reflections as they are.
+    #[serde(default)]
+    pub reflection_average: Option<f32>,
+    /// Unreal's screen-space ambient occlusion with its post-process settings; none without.
+    #[serde(default)]
+    pub ambient_occlusion: Option<crate::occlusion::Settings>,
+    /// The stationary sun's dynamic shadow distance, metres (Unreal's
+    /// `DynamicShadowDistanceStationaryLight`): inside it every surface takes the live shadow
+    /// map, as Unreal's cascades shade the whole scene there; beyond it lightmapped surfaces
+    /// take their baked shadow, faded in over the last tenth. None: baked shadows wherever a
+    /// surface has one.
+    #[serde(default)]
+    pub dynamic_shadow_distance: Option<f32>,
+    /// How ground out of sight is shown, in place of the game's own fog of war look.
+    #[serde(default)]
+    pub fog_of_war: Option<FogOfWarLook>,
+    /// The sun's live shadows as Unreal's cascades, out to `dynamic_shadow_distance`.
+    #[serde(default)]
+    pub shadow_cascades: Option<UnrealCascades>,
+    /// What follows the tone mapper: Unreal's FXAA, then a luma sharpen.
+    #[serde(default)]
+    pub finish: Option<FinishLook>,
+}
+
+/// Unreal's cascaded shadow maps for its directional light ([`crate::shadow::cascades`]): two
+/// cascades, the split at 1 / (1 + `exponent`) of the dynamic shadow distance.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct UnrealCascades {
+    /// Texels across each cascade's map.
+    pub resolution: u32,
+    /// Unreal's `CascadeDistributionExponent`.
+    pub exponent: f32,
+    /// The share of the near cascade's length it crosses into the far one over.
+    pub transition: f32,
+}
+
+/// The passes after the tone mapper under the Unreal model (`shaders/finish.wgsl`): Unreal's
+/// FXAA on the display colour, then a luma sharpen.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct FinishLook {
+    pub sharpen_intensity: f32,
+    pub sharpen_clamp: f32,
+    pub sharpen_relaxation: f32,
+    /// Centimetres of depth between neighbours at which the sharpening is still whole.
+    pub sharpen_depth_threshold: f32,
+}
+
+/// The Unreal model's fog of war (a post-process material before the tone mapper): out of sight
+/// the scene's light becomes saturate(0.8 x light + 0.1) x `color`, a quarter desaturated.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct FogOfWarLook {
+    pub color: [f32; 3],
+    /// Metres between the 16 rings the sight's edge is blurred over.
+    pub ring: f32,
+    /// Metres one repeat of the edge's drifting noise covers.
+    pub noise_tile: f32,
+    /// The fog's strength multiplier and sum: the scene's own share
+    /// is saturate(multiplier x the display-encoded sight + sum).
+    pub strength_multiplier: f32,
+    pub strength_sum: f32,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct BiomeLight {
@@ -1071,6 +1164,11 @@ pub struct BiomeLight {
     /// ground in the map's own light; its stalk or bole below keeps its long shadow.
     #[serde(default = "shadow_ceiling")]
     pub shadow_ceiling: f32,
+    /// The Unreal lighting model (docs/renderer.md, the Unreal lighting model, D182), under trial: when set, it alone
+    /// lights the frame, with Unreal's terms and values: the sun, the sky light, the
+    /// exposure and the filmic tone curve. Everything else in `light` is ignored.
+    #[serde(default)]
+    pub unreal: Option<UnrealLight>,
     /// A light of their own on live models (units and buildings), as Warcraft III's
     /// unit light rig: they take its key and fill instead of the sun, ambient, sky and
     /// environment, so an army stays readable in a dark place (D121). Absent: they are
@@ -1176,6 +1274,52 @@ pub struct Grade {
     pub highlight_tint: Hex,
     pub split_strength: f32,
     pub vignette: f32,
+    /// A 16³ look-up table blended over the identity (content `GradeLut`): under the Unreal
+    /// model on the tone curve's log-encoded input, as Unreal's `ColorGradingLUT`.
+    #[serde(default)]
+    pub lut: Option<GradeLut>,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GradeLut {
+    pub intensity: f32,
+    /// 4096 `rrggbb` entries, red fastest.
+    pub rgb: String,
+}
+
+impl GradeLut {
+    const SIZE: usize = 16;
+
+    /// The table at `c` (0–1 each), trilinear.
+    fn sample(&self, c: Vec3) -> Vec3 {
+        let n = Self::SIZE;
+        let bytes = self.rgb.as_bytes();
+        let at = |r: usize, g: usize, b: usize| {
+            let i = ((b * n + g) * n + r) * 6;
+            let ch = |k: usize| {
+                std::str::from_utf8(bytes.get(i + k..i + k + 2).unwrap_or(b"00"))
+                    .ok()
+                    .and_then(|h| u8::from_str_radix(h, 16).ok())
+                    .unwrap_or(0) as f32
+                    / 255.0
+            };
+            Vec3::new(ch(0), ch(2), ch(4))
+        };
+        let p = c.clamp(Vec3::ZERO, Vec3::ONE) * (n - 1) as f32;
+        let i = p.floor().min(Vec3::splat((n - 2) as f32));
+        let f = p - i;
+        let (r, g, b) = (i.x as usize, i.y as usize, i.z as usize);
+        let mut out = Vec3::ZERO;
+        for (db, wb) in [(0, 1.0 - f.z), (1, f.z)] {
+            for (dg, wg) in [(0, 1.0 - f.y), (1, f.y)] {
+                for (dr, wr) in [(0, 1.0 - f.x), (1, f.x)] {
+                    out += at(r + dr, g + dg, b + db) * (wr * wg * wb);
+                }
+            }
+        }
+        out
+    }
 }
 
 /// Bloom of highlights over `threshold` (linear light). Disabled (D121): contributes almost nothing in our looks; kept so it need not be rebuilt; do not use without a reason.
@@ -1707,6 +1851,11 @@ pub struct Lighting {
     pub ground_probe: [Vec3; 3],
     /// Environment radiance SH, already scaled by its intensity.
     pub environment: [Vec3; 9],
+    /// The average brightness reflections are normalised by under the Unreal model
+    /// ([`UnrealLight::reflection_average`]); 0: none.
+    pub reflection_average: f32,
+    /// Unreal's screen-space ambient occlusion ([`UnrealLight::ambient_occlusion`]).
+    pub occlusion: Option<crate::occlusion::Settings>,
     pub shadow_softness: f32,
     /// The sun's apparent width, degrees ([`BiomeLight::shadow_spread`]).
     pub shadow_spread: f32,
@@ -1722,6 +1871,17 @@ pub struct Lighting {
     /// The light on live models alone, when the atmosphere gives them one
     /// ([`UnitLight`]).
     pub units: Option<UnitLighting>,
+    /// The Unreal model's exposure (docs/renderer.md, the Unreal lighting model, D182); 0 under the old model.
+    pub exposure: f32,
+    /// The stationary sun's dynamic shadow distance, metres
+    /// ([`UnrealLight::dynamic_shadow_distance`]); 0: none.
+    pub dynamic_shadow_distance: f32,
+    /// The Unreal model's fog of war look; none: the game's own.
+    pub fog_of_war: Option<FogOfWarLook>,
+    /// Unreal's shadow cascades for the sun; none: the one fitted map.
+    pub cascades: Option<UnrealCascades>,
+    /// The Unreal model's passes after the tone mapper; none without.
+    pub finish: Option<FinishLook>,
     pub canopy: Canopy,
     pub grade: Grade,
     /// The world fog (none unless the biome or the map sets one).
@@ -1800,7 +1960,7 @@ impl Lighting {
         let hemisphere = sky_m * l.fill_strength;
         let probe = |c: [f32; 3]| Vec3::from_array(c);
         let env = &lighting.environment;
-        Self {
+        let out = Self {
             sun_direction: sun_direction(hour, l.sun_direction, l.sun_height),
             sun: sun_rgb * l.sun_tint.linear() * sun_m * l.sun_strength,
             sun_color: sun_rgb * l.sun_tint.linear(),
@@ -1823,6 +1983,8 @@ impl Lighting {
                 env.irradiance
                     .map(|c| Vec3::from_array(c) * env.intensity * l.environment_strength * follow)
             },
+            reflection_average: 0.0,
+            occlusion: None,
             shadow_softness: l.shadow_softness,
             shadow_spread: l.shadow_spread,
             canyon_shade: l.canyon_shade,
@@ -1849,6 +2011,11 @@ impl Lighting {
                     fill: ambient * u.fill_tint.linear() * ambient_m * u.fill_strength,
                 }
             }),
+            exposure: 0.0,
+            dynamic_shadow_distance: 0.0,
+            fog_of_war: None,
+            cascades: None,
+            finish: None,
             canopy: biome.canopy,
             grade: biome.grade.clone(),
             fog: {
@@ -1868,7 +2035,50 @@ impl Lighting {
                 }
                 fog
             },
+        };
+        match l.unreal {
+            Some(u) => out.unreal(&u),
+            None => out,
         }
+    }
+
+    /// The Unreal model (under trial, docs/renderer.md, the Unreal lighting model, D182): the sun and the sky light as
+    /// Unreal takes them, nothing else; the frame's flag and the exposure follow.
+    fn unreal(mut self, u: &UnrealLight) -> Self {
+        let color = Vec3::from_array(u.sun_color);
+        self.sun_direction = Vec3::from_array(u.sun_direction).normalize_or(Vec3::Y);
+        self.sun_color = color;
+        self.sun_intensity = u.sun_intensity;
+        self.sun = color * u.sun_intensity;
+        // `ambient` carries the lower hemisphere under this model (lighting.wgsl).
+        self.ambient = Vec3::from_array(u.lower_color) * u.sky_intensity;
+        self.sky = Vec3::from_array(u.sky_color) * u.sky_intensity;
+        self.background = self.sky;
+        // The sky light as the environment's harmonics: its light and its reflections.
+        let k = u.sky_intensity;
+        self.environment = match u.sky_sh {
+            Some(sh) => sh.map(|c| Vec3::from_array(c) * k),
+            None => {
+                // An upper colour over a lower one: the constant and the up-down terms.
+                let (up, down) = (self.sky, self.ambient);
+                let mut e = [Vec3::ZERO; 9];
+                e[0] = (up + down) * 0.5 * (4.0 * std::f32::consts::PI).sqrt();
+                e[1] = (up - down) * 0.5 * 0.488_603 * 2.0 * std::f32::consts::PI;
+                e
+            }
+        };
+        self.reflection_average = u.reflection_average.unwrap_or(0.0).max(0.0);
+        self.occlusion = u.ambient_occlusion;
+        self.canyon_shade = 0.0;
+        self.units = None;
+        self.exposure = u.exposure.max(1e-6);
+        self.dynamic_shadow_distance = u.dynamic_shadow_distance.unwrap_or(0.0).max(0.0);
+        self.fog_of_war = u.fog_of_war;
+        self.cascades = u
+            .shadow_cascades
+            .filter(|_| self.dynamic_shadow_distance > 0.0);
+        self.finish = u.finish;
+        self
     }
 }
 
@@ -2001,7 +2211,13 @@ pub fn bake_grade(grade: &Grade) -> Vec<u8> {
         for g in 0..n {
             for r in 0..n {
                 let c = Vec3::new(r as f32, g as f32, b as f32) / (n - 1) as f32;
-                let c = grade_color(grade, c).clamp(Vec3::ZERO, Vec3::ONE);
+                // A look-up table stands alone: the Unreal path looks it up with its toned,
+                // display-encoded colour.
+                let c = match &grade.lut {
+                    Some(lut) => c.lerp(lut.sample(c), lut.intensity),
+                    None => grade_color(grade, c),
+                }
+                .clamp(Vec3::ZERO, Vec3::ONE);
                 out.extend(c.to_array().map(|v| (v * 255.0).round() as u8));
                 out.push(255);
             }
@@ -2105,6 +2321,7 @@ mod tests {
                 shadow_ceiling: 75.0,
                 units: None,
                 environment_strength: 1.0,
+                unreal: None,
             },
             canopy: Canopy {
                 height: 140.0,
@@ -2127,6 +2344,7 @@ mod tests {
                 highlight_tint: white(),
                 split_strength: 0.0,
                 vignette: 0.0,
+                lut: None,
             },
             bloom: Bloom {
                 strength: 0.0,

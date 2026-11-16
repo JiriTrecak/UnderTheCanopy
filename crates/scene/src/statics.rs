@@ -219,6 +219,15 @@ fn tint(object: &AuthoredObject) -> Option<[f32; 3]> {
     (color != [1.0; 3]).then_some(color)
 }
 
+/// An object's baked light, as the renderer takes it.
+fn baked(object: &AuthoredObject) -> Option<canopy_render::statics::BakedLight> {
+    object.baked.map(|b| canopy_render::statics::BakedLight {
+        entry: b.entry,
+        lightmap: b.lightmap,
+        shadow: b.shadow,
+    })
+}
+
 /// The static scene of a match.
 #[derive(Debug, Clone, Default)]
 pub struct StaticScene {
@@ -358,6 +367,7 @@ pub fn build(
                     transform,
                     owner_color: None,
                     tint: object.and_then(tint),
+                    baked: object.and_then(baked),
                 });
             }
             None => scene.missing.push(format!("scenery {}", stamp.asset)),
@@ -421,6 +431,7 @@ pub fn build(
                     transform,
                     owner_color: None,
                     tint: object.and_then(tint),
+                    baked: object.and_then(baked),
                 });
             }
             None => scene.missing.push(format!("scenery {scenery_id}")),

@@ -350,6 +350,22 @@ pub fn run(options: &Options, paths: &Paths, out: &Path, size: [u32; 2]) -> Resu
         1.0,
     );
     renderer.set_cutaway(live.cutaway_subjects());
+    if let Some(path) = &options.sight {
+        let picture = image::open(path)
+            .with_context(|| format!("--sight {}", path.display()))?
+            .into_luma8();
+        anyhow::ensure!(
+            picture.width() == picture.height(),
+            "--sight takes a square picture"
+        );
+        renderer.set_fog_picture(&gpu, loaded.scene.size, picture.width(), picture.as_raw());
+    }
+    if let Some(path) = &options.sight_noise {
+        let picture = image::open(path)
+            .with_context(|| format!("--sight-noise {}", path.display()))?
+            .into_rgba8();
+        renderer.set_fog_noise(&gpu, [picture.width(), picture.height()], picture.as_raw());
+    }
 
     let capture = Capture::new(&gpu.device, size[0], size[1]);
 
@@ -570,6 +586,12 @@ pub fn run(options: &Options, paths: &Paths, out: &Path, size: [u32; 2]) -> Resu
         size[0],
         size[1],
         options.hour.unwrap_or(loaded.scene.hour)
+    );
+    // The camera, for tools that carry a capture's pixels back onto the map.
+    println!(
+        "  camera eye {:?} view-projection {:?}",
+        camera_view.eye.to_array(),
+        camera_view.view_projection.to_cols_array()
     );
     if !costs.is_empty() {
         let n = costs.len() as f32;

@@ -14,7 +14,8 @@ struct CliffInfo {
 @group(1) @binding(3) var cliff_sampler: sampler;
 
 struct CliffOut {
-    @builtin(position) clip: vec4f,
+    // invariant: the occlusion prepass and the forward pass place it exactly alike
+    @builtin(position) @invariant clip: vec4f,
     @location(0) world: vec3f,
     @location(1) normal: vec3f,
     @location(2) occlusion: f32,
@@ -45,6 +46,26 @@ fn vs_cliff_shadow(
     @location(3) wall: vec2f,
 ) -> @builtin(position) vec4f {
     return frame.view_proj * vec4f(position, 1.0);
+}
+
+// Into the occlusion prepass (occlusion.rs): `fs_cliff`'s normal and the view depth.
+@fragment
+fn fs_cliff_occlusion(in: CliffOut) -> OcclusionOut {
+    var n = normalize(in.normal);
+    if (cliff.params.z > 0.5) {
+        let scale = cliff.params.x * 3.0 / max(in.wall.y, 0.5);
+        let side = select(vec2f(-1.0), vec2f(1.0), n.xz >= vec2f(0.0));
+        let blend_x = smoothstep(0.3, 0.7, abs(n.x) / max(abs(n.x) + abs(n.z), 0.0001));
+        let v = clamp(in.wall.x, 0.004, 0.996);
+        let uv_x = vec2f(-in.world.z * side.x * scale, v);
+        let uv_z = vec2f(in.world.x * side.y * scale, v);
+        let nx = textureSample(cliff_normal, cliff_sampler, uv_x).xyz * 2.0 - 1.0;
+        let nz = textureSample(cliff_normal, cliff_sampler, uv_z).xyz * 2.0 - 1.0;
+        let on_x = vec3f(nx.z * side.x, nx.y, -nx.x * side.x);
+        let on_z = vec3f(nz.x * side.y, nz.y, nz.z * side.y);
+        n = normalize(mix(on_z, on_x, blend_x));
+    }
+    return occlusion_out(n, in.world);
 }
 
 @fragment

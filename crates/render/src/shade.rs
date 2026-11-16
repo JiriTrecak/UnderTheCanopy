@@ -71,6 +71,20 @@ pub struct ShadeGpu {
     pub water_profiles: wgpu::Buffer,
     /// `None` without water.
     pub water: Option<WaterPlacement>,
+    /// The volume's baked light ([`crate::landscape::VolumeFile`]) as packed half floats;
+    /// one neutral voxel per slab without.
+    pub volume_buffer: wgpu::Buffer,
+    /// `None` without baked light in the volume.
+    pub volume: Option<crate::landscape::VolumeFile>,
+    /// The fog slab and where its shape map starts in `volume_buffer` (in 4-byte words);
+    /// `None` without.
+    pub fog: Option<(crate::landscape::FogVolumeFile, u32)>,
+    /// The volume's light and the fog's shape map as uploaded (the buffer is rebuilt around
+    /// them when the screen occlusion's size changes).
+    volume_bytes: Vec<u8>,
+    /// The screen occlusion's place at the end of `volume_buffer` ([`crate::occlusion`]): its
+    /// first word and its size in pixels, a word (an f32) a pixel; `None` without.
+    pub occlusion: Option<(u32, [u32; 2])>,
 }
 
 impl ShadeGpu {
@@ -240,8 +254,80 @@ impl ShadeGpu {
             water_view,
             water_profiles,
             water,
+            volume_buffer: upload_volume(device, &[0u8; 4 * 4 * 2]),
+            volume: None,
+            fog: None,
+            volume_bytes: Vec::new(),
+            occlusion: None,
         }
     }
+
+    /// The volume's baked light: four slabs of RGBA half floats ([`crate::landscape::VolumeFile`]),
+    /// then the fog slab's shape map as f32 ([`crate::landscape::FogVolumeFile`]).
+    pub fn set_volume(
+        &mut self,
+        device: &wgpu::Device,
+        volume: Option<(&crate::landscape::VolumeFile, &[u8])>,
+        fog: Option<(&crate::landscape::FogVolumeFile, &[f32])>,
+    ) {
+        let mut bytes = Vec::new();
+        if let Some((file, data)) = volume {
+            let [nx, ny, nz] = file.size;
+            if data.len() == (nx * ny * nz) as usize * 4 * 4 * 2 {
+                bytes.extend_from_slice(data);
+                self.volume = Some(*file);
+            } else {
+                tracing::warn!(len = data.len(), "volume light: wrong size, skipped");
+            }
+        }
+        if let Some((file, map)) = fog {
+            // the shader reads the buffer as pairs of words
+            bytes.resize(bytes.len().next_multiple_of(8), 0);
+            self.fog = Some((*file, (bytes.len() / 4) as u32));
+            bytes.extend(map.iter().flat_map(|v| v.to_le_bytes()));
+        }
+        if !bytes.is_empty() {
+            bytes.resize(bytes.len().next_multiple_of(8).max(32), 0);
+            self.volume_bytes = bytes;
+            self.upload_volume(device);
+        }
+    }
+
+    /// Makes room for the screen occlusion of a `size` picture after the volume's data (or
+    /// takes it away); true when the buffer changed and its bind groups must be rebuilt.
+    pub fn set_occlusion(&mut self, device: &wgpu::Device, size: Option<[u32; 2]>) -> bool {
+        if self.occlusion.map(|(_, s)| s) == size {
+            return false;
+        }
+        self.occlusion = size.map(|s| (0, s));
+        self.upload_volume(device);
+        true
+    }
+
+    fn upload_volume(&mut self, device: &wgpu::Device) {
+        let mut bytes = if self.volume_bytes.is_empty() {
+            vec![0u8; 4 * 4 * 2]
+        } else {
+            self.volume_bytes.clone()
+        };
+        if let Some((first, [width, height])) = &mut self.occlusion {
+            *first = (bytes.len() / 4) as u32;
+            // unoccluded until the first frame's passes have run
+            let pixels = *width as usize * *height as usize;
+            bytes.extend(std::iter::repeat_n(1.0f32.to_le_bytes(), pixels).flatten());
+            bytes.resize(bytes.len().next_multiple_of(8), 0);
+        }
+        self.volume_buffer = upload_volume(device, &bytes);
+    }
+}
+
+/// Four slabs of (x, height, z) RGBA half-float voxels, stacked (slab, height, z, x).
+fn upload_volume(device: &wgpu::Device, bytes: &[u8]) -> wgpu::Buffer {
+    device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some("volume light"),
+        contents: bytes,
+        usage: wgpu::BufferUsages::STORAGE,
+    })
 }
 
 fn upload(

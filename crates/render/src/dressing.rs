@@ -151,6 +151,8 @@ pub struct DressingGpu {
     pub triangles: u64,
     pub shadow_triangles: u64,
     cliff_pipeline: wgpu::RenderPipeline,
+    /// The cliffs into the occlusion prepass ([`crate::occlusion`]).
+    cliff_occlusion: wgpu::RenderPipeline,
     cliff_shadow: wgpu::RenderPipeline,
     pub bytes: u64,
 }
@@ -350,13 +352,37 @@ impl DressingGpu {
                 cull_mode: Some(wgpu::Face::Back),
                 ..Default::default()
             },
-            depth_stencil: Some(targets::scene_depth(true)),
+            depth_stencil: Some(targets::scene_depth_prepassed(true)),
             multisample: targets::scene_multisample(false),
             fragment: Some(wgpu::FragmentState {
                 module: &module,
                 entry_point: Some("fs_cliff"),
                 compilation_options: Default::default(),
                 targets: &targets::forward_targets(None, true),
+            }),
+            multiview_mask: None,
+            cache: None,
+        });
+        let cliff_occlusion = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("cliff occlusion"),
+            layout: Some(&cliff_pipeline_layout),
+            vertex: wgpu::VertexState {
+                module: &module,
+                entry_point: Some("vs_cliff"),
+                compilation_options: Default::default(),
+                buffers: &buffers,
+            },
+            primitive: wgpu::PrimitiveState {
+                cull_mode: Some(wgpu::Face::Back),
+                ..Default::default()
+            },
+            depth_stencil: Some(crate::occlusion::depth_state()),
+            multisample: wgpu::MultisampleState::default(),
+            fragment: Some(wgpu::FragmentState {
+                module: &module,
+                entry_point: Some("fs_cliff_occlusion"),
+                compilation_options: Default::default(),
+                targets: &crate::occlusion::targets(),
             }),
             multiview_mask: None,
             cache: None,
@@ -382,6 +408,7 @@ impl DressingGpu {
             triangles: 0,
             shadow_triangles: 0,
             cliff_pipeline,
+            cliff_occlusion,
             cliff_shadow,
             bytes,
         })
@@ -427,10 +454,28 @@ impl DressingGpu {
         pass: &mut wgpu::RenderPass<'a>,
         frame: &'a wgpu::BindGroup,
     ) -> u32 {
+        self.draw_cliffs_with(pass, frame, &self.cliff_pipeline)
+    }
+
+    /// The cliffs into the occlusion prepass.
+    pub fn draw_occlusion<'a>(
+        &'a self,
+        pass: &mut wgpu::RenderPass<'a>,
+        frame: &'a wgpu::BindGroup,
+    ) -> u32 {
+        self.draw_cliffs_with(pass, frame, &self.cliff_occlusion)
+    }
+
+    fn draw_cliffs_with<'a>(
+        &'a self,
+        pass: &mut wgpu::RenderPass<'a>,
+        frame: &'a wgpu::BindGroup,
+        pipeline: &'a wgpu::RenderPipeline,
+    ) -> u32 {
         if self.cliffs.is_empty() {
             return 0;
         }
-        pass.set_pipeline(&self.cliff_pipeline);
+        pass.set_pipeline(pipeline);
         pass.set_bind_group(0, frame, &[]);
         for c in &self.cliffs {
             pass.set_bind_group(1, &c.group, &[]);

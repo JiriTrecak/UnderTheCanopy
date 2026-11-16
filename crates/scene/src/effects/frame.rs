@@ -1214,7 +1214,7 @@ impl EffectEvaluator {
             ],
             motion: [motion.scale, motion.rotation, phase(cue.seed), time.local],
             ints: [0, flags, 1, cue.seed.wrapping_mul(7919)],
-            e5: [l.core, 0.0, 0.0, 0.0],
+            e5: [l.core, 0.0, if l.lit { 1.0 } else { 0.0 }, l.subsurface],
             flip: flip.map_or([1, 1, 0, 1], |f| [f.columns, f.rows, f.first, f.frames]),
             times: [
                 flip.map_or(0.0, |f| f.frame_time),

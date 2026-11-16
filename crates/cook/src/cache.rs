@@ -21,7 +21,7 @@ use std::{
 };
 
 /// Bump whenever cooked output for the same input changes.
-pub const COOK_VERSION: u32 = 6;
+pub const COOK_VERSION: u32 = 7;
 
 const LFS_POINTER: &[u8] = b"version https://git-lfs.github.com/spec/";
 

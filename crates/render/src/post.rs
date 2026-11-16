@@ -23,6 +23,9 @@ pub const OPENINGS_SIZE: u32 = 256;
 const NOISE_SIZE: u32 = 32;
 const BLOOM_LEVELS: usize = 3;
 const CONTACT_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R8Unorm;
+/// The tone mapper's picture under the finishing passes: display colour with a luma in
+/// alpha, 8 bits a channel as Unreal's.
+const DISPLAY_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 
 /// How a biome's post effects look.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -87,6 +90,32 @@ struct PostUniform {
     params: [f32; 4],
     effects: [f32; 4],
     sizes: [f32; 4],
+    /// The Unreal model's fog of war: its colour; w: metres between the rings of its edge's
+    /// blur (0: none).
+    fog_of_war: [f32; 4],
+    /// x: repeats of the edge's noise per metre; y, z: the strength's multiplier and sum.
+    fog_noise: [f32; 4],
+}
+
+#[repr(C)]
+#[derive(Debug, Clone, Copy, Pod, Zeroable)]
+struct FinishUniform {
+    /// The sharpen's intensity, clamp, relaxation and depth threshold.
+    sharpen: [f32; 4],
+    /// x: 1 when the output view encodes sRGB; y: 1 when the sharpen writes `sharpened`
+    /// for the upscale; z: the upscale's unsharp mask.
+    output: [f32; 4],
+}
+
+/// The finishing passes' pictures and bind groups (`shaders/finish.wgsl`).
+struct Finish {
+    display: Target,
+    antialiased: Target,
+    fxaa_group: wgpu::BindGroup,
+    sharpen_group: wgpu::BindGroup,
+    /// The sharpened picture and the upscale's group, when the scene renders below the
+    /// output's size.
+    upscale: Option<(Target, wgpu::BindGroup)>,
 }
 
 #[repr(C)]
@@ -271,6 +300,17 @@ struct Neutral {
 pub struct PostStack {
     composite_layout: wgpu::BindGroupLayout,
     composite_pipeline: wgpu::RenderPipeline,
+    /// The composite into the finishing passes' 8-bit picture instead of the output.
+    composite_display_pipeline: wgpu::RenderPipeline,
+    finish_layout: wgpu::BindGroupLayout,
+    fxaa_pipeline: wgpu::RenderPipeline,
+    sharpen_pipeline: wgpu::RenderPipeline,
+    sharpen_display_pipeline: wgpu::RenderPipeline,
+    upscale_pipeline: wgpu::RenderPipeline,
+    finish_buffer: wgpu::Buffer,
+    /// Whether the look asks for the finishing passes (`set_finish`).
+    finish_wanted: bool,
+    finish: Option<Finish>,
     contact_layout: wgpu::BindGroupLayout,
     contact_pipeline: wgpu::RenderPipeline,
     bloom_layout: wgpu::BindGroupLayout,
@@ -286,6 +326,16 @@ pub struct PostStack {
     linear_sampler: wgpu::Sampler,
     grade: wgpu::TextureView,
     noise: wgpu::TextureView,
+    /// The drifting noise at the edge of the Unreal model's fog of war (red and green); a
+    /// flat half until one is set.
+    fog_noise: wgpu::TextureView,
+    /// The fog of war's edge blur, drawn once a frame (`encode_sight`): its picture, its
+    /// pipeline and group, and the texels across it drawn.
+    sight: wgpu::Texture,
+    sight_buffer: wgpu::Buffer,
+    sight_pipeline: wgpu::RenderPipeline,
+    sight_group: wgpu::BindGroup,
+    sight_side: std::cell::Cell<u32>,
     openings: wgpu::Texture,
     neutral: Neutral,
     features: FrameFeatures,
@@ -300,6 +350,12 @@ pub struct PostStack {
     /// Bytes of the effect targets.
     pub bytes: u64,
 }
+
+/// The side of the blurred sight's picture (the Unreal model's fog of war edge,
+/// `post.wgsl` `fs_sight`); up to it, a texel a fog texel, a multiple of 64 (rows of
+/// whole 256 bytes, for the copy into its buffer).
+pub const SIGHT_SIDE: u32 = 1024;
+const SIGHT_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R32Float;
 
 fn layout_entries(extra: &[(u32, wgpu::BindingType)]) -> Vec<wgpu::BindGroupLayoutEntry> {
     let frag = wgpu::ShaderStages::FRAGMENT;
@@ -381,7 +437,21 @@ impl PostStack {
                 (8, tex(true, D2)),
                 (9, tex(true, D2)),
                 (10, tex(false, D2)),
+                (11, tex(true, D2)),
+                (
+                    12,
+                    wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Storage { read_only: true },
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                ),
             ],
+        );
+        let sight_layout = layout("sight", &[(5, uniform())]);
+        let finish_layout = layout(
+            "finish",
+            &[(2, tex(true, D2)), (3, SAMPLER), (4, uniform())],
         );
         let contact_layout = layout("contact", &[(2, uniform())]);
         let bloom_layout = layout("bloom", &[(2, uniform()), (3, tex(true, D2)), (4, SAMPLER)]);
@@ -436,6 +506,56 @@ impl PostStack {
             include_str!("../shaders/post.wgsl"),
             "fs_main",
             &composite_layout,
+            output_format,
+        );
+        let composite_display_pipeline = pipeline(
+            "post to display",
+            POST,
+            include_str!("../shaders/post.wgsl"),
+            "fs_main",
+            &composite_layout,
+            DISPLAY_FORMAT,
+        );
+        let sight_pipeline = pipeline(
+            "fog of war sight",
+            POST,
+            include_str!("../shaders/post.wgsl"),
+            "fs_sight",
+            &sight_layout,
+            SIGHT_FORMAT,
+        );
+        let finish_source = include_str!("../shaders/finish.wgsl");
+        let finish_modules = &[Module::Color, Module::View];
+        let fxaa_pipeline = pipeline(
+            "fxaa",
+            finish_modules,
+            finish_source,
+            "fs_fxaa",
+            &finish_layout,
+            DISPLAY_FORMAT,
+        );
+        let sharpen_pipeline = pipeline(
+            "sharpen",
+            finish_modules,
+            finish_source,
+            "fs_sharpen",
+            &finish_layout,
+            output_format,
+        );
+        let sharpen_display_pipeline = pipeline(
+            "sharpen to display",
+            finish_modules,
+            finish_source,
+            "fs_sharpen",
+            &finish_layout,
+            DISPLAY_FORMAT,
+        );
+        let upscale_pipeline = pipeline(
+            "finish upscale",
+            finish_modules,
+            finish_source,
+            "fs_upscale",
+            &finish_layout,
             output_format,
         );
         let contact_pipeline = pipeline(
@@ -544,14 +664,63 @@ impl PostStack {
             view_formats: &[],
         });
         let grade = Self::grade_texture(device, queue, grade);
+        let fog_noise = texture_with(
+            device,
+            queue,
+            "fog of war noise",
+            wgpu::TextureFormat::Rgba8Unorm,
+            [1, 1, 1],
+            d2,
+            &[128, 128, 128, 255],
+            4,
+        );
         let view_buffer = buffer("post view", std::mem::size_of::<ViewUniform>());
         let post_buffer = buffer("post", std::mem::size_of::<PostUniform>());
+        let sight = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("fog of war sight"),
+            size: wgpu::Extent3d {
+                width: SIGHT_SIDE,
+                height: SIGHT_SIDE,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: d2,
+            format: SIGHT_FORMAT,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        });
+        let sight_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("fog of war sight"),
+            size: u64::from(SIGHT_SIDE * SIGHT_SIDE * 4),
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let sight_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("fog of war sight"),
+            layout: &sight_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: view_buffer.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(&neutral.white),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 5,
+                    resource: post_buffer.as_entire_binding(),
+                },
+            ],
+        });
         let effects = [
             &neutral.white,
             &neutral.black,
             &neutral.black,
             &neutral.black,
             &neutral.clear_air,
+            &fog_noise,
         ];
         let composite_group = Self::composite_bind(
             device,
@@ -562,11 +731,21 @@ impl PostStack {
             &grade,
             &linear_sampler,
             effects,
+            &sight_buffer,
         );
         let mut stack = Self {
             composite_group,
             composite_layout,
             composite_pipeline,
+            composite_display_pipeline,
+            finish_layout,
+            fxaa_pipeline,
+            sharpen_pipeline,
+            sharpen_display_pipeline,
+            upscale_pipeline,
+            finish_buffer: buffer("finish", std::mem::size_of::<FinishUniform>()),
+            finish_wanted: false,
+            finish: None,
             contact_layout,
             contact_pipeline,
             bloom_layout,
@@ -584,6 +763,12 @@ impl PostStack {
             linear_sampler,
             grade,
             noise,
+            fog_noise,
+            sight,
+            sight_buffer,
+            sight_pipeline,
+            sight_group,
+            sight_side: std::cell::Cell::new(4),
             openings,
             neutral,
             features: FrameFeatures::default(),
@@ -609,7 +794,8 @@ impl PostStack {
         targets: &Targets,
         grade: &wgpu::TextureView,
         sampler: &wgpu::Sampler,
-        effects: [&wgpu::TextureView; 5],
+        effects: [&wgpu::TextureView; 6],
+        sight: &wgpu::Buffer,
     ) -> wgpu::BindGroup {
         let t = wgpu::BindingResource::TextureView;
         device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -660,6 +846,14 @@ impl PostStack {
                     binding: 10,
                     resource: t(effects[4]),
                 },
+                wgpu::BindGroupEntry {
+                    binding: 11,
+                    resource: t(effects[5]),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 12,
+                    resource: sight.as_entire_binding(),
+                },
             ],
         })
     }
@@ -686,6 +880,27 @@ impl PostStack {
         self.grade = Self::grade_texture(device, queue, volume);
     }
 
+    /// Replaces the noise at the edge of the Unreal model's fog of war: `size` RGBA8 texels,
+    /// red and green read (call `configure` afterwards).
+    pub fn set_fog_noise(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        size: [u32; 2],
+        rgba: &[u8],
+    ) {
+        self.fog_noise = texture_with(
+            device,
+            queue,
+            "fog of war noise",
+            wgpu::TextureFormat::Rgba8Unorm,
+            [size[0], size[1], 1],
+            wgpu::TextureDimension::D2,
+            rgba,
+            4,
+        );
+    }
+
     pub fn set_openings(&mut self, queue: &wgpu::Queue, openings: &[u8]) {
         queue.write_texture(
             self.openings.as_image_copy(),
@@ -703,6 +918,12 @@ impl PostStack {
         );
     }
 
+    /// Whether the Unreal model's finishing passes run (FXAA, then the sharpen), at the
+    /// scene's own size (call `configure` afterwards).
+    pub fn set_finish(&mut self, on: bool) {
+        self.finish_wanted = on;
+    }
+
     /// (Re)creates the effect targets for the scene targets and the effects that run,
     /// and every bind group.
     pub fn configure(
@@ -711,6 +932,7 @@ impl PostStack {
         targets: &Targets,
         features: FrameFeatures,
         haze: HazeQuality,
+        output: [u32; 2],
     ) {
         self.features = features;
         let small = effect_size(targets.size);
@@ -736,7 +958,54 @@ impl PostStack {
             None
         };
         self.haze_steps = haze.spec().map_or(0, |s| s.1);
+        self.finish = self.finish_wanted.then(|| {
+            let display = target(device, "display", DISPLAY_FORMAT, targets.size);
+            let antialiased = target(device, "antialiased", DISPLAY_FORMAT, targets.size);
+            let group = |label, picture: &wgpu::TextureView| {
+                device.create_bind_group(&wgpu::BindGroupDescriptor {
+                    label: Some(label),
+                    layout: &self.finish_layout,
+                    entries: &[
+                        wgpu::BindGroupEntry {
+                            binding: 0,
+                            resource: self.view_buffer.as_entire_binding(),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 1,
+                            resource: wgpu::BindingResource::TextureView(&targets.linear_resolved),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 2,
+                            resource: wgpu::BindingResource::TextureView(picture),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 3,
+                            resource: wgpu::BindingResource::Sampler(&self.linear_sampler),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 4,
+                            resource: self.finish_buffer.as_entire_binding(),
+                        },
+                    ],
+                })
+            };
+            let upscale = (output != targets.size).then(|| {
+                let sharpened = target(device, "sharpened", DISPLAY_FORMAT, targets.size);
+                let upscale_group = group("finish upscale", &sharpened.view);
+                (sharpened, upscale_group)
+            });
+            Finish {
+                fxaa_group: group("fxaa", &display.view),
+                sharpen_group: group("sharpen", &antialiased.view),
+                display,
+                antialiased,
+                upscale,
+            }
+        });
         let px = |s: [u32; 2]| u64::from(s[0]) * u64::from(s[1]);
+        self.bytes += self.finish.as_ref().map_or(0, |f| {
+            px(f.display.size) * if f.upscale.is_some() { 12 } else { 8 }
+        });
         self.bytes += self.contact.as_ref().map_or(0, |t| px(t.size));
         self.bytes += self.bloom.iter().map(|t| px(t.size) * 8).sum::<u64>();
         self.bytes += self.haze.as_ref().map_or(0, |t| px(t.0.size) * 16);
@@ -847,6 +1116,7 @@ impl PostStack {
             self.bloom.get(1).map_or(&n.black, |b| &b.view),
             self.bloom.get(2).map_or(&n.black, |b| &b.view),
             self.haze.as_ref().map_or(&n.clear_air, |h| &h.1.view),
+            &self.fog_noise,
         ];
         self.composite_group = Self::composite_bind(
             device,
@@ -857,6 +1127,7 @@ impl PostStack {
             &self.grade,
             &self.linear_sampler,
             effects,
+            &self.sight_buffer,
         );
     }
 
@@ -874,7 +1145,14 @@ impl PostStack {
         grade: (f32, f32),
         quality: &Quality,
         sun: (Vec3, f32),
+        exposure: f32,
+        fog_of_war: Option<crate::environment::FogOfWarLook>,
+        finish: Option<crate::environment::FinishLook>,
+        fog_side: u32,
     ) {
+        // the blurred sight: a texel a fog texel, up to its picture's side
+        self.sight_side
+            .set(fog_side.max(1).next_multiple_of(64).min(SIGHT_SIDE));
         let size = |s: [u32; 2]| {
             let (w, h) = (s[0] as f32, s[1] as f32);
             [w, h, 1.0 / w, 1.0 / h]
@@ -896,7 +1174,12 @@ impl PostStack {
             params: [
                 grade.0,
                 grade.1,
-                if output_srgb { 1.0 } else { 0.0 },
+                // (under the finishing passes the composite writes display colour as it is)
+                if output_srgb && self.finish.is_none() {
+                    1.0
+                } else {
+                    0.0
+                },
                 if scene == output {
                     0.0
                 } else {
@@ -911,7 +1194,8 @@ impl PostStack {
                 },
                 if f.bloom { look.bloom.strength } else { 0.0 },
                 if self.haze.is_some() { 1.0 } else { 0.0 },
-                0.0,
+                // The Unreal model's exposure and filmic curve; 0 keeps the old tone path.
+                exposure,
             ],
             sizes: [
                 small[0] as f32,
@@ -919,8 +1203,44 @@ impl PostStack {
                 haze_size[0] as f32,
                 haze_size[1] as f32,
             ],
+            fog_of_war: fog_of_war.map_or([0.0; 4], |f| {
+                [f.color[0], f.color[1], f.color[2], f.ring.max(0.0)]
+            }),
+            fog_noise: [
+                fog_of_war.map_or(0.0, |f| 1.0 / f.noise_tile.max(1e-3)),
+                fog_of_war.map_or(1.0, |f| f.strength_multiplier),
+                fog_of_war.map_or(0.0, |f| f.strength_sum),
+                self.sight_side.get() as f32,
+            ],
         };
         queue.write_buffer(&self.post_buffer, 0, bytemuck::bytes_of(&post));
+        if self.finish.is_some() {
+            let f = finish.unwrap_or(crate::environment::FinishLook {
+                sharpen_intensity: 0.0,
+                sharpen_clamp: 0.0,
+                sharpen_relaxation: 0.0,
+                sharpen_depth_threshold: 0.0,
+            });
+            let uniform = FinishUniform {
+                sharpen: [
+                    f.sharpen_intensity,
+                    f.sharpen_clamp,
+                    f.sharpen_relaxation,
+                    f.sharpen_depth_threshold,
+                ],
+                output: [
+                    if output_srgb { 1.0 } else { 0.0 },
+                    if scene == output { 0.0 } else { 1.0 },
+                    if scene == output {
+                        0.0
+                    } else {
+                        quality.sharpen.clamp(0.0, 1.0)
+                    },
+                    0.0,
+                ],
+            };
+            queue.write_buffer(&self.finish_buffer, 0, bytemuck::bytes_of(&uniform));
+        }
         if f.contact {
             let c = &look.contact;
             queue.write_buffer(
@@ -1059,6 +1379,60 @@ impl PostStack {
         2
     }
 
+    /// The fog of war's edge blur into its picture, before `encode_final` (with the Unreal
+    /// model's fog of war only).
+    pub fn encode_sight(&self, encoder: &mut wgpu::CommandEncoder, frame: &wgpu::BindGroup) {
+        let side = self.sight_side.get();
+        let view = self
+            .sight
+            .create_view(&wgpu::TextureViewDescriptor::default());
+        let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("fog of war sight"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: &view,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color::WHITE),
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            depth_stencil_attachment: None,
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        rp.set_viewport(0.0, 0.0, side as f32, side as f32, 0.0, 1.0);
+        rp.set_scissor_rect(0, 0, side, side);
+        rp.set_pipeline(&self.sight_pipeline);
+        rp.set_bind_group(0, frame, &[]);
+        rp.set_bind_group(1, &self.sight_group, &[]);
+        rp.draw(0..3, 0..1);
+        drop(rp);
+        // rows of `side` texels, as the composite reads them
+        encoder.copy_texture_to_buffer(
+            wgpu::TexelCopyTextureInfo {
+                texture: &self.sight,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            wgpu::TexelCopyBufferInfo {
+                buffer: &self.sight_buffer,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(side * 4),
+                    rows_per_image: Some(side),
+                },
+            },
+            wgpu::Extent3d {
+                width: side,
+                height: side,
+                depth_or_array_layers: 1,
+            },
+        );
+    }
+
     /// The final pass into `output`, then `then`'s draws over it in the same pass.
     pub fn encode_final(
         &self,
@@ -1068,14 +1442,67 @@ impl PostStack {
         timestamps: Option<wgpu::RenderPassTimestampWrites<'_>>,
         then: impl FnOnce(&mut wgpu::RenderPass<'_>) -> u32,
     ) -> u32 {
-        1 + draw_fullscreen_then(
+        let Some(finish) = &self.finish else {
+            return 1 + draw_fullscreen_then(
+                encoder,
+                "post",
+                output,
+                timestamps,
+                &self.composite_pipeline,
+                frame,
+                &self.composite_group,
+                then,
+            );
+        };
+        // The tone mapper's picture, Unreal's FXAA over it, then the sharpen into the output.
+        draw_fullscreen(
             encoder,
             "post",
-            output,
-            timestamps,
-            &self.composite_pipeline,
+            &finish.display.view,
+            part_of(&timestamps, 0, 3),
+            &self.composite_display_pipeline,
             frame,
             &self.composite_group,
+        );
+        draw_fullscreen(
+            encoder,
+            "fxaa",
+            &finish.antialiased.view,
+            part_of(&timestamps, 1, 3),
+            &self.fxaa_pipeline,
+            frame,
+            &finish.fxaa_group,
+        );
+        let Some((sharpened, upscale_group)) = &finish.upscale else {
+            return 3 + draw_fullscreen_then(
+                encoder,
+                "sharpen",
+                output,
+                part_of(&timestamps, 2, 3),
+                &self.sharpen_pipeline,
+                frame,
+                &finish.sharpen_group,
+                then,
+            );
+        };
+        // Below the output's size: sharpened at the scene's size, then up to the output.
+        draw_fullscreen(
+            encoder,
+            "sharpen",
+            &sharpened.view,
+            part_of(&timestamps, 2, 4),
+            &self.sharpen_display_pipeline,
+            frame,
+            &finish.sharpen_group,
+        );
+        4 + draw_fullscreen_then(
+            encoder,
+            "upscale",
+            output,
+            part_of(&timestamps, 3, 4),
+            &self.upscale_pipeline,
+            frame,
+            upscale_group,
             then,
         )
     }

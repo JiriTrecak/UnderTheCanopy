@@ -369,8 +369,9 @@ pub struct ActorsGpu {
     uniforms: Vec<ModelUniform>,
     glows: BTreeMap<String, Glow>,
     pipelines: HashMap<Variant, wgpu::RenderPipeline>,
-    /// Opaque sections of unfaded instances, by double-sidedness: no discard.
-    solid_pipelines: HashMap<bool, wgpu::RenderPipeline>,
+    /// Opaque sections of unfaded instances, by double-sidedness and whether into the
+    /// occlusion prepass ([`crate::occlusion`]): no discard.
+    solid_pipelines: HashMap<(bool, bool), wgpu::RenderPipeline>,
     depth_pipeline: wgpu::RenderPipeline,
     masked_pipeline: wgpu::RenderPipeline,
     skin_pipeline: wgpu::ComputePipeline,
@@ -550,7 +551,7 @@ impl ActorsGpu {
                             cull_mode,
                             ..Default::default()
                         },
-                        depth_stencil: Some(targets::scene_depth(true)),
+                        depth_stencil: Some(targets::scene_depth_prepassed(true)),
                         multisample: targets::scene_multisample(a2c),
                         fragment: Some(wgpu::FragmentState {
                             module: &module,
@@ -561,7 +562,33 @@ impl ActorsGpu {
                         multiview_mask: None,
                         cache: None,
                     });
-                    solid_pipelines.insert(double_sided, solid);
+                    solid_pipelines.insert((double_sided, false), solid);
+                    let occlusion =
+                        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                            label: Some("actors occlusion"),
+                            layout: Some(&layout),
+                            vertex: wgpu::VertexState {
+                                module: &module,
+                                entry_point: Some("vs_main"),
+                                compilation_options: Default::default(),
+                                buffers: &main_buffers,
+                            },
+                            primitive: wgpu::PrimitiveState {
+                                cull_mode,
+                                ..Default::default()
+                            },
+                            depth_stencil: Some(crate::occlusion::depth_state()),
+                            multisample: wgpu::MultisampleState::default(),
+                            fragment: Some(wgpu::FragmentState {
+                                module: &module,
+                                entry_point: Some("fs_occlusion"),
+                                compilation_options: Default::default(),
+                                targets: &crate::occlusion::targets(),
+                            }),
+                            multiview_mask: None,
+                            cache: None,
+                        });
+                    solid_pipelines.insert((double_sided, true), occlusion);
                 }
             }
             let depth_position = wgpu::vertex_attr_array![0 => Unorm16x4];
@@ -1376,7 +1403,7 @@ impl ActorsGpu {
             if current != Some((*variant, *faded)) {
                 match variant {
                     Variant::Opaque { double_sided } if !faded => {
-                        pass.set_pipeline(&self.solid_pipelines[double_sided]);
+                        pass.set_pipeline(&self.solid_pipelines[&(*double_sided, false)]);
                     }
                     _ => pass.set_pipeline(&self.pipelines[variant]),
                 }
@@ -1400,6 +1427,55 @@ impl ActorsGpu {
             );
         }
         draws.len() as u32
+    }
+
+    /// Into the occlusion prepass: the opaque sections of unfaded instances (as `draw_forward`
+    /// shades them without a discard).
+    pub fn draw_occlusion(&self, pass: &mut wgpu::RenderPass<'_>, frame: &wgpu::BindGroup) -> u32 {
+        if self.actor_group.is_none() {
+            return 0;
+        }
+        pass.set_bind_group(0, frame, &[]);
+        let mut count = 0;
+        let mut current = None;
+        for (m, slot) in self.slots.iter().enumerate() {
+            let Slot::Ready(model) = slot else { continue };
+            let Some(range) = self.ranges.get(m).copied().filter(|r| r.camera > 0) else {
+                continue;
+            };
+            let mut bound = false;
+            for (s, section) in model.sections.iter().enumerate() {
+                let material = &model.materials[section.material as usize];
+                let Variant::Opaque { double_sided } = material.variant else {
+                    continue;
+                };
+                let mut first = range.first;
+                for (level, (&lod_count, &faded)) in range.lods.iter().zip(&range.faded).enumerate()
+                {
+                    let solid = lod_count - faded;
+                    if solid > 0 {
+                        if current != Some(double_sided) {
+                            pass.set_pipeline(&self.solid_pipelines[&(double_sided, true)]);
+                            current = Some(double_sided);
+                        }
+                        if !bound {
+                            self.bind_model(pass, m, model);
+                            bound = true;
+                        }
+                        pass.set_bind_group(1, &material.bind_group, &[]);
+                        let (index, n) = model.lods[level].sections[s];
+                        pass.draw_indexed(
+                            index..index + n,
+                            section.base_vertex as i32,
+                            first..first + solid,
+                        );
+                        count += 1;
+                    }
+                    first += lod_count;
+                }
+            }
+        }
+        count
     }
 
     pub fn draw_forward(&self, pass: &mut wgpu::RenderPass<'_>, frame: &wgpu::BindGroup) -> u32 {

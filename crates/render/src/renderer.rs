@@ -172,6 +172,8 @@ pub const PORTRAIT_TURN: f32 = -0.32;
 #[derive(Debug, Clone, Default)]
 pub struct World {
     pub terrain: Option<TerrainDesc>,
+    /// The ground drawn as an Unreal landscape (under trial, docs/renderer.md, the Unreal lighting model, D182).
+    pub landscape: Option<crate::landscape::LandscapeDesc>,
     pub statics: Vec<StaticInstance>,
     /// Glows by model entry.
     pub glows: std::collections::BTreeMap<String, crate::statics::Glow>,
@@ -198,6 +200,7 @@ pub struct World {
 pub struct WorldUpload {
     shade: crate::shade::ShadeGpu,
     terrain: Option<TerrainGpu>,
+    landscape: Option<crate::landscape::LandscapeGpu>,
     water: Option<WaterGpu>,
     forest: Option<ForestGpu>,
     motes: Option<crate::motes::MotesGpu>,
@@ -282,7 +285,7 @@ impl WorldUploader {
             (&self.device, &self.queue, self.features, &self.frame_layout);
         // The world's model textures, one resident copy each for statics and live models.
         let textures = std::sync::Arc::new(crate::material::TextureTable::default());
-        let shade = match &world.terrain {
+        let mut shade = match &world.terrain {
             Some(desc) => {
                 // The water as a medium every surface under it is seen through.
                 let water = world.water.as_ref().filter(|w| w.validate(desc).is_ok());
@@ -305,12 +308,21 @@ impl WorldUploader {
             }
             None => crate::shade::ShadeGpu::none(device, queue),
         };
+        if let Some(l) = world.landscape.as_ref() {
+            shade.set_volume(
+                device,
+                l.volume.as_ref().map(|(f, b)| (f, &b[..])),
+                l.fog.as_ref().map(|(f, m)| (f, &m[..])),
+            );
+        }
         type Ground = (
             Option<TerrainGpu>,
             Option<WaterGpu>,
             Option<ForestGpu>,
             Option<crate::motes::MotesGpu>,
         );
+        // The ground's material picture: the landscape draws it, the scenery's rock reads it.
+        let ground_picture = crate::landscape::GroundPicture::new(device, world.landscape.as_ref());
         let (ground, dressing, statics, actors) = std::thread::scope(|scope| {
             let ground = scope.spawn(|| -> Result<Ground> {
                 let Some(desc) = &world.terrain else {
@@ -375,6 +387,8 @@ impl WorldUploader {
                     layout,
                     &self.kept,
                     textures.clone(),
+                    world.landscape.as_ref().and_then(|l| l.meshes.as_ref()),
+                    &ground_picture,
                 )
             });
             let mut actors = ActorsGpu::new(
@@ -408,7 +422,20 @@ impl WorldUploader {
             .blockout
             .as_ref()
             .and_then(|mesh| crate::blockout::BlockoutGpu::new(device, mesh, layout, &self.kept));
+        let landscape = match &world.landscape {
+            Some(desc) => Some(crate::landscape::LandscapeGpu::new(
+                device,
+                queue,
+                features,
+                pack,
+                desc,
+                layout,
+                ground_picture,
+            )?),
+            None => None,
+        };
         let bytes = terrain.as_ref().map_or(0, |t| t.bytes)
+            + landscape.as_ref().map_or(0, |l| l.bytes)
             + water.as_ref().map_or(0, |w| w.bytes)
             + forest.as_ref().map_or(0, |f| f.bytes)
             + motes.as_ref().map_or(0, |m| m.bytes)
@@ -425,6 +452,7 @@ impl WorldUploader {
         Ok(WorldUpload {
             shade,
             terrain,
+            landscape,
             water,
             forest,
             motes,
@@ -524,24 +552,52 @@ impl Triangles {
     }
 }
 
-/// A square depth map the sun's shadow renders into and the lit passes sample.
-fn shadow_map(device: &wgpu::Device, label: &str, size: u32) -> wgpu::TextureView {
-    device
-        .create_texture(&wgpu::TextureDescriptor {
-            label: Some(label),
-            size: wgpu::Extent3d {
-                width: size,
-                height: size,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: SHADOW_FORMAT,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
-            view_formats: &[],
+/// The square depth maps the sun's shadow renders into and the lit passes sample: a layer a
+/// cascade (one without cascades). The view of all layers, and each layer's own.
+fn shadow_map(
+    device: &wgpu::Device,
+    label: &str,
+    size: u32,
+    layers: u32,
+) -> (wgpu::TextureView, Vec<wgpu::TextureView>) {
+    let texture = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some(label),
+        size: wgpu::Extent3d {
+            width: size,
+            height: size,
+            depth_or_array_layers: layers,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: SHADOW_FORMAT,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+        view_formats: &[],
+    });
+    let all = texture.create_view(&wgpu::TextureViewDescriptor {
+        dimension: Some(wgpu::TextureViewDimension::D2Array),
+        ..Default::default()
+    });
+    let each = (0..layers)
+        .map(|layer| {
+            texture.create_view(&wgpu::TextureViewDescriptor {
+                dimension: Some(wgpu::TextureViewDimension::D2),
+                base_array_layer: layer,
+                array_layer_count: Some(1),
+                ..Default::default()
+            })
         })
-        .create_view(&Default::default())
+        .collect();
+    (all, each)
+}
+
+/// The shadow map's resolution and layers for an environment under a quality: Unreal's
+/// cascades at their own resolution, else the one fitted map.
+fn shadow_shape(quality: &Quality, environment: &Environment) -> (u32, u32) {
+    match environment.lighting.cascades {
+        Some(c) => (c.resolution.clamp(256, 4096), 2),
+        None => (quality.shadow_resolution(&environment.shadow), 1),
+    }
 }
 
 /// What the frame bind groups hold besides the per-frame buffers.
@@ -623,6 +679,10 @@ impl FrameBindings {
                     binding: 12,
                     resource: self.shade.water_profiles.as_entire_binding(),
                 },
+                wgpu::BindGroupEntry {
+                    binding: 13,
+                    resource: self.shade.volume_buffer.as_entire_binding(),
+                },
             ],
         })
     }
@@ -638,6 +698,9 @@ pub struct Renderer {
     frame_layout: wgpu::BindGroupLayout,
     frame_buffer: wgpu::Buffer,
     shadow_frame_buffer: wgpu::Buffer,
+    /// The far cascade's frame (Unreal's cascades).
+    shadow_far_frame_buffer: wgpu::Buffer,
+    shadow_far_frame_group: wgpu::BindGroup,
     frame_group: wgpu::BindGroup,
     shadow_frame_group: wgpu::BindGroup,
     light_buffer: wgpu::Buffer,
@@ -672,6 +735,8 @@ pub struct Renderer {
     /// Rendering the minimap's background: no fog, vignette or shadows.
     baking: bool,
     shadow_view: wgpu::TextureView,
+    /// The shadow map's layers, each to render into.
+    shadow_layers: Vec<wgpu::TextureView>,
     shadow_resolution: u32,
     canopy_texture: wgpu::Texture,
     targets: Targets,
@@ -681,6 +746,12 @@ pub struct Renderer {
     quality: Quality,
     environment: Environment,
     terrain: Option<TerrainGpu>,
+    landscape: Option<crate::landscape::LandscapeGpu>,
+    /// The square of ground the landscape's material picture was last drawn for.
+    ground_picture: [[f32; 4]; 2],
+    /// Unreal's screen-space ambient occlusion at the scene's size, while the lighting asks
+    /// for it ([`crate::occlusion`]).
+    occlusion: Option<crate::occlusion::OcclusionGpu>,
     statics: Option<StaticsGpu>,
     actors: Option<ActorsGpu>,
     /// The world's model textures (statics' and actors').
@@ -737,6 +808,12 @@ impl Renderer {
     ) -> Self {
         let device = &gpu.device;
         let queue = &gpu.queue;
+        // The first renderer's look chooses the scene's samples a pixel (targets::samples).
+        crate::targets::choose_samples(if environment.lighting.finish.is_some() {
+            1
+        } else {
+            crate::targets::SAMPLES
+        });
         let quality = Quality::default();
         let graph = graph::world_frame(environment.post.features(&quality, false));
         let frame_layout = frame::layout(device);
@@ -750,15 +827,17 @@ impl Renderer {
         };
         let frame_buffer = uniform("frame");
         let shadow_frame_buffer = uniform("shadow frame");
+        let shadow_far_frame_buffer = uniform("far shadow frame");
         let light_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("point lights"),
             size: frame::LIGHTS_BYTES as u64,
             usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let shadow_resolution = quality.shadow_resolution(&environment.shadow);
-        let shadow_view = shadow_map(device, "sun shadow", shadow_resolution);
-        let dummy_shadow = shadow_map(device, "no shadow", 1);
+        let (shadow_resolution, shadow_cascades) = shadow_shape(&quality, &environment);
+        let (shadow_view, shadow_layers) =
+            shadow_map(device, "sun shadow", shadow_resolution, shadow_cascades);
+        let dummy_shadow = shadow_map(device, "no shadow", 1, 1).0;
         let canopy_texture = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("canopy"),
             size: wgpu::Extent3d {
@@ -824,6 +903,15 @@ impl Renderer {
             &bindings.dummy_shadow,
             &fog.view,
         );
+        let shadow_far_frame_group = bindings.group(
+            device,
+            &frame_layout,
+            "far shadow frame",
+            &shadow_far_frame_buffer,
+            &light_buffer,
+            &bindings.dummy_shadow,
+            &fog.view,
+        );
         let targets = Targets::new(device, quality.scene_size(size));
         let post = PostStack::new(
             device,
@@ -846,6 +934,8 @@ impl Renderer {
             frame_layout,
             frame_buffer,
             shadow_frame_buffer,
+            shadow_far_frame_buffer,
+            shadow_far_frame_group,
             frame_group,
             shadow_frame_group,
             light_buffer,
@@ -872,6 +962,7 @@ impl Renderer {
             portrait_subject: None,
             baking: false,
             shadow_view,
+            shadow_layers,
             shadow_resolution,
             canopy_texture,
             targets,
@@ -881,6 +972,9 @@ impl Renderer {
             quality,
             environment,
             terrain: None,
+            landscape: None,
+            ground_picture: [[0.0; 4]; 2],
+            occlusion: None,
             statics: None,
             actors: None,
             model_textures: None,
@@ -940,8 +1034,16 @@ impl Renderer {
         self.timer = self
             .timestamps
             .then(|| GpuTimer::new(&gpu.device, &gpu.queue, self.graph.passes().len()));
+        // The Unreal model's finishing passes: at the scene's size, then up to the output's.
         self.post
-            .configure(&gpu.device, &self.targets, features, self.quality.haze);
+            .set_finish(self.environment.lighting.finish.is_some() && !self.baking);
+        self.post.configure(
+            &gpu.device,
+            &self.targets,
+            features,
+            self.quality.haze,
+            self.output_size,
+        );
     }
 
     /// Times every pass with timestamp queries (`FrameReport::gpu_ms`, a few frames
@@ -963,6 +1065,7 @@ impl Renderer {
         let scene = quality.scene_size(self.output_size);
         if scene != self.targets.size {
             self.targets = Targets::new(&gpu.device, scene);
+            self.bind_water_behind(&gpu.device);
             self.mirror.bind(&gpu.device, &self.targets);
             self.mirrored = None;
             self.effects.bind_depth(
@@ -971,10 +1074,18 @@ impl Renderer {
                 &self.targets.scene_copy,
             );
         }
-        let resolution = quality.shadow_resolution(&self.environment.shadow);
-        if resolution != self.shadow_resolution {
+        self.fit_shadow_map(gpu);
+        self.rebuild(gpu);
+    }
+
+    /// Remakes the shadow map when the quality or the environment asks for another size or
+    /// number of cascades.
+    fn fit_shadow_map(&mut self, gpu: &Gpu) {
+        let (resolution, layers) = shadow_shape(&self.quality, &self.environment);
+        if resolution != self.shadow_resolution || layers as usize != self.shadow_layers.len() {
             self.shadow_resolution = resolution;
-            self.shadow_view = shadow_map(&gpu.device, "sun shadow", resolution);
+            (self.shadow_view, self.shadow_layers) =
+                shadow_map(&gpu.device, "sun shadow", resolution, layers);
             self.frame_group = self.bindings.group(
                 &gpu.device,
                 &self.frame_layout,
@@ -985,7 +1096,6 @@ impl Renderer {
                 &self.fog.view,
             );
         }
-        self.rebuild(gpu);
     }
 
     /// The game UI pass, created on first use for this renderer's output format.
@@ -1006,6 +1116,7 @@ impl Renderer {
         self.post
             .set_grade(&gpu.device, &gpu.queue, &environment.grade);
         self.environment = environment;
+        self.fit_shadow_map(gpu);
         self.upload_environment(&gpu.queue);
         self.rebuild(gpu);
     }
@@ -1017,6 +1128,31 @@ impl Renderer {
 
     pub fn environment(&self) -> &Environment {
         &self.environment
+    }
+
+    /// What the forward pass draws after the water: blended models, the world UI on the
+    /// ground, dust and weather.
+    fn draw_after_water<'a>(&'a self, rp: &mut wgpu::RenderPass<'a>) -> u32 {
+        let mut draws = 0;
+        if let Some(statics) = &self.statics {
+            draws += statics.draw_transparent(rp, &self.frame_group);
+        }
+        if let Some(actors) = &self.actors {
+            draws += actors.draw_transparent(rp, &self.frame_group);
+        }
+        draws += self.world_ui.draw_ground(rp, &self.frame_group);
+        if let Some(motes) = &self.motes {
+            draws += motes.draw_dust(rp, &self.frame_group);
+            draws += motes.draw_weather(rp, &self.frame_group);
+        }
+        draws
+    }
+
+    /// Hands Unreal's Single Layer Water the scene and depth copies it reads.
+    fn bind_water_behind(&mut self, device: &wgpu::Device) {
+        if let Some(water) = &mut self.water {
+            water.set_behind(device, &self.targets.scene_copy, &self.targets.linear_copy);
+        }
     }
 
     /// Uploads a world, replacing the previous one.
@@ -1052,6 +1188,8 @@ impl Renderer {
 
     fn drop_world(&mut self) {
         self.terrain = None;
+        self.landscape = None;
+        self.ground_picture = [[0.0; 4]; 2];
         self.statics = None;
         self.water = None;
         self.forest = None;
@@ -1073,7 +1211,9 @@ impl Renderer {
         self.bindings.shade = upload.shade;
         self.rebind_frame(gpu);
         self.terrain = upload.terrain;
+        self.landscape = upload.landscape;
         self.water = upload.water;
+        self.bind_water_behind(&gpu.device);
         self.forest = upload.forest;
         self.motes = upload.motes;
         self.dressing = upload.dressing;
@@ -1228,6 +1368,19 @@ impl Renderer {
         }
     }
 
+    /// A still sight picture in place of the viewer's fog of war, for captures:
+    /// [`crate::fog::FogGpu::picture`].
+    pub fn set_fog_picture(&mut self, gpu: &Gpu, size: u32, side: u32, light: &[u8]) {
+        self.fog.picture(&gpu.device, &gpu.queue, size, side, light);
+        self.rebind_frame(gpu);
+    }
+
+    /// The noise at the edge of the Unreal model's fog of war: `size` RGBA8 texels.
+    pub fn set_fog_noise(&mut self, gpu: &Gpu, size: [u32; 2], rgba: &[u8]) {
+        self.post.set_fog_noise(&gpu.device, &gpu.queue, size, rgba);
+        self.rebuild(gpu);
+    }
+
     /// Rebuilds the frame bind groups after a texture they hold changed.
     fn rebind_frame(&mut self, gpu: &Gpu) {
         self.frame_group = self.bindings.group(
@@ -1244,6 +1397,15 @@ impl Renderer {
             &self.frame_layout,
             "shadow frame",
             &self.shadow_frame_buffer,
+            &self.light_buffer,
+            &self.bindings.dummy_shadow,
+            &self.fog.view,
+        );
+        self.shadow_far_frame_group = self.bindings.group(
+            &gpu.device,
+            &self.frame_layout,
+            "far shadow frame",
+            &self.shadow_far_frame_buffer,
             &self.light_buffer,
             &self.bindings.dummy_shadow,
             &self.fog.view,
@@ -1493,6 +1655,7 @@ impl Renderer {
         }
         self.output_size = size;
         self.targets = Targets::new(&gpu.device, self.quality.scene_size(size));
+        self.bind_water_behind(&gpu.device);
         self.mirror.bind(&gpu.device, &self.targets);
         self.mirrored = None;
         self.effects.bind_depth(
@@ -1557,6 +1720,38 @@ impl Renderer {
         if let Some(timer) = &mut self.timer {
             timer.begin_frame(self.pass_timing || sample);
         }
+        // Unreal's screen-space ambient occlusion: its targets at the scene's size and its
+        // place in the volume buffer, made (or dropped) when either changes.
+        let occlusion_size = self
+            .environment
+            .lighting
+            .occlusion
+            .filter(|_| !self.baking && (self.landscape.is_some() || self.statics.is_some()))
+            .map(|_| self.targets.size);
+        let moved = self.bindings.shade.set_occlusion(device, occlusion_size);
+        // (Unreal's quality above 70 builds the quarter level too)
+        let three_levels = self
+            .environment
+            .lighting
+            .occlusion
+            .is_some_and(|o| o.quality > 70.0);
+        if moved
+            || self.occlusion.as_ref().map(|o| o.size) != occlusion_size
+            || self
+                .occlusion
+                .as_ref()
+                .is_some_and(|o| o.three_levels != three_levels)
+        {
+            self.occlusion = occlusion_size.map(|size| {
+                crate::occlusion::OcclusionGpu::new(
+                    device,
+                    size,
+                    &self.bindings.shade.volume_buffer,
+                    three_levels,
+                )
+            });
+            self.rebind_frame(gpu);
+        }
         let lighting = &self.environment.lighting;
         let mut shadow_config = crate::environment::ShadowConfig {
             resolution: self.shadow_resolution,
@@ -1584,8 +1779,8 @@ impl Renderer {
                 .max(shadow::penumbra_reach(lighting.shadow_spread));
         }
         let ShadowView {
-            view_projection: shadow_matrix,
-            texel: shadow_texel,
+            view_projection: mut shadow_matrix,
+            texel: mut shadow_texel,
             ..
         } = shadow::fit(
             camera,
@@ -1593,6 +1788,24 @@ impl Renderer {
             lighting.sun_direction,
             &shadow_config,
         );
+        // Unreal's cascades in place of the fitted map: the far one holds every caster the
+        // near one does, so it is what the casters are culled against.
+        let cascades = lighting
+            .cascades
+            .filter(|_| self.shadow_layers.len() == 2)
+            .map(|c| {
+                shadow::cascades(
+                    camera,
+                    lighting.sun_direction,
+                    lighting.dynamic_shadow_distance,
+                    &c,
+                )
+            });
+        let near_shadow_matrix = cascades.map(|c| c.near.view_projection);
+        if let Some(c) = &cascades {
+            shadow_matrix = c.far.view_projection;
+            shadow_texel = c.far.texel;
+        }
         // Scenery lights follow the camera (and may flicker): gathered every frame, and
         // uploaded when they changed.
         if self.lights_dirty || !self.map_lights.is_empty() {
@@ -1733,11 +1946,27 @@ impl Renderer {
         if let Some(rows) = cutaway_changed {
             crate::cutaway::upload(queue, &self.cutaway_texture, &self.cutaway, rows);
         }
+        // The square of ground the ground's material picture shows this frame, and the
+        // landscape's blocks each pass draws.
+        let ground_picture = match &mut self.landscape {
+            Some(landscape) if !self.baking => landscape.plan_picture(queue, camera.target),
+            _ => [[0.0; 4]; 2],
+        };
+        if let Some(landscape) = &mut self.landscape {
+            landscape.prepare(
+                &frustum_planes(camera.view_projection),
+                self.shadows.then_some(&casters),
+            );
+            report.terrain_triangles += landscape.triangles;
+            report.triangles.terrain += landscape.triangles;
+            report.triangles.shadow += landscape.shadow_triangles;
+        }
         let uniform = FrameUniform::new(&FrameParams {
             camera,
             lighting,
-            shadow_matrix,
+            shadow_matrix: near_shadow_matrix.unwrap_or(shadow_matrix),
             shadow_texel: 1.0 / self.shadow_resolution as f32,
+            cascades,
             shadows: self.shadows,
             without: self.without,
             seconds,
@@ -1745,12 +1974,7 @@ impl Renderer {
             haze: self.environment.haze.0,
             haze_range: self.environment.haze.1,
             point_lights: self.point_lights,
-            fog: self
-                .fog
-                .raster
-                .as_ref()
-                .filter(|_| !self.baking)
-                .map(|r| r.size()),
+            fog: self.fog.span().filter(|_| !self.baking),
             cutaway: self.cutaway.active,
             shade: self.bindings.shade.placement,
             world_fog: if self.baking {
@@ -1759,15 +1983,48 @@ impl Renderer {
                 lighting.fog
             },
             abyss: self.bindings.shade.abyss,
-            water: self.bindings.shade.water,
+            // (Unreal's Single Layer Water dims what lies under it itself)
+            water: self.bindings.shade.water.filter(|_| {
+                !((self.environment.lighting.exposure > 0.0)
+                    && self
+                        .water
+                        .as_ref()
+                        .is_some_and(crate::water::gpu::WaterGpu::unreal_active))
+            }),
+            volume: self.bindings.shade.volume,
+            fog_volume: self.bindings.shade.fog,
+            occlusion: self
+                .occlusion
+                .as_ref()
+                .and(self.bindings.shade.occlusion)
+                .map(|(first, size)| (first, size[0])),
+            ground_picture,
         });
         queue.write_buffer(&self.frame_buffer, 0, bytemuck::bytes_of(&uniform));
         queue.write_buffer(
             &self.shadow_frame_buffer,
             0,
-            bytemuck::bytes_of(&uniform.for_shadow(shadow_matrix)),
+            bytemuck::bytes_of(&uniform.for_shadow(near_shadow_matrix.unwrap_or(shadow_matrix))),
         );
+        if cascades.is_some() {
+            queue.write_buffer(
+                &self.shadow_far_frame_buffer,
+                0,
+                bytemuck::bytes_of(&uniform.for_shadow(shadow_matrix)),
+            );
+        }
         if let Some(statics) = &mut self.statics {
+            // A sphere's radius over its distance to the share of the view's height it covers
+            // (Unreal's screen size: the projection's larger scale), scaled as the preset's
+            // allowed error is; full detail while baking.
+            let projection = camera.projection;
+            let lod_scale = if self.baking || self.quality.lod_pixels <= 0.0 {
+                1.0e30
+            } else {
+                projection.x_axis.x.abs().max(projection.y_axis.y.abs())
+                    * crate::quality::DEFAULT_LOD_PIXELS
+                    / self.quality.lod_pixels
+            };
             statics.prepare(
                 queue,
                 camera.view_projection,
@@ -1775,6 +2032,9 @@ impl Renderer {
                 &casters,
                 self.cutaway.active.then_some(&self.cutaway),
                 cutaway_changed.is_some(),
+                camera.eye,
+                lod_scale,
+                near_shadow_matrix,
             );
         }
         if let Some(actors) = &mut self.actors {
@@ -1923,6 +2183,10 @@ impl Renderer {
             ),
             &self.quality,
             sun,
+            lighting.exposure,
+            lighting.fog_of_war.filter(|_| self.fog.enabled()),
+            lighting.finish,
+            self.fog.side(),
         );
 
         // Outside benchmarks the frame records on after the uploads' copies, in their
@@ -1935,6 +2199,11 @@ impl Renderer {
                     label: Some("frame"),
                 })
             });
+        // The ground's material picture, when the view has moved to another square.
+        if let Some(landscape) = &self.landscape {
+            landscape.draw_picture(&mut encoder, &self.frame_group);
+        }
+        self.ground_picture = ground_picture;
         let background = self.forest.as_ref().map_or(lighting.background, |f| {
             f.background(lighting.background, sun.1)
         });
@@ -2016,37 +2285,53 @@ impl Renderer {
                     }
                 }
                 (passes::SHADOW, PassKind::Render) => {
-                    let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                        label: Some(passes::SHADOW),
-                        color_attachments: &[],
-                        depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                            view: &self.shadow_view,
-                            depth_ops: Some(wgpu::Operations {
-                                load: wgpu::LoadOp::Clear(1.0),
-                                store: wgpu::StoreOp::Store,
-                            }),
-                            stencil_ops: None,
-                        }),
-                        timestamp_writes: stamps,
-                        occlusion_query_set: None,
-                        multiview_mask: None,
-                    });
-                    if self.shadows {
-                        if let Some(dressing) = &self.dressing {
-                            report.draws += dressing.draw_shadow(&mut rp, &self.shadow_frame_group);
-                        }
-                        if let Some(terrain) = &self.terrain {
-                            report.draws += terrain.draw_shadow(&mut rp, &self.shadow_frame_group);
-                        }
-                        if let Some(statics) = &self.statics {
-                            report.draws += statics.draw_shadow(
-                                &mut rp,
-                                &self.shadow_frame_group,
-                                self.environment.lighting.shadow_ceiling,
-                            );
-                        }
-                        if let Some(actors) = &self.actors {
-                            report.draws += actors.draw_shadow(&mut rp, &self.shadow_frame_group);
+                    // A pass a layer: the one fitted map, or Unreal's near and far cascades
+                    // (the same casters into both).
+                    let mut stamps = stamps;
+                    let groups = [&self.shadow_frame_group, &self.shadow_far_frame_group];
+                    for (layer_index, (layer, group)) in
+                        self.shadow_layers.iter().zip(groups).enumerate()
+                    {
+                        let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                            label: Some(passes::SHADOW),
+                            color_attachments: &[],
+                            depth_stencil_attachment: Some(
+                                wgpu::RenderPassDepthStencilAttachment {
+                                    view: layer,
+                                    depth_ops: Some(wgpu::Operations {
+                                        load: wgpu::LoadOp::Clear(1.0),
+                                        store: wgpu::StoreOp::Store,
+                                    }),
+                                    stencil_ops: None,
+                                },
+                            ),
+                            timestamp_writes: stamps.take(),
+                            occlusion_query_set: None,
+                            multiview_mask: None,
+                        });
+                        if self.shadows {
+                            if let Some(dressing) = &self.dressing {
+                                report.draws += dressing.draw_shadow(&mut rp, group);
+                            }
+                            if let Some(landscape) = &self.landscape {
+                                report.draws += landscape.draw_shadow(&mut rp, group);
+                            }
+                            if let Some(terrain) =
+                                self.terrain.as_ref().filter(|_| self.landscape.is_none())
+                            {
+                                report.draws += terrain.draw_shadow(&mut rp, group);
+                            }
+                            if let Some(statics) = &self.statics {
+                                report.draws += statics.draw_shadow(
+                                    &mut rp,
+                                    group,
+                                    self.environment.lighting.shadow_ceiling,
+                                    layer_index == 0 && self.shadow_layers.len() > 1,
+                                );
+                            }
+                            if let Some(actors) = &self.actors {
+                                report.draws += actors.draw_shadow(&mut rp, group);
+                            }
                         }
                     }
                 }
@@ -2069,13 +2354,67 @@ impl Renderer {
                     }
                 }
                 (passes::FORWARD, PassKind::Render) => {
+                    // Unreal's ambient occlusion comes first: a prepass of the ground and the
+                    // placed models (normal and depth), then its steps; the lighting below
+                    // reads the result. With one sample a pixel it draws the scene's own
+                    // depth, which the forward pass keeps (Unreal's prepass): the ground and
+                    // the models are then shaded once a pixel.
+                    let mut prepassed = false;
+                    if let (Some(occlusion), Some(settings), Some((first, _))) = (
+                        &self.occlusion,
+                        lighting.occlusion,
+                        self.bindings.shade.occlusion,
+                    ) {
+                        prepassed = crate::targets::samples() == 1;
+                        {
+                            let mut pre = occlusion
+                                .prepass(&mut encoder, prepassed.then_some(&self.targets.depth));
+                            if let Some(landscape) = &self.landscape {
+                                report.draws +=
+                                    landscape.draw_occlusion(&mut pre, &self.frame_group);
+                            }
+                            if let Some(statics) = &self.statics {
+                                report.draws += statics.draw_occlusion(
+                                    &mut pre,
+                                    &self.frame_group,
+                                    self.cutaway.active,
+                                );
+                            }
+                            // the blocks' terrain where no landscape is, its cliffs, the units
+                            // and buildings: everything opaque the forward pass shades
+                            if let Some(terrain) =
+                                self.terrain.as_ref().filter(|_| self.landscape.is_none())
+                            {
+                                report.draws += terrain.draw_occlusion(&mut pre, &self.frame_group);
+                            }
+                            if let Some(dressing) = &self.dressing {
+                                report.draws +=
+                                    dressing.draw_occlusion(&mut pre, &self.frame_group);
+                            }
+                            if let Some(actors) = &self.actors {
+                                report.draws += actors.draw_occlusion(&mut pre, &self.frame_group);
+                            }
+                        }
+                        occlusion.compute(&mut encoder, &gpu.queue, camera, &settings, first);
+                    }
+                    let multisampled = crate::targets::samples() > 1;
+                    // Unreal's Single Layer Water reads the scene and its depth as the opaque
+                    // pass leaves them: the pass ends before the water, they are copied, and a
+                    // second pass draws the water and what comes after it.
+                    let split_water = !multisampled
+                        && (self.environment.lighting.exposure > 0.0)
+                        && self.without & crate::audit::NO_WATER == 0
+                        && self
+                            .water
+                            .as_ref()
+                            .is_some_and(crate::water::gpu::WaterGpu::unreal_active);
                     let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                         label: Some(passes::FORWARD),
                         color_attachments: &[
                             Some(wgpu::RenderPassColorAttachment {
                                 view: &self.targets.color,
                                 depth_slice: None,
-                                resolve_target: Some(&self.targets.resolved),
+                                resolve_target: multisampled.then_some(&self.targets.resolved),
                                 ops: wgpu::Operations {
                                     load: wgpu::LoadOp::Clear(wgpu::Color {
                                         r: f64::from(background.x),
@@ -2085,13 +2424,18 @@ impl Renderer {
                                     }),
                                     // Multisampled colour is resolved in the pass (in tile
                                     // memory on Apple GPUs) and never stored.
-                                    store: wgpu::StoreOp::Discard,
+                                    store: if multisampled {
+                                        wgpu::StoreOp::Discard
+                                    } else {
+                                        wgpu::StoreOp::Store
+                                    },
                                 },
                             }),
                             Some(wgpu::RenderPassColorAttachment {
                                 view: &self.targets.linear,
                                 depth_slice: None,
-                                resolve_target: Some(&self.targets.linear_resolved),
+                                resolve_target: multisampled
+                                    .then_some(&self.targets.linear_resolved),
                                 ops: wgpu::Operations {
                                     load: wgpu::LoadOp::Clear(wgpu::Color {
                                         r: FAR_DEPTH,
@@ -2099,15 +2443,27 @@ impl Renderer {
                                         b: 0.0,
                                         a: 0.0,
                                     }),
-                                    store: wgpu::StoreOp::Discard,
+                                    store: if multisampled {
+                                        wgpu::StoreOp::Discard
+                                    } else {
+                                        wgpu::StoreOp::Store
+                                    },
                                 },
                             }),
                         ],
                         depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                             view: &self.targets.depth,
                             depth_ops: Some(wgpu::Operations {
-                                load: wgpu::LoadOp::Clear(0.0),
-                                store: wgpu::StoreOp::Discard,
+                                load: if prepassed {
+                                    wgpu::LoadOp::Load
+                                } else {
+                                    wgpu::LoadOp::Clear(0.0)
+                                },
+                                store: if split_water {
+                                    wgpu::StoreOp::Store
+                                } else {
+                                    wgpu::StoreOp::Discard
+                                },
                             }),
                             stencil_ops: None,
                         }),
@@ -2119,7 +2475,14 @@ impl Renderer {
                         report.draws +=
                             statics.draw_prepass(&mut rp, &self.frame_group, self.cutaway.active);
                     }
-                    if let Some(terrain) = &self.terrain {
+                    if let Some(landscape) = &self.landscape {
+                        report.draws += landscape.draw_forward(&mut rp, &self.frame_group);
+                    }
+                    // A landscape is the drawn ground: the blocks' terrain then only serves
+                    // the rules (pathing, water) and is not drawn.
+                    if let Some(terrain) =
+                        self.terrain.as_ref().filter(|_| self.landscape.is_none())
+                    {
                         report.draws += terrain.draw_forward(&mut rp, &self.frame_group);
                         if let Some(grass) = terrain.grass() {
                             report.draws += grass.draw(&mut rp, &self.frame_group);
@@ -2147,21 +2510,64 @@ impl Renderer {
                     if let Some(forest) = &self.forest {
                         report.draws += forest.draw(&mut rp, &self.frame_group);
                     }
-                    if let (Some(water), Some(mirror)) = (&self.water, self.mirror.group())
-                        && self.without & crate::audit::NO_WATER == 0
-                    {
-                        report.draws += water.draw(&mut rp, &self.frame_group, mirror);
-                    }
-                    if let Some(statics) = &self.statics {
-                        report.draws += statics.draw_transparent(&mut rp, &self.frame_group);
-                    }
-                    if let Some(actors) = &self.actors {
-                        report.draws += actors.draw_transparent(&mut rp, &self.frame_group);
-                    }
-                    report.draws += self.world_ui.draw_ground(&mut rp, &self.frame_group);
-                    if let Some(motes) = &self.motes {
-                        report.draws += motes.draw_dust(&mut rp, &self.frame_group);
-                        report.draws += motes.draw_weather(&mut rp, &self.frame_group);
+                    if !split_water {
+                        if let (Some(water), Some(mirror)) = (&self.water, self.mirror.group())
+                            && self.without & crate::audit::NO_WATER == 0
+                        {
+                            report.draws += water.draw(&mut rp, &self.frame_group, mirror);
+                        }
+                        report.draws += self.draw_after_water(&mut rp);
+                    } else {
+                        drop(rp);
+                        let size = self.targets.resolved_texture.size();
+                        encoder.copy_texture_to_texture(
+                            self.targets.resolved_texture.as_image_copy(),
+                            self.targets.scene_copy_texture.as_image_copy(),
+                            size,
+                        );
+                        encoder.copy_texture_to_texture(
+                            self.targets.linear_resolved_texture.as_image_copy(),
+                            self.targets.linear_copy_texture.as_image_copy(),
+                            size,
+                        );
+                        let kept = wgpu::Operations {
+                            load: wgpu::LoadOp::Load,
+                            store: wgpu::StoreOp::Store,
+                        };
+                        let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                            label: Some("forward after water"),
+                            color_attachments: &[
+                                Some(wgpu::RenderPassColorAttachment {
+                                    view: &self.targets.color,
+                                    depth_slice: None,
+                                    resolve_target: None,
+                                    ops: kept,
+                                }),
+                                Some(wgpu::RenderPassColorAttachment {
+                                    view: &self.targets.linear,
+                                    depth_slice: None,
+                                    resolve_target: None,
+                                    ops: kept,
+                                }),
+                            ],
+                            depth_stencil_attachment: Some(
+                                wgpu::RenderPassDepthStencilAttachment {
+                                    view: &self.targets.depth,
+                                    depth_ops: Some(wgpu::Operations {
+                                        load: wgpu::LoadOp::Load,
+                                        store: wgpu::StoreOp::Discard,
+                                    }),
+                                    stencil_ops: None,
+                                },
+                            ),
+                            timestamp_writes: None,
+                            occlusion_query_set: None,
+                            multiview_mask: None,
+                        });
+                        if let Some(water) = &self.water {
+                            report.draws += water.draw_unreal(&mut rp, &self.frame_group);
+                        }
+                        report.draws += self.draw_after_water(&mut rp);
                     }
                 }
                 (passes::EFFECTS, PassKind::Render) => {
@@ -2228,6 +2634,10 @@ impl Renderer {
                         self.world_ui.prepare_overlay(device, self.output_format);
                     }
                     let world_ui = &self.world_ui;
+                    if self.environment.lighting.fog_of_war.is_some() && self.fog.enabled() {
+                        self.post.encode_sight(&mut encoder, &self.frame_group);
+                        report.draws += 1;
+                    }
                     report.draws += self.post.encode_final(
                         &mut encoder,
                         &self.frame_group,

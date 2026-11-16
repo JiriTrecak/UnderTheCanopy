@@ -22,6 +22,16 @@ struct Params {
     view_proj: mat4x4f,
     // x: the cutaway is open (0/1), y, z: blocks of its mask across and down
     cutaway: vec4f,
+    // xyz: the camera's eye; w: a sphere's radius over its distance to the share of the view's
+    // height it covers
+    eye: vec4f,
+}
+
+// A model's levels of detail (statics.rs `ModelLevels`): its first stream and its levels; the
+// screen sizes below which levels 1 to 4 are drawn.
+struct ModelLevels {
+    stream: vec4u,
+    screens: vec4f,
 }
 
 struct Item {
@@ -47,7 +57,7 @@ struct Region {
 }
 
 struct Draw {
-    // model, view, 0, 0
+    // stream, view, 0, 0
     info: vec4u,
 }
 
@@ -60,6 +70,22 @@ struct Draw {
 @group(0) @binding(6) var<storage, read_write> args: array<u32>;
 // The farthest covering unit's depth per block of the cutaway mask, 0 where none.
 @group(0) @binding(7) var<storage, read> cut_blocks: array<f32>;
+@group(0) @binding(8) var<storage, read> levels: array<ModelLevels>;
+
+// The stream an instance draws from: its model at the level of detail its size on screen
+// takes, as Unreal picks a static mesh's (the coarsest level whose screen size the share of the
+// view's height the bounding sphere covers is under; the camera's choice for the sun as well).
+fn stream_of(model: u32, sphere: vec4f) -> u32 {
+    let lod = levels[model];
+    let share = params.eye.w * sphere.w / max(distance(sphere.xyz, params.eye.xyz), 1.0);
+    var level = 0u;
+    for (var i = 1u; i < lod.stream.y; i++) {
+        if (share < lod.screens[i - 1u]) {
+            level = i;
+        }
+    }
+    return lod.stream.x + level;
+}
 
 fn inside(view: u32, sphere: vec4f) -> bool {
     for (var i = 0u; i < 6u; i++) {
@@ -153,7 +179,7 @@ fn cull(@builtin(global_invocation_id) id: vec3u) {
     if (item.info.z != 0u) {
         return;
     }
-    let model = item.info.x;
+    let stream = stream_of(item.info.x, item.sphere);
     for (var view = 0u; view < 2u; view++) {
         if (view == 1u && item.info.y == 0u) {
             continue;
@@ -163,8 +189,8 @@ fn cull(@builtin(global_invocation_id) id: vec3u) {
             if (view == 0u && item.info.w != 0u && may_cut(item)) {
                 list = 2u;
             }
-            let slot = atomicAdd(&counters[model * 3u + list], 1u);
-            visible[regions[model].base[list] + slot] = index;
+            let slot = atomicAdd(&counters[stream * 3u + list], 1u);
+            visible[regions[stream].base[list] + slot] = index;
         }
     }
 }

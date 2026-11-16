@@ -234,6 +234,10 @@ pub struct Decal {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Landscape {
     pub environment: EnvironmentConditions,
+    /// The ground drawn as an Unreal-style landscape (under trial, docs/renderer.md, the Unreal lighting model, D182):
+    /// a landscape asset's id. Without it the blocks' terrain is drawn.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ground: Option<String>,
     pub decals: Option<Vec<Decal>>,
     /// Retired per-map water appearance: accepted in any form, always `None` after load.
     #[serde(default, skip_serializing)]

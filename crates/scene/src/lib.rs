@@ -461,6 +461,10 @@ pub fn build(
     Ok(MapScene {
         world: World {
             terrain: Some(terrain),
+            landscape: match map.landscape.as_ref().and_then(|l| l.ground.as_deref()) {
+                Some(id) => Some(canopy_render::landscape::LandscapeDesc::load(pack, id)?),
+                None => None,
+            },
             statics: scene.instances,
             glows: look.glows.by_model(content)?,
             point_lights: scene.lights,

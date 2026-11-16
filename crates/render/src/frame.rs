@@ -66,9 +66,39 @@ pub struct FrameUniform {
     /// rgb what the ambient light keeps where the terrain hides the whole sky (linear),
     /// w its strength (0: none, or no terrain to read the sky's cover from).
     pub canyon: [f32; 4],
+    /// The volume's baked light ([`crate::landscape::VolumeFile`]): xyz its origin, w its
+    /// step; xyz its voxels along x, height and z, w 1 when there is one.
+    pub volume: [f32; 4],
+    pub volume_size: [f32; 4],
+    /// The fog slab ([`crate::landscape::FogVolumeFile`]): xyz its box's low corner, w its
+    /// extinction per metre; xyz its high corner, w 1 when there is one; its base,
+    /// thickness, soften and soften power; its low colour and shape power; its high colour
+    /// and colour power; its shape map's first word, texels per side, the sun's
+    /// scattering and the phase's g; its uv axes; its centre.
+    pub fog_low: [f32; 4],
+    pub fog_high: [f32; 4],
+    pub fog_shape: [f32; 4],
+    pub fog_color_low: [f32; 4],
+    pub fog_color_high: [f32; 4],
+    pub fog_map: [f32; 4],
+    pub fog_axes: [f32; 4],
+    pub fog_centre: [f32; 4],
+    /// The ground's material picture ([`crate::landscape::GroundPicture`]): xy the world x
+    /// and z of its low corner, z 1 / its side in metres, w 1 when there is one.
+    pub ground_picture: [f32; 4],
+    /// Unreal's shadow cascades ([`crate::shadow::cascades`]): the far cascade's matrix (the
+    /// near one is `shadow_matrix`; the map's layers 1 and 0).
+    pub shadow_matrix_far: [[f32; 4]; 4],
+    /// x: the view depth where the near cascade starts to give way, y: 1 / the depth it gives
+    /// way over, z: 1 with cascades.
+    pub cascades: [f32; 4],
+    /// xy: the near and the far cascade's depth bias, in their maps' depth.
+    pub cascade_bias: [f32; 4],
+    /// The ground's picture's coarse level, as `ground_picture` the fine one.
+    pub ground_picture_far: [f32; 4],
 }
 
-const _: () = assert!(std::mem::size_of::<FrameUniform>() == 752);
+const _: () = assert!(std::mem::size_of::<FrameUniform>() == 1040);
 
 /// The frame's penumbra row for a sun `spread` degrees wide seen through `shadow` (world
 /// → the sun map's clip): a point `d` metres behind its caster is lit by the part of the
@@ -197,6 +227,8 @@ pub struct FrameParams<'a> {
     pub lighting: &'a Lighting,
     pub shadow_matrix: Mat4,
     pub shadow_texel: f32,
+    /// Unreal's cascades in place of the one fitted map: `shadow_matrix` is the near one's.
+    pub cascades: Option<crate::shadow::CascadeViews>,
     pub shadows: bool,
     /// Shader switches of terms a capture measures without ([`crate::audit`]).
     pub without: u32,
@@ -218,6 +250,16 @@ pub struct FrameParams<'a> {
     pub abyss: Option<crate::shade::AbyssPlacement>,
     /// The world's water as a medium; `None` without.
     pub water: Option<crate::shade::WaterPlacement>,
+    /// The volume's baked light; `None` without.
+    pub volume: Option<crate::landscape::VolumeFile>,
+    /// The fog slab and its shape map's first word in the volume buffer; `None` without.
+    pub fog_volume: Option<(crate::landscape::FogVolumeFile, u32)>,
+    /// The screen occlusion in the volume buffer: its first word and its width in pixels;
+    /// `None` without.
+    pub occlusion: Option<(u32, u32)>,
+    /// The square of ground the ground's material picture shows (low x, low z, side in
+    /// metres); `None` without one.
+    pub ground_picture: [[f32; 4]; 2],
 }
 
 impl FrameUniform {
@@ -227,6 +269,13 @@ impl FrameUniform {
         let mut environment = [[0.0; 4]; 9];
         for (out, c) in environment.iter_mut().zip(l.environment) {
             *out = v4(c, 0.0);
+        }
+        // the first coefficient's spare word: what reflections are normalised by (0: nothing)
+        environment[0][3] = l.reflection_average;
+        // the next two's: the screen occlusion's width and first word, as bits
+        if let Some((first, width)) = p.occlusion {
+            environment[1][3] = f32::from_bits(width);
+            environment[2][3] = f32::from_bits(first);
         }
         let (w, h) = (p.viewport[0] as f32, p.viewport[1] as f32);
         Self {
@@ -259,7 +308,14 @@ impl FrameUniform {
             background: v4(l.background, crate::surroundings::view_fade(p.camera)),
             haze: v4(p.haze, 0.0),
             haze_range: [p.haze_range[0], p.haze_range[1], l.frost, l.shadow_ceiling],
-            counts: [p.point_lights, p.without, 0, 0],
+            counts: [
+                p.point_lights,
+                p.without,
+                // The Unreal lighting model (under trial, docs/renderer.md, the Unreal lighting model, D182).
+                u32::from(l.exposure > 0.0),
+                // The stationary sun's dynamic shadow distance, whole metres (0: none).
+                l.dynamic_shadow_distance.round() as u32,
+            ],
             fog: p.fog.map_or([0.0; 4], |size| {
                 [1.0 / size.max(1) as f32, 1.0, size as f32, 0.0]
             }),
@@ -307,6 +363,71 @@ impl FrameUniform {
                     0.0
                 },
             ),
+            volume: p.volume.map_or([0.0; 4], |v| {
+                [v.origin[0], v.origin[1], v.origin[2], v.step]
+            }),
+            volume_size: p.volume.map_or([0.0; 4], |v| {
+                [v.size[0] as f32, v.size[1] as f32, v.size[2] as f32, 1.0]
+            }),
+            fog_low: p.fog_volume.map_or([0.0; 4], |(f, _)| {
+                [f.min[0], f.min[1], f.min[2], f.extinction]
+            }),
+            fog_high: p
+                .fog_volume
+                .map_or([0.0; 4], |(f, _)| [f.max[0], f.max[1], f.max[2], 1.0]),
+            fog_shape: p.fog_volume.map_or([0.0; 4], |(f, _)| {
+                [f.base, f.thickness, f.soften, f.soften_power]
+            }),
+            fog_color_low: p.fog_volume.map_or([0.0; 4], |(f, _)| {
+                [
+                    f.color_low[0],
+                    f.color_low[1],
+                    f.color_low[2],
+                    f.shape_power,
+                ]
+            }),
+            fog_color_high: p.fog_volume.map_or([0.0; 4], |(f, _)| {
+                [
+                    f.color_high[0],
+                    f.color_high[1],
+                    f.color_high[2],
+                    f.color_power,
+                ]
+            }),
+            fog_map: p.fog_volume.map_or([0.0; 4], |(f, at)| {
+                [at as f32, f.size as f32, f.sun_scattering, f.phase]
+            }),
+            fog_axes: p.fog_volume.map_or([0.0; 4], |(f, _)| {
+                [
+                    f.uv_axes[0][0],
+                    f.uv_axes[0][1],
+                    f.uv_axes[1][0],
+                    f.uv_axes[1][1],
+                ]
+            }),
+            fog_centre: p
+                .fog_volume
+                .map_or([0.0; 4], |(f, _)| [f.centre[0], f.centre[1], 0.0, 0.0]),
+            ground_picture: p.ground_picture[0],
+            ground_picture_far: p.ground_picture[1],
+            shadow_matrix_far: p
+                .cascades
+                .map_or(Mat4::IDENTITY, |c| c.far.view_projection)
+                .to_cols_array_2d(),
+            cascades: {
+                let mut c = p
+                    .cascades
+                    .map_or([0.0; 4], |c| [c.fade[0], 1.0 / c.fade[1], 1.0, 0.0]);
+                c[3] = if crate::targets::samples() == 1 {
+                    1.0
+                } else {
+                    0.0
+                };
+                c
+            },
+            cascade_bias: p
+                .cascades
+                .map_or([0.0; 4], |c| [c.bias[0], c.bias[1], 0.0, 0.0]),
         }
     }
 
@@ -348,7 +469,17 @@ pub fn layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
                 },
                 count: None,
             },
-            texture(1, wgpu::TextureSampleType::Depth),
+            // the sun's shadow map: a layer a cascade (one layer without cascades)
+            wgpu::BindGroupLayoutEntry {
+                binding: 1,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Depth,
+                    view_dimension: wgpu::TextureViewDimension::D2Array,
+                    multisampled: false,
+                },
+                count: None,
+            },
             wgpu::BindGroupLayoutEntry {
                 binding: 2,
                 visibility: wgpu::ShaderStages::FRAGMENT,
@@ -384,6 +515,18 @@ pub fn layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
             texture(10, wgpu::TextureSampleType::Float { filterable: true }),
             // The water medium and the water's profiles ([`crate::shade`]).
             texture(11, wgpu::TextureSampleType::Float { filterable: true }),
+            // The volume's baked light ([`crate::shade::ShadeGpu::set_volume`]), packed half
+            // floats in a buffer: textures are at their limit in the terrain's fragments.
+            wgpu::BindGroupLayoutEntry {
+                binding: 13,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Storage { read_only: true },
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            },
             wgpu::BindGroupLayoutEntry {
                 binding: 12,
                 visibility: wgpu::ShaderStages::FRAGMENT,

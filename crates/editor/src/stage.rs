@@ -799,6 +799,7 @@ impl Stage {
         if kept.is_none() && !joins {
             let world = World {
                 terrain: None,
+                landscape: None,
                 statics: Vec::new(),
                 glows: Default::default(),
                 point_lights: Vec::new(),

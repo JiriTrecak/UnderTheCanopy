@@ -222,10 +222,51 @@ pub const MAX_PROFILES: usize = 256;
 pub struct WaterDesc {
     /// Slot 0: the biome's water; slot `n`: the map's profile `n`.
     pub profiles: Vec<WaterProfile>,
+    /// Under the Unreal lighting model: Unreal's Single Layer Water in place of the
+    /// profiles' look (slot 0's `unreal`; D182); `None`: the profiles' own look.
     /// Per cell (`span²`, row index z): flow x and z (128 still), foam, profile slot.
     pub flow: Vec<[u8; 4]>,
     /// The flat pieces lying on the surface (D164): lily pads, floating leaves.
     pub decals: Vec<WaterDecal>,
+    pub unreal: Option<UnrealWater>,
+}
+
+/// Unreal's Single Layer Water (D182, under trial; `water.wgsl fs_unreal`): a water
+/// material's values in metres. The surface only reflects; under it the scene behind is
+/// refracted, dimmed through the water's depth and lit by the sun scattered in it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct UnrealWater {
+    /// Per metre, linear.
+    pub absorption: [f32; 3],
+    pub scattering: [f32; 3],
+    /// The scattering's anisotropy (Henyey-Greenstein g).
+    pub anisotropy: f32,
+    /// The refraction index near and from `refraction_distance` metres on.
+    pub refraction_near: f32,
+    pub refraction_far: f32,
+    pub refraction_distance: f32,
+    pub roughness: f32,
+    /// The roughness towards grazing.
+    pub fresnel_roughness: f32,
+    /// Unreal's specular (0.5 the usual: F0 4 %).
+    pub specular: f32,
+    /// The ripples' normal map (pack entry; red and green its slopes).
+    pub ripples: String,
+    /// The ripples' tile near and far (metres), where far starts and the distance it comes
+    /// in over.
+    pub ripple_near: f32,
+    pub ripple_far: f32,
+    pub ripple_far_start: f32,
+    pub ripple_far_length: f32,
+    /// The ripples' strength near the eye, the distant normal's strength at Fresnel 0 and 1,
+    /// and that Fresnel's power.
+    pub ripple_strength: f32,
+    pub distant_strength: [f32; 2],
+    pub distant_power: f32,
+    /// The ripples' scroll (tiles a second / 10).
+    pub ripple_speed: f32,
+    /// The normals' bend towards the view's forward axis.
+    pub bend: f32,
 }
 
 /// A flat piece lying on the water's surface (D164): a lily pad, a floating leaf. It
@@ -250,6 +291,7 @@ impl WaterDesc {
             profiles: vec![profile],
             flow: vec![[128, 128, 0, 0]; (span * span) as usize],
             decals: Vec::new(),
+            unreal: None,
         }
     }
 

@@ -116,7 +116,8 @@ pub struct Emitter {
     pub e2: [f32; 4],
     pub e3: [f32; 4],
     pub e4: [f32; 4],
-    /// Every kind: white-hot core (0–1), streak seconds along the velocity, 0, 0.
+    /// Every kind: white-hot core (0–1), streak seconds along the velocity, 1 when lit
+    /// (the colour times the light where it is), 0.
     pub e5: [f32; 4],
     /// Curve block ([`NO_CURVES`]: none), [`curve`] flags, first path sample, samples.
     pub ints2: [u32; 4],
@@ -411,7 +412,11 @@ impl EffectsGpu {
         let module = crate::shader::module(
             device,
             "effects",
-            &[crate::shader::Module::Frame],
+            &[
+                crate::shader::Module::Frame,
+                crate::shader::Module::Dither,
+                crate::shader::Module::Lighting,
+            ],
             include_str!("../shaders/effects.wgsl"),
         );
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {

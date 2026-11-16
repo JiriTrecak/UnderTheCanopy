@@ -396,6 +396,11 @@ pub fn build_world(
                 .as_deref()
                 .and_then(canopy_content::assets::scenery_look::linear_color)
                 .filter(|c| *c != [1.0; 3]),
+            baked: object.baked.map(|b| canopy_render::statics::BakedLight {
+                entry: b.entry,
+                lightmap: b.lightmap,
+                shadow: b.shadow,
+            }),
         });
     }
     // The ground's details lie on the dressed world, not on the blocks.
@@ -415,6 +420,7 @@ pub fn build_world(
         .flatten();
     let world = World {
         terrain,
+        landscape: None,
         statics,
         glows: look.glows.by_model(content).map_err(|e| e.to_string())?,
         point_lights,
