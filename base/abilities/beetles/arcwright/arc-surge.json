@@ -6,7 +6,7 @@
     "bounces": {
       "rankParameter": "hits"
     },
-    "radius": 7,
+    "radius": 4,
     "intervalTicks": 4,
     "retentionPermille": 800,
     "skipFullHealth": false
@@ -29,7 +29,7 @@
       "enemy"
     ],
     "allowSelf": false,
-    "range": 18,
+    "range": 9,
     "outOfRange": "reject"
   },
   "cast": {

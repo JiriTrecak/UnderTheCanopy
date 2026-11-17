@@ -75,12 +75,6 @@
    "subject": "CANCEL: one bold X of two crossed thick bars enamelled deep red, with polished steel edges and one bronze rivet at the crossing."
   },
   {
-   "name": "command-camera",
-   "kind": "command",
-   "dir": "base/assets/icons/command-camera",
-   "subject": "JUMP CAMERA TO SELECTION: one brass spyglass, extended, angled diagonally toward the upper right, its round lens glinting deep blue."
-  },
-  {
    "name": "command-upgrade",
    "kind": "command",
    "dir": "base/assets/icons/command-upgrade",

@@ -54,8 +54,8 @@ impl Default for Camera {
     fn default() -> Self {
         let [x, z] = sim::ORIGIN;
         Self {
-            focus: Vec3::new(x as f32 + 4.0, 2.0, z as f32),
-            distance: 30.0,
+            focus: Vec3::new(x as f32 + 2.0, 1.0, z as f32),
+            distance: 15.0,
             yaw: 0.0,
             pitch: 0.9,
         }
@@ -240,7 +240,7 @@ impl Session {
         // open ground beside the caster alone.
         if let Some(show) = self.showcase {
             if self.built.is_none() {
-                settings.distance = 7.0;
+                settings.distance = 3.5;
             }
             settings.targets = u32::from(show.at != crate::effect_preview::Anchor::Ground);
             settings.relation = Relation::Ally;
@@ -623,9 +623,9 @@ impl Session {
         self.camera.focus = Vec3::new(centre.x, lo.y, centre.z);
         // An effect's stage frames closer: the effect is the subject, not a fight.
         let (margin, least) = if self.showcase.is_some() {
-            (4.0, 10.0)
+            (2.0, 5.0)
         } else {
-            (14.0, 20.0)
+            (7.0, 10.0)
         };
         self.camera.distance = (across / aspect.clamp(0.5, 3.0) / half + margin).max(least);
     }

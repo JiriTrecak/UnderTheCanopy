@@ -73,20 +73,20 @@ pub const CORPSE_TICKS: u32 = 80;
 pub const FALLEN_TICKS: u32 = 240;
 pub const SINK_TICKS: u32 = 48;
 /// A flyer's corpse falls `15 t²` metres after `t` seconds (old corpse fall).
-pub const CORPSE_FALL: f32 = 15.0;
+pub const CORPSE_FALL: f32 = 7.5;
 /// How far under a void's rim what falls in comes to rest: under any abyss's floor
 /// (`AbyssLook::depth`, 64 m at most), out of sight.
 pub const VOID_FALL: f32 = 72.0;
 /// Moving further than this in one tick is a jump, not a walk: no interpolation.
-pub const TELEPORT_DISTANCE: f32 = 3.0;
+pub const TELEPORT_DISTANCE: f32 = 1.5;
 /// The socket carried goods hang from (old `socket_back` convention).
 pub const CARGO_SOCKET: &str = "socket_back";
 /// Carried goods are shown at this fraction of their model (old cargo scale).
 pub const CARGO_SCALE: f32 = 0.7;
 /// Missiles start this far above the shooter's floor without a socket.
-pub const LAUNCH_HEIGHT: f32 = 1.5;
+pub const LAUNCH_HEIGHT: f32 = 0.75;
 /// Height above the target's floor where missiles land; shells land on the ground.
-pub const MISSILE_IMPACT_HEIGHT: f32 = 1.0;
+pub const MISSILE_IMPACT_HEIGHT: f32 = 0.5;
 pub const SHELL_IMPACT_HEIGHT: f32 = 0.1;
 
 /// What a presented model is, the high bits of its key.
@@ -122,9 +122,6 @@ pub struct Actor {
     pub snap: bool,
     /// Selection body: circle radius and pick height in metres (units and buildings).
     pub body: Option<[f32; 2]>,
-    /// A ground unit that wakes water: its walking surface (0 the ground, `n` the deck
-    /// [`deck_index`] `n − 1`) and height above it.
-    pub walker: Option<(u32, f32)>,
     /// How much a building or unit works, 0 at rest to 1: its active emission (D65).
     pub activity: f32,
     /// A tower's turret yaw in model space (radians), when it has one.
@@ -139,14 +136,14 @@ pub fn deck_index(terrain: &Terrain, surface: Option<&str>) -> u32 {
         .map_or(0, |id| u32::from(id.0) + 1)
 }
 
-/// Water and walking heights for the ripple emitter: the terrain's water and ground,
+/// Water and walking heights for what lies on them: the terrain's water and ground,
 /// and the simulation's bridge decks.
 pub struct SceneWater<'a> {
     pub desc: &'a canopy_render::terrain::TerrainDesc,
     pub terrain: &'a Terrain,
 }
 
-impl canopy_render::water::ripples::WaterField for SceneWater<'_> {
+impl canopy_render::water::WaterField for SceneWater<'_> {
     fn water(&self, x: f32, z: f32) -> f32 {
         self.desc.water(x, z)
     }
@@ -178,7 +175,6 @@ impl Actor {
             poses: Poses::default(),
             snap: false,
             body: None,
-            walker: None,
             activity: 0.0,
             aim: None,
         }
@@ -373,7 +369,7 @@ pub fn foundations(
 /// Walking heights with the foundations' mounds: ground marks of the world UI (rings,
 /// rally routes) drape over a mound instead of vanishing under it (D44).
 pub struct FoundationGround<'a> {
-    pub ground: &'a dyn canopy_render::water::ripples::WaterField,
+    pub ground: &'a dyn canopy_render::water::WaterField,
     pub foundations: &'a [canopy_render::terrain::foundations::Foundation],
     /// Where each foundation's mound may lie ([`FoundationIndex::build`] of `foundations`).
     pub index: &'a FoundationIndex,
@@ -480,7 +476,7 @@ impl FoundationIndex {
     }
 }
 
-impl canopy_render::water::ripples::WaterField for FoundationGround<'_> {
+impl canopy_render::water::WaterField for FoundationGround<'_> {
     fn water(&self, x: f32, z: f32) -> f32 {
         self.ground.water(x, z)
     }
@@ -1481,16 +1477,16 @@ impl Presenter {
                         ((x - ax) as f32).atan2((z - az) as f32)
                     });
                     let lift = if d.kind == Kind::Building {
-                        1.7
+                        0.85
                     } else {
-                        1.1 * visual_scale as f32
+                        0.55 * visual_scale as f32
                     };
                     self.effects.spark(Spark {
                         entity: id.0,
                         position: position + Vec3::Y * lift,
                         tick: f64::from(tick),
                         angle,
-                        power: if d.is_hero() { 1.4 } else { 1.0 },
+                        power: if d.is_hero() { 0.7 } else { 0.5 },
                     });
                     // Dust where each melee blow landed: on the struck body's near side,
                     // about waist high, blown along the striker's swing.
@@ -1498,9 +1494,9 @@ impl Presenter {
                         let [radius, height] =
                             Self::body(d, asset.health_height, visual_scale as f32, &info, scale);
                         let lift = if d.kind == Kind::Building {
-                            0.9
+                            0.45
                         } else {
-                            (height * 0.35).clamp(0.4, 1.6)
+                            (height * 0.35).clamp(0.2, 0.8)
                         };
                         for blow in blows {
                             // At the body's edge facing the striker.
@@ -1823,11 +1819,6 @@ impl Presenter {
                             &mut moves,
                         );
                     }
-                    // Ground bodies wake water (not flyers or lookout occupants).
-                    if flight.is_none() && garrison.is_none() {
-                        actor.walker =
-                            Some((deck_index(&self.terrain, e.public.surface.as_deref()), 0.0));
-                    }
                     actor.body = Some(Self::body(
                         d,
                         asset.health_height,
@@ -1864,7 +1855,7 @@ impl Presenter {
                                 affine_rotation(&now) * affine_rotation(&rest).inverse(),
                             ),
                             _ => (
-                                Vec3::new(0.0, 1.04, 0.48) * visual_scale as f32,
+                                Vec3::new(0.0, 0.52, 0.24) * visual_scale as f32,
                                 Quat::IDENTITY,
                             ),
                         };
@@ -2000,7 +1991,7 @@ impl Presenter {
                     let w = (info.rest_max[0] - info.rest_min[0])
                         .max(info.rest_max[2] - info.rest_min[2]);
                     let h = info.rest_max[1] - info.rest_min[1];
-                    actor.body = Some([(w * 0.5 * scale).max(0.3), (h * scale).max(0.3)]);
+                    actor.body = Some([(w * 0.5 * scale).max(0.15), (h * scale).max(0.15)]);
                     // It plays its `always` effects while it lies in sight (D90).
                     if let Some(effects) = asset.effects.as_deref() {
                         let track = self.items.entry(id).or_insert_with(|| ItemTrack {
@@ -2093,7 +2084,6 @@ impl Presenter {
             let push = self.lethal_push(world, view, id, tracked.actor.position);
             let mut actor = tracked.actor;
             actor.key = key(Part::Corpse, 0, id.0);
-            actor.walker = None;
             actor.snap = false;
             self.corpses.insert(
                 id,
@@ -2607,11 +2597,11 @@ impl Presenter {
                 .carrier
                 .and_then(body)
                 .or_else(|| body(d.store))
-                .map(|b| b.position + Vec3::Y * (b.height + 0.4))
+                .map(|b| b.position + Vec3::Y * (b.height + 0.2))
                 .or_else(|| {
                     self.corpses
                         .get(&d.store)
-                        .map(|c| c.actor.position + Vec3::Y * 1.5)
+                        .map(|c| c.actor.position + Vec3::Y * 0.75)
                 });
             let Some(position) = at else {
                 continue;
@@ -2677,7 +2667,7 @@ impl Presenter {
                     .collect()
             })
             .unwrap_or_default();
-        let [radius, height] = actor.body.unwrap_or([0.9, 2.5]);
+        let [radius, height] = actor.body.unwrap_or([0.45, 1.25]);
         Body {
             id: e.id().0,
             key: actor.key,
@@ -2951,11 +2941,11 @@ impl Presenter {
         let height = d
             .dimensions
             .as_ref()
-            .map_or(health_height.unwrap_or(2.5) as f32 * visual, |b| {
+            .map_or(health_height.unwrap_or(1.25) as f32 * visual, |b| {
                 b.height as f32
             });
         let radius = match (&d.dimensions, &d.footprint) {
-            (Some(b), _) => (b.radius as f32 + 0.32).max(b.formation_spacing as f32 * 0.45),
+            (Some(b), _) => (b.radius as f32 + 0.16).max(b.formation_spacing as f32 * 0.45),
             (None, Some(f)) => {
                 let w = (info.rest_max[0] - info.rest_min[0]) * scale;
                 let z = (info.rest_max[2] - info.rest_min[2]) * scale;
@@ -2963,9 +2953,9 @@ impl Presenter {
                     .max(f.depth as f32 / 2.0)
                     .max(w * 0.45)
                     .max(z * 0.45)
-                    + 0.35
+                    + 0.175
             }
-            (None, None) => 0.9 * visual,
+            (None, None) => 0.45 * visual,
         };
         [radius, height]
     }
@@ -3403,7 +3393,7 @@ mod tests {
     /// The bucketed foundation lookup drapes exactly as looking at every foundation.
     #[test]
     fn the_foundation_index_finds_what_a_full_scan_does() {
-        use canopy_render::{terrain::foundations::Foundation, water::ripples::WaterField};
+        use canopy_render::{terrain::foundations::Foundation, water::WaterField};
         struct Slope;
         impl WaterField for Slope {
             fn water(&self, _: f32, _: f32) -> f32 {

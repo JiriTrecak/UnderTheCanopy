@@ -634,7 +634,7 @@ impl GrassGpu {
                 ..Default::default()
             },
             depth_stencil: Some(crate::targets::scene_depth(true)),
-            multisample: crate::targets::scene_multisample(false),
+            multisample: wgpu::MultisampleState::default(),
             fragment: Some(wgpu::FragmentState {
                 module: &draw_module,
                 entry_point: Some("fs_blade"),

@@ -48,7 +48,7 @@
       "target": "caster",
       "query": {
         "center": "caster",
-        "radius": 8,
+        "radius": 4,
         "relations": [
           "ally"
         ],

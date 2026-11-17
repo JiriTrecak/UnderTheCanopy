@@ -10,7 +10,7 @@ use super::{
 use crate::{action::Action, orders::Order};
 
 /// Reinforcements within this many cells of the leader join the army.
-pub const REINFORCEMENT_JOIN_RADIUS: f64 = 16.0;
+pub const REINFORCEMENT_JOIN_RADIUS: f64 = 8.0;
 
 /// A moving reinforcement already heading into the army's join area need not restart its
 /// route for each small movement of the leader.
@@ -80,7 +80,7 @@ pub fn continues(
                 y: f64::from(destination.y),
                 deck,
             };
-            if dist(e.p, to) < 2.0 && e.p.deck == deck {
+            if dist(e.p, to) < 1.0 && e.p.deck == deck {
                 return true;
             }
         }

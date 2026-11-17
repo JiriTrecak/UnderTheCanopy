@@ -240,38 +240,6 @@ pub struct StaticScene {
     pub missing: Vec<String>,
     /// The instance index of each tree entity, for hiding felled ones.
     pub tree_slots: BTreeMap<EntityId, usize>,
-    /// The water pieces (D164): lily pads and leaves lying on the water's surface, drawn
-    /// with the water instead of as models.
-    pub water_decals: Vec<canopy_render::water::WaterDecal>,
-}
-
-/// The image a water piece (D164) lies on the water as: the base colour its card (its
-/// model, a metre across) embeds, as the cook stores it.
-pub fn water_image(model: &str) -> String {
-    format!("{model}#material0.base")
-}
-
-/// Whether a piece of scenery lies on the water (D164) rather than standing as a model.
-pub fn on_water(entry: Option<&SceneryEntry>) -> bool {
-    entry.is_some_and(|e| e.kind == assets::SceneryType::Water)
-}
-
-/// A water piece placed at (`x`, `z`) turned by `yaw` at `scale`: its card is a metre
-/// across at scale 1.
-pub fn water_decal(
-    entry: &SceneryEntry,
-    x: f64,
-    z: f64,
-    yaw: f64,
-    scale: f64,
-) -> canopy_render::water::WaterDecal {
-    canopy_render::water::WaterDecal {
-        image: water_image(&entry.file),
-        x: x as f32,
-        z: z as f32,
-        yaw: yaw as f32,
-        size: scale as f32,
-    }
 }
 
 /// Every static instance of a freshly started match. `sockets` finds a model's sockets
@@ -304,17 +272,6 @@ pub fn build(
             .then(|| objects.get(stamp.id.as_str()).copied())
             .flatten();
         let entry = entries.get(stamp.asset.as_str()).copied();
-        if let Some(entry) = entry.filter(|e| on_water(Some(e))) {
-            // A water piece lies on the surface, drawn with the water (D164).
-            scene.water_decals.push(water_decal(
-                entry,
-                stamp.x + 0.5,
-                stamp.y + 0.5,
-                stamp.yaw.unwrap_or(0.0),
-                stamp.scale.unwrap_or(1.0),
-            ));
-            continue;
-        }
         match scenery.get(&stamp.asset) {
             Some(prototype) => {
                 let deck: Option<&Deck> = entry.and_then(|e| e.deck.as_ref());

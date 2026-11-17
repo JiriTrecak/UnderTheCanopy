@@ -753,8 +753,7 @@ def write_units(builds):
                                      binding('rampage', 'ability.ants.rampage', 1, 'W', 2, interval=40),
                                      binding('molt', 'ability.ants.molt', 1, 'E', 3, preference='wounded-ally', interval=40),
                                      passive_binding('royal-presence', 'ability.ants.royal-presence'),
-                                     passive_binding('ravenous', 'ability.ants.ravenous')]),
-         presentation={'cameraAnchor': {'height': 1.4, 'forward': 0.2, 'distance': 9}})
+                                     passive_binding('ravenous', 'ability.ants.ravenous')]))
     # The Acid Spire's crew: a Needler in the spire's mouth, spitting at ground and air.
     for name, title, dmg, kind, rank in (('spire-spitter', 'Spire Spitter', 20, 'piercing', 0),
                                          ('venom-spitter', 'Venom Spitter', 26, 'spell', 1)):

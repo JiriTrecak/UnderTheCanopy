@@ -1,8 +1,8 @@
-//! What stops a close camera's boom (old `cameraObstruction`): rays against the solid
-//! geometry of the map's scenery and of live buildings, so the third-person camera stays
-//! in front of trees and walls. The geometry is each model's full-detail mesh, leaves
-//! included as the old raycast had them, kept on the CPU per model. Scenery is tested only where the ray passes its
-//! bounding sphere, so a short boom costs a few triangle tests a frame.
+//! What stops a camera ray (old `cameraObstruction`): rays against the solid geometry of
+//! the map's scenery and of live buildings, so a scene's shot preset keeps its camera in
+//! front of trees and walls. The geometry is each model's full-detail mesh, leaves
+//! included as the old raycast had them, kept on the CPU per model. Scenery is tested only
+//! where the ray passes its bounding sphere, so a short ray costs a few triangle tests.
 
 use canopy_assets::Pack;
 use canopy_render::statics::StaticInstance;

@@ -203,10 +203,10 @@ fn starts_need_the_lattice_dry_ground_and_gentle_slopes() {
         "start.player.1/main-fort: Align the building footprint to the building grid",
     );
     let mut edge = map();
-    edge["playerStarts"][0]["x"] = json!(5.5);
+    edge["playerStarts"][0]["x"] = json!(3.5);
     fails(
         edge,
-        "Player 1 needs a building-grid-aligned start at least 8 navigation cells inside the map.",
+        "Player 1 needs a building-grid-aligned start at least 4 navigation cells inside the map.",
     );
     let mut flooded = map();
     flooded["authoring"]["terrain"] = terrain(|_, _| 0.0, |x, _| if x < 60 { 0.5 } else { -1.0 });

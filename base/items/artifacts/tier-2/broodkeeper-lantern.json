@@ -12,7 +12,7 @@
     "maxHp": 0,
     "aura": {
       "target": "allies",
-      "radius": 6,
+      "radius": 3,
       "modifiers": {
         "healthRegenPerSecond": 2
       }

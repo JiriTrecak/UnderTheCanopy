@@ -338,7 +338,7 @@ pub fn tick(state: &mut State, catalog: &Catalog, spatial: &mut Spatial) {
             continue;
         };
         let door = entrance(catalog, host);
-        let reach = spatial.body_of(e).radius.ceil() as i32 + 2;
+        let reach = spatial.body_of(e).radius.ceil() as i32 + 1;
         let access = u.goal.map(|g| spatial.spot(g));
         let arrived = access.is_some_and(|a| {
             (a.x - door.x).abs() + (a.y - door.y).abs() <= reach

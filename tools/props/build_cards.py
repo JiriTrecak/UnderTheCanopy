@@ -10,8 +10,8 @@ Each item becomes an asset folder `<out>/<name>/` with `geometry.glb` (texture e
 `albedo.png`, `source.blend` and `asset.json`:
 - the white background is keyed to alpha and the colour bled into the transparent texels, so
   mip maps keep no white fringe;
-- every leaf is a gently curled, subdivided card lying on the ground (real geometry, fine for
-  the third-person camera); a prop is a cluster of `count` overlapping leaves, so one instance
+- every leaf is a gently curled, subdivided card lying on the ground (real geometry); a prop
+  is a cluster of `count` overlapping leaves, so one instance
   covers more ground;
 - ferns are fronds that arch off the ground."""
 import bpy, bmesh, json, math, os, random, sys

@@ -12,7 +12,7 @@
     "maxHp": 0,
     "aura": {
       "target": "allies",
-      "radius": 7,
+      "radius": 4,
       "modifiers": {
         "attackSpeedPermille": 150
       }
@@ -20,7 +20,7 @@
     "active": {
       "cooldownTicks": 3600,
       "target": "allies",
-      "radius": 7,
+      "radius": 4,
       "status": {
         "durationTicks": 160,
         "modifiers": {

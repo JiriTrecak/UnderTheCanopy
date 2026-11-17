@@ -1101,21 +1101,17 @@ fn scatter_settings(ui: &mut Ui, session: &mut Session) {
     if brush.scale.is_some() && segment(ui, false, "Set's own scale") {
         brush.scale = None;
     }
-    if set.water {
-        note(ui, "On water, densest at the banks.");
-    } else {
-        let modes: Vec<(Mode, &str)> = Mode::GROUND.iter().map(|m| (*m, m.name())).collect();
-        if let Some(mode) = segments(ui, brush.mode, &modes) {
-            brush.mode = mode;
-        }
-        if brush.mode.edge() {
-            ui.add(
-                egui::Slider::new(&mut brush.reach, 1.0..=REACH_MOST)
-                    .step_by(1.0)
-                    .suffix(" cells")
-                    .text("from the edge"),
-            );
-        }
+    let modes: Vec<(Mode, &str)> = Mode::ALL.iter().map(|m| (*m, m.name())).collect();
+    if let Some(mode) = segments(ui, brush.mode, &modes) {
+        brush.mode = mode;
+    }
+    if brush.mode.edge() {
+        ui.add(
+            egui::Slider::new(&mut brush.reach, 1.0..=REACH_MOST)
+                .step_by(1.0)
+                .suffix(" cells")
+                .text("from the edge"),
+        );
     }
     if let Some(said) = &brush.note {
         note(ui, said);
@@ -1202,15 +1198,12 @@ pub(super) fn view_bar(ctx: &egui::Context, session: &mut Session, view: Rect) {
                                 "The blocks and the generated world side by side, one camera; the world follows two seconds after the last edit   V",
                             ),
                         ];
-                        let walking = session.blocks.walk.is_some();
                         for (shown, icon, name, hint) in views {
                             if shown == View::Split {
                                 key_chip(ui, "G");
                             }
-                            let on = !walking && session.blocks.view == shown;
+                            let on = session.blocks.view == shown;
                             if view_button(ui, icon, name, hint, on) && !on {
-                                // A view chosen while walking ends the walk.
-                                super::walk::leave(session);
                                 let next = match shown {
                                     View::Split => session.blocks.toggle(shown),
                                     other => other,
@@ -1220,17 +1213,6 @@ pub(super) fn view_bar(ctx: &egui::Context, session: &mut Session, view: Rect) {
                             }
                         }
                         key_chip(ui, "V");
-                        // The walk (D180): the generated world through a unit's camera.
-                        if view_button(
-                            ui,
-                            Icon::Units,
-                            "Third person",
-                            "Walk the generated world as a unit, through its third-person camera: W A S D, drag to turn, Shift faster, Esc leaves   ⇧J",
-                            walking,
-                        ) {
-                            session.blocks.walk_toggle = true;
-                        }
-                        key_chip(ui, "⇧J");
                     });
                 });
         });

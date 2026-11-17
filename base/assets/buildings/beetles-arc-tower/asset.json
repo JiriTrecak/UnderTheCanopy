@@ -86,8 +86,8 @@
     }
   },
   "display": {
-    "scale": 1,
-    "healthHeight": 10.1
+    "scale": 0.5,
+    "healthHeight": 5.05
   },
   "shading": "building",
   "license": "Generated with Tripo (image to 3D) from an ImageGen (gpt-image-2) concept for Under the Canopy; animated by tools/buildings/arc_tower.py."

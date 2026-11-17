@@ -1,4 +1,4 @@
-//! The landscape (under trial, docs/renderer.md, the Unreal lighting model, D182): the ground drawn as Unreal draws a
+//! The landscape (docs/renderer.md, the lighting model, D182): the ground drawn as Unreal draws a
 //! landscape. A heightmap is one grid; its ground is up to [`MAX_LAYERS`] layers, each an
 //! albedo, normal and mask (roughness in green) at its own tiling, normal intensity and
 //! roughness, mixed per pixel by painted weight maps. Nothing is mixed ahead of time.
@@ -1397,7 +1397,7 @@ impl LandscapeGpu {
                 ..Default::default()
             },
             depth_stencil: Some(targets::scene_depth_prepassed(true)),
-            multisample: targets::scene_multisample(false),
+            multisample: wgpu::MultisampleState::default(),
             fragment: Some(wgpu::FragmentState {
                 module: &shader,
                 entry_point: Some("fs_main"),

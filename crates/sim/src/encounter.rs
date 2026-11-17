@@ -106,8 +106,8 @@ impl Default for Settings {
             caster: String::new(),
             target: String::new(),
             targets: 1,
-            spacing: 5.0,
-            distance: 12.0,
+            spacing: 2.5,
+            distance: 6.0,
             relation: Relation::Enemy,
             rank: 1,
             caster_health: 100,
@@ -162,8 +162,8 @@ impl Preset {
             relation: self.relation,
             targets: self.targets,
             fallen: self.fallen,
-            distance: 12.0,
-            spacing: 5.0,
+            distance: 6.0,
+            spacing: 2.5,
             target_health: if self.relation == Relation::Ally {
                 50
             } else {
@@ -545,8 +545,8 @@ impl Fixture {
         // The caster faces east, towards the first target; the others stand on a circle
         // around it, each facing the caster.
         let [cx, cz] = ORIGIN;
-        let distance = settings.distance.clamp(1.0, 30.0);
-        let spacing = settings.spacing.clamp(1.0, 8.0);
+        let distance = settings.distance.clamp(0.5, 30.0);
+        let spacing = settings.spacing.clamp(0.5, 8.0);
         let owner = match relation {
             Relation::Enemy => Owner::Player(1),
             Relation::Neutral => Owner::Nobody,
@@ -601,8 +601,8 @@ impl Fixture {
                     y: cz,
                     surface: None,
                 },
-                aggro_range: 8,
-                leash: 18,
+                aggro_range: 4,
+                leash: 9,
                 aggression: Aggression::Players,
                 loot_pool: None,
                 fixed_drops: None,

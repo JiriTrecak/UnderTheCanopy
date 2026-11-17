@@ -77,8 +77,8 @@ fn a_crowd_of_identical_sounds_takes_few_voices() {
     // Effect layers do not merge, but only the loudest few of a sound get voices.
     let effect = PlayOptions::category(Category::Effect);
     for i in 0..400 {
-        audio.play_with(hit, At::ground(i as f32 * 0.2, 0.0), effect);
-        audio.play_with(other, At::ground(-(i as f32) * 0.2, 0.0), effect);
+        audio.play_with(hit, At::ground(i as f32 * 0.1, 0.0), effect);
+        audio.play_with(other, At::ground(-(i as f32) * 0.1, 0.0), effect);
     }
     audio.update(&frame(1.0, 1.0));
     let stats = audio.stats();

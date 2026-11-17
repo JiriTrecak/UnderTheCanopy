@@ -7,14 +7,14 @@
     "armor": 5,
     "armorType": "structure"
   },
-  "vision": 28,
+  "vision": 14,
   "footprint": {
-    "width": 8,
-    "depth": 8
+    "width": 4,
+    "depth": 4
   },
   "entrance": {
     "x": 0.5,
-    "y": 4.5
+    "y": 2.5
   },
   "requires": [
     "building.beetles.elder-bastion"
@@ -43,8 +43,8 @@
   "garrison": {
     "capacity": 1,
     "accepts": [],
-    "height": 7.7,
-    "lookoutRadius": 0.6,
+    "height": 3.85,
+    "lookoutRadius": 0.3,
     "crew": "unit.beetles.arc-coil"
   }
 }

@@ -582,11 +582,7 @@ fn fs_main(in: VsOut) -> SceneOut {
     let dy = dpdy(world.xz);
     let height_dx = dpdx(world.y);
     let height_dy = dpdy(world.y);
-    // Under water the ground is read through it (D171): shifted by the surface's waves and
-    // blurrier with the way through the water, its paint and textures alike.
-    let sunk = through_water(world);
-    let seen = vec3f(world.x + sunk.x, world.y, world.z + sunk.y);
-    let g = ground_at(seen, seen.xz, base_normal, dx * sunk.z, dy * sunk.z, height_dx, height_dy);
+    let g = ground_at(world, world.xz, base_normal, dx, dy, height_dx, height_dy);
     let tangent = 2.0 * (g.nh.rgb - 0.50196) * vec3f(1.0, 1.0, 0.55);
     let normal = normalize(ground_basis(base_normal) * tangent);
     var surface: Surface;
@@ -598,7 +594,7 @@ fn fs_main(in: VsOut) -> SceneOut {
     surface.occlusion = g.om.x;
     surface.backside = 0.0;
     surface.specular = 1.0 - g.painted;
-    surface.model = LIGHT_GROUND;
+    surface.model = LIGHT_STANDARD;
     // Behind a cliff kit's pieces the ground falls as one sheer sheet under the wall's top
     // (`behind_walls` in the generator), and the ground's texture would run stretched down
     // it. There it is the kit's rock deep in shadow, its texture laid across the sheet, so
@@ -642,9 +638,7 @@ fn fs_occlusion(in: VsOut) -> OcclusionOut {
     let height_dx = dpdx(world.y);
     let height_dy = dpdy(world.y);
     let face = cross(dpdx(world), dpdy(world));
-    let sunk = through_water(world);
-    let seen = vec3f(world.x + sunk.x, world.y, world.z + sunk.y);
-    let g = ground_at(seen, seen.xz, base_normal, dx * sunk.z, dy * sunk.z, height_dx, height_dy);
+    let g = ground_at(world, world.xz, base_normal, dx, dy, height_dx, height_dy);
     let tangent = 2.0 * (g.nh.rgb - 0.50196) * vec3f(1.0, 1.0, 0.55);
     var normal = normalize(ground_basis(base_normal) * tangent);
     let backing = (1.0 - smoothstep(BACKING_SLOPE.x, BACKING_SLOPE.y, abs(face.y) / max(length(face), 1e-9)))
@@ -858,7 +852,7 @@ fn fs_foundation(in: FoundationOut) -> SceneOut {
     surface.occlusion = g.om.x;
     surface.backside = 0.0;
     surface.specular = 1.0 - g.painted;
-    surface.model = LIGHT_GROUND;
+    surface.model = LIGHT_STANDARD;
     let view = normalize(frame.eye.xyz - world);
     let color = surface_light(surface, view, in.clip.xy);
     return scene_out(vec4f(color, 1.0), world);
@@ -906,7 +900,7 @@ fn fs_cap(in: CapOut) -> SceneOut {
     surface.occlusion = g.om.x;
     surface.backside = 0.0;
     surface.specular = 1.0 - g.painted;
-    surface.model = LIGHT_GROUND;
+    surface.model = LIGHT_STANDARD;
     let view = normalize(frame.eye.xyz - world);
     let color = surface_light(surface, view, in.clip.xy);
     return scene_out(vec4f(color, 1.0), world);
@@ -918,7 +912,7 @@ struct RockInfo {
     // 1 / tile, 1 / band, roughness, paint depth
     params: vec4f,
     // the rock texture's albedo and normal layers in the tile arrays (NONE: no normal),
-    // the frost share's bits, 1 when the pieces carry their own colour
+    // z unused, w 1 when the pieces carry their own colour
     tiles: vec4u,
     // the rock's top colour (linear) and how much of it its up-facing rock takes (0: a
     // little lighter than the rock itself)
@@ -1038,15 +1032,12 @@ fn rock_surface(in: RockOut, facing: bool) -> RockSurface {
     // An open shell's inside, seen through its open edge, shades as the side facing us.
     let geo = select(-1.0, 1.0, front) * normalize(in.normal);
     // Every derivative up here: which path a piece takes is not uniform over the screen.
-    // Under water its textures read blurrier with the way through the water (D171).
-    let blur = through_water(world).z;
-    let dx = dpdx(world) * blur;
-    let dy = dpdy(world) * blur;
-    let uv_dx = dpdx(in.uv) * blur;
-    let uv_dy = dpdy(in.uv) * blur;
+    let dx = dpdx(world);
+    let dy = dpdy(world);
+    let uv_dx = dpdx(in.uv);
+    let uv_dy = dpdy(in.uv);
     // An inside is a hollow: dark, as a crevice would be.
     let inside = select(0.35, 1.0, front);
-    let frost = frost_amount() * bitcast<f32>(rock.tiles.z);
     var surface: Surface;
     surface.position = world;
     surface.roughness = in.rough;
@@ -1086,7 +1077,7 @@ fn rock_surface(in: RockOut, facing: bool) -> RockSurface {
             }
         }
         surface.normal = n;
-        surface.albedo = frosted(rock_grade(in.tint * texel), n, world, frost) * inside;
+        surface.albedo = rock_grade(in.tint * texel) * inside;
         surface.occlusion = occlusion * inside;
     } else {
         let side = select(vec2f(-1.0), vec2f(1.0), geo.xz >= vec2f(0.0));
@@ -1132,7 +1123,7 @@ fn rock_surface(in: RockOut, facing: bool) -> RockSurface {
         // Ledges facing up catch the light: warmer and brighter than the faces under them.
         let fall = mix(1.0, 0.72, smoothstep(0.6, 8.0, in.below)) * mix(1.0, 1.25, smoothstep(0.35, 0.8, geo.y));
         surface.normal = n;
-        surface.albedo = frosted(rock_grade(albedo), n, world, frost) * fall * inside;
+        surface.albedo = rock_grade(albedo) * fall * inside;
         surface.occlusion = inside;
     }
     return RockSurface(surface, detail, inside, dx, dy);
@@ -1166,8 +1157,7 @@ fn fs_rock(in: RockOut, @builtin(front_facing) facing: bool) -> SceneOut {
     let paint = g.cover * up;
     surface.albedo = mix(surface.albedo, g.ar.rgb * detail * inside, paint);
     surface.roughness = mix(surface.roughness, g.ar.a, paint);
-    // An up-facing top is lit as the terrain beside it is (the ground's ambient, probe,
-    // canyon shade and shadow, without the sky fill rock takes), its normals turning to
+    // An up-facing top is lit as the terrain beside it is, its normals turning to
     // the ground's where the ground is painted over it, its own hollows kept; the faces
     // keep the rock's light. A painted top differs from the floor only by its cracks.
     var ground = surface;
@@ -1177,7 +1167,7 @@ fn fs_rock(in: RockOut, @builtin(front_facing) facing: bool) -> SceneOut {
     ground.metalness = g.om.y * paint;
     ground.occlusion = surface.occlusion * mix(1.0, g.om.x, paint);
     ground.specular = mix(1.0, 1.0 - g.painted, paint);
-    ground.model = LIGHT_GROUND;
+    ground.model = LIGHT_STANDARD;
     var color = surface_light(ground, view, in.clip.xy);
     if (up < 1.0) {
         color = mix(surface_light(surface, view, in.clip.xy), color, up);

@@ -84,7 +84,7 @@ its code is not a template to translate.
   It is the bridge; the renderer never depends on simulation types.
 - **Rendering:** [canopy-render](../crates/render/src/lib.rs), especially
   `renderer.rs`, `graph.rs`, `actors.rs`, `statics.rs`, `terrain/`, `water/`,
-  `effects.rs`, `shadow.rs`, `fog.rs`, `post.rs`, `surroundings.rs`, `motes.rs`,
+  `effects.rs`, `shadow.rs`, `fog.rs`, `post.rs`, `motes.rs`,
   `quality.rs`. Read [renderer.md](renderer.md) together with D61–D64 and D69;
   early renderer design sections predate the new direction.
 - **Content:** [canopy-content](../crates/content/src/lib.rs), especially

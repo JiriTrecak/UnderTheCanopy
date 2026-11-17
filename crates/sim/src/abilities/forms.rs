@@ -27,8 +27,8 @@ pub struct Flight {
     pub height_cm: i32,
 }
 
-/// Default flight height in world units (old `flightHeight ?? 6`).
-pub const DEFAULT_FLIGHT_HEIGHT: f64 = 6.0;
+/// Default flight height in world units (half the old `flightHeight ?? 6`, units at half size).
+pub const DEFAULT_FLIGHT_HEIGHT: f64 = 3.0;
 
 fn native(catalog: &Catalog, def: Def) -> (bool, i32) {
     let m = catalog.get(def).behaviors.movement.as_ref();

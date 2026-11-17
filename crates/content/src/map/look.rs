@@ -1,6 +1,5 @@
 //! A map's own look over its atmosphere's (D118): the atmosphere it chooses and single
-//! fields of fog, light and grade in `landscape.environment`, as Warcraft III maps set
-//! their own fog and light. Each override is merged field by field over the atmosphere
+//! fields of its fog in `landscape.environment`, as Warcraft III maps set their own fog. Each override is merged field by field over the atmosphere
 //! (the renderer's `look` module; precedence there), so every field is optional here.
 
 use crate::atmosphere::{FogOrigin, FogStyle};
@@ -53,45 +52,9 @@ pub struct MapHeightFog {
     pub max: Option<f64>,
 }
 
-/// The atmosphere's light fields the map sets.
-#[skip_serializing_none]
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct MapLight {
-    pub sun_tint: Option<String>,
-    pub sun_strength: Option<f64>,
-    /// Degrees the sun's orbit turns about the vertical.
-    pub sun_direction: Option<f64>,
-    /// The sun's elevation scale (60: the orbit as it is).
-    pub sun_height: Option<f64>,
-    pub ambient_tint: Option<String>,
-    pub ambient_strength: Option<f64>,
-    pub sky_tint: Option<String>,
-    pub fill_strength: Option<f64>,
-    pub shadow_softness: Option<f64>,
-}
-
-/// The atmosphere's grade fields the map sets.
-#[skip_serializing_none]
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct MapGrade {
-    pub exposure: Option<f64>,
-    pub contrast: Option<f64>,
-    pub saturation: Option<f64>,
-    pub shadow_tint: Option<String>,
-    pub highlight_tint: Option<String>,
-    pub split_strength: Option<f64>,
-    pub vignette: Option<f64>,
-}
-
 /// Problems of a map's overrides, as (location under `landscape.environment`, message).
 /// The whole look is checked again when it loads, with the atmosphere under it.
-pub fn problems(
-    fog: Option<&MapFog>,
-    light: Option<&MapLight>,
-    grade: Option<&MapGrade>,
-) -> Vec<(String, String)> {
+pub fn problems(fog: Option<&MapFog>) -> Vec<(String, String)> {
     use crate::atmosphere::Check;
     let mut c = Check::default();
     if let Some(f) = fog {
@@ -109,26 +72,6 @@ pub fn problems(
             c.range("fog.height.density", h.density, 0.0, 10.0);
             c.range("fog.height.max", h.max, 0.0, 1.0);
         }
-    }
-    if let Some(l) = light {
-        c.color("light.sunTint", l.sun_tint.as_deref());
-        c.color("light.ambientTint", l.ambient_tint.as_deref());
-        c.color("light.skyTint", l.sky_tint.as_deref());
-        c.range("light.sunStrength", l.sun_strength, 0.0, 3.0);
-        c.range("light.sunDirection", l.sun_direction, -180.0, 180.0);
-        c.range("light.sunHeight", l.sun_height, 15.0, 85.0);
-        c.range("light.ambientStrength", l.ambient_strength, 0.0, 3.0);
-        c.range("light.fillStrength", l.fill_strength, 0.0, 3.0);
-        c.range("light.shadowSoftness", l.shadow_softness, 0.0, 8.0);
-    }
-    if let Some(g) = grade {
-        c.color("grade.shadowTint", g.shadow_tint.as_deref());
-        c.color("grade.highlightTint", g.highlight_tint.as_deref());
-        c.range("grade.exposure", g.exposure, 0.25, 4.0);
-        c.range("grade.contrast", g.contrast, 0.5, 2.0);
-        c.range("grade.saturation", g.saturation, 0.0, 2.0);
-        c.range("grade.splitStrength", g.split_strength, 0.0, 1.0);
-        c.range("grade.vignette", g.vignette, 0.0, 1.0);
     }
     c.problems
 }

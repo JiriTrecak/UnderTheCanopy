@@ -9,13 +9,13 @@
     "armor": 1,
     "armorType": "hero"
   },
-  "vision": 36,
+  "vision": 18,
   "behaviorSets": [
     "behavior-set.ground-army"
   ],
   "behaviors": {
     "progression": {
-      "experienceRadius": 40,
+      "experienceRadius": 20,
       "levels": [
         {
           "experience": 0,
@@ -131,25 +131,25 @@
     },
     "inventory": {
       "slots": 4,
-      "pickupRange": 1.5
+      "pickupRange": 0.75
     },
     "combat": {
       "damage": 22,
       "damageType": "hero",
-      "range": 14,
+      "range": 7,
       "cooldownTicks": 72,
-      "aggroRange": 20,
+      "aggroRange": 10,
       "attack": {
         "windupTicks": 18,
         "recoveryTicks": 12,
-        "rangeBuffer": 0.75
+        "rangeBuffer": 0.375
       },
       "projectile": {
-        "speed": 36
+        "speed": 18
       }
     },
     "movement": {
-      "speed": 16
+      "speed": 8
     },
     "abilities": {
       "maxMana": 300,
@@ -252,7 +252,7 @@
           "ai": {
             "preference": "enemy",
             "intervalTicks": 20,
-            "threatRadius": 14
+            "threatRadius": 7
           }
         }
       ]
@@ -276,7 +276,7 @@
   "supplyCost": 4,
   "dimensions": {
     "size": "large",
-    "height": 4.9
+    "height": 2.45
   },
   "modelScale": 3.08,
   "presentation": {

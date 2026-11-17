@@ -36,7 +36,6 @@ pub mod shade;
 pub mod shader;
 pub mod shadow;
 pub mod statics;
-pub mod surroundings;
 pub mod targets;
 pub mod terrain;
 pub mod texture;
@@ -49,7 +48,7 @@ pub mod world_ui;
 
 pub use camera::{CameraView, RtsCamera};
 pub use device::{DeviceOptions, Gpu, GpuFeatures};
-pub use quality::{HazeQuality, Preset, Quality};
+pub use quality::{Preset, Quality};
 pub use renderer::{
     EffectsLoader, Environment, FrameReport, PortraitFraming, PortraitSubject, Renderer, Triangles,
     World, WorldUpload, WorldUploader,

@@ -1,8 +1,10 @@
-// The portrait's resolve (portrait.rs): the multisampled HDR model, already resolved and
-// premultiplied by its coverage over a transparent background, clipped like the world's
-// tone mapping (every current biome clips) into the sRGB portrait image.
+// The portrait's tone pass (portrait.rs): the HDR model, its light premultiplied by its
+// coverage over a transparent background, through the portrait's exposure and the world's
+// AgX tone curve (lib/color.wgsl `agx_tone`) into the sRGB portrait image, premultiplied.
 
-@group(0) @binding(0) var resolved: texture_2d<f32>;
+@group(0) @binding(0) var lit: texture_2d<f32>;
+// x: the portrait's exposure
+@group(0) @binding(1) var<uniform> tone: vec4f;
 
 @vertex
 fn vs_main(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
@@ -12,7 +14,11 @@ fn vs_main(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
 
 @fragment
 fn fs_main(@builtin(position) frag: vec4f) -> @location(0) vec4f {
-    let c = textureLoad(resolved, vec2i(frag.xy), 0);
+    let c = textureLoad(lit, vec2i(frag.xy), 0);
     let alpha = clamp(c.a, 0.0, 1.0);
-    return vec4f(clamp(c.rgb, vec3f(0.0), vec3f(alpha)), alpha);
+    if (alpha <= 0.0) {
+        return vec4f(0.0);
+    }
+    let shown = clamp(agx_tone(max(c.rgb, vec3f(0.0)) / alpha * tone.x), vec3f(0.0), vec3f(1.0));
+    return vec4f(shown * alpha, alpha);
 }

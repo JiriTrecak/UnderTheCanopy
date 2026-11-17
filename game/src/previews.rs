@@ -3,7 +3,7 @@
 //!
 //! On a scratch copy of the base package the editor's own tools build two stage maps in
 //! a stage biome (the map's biome with its ground tinted to the zinc of review benches,
-//! #27272a, by measuring it; no canopy shade, vignette, shafts or motes; a higher sun):
+//! #27272a, by measuring it; no vignette; a high sun from the south-east):
 //! one holding a slot for every piece of scenery, patch recipe, scatter set, soil, grass
 //! kind, wall face, block kind and base, the other a pool for the water profiles. Each is
 //! loaded as the game loads a map and every slot rendered from the game's pitch with a
@@ -22,7 +22,6 @@ use crate::{
 };
 use anyhow::{Context, Result, anyhow, bail};
 use canopy_content::Content;
-use canopy_content::assets::SceneryType;
 use canopy_content::map::blocks::BlockKind;
 use canopy_editor::previews as keys;
 use canopy_render::camera::{CameraView, GAME_PITCH_DEGREES, Ground};
@@ -69,15 +68,13 @@ const DAB_WIDEST: f32 = 24.0;
 /// What a slot holds.
 #[derive(Debug, Clone)]
 enum What {
-    /// A piece of scenery; on water when it is a water piece.
+    /// A piece of scenery.
     Scenery {
         id: String,
-        water: bool,
     },
     Patch(String),
     Scatter {
         id: String,
-        water: bool,
     },
     /// A ground layer: the value painted and its texture.
     Soil(u8),
@@ -137,7 +134,6 @@ pub fn run(paths: &Paths, kinds: &[String], missing: bool) -> Result<()> {
                 keys::scenery(s.id.as_str()),
                 What::Scenery {
                     id: s.id.to_string(),
-                    water: s.kind == SceneryType::Water,
                 },
             ));
         }
@@ -148,14 +144,8 @@ pub fn run(paths: &Paths, kinds: &[String], missing: bool) -> Result<()> {
         }
     }
     if wanted("scatter") {
-        for info in canopy_editor_scatter_infos(&content) {
-            whats.push((
-                keys::scatter(&info.0),
-                What::Scatter {
-                    id: info.0,
-                    water: info.1,
-                },
-            ));
+        for id in content.scatter.keys() {
+            whats.push((keys::scatter(id), What::Scatter { id: id.clone() }));
         }
     }
     if wanted("soil") {
@@ -309,22 +299,6 @@ pub fn run(paths: &Paths, kinds: &[String], missing: bool) -> Result<()> {
     Ok(())
 }
 
-/// The scatter sets: id and whether they lay on water.
-fn canopy_editor_scatter_infos(content: &Content) -> Vec<(String, bool)> {
-    content
-        .scatter
-        .values()
-        .map(|set| {
-            let water = set
-                .pieces
-                .first()
-                .and_then(|p| content.scenery.iter().find(|s| s.id.as_str() == p.scenery))
-                .is_some_and(|s| s.kind == SceneryType::Water);
-            (set.id.clone(), water)
-        })
-        .collect()
-}
-
 /// The scratch package's content.
 fn load_content(scratch: &Path) -> Result<Arc<Content>> {
     let package = canopy_content::package::Package::open(scratch)?;
@@ -333,9 +307,9 @@ fn load_content(scratch: &Path) -> Result<Arc<Content>> {
         .map_err(|e| anyhow!("the scratch package: {e}"))
 }
 
-/// Writes the stage biome (the map biome with its soil tinted `tint`, no motes) and the
-/// stage atmosphere (the biome's own with no canopy shade, vignette or shafts, a higher
-/// sun) into the scratch package.
+/// Writes the stage biome (the map biome with its soil tinted `tint`) and the
+/// stage atmosphere (the biome's own with no vignette and a sun 50° high from the
+/// south-east) into the scratch package.
 fn stage_looks(base: &Path, scratch: &Path, biome: &str, tint: &str) -> Result<()> {
     let file = base.join(format!("landscape/biomes/{biome}.json"));
     let own: Value = serde_json::from_str(&std::fs::read_to_string(&file)?)
@@ -349,16 +323,12 @@ fn stage_looks(base: &Path, scratch: &Path, biome: &str, tint: &str) -> Result<(
         "name": "Preview stage",
         "atmosphere": ATMOSPHERE,
         "terrain": {"soil": {"tint": tint}},
-        "motes": {"dust": 0, "leaves": 0},
     });
     let atmosphere_doc = json!({
         "id": ATMOSPHERE,
         "name": "Preview stage",
         "base": atmosphere,
-        "light": {"sunHeight": 50},
-        "canopy": {"strength": 0, "skyShade": 0},
-        "grade": {"vignette": 0},
-        "shafts": {"enabled": false},
+        "light": {"sunDirection": [0.4545, 0.766, 0.4545], "vignette": 0.0},
     });
     let write = |path: PathBuf, value: &Value| -> Result<()> {
         std::fs::create_dir_all(path.parent().expect("a folder"))?;
@@ -402,8 +372,7 @@ fn size_of<'a>(sizes: &'a [(String, [Vec3; 2])], id: &str) -> Option<&'a [Vec3; 
 fn lay_out(whats: Vec<(String, What)>, sizes: &[(String, [Vec3; 2])]) -> (Vec<Slot>, u32) {
     let side = |what: &What| -> f32 {
         let s = match what {
-            What::Scenery { water: true, .. } => 16.0,
-            What::Scenery { id, .. } => size_of(sizes, id).map_or(8.0, |[lo, hi]| {
+            What::Scenery { id } => size_of(sizes, id).map_or(8.0, |[lo, hi]| {
                 let w = (hi.x - lo.x).max(hi.z - lo.z);
                 let h = hi.y - lo.y;
                 (2.0 * w + 4.0).max(1.1 * h + 4.0).max(8.0)
@@ -475,8 +444,7 @@ fn ring(x: f32, z: f32, r: f32, n: usize) -> Vec<[f32; 2]> {
         .collect()
 }
 
-/// The stage, made with the editor's tools: water under water pieces and sets, plateaus,
-/// kinds, patches, dabs and bases. Soils, grass, wall faces and single pieces are written
+/// The stage, made with the editor's tools: plateaus, kinds, patches, dabs and bases. Soils, grass, wall faces and single pieces are written
 /// afterwards ([`finish_stage`]).
 fn build_stage(
     tools: &mut canopy_editor::previews::Tools,
@@ -501,12 +469,6 @@ fn build_stage(
     for slot in slots {
         let [x, z] = slot.at;
         match &slot.what {
-            What::Scenery { water: true, .. } | What::Scatter { water: true, .. } => {
-                run(
-                    "map_blocks",
-                    json!({"map": STAGE, "op": "fill", "points": ring(x, z, slot.side * 0.36, 24), "kind": "deep"}),
-                )?;
-            }
             // Two levels, so the face shows tall from the game's pitch.
             What::Wall(_) => {
                 for _ in 0..2 {
@@ -543,7 +505,7 @@ fn build_stage(
                     json!({"map": STAGE, "op": "create", "recipe": id, "points": [[x, z]], "radius": PATCH_RADIUS}),
                 )?;
             }
-            What::Scatter { id, .. } => {
+            What::Scatter { id } => {
                 // Sets of big pieces need a wider dab to fit one.
                 for radius in [DAB_RADIUS, 2.0 * DAB_RADIUS, DAB_WIDEST] {
                     let said = run(
@@ -646,7 +608,7 @@ fn finish_stage(dir: &Path, slots: &[Slot]) -> Result<()> {
                 What::Soil(v) => paint(&mut terrain.ground, span, x, z, 12, *v),
                 What::Grass(v) => paint(&mut terrain.grass_cover, span, x, z, 9, *v),
                 What::Wall(v) => paint(&mut terrain.walls, span, x, z, 8, *v),
-                What::Scenery { id, .. } => {
+                What::Scenery { id } => {
                     if let Ok(object) = serde_json::from_value(json!({
                         "id": format!("preview.{n}"),
                         "asset": id,
@@ -797,8 +759,6 @@ impl Stage {
     fn frame(&self, slot: &Slot) -> CameraView {
         let [x, z] = slot.at;
         match &slot.what {
-            // Water pieces are drawn by the water, not as models: the pool's middle.
-            What::Scenery { water: true, .. } => self.area(slot.at, 1.6, 0.1),
             What::Scenery { .. } => {
                 let (min, max) = self.held(slot, 0.3);
                 framed(min, max)
@@ -823,18 +783,11 @@ impl Stage {
 
     /// The stage seen from `view`, as straight RGBA rows.
     fn picture(&mut self, gpu: &Gpu, view: &CameraView) -> Result<Vec<u8>> {
-        let focus = [view.target.x, view.target.z];
         self.live.eye = Some(view.eye);
         self.live.view = Some(view.view_projection);
         let copy = |encoder: &mut wgpu::CommandEncoder| self.capture.copy(encoder);
         // A few frames, so what follows the view (shadows, streamed detail) settles.
         for i in 0..4 {
-            self.live.feed_ripples(
-                &mut self.renderer,
-                &self.loaded.scene,
-                i as f32 / 60.0,
-                focus,
-            );
             let hook: Option<&dyn Fn(&mut wgpu::CommandEncoder)> =
                 if i == 3 { Some(&copy) } else { None };
             self.renderer

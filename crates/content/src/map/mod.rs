@@ -148,10 +148,7 @@ pub enum WeatherKind {
     Rain,
     Snow,
     Spores,
-    /// Sunlight in shafts through the air.
-    GodRays,
-    /// An enchanted evening: a soft violet-blue cast and fireflies drifting low over the
-    /// ground (D92).
+    /// Fireflies drifting low over the ground (D92).
     EnchantedForest,
 }
 
@@ -183,10 +180,6 @@ pub struct EnvironmentConditions {
     pub water: Option<String>,
     /// Fog fields over the atmosphere's (`max: 0` turns a fog off).
     pub fog: Option<look::MapFog>,
-    /// Light fields over the atmosphere's.
-    pub light: Option<look::MapLight>,
-    /// Grade fields over the atmosphere's.
-    pub grade: Option<look::MapGrade>,
 }
 
 /// Minutes of match time per day when a map does not say (the old game's ten).
@@ -234,7 +227,7 @@ pub struct Decal {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Landscape {
     pub environment: EnvironmentConditions,
-    /// The ground drawn as an Unreal-style landscape (under trial, docs/renderer.md, the Unreal lighting model, D182):
+    /// The ground drawn as an Unreal-style landscape (docs/renderer.md, the lighting model, D182):
     /// a landscape asset's id. Without it the blocks' terrain is drawn.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ground: Option<String>,

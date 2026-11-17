@@ -66,11 +66,11 @@ pub fn hero_actions(b: &mut Beat) {
                 });
                 let max_mana = stats.map_or(0, |s| s.max_mana);
                 let missing_mana = f64::from(max_mana) - f64::from(gear.mana);
-                let near = fighting(active.map_or(8.0, |a| {
+                let near = fighting(active.map_or(4.0, |a| {
                     if a.radius > 0 {
                         f64::from(a.radius)
                     } else {
-                        8.0
+                        4.0
                     }
                 }));
                 if heal > 0 && missing >= (f64::from(heal) * 0.65).min(f64::from(max_hp) * 0.35) {
@@ -114,7 +114,7 @@ pub fn hero_actions(b: &mut Beat) {
         if f.casting(hero) || f.stunned(hero) {
             continue;
         }
-        if fighting(18.0) || powers::pickup_target(f, hero).is_some() {
+        if fighting(9.0) || powers::pickup_target(f, hero).is_some() {
             continue;
         }
         let mut items: Vec<&Known> = f
@@ -123,7 +123,7 @@ pub fn hero_actions(b: &mut Beat) {
             .filter(|e| {
                 e.item
                     && !e.remembered
-                    && dist(e.p, hero.p) <= 12.0
+                    && dist(e.p, hero.p) <= 6.0
                     && b.s
                         .inspected
                         .get(&format!("item:{}", e.id))
@@ -192,7 +192,7 @@ pub fn reactions(b: &mut Beat) {
             .hostiles
             .iter()
             .map(|&i| f.at(i))
-            .filter(|e| combat_of(e).is_some_and(|c| dist(e.p, worker.p) < c.range + 5.0))
+            .filter(|e| combat_of(e).is_some_and(|c| dist(e.p, worker.p) < c.range + 2.5))
             .collect();
         let memory = b.s.damage.get(&worker.id).copied();
         if let Some(threat) = danger.first()
@@ -255,7 +255,7 @@ pub fn reactions(b: &mut Beat) {
             .iter()
             .map(|&i| f.at(i))
             .filter(|e| {
-                combat_of(e).is_some_and(|c| dist(e.p, soldier.p) < 14f64.max(c.range + 6.0))
+                combat_of(e).is_some_and(|c| dist(e.p, soldier.p) < 7f64.max(c.range + 3.0))
             })
             .collect();
         let health = f64::from(soldier.hp.unwrap_or(0)) / f64::from(f.max_hp(soldier));
@@ -291,15 +291,15 @@ pub fn reactions(b: &mut Beat) {
         let score = |e: &Known| {
             dist(soldier.p, e.p) * 2.0
                 + f64::from(e.hp.unwrap_or(0)) / f.damage(e, soldier).max(1.0)
-                - if f.def(e).is_hero() { 10.0 } else { 0.0 }
+                - if f.def(e).is_hero() { 5.0 } else { 0.0 }
                 - combat_of(e).map_or(0.0, |c| c.range)
         };
         let target = local
             .iter()
             .filter(|e| {
                 dist(e.p, center) <= pursuit
-                    || dist(e.p, f.home) < 20.0
-                    || combat_of(e).is_some_and(|c| dist(e.p, soldier.p) <= c.range + 2.0)
+                    || dist(e.p, f.home) < 10.0
+                    || combat_of(e).is_some_and(|c| dist(e.p, soldier.p) <= c.range + 1.0)
             })
             .min_by(|a, b| score(a).total_cmp(&score(b)).then(a.id.cmp(&b.id)));
         let Some(target) = target else {
@@ -311,7 +311,7 @@ pub fn reactions(b: &mut Beat) {
         }
         let profiles = f.input.profiles();
         let reach =
-            profiles.get(soldier.def).body.radius + profiles.get(target.def).body.radius + 3.0;
+            profiles.get(soldier.def).body.radius + profiles.get(target.def).body.radius + 1.5;
         let target_combat = combat_of(target).expect("combat");
         // Limited archer spacing: only after a shot and only when a melee threat is close.
         // The old check compared the remaining cooldown with the match tick, so it never
@@ -325,8 +325,8 @@ pub fn reactions(b: &mut Beat) {
         {
             let d = dist(soldier.p, target.p).max(1.0);
             let p = Pt::new(
-                soldier.p.x + (soldier.p.x - target.p.x) / d * 3.0,
-                soldier.p.y + (soldier.p.y - target.p.y) / d * 3.0,
+                soldier.p.x + (soldier.p.x - target.p.x) / d * 1.5,
+                soldier.p.y + (soldier.p.y - target.p.y) / d * 1.5,
             );
             if dist(p, center) <= pursuit {
                 let destination = f.nearest_safe(p, &[si]);

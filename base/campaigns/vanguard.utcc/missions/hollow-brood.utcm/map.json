@@ -11,8 +11,8 @@
         "x": 134,
         "y": 298
       },
-      "aggroRange": 10,
-      "leash": 22,
+      "aggroRange": 5,
+      "leash": 11,
       "aggression": "players",
       "lootPool": "loot.camp.easy"
     },
@@ -27,8 +27,8 @@
         "x": 74,
         "y": 194
       },
-      "aggroRange": 11,
-      "leash": 24,
+      "aggroRange": 6,
+      "leash": 12,
       "aggression": "players",
       "fixedDrops": [
         "item.resin-salve"
@@ -43,8 +43,8 @@
         "x": 72,
         "y": 112
       },
-      "aggroRange": 8,
-      "leash": 16,
+      "aggroRange": 4,
+      "leash": 8,
       "aggression": "players"
     },
     {
@@ -57,8 +57,8 @@
         "x": 306,
         "y": 294
       },
-      "aggroRange": 10,
-      "leash": 22,
+      "aggroRange": 5,
+      "leash": 11,
       "aggression": "players",
       "lootPool": "loot.camp.easy"
     },
@@ -72,8 +72,8 @@
         "x": 200,
         "y": 106
       },
-      "aggroRange": 10,
-      "leash": 22,
+      "aggroRange": 5,
+      "leash": 11,
       "aggression": "players",
       "lootPool": "loot.camp.easy"
     },
@@ -88,8 +88,8 @@
         "x": 272,
         "y": 158
       },
-      "aggroRange": 12,
-      "leash": 20,
+      "aggroRange": 6,
+      "leash": 10,
       "aggression": "players",
       "fixedDrops": [
         "item.thornband",
@@ -105,8 +105,8 @@
         "x": 215,
         "y": 48
       },
-      "aggroRange": 4,
-      "leash": 12,
+      "aggroRange": 2,
+      "leash": 6,
       "aggression": "passive",
       "lootPool": "loot.camp.medium"
     },
@@ -119,8 +119,8 @@
         "x": 110,
         "y": 288
       },
-      "aggroRange": 3,
-      "leash": 30,
+      "aggroRange": 2,
+      "leash": 15,
       "aggression": "passive"
     }
   ],
@@ -210,8 +210,8 @@
       "definition": "building.neutral.amber-cache",
       "owner": "none",
       "position": {
-        "x": 69.5,
-        "y": 305.5
+        "x": 70.5,
+        "y": 306.5
       },
       "rotation": 0,
       "initialState": {
@@ -225,8 +225,8 @@
       "definition": "building.neutral.amber-cache",
       "owner": "none",
       "position": {
-        "x": 93.5,
-        "y": 329.5
+        "x": 94.5,
+        "y": 330.5
       },
       "rotation": 0,
       "initialState": {
@@ -347,8 +347,8 @@
       "definition": "building.neutral.amber-cache",
       "owner": "none",
       "position": {
-        "x": 73.5,
-        "y": 113.5
+        "x": 74.5,
+        "y": 114.5
       },
       "rotation": 0,
       "initialState": {
@@ -414,8 +414,8 @@
       "definition": "building.neutral.sap-spring",
       "owner": "none",
       "position": {
-        "x": 261.5,
-        "y": 237.5
+        "x": 262.5,
+        "y": 238.5
       },
       "rotation": 0
     },
@@ -444,8 +444,8 @@
       "definition": "building.neutral.supply-crate",
       "owner": "none",
       "position": {
-        "x": 305.5,
-        "y": 293.5
+        "x": 306.5,
+        "y": 294.5
       },
       "rotation": 0,
       "initialState": {
@@ -535,8 +535,8 @@
       "definition": "building.neutral.rubble",
       "owner": "none",
       "position": {
-        "x": 329.5,
-        "y": 145.5
+        "x": 330.5,
+        "y": 146.5
       },
       "rotation": 0,
       "initialState": {
@@ -592,8 +592,8 @@
       "definition": "building.neutral.sap-spring",
       "owner": "none",
       "position": {
-        "x": 337.5,
-        "y": 165.5
+        "x": 338.5,
+        "y": 166.5
       },
       "rotation": 0
     },

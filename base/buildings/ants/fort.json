@@ -7,14 +7,14 @@
     "armor": 5,
     "armorType": "structure"
   },
-  "vision": 42,
+  "vision": 21,
   "footprint": {
-    "width": 20,
-    "depth": 20
+    "width": 10,
+    "depth": 10
   },
   "entrance": {
     "x": 0.5,
-    "y": 10.5
+    "y": 5.5
   },
   "creation": {
     "method": "construct",
@@ -39,7 +39,7 @@
       "dropoff": true,
       "gathering": {
         "item": "item.nectar",
-        "radius": 40
+        "radius": 20
       }
     },
     "production": {
@@ -79,7 +79,7 @@
   },
   "tunnel": {
     "intervalTicks": 12,
-    "speed": 60
+    "speed": 30
   },
   "upgrade": {
     "target": "building.ants.great-mound",

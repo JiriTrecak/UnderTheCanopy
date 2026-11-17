@@ -13,7 +13,7 @@
         "mode": "burst",
         "lifetimeTicks": 18,
         "rate": 16,
-        "speed": 6.0,
+        "speed": 3.0,
         "speedVariation": 0.5,
         "direction": {
           "x": 0,
@@ -21,11 +21,11 @@
           "z": 0
         },
         "coneDegrees": 70,
-        "gravity": 12,
+        "gravity": 6,
         "drag": 0.3,
-        "spawnRadius": 0.15,
-        "startSize": 0.3,
-        "endSize": 0.04,
+        "spawnRadius": 0.075,
+        "startSize": 0.15,
+        "endSize": 0.02,
         "spin": 0,
         "fadeIn": 0.0,
         "fadeOut": 0.5
@@ -36,7 +36,7 @@
       "accent": "#fff0b0",
       "durationTicks": 20,
       "count": 24,
-      "size": 0.22,
+      "size": 0.11,
       "height": 0,
       "blend": "additive",
       "intensity": 3.0,

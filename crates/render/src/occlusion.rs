@@ -1,4 +1,4 @@
-//! Unreal's screen-space ambient occlusion under the Unreal lighting model
+//! Unreal's screen-space ambient occlusion
 //! (`shaders/occlusion.wgsl`): a prepass of what the forward pass will shade (its shading
 //! normal and view depth), their three occlusion levels as compute passes, and the result
 //! written a pixel a word into the frame's volume buffer ([`crate::shade::ShadeGpu`]), where
@@ -10,7 +10,6 @@ use crate::camera::CameraView;
 pub const NORMAL_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgb10a2Unorm;
 /// The prepass's view depth, in world units.
 pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R32Float;
-const ZBUFFER_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 /// What the prepass's depth is cleared to: nothing there.
 const NOTHING: f32 = 1.0e6;
 /// Unreal's centimetres to a world unit (a metre).
@@ -57,7 +56,7 @@ pub fn targets() -> [Option<wgpu::ColorTargetState>; 2] {
 /// The depth state of the prepass's pipelines (reverse z, as the scene's).
 pub fn depth_state() -> wgpu::DepthStencilState {
     wgpu::DepthStencilState {
-        format: ZBUFFER_FORMAT,
+        format: crate::targets::DEPTH_FORMAT,
         depth_write_enabled: Some(true),
         depth_compare: Some(wgpu::CompareFunction::Greater),
         stencil: wgpu::StencilState::default(),
@@ -83,7 +82,6 @@ pub struct OcclusionGpu {
     pub size: [u32; 2],
     normal: wgpu::TextureView,
     depth: wgpu::TextureView,
-    zbuffer: wgpu::TextureView,
     params: wgpu::Buffer,
     /// Each step: its pipeline, bind group and the texels it covers.
     steps: Vec<(wgpu::ComputePipeline, wgpu::BindGroup, [u32; 2])>,
@@ -132,17 +130,12 @@ impl OcclusionGpu {
         let half_float = wgpu::TextureFormat::Rgba16Float;
         let normal = texture("occlusion normal", size, NORMAL_FORMAT, drawn);
         let depth = texture("occlusion depth", size, DEPTH_FORMAT, drawn);
-        let zbuffer = texture(
-            "occlusion z",
-            size,
-            ZBUFFER_FORMAT,
-            wgpu::TextureUsages::RENDER_ATTACHMENT,
-        );
         let farthest = texture("occlusion farthest", half, r32, computed);
         let setup_half = texture("occlusion setup half", half, half_float, computed);
         let setup_quarter = texture("occlusion setup quarter", quarter, half_float, computed);
         let open_quarter = texture("occlusion quarter", quarter, r32, computed);
         let open_half = texture("occlusion half", half, r32, computed);
+        let open_full = texture("occlusion full", size, r32, computed);
         let params = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("occlusion"),
             size: size_of::<Params>() as u64,
@@ -287,7 +280,17 @@ impl OcclusionGpu {
                 (3, Read(&farthest)),
                 (5, Read(&setup_half)),
                 (11, Read(&open_half)),
+                (14, Write(&open_full, r32)),
+            ],
+            size,
+        ));
+        steps.push(step(
+            "cs_denoise",
+            &[
+                (0, Uniform(&params)),
+                (2, Read(&depth)),
                 (13, Result(result)),
+                (15, Read(&open_full)),
             ],
             size,
         ));
@@ -295,7 +298,6 @@ impl OcclusionGpu {
             size,
             normal,
             depth,
-            zbuffer,
             params,
             steps,
             three_levels,
@@ -304,13 +306,12 @@ impl OcclusionGpu {
 
     /// The prepass: record what the forward pass will shade into it (`fs_occlusion`
     /// fragments: the shading normal and the view depth).
-    /// `scene_depth`: the scene's own depth (one sample a pixel) to draw into and keep, so
-    /// the forward pass shades only what the prepass left visible, as Unreal's prepass
-    /// serves its base pass; none: a depth of its own.
+    /// `scene_depth`: the scene's own depth to draw into and keep, so the forward pass shades
+    /// only what the prepass left visible, as Unreal's prepass serves its base pass.
     pub fn prepass<'a>(
         &'a self,
         encoder: &'a mut wgpu::CommandEncoder,
-        scene_depth: Option<&'a wgpu::TextureView>,
+        scene_depth: &'a wgpu::TextureView,
     ) -> wgpu::RenderPass<'a> {
         let cleared = |r: f64, g: f64, b: f64| wgpu::Operations {
             load: wgpu::LoadOp::Clear(wgpu::Color { r, g, b, a: 1.0 }),
@@ -333,14 +334,10 @@ impl OcclusionGpu {
                 }),
             ],
             depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: scene_depth.unwrap_or(&self.zbuffer),
+                view: scene_depth,
                 depth_ops: Some(wgpu::Operations {
                     load: wgpu::LoadOp::Clear(0.0),
-                    store: if scene_depth.is_some() {
-                        wgpu::StoreOp::Store
-                    } else {
-                        wgpu::StoreOp::Discard
-                    },
+                    store: wgpu::StoreOp::Store,
                 }),
                 stencil_ops: None,
             }),

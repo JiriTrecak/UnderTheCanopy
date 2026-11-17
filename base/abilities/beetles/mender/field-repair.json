@@ -17,7 +17,7 @@
       "ally"
     ],
     "allowSelf": false,
-    "range": 6,
+    "range": 3,
     "outOfRange": "reject",
     "includeBuildings": true
   },
@@ -45,7 +45,7 @@
     "channel": {
       "waves": 4,
       "intervalTicks": 40,
-      "tetherRange": 8
+      "tetherRange": 4
     }
   },
   "onRelease": [

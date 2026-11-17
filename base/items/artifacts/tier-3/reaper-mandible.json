@@ -12,7 +12,7 @@
     "maxHp": 0,
     "onHit": {
       "every": 4,
-      "radius": 3,
+      "radius": 2,
       "targets": 4,
       "attackDamagePermille": 500,
       "damageType": "hero"

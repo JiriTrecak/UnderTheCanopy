@@ -598,7 +598,7 @@ impl<'a> Frame<'a> {
         let cooldown = cooldown.unwrap_or(f64::from(c.cooldown_ticks));
         let k = self.input.catalog.content.rules.armor_coefficient;
         (hp.max(0.0) / armor_multiplier(k, armor) * damage * 40.0 / cooldown).sqrt()
-            * if c.range > 3.0 { 1.2 } else { 1.0 }
+            * if c.range > 1.5 { 1.2 } else { 1.0 }
     }
 
     /// Damage `attacker`'s weapon does to `target` (old `damage`).

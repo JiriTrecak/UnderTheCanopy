@@ -2,7 +2,7 @@
 //! Select: what is selected, with its turn, drops, wares and fields. Terrain, Ground,
 //! Foliage and Doodads: the chosen tool's settings (`strip.rs`), the lights' (`lights.rs`).
 //! Map: the map's own settings (its name, description and picture, its size, its biome,
-//! weather, time of day, atmosphere and sun, a mission's players and tech, symmetry, its
+//! weather, time of day, atmosphere and water, a mission's players and tech, symmetry, its
 //! script). Debug: the views and overlays for checking it.
 
 use super::{Picked, catalog, palette::Palette};
@@ -39,11 +39,10 @@ const SIZES: [(&str, u32, u32); 4] = [
 const TIMES: [(&str, f64); 4] = [("Dawn", 6.5), ("Day", 12.0), ("Dusk", 18.0), ("Night", 0.0)];
 
 /// Weather a map can have: (kind, name).
-const WEATHER: [(WeatherKind, &str); 4] = [
+const WEATHER: [(WeatherKind, &str); 3] = [
     (WeatherKind::Clear, "None"),
     (WeatherKind::Rain, "Rain"),
     (WeatherKind::Snow, "Snow"),
-    (WeatherKind::GodRays, "God rays"),
 ];
 
 /// The panel's state between frames: the size being set, the picture shown.
@@ -378,8 +377,8 @@ fn map_settings(
         ui.weak(format!("{hours:.2} hours pass a minute"));
     }
     if next != (weather, hour, dynamic, day_minutes) {
-        // Only the fields that changed: the atmosphere and the map's own light, grade
-        // and fog stay as they are.
+        // Only the fields that changed: the atmosphere and the map's own fog stay as
+        // they are.
         let mut fields = vec![
             ("hour", Some(json!(next.1))),
             ("playing", Some(json!(next.2))),
@@ -426,10 +425,6 @@ fn map_settings(
             &[("water", chosen.map(Value::String))],
         ));
     }
-
-    // --- Sun (the light layer's, M7) ---------------------------------------------------
-    section(ui, "Sun");
-    super::lights::sun_fields(ui, session, Some(docs), edits);
 
     // --- Tech (a campaign mission's) -------------------------------------------------
     if session.mission.as_ref().is_some_and(|m| m.step.is_some()) {
@@ -597,14 +592,12 @@ fn select(
     }
 }
 
-/// An atmosphere the picker offers: id, name, what it is about, and the sun's colour
-/// over the day (sRGB, at its relative strength).
+/// An atmosphere the picker offers: id, name, what it is about.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AtmosphereInfo {
     pub id: String,
     pub name: String,
     pub description: String,
-    pub strip: Vec<[u8; 3]>,
 }
 
 /// One undo step setting (or, for `None`, removing) fields of the map's
@@ -661,29 +654,6 @@ pub(crate) fn environment_edit(
     let mut edit = step(session, label, commands);
     edit.merge = Some(format!("{}/landscape/environment {label}", session.root));
     edit
-}
-
-/// The sun over the day as a strip of colour, `rect` wide.
-pub fn paint_strip(ui: &Ui, rect: egui::Rect, strip: &[[u8; 3]]) {
-    if strip.is_empty() {
-        ui.painter().rect_filled(rect, 3, SELECTED);
-        return;
-    }
-    let w = rect.width() / strip.len() as f32;
-    for (i, c) in strip.iter().enumerate() {
-        let r = egui::Rect::from_min_size(
-            egui::pos2(rect.left() + i as f32 * w, rect.top()),
-            vec2(w + 0.5, rect.height()),
-        );
-        ui.painter()
-            .rect_filled(r, 0, egui::Color32::from_rgb(c[0], c[1], c[2]));
-    }
-    ui.painter().rect_stroke(
-        rect,
-        3,
-        egui::Stroke::new(1.0, BORDER),
-        egui::StrokeKind::Inside,
-    );
 }
 
 /// The water picker (D171): the biome's own water, or any water profile of the packages
@@ -750,11 +720,7 @@ fn atmosphere_picker(
         TEXT,
     );
     if let Some(a) = shown {
-        let strip = egui::Rect::from_min_max(
-            egui::pos2(rect.left() + 10.0, rect.bottom() - 14.0),
-            egui::pos2(rect.right() - 10.0, rect.bottom() - 7.0),
-        );
-        paint_strip(ui, strip, &a.strip);
+        describe(ui, rect.shrink2(vec2(10.0, 0.0)), &a.description);
     }
     let mut chosen = None;
     egui::Popup::from_toggle_button_response(&response)
@@ -790,11 +756,7 @@ fn atmosphere_picker(
                             egui::FontId::proportional(13.0),
                             TEXT,
                         );
-                        let strip = egui::Rect::from_min_max(
-                            egui::pos2(rect.left() + 8.0, rect.bottom() - 16.0),
-                            egui::pos2(rect.right() - 8.0, rect.bottom() - 7.0),
-                        );
-                        paint_strip(ui, strip, &a.strip);
+                        describe(ui, rect.shrink2(vec2(8.0, 0.0)), &a.description);
                         let row = if a.description.is_empty() {
                             row
                         } else {
@@ -808,6 +770,22 @@ fn atmosphere_picker(
                 });
         });
     chosen.filter(|c| c.as_deref() != current)
+}
+
+/// An atmosphere's description on one line along the bottom of `rect`, cut to fit.
+fn describe(ui: &Ui, rect: egui::Rect, description: &str) {
+    let mut job = egui::text::LayoutJob::simple_singleline(
+        description.to_string(),
+        egui::FontId::proportional(11.0),
+        MUTED,
+    );
+    job.wrap = egui::text::TextWrapping::truncate_at_width(rect.width());
+    let galley = ui.painter().layout_job(job);
+    ui.painter().galley(
+        egui::pos2(rect.left(), rect.bottom() - 7.0 - galley.size().y),
+        galley,
+        MUTED,
+    );
 }
 
 /// A setting of package.json at `pointer` (its name, its description).

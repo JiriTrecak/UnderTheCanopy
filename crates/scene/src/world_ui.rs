@@ -10,7 +10,7 @@ use canopy_assets::Pack;
 use canopy_content::Content;
 use canopy_render::{
     CameraView,
-    water::ripples::WaterField,
+    water::WaterField,
     world_ui::{AtlasImage, GroundVertex, OverlayVertex, WorldUiFrame, overlay},
 };
 use canopy_sim::teams::Relation;
@@ -696,8 +696,8 @@ impl WorldUi {
             {
                 let (dx, dz) = (from.x - to.0, from.z - to.1);
                 let len = (dx * dx + dz * dz).sqrt().max(1e-3);
-                to.0 += dx / len * 1.3;
-                to.1 += dz / len * 1.3;
+                to.0 += dx / len * 0.65;
+                to.1 += dz / len * 0.65;
             }
             let color = self.player_color(b.owner);
             rally_marker(
@@ -744,7 +744,7 @@ impl WorldUi {
             let p = at(b);
             let chosen = selected(b.id);
             if health_bar_visible(b, chosen, input.health)
-                && let Some(anchor) = project(camera, size, p + Vec3::Y * (b.height + 0.25))
+                && let Some(anchor) = project(camera, size, p + Vec3::Y * (b.height + 0.125))
             {
                 let has_mana = b.max_mana > 0;
                 let (w, h) = (
@@ -800,7 +800,7 @@ impl WorldUi {
             if b.unpowered
                 && b.building
                 && !b.remembered
-                && let Some(anchor) = project(camera, size, p + Vec3::Y * (b.height + 0.25))
+                && let Some(anchor) = project(camera, size, p + Vec3::Y * (b.height + 0.125))
             {
                 unpowered_badge(out, [anchor.x, anchor.y - 27.0 * s], s);
             }
@@ -812,14 +812,14 @@ impl WorldUi {
                         continue;
                     };
                     let offset = Vec3::new(
-                        ((k % 6) as f32 - (columns as f32 - 1.0) / 2.0) * 0.37,
-                        b.height + 0.42 + (k / 6) as f32 * 0.37,
+                        ((k % 6) as f32 - (columns as f32 - 1.0) / 2.0) * 0.185,
+                        b.height + 0.21 + (k / 6) as f32 * 0.185,
                         0.0,
                     );
                     let Some(c) = project(camera, size, p + offset) else {
                         continue;
                     };
-                    let half = 0.34 * c.pixels_per_metre * 0.5;
+                    let half = 0.17 * c.pixels_per_metre * 0.5;
                     let v = |x: f32, y: f32, u: f32, t: f32| OverlayVertex {
                         position: [x, y],
                         uv: [u, t],
@@ -839,7 +839,7 @@ impl WorldUi {
             if let (Some((workers, wanted)), Some(font)) = (b.workforce, &self.font)
                 && !b.remembered
                 && b.hp.is_some_and(|hp| hp > 0)
-                && let Some(anchor) = project(camera, size, p + Vec3::Y * (b.height + 1.4))
+                && let Some(anchor) = project(camera, size, p + Vec3::Y * (b.height + 0.7))
             {
                 text.clear();
                 let _ = write!(text, "Workers {workers}/{wanted}");
@@ -956,7 +956,7 @@ fn solid(out: &mut WorldUiFrame, [x0, y0, x1, y1]: [f32; 4], color: [f32; 4]) {
 /// A building's contact shadow: its reach beyond the footprint (a share of the shorter
 /// side, kept within metres), its darkness at the base, its footprint corners' rounding
 /// (a share of the shorter half side) and the grid it is draped with (points per side).
-const CONTACT_REACH: (f32, f32, f32) = (0.16, 1.0, 2.4);
+const CONTACT_REACH: (f32, f32, f32) = (0.16, 0.5, 1.2);
 const CONTACT_ALPHA: f32 = 0.38;
 const CONTACT_CORNER: f32 = 0.35;
 const CONTACT_GRID: usize = 14;
@@ -1172,9 +1172,9 @@ fn box_in_frustum(frustum: &[glam::Vec4; 6], min: Vec3, max: Vec3) -> bool {
 /// A hero's glow: its radius in body radii (kept within metres), its alpha at the
 /// centre, and its light's height (metres), reach (glow radii) and strength.
 const HERO_GLOW_RADIUS: f32 = 2.2;
-const HERO_GLOW_SIZES: (f32, f32) = (2.5, 5.5);
+const HERO_GLOW_SIZES: (f32, f32) = (1.25, 2.75);
 const HERO_GLOW_ALPHA: f32 = 0.32;
-const HERO_LIGHT_HEIGHT: f32 = 1.7;
+const HERO_LIGHT_HEIGHT: f32 = 0.85;
 const HERO_LIGHT_RANGE: f32 = 1.8;
 const HERO_LIGHT: f32 = 1.2;
 
@@ -1217,7 +1217,7 @@ fn circle(
     hover: bool,
 ) {
     let color = linear(hex);
-    let width = (0.07 + radius * 0.025).min(0.2) * if hover { 0.7 } else { 1.0 };
+    let width = (0.035 + radius * 0.025).min(0.1) * if hover { 0.7 } else { 1.0 };
     let opacity = if hover { 0.5 } else { 1.0 };
     let (inner, outer) = (PROFILE[0].1, PROFILE[PROFILE.len() - 1].1);
     let ring = ring();
@@ -1449,7 +1449,7 @@ fn placement(
     }
     // The entrance: a small diamond lying on the ground.
     let e = point(mark.entrance[0], mark.entrance[1]) + Vec3::Y * 0.12;
-    let r = 0.35;
+    let r = 0.175;
     let c = [1.0, 0.85, 0.34, 0.9];
     let v = |p: Vec3| GroundVertex {
         position: p.to_array(),
@@ -1623,8 +1623,8 @@ fn marker(
         let (Some(a), Some(b), Some(c), Some(d)) = (
             at(a0, m.radius),
             at(a1, m.radius),
-            at(a1, m.radius + 0.12),
-            at(a0, m.radius + 0.12),
+            at(a1, m.radius + 0.06),
+            at(a0, m.radius + 0.06),
         ) else {
             continue;
         };
@@ -1656,7 +1656,7 @@ fn rally_marker(
     seconds: f32,
     id: u32,
 ) {
-    const FLAG_SCALE: f32 = 1.6;
+    const FLAG_SCALE: f32 = 0.8;
     const POLE: f32 = 1.9;
     const BANNER: (f32, f32) = (0.78, 0.46);
     let ground = field.walk(tx, tz, to_surface);
@@ -1671,8 +1671,8 @@ fn rally_marker(
         let surface = if t < 0.5 { from_surface } else { to_surface };
         Vec3::new(x, field.walk(x, z, surface) + 0.14, z)
     };
-    let (dash, gap) = (0.55, 0.35);
-    let offset = -seconds * 1.4;
+    let (dash, gap) = (0.275, 0.175);
+    let offset = -seconds * 0.7;
     for i in 0..steps {
         let (t0, t1) = (i as f32 / steps as f32, (i + 1) as f32 / steps as f32);
         // Only the dashed parts of this sample.

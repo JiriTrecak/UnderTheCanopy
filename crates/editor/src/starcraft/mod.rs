@@ -489,7 +489,7 @@ pub fn convert(
     let mut taken: Vec<[f64; 4]> = map
         .player_starts
         .iter()
-        .map(|s| [s.x - 12.0, s.z - 12.0, s.x + 12.0, s.z + 12.0])
+        .map(|s| [s.x - 6.0, s.z - 6.0, s.x + 6.0, s.z + 6.0])
         .collect();
     let mut place = |definition: &canopy_content::game::Definition,
                      at: (f64, f64),
@@ -499,10 +499,10 @@ pub fn convert(
         let (w, h) = definition
             .footprint
             .as_ref()
-            .map_or((4, 4), |f| (f.width, f.depth));
+            .map_or((2, 2), |f| (f.width, f.depth));
         let lattice = |v: f64, s: u32| {
             let offset = f64::from(s) / 2.0 - 0.5;
-            ((v - offset) / 4.0).round() * 4.0 + offset
+            ((v - offset) / 2.0).round() * 2.0 + offset
         };
         let (hw, hh) = (f64::from(w) / 2.0, f64::from(h) / 2.0);
         // The nearest lattice spot where it may stand, clear of what is placed.
@@ -510,8 +510,8 @@ pub fn convert(
             .flat_map(|j| (-2i32..=2).map(move |i| (i, j)))
             .map(|(i, j)| {
                 (
-                    lattice(at.0, w) + f64::from(i) * 4.0,
-                    lattice(at.1, h) + f64::from(j) * 4.0,
+                    lattice(at.0, w) + f64::from(i) * 2.0,
+                    lattice(at.1, h) + f64::from(j) * 2.0,
                 )
             })
             .collect();

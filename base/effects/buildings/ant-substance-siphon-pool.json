@@ -16,8 +16,8 @@
       "accent": "#c4b2ff",
       "durationTicks": 90,
       "count": 1,
-      "size": 5,
-      "height": 0.4,
+      "size": 2.5,
+      "height": 0.2,
       "intensity": 3,
       "motion": {
         "opacity": {

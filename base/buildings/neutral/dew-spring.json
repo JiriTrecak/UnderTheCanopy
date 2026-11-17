@@ -3,16 +3,16 @@
   "model": "asset.models.props.neutral-dew-spring",
   "icon": "asset.portraits.buildings.neutral-dew-spring",
   "footprint": {
-    "width": 12,
-    "depth": 12
+    "width": 6,
+    "depth": 6
   },
   "entrance": {
     "x": 0.5,
-    "y": 6.5
+    "y": 3.5
   },
   "behaviors": {},
   "restoration": {
-    "radius": 8,
+    "radius": 4,
     "intervalTicks": 40,
     "mana": 2,
     "manaPermille": 20

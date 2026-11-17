@@ -91,7 +91,7 @@ impl BlockoutGpu {
                 },
                 primitive: wgpu::PrimitiveState::default(),
                 depth_stencil: Some(targets::scene_depth(true)),
-                multisample: targets::scene_multisample(false),
+                multisample: wgpu::MultisampleState::default(),
                 fragment: Some(wgpu::FragmentState {
                     module: &module,
                     entry_point: Some("fs_main"),

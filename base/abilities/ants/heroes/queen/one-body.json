@@ -2,7 +2,7 @@
   "id": "ability.ants.one-body",
   "activation": "passive",
   "aura": {
-    "radius": 10,
+    "radius": 5,
     "meleeOnly": false
   },
   "ranks": [

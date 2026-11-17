@@ -7,7 +7,7 @@
 /// A library module.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Module {
-    /// Group 0: the frame uniform, shadow map, canopy pattern, samplers, point lights.
+    /// Group 0: the frame uniform, shadow cascades, samplers, point lights.
     Frame,
     Color,
     Packing,
@@ -82,20 +82,8 @@ pub const MODEL_ROCK: &[Module] = &[
     Module::Material,
 ];
 
-/// The modules of the final pass (lit helpers for the canopy shade, and the view).
-pub const POST: &[Module] = &[
-    Module::Frame,
-    Module::Color,
-    Module::Packing,
-    Module::Dither,
-    Module::Team,
-    Module::Wind,
-    Module::Lighting,
-    Module::View,
-];
-
-/// The modules of the haze passes.
-pub const HAZE: &[Module] = &[Module::Frame, Module::Dither, Module::View];
+/// The modules of the final pass (the frame for the fog of war, colour helpers, the view).
+pub const POST: &[Module] = &[Module::Frame, Module::Color, Module::View];
 
 /// Library modules followed by a shader's own source.
 pub fn assemble(modules: &[Module], body: &str) -> String {
@@ -131,7 +119,6 @@ pub fn all() -> Vec<(&'static str, &'static [Module], &'static str)> {
             include_str!("../shaders/statics.wgsl"),
         ),
         ("water", LIT, include_str!("../shaders/water.wgsl")),
-        ("floor", LIT, include_str!("../shaders/floor.wgsl")),
         ("actors", MODEL, include_str!("../shaders/actors.wgsl")),
         (
             "effects",
@@ -149,7 +136,11 @@ pub fn all() -> Vec<(&'static str, &'static [Module], &'static str)> {
             include_str!("../shaders/graph_thumbs.wgsl"),
         ),
         ("minimap", &[], include_str!("../shaders/minimap.wgsl")),
-        ("portrait", &[], include_str!("../shaders/portrait.wgsl")),
+        (
+            "portrait",
+            &[Module::Color],
+            include_str!("../shaders/portrait.wgsl"),
+        ),
         (
             "world_ui",
             &[Module::Frame, Module::Color],
@@ -163,23 +154,7 @@ pub fn all() -> Vec<(&'static str, &'static [Module], &'static str)> {
             &[],
             include_str!("../shaders/grass_cull.wgsl"),
         ),
-        ("ripples", &[], include_str!("../shaders/ripples.wgsl")),
-        (
-            "caustics",
-            &[Module::Color],
-            include_str!("../shaders/caustics.wgsl"),
-        ),
-        (
-            "caustics_blur",
-            &[],
-            include_str!("../shaders/caustics_blur.wgsl"),
-        ),
         ("post", POST, include_str!("../shaders/post.wgsl")),
-        (
-            "contact",
-            &[Module::View],
-            include_str!("../shaders/contact.wgsl"),
-        ),
         (
             "finish",
             &[Module::Color, Module::View],
@@ -189,12 +164,6 @@ pub fn all() -> Vec<(&'static str, &'static [Module], &'static str)> {
             "bloom",
             &[Module::View],
             include_str!("../shaders/bloom.wgsl"),
-        ),
-        ("haze", HAZE, include_str!("../shaders/haze.wgsl")),
-        (
-            "surroundings",
-            LIT,
-            include_str!("../shaders/surroundings.wgsl"),
         ),
         ("motes", LIT, include_str!("../shaders/motes.wgsl")),
         ("blockout", LIT, include_str!("../shaders/blockout.wgsl")),

@@ -17,7 +17,7 @@
       "enemy"
     ],
     "allowSelf": false,
-    "range": 2,
+    "range": 1,
     "outOfRange": "reject",
     "filter": {
       "buildings": false

@@ -180,7 +180,7 @@ impl<'b, 'f, 'a> Planner<'b, 'f, 'a> {
             let (cx, cy) = compass.direction(k % 32, 32);
             let radius = match near {
                 Some(n) => f64::from(n.radius).min(near_radius + f64::from(ring % 3)),
-                None => 10.0 + half + f64::from(ring) * 6.0,
+                None => 5.0 + half + f64::from(ring) * 3.0,
             };
             let cursor = Pt::new(origin.x + cx * radius, origin.y + cy * radius);
             if let Some(action) = self.site(def, worker, cursor) {
@@ -201,7 +201,7 @@ impl<'b, 'f, 'a> Planner<'b, 'f, 'a> {
             let mut inside: Vec<(f64, Pt)> = Vec::new();
             for field in f.input.economy().network().fields(f.me) {
                 let centre = Pt::new(f64::from(field.x) / 1000.0, f64::from(field.y) / 1000.0);
-                let reach = (field.radius as f64 / 1000.0 - half - 1.0).max(0.0);
+                let reach = (field.radius as f64 / 1000.0 - half - 0.5).max(0.0);
                 for (ring, share) in [0.35, 0.6, 0.85, 1.0].into_iter().enumerate() {
                     for k in 0..16 {
                         let stagger = 0.5 * (ring % 2) as f64 * std::f64::consts::PI / 8.0;
@@ -505,7 +505,7 @@ fn next_well<'g>(
                             .as_ref()
                             .is_some_and(|o| o.source == on.source)
                 })
-                && !f.hostiles.iter().any(|&h| dist(f.at(h).p, s.point) < 16.0)
+                && !f.hostiles.iter().any(|&h| dist(f.at(h).p, s.point) < 8.0)
                 && failed.get(&key).is_none_or(|&t| t <= f.tick)
         });
         sites.sort_by(|a, b| {
@@ -585,7 +585,7 @@ fn wells(p: &mut Planner, defs: &[Def], army: usize) -> bool {
         );
     }
     // Out of sight: walk a worker there first (it builds on arrival, next beat).
-    if dist(at, site.point) < 12.0
+    if dist(at, site.point) < 6.0
         || p.b
             .s
             .inspected
@@ -626,7 +626,7 @@ pub(super) struct Expansion {
 /// never runs dry.
 const EXPANSION_RESERVE_PER_GATHERER: u32 = 600;
 /// Harvest sites this close together form one field.
-const FIELD_RADIUS: f64 = 16.0;
+const FIELD_RADIUS: f64 = 8.0;
 /// Camps this close to a field hold it.
 pub(super) const GUARD_RADIUS: f64 = 24.0;
 
@@ -819,7 +819,7 @@ fn expand(p: &mut Planner, e: Expansion) -> bool {
         return false;
     }
     // Camp creatures or enemies holding it are the army's to clear first (strategy).
-    if e.guard > 0.0 || f.hostiles.iter().any(|&h| dist(f.at(h).p, e.point) < 20.0) {
+    if e.guard > 0.0 || f.hostiles.iter().any(|&h| dist(f.at(h).p, e.point) < 10.0) {
         return false;
     }
     let Some(worker) = p.builder(d) else {
@@ -865,7 +865,7 @@ fn expand(p: &mut Planner, e: Expansion) -> bool {
         .halls
         .iter()
         .copied()
-        .filter(|&h| dist(h, e.point) < 3.0 * half + FIELD_RADIUS + 16.0)
+        .filter(|&h| dist(h, e.point) < 3.0 * half + FIELD_RADIUS + 8.0)
         .collect();
     spots.sort_by(|a, b| {
         dist(*a, e.point)
@@ -880,7 +880,7 @@ fn expand(p: &mut Planner, e: Expansion) -> bool {
     }
     // The nearest ring the field's clearance allows, on the side facing home first.
     for ring in 0..6 {
-        let radius = half + 8.0 + f64::from(ring) * 3.0;
+        let radius = half + 4.0 + f64::from(ring) * 1.5;
         let mut sites: Vec<(f64, Pt)> = (0..32)
             .map(|k| {
                 let (x, y) = compass.direction(k, 32);
@@ -1453,7 +1453,7 @@ fn run(p: &mut Planner) {
             let source = f.nearest_resource(f.home, |e| {
                 !e.remembered
                     && Some(e.def) == source_def
-                    && !f.hostiles.iter().any(|&h| dist(f.at(h).p, e.p) < 16.0)
+                    && !f.hostiles.iter().any(|&h| dist(f.at(h).p, e.p) < 8.0)
                     && f.geo.connected(f.home, e.p)
             });
             if let Some(source) = source {
@@ -1727,7 +1727,7 @@ fn run(p: &mut Planner) {
                         .behaviors
                         .combat
                         .as_ref()
-                        .is_some_and(|c| c.range > 3.0)
+                        .is_some_and(|c| c.range > 1.5)
                 })
                 .count() as f64
                 / n;
@@ -1747,7 +1747,7 @@ fn run(p: &mut Planner) {
                 / n
                 / 1000.0;
             let shaped = armor
-                * if c.range > 3.0 {
+                * if c.range > 1.5 {
                     1.2 - ranged * 0.3
                 } else {
                     1.0 + ranged * 0.3
@@ -1991,7 +1991,7 @@ fn harvesting(p: &mut Planner, workers: &[&Known]) {
                 && has_room(r)
                 && f.open(r)
                 && f.geo.connected(w.p, r.p)
-                && !hostile_near(r, 12.0)
+                && !hostile_near(r, 6.0)
         });
         if let Some(r) = replacement
             && p.emit(
@@ -2095,7 +2095,7 @@ fn harvesting(p: &mut Planner, workers: &[&Known]) {
                 && has_room(r)
                 && f.open(r)
                 && f.geo.connected(f.home, r.p)
-                && !hostile_near(r, 12.0)
+                && !hostile_near(r, 6.0)
         });
         if let Some(target) = target {
             let reason = if rebalanced {

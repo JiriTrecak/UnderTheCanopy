@@ -256,7 +256,7 @@ impl WorldUiGpu {
                 },
                 ..targets::scene_depth(false)
             }),
-            multisample: targets::scene_multisample(false),
+            multisample: wgpu::MultisampleState::default(),
             fragment: Some(wgpu::FragmentState {
                 module: &module,
                 entry_point: Some("fs_ground"),

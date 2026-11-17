@@ -69,7 +69,7 @@ The rest of this section serves that rule.
 ## Scale: the world is enormous
 
 Ranked by effect for the cost:
-1. **Giants on the border.** Trunks, roots and fern fronds rise out of frame at the map's edges; their tops are never seen. The surroundings forest (renderer §surroundings) is brought into view at the play pitch, where the map fit hides it today.
+1. **Giants on the border.** Trunks, roots and fern fronds rise out of frame at the map's edges; their tops are never seen. Nothing is generated beyond the map's edge (the RTS camera only): the frame's own scenery carries the border.
 2. **Landmarks inside the map**, one to three per map. Each is a forest-floor object used as terrain:
 
    | Object | Plays as |
@@ -352,7 +352,6 @@ The target is unchanged: 60 FPS on a base M1 with about 400 units (plan). Most o
 **Rendering it:**
 - Map: `tools/maps/lookdev_fall.py`. It runs on Blender's bundled Python, which has numpy.
 - Overhead shot: `just shot --map lookdev-fall --camera 240,240,2.1 --hour 16.5`.
-- Third-person shot: `canopy shot --map lookdev-fall --play --input "focus:warrior;key:J"`.
 - The map's layout is traced on the target in pixel coordinates and projected through the game camera, so the shot frames the same composition.
 
 **What it uses:**
@@ -375,7 +374,7 @@ The target is unchanged: 60 FPS on a base M1 with about 400 units (plan). Most o
   | acorn | 700 |
   | amber crystals | 5k, emissive |
 
-- **Leaf and fern props from gpt-image cut-outs.** `tools/props/build_cards.py` keys out the white and bleeds the edge colour. It builds clusters of subdivided, gently curled cards, 144–240 triangles each, alpha-tested. Ferns arch off the ground, so they cast shadows and hold up in third person.
+- **Leaf and fern props from gpt-image cut-outs.** `tools/props/build_cards.py` keys out the white and bleeds the edge colour. It builds clusters of subdivided, gently curled cards, 144–240 triangles each, alpha-tested. Ferns arch off the ground, so they cast shadows.
 - **Water.** Two profiles: `water.fall-ford`, a pale, murky shallow ford units wade through, with sun glint (D63), given per cell through the map's water flow; and `water.fall-pool`, deep blue-black. Plus fallen leaves floating on both.
 - **Amber.** Crystals, tinted orange and faintly self-lit, in a crater dug into the heightfield, with damp soil in the bowl and pebbles thrown up on the rim. On this map they are scenery, not a mine, because a mine's foundation would flatten the crater.
 - **Light.** The `autumn-forest` biome: low warm sun from the side (`sunDirection` 120) for long diagonal trunk shadows; a highlight shoulder of 0.6; a darker, warmer grade; a vignette; drifting canopy light. No shipped map uses this biome.
@@ -389,7 +388,6 @@ The target is unchanged: 60 FPS on a base M1 with about 400 units (plan). Most o
 - **Pool.** The target's pool mirrors the dark trunks; ours is a flat dark blue with floating leaves.
 - **Amber.** The target's crystals are faceted and glow from within; ours read as a flat orange cluster at this zoom.
 - **Frame top.** The target's top edge is dark trunks and roots; ours shows more lit leaves there.
-- **Third person.** The fog of war greys everything beyond the unit's sight, and the Tripo trunks end in flat tops that show from eye level. Beyond the map there is still only haze and the old surroundings forest.
 
 **Transitions, Warcraft-style (2026-10-18).** The band where clean soil meets the litter, and the rim of the ford, is a debris layer of twigs and leaf crumbs on soil that breaks up into clumps and speckle. It is built the way Warcraft III builds tileset transitions:
 - **The atlas.** An atlas ground (`asset.terrain.lookdev-debris`, made by `tools/terrain/build_atlas.py` from one seamless gpt-image texture) has 16 corner-transition tiles, one per combination of covered cell corners, and 48 full-tile variants. The engine already picks a tile per texture cell from the four corners' paint (`atlas_codes`), as the Warcraft imports do.
@@ -399,10 +397,11 @@ The target is unchanged: 60 FPS on a base M1 with about 400 units (plan). Most o
 
 **Engine work this points to** (each a visible change to discuss first; the frame darkening, the per-instance tint and the painted frame are done, D63):
 - a scatter by mask instead of a placement script;
-- statics LOD for the giant props;
-- art for the surroundings forest at this quality, for third person.
+- statics LOD for the giant props.
 
 ### The canopy (2026-10-18, D64)
+
+*History: the third-person view, the forest beyond the map, the dust in the beams and the falling leaves are gone since the game keeps the RTS camera only; what the RTS view shows stays.*
 
 The same forest serves two cameras. From the RTS view it is a calm frame around a lit clearing; the canopy shows only as its moving shade and a whisper of light in the air. From the third-person view (J) it is a cathedral: giant oak and beech columns rising into a backlit ceiling, autumn saplings at ant height swaying in the wind, steep beams falling from the canopy's gaps, dust glinting in them, leaves spiralling down, and the distant forest soft with depth of field.
 
@@ -411,10 +410,6 @@ What the scene uses for it:
 - **Saplings:** a Tripo sapling with the same cards, 20 m tall, in the frame away from the clearing's rim.
 - **Leaf sprays:** gpt-image cut-outs of autumn oak, maple and beech twigs.
 - **Light:** `atmosphere.shaftElevation` 72° for beams from above, `overheadStrength` 0.08 for the RTS view, thin mist.
-- **Motes:** dust in the beams and falling maple leaves (`motes` in the biome).
-- **Surroundings:** the biome's distant rings now use the look-dev trunk, without the old fly agarics and logs, with a warmer haze.
-
-Still to do: the overhead leaf sheet beyond the map is the old procedural one; a painted far-forest backdrop; leaf litter that piles where the falling leaves land is not attempted.
 
 ## Underleaf: the campaign's forest biome (2026-10-22)
 
@@ -453,7 +448,7 @@ They are laid by the recipe's **`patches`** (soft noise patches over walkable gr
 - **ferns** (10–50 m): fern fronds, hart's-tongue and grass;
 - **giants** (24 m and deeper): fern crowns and parasols, leaning into view from beyond the playable rect.
 
-The camera sees only the frame's first 30–60 m inside the playable rect, so the visible band is litter, rim, seeds and mid layers, with towers and giants rising into view behind them. The surroundings' rings beyond the map now use the giants too (`giants-beech-trunk`, `giants-parasol`, `giants-branch`). Decals as before: leaves along every edge and cliff foot, sorrel on cliff tops and frame edges, a sprinkle of blossoms in the frame edge; none on open ground.
+The camera sees only the frame's first 30–60 m inside the playable rect, so the visible band is litter, rim, seeds and mid layers, with towers and giants rising into view behind them. Decals as before: leaves along every edge and cliff foot, sorrel on cliff tops and frame edges, a sprinkle of blossoms in the frame edge; none on open ground.
 
 **Giants' shadows: a shadow ceiling of 30 m** (`light.shadowCeiling`, new, per biome; D64's 75 m stays the default). A giant's parts more than 30 m above its base cast no shadow: a 70 m parasol keeps its stalk's long thin shadow, which still says how tall it is, but its 50 m cap no longer drops a 100 m disc of shade over a base; porcini (26 m), ink caps, ferns and clover cast their whole shadows. The trade-off: the tallest caps and crowns stand in view without a shadow of their own. From the RTS camera their shadow would fall far from them, so the eye does not miss it, and the playable ground keeps the map's own light and the canopy's moving dapple. A lower ceiling would also take the shadows of the mid-size towers, which carry most of the scale at the rim; at 75 m (the default) the forest-giants clearing lay under the parasols' cap shade (`before-giants` against `after-giants`).
 

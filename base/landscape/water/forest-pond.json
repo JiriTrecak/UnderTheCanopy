@@ -2,34 +2,37 @@
   "id": "water.forest-pond",
   "name": "Forest pond",
   "water": {
-    "calm": 0.3,
-    "shallowColor": "#4a4426",
-    "deepColor": "#141f19",
-    "clarity": 1.2,
-    "rippleScale": 0.15,
-    "rippleStrength": 0.035,
-    "foamStrength": 0.02,
-    "reflectionStrength": 0.7,
-    "causticStrength": 0.1,
-    "cloudStrength": 0.02,
-    "flowSpeed": 0.3,
-    "glint": 0.0,
-    "waves": {
-      "height": 0.08,
-      "length": 11,
-      "speed": 0.35,
-      "depthStart": 0.4,
-      "depthEnd": 2.6,
-      "shallowStrength": 0.06,
-      "shoreWidth": 0.5,
-      "crestStrength": 0.0
-    },
-    "sky": {
-      "zenith": "#4f5b51",
-      "horizon": "#7d806a",
-      "clouds": 0.1
-    },
-    "bankColor": "#14110c",
-    "motes": 0.0
+    "unreal": {
+      "absorption": [
+        0.6,
+        0.18,
+        0.28
+      ],
+      "scattering": [
+        0.03,
+        0.04,
+        0.035
+      ],
+      "anisotropy": 0.1,
+      "refractionNear": 1.1,
+      "refractionFar": 1.02,
+      "refractionDistance": 50,
+      "roughness": 0.02,
+      "fresnelRoughness": 0.1,
+      "specular": 0.255,
+      "ripples": "asset.textures.water-ripples/normal.png",
+      "rippleNear": 4.0,
+      "rippleFar": 25.0,
+      "rippleFarStart": 50.0,
+      "rippleFarLength": 100.0,
+      "rippleStrength": 0.25,
+      "distantStrength": [
+        0.25,
+        0.3
+      ],
+      "distantPower": 9.0,
+      "rippleSpeed": 0.6,
+      "bend": 0.2
+    }
   }
 }

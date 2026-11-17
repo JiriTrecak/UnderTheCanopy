@@ -87,86 +87,16 @@ impl TerrainImages {
     }
 }
 
-/// Appearance of a body of water; course and elevation belong to map instances. Its
-/// designer's handles are `calm`, the colours, `clarity` and `reflectionStrength`; the rest
-/// are fine fields under them (D171).
-#[skip_serializing_none]
+/// Appearance of a body of water (D182): Unreal's Single Layer Water; course and elevation
+/// belong to map instances. The surface only reflects; under it what lies behind is
+/// refracted, dimmed through the water's depth and lit by the sun scattered in it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct WaterProfile {
-    /// How still the water lies, 0 still to 1 wild: its swells' height and its small
-    /// waves' strength (both as written below at 0.5), the wind's patches of ripples on
-    /// the open water, and how much its reflections waver and break up. Absent: the fine
-    /// fields as written, no wind.
-    #[schemars(range(min = 0.0, max = 1.0))]
-    pub calm: Option<f64>,
-    /// `#rrggbb`: the tint of clear, shallow water, and the hue what lies under the water
-    /// keeps longest as it sinks.
-    #[schemars(extend("format" = "color"))]
-    pub shallow_color: String,
-    /// `#rrggbb`: the water's body where it is deep: nothing under it shows there.
-    #[schemars(extend("format" = "color"))]
-    pub deep_color: String,
-    /// How far down the eye sees, in metres of water (low: murky; the bed by the banks
-    /// shows through about this much water).
-    #[schemars(range(min = 0.2, max = 8.0))]
-    pub clarity: f64,
-    /// The small waves' size (higher: smaller waves).
-    #[schemars(range(min = 0.02, max = 1.0))]
-    pub ripple_scale: f64,
-    /// The small waves' height, at `calm` 0.5.
-    #[schemars(range(min = 0.0, max = 0.3))]
-    pub ripple_strength: f64,
-    /// Foam along banks and at the foot of rock standing in the water, on swell crests
-    /// and on painted flow (0 none).
-    #[schemars(range(min = 0.0, max = 1.0))]
-    pub foam_strength: f64,
-    /// How strongly the water mirrors the sky and its banks (it mirrors more at a slant).
-    #[schemars(range(min = 0.0, max = 4.0))]
-    pub reflection_strength: f64,
-    /// The light the waves gather on the bed (0 none).
-    #[schemars(range(min = 0.0, max = 1.0))]
-    pub caustic_strength: f64,
-    /// `#rrggbb`: the colour of that light (absent: sunlight tinted by the shallow colour).
-    #[schemars(extend("format" = "color"))]
-    pub caustic_color: Option<String>,
-    /// Cloudy patches drifting on the surface, pale with the sky they reflect (0 none).
-    #[schemars(range(min = 0.0, max = 1.0))]
-    pub cloud_strength: f64,
-    /// How fast painted currents carry the waves.
-    #[schemars(range(min = 0.0, max = 4.0))]
-    pub flow_speed: f64,
-    /// The sun's sparkle: glints on the ripples where the surface mirrors the sun, so
-    /// the band moves with the camera and the hour (0 none).
-    #[schemars(range(min = 0.0, max = 1.0))]
-    pub glint: Option<f64>,
-    /// `#rrggbb`: the foam's colour (pale by default); a dark or rusty one reads as scum
-    /// clinging to the rock at the waterline.
-    #[schemars(extend("format" = "color"))]
-    pub foam_color: Option<String>,
-    /// Bright specks floating on the surface (0 or absent: none, 1 many).
-    #[schemars(range(min = 0.0, max = 1.0))]
-    pub motes: Option<f64>,
-    pub waves: Option<WaterWaves>,
-    /// Frozen water: an ice shelf along the shore and floes drifting near it.
-    pub ice: Option<WaterIce>,
-    /// The sky the water reflects; without one it reflects the shared woodland sky.
-    pub sky: Option<WaterSky>,
-    /// `#rrggbb`: the colour banks and walls show in the water's reflection (a dark
-    /// earth by default).
-    #[schemars(extend("format" = "color"))]
-    pub bank_color: Option<String>,
-    /// Darker patches in the water's body, broad blotches where it reads deeper (0 or
-    /// absent: none, 1 strong).
-    #[schemars(range(min = 0.0, max = 1.0))]
-    pub patches: Option<f64>,
-    /// Under the Unreal lighting model: Unreal's Single Layer Water in place of the look
-    /// above (D182, under trial). The surface only reflects; under it what lies behind is
-    /// refracted, dimmed through the water's depth and lit by the sun scattered in it.
-    pub unreal: Option<UnrealWater>,
+    pub unreal: UnrealWater,
 }
 
-/// Unreal's Single Layer Water (D182, under trial), in metres.
+/// Unreal's Single Layer Water (D182), in metres.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct UnrealWater {
@@ -208,62 +138,6 @@ pub struct UnrealWater {
     /// How far the normals bend towards the view's forward axis (0–1).
     #[schemars(range(min = 0.0, max = 1.0))]
     pub bend: f64,
-}
-
-/// The sky a water reflects: a gradient from its horizon to its zenith with drifting
-/// clouds, lit by the hour's daylight.
-#[skip_serializing_none]
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct WaterSky {
-    /// `#rrggbb`: the sky straight up.
-    #[schemars(extend("format" = "color"))]
-    pub zenith: String,
-    /// `#rrggbb`: the sky at the horizon.
-    #[schemars(extend("format" = "color"))]
-    pub horizon: String,
-    /// How cloudy (0 clear, 1 overcast).
-    #[schemars(range(min = 0.0, max = 1.0))]
-    pub clouds: f64,
-}
-
-/// The ice of frozen water.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct WaterIce {
-    /// How far the shelf reaches out from the shore (metres).
-    pub width: f64,
-    /// How many floes drift beyond it (0 none, 1 many).
-    pub floes: f64,
-    /// How strongly the ice shows its cracks (0–1).
-    pub cracks: f64,
-    /// `#rrggbb`: the ice's colour.
-    pub color: String,
-}
-
-/// Visual swells that fade with water depth; they never alter navigation.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct WaterWaves {
-    /// Metres from trough to crest in open water, at `calm` 0.5.
-    #[schemars(range(min = 0.0, max = 1.0))]
-    pub height: f64,
-    /// Metres from crest to crest.
-    #[schemars(range(min = 0.5, max = 60.0))]
-    pub length: f64,
-    #[schemars(range(min = 0.0, max = 4.0))]
-    pub speed: f64,
-    /// The depth (metres) where the swells start to grow, and where they are whole.
-    pub depth_start: f64,
-    pub depth_end: f64,
-    /// The share of their height the swells keep in the shallows.
-    #[schemars(range(min = 0.0, max = 1.0))]
-    pub shallow_strength: f64,
-    /// How far shore foam reaches out (metres).
-    pub shore_width: f64,
-    /// Foam on the swells' crests (0 none).
-    #[schemars(range(min = 0.0, max = 1.0))]
-    pub crest_strength: f64,
 }
 
 /// A ground material. Atlas tiles count row-major from the top-left; corner bits are

@@ -8,7 +8,7 @@
     "armor": 1,
     "armorType": "light"
   },
-  "vision": 40,
+  "vision": 20,
   "behaviorSets": [
     "behavior-set.ground-army"
   ],
@@ -16,24 +16,24 @@
     "combat": {
       "damage": 60,
       "damageType": "siege",
-      "range": 30,
+      "range": 15,
       "cooldownTicks": 140,
-      "aggroRange": 32,
+      "aggroRange": 16,
       "attack": {
         "windupTicks": 24,
         "recoveryTicks": 20,
-        "rangeBuffer": 0.75
+        "rangeBuffer": 0.375
       },
-      "minRange": 7.0,
+      "minRange": 3.5,
       "shell": {
         "flightTicks": 46,
-        "radius": 2.6,
+        "radius": 1.3,
         "slowPermille": 0,
         "slowTicks": 0
       }
     },
     "movement": {
-      "speed": 12
+      "speed": 6
     }
   },
   "creation": {
@@ -57,7 +57,7 @@
   "supplyCost": 3,
   "dimensions": {
     "size": "large",
-    "height": 3.4
+    "height": 1.7
   },
   "modelScale": 1.68,
   "presentation": {

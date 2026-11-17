@@ -25,7 +25,7 @@
         "building.beetles.brood-den",
         "building.beetles.substance-well"
       ],
-      "networkRadius": 8
+      "networkRadius": 4
     }
   ]
 }

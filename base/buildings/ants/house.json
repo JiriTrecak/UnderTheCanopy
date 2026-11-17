@@ -7,14 +7,14 @@
     "armor": 3,
     "armorType": "structure"
   },
-  "vision": 14,
+  "vision": 7,
   "footprint": {
-    "width": 8,
-    "depth": 8
+    "width": 4,
+    "depth": 4
   },
   "entrance": {
     "x": 0.5,
-    "y": 4.5
+    "y": 2.5
   },
   "creation": {
     "method": "construct",
@@ -65,6 +65,6 @@
   },
   "tunnel": {
     "intervalTicks": 12,
-    "speed": 60
+    "speed": 30
   }
 }

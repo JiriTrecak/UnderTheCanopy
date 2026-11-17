@@ -88,7 +88,7 @@ pub struct AuthoredObject {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub patch: Option<String>,
     /// Its baked light, on a map whose landscape carries baked mesh lightmaps (Unreal's
-    /// lightmaps, the Unreal lighting model only): its model's second texture coordinates
+    /// lightmaps): its model's second texture coordinates
     /// are looked up in that entry.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub baked: Option<BakedPlacement>,

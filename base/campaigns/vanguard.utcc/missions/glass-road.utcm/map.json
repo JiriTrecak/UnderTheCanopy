@@ -12,8 +12,8 @@
         "x": 66.0,
         "y": 66.0
       },
-      "aggroRange": 10,
-      "leash": 24,
+      "aggroRange": 5,
+      "leash": 12,
       "aggression": "players",
       "lootPool": "loot.camp.easy"
     },
@@ -27,8 +27,8 @@
         "x": 196.0,
         "y": 62.0
       },
-      "aggroRange": 10,
-      "leash": 24,
+      "aggroRange": 5,
+      "leash": 12,
       "aggression": "players",
       "fixedDrops": [
         "item.warcaller-standard"
@@ -45,8 +45,8 @@
         "x": 214.0,
         "y": 348.0
       },
-      "aggroRange": 10,
-      "leash": 24,
+      "aggroRange": 5,
+      "leash": 12,
       "aggression": "players",
       "fixedDrops": [
         "item.restoration-draught"
@@ -62,8 +62,8 @@
         "x": 368.0,
         "y": 250.0
       },
-      "aggroRange": 12,
-      "leash": 26,
+      "aggroRange": 6,
+      "leash": 13,
       "aggression": "players",
       "lootPool": "loot.camp.medium"
     },
@@ -78,8 +78,8 @@
         "x": 362.0,
         "y": 364.0
       },
-      "aggroRange": 12,
-      "leash": 28,
+      "aggroRange": 6,
+      "leash": 14,
       "aggression": "players",
       "fixedDrops": [
         "item.royal-crest"
@@ -92,8 +92,8 @@
       "id": "camp.nest",
       "owner": "player.1",
       "position": {
-        "x": 97.5,
-        "y": 349.5
+        "x": 98.5,
+        "y": 350.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -296,8 +296,8 @@
       "id": "camp.cache.0",
       "owner": "none",
       "position": {
-        "x": 77.5,
-        "y": 381.5
+        "x": 78.5,
+        "y": 382.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -312,8 +312,8 @@
       "id": "camp.cache.1",
       "owner": "none",
       "position": {
-        "x": 69.5,
-        "y": 377.5
+        "x": 70.5,
+        "y": 378.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -328,8 +328,8 @@
       "id": "tunnel.rubble",
       "owner": "none",
       "position": {
-        "x": 57.5,
-        "y": 297.5
+        "x": 58.5,
+        "y": 298.5
       },
       "rotation": 90.0,
       "initialState": {
@@ -369,8 +369,8 @@
       "id": "station.bastion",
       "owner": "player.2",
       "position": {
-        "x": 377.5,
-        "y": 57.5
+        "x": 378.5,
+        "y": 58.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -448,7 +448,7 @@
       "owner": "player.5",
       "position": {
         "x": 331.5,
-        "y": 121.5
+        "y": 122.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -464,7 +464,7 @@
       "owner": "player.5",
       "position": {
         "x": 347.5,
-        "y": 121.5
+        "y": 122.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -578,8 +578,8 @@
       "id": "station.tinker.0",
       "owner": "player.2",
       "position": {
-        "x": 398.0,
-        "y": 44.0
+        "x": 397.0,
+        "y": 47.0
       },
       "rotation": 200.0
     },
@@ -1233,8 +1233,8 @@
       "id": "toll.peddler",
       "owner": "none",
       "position": {
-        "x": 245.5,
-        "y": 277.5
+        "x": 246.5,
+        "y": 278.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -1335,8 +1335,8 @@
       "id": "toll.crate.0",
       "owner": "none",
       "position": {
-        "x": 221.5,
-        "y": 277.5
+        "x": 222.5,
+        "y": 278.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -1351,8 +1351,8 @@
       "id": "toll.crate.1",
       "owner": "none",
       "position": {
-        "x": 217.5,
-        "y": 285.5
+        "x": 218.5,
+        "y": 286.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -1365,8 +1365,8 @@
       "id": "spring.sap",
       "owner": "none",
       "position": {
-        "x": 97.5,
-        "y": 141.5
+        "x": 98.5,
+        "y": 142.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -1378,8 +1378,8 @@
       "id": "spring.dew",
       "owner": "none",
       "position": {
-        "x": 305.5,
-        "y": 353.5
+        "x": 306.5,
+        "y": 354.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -1544,8 +1544,8 @@
       "id": "glade.crate",
       "owner": "none",
       "position": {
-        "x": 77.5,
-        "y": 57.5
+        "x": 78.5,
+        "y": 58.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -1781,8 +1781,8 @@
     {
       "id": "base.1",
       "kind": "expansion",
-      "x": 97.5,
-      "z": 349.5,
+      "x": 98.5,
+      "z": 350.5,
       "turn": "w",
       "fruit": "building.neutral.physalis",
       "decal": {
@@ -1793,8 +1793,8 @@
     {
       "id": "base.2",
       "kind": "expansion",
-      "x": 377.5,
-      "z": 293.5,
+      "x": 378.5,
+      "z": 294.5,
       "turn": "n",
       "fruit": "building.neutral.physalis",
       "nectar": 10000,

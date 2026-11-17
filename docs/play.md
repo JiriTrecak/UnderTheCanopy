@@ -15,7 +15,6 @@ Everything lives in `game/src/play/`:
 | `selection.rs` | Selection order and focus, box-selection rules, Tab cycling, control groups. |
 | `orders.rs` | Right-click smart orders, targeting modes, rally, acknowledgement markers. |
 | `card.rs` | The command card model: commands, costs, reasons, cooldowns, menus, the 4 × 3 layout, hotkey resolution (each command's chord from the player's bindings). |
-| `follow.rs` | Unit cameras (J): third- and first-person poses of the focused unit, the terrain-clear boom, the 350 ms blend. |
 | `placement.rs` | Building placement: lattice snap, quarter turns, validity from knowledge. |
 | `picking.rs` | CPU picking: unit capsules, the ground under the cursor, standing trees by their drawn shape (`Trees`), box tests. |
 | `hud.rs` | Binds `Play` to `config/ui/layouts/hud.json` and maps UI interactions back. |
@@ -63,7 +62,6 @@ Default keys follow the content (`base/rules/commands.json`: actions, categories
 | Arrows, screen edges, wheel, PageUp/PageDown, middle drag | Camera (unchanged from M3). | as old |
 | Q / E, B (spectating) | Turn the view; jump to the largest fight. | new (not in the old game; fixed keys) |
 | Space, ← / → (replays) | Play and pause; skip 10 s back or ahead ([ui §Replays](ui.md#replays)). | new (D60) |
-| J (the content's camera command) | Cycles the unit camera: RTS → third person → first person, locked to the focused unit (offered while it is a visible, living unit outside buildings, for observers too). Pan and zoom are ignored while following; Escape, a camera jump (alerts, double presses, the minimap) or losing the unit returns to RTS. | as old |
 | Minimap | Left click/drag moves the camera; right click moves the selection or completes move, attack, patrol and rally modes. | as old |
 
 Disabled commands show their reason as the red message when pressed by hotkey; the HUD greys them (a disabled button takes no click in `canopy-ui`; the old HUD let the click show the reason).
@@ -86,7 +84,7 @@ Command hotkeys are entries of the rebindable catalogue too (`command.<id>`, Set
 
 ## Placement
 
-The ghost snaps the rotated footprint's edges to the 4-cell building lattice (origin −0.5), turns in quarter turns, and is checked every frame **from the player's knowledge**: the simulation's foundation rules (`economy::construction::can_build`, in its order) applied to the view — explored cells, known buildings (seen or remembered), known resources and scenery with their collision discs, ground units in sight, terrain walkability, decks, water, steep steps (D44), the doorway, prerequisites, the building limit and spendable goods. It never reads simulation state, so it can neither desync nor reveal hidden buildings; the click sends a plain `build` action and the simulation may still refuse it (its error fact shows). A test sweeps 1,444 sites and rotations around a base and requires the ghost to agree with `World::can_build` wherever the player sees. The old game asked the authoritative world on its worker, which leaked blockers through the ghost colour (D36).
+The ghost snaps the rotated footprint's edges to the 2-cell building lattice (origin −0.5, D183), turns in quarter turns, and is checked every frame **from the player's knowledge**: the simulation's foundation rules (`economy::construction::can_build`, in its order) applied to the view — explored cells, known buildings (seen or remembered), known resources and scenery with their collision discs, ground units in sight, terrain walkability, decks, water, steep steps (D44), the doorway, prerequisites, the building limit and spendable goods. It never reads simulation state, so it can neither desync nor reveal hidden buildings; the click sends a plain `build` action and the simulation may still refuse it (its error fact shows). A test sweeps 1,444 sites and rotations around a base and requires the ghost to agree with `World::can_build` wherever the player sees. The old game asked the authoritative world on its worker, which leaked blockers through the ghost colour (D36).
 
 The ghost model is the building's live model at 0.48 opacity in the owner's colour, tinted 70 % toward `#f26960` when invalid; the footprint cells (white or red) and the entrance marker come from `Ghost` in `WorldUi`.
 
@@ -110,4 +108,4 @@ The old game had no interface or acknowledgement sounds; the match feeds every n
 
 ## Not yet
 
-See [parity](parity.md#what-remains): the third-person boom against scenery, scripted cinematic unit shots, the spell aim as the old filled outline (it shows as ground rings: the area in the old valid or invalid colour and a faint range ring), the observer panel's icons.
+See [parity](parity.md#what-remains): the spell aim as the old filled outline (it shows as ground rings: the area in the old valid or invalid colour and a faint range ring), the observer panel's icons.

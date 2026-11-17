@@ -162,7 +162,7 @@ pub struct Movement {
     pub turn_rate: u32,
     pub idle_wander: Option<bool>,
     pub locomotion: Option<Locomotion>,
-    /// Height above terrain, water or walk deck for air units; 6 when absent.
+    /// Height above terrain, water or walk deck for air units; 3 when absent.
     pub flight_height: Option<f64>,
 }
 
@@ -179,7 +179,7 @@ impl Default for AttackTiming {
         Self {
             windup_ticks: 12,
             recovery_ticks: 12,
-            range_buffer: 0.75,
+            range_buffer: 0.375,
         }
     }
 }
@@ -780,8 +780,8 @@ pub struct Definition {
     pub behaviors: Behaviors,
 }
 
-/// What a definition adds to its model's display: weapon visuals, cast timing, camera,
-/// and the model's health bar height or animation profile when they differ for this use.
+/// What a definition adds to its model's display: weapon visuals, cast timing, effects,
+/// sounds, and the model's health bar height or animation profile when they differ for this use.
 #[skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -799,7 +799,6 @@ pub struct DefinitionPresentation {
     pub launch_effect: Option<Id>,
     /// Share of the cast animation at which a spell lands.
     pub cast_contact: Option<f64>,
-    pub camera_anchor: Option<CameraAnchor>,
     /// A building's effects at work (D65): smoke while it works, sparks on a strike.
     pub effects: Option<Vec<StateEffect>>,
     /// An item's colour (`#rrggbb`) where amounts of it show in the world: the floating
@@ -901,7 +900,6 @@ pub struct NavigationMeta {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Navigation {
     pub back: NavigationMeta,
-    pub camera: Option<NavigationMeta>,
 }
 
 #[skip_serializing_none]
@@ -1212,7 +1210,6 @@ pub struct RenderAsset {
     pub character: Option<Id>,
     pub scale: Option<f64>,
     pub health_height: Option<f64>,
-    pub camera_anchor: Option<CameraAnchor>,
     pub stack_height: Option<f64>,
     pub stack_columns: Option<u32>,
     pub projectile: Option<Id>,
@@ -1227,20 +1224,6 @@ pub struct RenderAsset {
     pub portrait: Option<PortraitFrame>,
     /// The definition's sounds (D97): loops in states, clip events and moments.
     pub sounds: Option<Vec<crate::sounds::SoundBinding>>,
-}
-
-fn default_anchor_distance() -> f64 {
-    7.0
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct CameraAnchor {
-    pub height: f64,
-    #[serde(default)]
-    pub forward: f64,
-    #[serde(default = "default_anchor_distance")]
-    pub distance: f64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -1264,7 +1247,6 @@ impl RenderAsset {
             character: None,
             scale: None,
             health_height: None,
-            camera_anchor: None,
             stack_height: None,
             stack_columns: None,
             projectile: None,

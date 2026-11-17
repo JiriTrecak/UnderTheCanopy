@@ -368,7 +368,7 @@ pub fn validate(
 }
 
 /// Why `start` cannot stand on `map`'s terrain, by the rules [`playable`] checks: on the
-/// building lattice at least 8 cells inside the playable area, with room, dry and gentle
+/// building lattice at least 4 cells inside the playable area, with room, dry and gentle
 /// ground for every race's fort and its worker formation. The map editor asks this of a
 /// start before it places or moves one.
 pub fn start_problem(
@@ -389,13 +389,13 @@ pub fn start_problem(
     let player = start.player;
     let rotation = f64::from(start.rotation.unwrap_or(0));
     if placement_geometry_error(fort, start.x, start.z, rotation).is_some()
-        || start.x < x0 + 8.0
-        || start.z < z0 + 8.0
-        || start.x > x1 - 9.0
-        || start.z > z1 - 9.0
+        || start.x < x0 + 4.0
+        || start.z < z0 + 4.0
+        || start.x > x1 - 5.0
+        || start.z > z1 - 5.0
     {
         return Err(format!(
-            "Player {player} needs a building-grid-aligned start at least 8 navigation cells inside the map."
+            "Player {player} needs a building-grid-aligned start at least 4 navigation cells inside the map."
         ));
     }
     let resources = resources(map, terrain);
@@ -631,7 +631,7 @@ pub fn base_problem_among(
         };
         if d.footprint.is_none() || !matches!(d.kind, Kind::Building | Kind::Resource) {
             // A unit (a camp's creep) or an item: the cells its body covers.
-            let r = d.dimensions.as_ref().map_or(0.5, |d| d.radius) + 0.5;
+            let r = d.dimensions.as_ref().map_or(0.25, |d| d.radius) + 0.5;
             let (x, z) = (p.position.x, p.position.y);
             close(
                 CellBounds {
@@ -817,7 +817,7 @@ pub fn reachable_from(terrain: &Terrain, closed: &[bool], x: f64, z: f64) -> Vec
 /// Cells (radius) the largest bodies armies field keep from cliffs, deep water and trees:
 /// a hero twice a warrior's size. Lanes narrower than twice this close to them, and
 /// computer players' routes give up there.
-pub const ARMY_RADIUS: i64 = 3;
+pub const ARMY_RADIUS: i64 = 2;
 
 /// `closed` grown by `radius` cells (square), with the cells beside steep steps and
 /// those that are not walkable closed first: where a body of that radius cannot stand.
@@ -875,7 +875,7 @@ pub fn connected(map: &UtcMap, terrain: &Terrain) -> Result<(), String> {
     let closed = narrowed(terrain, &tree_cells(terrain), ARMY_RADIUS);
     let reached = reachable_from(terrain, &closed, first.x, first.z);
     for s in &map.player_starts[1..] {
-        if !near(terrain, &reached, s.x, s.z, 12) {
+        if !near(terrain, &reached, s.x, s.z, 6) {
             return Err(format!(
                 "Player {}'s start cannot be reached on foot from Player {}'s: cliffs, deep water or trees close the way, or leave it narrower than {} cells.",
                 s.player,
@@ -885,7 +885,7 @@ pub fn connected(map: &UtcMap, terrain: &Terrain) -> Result<(), String> {
         }
     }
     for camp in &map.camps {
-        if !near(terrain, &reached, camp.home.x, camp.home.y, 10) {
+        if !near(terrain, &reached, camp.home.x, camp.home.y, 5) {
             return Err(format!(
                 "{} cannot be reached on foot from Player {}'s start: cliffs, deep water or trees close the way, or leave it narrower than {} cells.",
                 camp.id,
@@ -904,9 +904,9 @@ pub fn connected(map: &UtcMap, terrain: &Terrain) -> Result<(), String> {
     }) {
         // A base's fruit (D167) is reached at its edge, as its gnaw spots are.
         let reach = if map.base_of(&e.id).is_some() {
-            10 + (canopy_content::map::bases::FRUIT_SITE / 2.0) as i64
+            5 + (canopy_content::map::bases::FRUIT_SITE / 2.0) as i64
         } else {
-            10
+            5
         };
         if !near(terrain, &reached, e.position.x, e.position.y, reach) {
             return Err(format!(

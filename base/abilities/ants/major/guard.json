@@ -2,7 +2,7 @@
   "id": "ability.ants.guard",
   "activation": "passive",
   "aura": {
-    "radius": 6,
+    "radius": 3,
     "meleeOnly": false
   },
   "ranks": [

@@ -54,7 +54,6 @@ Cross-reference rules live in `crates/content/src/registry.rs`. When unsure of a
   - `impactEffect` (where its shells and missiles land, and where its melee blows strike);
   - `castContact` (share of the cast animation at which a spell lands);
   - `push`: how hard a body its weapon kills is thrown along the blow (D114), in world units per second at the top of the body (the default is 5: a step or two back);
-  - `cameraAnchor`;
   - and, when they differ from the model's own `display`, `healthHeight` and `character` (animation profile);
   - `effects`, `[{effect, state | event, socket}]` (D65): an effect looping from a model socket while the building or unit is in `state`, or played once whenever its clip crosses `event` (a clip event of the model's `capabilities.animations`). `socket` is a declared socket name or a model node named `socket*`. Looping effects follow their socket as the model moves.
     - Building states: `work` (it trains, researches, upgrades, revives, earns its `income`, or workers gather from it), `spawn` (once per trained unit), `attack` (a tower's model plays its attack clip, once per shot of its crew), `idle` (resting, complete), `always` (complete, in sight). Example: `base/buildings/beetles/shell-forge.json`.
@@ -96,7 +95,7 @@ Cross-reference rules live in `crates/content/src/registry.rs`. When unsure of a
 }
 ```
 
-- **Footprints** are whole building cells: multiples of 4 navigation cells.
+- **Footprints** are whole building cells: multiples of 2 navigation cells (D183: units and buildings are half the size they were).
 - **`command`** places the building on the workers' command card.
 - **`supplyProvided`** is building-only.
 - **`upgrade`** turns one building into another; both need the same behaviours and footprint. While it upgrades, nothing queued there advances.

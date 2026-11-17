@@ -1,6 +1,6 @@
 //! The map editor (docs/editor.md, M3): an open map is a [`Session`] over the map
 //! package's documents and grids in the store. The viewport draws an editor [`Scene`]
-//! built from the map (terrain, water, the forest around it, trees and props, mines,
+//! built from the map (terrain, water, trees and props, mines,
 //! creeps and start halls); brushes change the grids directly, and a stroke becomes one
 //! undo step of grid patches when it ends.
 
@@ -240,8 +240,8 @@ pub fn build_world(
         .then(|| canopy_scene::generate::generate(map, &look.biome))
         .flatten();
     let ground_map = generated.as_ref().map_or(map, |g| &g.map);
-    let (terrain, mut water, forest) = if blockout.is_some() {
-        (None, None, None)
+    let (terrain, water) = if blockout.is_some() {
+        (None, None)
     } else {
         let (mut terrain, water) =
             canopy_scene::terrain::build(ground_map, &content.landscape, &look.biome)?;
@@ -253,15 +253,7 @@ pub fn build_world(
             generated.as_ref().map_or(&[][..], |g| g.lips.as_slice()),
             &look.biome,
         );
-        let forest = look
-            .biome
-            .surroundings
-            .forest
-            .as_ref()
-            .map(|f| canopy_scene::forest(f, &look.biome, map.size, pack))
-            .transpose()
-            .map_err(|e| e.to_string())?;
-        (Some(terrain), Some(water), forest)
+        (Some(terrain), Some(water))
     };
     let field = HeightField::decode(&map.authoring.terrain).map_err(|e| format!("{e:?}"))?;
     // On the sculpted ground (D122): the generated surface, or the block view's.
@@ -326,36 +318,6 @@ pub fn build_world(
         let Some(prototype) = scenery.get(id) else {
             continue;
         };
-        let entry = entries.get(id.as_str()).copied();
-        if canopy_scene::statics::on_water(entry)
-            && let Some(entry) = entry
-        {
-            // A water piece lies on the surface, drawn with the water (D164); Select
-            // picks it by its card there.
-            if let Some(water) = &mut water {
-                water.decals.push(canopy_scene::statics::water_decal(
-                    entry,
-                    object.x,
-                    object.z,
-                    object.yaw,
-                    object.scale,
-                ));
-            }
-            let y = field
-                .water_at(object.x, object.z)
-                .max(ground(object.x, object.z));
-            let transform = Mat4::from_scale_rotation_translation(
-                Vec3::splat(object.scale as f32),
-                Quat::from_rotation_y(object.yaw as f32),
-                Vec3::new(object.x as f32, y as f32, object.z as f32),
-            );
-            bounds.extend(boxed(
-                (tools::Picked::Object, object.id.clone()),
-                &prototype.model,
-                transform,
-            ));
-            continue;
-        }
         let y = match object.height_mode {
             canopy_content::map::HeightMode::Absolute => object.elevation,
             _ => ground(object.x, object.z) + object.elevation,
@@ -426,8 +388,6 @@ pub fn build_world(
         point_lights,
         actor_models: Vec::new(),
         water,
-        water_textures: look.water.textures(),
-        forest,
         blockout,
         dressing: generated.map(|g| g.dressing),
         details,
@@ -580,7 +540,6 @@ pub fn place(
         colors,
         palette,
         light: Arc::new(crate::stage::SceneLight {
-            lighting: look.lighting.clone(),
             biome: look.biome.clone(),
         }),
         weather: look.weather(map),

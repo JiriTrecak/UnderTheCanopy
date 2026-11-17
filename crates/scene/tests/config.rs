@@ -1,7 +1,7 @@
 //! The repository's `config/` loads and validates, every biome the editor offers has a
 //! configuration, and every atmosphere makes a valid look with every biome.
 
-use canopy_render::environment::{BIOMES_FOLDER, BiomeConfig, LightingConfig};
+use canopy_render::environment::{BIOMES_FOLDER, BiomeConfig};
 use std::path::Path;
 
 fn data() -> &'static Path {
@@ -10,13 +10,12 @@ fn data() -> &'static Path {
 
 #[test]
 fn every_config_file_validates() {
-    let lighting = LightingConfig::load(data()).unwrap();
     let folder = data().join(BIOMES_FOLDER);
     let mut biomes = 0;
     for entry in std::fs::read_dir(&folder).unwrap() {
         let path = entry.unwrap().path();
         let id = path.file_stem().unwrap().to_str().unwrap().to_owned();
-        BiomeConfig::load(data(), &id, &lighting).unwrap();
+        BiomeConfig::load(data(), &id).unwrap();
         biomes += 1;
     }
     assert!(biomes > 0);
@@ -33,7 +32,7 @@ fn every_config_file_validates() {
     assert!(!sources.atmospheres.is_empty());
     for biome in sources.biomes.keys() {
         for atmosphere in sources.atmospheres.keys() {
-            canopy_render::look::load(&sources, biome, Some(atmosphere), None, &lighting)
+            canopy_render::look::load(&sources, biome, Some(atmosphere), None)
                 .unwrap_or_else(|e| panic!("{biome} under {atmosphere}: {e}"));
         }
     }

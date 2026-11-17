@@ -12,7 +12,7 @@
       "startTick": 0,
       "anchor": "target",
       "shape": "missile",
-      "arcHeight": 7,
+      "arcHeight": 3.5,
       "model": {
         "asset": "asset.models.effects.resin-bomb",
         "role": "geometry",
@@ -27,7 +27,7 @@
       "accent": "#ffffff",
       "durationTicks": 40,
       "count": 1,
-      "size": 1.2,
+      "size": 0.6,
       "height": 0
     }
   ]

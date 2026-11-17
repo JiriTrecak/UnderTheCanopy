@@ -39,6 +39,9 @@ struct Params {
 @group(0) @binding(11) var occlusion_half: texture_2d<f32>;
 @group(0) @binding(12) var occlusion_half_out: texture_storage_2d<r32float, write>;
 @group(0) @binding(13) var<storage, read_write> result: array<u32>;
+// The full level before its denoise (`cs_denoise`).
+@group(0) @binding(14) var open_full_out: texture_storage_2d<r32float, write>;
+@group(0) @binding(15) var open_full: texture_2d<f32>;
 
 // Their setup texture keeps depth in half floats over this.
 const DEPTH_SCALE: f32 = 131072.0;
@@ -291,6 +294,34 @@ fn cs_full(@builtin(global_invocation_id) id: vec3u) {
             mixed += textureLoad(occlusion_half, q, 0).r * w;
         }
         open = mix(open, mixed / weights, params.look.w);
+    }
+    textureStore(open_full_out, vec2i(id.xy), vec4f(open, 0.0, 0.0, 0.0));
+}
+
+// The full level's denoise, then the fade, power and intensity. Unreal rotates its samples by
+// a 4 x 4 noise texture and leaves the dots to its temporal anti-aliasing; with FXAA they stay
+// a fixed grid of dots in the shade. One 4 x 4 average, weighted by depth so no occlusion
+// bleeds across an edge, takes exactly that tile out.
+@compute @workgroup_size(8, 8)
+fn cs_denoise(@builtin(global_invocation_id) id: vec3u) {
+    let size = textureDimensions(scene_depth);
+    if (id.x >= size.x || id.y >= size.y) {
+        return;
+    }
+    let depth = depth_at(vec2i(id.xy));
+    var open = 1.0;
+    if (depth < params.fade.y) {
+        var sum = 0.0;
+        var weights = 0.0;
+        for (var y = -2; y <= 1; y++) {
+            for (var x = -2; x <= 1; x++) {
+                let q = clamped(vec2i(id.xy) + vec2i(x, y), size);
+                let w = max(1.0 - abs(depth_at(q) - depth) / (depth * 0.03 + 5.0), 0.0);
+                sum += textureLoad(open_full, q, 0).r * w;
+                weights += w;
+            }
+        }
+        open = sum / max(weights, 0.0001);
         open = mix(open, 1.0, clamp(depth * params.radius.w + params.fade.x, 0.0, 1.0));
         open = 1.0 - (1.0 - pow(abs(open), params.look.x)) * params.look.z;
     }

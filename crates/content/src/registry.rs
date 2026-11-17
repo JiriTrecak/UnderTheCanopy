@@ -11,7 +11,7 @@ use serde_json::{Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Building footprints are whole building cells of this many navigation cells.
-const BUILDING_CELL_SIZE: u32 = 4;
+const BUILDING_CELL_SIZE: u32 = 2;
 
 /// Merges behaviour sets, local behaviours and `disabledBehaviors` into resolved
 /// definitions, sorted by id.
@@ -674,7 +674,7 @@ fn definition_rules(check: &mut Checker, d: &Definition) {
     {
         check.fail(
                 at,
-                "building footprint dimensions must be whole building cells (multiples of 4 navigation cells)",
+                "building footprint dimensions must be whole building cells (multiples of 2 navigation cells)",
             );
     }
     if let Some(combat) = &b.combat {
@@ -1295,14 +1295,9 @@ fn actions(check: &mut Checker) {
         check.image(&location, category.icon.as_str(), "command icon");
         hotkey(check, &location, category.hotkey.as_ref());
     }
-    let navigation = [
-        Some(&actions.navigation.back),
-        actions.navigation.camera.as_ref(),
-    ];
-    for meta in navigation.into_iter().flatten() {
-        check.image("actions.navigation", meta.icon.as_str(), "command icon");
-        hotkey(check, "actions.navigation", meta.hotkey.as_ref());
-    }
+    let back = &actions.navigation.back;
+    check.image("actions.navigation", back.icon.as_str(), "command icon");
+    hotkey(check, "actions.navigation", back.hotkey.as_ref());
     for (binding, entry) in &actions.overrides {
         let location = format!("actions.overrides.{binding}");
         category_exists(

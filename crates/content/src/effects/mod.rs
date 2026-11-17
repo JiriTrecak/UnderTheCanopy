@@ -448,7 +448,7 @@ pub struct VisualLayer {
     /// with the layer's colour at the fringe.
     pub core: Option<f64>,
     /// Lit as a translucent surface facing up, as Unreal lights one (its Subsurface model
-    /// through the translucency volume; the Unreal model only): the sky light by its colour
+    /// through the translucency volume): the sky light by its colour
     /// plus `subsurface`, the sun's light without direction by its colour.
     pub lit: Option<bool>,
     /// A lit layer's subsurface colour as a grey (0–1; Unreal's is white by default): the

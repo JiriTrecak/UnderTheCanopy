@@ -12,7 +12,6 @@
 use super::{
     Event, Play, cinematic,
     debug::{Debug, MatchTools, Stats as DebugStats},
-    follow::{self, CameraMode},
     hud::Hud,
     input::{self, Input},
     keys::{Keymap, Shortcut},
@@ -133,8 +132,6 @@ pub struct InMatch {
     focused: bool,
     last_tick: Option<u32>,
     camera_view: Option<CameraView>,
-    /// The unit camera's blend between poses.
-    follow: follow::Follow,
     /// The RTS focus before a mission cinematic moved the view.
     cinematic_focus: Option<[f32; 2]>,
     /// The shot (start, length) whose return to the game's camera was handed over.
@@ -347,7 +344,6 @@ impl InMatch {
             focused: true,
             last_tick: None,
             camera_view: None,
-            follow: follow::Follow::default(),
             cinematic_focus: None,
             returned: None,
             sides: super::presets::Sides::default(),
@@ -659,15 +655,11 @@ impl InMatch {
                 button: MouseButton::Middle,
                 ..
             } => {
-                self.drag = (*state == ElementState::Pressed
-                    && !consumed
-                    && self.play.camera_mode == CameraMode::Rts)
+                self.drag = (*state == ElementState::Pressed && !consumed)
                     .then_some(self.cursor)
                     .flatten();
             }
-            WindowEvent::MouseWheel { delta, .. }
-                if !consumed && self.play.camera_mode == CameraMode::Rts =>
-            {
+            WindowEvent::MouseWheel { delta, .. } if !consumed => {
                 let pixels = match delta {
                     MouseScrollDelta::LineDelta(_, y) => -y * 16.0 * 6.25,
                     MouseScrollDelta::PixelDelta(p) => -p.y as f32,
@@ -704,42 +696,6 @@ impl InMatch {
             return;
         }
         self.play.input(&input, terrain);
-    }
-
-    /// A close view: a mission scene's unit shot while a cinematic plays, else the unit
-    /// camera on the focused unit; `None` for the RTS view.
-    fn close_view(&mut self, aspect: f32, dt: f32) -> Option<CameraView> {
-        if self.play.cinematic().is_some() {
-            let camera = self.play.scene_camera()?.clone();
-            let targets = self.scene_targets?;
-            let (live, content, catalog) = (&self.live, &self.content, &self.catalog);
-            let subject = |t: &sim::SceneTarget| {
-                follow::subject_of(live, content, catalog.get(t.definition), t.id)
-            };
-            let obstruction =
-                |o, d, far| live.camera_obstruction(&self.loaded.obstacles, o, d, far);
-            let (key, pose) = cinematic::pose(
-                &camera,
-                &targets,
-                subject,
-                self.loaded.scene.terrain(),
-                &obstruction,
-            )?;
-            return Some(self.follow.view(key, &pose, dt, aspect));
-        }
-        let mode = self.play.camera_mode;
-        if mode == CameraMode::Rts {
-            return None;
-        }
-        let id = self.play.selection.focus()?;
-        let subject = follow::subject(&self.live, self.play.knowledge(), id)?;
-        let (live, obstacles) = (&self.live, &self.loaded.obstacles);
-        let obstruction = |o, d, far| live.camera_obstruction(obstacles, o, d, far);
-        let pose = follow::ground_pose(&subject, mode, self.loaded.scene.terrain(), &obstruction)?;
-        Some(
-            self.follow
-                .view(follow::Key::unit(mode, id), &pose, dt, aspect),
-        )
     }
 
     /// The (interpolated) tick the picture shows.
@@ -802,19 +758,6 @@ impl InMatch {
         Some(saved.view(aspect, terrain))
     }
 
-    /// The unit whose eyes the camera looks through (its body is not drawn).
-    fn first_person_body(&self) -> Option<u32> {
-        if self.play.cinematic().is_some() {
-            let camera = self.play.scene_camera()?;
-            return (cinematic::mode(camera) == Some(CameraMode::FirstPerson))
-                .then(|| self.scene_targets.and_then(|t| t.subject).map(|s| s.id))
-                .flatten();
-        }
-        (self.play.camera_mode == CameraMode::FirstPerson)
-            .then(|| self.play.selection.focus())
-            .flatten()
-    }
-
     /// Whether a held key holds `shortcut` (camera keys from the player's bindings).
     fn held(&self, shortcut: Shortcut) -> bool {
         self.play
@@ -825,8 +768,8 @@ impl InMatch {
     }
 
     fn update_camera(&mut self, size: [u32; 2], scale: f32, dt_ms: f32, free: bool, typing: bool) {
-        // A unit camera ignores panning and zoom (old `followingUnit`); so does a
-        // cinematic, which looks at its scene and gives the view back afterwards.
+        // A cinematic ignores panning and zoom: it looks at its scene and gives the view
+        // back afterwards.
         let cinematic = self.play.cinematic();
         self.lens.update(cinematic.is_some(), dt_ms);
         match (cinematic, self.cinematic_focus) {
@@ -834,11 +777,9 @@ impl InMatch {
                 if saved.is_none() {
                     self.cinematic_focus = Some(self.camera.focus);
                 }
-                // A unit shot looks through its unit; otherwise the RTS view looks at
-                // an RTS shot's unit or the scene.
+                // The view looks at the shot's unit or the scene.
                 let camera = self.play.scene_camera();
-                let unit_shot = camera.is_some_and(|c| cinematic::mode(c).is_some());
-                if let (Some(scene), false) = (scene, unit_shot) {
+                if let Some(scene) = scene {
                     let [x, z] = cinematic::focus(scene, camera, self.scene_targets.as_ref());
                     self.camera.look_at(x, z);
                 }
@@ -853,7 +794,6 @@ impl InMatch {
         // viewer moved the view away lately.
         if let Some(a) = self.autoplay.as_ref().filter(|a| a.on)
             && cinematic.is_none()
-            && self.play.camera_mode == CameraMode::Rts
         {
             let now = Instant::now();
             if let Some(f) = self.followed
@@ -875,8 +815,7 @@ impl InMatch {
         } else {
             self.followed = None;
         }
-        let steer =
-            free && !typing && cinematic.is_none() && self.play.camera_mode == CameraMode::Rts;
+        let steer = free && !typing && cinematic.is_none();
         let mut dir = [0.0f32, 0.0];
         let mut edge_dir = [0.0f32, 0.0];
         if steer {
@@ -967,8 +906,6 @@ impl InMatch {
 
         // The newest view and the interpolated scene.
         let live_started = Instant::now();
-        // The first-person camera does not draw its own body (old `hideCameraBody`).
-        self.live.hidden_entity = self.first_person_body();
         self.live.poll(self.sim.mailbox());
         self.live.frame(host.renderer, gpu, &self.loaded.pack, now);
         let newest = self.live.newest().cloned();
@@ -991,13 +928,6 @@ impl InMatch {
                 // Loops of the newest tick: what is in a sounding state now.
                 super::sounds::bodies(host.audio, &s.presentation.sounds, true);
             }
-            if self.last_tick != Some(s.tick())
-                && let Some(day) = &self.loaded.day
-            {
-                // The old sky's day cycle, on match time (it stops while paused).
-                host.renderer
-                    .set_lighting(day.lighting(s.tick() as f32 * TICK_SECONDS));
-            }
             self.last_tick = Some(s.tick());
             self.hud.colonies = s.colonies.clone();
             self.scene_targets = s.scene;
@@ -1006,11 +936,9 @@ impl InMatch {
         let rts_view = self
             .lens
             .apply(view::frame(&mut self.camera, aspect, &self.loaded.scene));
-        let close = self
-            .shot_view(aspect, host.renderer.actors())
-            .or_else(|| self.close_view(aspect, dt_ms / 1000.0));
-        // Giant canopies open around units in the overhead view only (a close camera
-        // would cut holes at eye level).
+        let close = self.shot_view(aspect, host.renderer.actors());
+        // Giant canopies open around units in the overhead view only (a saved-camera
+        // shot would cut holes at eye level).
         host.renderer.set_cutaway(
             close
                 .is_none()
@@ -1018,10 +946,7 @@ impl InMatch {
                 .into_iter()
                 .flatten(),
         );
-        let camera_view = close.unwrap_or_else(|| {
-            self.follow.shown(&rts_view);
-            rts_view
-        });
+        let camera_view = close.unwrap_or(rts_view);
         let screen = Screen {
             camera: camera_view,
             size: [size[0] as f32, size[1] as f32],
@@ -1046,7 +971,7 @@ impl InMatch {
                     id,
                     foot,
                     height,
-                    radius: (radius - 0.32).max(0.2),
+                    radius: (radius - 0.16).max(0.1),
                     capsule: know.entity(id).is_some_and(|e| know.picked_by_body(e)),
                 })
                 .collect();
@@ -1108,12 +1033,6 @@ impl InMatch {
         });
         host.renderer.set_portrait(gpu, subject, PORTRAIT_PIXELS);
         let focus = [camera_view.target.x, camera_view.target.z];
-        self.live.feed_ripples(
-            host.renderer,
-            &self.loaded.scene,
-            since_start.as_secs_f32(),
-            focus,
-        );
 
         // The HUD.
         let ui_started = Instant::now();
@@ -1233,8 +1152,6 @@ impl InMatch {
         events.extend(self.play.take_events());
         events.retain(|e| match e {
             Event::LookAt([x, z]) => {
-                // A camera jump returns to the RTS view (old `lookAt` hook).
-                self.play.camera_mode = CameraMode::Rts;
                 self.camera.look_at(*x, *z);
                 false
             }

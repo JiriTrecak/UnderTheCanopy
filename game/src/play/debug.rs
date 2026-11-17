@@ -3,7 +3,7 @@
 //! are doing, switches for render features and the old match tools (speed, reveal map,
 //! fog perspective; single player only). F9 (or Ctrl+F3, the old binding) toggles it.
 
-use canopy_render::{FrameReport, HazeQuality, Quality};
+use canopy_render::{FrameReport, Quality};
 use std::sync::Arc;
 use winit::{event::WindowEvent, window::Window};
 
@@ -228,15 +228,7 @@ impl Debug {
                     });
                     egui::CollapsingHeader::new("Render features").default_open(true).show(ui, |ui| {
                         let mut q = quality;
-                        ui.checkbox(&mut q.contact_shadows, "Contact shadows");
                         ui.checkbox(&mut q.bloom, "Bloom");
-                        egui::ComboBox::from_label("Haze")
-                            .selected_text(format!("{:?}", q.haze))
-                            .show_ui(ui, |ui| {
-                                for h in [HazeQuality::Off, HazeQuality::Low, HazeQuality::Medium, HazeQuality::High] {
-                                    ui.selectable_value(&mut q.haze, h, format!("{h:?}"));
-                                }
-                            });
                         ui.add(
                             egui::Slider::new(&mut q.render_scale, canopy_render::quality::MIN_RENDER_SCALE..=1.0)
                                 .text("Render scale"),

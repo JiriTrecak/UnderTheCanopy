@@ -1,34 +1,28 @@
 //! A map's look (D118): a **biome**, what the world is made of, under an **atmosphere**,
-//! how it feels, with the map's choices over them.
+//! how it is lit, with the map's choices over them.
 //!
 //! - A biome (`landscape/biomes/<id>.json`, its id the file's name) holds the ground
-//!   layers, the water, the floor and forest beyond the map, ground cover, motes, the
-//!   block recipe, ambience, and `atmosphere`: the id of its default atmosphere. It may
+//!   layers, the water, ground cover, the block recipe, ambience, and `atmosphere`: the id of its default atmosphere. It may
 //!   start as a copy of another biome (`"base": "<biome id>"`) and change only some
 //!   fields (objects merge field by field, lists replace, `null` removes), which is how
 //!   a data-only biome borrows another's ground generator (`blocks`).
 //! - An atmosphere (`landscape/atmospheres/*.json`, id `atmosphere.<name>` inside) holds
-//!   the light over the day (a daylight profile, the sun, ambient and fill tints and
-//!   strengths), the canopy's dappled shade, the grade, bloom, contact shading, the
-//!   volumetric haze and light shafts (`shafts`), the distance haze over the
-//!   surroundings (`haze`), the world fog ([`crate::world_fog`]) and a default weather.
-//!   Atmospheres are reusable across biomes and layer across packages like other content.
+//!   the light ([`crate::environment::Light`]: the sun, the sky light, the exposure and
+//!   what follows the tone curve), bloom, the world fog ([`crate::world_fog`]) and a
+//!   default weather. Atmospheres are reusable across biomes and layer across packages like
+//!   other content.
 //!
 //! Precedence, each over the one before: the biome's default atmosphere → the map's
 //! chosen atmosphere (`landscape.environment.atmosphere`, as Warcraft III's custom light
-//! environment) → the map's hour and weather (D83; the map's weather replaces the
-//! atmosphere's default) → the map's overrides of single fields
-//! (`landscape.environment.light`, `grade`, `fog`: merged field by field over the
-//! atmosphere, so `{"fog": {"distance": {"color": "#202820"}}}` changes only that
-//! colour). An overridden field is final; the hour's palettes and the weather's toning
-//! still scale the light the fields describe, as they scale the atmosphere's own. The
-//! hour and the weather never change the fog. Later, mission scripts at runtime.
+//! environment) → the map's weather (the map's weather replaces the atmosphere's default;
+//! it never changes the light) → the map's fog fields (`landscape.environment.fog`: merged
+//! field by field over the atmosphere's, so `{"fog": {"distance": {"color": "#202820"}}}`
+//! changes only that colour). Later, mission scripts at runtime.
 
 use crate::{
     environment::{
-        Ambience, Atmosphere, BiomeConfig, BiomeLight, BlockLook, Bloom, Canopy, ConfigError,
-        Contact, DetailSet, ForestConfig, Grade, GrassKind, GroundCover, Hex, LightingConfig,
-        Motes, Surroundings, TerrainLayers, read,
+        Ambience, BiomeConfig, BlockLook, Bloom, ConfigError, DetailSet, GrassKind, GroundCover,
+        Light, TerrainLayers, read,
     },
     world_fog::Fog,
 };
@@ -55,12 +49,7 @@ pub struct BiomeFile {
     pub atmosphere: String,
     pub terrain: TerrainLayers,
     pub water: String,
-    #[serde(default)]
-    pub shallow_water: Option<String>,
-    pub surroundings: SurroundingsFile,
     pub ground_cover: GroundCover,
-    #[serde(default)]
-    pub motes: Option<Motes>,
     #[serde(default)]
     pub blocks: Option<BlockLook>,
     #[serde(default)]
@@ -73,16 +62,7 @@ pub struct BiomeFile {
     pub ambience: Option<Ambience>,
 }
 
-/// The ground and forest beyond the map's halo.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct SurroundingsFile {
-    pub floor_texture: String,
-    pub floor_color: Hex,
-    pub forest: Option<ForestConfig>,
-}
-
-/// An atmosphere file: how a place feels.
+/// An atmosphere file: how a place is lit.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AtmosphereConfig {
@@ -90,33 +70,15 @@ pub struct AtmosphereConfig {
     pub name: String,
     #[serde(default)]
     pub description: Option<String>,
-    /// A profile of `config/lighting.json`'s daylight, or its own keys (D124).
-    pub daylight: crate::environment::DaylightChoice,
-    pub light: BiomeLight,
-    pub canopy: Canopy,
-    pub grade: Grade,
-    /// Disabled (D121) unless given: see [`Bloom`].
+    pub light: Light,
+    /// No bloom unless given.
     #[serde(default)]
     pub bloom: Option<Bloom>,
-    pub contact: Contact,
-    /// Volumetric haze and light shafts in canopy openings.
-    pub shafts: Atmosphere,
-    /// Distance haze over the floor and forest beyond the map.
-    pub haze: Haze,
     #[serde(default)]
     pub fog: Option<Fog>,
     /// The weather of maps that set none (a map's `weather.kind`).
     #[serde(default)]
     pub weather: Option<String>,
-}
-
-/// Distance haze towards `color` from `start` to `end` metres.
-#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Haze {
-    pub color: Hex,
-    pub start: f32,
-    pub end: f32,
 }
 
 /// The look a biome file and an atmosphere make.
@@ -125,26 +87,11 @@ pub fn compose(biome: BiomeFile, atmosphere: AtmosphereConfig) -> BiomeConfig {
         name: biome.name,
         description: biome.description,
         preview: biome.preview,
-        daylight: atmosphere.daylight,
         light: atmosphere.light,
-        canopy: atmosphere.canopy,
-        grade: atmosphere.grade,
         bloom: atmosphere.bloom.unwrap_or(Bloom::OFF),
-        contact: atmosphere.contact,
-        atmosphere: atmosphere.shafts,
         terrain: biome.terrain,
         water: biome.water,
-        shallow_water: biome.shallow_water,
-        surroundings: Surroundings {
-            floor_texture: biome.surroundings.floor_texture,
-            floor_color: biome.surroundings.floor_color,
-            haze_color: atmosphere.haze.color,
-            haze_start: atmosphere.haze.start,
-            haze_end: atmosphere.haze.end,
-            forest: biome.surroundings.forest,
-        },
         ground_cover: biome.ground_cover,
-        motes: biome.motes,
         blocks: biome.blocks,
         grass: biome.grass,
         details: biome.details,
@@ -392,7 +339,7 @@ pub fn atmosphere_document(sources: &Sources, id: &str) -> Result<(String, Value
 }
 
 /// The fields of an atmosphere a map may override (`landscape.environment`).
-pub const OVERRIDES: [&str; 3] = ["light", "grade", "fog"];
+pub const OVERRIDES: [&str; 1] = ["fog"];
 
 /// Reads and checks the look of `biome` under `atmosphere` (the biome's default when
 /// `None`), with `overrides` (an object of [`OVERRIDES`]) merged over the atmosphere.
@@ -401,7 +348,6 @@ pub fn load(
     biome: &str,
     atmosphere: Option<&str>,
     overrides: Option<&Value>,
-    lighting: &LightingConfig,
 ) -> Result<BiomeConfig, ConfigError> {
     let _span = tracing::info_span!("look_load", biome).entered();
     let biome_label = sources
@@ -436,7 +382,7 @@ pub fn load(
             message: e.to_string(),
         })?;
     let look = compose(biome_file, atmosphere);
-    look.validate(lighting).map_err(|message| ConfigError {
+    look.validate().map_err(|message| ConfigError {
         file: format!("{biome_label} under {label}"),
         message,
     })?;
@@ -481,23 +427,21 @@ mod tests {
     #[test]
     fn overrides_merge_field_by_field() {
         let mut atmosphere = json!({
-            "light": {"sunTint": "#ffffff", "sunStrength": 1.5},
+            "light": {"sunIntensity": 10.0, "exposure": 1.5},
             "fog": {"distance": {"color": "#3c463c", "start": 0, "end": 100}},
-            "haze": {"color": "#000000", "start": 1, "end": 2},
         });
         merge(
             &mut atmosphere,
             json!({
-                "light": {"sunStrength": 0.5},
+                "light": {"exposure": 0.5},
                 "fog": {"distance": {"color": "#202820"}, "height": null},
             }),
         );
         assert_eq!(
             atmosphere,
             json!({
-                "light": {"sunTint": "#ffffff", "sunStrength": 0.5},
-                "fog": {"distance": {"color": "#202820", "start": 0, "end": 100}},
-                "haze": {"color": "#000000", "start": 1, "end": 2},
+            "light": {"sunIntensity": 10.0, "exposure": 0.5},
+            "fog": {"distance": {"color": "#202820", "start": 0, "end": 100}},
             })
         );
     }

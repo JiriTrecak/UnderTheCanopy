@@ -107,25 +107,12 @@ pub struct Overlay {
     /// The ghost of what Place would put down: where (model space to world), its owner's
     /// colour, and whether it may stand there.
     pub ghost: Option<(glam::Mat4, Option<[f32; 3]>, bool)>,
-    /// The walk's stand-in (D180).
-    pub walker: Option<Walker>,
-}
-
-/// The walk's stand-in as drawn: its model (pack entry), where it stands, its owner's
-/// colour and its blended clips.
-#[derive(Debug, Clone)]
-pub struct Walker {
-    pub model: String,
-    pub transform: glam::Mat4,
-    pub owner: Option<[f32; 3]>,
-    pub poses: canopy_scene::animation::Poses,
 }
 
 /// One picture of a scene in a light of its own (the atmosphere workbench, D124).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Pane {
     pub light: Arc<SceneLight>,
-    pub hour: f32,
     pub weather: canopy_render::environment::Weather,
 }
 
@@ -155,8 +142,6 @@ pub struct SceneShot {
     pub details: Option<Details>,
     /// The biome's ground layers as the Ground textures window has them (D171).
     pub ground_look: Option<Arc<crate::ground::Shot>>,
-    /// Look through this camera instead of `camera`: the walk's (D180).
-    pub close: Option<CameraView>,
 }
 
 /// A pane's picture read back: RGBA8, display values.
@@ -167,10 +152,9 @@ pub struct Readback {
     pub pixels: Vec<u8>,
 }
 
-/// A look to light a stage with: the lighting configuration and a composed biome.
+/// A look to light a stage with: a composed biome under its atmosphere.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SceneLight {
-    pub lighting: canopy_render::environment::LightingConfig,
     pub biome: canopy_render::environment::BiomeConfig,
 }
 
@@ -192,8 +176,8 @@ pub struct Stage {
     /// The zinc stage's lighting, and which lighting the renderer has ("stage" or a biome).
     stage_environment: canopy_render::Environment,
     environment: String,
-    /// The look last lit by [`Light::Look`], with its hour and weather.
-    lit: Option<(Arc<SceneLight>, f32, canopy_render::environment::Weather)>,
+    /// The look last lit by [`Light::Look`], with its weather.
+    lit: Option<(Arc<SceneLight>, canopy_render::environment::Weather)>,
     /// Targets of the panes after the first, with their egui textures.
     panes: Vec<(
         wgpu::Texture,
@@ -242,12 +226,10 @@ struct Upload {
 }
 
 /// Whether `next` differs from `last` in its blockout alone (a map's block view while its
-/// blocks are edited): neither has terrain, water, forest or dressing, and their statics,
+/// blocks are edited): neither has terrain, water or dressing, and their statics,
 /// glows, lights and models are the same.
 fn blockout_only(last: &World, next: &World) -> bool {
-    let bare = |w: &World| {
-        w.terrain.is_none() && w.water.is_none() && w.forest.is_none() && w.dressing.is_none()
-    };
+    let bare = |w: &World| w.terrain.is_none() && w.water.is_none() && w.dressing.is_none();
     bare(last)
         && bare(next)
         && last.statics == next.statics
@@ -289,7 +271,7 @@ impl Stage {
         let pack = Arc::new(Pack::open(&pack_path).map_err(|e| e.to_string())?);
         let look = canopy_scene::Look::load(data, canopy_content::map::BIOMES[0])
             .map_err(|e| e.to_string())?;
-        let mut environment = canopy_render::Environment::new(&look.lighting, &look.biome, 12.0);
+        let mut environment = canopy_render::Environment::new(&look.biome);
         environment.lighting.background = STAGE;
         let size = [256, 256];
         let renderer = Renderer::new(gpu, FORMAT, size, environment.clone());
@@ -409,7 +391,7 @@ impl Stage {
         self.leave_encounter();
         let scene = &shot.scene;
         if shot.panes.is_empty() {
-            self.light(gpu, Light::Look(&scene.light), scene.hour, scene.weather);
+            self.light(gpu, Light::Look(&scene.light), scene.weather);
         }
         self.load_scene(gpu, shot);
         // The biome's ground layers as the Ground textures window has them (D171): given
@@ -446,17 +428,6 @@ impl Stage {
                 }
             })
             .collect();
-        let walker = shot.overlay.walker.as_ref().map(|w| {
-            let index = match self.models.iter().position(|l| *l == w.model) {
-                Some(i) => i as u32,
-                None => {
-                    self.models.push(w.model.clone());
-                    joined = true;
-                    (self.models.len() - 1) as u32
-                }
-            };
-            (index, w)
-        });
         if joined {
             self.renderer
                 .sync_actor_models(gpu, &self.pack, &self.models);
@@ -486,28 +457,18 @@ impl Stage {
             }
             self.actors.push(ghost);
         }
-        // The walk's stand-in, posed by its clips (D180).
-        if let Some((index, w)) = walker {
-            let mut actor = ActorInstance::rest(index, w.transform);
-            actor.owner_color = w.owner;
-            actor.poses = w.poses.poses;
-            actor.pose_count = w.poses.count;
-            self.actors.push(actor);
-        }
         self.renderer.set_actors(&self.actors);
         let (eye, target) = shot.camera.eye_target(shot.ground);
         let distance = shot.camera.distance.max(1.0);
         let aspect = size[0] as f32 / size[1].max(1) as f32;
-        let camera = shot.close.unwrap_or_else(|| {
-            CameraView::look_at(
-                eye,
-                target,
-                shot.camera.fov_y(aspect),
-                aspect,
-                distance * 0.02,
-                distance * 6.0,
-            )
-        });
+        let camera = CameraView::look_at(
+            eye,
+            target,
+            shot.camera.fov_y(aspect),
+            aspect,
+            distance * 0.02,
+            distance * 6.0,
+        );
         let seconds = self.started.elapsed().as_secs_f32();
         if shot.panes.is_empty() {
             self.fit_panes(gpu, egui, 0);
@@ -524,7 +485,7 @@ impl Stage {
         }
         self.fit_panes(gpu, egui, shot.panes.len() - 1);
         for (i, pane) in shot.panes.iter().enumerate() {
-            self.light(gpu, Light::Look(&pane.light), pane.hour, pane.weather);
+            self.light(gpu, Light::Look(&pane.light), pane.weather);
             let view = if i == 0 {
                 &self.view
             } else {
@@ -625,14 +586,8 @@ impl Stage {
         }
     }
 
-    /// Lights the stage with `light` at `hour` under `weather`.
-    pub fn light(
-        &mut self,
-        gpu: &Gpu,
-        light: Light,
-        hour: f32,
-        weather: canopy_render::environment::Weather,
-    ) {
+    /// Lights the stage with `light` under `weather`.
+    pub fn light(&mut self, gpu: &Gpu, light: Light, weather: canopy_render::environment::Weather) {
         let biome = match light {
             Light::Stage => {
                 if self.environment != "stage" {
@@ -643,43 +598,29 @@ impl Stage {
                 return;
             }
             Light::Look(look) => {
-                let lit = self.environment == "look"
-                    && self.lit.as_ref().is_some_and(|(l, _, w)| {
+                let same = self.environment == "look"
+                    && self.lit.as_ref().is_some_and(|(l, w)| {
                         (Arc::ptr_eq(l, look) || **l == **look) && *w == weather
                     });
-                let same = lit && self.lit.as_ref().is_some_and(|(_, h, _)| *h == hour);
-                if lit && !same {
-                    // The same look at another hour: only the light changes.
-                    let mut light = canopy_render::environment::Lighting::resolve(
-                        &look.lighting,
-                        &look.biome,
-                        hour,
-                    );
-                    weather.light(&mut light);
-                    weather.grade(&mut light.grade);
-                    self.renderer.set_lighting(light);
-                    self.lit = Some((look.clone(), hour, weather));
-                } else if !same {
+                if !same {
                     let environment =
-                        canopy_render::Environment::new(&look.lighting, &look.biome, hour)
-                            .with_weather(weather);
+                        canopy_render::Environment::new(&look.biome).with_weather(weather);
                     self.renderer.set_environment(gpu, environment);
                     self.environment = "look".into();
-                    self.lit = Some((look.clone(), hour, weather));
+                    self.lit = Some((look.clone(), weather));
                 }
                 return;
             }
             Light::Biome(biome) => biome,
         };
-        let key = format!("{biome}@{hour}@{weather:?}");
+        let key = format!("{biome}@{weather:?}");
         if self.environment == key {
             return;
         }
         match canopy_scene::Look::load(&self.data, biome) {
             Ok(look) => {
                 let environment =
-                    canopy_render::Environment::new(&look.lighting, &look.biome, hour)
-                        .with_weather(weather);
+                    canopy_render::Environment::new(&look.biome).with_weather(weather);
                 self.renderer.set_environment(gpu, environment);
                 self.environment = key;
             }
@@ -696,11 +637,9 @@ impl Stage {
         shot: &EncounterShot,
     ) {
         let size = self.fit(gpu, egui, shot.size);
-        let hour = shot.scene.hour;
         self.light(
             gpu,
             shot.biome.as_deref().map_or(Light::Stage, Light::Biome),
-            hour,
             canopy_render::environment::Weather::Clear,
         );
         let b = &shot.b;
@@ -812,7 +751,6 @@ impl Stage {
         self.light(
             gpu,
             Light::Stage,
-            12.0,
             canopy_render::environment::Weather::Clear,
         );
         let kept = match &self.loaded {
@@ -840,8 +778,6 @@ impl Stage {
                 point_lights: Vec::new(),
                 actor_models: vec![shot.model.clone()],
                 water: None,
-                water_textures: Default::default(),
-                forest: None,
                 blockout: None,
                 dressing: None,
                 details: None,

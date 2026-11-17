@@ -27,7 +27,7 @@ pub enum View {
     Lab,
     /// An effect's graph layers on the node canvas, played on the stage beside it (D113).
     Graph,
-    /// An atmosphere's workbench (D124): its stage, moods and fields.
+    /// An atmosphere's workbench (D124): its stage and fields.
     Atmosphere,
     /// The form, for documents with no view of their own.
     Form,

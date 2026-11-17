@@ -100,11 +100,6 @@
       "icon": "asset.icons.command-cancel",
       "priority": 0,
       "hotkey": "Escape"
-    },
-    "camera": {
-      "icon": "asset.icons.command-camera",
-      "priority": 55,
-      "hotkey": "J"
     }
   }
 }

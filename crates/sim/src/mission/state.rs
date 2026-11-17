@@ -113,42 +113,12 @@ pub struct Scene {
     pub camera: Option<Camera>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum CameraMode {
-    Rts,
-    ThirdPerson,
-    FirstPerson,
-}
-
-impl CameraMode {
-    pub fn parse(text: &str) -> Option<Self> {
-        match text {
-            "rts" => Some(Self::Rts),
-            "third-person" => Some(Self::ThirdPerson),
-            "first-person" => Some(Self::FirstPerson),
-            _ => None,
-        }
-    }
-}
-
-/// A unit camera shot.
-#[skip_serializing_none]
+/// A scene's shot on a unit: the view looks at it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Camera {
-    pub mode: CameraMode,
     /// Placement id of the subject unit.
     pub entity: String,
-    /// Placement id of a unit the camera looks at.
-    pub look_at: Option<String>,
-    /// Milli-cells.
-    pub distance: Option<u32>,
-    /// Milli-cells.
-    pub height: Option<u32>,
-    /// Field of view in millidegrees.
-    pub fov: Option<u32>,
-    pub transition_ms: u32,
 }
 
 /// A unit turning toward a scripted point.

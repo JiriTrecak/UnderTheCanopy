@@ -2,7 +2,7 @@
   "id": "ability.forgemaster.field-forge",
   "activation": "passive",
   "aura": {
-    "radius": 10,
+    "radius": 5,
     "meleeOnly": false
   },
   "ranks": [
@@ -87,7 +87,7 @@
           "target": "target",
           "query": {
             "center": "caster",
-            "radius": 10,
+            "radius": 5,
             "relations": [
               "ally"
             ],
@@ -108,7 +108,7 @@
           "target": "target",
           "query": {
             "center": "caster",
-            "radius": 10,
+            "radius": 5,
             "relations": [
               "ally"
             ],

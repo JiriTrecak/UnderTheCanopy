@@ -9,7 +9,7 @@ use super::round_half_up;
 use canopy_content::game::{Definition, Footprint, Kind};
 
 /// Navigation cells per building cell.
-pub const BUILDING_CELL: f64 = 4.0;
+pub const BUILDING_CELL: f64 = 2.0;
 /// Corner of navigation cell 0.
 pub const GRID_ORIGIN: f64 = -0.5;
 /// Largest step between neighbouring foundation cells, in centimetres (D44): cliff faces
@@ -250,7 +250,7 @@ mod tests {
             depth: 4.0,
         };
         assert!(footprint_aligned(3.5, 1.5, long, 0.0, BUILDING_CELL));
-        assert!(!footprint_aligned(3.5, 1.5, long, 90.0, BUILDING_CELL));
+        assert!(!footprint_aligned(2.5, 1.5, long, 90.0, BUILDING_CELL));
         assert!(footprint_aligned(1.5, 3.5, long, 90.0, BUILDING_CELL));
     }
 

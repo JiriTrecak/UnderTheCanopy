@@ -470,8 +470,7 @@ pub struct MapDetailsArgs {
 pub struct MapScatterArgs {
     /// The map: its id or its package path.
     pub map: String,
-    /// - list: the scatter sets (`landscape/scatter/`), their pieces and whether they lay
-    ///   on water;
+    /// - list: the scatter sets (`landscape/scatter/`) and their pieces;
     /// - scatter: lays `set` along the stroke `points` as the Scatter brush does;
     /// - erase: takes the set's pieces within `radius` of the stroke away.
     pub op: String,
@@ -485,8 +484,7 @@ pub struct MapScatterArgs {
     /// 0.5; pieces keep apart, so above about 0.6 adds little).
     pub density: Option<f32>,
     /// Where it lays: area (anywhere, the default), rim (the upper side of a cliff's
-    /// edge), foot (a cliff's foot), bank (beside water); a set of water pieces always
-    /// lays on water (water), densest at the banks.
+    /// edge), foot (a cliff's foot), bank (beside water). Nothing lays on water.
     pub mode: Option<String>,
     /// rim, foot, bank: how far from the edge, cells (1–8, default 3).
     pub reach: Option<f32>,
@@ -534,7 +532,7 @@ pub struct MapPatchArgs {
 }
 
 /// The light layer's tool (M7): the placed lights in a box, and changes to many of them
-/// and to the sun, as one undo step.
+/// as one undo step.
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct MapLightsArgs {
@@ -550,9 +548,6 @@ pub struct MapLightsArgs {
     /// placement's `light` override in scenery.json, a field equal to its scenery's light
     /// left out.
     pub set: Option<LightSet>,
-    /// The sun at the map's hour, as the map's `landscape.environment.light` (nothing
-    /// else of the environment changes).
-    pub sun: Option<SunSet>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize, JsonSchema)]
@@ -574,17 +569,6 @@ pub struct LightSet {
     pub out: Option<bool>,
     /// true: back to each scenery's own light first (colour, intensity, range, falloff,
     /// flicker).
-    pub reset: Option<bool>,
-}
-
-#[derive(Debug, Clone, Default, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct SunSet {
-    /// Degrees the sun's daily path turns about the vertical, −180 to 180.
-    pub direction: Option<f64>,
-    /// 15 to 85; 60 keeps the path's own height.
-    pub height: Option<f64>,
-    /// true: back to the atmosphere's sun (direction and height).
     pub reset: Option<bool>,
 }
 
@@ -903,7 +887,7 @@ impl Handler {
     }
 
     #[tool(
-        description = "A map's scattered scenery (D164), as the block editor's Scatter brush lays it, one undo step: list the scatter sets, scatter a set's pieces along a stroke (radius, density, mode: area, rim, foot or bank; water sets lay on water, densest at the banks; scale, seed), or erase the set's pieces along a stroke. Every piece is ordinary scenery. Keep fighting ground open: dress rims, banks, islands and the frame."
+        description = "A map's scattered scenery (D164), as the block editor's Scatter brush lays it, one undo step: list the scatter sets, scatter a set's pieces along a stroke (radius, density, mode: area, rim, foot or bank; scale, seed), or erase the set's pieces along a stroke. Every piece is ordinary scenery. Keep fighting ground open: dress rims, banks, islands and the frame."
     )]
     async fn map_scatter(
         &self,
@@ -923,7 +907,7 @@ impl Handler {
     }
 
     #[tool(
-        description = "A map's lights (the light layer, M7): lists the placed scenery lights in a box (object id, scenery, position and height, effective colour, intensity, range and reach, falloff, flicker, out, the fields the placement sets), how many a game view holds at most against the renderer's budget, and the sun at the map's hour. With set, changes fields on many lights by ids (or in the box); with sun, the sun's direction and height; one undo step."
+        description = "A map's lights (the light layer, M7): lists the placed scenery lights in a box (object id, scenery, position and height, effective colour, intensity, range and reach, falloff, flicker, out, the fields the placement sets), how many a game view holds at most against the renderer's budget. With set, changes fields on many lights by ids (or in the box), as one undo step. The sun is the atmosphere's (atmosphere_info)."
     )]
     async fn map_lights(
         &self,
@@ -1206,7 +1190,7 @@ impl Handler {
     }
 
     #[tool(
-        description = "Sets the atmosphere a map is seen in (D118, D124; `landscape.environment.atmosphere`), or with none back to its biome's own, as one undo step. Only that field changes: the map's hour, weather and own light, grade and fog stay."
+        description = "Sets the atmosphere a map is seen in (D118, D124; `landscape.environment.atmosphere`), or with none back to its biome's own, as one undo step. Only that field changes: the map's hour, weather, water and own fog stay."
     )]
     async fn map_atmosphere(
         &self,
@@ -1216,7 +1200,7 @@ impl Handler {
     }
 
     #[tool(
-        description = "An atmosphere (D124) as the renderer reads it: its name, the atmosphere it derives from, its moods and keys (hours, holds, sun, ambient and sky), the light on flat ground at night, dawn, day and dusk (display colours), its fog and weather, and the maps that use it. Change it with edit on landscape/atmospheres/<name>.json (a derived one holds only its differences; `daylight` is replaced whole)."
+        description = "An atmosphere (D124, D182) as the renderer reads it: its name, the atmosphere it derives from, its light (the sun's direction as compass bearing and height in degrees, its linear colour and lux; the sky's and lower hemisphere's linear colours and intensity; exposure, reflection average, ambient occlusion, shadow distance and cascades, giants' shadow ceiling, fog of war, finish, vignette, LUT), bloom, fog, weather, and the biomes and maps that use it. The light does not change with the hour. Change it with edit on landscape/atmospheres/<name>.json (a derived one holds only its differences; light.sunDirection is a unit vector towards the sun, y up)."
     )]
     async fn atmosphere_info(
         &self,
@@ -1403,7 +1387,7 @@ pub fn needs_approval(name: &str, args: &Value) -> bool {
 
 #[tool_handler(
     name = "Under the Canopy editor",
-    instructions = "Edits the game's base package (units, buildings, items, abilities, effects, races, rules, assets, maps) through the open editor. Find documents with list_elements, read them with read_document and their shape with document_schema, change them with edit (one undo step per call), check with problems, then save. Maps have their own tools: create_map, map_blocks (the block editor, D80), map_ramps (its ramps and hills, D160), map_shape (its Shape brushes, D122), map_details (its Detail brush: stones, pebbles, stains and leaves on the ground, D133), map_scatter (its Scatter brush: clover, moss, lily pads as scenery at a density, D164), map_patch (its Patch tool: a procedural grove of forest floor as one object, D169), map_lights (its lights and the sun), map_place (bases and camps, D167), map_convert_bases, map_remove, map_info, map_picture and map_atmosphere; atmosphere_info reads an atmosphere (D124). Campaigns too: create_campaign, campaign_steps, add_campaign_step, move_campaign_step, remove_campaign_step, set_campaign_step, set_mission_tech, mission_tech_tree, set_mission_players, campaign_outline, set_campaign_outline and campaign_read_through (docs/campaign.md); outline pictures: generate_image and view_image (skill canopy-outlines for ideation). Sounds: sound_events, generate_sound, pick_sound and keep_voice (D97, skill canopy-sounds). The Combat Lab: lab_run (scenarios are documents under @labs/). open shows a document to the user. read_skill lists and reads the repository's skills (canopy-editor covers the editor and these tools; the canopy-* skills the formats); read_doc reads docs/*.md."
+    instructions = "Edits the game's base package (units, buildings, items, abilities, effects, races, rules, assets, maps) through the open editor. Find documents with list_elements, read them with read_document and their shape with document_schema, change them with edit (one undo step per call), check with problems, then save. Maps have their own tools: create_map, map_blocks (the block editor, D80), map_ramps (its ramps and hills, D160), map_shape (its Shape brushes, D122), map_details (its Detail brush: stones, pebbles, stains and leaves on the ground, D133), map_scatter (its Scatter brush: clover, moss, ferns as scenery at a density, D164), map_patch (its Patch tool: a procedural grove of forest floor as one object, D169), map_lights (its placed lights), map_place (bases and camps, D167), map_convert_bases, map_remove, map_info, map_picture and map_atmosphere; atmosphere_info reads an atmosphere (D124). Campaigns too: create_campaign, campaign_steps, add_campaign_step, move_campaign_step, remove_campaign_step, set_campaign_step, set_mission_tech, mission_tech_tree, set_mission_players, campaign_outline, set_campaign_outline and campaign_read_through (docs/campaign.md); outline pictures: generate_image and view_image (skill canopy-outlines for ideation). Sounds: sound_events, generate_sound, pick_sound and keep_voice (D97, skill canopy-sounds). The Combat Lab: lab_run (scenarios are documents under @labs/). open shows a document to the user. read_skill lists and reads the repository's skills (canopy-editor covers the editor and these tools; the canopy-* skills the formats); read_doc reads docs/*.md."
 )]
 impl ServerHandler for Handler {}
 

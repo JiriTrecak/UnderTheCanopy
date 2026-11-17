@@ -122,9 +122,9 @@ pub fn options(ui: &mut Ui, path: &str, options: &[String], selected: usize) {
 }
 
 /// `"{w} × {h} C · {n} players"` (old map meta).
-/// A map's side in building cells, as the menus show sizes (`160 × 160 C`).
+/// A map's side in terrain blocks, as the menus show sizes (`160 × 160 C`).
 pub fn cells(map: &MapEntry) -> u32 {
-    (f64::from(map.size) / canopy_sim::terrain::footprint::BUILDING_CELL) as u32
+    map.size / canopy_content::map::blocks::BLOCK
 }
 
 /// `"{n} players · {w} × {h} C"` (old map list line).

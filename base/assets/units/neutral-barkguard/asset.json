@@ -87,9 +87,9 @@
     "sockets": []
   },
   "display": {
-    "scale": 1,
+    "scale": 0.5,
     "character": "base",
-    "healthHeight": 2.75
+    "healthHeight": 1.375
   },
   "license": "Original artwork created for Under the Canopy."
 }

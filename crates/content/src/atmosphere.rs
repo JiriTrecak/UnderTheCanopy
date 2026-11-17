@@ -1,16 +1,19 @@
 //! Atmospheres (D118): how a place feels, apart from what it is made of (its biome).
 //! `landscape/atmospheres/*.json`, id `atmosphere.<name>`, layered across packages like
 //! other content. A biome names its default atmosphere; a map may choose another and
-//! override single fields (`map::look`). The renderer reads the same documents
-//! (`canopy_render::look`, which also checks the ranges and the daylight profile when a
-//! look loads); this type gives them their schema and the content check.
+//! override its fog (`map::look`). The renderer reads the same documents
+//! (`canopy_render::look`, which also checks the ranges when a look loads); this type gives
+//! them their schema and the content check.
+//!
+//! An atmosphere holds the inputs of the one lighting model (docs/renderer.md, D182):
+//! Unreal's directional sun in lux, its sky light, a fixed exposure and what follows the
+//! tone curve, with bloom, the world fog and a default weather.
 
 use crate::map::WeatherKind;
 use serde::{Deserialize, Serialize};
 use serde_with::skip_serializing_none;
 
-/// An atmosphere: light over the day, canopy shade, grade and post effects, haze and fog,
-/// and a default weather.
+/// An atmosphere: its light, bloom, fog and default weather.
 #[skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -22,71 +25,14 @@ pub struct AtmosphereFile {
     /// The atmosphere it derives from (D124): this file holds only its differences,
     /// merged over the base's document (objects field by field, `null` removes).
     pub base: Option<String>,
-    /// A daylight profile of `config/lighting.json` by name, or the atmosphere's own
-    /// light over the day (D124).
-    pub daylight: DaylightChoice,
     pub light: Light,
-    /// The dappled shade of the crowns overhead.
-    pub canopy: Canopy,
-    /// The finish, in display space.
-    pub grade: Grade,
-    /// Bloom of highlights; none when absent. Disabled (D121): contributes almost nothing in our looks; kept so it need not be rebuilt; do not use without a reason.
+    /// Bloom of highlights (added before the exposure); none when absent.
     pub bloom: Option<Bloom>,
-    /// Screen-space contact shading.
-    pub contact: Contact,
-    /// Volumetric haze and light shafts in canopy openings.
-    pub shafts: Shafts,
-    /// Distance haze over the floor and forest beyond the map.
-    pub haze: Haze,
     /// Distance and height fog over the whole world; none when absent.
     pub fog: Option<Fog>,
     /// The weather of maps that set none.
     pub weather: Option<WeatherKind>,
 }
-
-/// A daylight profile by name, or the light over the day written into the atmosphere.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(untagged)]
-pub enum DaylightChoice {
-    Profile(String),
-    Own(OwnDaylight),
-}
-
-/// An atmosphere's own light over the day: keys by ascending hour, blended linearly in
-/// light between them and wrapping at midnight (Warcraft III's rigs are about eight keys
-/// a day). A key naming a mood holds from `hour` until `until`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct OwnDaylight {
-    pub keys: Vec<DaylightKey>,
-}
-
-/// The light at an hour; a mood when named.
-#[skip_serializing_none]
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct DaylightKey {
-    /// 0–24.
-    pub hour: f64,
-    /// The hour its light holds until (wrapping past midnight).
-    pub until: Option<f64>,
-    /// night, dawn, day, dusk, or static (a frozen clock).
-    pub mood: Option<String>,
-    pub sun: DaylightColor,
-    pub ambient: DaylightColor,
-    pub sky: DaylightColor,
-}
-
-/// 0–255 sRGB and an intensity, 0–10.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct DaylightColor {
-    pub rgb: [f64; 3],
-    pub multiplier: f64,
-}
-
-/// The moods a key may name.
-pub const MOODS: [&str; 5] = ["night", "dawn", "day", "dusk", "static"];
 
 /// Most atmospheres in a chain of `base`s.
 const MAX_BASES: usize = 8;
@@ -124,93 +70,59 @@ pub fn resolve(
     Ok(document)
 }
 
+/// The light of a place, as Unreal lights a scene: one directional sun in lux, one sky light
+/// (an upper and a lower hemisphere), a fixed exposure; colours linear.
 #[skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Light {
-    /// `#rrggbb` over the daylight palette's sun.
-    pub sun_tint: String,
-    pub sun_strength: f64,
-    /// Degrees the sun's orbit turns about the vertical.
-    pub sun_direction: f64,
-    /// Elevation scale (60: the orbit as it is).
-    pub sun_height: f64,
-    pub ambient_tint: String,
-    pub ambient_strength: f64,
-    pub sky_tint: String,
-    pub fill_strength: f64,
-    /// Shadow filter radius in shadow-map texels.
-    pub shadow_softness: f64,
-    /// The sun's apparent width in degrees, 0–12: shadows are as sharp as
-    /// `shadowSoftness` where they touch their caster and widen with the distance to
-    /// it. Absent or 0: one width everywhere.
-    pub shadow_spread: Option<f64>,
-    /// How dark the terrain's canyons are, 0–32: ambient and sky light fall towards
-    /// `canyonShadeTint` where walls, banks and hills hide the sky; the sun and its
-    /// shadows stay. Absent or 0: none.
-    pub canyon_shade: Option<f64>,
-    /// `#rrggbb` the ambient light turns into where no sky is seen: its brightness times
-    /// this colour (black when absent).
-    pub canyon_shade_tint: Option<String>,
-    /// Rime on the scenery, 0–1.
-    pub frost: Option<f64>,
-    /// Metres over a giant's base above which it casts no shadow (75 when absent).
-    pub shadow_ceiling: Option<f64>,
-    /// A key and fill of their own on live models (units, buildings), instead of the
-    /// main light, as Warcraft III's unit light rig (D121); absent, they are lit as
-    /// everything else.
-    pub units: Option<UnitLight>,
-    /// Share of the environment's sky light and reflections surfaces take, 0–4 (1 when
-    /// absent); they follow the ambient's tint and strength and the hour (D121).
-    pub environment_strength: Option<f64>,
-    /// The Unreal lighting model under trial (docs/renderer.md, the Unreal lighting model, D182): when set, it alone
-    /// lights the frame and the rest of `light` is ignored.
-    pub unreal: Option<UnrealLight>,
-}
-
-/// Unreal's lighting terms (under trial): one directional light in lux, one sky light,
-/// a fixed exposure; colours linear.
-#[skip_serializing_none]
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct UnrealLight {
-    /// Unit vector towards the sun, in the world's frame.
+    /// Unit vector towards the sun, in the world's frame (y up).
     pub sun_direction: [f64; 3],
+    /// The sun's linear colour (its light colour times its temperature's).
     pub sun_color: [f64; 3],
     /// Lux.
     pub sun_intensity: f64,
-    /// The sky light's radiance as an upward face sees it.
+    /// The sky light's linear radiance as an upward face sees it.
     pub sky_color: [f64; 3],
     pub sky_intensity: f64,
-    /// The lower hemisphere's radiance (Unreal's `LowerHemisphereColor`).
-    pub lower_color: Option<[f64; 3]>,
-    /// The sky light as 9 spherical-harmonic coefficients (rgb each), before `sky_intensity`.
+    /// The lower hemisphere's linear radiance (Unreal's `LowerHemisphereColor`).
+    pub lower_color: [f64; 3],
+    /// The sky light as 9 spherical-harmonic coefficients (rgb each), before
+    /// `skyIntensity`; absent, the sky is `skyColor` over `lowerColor`.
     pub sky_sh: Option<Vec<[f64; 3]>>,
-    /// Scene light times this before the tone mapper.
+    /// Scene light times this before the tone curve (Unreal's manual exposure).
     pub exposure: f64,
     /// The average brightness reflections are normalised by (Unreal's reflection captures' and
     /// sky light's, composited): reflections scale with a surface's indirect light over this.
     pub reflection_average: Option<f64>,
     /// Unreal's screen-space ambient occlusion, with its post-process settings.
-    pub ambient_occlusion: Option<UnrealOcclusion>,
-    /// The stationary sun's dynamic shadow distance, metres: inside it every surface takes
-    /// the live shadow map, beyond it lightmapped ones their baked shadow. None: baked
-    /// shadows wherever a surface has one.
+    pub ambient_occlusion: Option<AmbientOcclusion>,
+    /// The stationary sun's dynamic shadow distance, metres (140 when absent): inside it
+    /// every surface takes the live shadow cascades, beyond it lightmapped ones their baked
+    /// shadow.
     pub dynamic_shadow_distance: Option<f64>,
-    /// How ground out of sight is shown (in place of the game's own fog of war look).
-    pub fog_of_war: Option<UnrealFogOfWar>,
-    /// The sun's live shadows as Unreal's cascades, out to `dynamic_shadow_distance`.
-    pub shadow_cascades: Option<UnrealCascades>,
+    /// The sun's live shadows as Unreal's two cascades, out to `dynamicShadowDistance`
+    /// (2048 texels, exponent 3, transition 0.1 when absent).
+    pub shadow_cascades: Option<ShadowCascades>,
+    /// How ground out of sight is shown; absent, it shows as in sight.
+    pub fog_of_war: Option<FogOfWar>,
     /// What follows the tone mapper: Unreal's FXAA, then a luma sharpen.
-    pub finish: Option<UnrealFinish>,
+    pub finish: Option<Finish>,
+    /// Metres over a giant's base above which it casts no shadow (D64; 30 when absent).
+    pub shadow_ceiling: Option<f64>,
+    /// Unreal's natural (cos⁴) vignette, 0–1 (none when absent).
+    pub vignette: Option<f64>,
+    /// A colour look-up table on the tone curve's display-encoded output, as Unreal's
+    /// `ColorGradingLUT`; the identity when absent.
+    pub lut: Option<GradeLut>,
 }
 
 /// Unreal's cascaded shadow maps for its directional light: two cascades, the split at
 /// 1 / (1 + `exponent`) of the dynamic shadow distance.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct UnrealCascades {
-    /// Texels across each cascade's map (512 to 4096).
+pub struct ShadowCascades {
+    /// Texels across each cascade's map (a power of two, 512 to 4096).
     pub resolution: u32,
     /// Unreal's `CascadeDistributionExponent`.
     pub exponent: f64,
@@ -223,7 +135,7 @@ pub struct UnrealCascades {
 /// colour, then a luma sharpen held back where neighbouring depths differ.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct UnrealFinish {
+pub struct Finish {
     pub sharpen_intensity: f64,
     pub sharpen_clamp: f64,
     pub sharpen_relaxation: f64,
@@ -235,7 +147,7 @@ pub struct UnrealFinish {
 /// saturate(0.8 x light + 0.1) x `color`, a quarter desaturated, before the tone mapper.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct UnrealFogOfWar {
+pub struct FogOfWar {
     pub color: [f64; 3],
     /// Metres between the 16 rings the sight's edge is blurred over.
     pub ring: f64,
@@ -252,7 +164,7 @@ pub struct UnrealFogOfWar {
 #[skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct UnrealOcclusion {
+pub struct AmbientOcclusion {
     pub intensity: f64,
     pub radius: f64,
     pub power: f64,
@@ -268,68 +180,6 @@ pub struct UnrealOcclusion {
     pub quality: Option<f64>,
 }
 
-/// The light on units and buildings alone: a key and a fill described like the sun and
-/// the ambient, following the hour as they do.
-#[skip_serializing_none]
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct UnitLight {
-    /// `#rrggbb` over the daylight palette's sun.
-    pub key_tint: String,
-    /// As `sunStrength`, 0–6.
-    pub key_strength: f64,
-    /// Degrees the key's orbit turns about the vertical; the sun's when absent.
-    pub key_direction: Option<f64>,
-    /// The key's elevation scale (60: the orbit as it is); the sun's when absent. With
-    /// neither, the key is the sun and takes its shadows and the canopy's shade.
-    pub key_height: Option<f64>,
-    /// `#rrggbb` over the daylight palette's ambient.
-    pub fill_tint: String,
-    /// As `ambientStrength`, 0–6: flat, from every side.
-    pub fill_strength: f64,
-    /// Whether key and fill follow the hour (true when absent); false holds noon's.
-    pub follows_daylight: Option<bool>,
-}
-
-#[skip_serializing_none]
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Canopy {
-    pub height: f64,
-    pub scale: f64,
-    pub coverage: f64,
-    pub softness: f64,
-    /// How much sun the crowns take (0: no canopy).
-    pub strength: f64,
-    /// Share of the shade that falls on the sky's light too (1 when absent).
-    pub sky_shade: Option<f64>,
-    pub sway: f64,
-    pub speed: f64,
-    /// The sun dimmed by moving clouds, 0–1 (0 when absent). Disabled (D121): contributes almost nothing in our looks; kept so it need not be rebuilt; do not use without a reason.
-    pub cloud_shadow: Option<f64>,
-    pub seed: u32,
-}
-
-#[skip_serializing_none]
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Grade {
-    pub exposure: f64,
-    pub contrast: f64,
-    pub saturation: f64,
-    /// Knee of the highlight shoulder; 0 clips.
-    pub highlight_shoulder: f64,
-    /// Split toning. Disabled (D121): every shipped atmosphere sets `split_strength` 0; kept
-    /// so it need not be rebuilt; do not use without a reason.
-    pub shadow_tint: String,
-    pub highlight_tint: String,
-    pub split_strength: f64,
-    pub vignette: f64,
-    /// A colour look-up table blended over the grade (the Unreal model: on the tone curve's
-    /// log-encoded input, as Unreal's `ColorGradingLUT`).
-    pub lut: Option<GradeLut>,
-}
-
 /// A 16³ colour look-up table: `rgb` is 4096 `rrggbb` entries, red fastest, then green,
 /// then blue; `intensity` 0–1 blends it over the identity.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -339,6 +189,7 @@ pub struct GradeLut {
     pub rgb: String,
 }
 
+/// Bloom of highlights over `threshold` (linear light), added before the exposure.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Bloom {
@@ -348,45 +199,6 @@ pub struct Bloom {
     pub radius: f64,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Contact {
-    pub strength: f64,
-    pub radius: f64,
-    pub bias: f64,
-}
-
-#[skip_serializing_none]
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Shafts {
-    pub enabled: bool,
-    pub color: String,
-    pub sun_tint: Option<String>,
-    pub density: f64,
-    pub shaft_density: f64,
-    pub base_height: f64,
-    pub height_falloff: f64,
-    pub sun_strength: f64,
-    pub noise_scale: f64,
-    pub noise_strength: f64,
-    pub drift_speed: f64,
-    /// Share kept at RTS pitches (1 when absent).
-    pub overhead_strength: Option<f64>,
-    /// Elevation of the shafts in degrees when steeper than the sun.
-    pub shaft_elevation: Option<f64>,
-    /// Drift of the mist noise (x, z).
-    pub wind: Option<[f64; 2]>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Haze {
-    pub color: String,
-    pub start: f64,
-    pub end: f64,
-}
-
 /// Distance fog, height fog, either or both.
 #[skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, schemars::JsonSchema)]
@@ -394,9 +206,6 @@ pub struct Haze {
 pub struct Fog {
     pub distance: Option<DistanceFog>,
     pub height: Option<HeightFog>,
-    /// Whether its colours darken and tint with the hour's light (true when absent; the
-    /// colours are as authored by day). False for fog that glows by itself.
-    pub follows_daylight: Option<bool>,
     /// How surfaces mix with it: `display` (display values, as Warcraft III, the
     /// default: a fogged dark place stays dark) or `linear` (in light, which lifts dark
     /// places).
@@ -513,66 +322,130 @@ impl Check {
     }
 }
 
+impl Check {
+    /// A linear colour: finite components within 0–`max`.
+    pub fn linear(&mut self, at: &str, color: [f64; 3], max: f64) {
+        if color
+            .iter()
+            .any(|v| !(v.is_finite() && (0.0..=max).contains(v)))
+        {
+            self.problems
+                .push((at.to_string(), format!("components must be within 0–{max}")));
+        }
+    }
+}
+
 impl AtmosphereFile {
-    /// What the types cannot say: colours, the fog's ranges and shape.
+    /// What the types cannot say: the light's ranges, the fog's colours, ranges and shape.
     pub fn problems(&self) -> Vec<(String, String)> {
         let mut c = Check::default();
         let l = &self.light;
-        for (at, color) in [
-            ("light.sunTint", &l.sun_tint),
-            ("light.ambientTint", &l.ambient_tint),
-            ("light.skyTint", &l.sky_tint),
-            ("grade.shadowTint", &self.grade.shadow_tint),
-            ("grade.highlightTint", &self.grade.highlight_tint),
-            ("shafts.color", &self.shafts.color),
-            ("haze.color", &self.haze.color),
-        ] {
-            c.color(at, Some(color));
+        let length = l.sun_direction.iter().map(|v| v * v).sum::<f64>().sqrt();
+        if !(length.is_finite() && length > 1e-3) {
+            c.problems.push((
+                "light.sunDirection".into(),
+                "must point somewhere (not zero)".into(),
+            ));
         }
-        c.color("shafts.sunTint", self.shafts.sun_tint.as_deref());
-        c.color("light.canyonShadeTint", l.canyon_shade_tint.as_deref());
-        if let DaylightChoice::Own(own) = &self.daylight {
-            if own.keys.is_empty() {
-                c.problems
-                    .push(("daylight.keys".into(), "needs at least one key".into()));
+        c.linear("light.sunColor", l.sun_color, 64.0);
+        c.linear("light.skyColor", l.sky_color, 64.0);
+        c.linear("light.lowerColor", l.lower_color, 64.0);
+        c.range("light.sunIntensity", Some(l.sun_intensity), 0.0, 200_000.0);
+        c.range("light.skyIntensity", Some(l.sky_intensity), 0.0, 100_000.0);
+        c.range("light.exposure", Some(l.exposure), 1e-6, 1000.0);
+        if let Some(sh) = &l.sky_sh
+            && sh.len() != 9
+        {
+            c.problems.push((
+                "light.skySh".into(),
+                format!("needs 9 coefficients, has {}", sh.len()),
+            ));
+        }
+        c.range("light.reflectionAverage", l.reflection_average, 0.0, 1000.0);
+        if let Some(o) = &l.ambient_occlusion {
+            let at = |field: &str| format!("light.ambientOcclusion.{field}");
+            c.range(&at("intensity"), Some(o.intensity), 0.0, 1.0);
+            c.range(&at("radius"), Some(o.radius), 0.1, 500.0);
+            c.range(&at("power"), Some(o.power), 0.1, 8.0);
+            c.range(&at("bias"), Some(o.bias), 0.0, 10.0);
+            c.range(&at("fadeDistance"), Some(o.fade_distance), 0.0, 100_000.0);
+            c.range(&at("fadeRadius"), Some(o.fade_radius), 0.0, 100_000.0);
+            c.range(&at("mipBlend"), Some(o.mip_blend), 0.0, 1.0);
+            c.range(&at("mipScale"), Some(o.mip_scale), 0.5, 4.0);
+            c.range(&at("mipThreshold"), Some(o.mip_threshold), 0.0, 0.1);
+            c.range(&at("quality"), o.quality, 0.0, 100.0);
+        }
+        c.range(
+            "light.dynamicShadowDistance",
+            l.dynamic_shadow_distance,
+            10.0,
+            2000.0,
+        );
+        if let Some(s) = &l.shadow_cascades {
+            if !(s.resolution.is_power_of_two() && (512..=4096).contains(&s.resolution)) {
+                c.problems.push((
+                    "light.shadowCascades.resolution".into(),
+                    "must be a power of two in 512–4096".into(),
+                ));
             }
-            for (i, key) in own.keys.iter().enumerate() {
-                let at = format!("daylight.keys.{i}");
-                c.range(&format!("{at}.hour"), Some(key.hour), 0.0, 23.999);
-                c.range(&format!("{at}.until"), key.until, 0.0, 24.0);
-                if let Some(mood) = key.mood.as_deref().filter(|m| !MOODS.contains(m)) {
-                    c.problems.push((
-                        format!("{at}.mood"),
-                        format!("{mood:?} is none of {}", MOODS.join(", ")),
-                    ));
-                }
-                for (name, color) in [("sun", key.sun), ("ambient", key.ambient), ("sky", key.sky)]
-                {
-                    c.range(
-                        &format!("{at}.{name}.multiplier"),
-                        Some(color.multiplier),
-                        0.0,
-                        10.0,
-                    );
-                    if color.rgb.iter().any(|v| !(0.0..=255.0).contains(v)) {
-                        c.problems
-                            .push((format!("{at}.{name}.rgb"), "components are 0–255".into()));
-                    }
-                }
-            }
-            // Order and holds are checked with the renderer's reading when the look loads.
-            if own.keys.windows(2).any(|w| w[0].hour >= w[1].hour) {
+            c.range("light.shadowCascades.exponent", Some(s.exponent), 1.0, 8.0);
+            c.range(
+                "light.shadowCascades.transition",
+                Some(s.transition),
+                0.0,
+                0.5,
+            );
+        }
+        if let Some(f) = &l.fog_of_war {
+            let at = |field: &str| format!("light.fogOfWar.{field}");
+            c.linear(&at("color"), f.color, 4.0);
+            c.range(&at("ring"), Some(f.ring), 0.0, 10.0);
+            c.range(&at("noiseTile"), Some(f.noise_tile), 0.01, 1000.0);
+            c.range(
+                &at("strengthMultiplier"),
+                Some(f.strength_multiplier),
+                0.0,
+                10.0,
+            );
+            c.range(&at("strengthSum"), Some(f.strength_sum), -1.0, 1.0);
+        }
+        if let Some(f) = &l.finish {
+            let at = |field: &str| format!("light.finish.{field}");
+            c.range(
+                &at("sharpenIntensity"),
+                Some(f.sharpen_intensity),
+                0.0,
+                10.0,
+            );
+            c.range(&at("sharpenClamp"), Some(f.sharpen_clamp), 0.0, 1.0);
+            c.range(
+                &at("sharpenRelaxation"),
+                Some(f.sharpen_relaxation),
+                0.0,
+                1.0,
+            );
+            c.range(
+                &at("sharpenDepthThreshold"),
+                Some(f.sharpen_depth_threshold),
+                0.0,
+                1000.0,
+            );
+        }
+        c.range("light.shadowCeiling", l.shadow_ceiling, 5.0, 500.0);
+        c.range("light.vignette", l.vignette, 0.0, 1.0);
+        if let Some(lut) = &l.lut {
+            c.range("light.lut.intensity", Some(lut.intensity), 0.0, 1.0);
+            let hex = lut.rgb.bytes().all(|b| b.is_ascii_hexdigit());
+            if lut.rgb.len() != 4096 * 6 || !hex {
                 c.problems
-                    .push(("daylight.keys".into(), "keys need increasing hours".into()));
+                    .push(("light.lut.rgb".into(), "must be 4096 rrggbb entries".into()));
             }
         }
-        if let Some(u) = &l.units {
-            c.color("light.units.keyTint", Some(&u.key_tint));
-            c.color("light.units.fillTint", Some(&u.fill_tint));
-            c.range("light.units.keyStrength", Some(u.key_strength), 0.0, 6.0);
-            c.range("light.units.fillStrength", Some(u.fill_strength), 0.0, 6.0);
-            c.range("light.units.keyDirection", u.key_direction, -180.0, 180.0);
-            c.range("light.units.keyHeight", u.key_height, 15.0, 85.0);
+        if let Some(b) = &self.bloom {
+            c.range("bloom.strength", Some(b.strength), 0.0, 8.0);
+            c.range("bloom.threshold", Some(b.threshold), 0.0, 8.0);
+            c.range("bloom.knee", Some(b.knee), 0.0, 2.0);
+            c.range("bloom.radius", Some(b.radius), 0.0, 8.0);
         }
         if let Some(f) = &self.fog {
             if let Some(d) = &f.distance {
@@ -598,10 +471,6 @@ impl AtmosphereFile {
                     ));
                 }
             }
-        }
-        if !(self.haze.start >= 0.0 && self.haze.end > self.haze.start) {
-            c.problems
-                .push(("haze".into(), "haze must end after it starts".into()));
         }
         c.problems
     }

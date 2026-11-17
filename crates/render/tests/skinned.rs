@@ -14,40 +14,17 @@ use canopy_render::{
     camera::{FlatGround, RtsCamera},
     capture::{CAPTURE_FORMAT, Capture},
     device::DeviceOptions,
-    environment::{BiomeConfig, LightingConfig},
+    environment::BiomeConfig,
 };
 use glam::{Mat4, Vec3};
 
-const LIGHTING: &str = r#"{
-  "daylight": { "test": {
-    "day": { "ambient": { "rgb": [255, 255, 255], "multiplier": 1 },
-             "sky": { "rgb": [200, 220, 255], "multiplier": 1 },
-             "sun": { "rgb": [255, 250, 240], "multiplier": 3 } },
-    "night": { "ambient": { "rgb": [40, 40, 60], "multiplier": 1 },
-               "sky": { "rgb": [20, 20, 40], "multiplier": 1 },
-               "sun": { "rgb": [60, 60, 90], "multiplier": 1 } } } },
-  "phases": { "dawnStart": 5.8, "dawnEnd": 6.2, "duskStart": 17.8, "duskEnd": 18.2 },
-  "groundProbe": { "up": [0.7, 0.7, 0.7], "side": [0.5, 0.5, 0.5], "down": [0.3, 0.3, 0.3] },
-  "environment": { "intensity": 0.75, "irradiance": [[0.5, 0.5, 0.5], [0, 0, 0], [0, 0, 0], [0, 0, 0],
-    [0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]] },
-  "shadow": { "resolution": 1024, "below": 6, "above": 12, "padding": 2, "step": 4 }
-}"#;
-
 const BIOME: &str = r##"{
-  "name": "Test", "daylight": "test",
-  "light": { "sunTint": "#ffffff", "sunStrength": 1, "sunDirection": 0, "sunHeight": 60,
-    "ambientTint": "#ffffff", "ambientStrength": 0.5, "skyTint": "#ffffff",
-    "fillStrength": 1, "shadowSoftness": 2 },
-  "canopy": { "height": 140, "scale": 240, "coverage": 0.5, "softness": 0.2, "strength": 0.2,
-    "sway": 1, "speed": 0.3, "cloudShadow": 0, "seed": 1 },
-  "grade": { "exposure": 1, "contrast": 1, "saturation": 1, "highlightShoulder": 0,
-    "shadowTint": "#ffffff", "highlightTint": "#ffffff", "splitStrength": 0,
-    "vignette": 0 },
+  "name": "Test",
+  "light": { "sunDirection": [0.0, 0.866, 0.5], "sunColor": [1.0, 0.98, 0.94],
+    "sunIntensity": 10, "skyColor": [0.5, 0.55, 0.65], "skyIntensity": 1,
+    "lowerColor": [0.2, 0.2, 0.2], "exposure": 1,
+    "shadowCascades": { "resolution": 1024, "exponent": 3, "transition": 0.1 } },
   "bloom": { "strength": 0, "threshold": 1, "knee": 0.1, "radius": 1 },
-  "contact": { "strength": 0, "radius": 1, "bias": 0.1 },
-  "atmosphere": { "enabled": false, "color": "#ffffff", "density": 0, "shaftDensity": 0,
-    "baseHeight": 0, "heightFalloff": 4, "sunStrength": 1, "noiseScale": 0.1,
-    "noiseStrength": 0.5, "driftSpeed": 0.3 },
   "terrain": {
     "soil": { "albedo": "a", "normal": "n", "tiling": 1, "blend": -1 },
     "grass": { "albedo": "a", "normal": "n", "tiling": 1, "blend": 0.5 },
@@ -56,9 +33,7 @@ const BIOME: &str = r##"{
     "stones": { "albedo": "a", "normal": "n", "tiling": 1, "blend": 0.5 },
     "rock": { "albedo": "a", "normal": "n", "tiling": 1, "blend": -1 } },
   "water": "w",
-  "groundCover": { "radius": 1.3, "strength": 0.8 },
-  "surroundings": { "floorTexture": "tile/albedo", "floorColor": "#808080", "hazeColor": "#c0c0c0",
-    "hazeStart": 170, "hazeEnd": 850 }
+  "groundCover": { "radius": 1.3, "strength": 0.8 }
 }"##;
 
 /// Box of the quantised positions: x, z in [-3, 3], y in [0, 2].
@@ -270,7 +245,7 @@ fn model_blob() -> Vec<u8> {
 fn red_columns(pixels: &[u8], width: u32, height: u32) -> (f32, f32, usize) {
     let mut sums = [(0.0f32, 0usize); 2];
     for (i, c) in pixels.chunks_exact(4).enumerate() {
-        if c[0] > 200 && c[1] < 80 {
+        if c[0] > 200 && c[0] > c[1] + 80 {
             let (x, y) = (i as u32 % width, i as u32 / width);
             let half = usize::from(y >= height / 2);
             sums[half].0 += x as f32;
@@ -291,9 +266,8 @@ fn a_skinned_model_follows_its_pose() {
         eprintln!("software adapter {}: skipped", gpu.name());
         return;
     }
-    let lighting: LightingConfig = serde_json::from_str(LIGHTING).unwrap();
     let biome: BiomeConfig = serde_json::from_str(BIOME).unwrap();
-    let environment = Environment::new(&lighting, &biome, 12.0);
+    let environment = Environment::new(&biome);
     let (width, height) = (256, 256);
     let mut renderer = Renderer::new(&gpu, CAPTURE_FORMAT, [width, height], environment);
     let path = std::env::temp_dir().join(format!("canopy-skin-test-{}.pack", std::process::id()));
@@ -318,7 +292,7 @@ fn a_skinned_model_follows_its_pose() {
     // x as screen x, the top block nearer the top of the picture.
     let mut camera = RtsCamera::new([0.0, 0.0], None);
     camera.zoom_range = (0.02, 2.0);
-    camera.set_zoom(0.05);
+    camera.set_zoom(0.1);
     let view = camera.view(width as f32 / height as f32, &FlatGround);
     let capture = Capture::new(&gpu.device, width, height);
     let mut shoot = |time: f32| {

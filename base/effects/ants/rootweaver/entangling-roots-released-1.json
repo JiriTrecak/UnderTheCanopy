@@ -16,9 +16,9 @@
       "accent": "#ffffff",
       "durationTicks": 24,
       "count": 18,
-      "size": 0.17,
-      "height": 0.5,
-      "spread": 1.1,
+      "size": 0.085,
+      "height": 0.25,
+      "spread": 0.55,
       "texture": {
         "asset": "asset.effects.holy-light-spark",
         "role": "image",

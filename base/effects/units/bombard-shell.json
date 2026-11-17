@@ -13,9 +13,9 @@
       "accent": "#ffffff",
       "durationTicks": 40,
       "count": 1,
-      "size": 1.0,
+      "size": 0.5,
       "height": 0,
-      "arcHeight": 9,
+      "arcHeight": 4.5,
       "model": {
         "asset": "asset.models.units.beetles-bombard",
         "role": "geometry",

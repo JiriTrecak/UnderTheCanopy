@@ -975,7 +975,7 @@ def write_units(W, fx_):
              10, train(235, 25, 26), 3, (2.0, 5.6, 4.4), 2.9, level=2, requires=[T2],
              abilities=caster(10, 0, [binding('armor-breaker', 'ability.beetles.armor-breaker', 1, 'Q', 1,
                                               controls=('player', 'ai', 'scenario'))]),
-             presentation={'impactEffect': W['drill'], 'cameraAnchor': {'height': 1.6, 'forward': 0.2, 'distance': 7}}))
+             presentation={'impactEffect': W['drill']}))
 
     put(unit('arcwright', 'Arcwright',
              'Specialist with a coil lance. Its arcs jump between enemies; casts Arc Surge, and Static Field after Specialist Training. Requires a Great Bastion; uses 3 supply.',
@@ -1054,8 +1054,7 @@ def write_units(W, fx_):
                                        {'effect': 'effect.units.juggernaut-step', 'event': 'step', 'socket': 'socket_foot_bl'},
                                        {'effect': 'effect.units.juggernaut-furnace', 'state': 'always', 'socket': 'socket_furnace'},
                                        {'effect': 'effect.units.juggernaut-steam', 'state': 'always', 'socket': 'socket_steam'},
-                                       {'effect': 'effect.units.juggernaut-crash', 'event': 'crash'}],
-                           'cameraAnchor': {'height': 1.6, 'forward': 0.2, 'distance': 8}}, vision=34))
+                                       {'effect': 'effect.units.juggernaut-crash', 'event': 'crash'}]}, vision=34))
 
     # Summons and crews: no supply, no player control.
     turret_body = (1.5, 4.6, 3.4)

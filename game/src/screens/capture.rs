@@ -289,7 +289,7 @@ pub fn run(
         replays: user.join("replays"),
     };
     let look = canopy_scene::Look::load(&paths.data, canopy_content::map::BIOMES[0])?;
-    let environment = canopy_render::Environment::new(&look.lighting, &look.biome, 12.0);
+    let environment = canopy_render::Environment::new(&look.biome);
     let renderer = Renderer::new(&gpu, CAPTURE_FORMAT, size, environment);
     let settings = Settings {
         player_name: "Jiri".into(),
@@ -1530,8 +1530,8 @@ fn blocks(rig: &mut Rig, paths: &Paths) -> Result<()> {
     Ok(())
 }
 
-/// The atmosphere workbench (D124): an atmosphere on a map alone, at its four moods and
-/// against its saved self. `CANOPY_CAPTURE_ATMOSPHERE` names the atmosphere document and
+/// The atmosphere workbench (D124): an atmosphere on a map alone and against its saved
+/// self. `CANOPY_CAPTURE_ATMOSPHERE` names the atmosphere document and
 /// `CANOPY_CAPTURE_STAGE` the map package folder (defaults: the first of each).
 fn atmospheres(rig: &mut Rig, paths: &Paths) -> Result<()> {
     use canopy_editor::{Editor, Kind};
@@ -1562,13 +1562,10 @@ fn atmospheres(rig: &mut Rig, paths: &Paths) -> Result<()> {
         Err(_) => editor.open_first(1),
     }
     settle(&mut editor, rig, 10);
-    editor.set_atmosphere_view("one", 12.0, stage.as_deref());
+    editor.set_atmosphere_view("one", stage.as_deref());
     settle(&mut editor, rig, 90);
     shoot(&mut editor, rig, "editor-atmosphere")?;
-    editor.set_atmosphere_view("hours", 12.0, stage.as_deref());
-    settle(&mut editor, rig, 40);
-    shoot(&mut editor, rig, "editor-atmosphere-moods")?;
-    editor.set_atmosphere_view("compare", 18.5, stage.as_deref());
+    editor.set_atmosphere_view("compare", stage.as_deref());
     settle(&mut editor, rig, 40);
     shoot(&mut editor, rig, "editor-atmosphere-compare")?;
     Ok(())
@@ -1986,13 +1983,6 @@ fn editor(rig: &mut Rig, paths: &Paths) -> Result<()> {
     frame(&mut editor, rig, vec![egui::Event::PointerMoved(hover)]);
     frame(&mut editor, rig, vec![]);
     shoot(&mut editor, rig, "editor-lights-budget")?;
-    // The sun is Map's (D142).
-    editor.set_block_tool("map");
-    editor.set_map_camera([96.0, 48.0], 70.0, 0.0, 0.95);
-    for _ in 0..20 {
-        frame(&mut editor, rig, vec![]);
-    }
-    shoot(&mut editor, rig, "editor-lights-sun")?;
     editor.set_block_tool("select");
     editor.undo_all();
     for _ in 0..5 {

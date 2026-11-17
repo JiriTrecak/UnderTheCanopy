@@ -212,7 +212,7 @@ pub fn bases_for(
         let mut spots: Vec<(f64, f64)> = Vec::new();
         for dz in -3..=3 {
             for dx in -3..=3 {
-                spots.push((x + f64::from(dx) * 4.0, z + f64::from(dz) * 4.0));
+                spots.push((x + f64::from(dx) * 2.0, z + f64::from(dz) * 2.0));
             }
         }
         spots.sort_by(|a, b| {
@@ -319,7 +319,7 @@ pub fn bases_for(
         // it; nearest first, then the side towards the map's middle.
         for dz in -6..=6 {
             for dx in -6..=6 {
-                let (fx, fz) = (cx + f64::from(dx) * 4.0, cz + f64::from(dz) * 4.0);
+                let (fx, fz) = (cx + f64::from(dx) * 2.0, cz + f64::from(dz) * 2.0);
                 for turn in turns_towards(size / 2.0, size / 2.0, fx, fz) {
                     let (ox, oz) = turn.offset();
                     let (hx, hz) = bases::snap(fx - ox, fz - oz);

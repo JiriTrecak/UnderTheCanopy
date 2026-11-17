@@ -9,7 +9,7 @@
 //! - **Walls**: a mesh along every steep drop, from contours of the heights between
 //!   levels: a flat cap over the drop's steep cell, then straight down past its foot.
 //! - **Water**: shallow and deep water side by side at one level, the surface under the
-//!   banks, and currents down long, narrow bodies ([`currents`]).
+//!   banks.
 //! - **Voids** fall into the biome's abyss.
 
 use canopy_content::map::blocks::{BLOCK, BlockKind, Blocks, LEVEL_HEIGHT};
@@ -27,7 +27,7 @@ mod kit;
 // on a hill); a wall stands as kit rock, or as the plain wall where no kit stands
 // ([`cliffs`]); behind it, and only there, the ground drops as one sheer sheet, never
 // higher than the wall's top before it ([`behind_walls`]); nothing else softens or moves
-// the ground there ([`soften_shallow_banks`]), and elsewhere the ground is never steeper
+// the ground there, and elsewhere the ground is never steeper
 // than `STEEPEST_GROUND` ([`ease_bare_ground`]). So no sheer ground shows with no rock
 // before it, the terrain's shader taking every sheer triangle for that sheet.
 
@@ -104,54 +104,6 @@ pub struct Generated {
 fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {
     let t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
-}
-
-/// Distance in cells to the nearest cell where `seed` holds (two-pass chamfer).
-fn distance(span: usize, seed: impl Fn(usize) -> bool) -> Vec<f32> {
-    let far = 1e6f32;
-    let mut d: Vec<f32> = (0..span * span)
-        .map(|i| if seed(i) { 0.0 } else { far })
-        .collect();
-    let (a, b) = (1.0f32, std::f32::consts::SQRT_2);
-    for z in 0..span {
-        for x in 0..span {
-            let i = z * span + x;
-            let mut v = d[i];
-            if x > 0 {
-                v = v.min(d[i - 1] + a);
-            }
-            if z > 0 {
-                v = v.min(d[i - span] + a);
-                if x > 0 {
-                    v = v.min(d[i - span - 1] + b);
-                }
-                if x + 1 < span {
-                    v = v.min(d[i - span + 1] + b);
-                }
-            }
-            d[i] = v;
-        }
-    }
-    for z in (0..span).rev() {
-        for x in (0..span).rev() {
-            let i = z * span + x;
-            let mut v = d[i];
-            if x + 1 < span {
-                v = v.min(d[i + 1] + a);
-            }
-            if z + 1 < span {
-                v = v.min(d[i + span] + a);
-                if x + 1 < span {
-                    v = v.min(d[i + span + 1] + b);
-                }
-                if x > 0 {
-                    v = v.min(d[i + span - 1] + b);
-                }
-            }
-            d[i] = v;
-        }
-    }
-    d
 }
 
 /// What each cell is.
@@ -233,7 +185,6 @@ pub fn generate(map: &UtcMap, biome: &BiomeConfig) -> Option<Generated> {
     let cells = classify(&blocks, span);
     let mut out = map.clone();
     ground(&mut out.authoring.terrain, &cells);
-    currents(&mut out, &cells);
     let shaped = shape(&mut out.authoring.terrain, &blocks, &cells, recipe);
     let terrain = &mut out.authoring.terrain;
     let vertices = terrain.vertices() as usize;
@@ -887,134 +838,6 @@ fn abyss(terrain: &mut canopy_content::map::TerrainData, blocks: &Blocks, recipe
     terrain.water_heights = Grid(water);
 }
 
-/// Rivers flow (the look only): each body of open water long and narrow enough to be a
-/// river runs from its end nearer the map's edge to its far end, along its channel (down
-/// the walking distance from its source), fastest mid-stream; lakes lie still. Writes the
-/// direction and a little foam where it runs fast into the cells' flow, keeping their
-/// water profile.
-fn currents(map: &mut UtcMap, cells: &Cells) {
-    let span = cells.span;
-    let n = span * span;
-    let water = |i: usize| cells.kind[i].water();
-    let neighbours = |i: usize| {
-        let (x, z) = (i % span, i / span);
-        [(1i32, 0i32), (-1, 0), (0, 1), (0, -1)]
-            .into_iter()
-            .filter_map(move |(dx, dz)| {
-                let (nx, nz) = (x as i32 + dx, z as i32 + dz);
-                (nx >= 0 && nz >= 0 && nx < span as i32 && nz < span as i32)
-                    .then(|| nz as usize * span + nx as usize)
-            })
-    };
-    // Walking distance within one body from `from` (unreached: f32::MAX).
-    let walk = |from: usize| {
-        let mut d = vec![f32::MAX; n];
-        let mut queue = std::collections::VecDeque::from([from]);
-        d[from] = 0.0;
-        while let Some(i) = queue.pop_front() {
-            for j in neighbours(i) {
-                if water(j) && d[j] == f32::MAX {
-                    d[j] = d[i] + 1.0;
-                    queue.push_back(j);
-                }
-            }
-        }
-        d
-    };
-    let farthest = |d: &[f32]| {
-        (0..n)
-            .filter(|&i| d[i] < f32::MAX)
-            .max_by(|&a, &b| d[a].total_cmp(&d[b]).then(b.cmp(&a)))
-            .unwrap_or(0)
-    };
-    let to_dry = distance(span, |i| !water(i));
-    let edge = |i: usize| {
-        let (x, z) = (i % span, i / span);
-        x.min(z).min(span - 1 - x).min(span - 1 - z)
-    };
-    let mut flow = vec![[0.0f32; 3]; n];
-    let mut seen = vec![false; n];
-    for start in 0..n {
-        if !water(start) || seen[start] {
-            continue;
-        }
-        let around = walk(start);
-        let body: Vec<usize> = (0..n).filter(|&i| around[i] < f32::MAX).collect();
-        for &i in &body {
-            seen[i] = true;
-        }
-        let a = farthest(&around);
-        let from_a = walk(a);
-        let b = farthest(&from_a);
-        let length = from_a[b];
-        let width = body.len() as f32 / length.max(1.0);
-        let river = smoothstep(3.0, 7.0, length / width.max(1.0));
-        if river <= 0.0 {
-            continue;
-        }
-        let from = if edge(b) < edge(a) { walk(b) } else { from_a };
-        for &i in &body {
-            let (x, z) = ((i % span) as i32, (i / span) as i32);
-            let at = |dx: i32, dz: i32| {
-                let (nx, nz) = (x + dx, z + dz);
-                if nx < 0 || nz < 0 || nx >= span as i32 || nz >= span as i32 {
-                    return from[i];
-                }
-                let j = nz as usize * span + nx as usize;
-                if from[j] < f32::MAX { from[j] } else { from[i] }
-            };
-            // Along the banks: across the distance to the shore, the way the walk from
-            // the source goes (straight down that walk mid-stream, where the distance
-            // to the shore has no slope).
-            let down = Vec2::new(at(1, 0) - at(-1, 0), at(0, 1) - at(0, -1)).normalize_or_zero();
-            let shore = |dx: i32, dz: i32| {
-                let (nx, nz) = (
-                    (x + dx).clamp(0, span as i32 - 1),
-                    (z + dz).clamp(0, span as i32 - 1),
-                );
-                to_dry[nz as usize * span + nx as usize]
-            };
-            let across = Vec2::new(shore(1, 0) - shore(-1, 0), shore(0, 1) - shore(0, -1)) * 0.5;
-            let mut bank = Vec2::new(-across.y, across.x);
-            if bank.dot(down) < 0.0 {
-                bank = -bank;
-            }
-            let g = down
-                .lerp(bank.normalize_or_zero(), across.length().min(1.0) * 0.6)
-                .normalize_or_zero();
-            let speed = river * (0.45 + 0.55 * smoothstep(0.5, 3.0, to_dry[i]));
-            let g = g * speed;
-            flow[i] = [
-                g.x,
-                g.y,
-                river * (1.0 - smoothstep(0.5, 2.0, to_dry[i])) * 0.3,
-            ];
-        }
-    }
-    // Smoothed, so bends turn gradually; only water cells move.
-    let mut fields: Vec<Vec<f32>> = (0..3)
-        .map(|k| flow.iter().map(|f| f[k]).collect())
-        .collect();
-    for field in &mut fields {
-        *field = blur(field, span, 5);
-    }
-    let terrain = &mut map.authoring.terrain;
-    let mut bytes = terrain.water_flow.0.clone();
-    if bytes.len() != n * 4 {
-        return;
-    }
-    let byte = |v: f32| (128.0 + v.clamp(-1.0, 1.0) * 127.0).round() as u8;
-    for i in 0..n {
-        if !water(i) {
-            continue;
-        }
-        bytes[i * 4] = byte(fields[0][i]);
-        bytes[i * 4 + 1] = byte(fields[1][i]);
-        bytes[i * 4 + 2] = (fields[2][i].clamp(0.0, 1.0) * 255.0).round() as u8;
-    }
-    terrain.water_flow = Grid(bytes);
-}
-
 /// What each cell is: its block's kind, or what a placed ramp makes of it (D160): its
 /// middle a ramp's, its spill a hill's, so its walls and ground follow the rules every
 /// ramp and hill does.
@@ -1032,36 +855,6 @@ pub(crate) fn classify(blocks: &Blocks, span: usize) -> Cells {
         }
     }
     Cells { span, kind }
-}
-
-/// A box blur of a per-cell field, `r` cells each way, two passes per axis.
-fn blur(field: &[f32], span: usize, r: usize) -> Vec<f32> {
-    let mut a = field.to_vec();
-    for _ in 0..2 {
-        for axis in 0..2 {
-            let mut b = vec![0.0; a.len()];
-            for z in 0..span {
-                for x in 0..span {
-                    let mut sum = 0.0;
-                    let mut n = 0.0;
-                    for k in -(r as i32)..=r as i32 {
-                        let (xx, zz) = if axis == 0 {
-                            (x as i32 + k, z as i32)
-                        } else {
-                            (x as i32, z as i32 + k)
-                        };
-                        if xx >= 0 && zz >= 0 && (xx as usize) < span && (zz as usize) < span {
-                            sum += a[zz as usize * span + xx as usize];
-                            n += 1.0;
-                        }
-                    }
-                    b[z * span + x] = sum / n;
-                }
-            }
-            a = b;
-        }
-    }
-    a
 }
 
 fn floats(values: impl Iterator<Item = f32>) -> Grid {
@@ -1184,69 +977,9 @@ fn ground(terrain: &mut canopy_content::map::TerrainData, cells: &Cells) {
         }
         terrain.heights = Grid(h.iter().flat_map(|v| v.to_le_bytes()).collect());
     }
-    soften_shallow_banks(terrain, cells, side);
     terrain.grass = floats(std::iter::repeat_n(0.0, side * side));
     terrain.rock = floats(std::iter::repeat_n(0.0, side * side));
     terrain.shade = None;
-}
-
-/// Painted shallows meet the ground in a soft, rounded bank: the bed and the ground two
-/// vertices each way of a shallow's rim are averaged, so the waterline runs as a curve
-/// and never as the cells' steps (the look only, as the ramps' sides); what lay under
-/// the water keeps a thin sheet over it, so a narrow stream keeps its surface. Walls and
-/// deep water keep their edges.
-fn soften_shallow_banks(
-    terrain: &mut canopy_content::map::TerrainData,
-    cells: &Cells,
-    side: usize,
-) {
-    // The thinnest sheet left over a bed that lay under water (metres).
-    const SHEET: f32 = 0.12;
-    let shallow = |vx: usize, vz: usize| cells.by(vx, vz, |k| k == BlockKind::Shallow);
-    if !cells.kind.contains(&BlockKind::Shallow) {
-        return;
-    }
-    let around = |i: usize, reach: usize| {
-        let (vx, vz) = (i % side, i / side);
-        (vz.saturating_sub(reach)..=(vz + reach).min(side - 1)).flat_map(move |z| {
-            (vx.saturating_sub(reach)..=(vx + reach).min(side - 1)).map(move |x| z * side + x)
-        })
-    };
-    let src: Vec<f32> = terrain
-        .heights
-        .0
-        .chunks_exact(4)
-        .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
-        .collect();
-    let rim: Vec<bool> = (0..side * side)
-        .map(|i| {
-            shallow(i % side, i / side) && around(i, 1).any(|j| (src[j] - src[i]).abs() > 0.01)
-        })
-        .collect();
-    let soft: Vec<bool> = (0..side * side)
-        .map(|i| {
-            // Nothing moves over a wall's or a deep bed's steep cell nor the sheet behind
-            // it (two vertices from its drop): the ground there is the wall's (D159).
-            around(i, 2).any(|j| rim[j])
-                && around(i, 2).all(|j| (src[j] - src[i]).abs() < WALL_STEP)
-        })
-        .collect();
-    let mut h = src.clone();
-    for _ in 0..3 {
-        let prev = h.clone();
-        for i in (0..side * side).filter(|&i| soft[i]) {
-            let (sum, n) = around(i, 1).fold((0.0, 0.0), |(s, n), j| (s + prev[j], n + 1.0));
-            h[i] = sum / n;
-        }
-    }
-    let level = |i: usize| {
-        let b = &terrain.water_heights.0[i * 4..i * 4 + 4];
-        f32::from_le_bytes([b[0], b[1], b[2], b[3]])
-    };
-    for i in (0..side * side).filter(|&i| soft[i] && level(i) > src[i] + SHEET) {
-        h[i] = h[i].min(level(i) - SHEET);
-    }
-    terrain.heights = Grid(h.iter().flat_map(|v| v.to_le_bytes()).collect());
 }
 
 /// The ground painted cell by cell (`terrain/ground.grid`) as the layers' weights per
@@ -2065,7 +1798,6 @@ fn cliffs(
             normal: look.normal.clone(),
             tile: look.tile,
             roughness: look.roughness,
-            frost: look.frost,
         })
         .collect();
     let steep = segments
@@ -2229,15 +1961,6 @@ mod tests {
         let void: Vec<bool> = cells.kind.iter().map(|&k| k == BlockKind::Void).collect();
         let bare = bare_sheer(&terrain.heights, &shaped.rock, &void, vertices);
         assert!(bare.is_empty(), "sheer with no rock before it: {bare:?}");
-    }
-
-    #[test]
-    fn distances_count_cells_to_the_nearest_seed() {
-        let span = 5;
-        let d = distance(span, |i| i == 0);
-        assert_eq!(d[0], 0.0);
-        assert_eq!(d[1], 1.0);
-        assert!((d[span + 1] - std::f32::consts::SQRT_2).abs() < 1e-5);
     }
 
     /// A painted cell's weight is full at its corners and fades out with distance,

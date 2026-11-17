@@ -650,12 +650,12 @@ fn tools(
                         let mut units = lab.units.clone();
                         for &i in &session.selected {
                             if let Some(u) = units.get_mut(i) {
-                                // Buildings keep to the 4-cell lattice.
+                                // Buildings keep to the 2-cell lattice.
                                 let building = content
                                     .and_then(|c| c.definition(u.definition.as_str()))
                                     .is_some_and(|d| d.kind == DefKind::Building);
                                 let (sx, sz) = if building {
-                                    ((dx / 4.0).round() * 4.0, (dz / 4.0).round() * 4.0)
+                                    ((dx / 2.0).round() * 2.0, (dz / 2.0).round() * 2.0)
                                 } else {
                                     (dx, dz)
                                 };
@@ -809,10 +809,10 @@ fn place(session: &mut Session, lab: &Lab, edit: &mut Edits, content: &Content, 
     let mut units = lab.units.clone();
     let first = units.len();
     if d.kind == DefKind::Building {
-        let (w, h) = d.footprint.as_ref().map_or((4, 4), |f| (f.width, f.depth));
+        let (w, h) = d.footprint.as_ref().map_or((2, 2), |f| (f.width, f.depth));
         let snap = |v: f64, size: u32| {
             let offset = f64::from(size) / 2.0 - 0.5;
-            ((v - offset) / 4.0).round() * 4.0 + offset
+            ((v - offset) / 2.0).round() * 2.0 + offset
         };
         units.push(LabUnit {
             definition: d.id.clone(),

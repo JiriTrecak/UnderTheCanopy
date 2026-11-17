@@ -1,4 +1,4 @@
-// The landscape (under trial, docs/renderer.md, the Unreal lighting model, D182), drawn as Unreal draws one: a heightmap
+// The landscape (docs/renderer.md, the lighting model, D182), drawn as Unreal draws one: a heightmap
 // grid whose ground is up to eight layers mixed per pixel by painted weight maps, each layer
 // its own albedo, normal and mask (roughness in green) at its own tiling, normal strength and
 // roughness. Lit by `surface_light` like every surface.

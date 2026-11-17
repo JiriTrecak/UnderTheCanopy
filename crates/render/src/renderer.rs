@@ -6,26 +6,24 @@ use crate::{
     camera::{CameraView, frustum_planes},
     device::Gpu,
     effects::{EffectFrame, EffectsGpu, MAX_EFFECT_LIGHTS},
-    environment::{BiomeConfig, Lighting, LightingConfig},
+    environment::{BiomeConfig, Bloom, Lighting},
     fog::FogGpu,
     frame::{self, FrameParams, FrameUniform, PointLight},
     graph::{self, FrameGraph, PassKind, passes},
     minimap::{MinimapFrame, MinimapGpu},
     portrait::PortraitGpu,
-    post::{OPENINGS_SIZE, PostLook, PostStack},
+    post::PostStack,
     quality::MAX_SCENERY_LIGHTS,
     quality::Quality,
     scenery_lights::MapLight,
-    shadow::{self, ShadowView},
+    shadow,
     statics::{StaticInstance, StaticsGpu},
-    surroundings::{ForestDesc, ForestGpu},
     targets::{FAR_DEPTH, SHADOW_FORMAT, Targets},
     terrain::{TerrainDesc, gpu::TerrainGpu},
     timing::GpuTimer,
     water::{
         WaterDesc,
-        gpu::{WaterGpu, WaterStats, WaterTextures},
-        ripples::Ripples,
+        gpu::{WaterGpu, WaterStats},
     },
     world_ui::{AtlasImage, MAX_MARK_LIGHTS, WorldUiFrame, WorldUiGpu},
 };
@@ -33,103 +31,34 @@ use anyhow::Result;
 use glam::{Mat4, Vec3};
 use std::time::Instant;
 
-/// Size of the canopy pattern texture.
-const CANOPY_SIZE: u32 = 256;
-
-/// The lighting environment of a world: resolved light, grade and canopy pattern.
+/// The lighting environment of a world: its resolved light, grade, bloom and weather.
 #[derive(Debug, Clone)]
 pub struct Environment {
     pub lighting: Lighting,
-    pub shadow: crate::environment::ShadowConfig,
-    /// The baked grade, [`GRADE_SIZE`]³ RGBA8.
+    /// The light's look-up table baked, [`crate::environment::GRADE_SIZE`]³ RGBA8.
     pub grade: Vec<u8>,
-    /// R8 canopy shade pattern, [`CANOPY_SIZE`]².
-    pub canopy: Vec<u8>,
-    /// Linear haze colour and distances (surroundings).
-    pub haze: (Vec3, [f32; 2]),
-    /// The biome's post effects.
-    pub post: PostLook,
-    /// R8 canopy openings where shafts scatter, [`OPENINGS_SIZE`]².
-    pub openings: Vec<u8>,
-    /// Ambient dust and falling leaves.
+    /// Bloom of highlights.
+    pub bloom: Bloom,
+    /// The weather's snow, rain and fireflies.
     pub motes: Option<crate::environment::Motes>,
 }
 
 impl Environment {
-    /// A biome's environment at `hour`.
-    pub fn new(lighting: &LightingConfig, biome: &BiomeConfig, hour: f32) -> Self {
-        let resolved = Lighting::resolve(lighting, biome, hour);
-        let s = &biome.surroundings;
+    /// A look's environment.
+    pub fn new(biome: &BiomeConfig) -> Self {
         Self {
-            grade: crate::environment::bake_grade(&biome.grade),
-            canopy: crate::environment::canopy_pattern(&biome.canopy, CANOPY_SIZE),
-            haze: (s.haze_color.linear(), [s.haze_start, s.haze_end]),
-            post: PostLook {
-                bloom: biome.bloom,
-                contact: biome.contact,
-                atmosphere: biome.atmosphere,
-            },
-            openings: crate::environment::canopy_openings(&biome.canopy, OPENINGS_SIZE),
-            lighting: resolved,
-            shadow: lighting.shadow,
-            motes: biome.motes.clone(),
+            lighting: Lighting::resolve(biome),
+            grade: crate::environment::bake_grade(biome.light.lut.as_ref()),
+            bloom: biome.bloom,
+            motes: None,
         }
     }
 
-    /// This environment under a map's `weather`: its light, falling snow or rain, and for
-    /// god rays sunlight in shafts through a light haze.
+    /// This environment under a map's `weather`: falling snow or rain, or fireflies. The
+    /// weather never changes the light.
     pub fn with_weather(mut self, weather: crate::environment::Weather) -> Self {
-        use crate::environment::Weather;
-        weather.light(&mut self.lighting);
-        // A weather with its own finish re-bakes the grade.
-        if weather.grade(&mut self.lighting.grade) {
-            self.grade = crate::environment::bake_grade(&self.lighting.grade);
-        }
-        let mut motes = self.motes.take().unwrap_or(crate::environment::Motes {
-            dust: 0,
-            dust_brightness: 0.0,
-            leaves: 0,
-            leaf_texture: None,
-            leaf_size: 0.3,
-            snow: 0,
-            rain: 0,
-            fireflies: 0,
-        });
-        let atmosphere = &mut self.post.atmosphere;
-        match weather {
-            Weather::Clear => {}
-            Weather::Snow => {
-                motes.snow = 9000;
-                self.haze.1 = [self.haze.1[0] * 0.6, self.haze.1[1] * 0.7];
-            }
-            Weather::Rain => {
-                motes.rain = 12000;
-                self.haze.1 = [self.haze.1[0] * 0.5, self.haze.1[1] * 0.6];
-                atmosphere.enabled = true;
-                atmosphere.density = atmosphere.density.max(0.012);
-                atmosphere.shaft_density = 0.0;
-                atmosphere.base_height = 2.0;
-                atmosphere.height_falloff = 6.0;
-            }
-            Weather::GodRays => {
-                atmosphere.enabled = true;
-                atmosphere.density = atmosphere.density.max(0.01);
-                atmosphere.shaft_density = 0.01;
-                atmosphere.sun_strength = 2.8;
-                atmosphere.base_height = 4.0;
-                atmosphere.height_falloff = 10.0;
-                atmosphere.overhead_strength = 1.0;
-            }
-            Weather::EnchantedForest => {
-                motes.fireflies = 280;
-            }
-        }
-        let any = motes.dust > 0
-            || motes.leaves > 0
-            || motes.snow > 0
-            || motes.rain > 0
-            || motes.fireflies > 0;
-        self.motes = any.then_some(motes);
+        let motes = weather.motes();
+        self.motes = (motes != crate::environment::Motes::default()).then_some(motes);
         self
     }
 }
@@ -172,7 +101,7 @@ pub const PORTRAIT_TURN: f32 = -0.32;
 #[derive(Debug, Clone, Default)]
 pub struct World {
     pub terrain: Option<TerrainDesc>,
-    /// The ground drawn as an Unreal landscape (under trial, docs/renderer.md, the Unreal lighting model, D182).
+    /// The ground drawn as an Unreal landscape (docs/renderer.md, the lighting model, D182).
     pub landscape: Option<crate::landscape::LandscapeDesc>,
     pub statics: Vec<StaticInstance>,
     /// Glows by model entry.
@@ -184,10 +113,6 @@ pub struct World {
     pub actor_models: Vec<String>,
     /// Water over the terrain's wet cells (needs `terrain`).
     pub water: Option<WaterDesc>,
-    /// Pack textures the water samples.
-    pub water_textures: WaterTextures,
-    /// The forest around the map (needs `terrain`).
-    pub forest: Option<ForestDesc>,
     /// A blockout drawn as blocks (D80; the editor's block view, usually without terrain).
     pub blockout: Option<crate::blockout::BlockoutMesh>,
     /// What the blocks are dressed with: the generated cliffs (D80).
@@ -202,7 +127,6 @@ pub struct WorldUpload {
     terrain: Option<TerrainGpu>,
     landscape: Option<crate::landscape::LandscapeGpu>,
     water: Option<WaterGpu>,
-    forest: Option<ForestGpu>,
     motes: Option<crate::motes::MotesGpu>,
     dressing: Option<crate::dressing::DressingGpu>,
     details: Option<crate::details::DetailsGpu>,
@@ -223,16 +147,9 @@ pub struct WorldUploader {
     queue: wgpu::Queue,
     features: crate::device::GpuFeatures,
     frame_layout: wgpu::BindGroupLayout,
-    /// The water's mirror group layout ([`crate::water::mirror`]).
-    mirror_layout: wgpu::BindGroupLayout,
     kept: crate::kept::Kept,
     effects: EffectsLoader,
-    sky: SkyCache,
 }
-
-/// The sky cover of the terrain a renderer last showed ([`crate::terrain::sky`]), so an
-/// edited terrain computes again only what the edit reaches.
-type SkyCache = std::sync::Arc<std::sync::Mutex<crate::terrain::sky::SkyCover>>;
 
 /// Loads effects' textures and compiles their graph programs on any thread (see
 /// [`Renderer::effects_loader`]); the renderer takes them when it next loads effects.
@@ -272,7 +189,7 @@ impl WorldUploader {
         self.effects.load(pack, names, wanted, programs);
     }
 
-    /// Uploads `world` (seen in `environment`): the terrain with its water, forest and
+    /// Uploads `world` (seen in `environment`): the terrain with its water and weather
     /// motes, the dressing, the scenery and the live models, each on a thread of its own.
     pub fn build(
         &self,
@@ -286,26 +203,14 @@ impl WorldUploader {
         // The world's model textures, one resident copy each for statics and live models.
         let textures = std::sync::Arc::new(crate::material::TextureTable::default());
         let mut shade = match &world.terrain {
-            Some(desc) => {
-                // The water as a medium every surface under it is seen through.
-                let water = world.water.as_ref().filter(|w| w.validate(desc).is_ok());
-                let medium = water.and_then(|w| crate::water::medium::WaterMedium::new(desc, w));
-                let mut sky = self.sky.lock().unwrap_or_else(|e| e.into_inner());
-                let side = desc.vertices() as usize;
-                let cover =
-                    (desc.heights.len() == side * side).then(|| sky.update(side, &desc.heights));
-                crate::shade::ShadeGpu::new(
-                    device,
-                    queue,
-                    desc.origin,
-                    desc.vertices(),
-                    desc.shade.as_deref(),
-                    cover,
-                    desc.abyss.as_ref(),
-                    medium.as_ref(),
-                    water.map_or(&[], |w| &w.profiles[..]),
-                )
-            }
+            Some(desc) => crate::shade::ShadeGpu::new(
+                device,
+                queue,
+                desc.origin,
+                desc.vertices(),
+                desc.shade.as_deref(),
+                desc.abyss.as_ref(),
+            ),
             None => crate::shade::ShadeGpu::none(device, queue),
         };
         if let Some(l) = world.landscape.as_ref() {
@@ -318,7 +223,6 @@ impl WorldUploader {
         type Ground = (
             Option<TerrainGpu>,
             Option<WaterGpu>,
-            Option<ForestGpu>,
             Option<crate::motes::MotesGpu>,
         );
         // The ground's material picture: the landscape draws it, the scenery's rock reads it.
@@ -326,44 +230,20 @@ impl WorldUploader {
         let (ground, dressing, statics, actors) = std::thread::scope(|scope| {
             let ground = scope.spawn(|| -> Result<Ground> {
                 let Some(desc) = &world.terrain else {
-                    return Ok((None, None, None, None));
+                    return Ok((None, None, None));
                 };
                 let terrain = TerrainGpu::new(device, queue, features, pack, desc, layout)?;
                 let water = match &world.water {
-                    Some(water) => WaterGpu::new(
-                        device,
-                        queue,
-                        features,
-                        pack,
-                        desc,
-                        water,
-                        &world.water_textures,
-                        layout,
-                        &shade.water_profiles,
-                        &self.mirror_layout,
-                    )?,
+                    Some(water) => {
+                        WaterGpu::new(device, queue, features, pack, desc, water, layout)?
+                    }
                     None => None,
                 };
-                let forest = match &world.forest {
-                    Some(forest) => Some(ForestGpu::new(
-                        device,
-                        queue,
-                        features,
-                        pack,
-                        forest,
-                        desc,
-                        (environment.haze.0.to_array(), environment.haze.1),
-                        layout,
-                    )?),
-                    None => None,
-                };
-                let motes = match &environment.motes {
-                    Some(motes) => Some(crate::motes::MotesGpu::new(
-                        device, queue, features, pack, motes, layout,
-                    )?),
-                    None => None,
-                };
-                Ok((Some(terrain), water, forest, motes))
+                let motes = environment
+                    .motes
+                    .as_ref()
+                    .map(|motes| crate::motes::MotesGpu::new(device, motes, layout));
+                Ok((Some(terrain), water, motes))
             });
             let dressing = scope.spawn(|| {
                 world
@@ -409,7 +289,7 @@ impl WorldUploader {
                 actors,
             )
         });
-        let (terrain, water, forest, motes) = ground??;
+        let (terrain, water, motes) = ground??;
         let dressing = dressing??;
         let statics = statics??;
         let details = match &world.details {
@@ -437,7 +317,6 @@ impl WorldUploader {
         let bytes = terrain.as_ref().map_or(0, |t| t.bytes)
             + landscape.as_ref().map_or(0, |l| l.bytes)
             + water.as_ref().map_or(0, |w| w.bytes)
-            + forest.as_ref().map_or(0, |f| f.bytes)
             + motes.as_ref().map_or(0, |m| m.bytes)
             + dressing.as_ref().map_or(0, |d| d.bytes)
             + details.as_ref().map_or(0, |d| d.bytes)
@@ -454,7 +333,6 @@ impl WorldUploader {
             terrain,
             landscape,
             water,
-            forest,
             motes,
             dressing,
             details,
@@ -591,13 +469,10 @@ fn shadow_map(
     (all, each)
 }
 
-/// The shadow map's resolution and layers for an environment under a quality: Unreal's
-/// cascades at their own resolution, else the one fitted map.
-fn shadow_shape(quality: &Quality, environment: &Environment) -> (u32, u32) {
-    match environment.lighting.cascades {
-        Some(c) => (c.resolution.clamp(256, 4096), 2),
-        None => (quality.shadow_resolution(&environment.shadow), 1),
-    }
+/// The shadow map's resolution for an environment: Unreal's two cascades at the
+/// atmosphere's resolution.
+fn shadow_resolution(environment: &Environment) -> u32 {
+    environment.lighting.cascades.resolution.clamp(256, 4096)
 }
 
 /// What the frame bind groups hold besides the per-frame buffers.
@@ -605,7 +480,6 @@ struct FrameBindings {
     shadow_sampler: wgpu::Sampler,
     repeat_sampler: wgpu::Sampler,
     clamp_sampler: wgpu::Sampler,
-    canopy_view: wgpu::TextureView,
     dummy_shadow: wgpu::TextureView,
     cutaway_view: wgpu::TextureView,
     shade: crate::shade::ShadeGpu,
@@ -640,10 +514,6 @@ impl FrameBindings {
                     resource: wgpu::BindingResource::Sampler(&self.shadow_sampler),
                 },
                 wgpu::BindGroupEntry {
-                    binding: 3,
-                    resource: wgpu::BindingResource::TextureView(&self.canopy_view),
-                },
-                wgpu::BindGroupEntry {
                     binding: 4,
                     resource: wgpu::BindingResource::Sampler(&self.repeat_sampler),
                 },
@@ -672,14 +542,6 @@ impl FrameBindings {
                     resource: wgpu::BindingResource::TextureView(&self.shade.abyss_view),
                 },
                 wgpu::BindGroupEntry {
-                    binding: 11,
-                    resource: wgpu::BindingResource::TextureView(&self.shade.water_view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 12,
-                    resource: self.shade.water_profiles.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
                     binding: 13,
                     resource: self.shade.volume_buffer.as_entire_binding(),
                 },
@@ -690,11 +552,6 @@ impl FrameBindings {
 
 pub struct Renderer {
     graph: FrameGraph,
-    sky: SkyCache,
-    /// The water's mirror of the last frame ([`crate::water::mirror`]) and that frame's
-    /// view-projection, once the mirror holds a frame of this world at this size.
-    mirror: crate::water::mirror::Mirror,
-    mirrored: Option<glam::Mat4>,
     frame_layout: wgpu::BindGroupLayout,
     frame_buffer: wgpu::Buffer,
     shadow_frame_buffer: wgpu::Buffer,
@@ -738,7 +595,6 @@ pub struct Renderer {
     /// The shadow map's layers, each to render into.
     shadow_layers: Vec<wgpu::TextureView>,
     shadow_resolution: u32,
-    canopy_texture: wgpu::Texture,
     targets: Targets,
     post: PostStack,
     output_format: wgpu::TextureFormat,
@@ -757,12 +613,10 @@ pub struct Renderer {
     /// The world's model textures (statics' and actors').
     model_textures: Option<std::sync::Arc<crate::material::TextureTable>>,
     water: Option<WaterGpu>,
-    forest: Option<ForestGpu>,
     motes: Option<crate::motes::MotesGpu>,
     blockout: Option<crate::blockout::BlockoutGpu>,
     dressing: Option<crate::dressing::DressingGpu>,
     details: Option<crate::details::DetailsGpu>,
-    ripples: Ripples,
     ui: Option<crate::ui::UiLayer>,
     timer: Option<GpuTimer>,
     /// The staging belt the frame's buffer writes go through ([`crate::upload`]).
@@ -808,14 +662,8 @@ impl Renderer {
     ) -> Self {
         let device = &gpu.device;
         let queue = &gpu.queue;
-        // The first renderer's look chooses the scene's samples a pixel (targets::samples).
-        crate::targets::choose_samples(if environment.lighting.finish.is_some() {
-            1
-        } else {
-            crate::targets::SAMPLES
-        });
         let quality = Quality::default();
-        let graph = graph::world_frame(environment.post.features(&quality, false));
+        let graph = graph::world_frame(crate::post::features(&environment.bloom, &quality));
         let frame_layout = frame::layout(device);
         let uniform = |label| {
             device.create_buffer(&wgpu::BufferDescriptor {
@@ -834,24 +682,9 @@ impl Renderer {
             usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let (shadow_resolution, shadow_cascades) = shadow_shape(&quality, &environment);
-        let (shadow_view, shadow_layers) =
-            shadow_map(device, "sun shadow", shadow_resolution, shadow_cascades);
+        let shadow_resolution = shadow_resolution(&environment);
+        let (shadow_view, shadow_layers) = shadow_map(device, "sun shadow", shadow_resolution, 2);
         let dummy_shadow = shadow_map(device, "no shadow", 1, 1).0;
-        let canopy_texture = device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("canopy"),
-            size: wgpu::Extent3d {
-                width: CANOPY_SIZE,
-                height: CANOPY_SIZE,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::R8Unorm,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-            view_formats: &[],
-        });
         let shadow_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("shadow"),
             mag_filter: wgpu::FilterMode::Linear,
@@ -867,7 +700,6 @@ impl Renderer {
             min_filter: wgpu::FilterMode::Linear,
             ..Default::default()
         });
-        let canopy_view = canopy_texture.create_view(&Default::default());
         let clamp_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("clamp"),
             mag_filter: wgpu::FilterMode::Linear,
@@ -880,7 +712,6 @@ impl Renderer {
             shadow_sampler,
             repeat_sampler,
             clamp_sampler,
-            canopy_view,
             dummy_shadow,
             cutaway_view: cutaway_texture.create_view(&Default::default()),
             shade: crate::shade::ShadeGpu::none(device, queue),
@@ -920,17 +751,12 @@ impl Renderer {
             &frame_layout,
             &targets,
             &environment.grade,
-            &environment.openings,
         );
         let mut effects = EffectsGpu::new(device, queue, gpu.features, &frame_layout);
-        effects.bind_depth(device, &targets.linear_resolved, &targets.scene_copy);
+        effects.bind_depth(device, &targets.linear, &targets.scene_copy);
         let world_ui = WorldUiGpu::new(device, queue, &frame_layout);
-        let mirror = crate::water::mirror::Mirror::new(device, &targets);
         let mut renderer = Self {
             graph,
-            sky: SkyCache::default(),
-            mirror,
-            mirrored: None,
             frame_layout,
             frame_buffer,
             shadow_frame_buffer,
@@ -964,7 +790,6 @@ impl Renderer {
             shadow_view,
             shadow_layers,
             shadow_resolution,
-            canopy_texture,
             targets,
             post,
             output_format,
@@ -979,12 +804,10 @@ impl Renderer {
             actors: None,
             model_textures: None,
             water: None,
-            forest: None,
             motes: None,
             blockout: None,
             dressing: None,
             details: None,
-            ripples: Ripples::new(),
             ui: None,
             timer: None,
             belt: None,
@@ -998,52 +821,25 @@ impl Renderer {
             without: 0,
             world_bytes: 0,
         };
-        renderer.upload_environment(queue);
         renderer.rebuild(gpu);
         renderer
-    }
-
-    fn upload_environment(&mut self, queue: &wgpu::Queue) {
-        queue.write_texture(
-            self.canopy_texture.as_image_copy(),
-            &self.environment.canopy,
-            wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(CANOPY_SIZE),
-                rows_per_image: None,
-            },
-            wgpu::Extent3d {
-                width: CANOPY_SIZE,
-                height: CANOPY_SIZE,
-                depth_or_array_layers: 1,
-            },
-        );
-        self.post.set_openings(queue, &self.environment.openings);
     }
 
     /// Rebuilds the frame graph and the post targets for the current world, biome and
     /// quality.
     fn rebuild(&mut self, gpu: &Gpu) {
-        let mut features = self
-            .environment
-            .post
-            .features(&self.quality, self.water.is_some());
+        let mut features = crate::post::features(&self.environment.bloom, &self.quality);
         features.minimap = self.minimap.is_some() && !self.baking;
         features.portrait = self.portrait.is_some() && !self.baking;
         self.graph = graph::world_frame(features);
         self.timer = self
             .timestamps
             .then(|| GpuTimer::new(&gpu.device, &gpu.queue, self.graph.passes().len()));
-        // The Unreal model's finishing passes: at the scene's size, then up to the output's.
+        // The finishing passes: at the scene's size, then up to the output's.
         self.post
             .set_finish(self.environment.lighting.finish.is_some() && !self.baking);
-        self.post.configure(
-            &gpu.device,
-            &self.targets,
-            features,
-            self.quality.haze,
-            self.output_size,
-        );
+        self.post
+            .configure(&gpu.device, &self.targets, features, self.output_size);
     }
 
     /// Times every pass with timestamp queries (`FrameReport::gpu_ms`, a few frames
@@ -1058,34 +854,27 @@ impl Renderer {
         self.quality
     }
 
-    /// Changes the quality settings: render scale, shadow map, levels of detail and post
-    /// effects.
+    /// Changes the quality settings: render scale, levels of detail and post effects.
     pub fn set_quality(&mut self, gpu: &Gpu, quality: Quality) {
         self.quality = quality;
         let scene = quality.scene_size(self.output_size);
         if scene != self.targets.size {
             self.targets = Targets::new(&gpu.device, scene);
             self.bind_water_behind(&gpu.device);
-            self.mirror.bind(&gpu.device, &self.targets);
-            self.mirrored = None;
-            self.effects.bind_depth(
-                &gpu.device,
-                &self.targets.linear_resolved,
-                &self.targets.scene_copy,
-            );
+            self.effects
+                .bind_depth(&gpu.device, &self.targets.linear, &self.targets.scene_copy);
         }
         self.fit_shadow_map(gpu);
         self.rebuild(gpu);
     }
 
-    /// Remakes the shadow map when the quality or the environment asks for another size or
-    /// number of cascades.
+    /// Remakes the shadow map when the environment asks for another size.
     fn fit_shadow_map(&mut self, gpu: &Gpu) {
-        let (resolution, layers) = shadow_shape(&self.quality, &self.environment);
-        if resolution != self.shadow_resolution || layers as usize != self.shadow_layers.len() {
+        let resolution = shadow_resolution(&self.environment);
+        if resolution != self.shadow_resolution {
             self.shadow_resolution = resolution;
             (self.shadow_view, self.shadow_layers) =
-                shadow_map(&gpu.device, "sun shadow", resolution, layers);
+                shadow_map(&gpu.device, "sun shadow", resolution, 2);
             self.frame_group = self.bindings.group(
                 &gpu.device,
                 &self.frame_layout,
@@ -1105,25 +894,13 @@ impl Renderer {
             .get_or_insert_with(|| crate::ui::UiLayer::new(gpu, format))
     }
 
-    /// The unit wakes: feed it the bodies that wade every frame
-    /// ([`Ripples::update`]); the renderer draws what it holds.
-    pub fn ripples_mut(&mut self) -> &mut Ripples {
-        &mut self.ripples
-    }
-
-    /// Replaces the lighting environment (same shadow resolution).
+    /// Replaces the lighting environment.
     pub fn set_environment(&mut self, gpu: &Gpu, environment: Environment) {
         self.post
             .set_grade(&gpu.device, &gpu.queue, &environment.grade);
         self.environment = environment;
         self.fit_shadow_map(gpu);
-        self.upload_environment(&gpu.queue);
         self.rebuild(gpu);
-    }
-
-    /// Replaces only the light (the day cycle): no textures, grade or frame graph change.
-    pub fn set_lighting(&mut self, lighting: crate::environment::Lighting) {
-        self.environment.lighting = lighting;
     }
 
     pub fn environment(&self) -> &Environment {
@@ -1131,7 +908,7 @@ impl Renderer {
     }
 
     /// What the forward pass draws after the water: blended models, the world UI on the
-    /// ground, dust and weather.
+    /// ground and the weather.
     fn draw_after_water<'a>(&'a self, rp: &mut wgpu::RenderPass<'a>) -> u32 {
         let mut draws = 0;
         if let Some(statics) = &self.statics {
@@ -1142,13 +919,12 @@ impl Renderer {
         }
         draws += self.world_ui.draw_ground(rp, &self.frame_group);
         if let Some(motes) = &self.motes {
-            draws += motes.draw_dust(rp, &self.frame_group);
             draws += motes.draw_weather(rp, &self.frame_group);
         }
         draws
     }
 
-    /// Hands Unreal's Single Layer Water the scene and depth copies it reads.
+    /// Hands the water the scene and depth copies it reads.
     fn bind_water_behind(&mut self, device: &wgpu::Device) {
         if let Some(water) = &mut self.water {
             water.set_behind(device, &self.targets.scene_copy, &self.targets.linear_copy);
@@ -1179,10 +955,8 @@ impl Renderer {
             queue: gpu.queue.clone(),
             features: gpu.features,
             frame_layout: self.frame_layout.clone(),
-            mirror_layout: self.mirror.layout.clone(),
             kept: gpu.kept.clone(),
             effects: self.effects_loader(gpu),
-            sky: self.sky.clone(),
         }
     }
 
@@ -1192,7 +966,6 @@ impl Renderer {
         self.ground_picture = [[0.0; 4]; 2];
         self.statics = None;
         self.water = None;
-        self.forest = None;
         self.motes = None;
         self.blockout = None;
         self.dressing = None;
@@ -1206,15 +979,12 @@ impl Renderer {
     pub fn install_world(&mut self, gpu: &Gpu, upload: WorldUpload) {
         let _span = tracing::info_span!("install_world").entered();
         self.drop_world();
-        self.ripples.clear();
-        self.mirrored = None;
         self.bindings.shade = upload.shade;
         self.rebind_frame(gpu);
         self.terrain = upload.terrain;
         self.landscape = upload.landscape;
         self.water = upload.water;
         self.bind_water_behind(&gpu.device);
-        self.forest = upload.forest;
         self.motes = upload.motes;
         self.dressing = upload.dressing;
         self.details = upload.details;
@@ -1375,7 +1145,7 @@ impl Renderer {
         self.rebind_frame(gpu);
     }
 
-    /// The noise at the edge of the Unreal model's fog of war: `size` RGBA8 texels.
+    /// The noise at the edge of the fog of war: `size` RGBA8 texels.
     pub fn set_fog_noise(&mut self, gpu: &Gpu, size: [u32; 2], rgba: &[u8]) {
         self.post.set_fog_noise(&gpu.device, &gpu.queue, size, rgba);
         self.rebuild(gpu);
@@ -1446,9 +1216,7 @@ impl Renderer {
             gpu,
             Quality {
                 render_scale: 1.0,
-                contact_shadows: false,
                 bloom: false,
-                haze: crate::HazeQuality::Off,
                 ..quality
             },
         );
@@ -1536,7 +1304,7 @@ impl Renderer {
 
     /// The world UI of the next frame (ground marks and the overlay).
     /// The units giant canopy models open around this frame (old `cutawaySubjects`):
-    /// the viewer's observed, living units; none for a close camera.
+    /// the viewer's observed, living units; none during a saved-camera shot.
     pub fn set_cutaway(
         &mut self,
         subjects: impl IntoIterator<Item = crate::cutaway::CutawaySubject>,
@@ -1560,10 +1328,6 @@ impl Renderer {
 
     pub fn water(&self) -> Option<&WaterGpu> {
         self.water.as_ref()
-    }
-
-    pub fn forest(&self) -> Option<&ForestGpu> {
-        self.forest.as_ref()
     }
 
     pub fn statics(&self) -> Option<&StaticsGpu> {
@@ -1656,13 +1420,8 @@ impl Renderer {
         self.output_size = size;
         self.targets = Targets::new(&gpu.device, self.quality.scene_size(size));
         self.bind_water_behind(&gpu.device);
-        self.mirror.bind(&gpu.device, &self.targets);
-        self.mirrored = None;
-        self.effects.bind_depth(
-            &gpu.device,
-            &self.targets.linear_resolved,
-            &self.targets.scene_copy,
-        );
+        self.effects
+            .bind_depth(&gpu.device, &self.targets.linear, &self.targets.scene_copy);
         self.rebuild(gpu);
     }
 
@@ -1753,59 +1512,17 @@ impl Renderer {
             self.rebind_frame(gpu);
         }
         let lighting = &self.environment.lighting;
-        let mut shadow_config = crate::environment::ShadowConfig {
-            resolution: self.shadow_resolution,
-            ..self.environment.shadow
-        };
-        // The slice reaches the lowest and highest lit ground in view (tall cliffs, deep
-        // ledges), never less than the configured band.
-        if let Some([lo, hi]) = self
-            .terrain
-            .as_ref()
-            .and_then(|t| t.chunk_grid().lit_range(&camera.frustum()))
-        {
-            let focus = camera.target.y;
-            shadow_config.below = shadow_config
-                .below
-                .max((focus - lo).min(shadow::MAX_SLICE_REACH));
-            shadow_config.above = shadow_config
-                .above
-                .max((hi - focus).min(shadow::MAX_SLICE_REACH));
-        }
-        if lighting.shadow_spread > 0.0 {
-            // A wide shadow edge reads the map this far around a point in view.
-            shadow_config.padding = shadow_config
-                .padding
-                .max(shadow::penumbra_reach(lighting.shadow_spread));
-        }
-        let ShadowView {
-            view_projection: mut shadow_matrix,
-            texel: mut shadow_texel,
-            ..
-        } = shadow::fit(
+        // Unreal's cascades: the far one holds every caster the near one does, so it is what
+        // the casters are culled against.
+        let cascades = shadow::cascades(
             camera,
-            camera.target.y,
             lighting.sun_direction,
-            &shadow_config,
+            lighting.dynamic_shadow_distance,
+            &lighting.cascades,
         );
-        // Unreal's cascades in place of the fitted map: the far one holds every caster the
-        // near one does, so it is what the casters are culled against.
-        let cascades = lighting
-            .cascades
-            .filter(|_| self.shadow_layers.len() == 2)
-            .map(|c| {
-                shadow::cascades(
-                    camera,
-                    lighting.sun_direction,
-                    lighting.dynamic_shadow_distance,
-                    &c,
-                )
-            });
-        let near_shadow_matrix = cascades.map(|c| c.near.view_projection);
-        if let Some(c) = &cascades {
-            shadow_matrix = c.far.view_projection;
-            shadow_texel = c.far.texel;
-        }
+        let near_shadow_matrix = cascades.near.view_projection;
+        let shadow_matrix = cascades.far.view_projection;
+        let shadow_texel = cascades.far.texel;
         // Scenery lights follow the camera (and may flicker): gathered every frame, and
         // uploaded when they changed.
         if self.lights_dirty || !self.map_lights.is_empty() {
@@ -1896,12 +1613,6 @@ impl Renderer {
             shadow_matrix,
             lighting.sun_direction,
             shadow_texel,
-            crate::shadow::filter_reach(
-                lighting.shadow_softness,
-                lighting.shadow_spread,
-                shadow_texel,
-            ),
-            crate::frame::NORMAL_OFFSET,
             self.terrain.as_ref().map_or(f32::MIN, TerrainGpu::lowest),
         );
         // The scenery cutaway follows this frame's units (none while baking the minimap).
@@ -1964,15 +1675,12 @@ impl Renderer {
         let uniform = FrameUniform::new(&FrameParams {
             camera,
             lighting,
-            shadow_matrix: near_shadow_matrix.unwrap_or(shadow_matrix),
-            shadow_texel: 1.0 / self.shadow_resolution as f32,
             cascades,
+            shadow_texel: 1.0 / self.shadow_resolution as f32,
             shadows: self.shadows,
             without: self.without,
             seconds,
             viewport: self.targets.size,
-            haze: self.environment.haze.0,
-            haze_range: self.environment.haze.1,
             point_lights: self.point_lights,
             fog: self.fog.span().filter(|_| !self.baking),
             cutaway: self.cutaway.active,
@@ -1983,14 +1691,6 @@ impl Renderer {
                 lighting.fog
             },
             abyss: self.bindings.shade.abyss,
-            // (Unreal's Single Layer Water dims what lies under it itself)
-            water: self.bindings.shade.water.filter(|_| {
-                !((self.environment.lighting.exposure > 0.0)
-                    && self
-                        .water
-                        .as_ref()
-                        .is_some_and(crate::water::gpu::WaterGpu::unreal_active))
-            }),
             volume: self.bindings.shade.volume,
             fog_volume: self.bindings.shade.fog,
             occlusion: self
@@ -2004,15 +1704,13 @@ impl Renderer {
         queue.write_buffer(
             &self.shadow_frame_buffer,
             0,
-            bytemuck::bytes_of(&uniform.for_shadow(near_shadow_matrix.unwrap_or(shadow_matrix))),
+            bytemuck::bytes_of(&uniform.for_shadow(near_shadow_matrix)),
         );
-        if cascades.is_some() {
-            queue.write_buffer(
-                &self.shadow_far_frame_buffer,
-                0,
-                bytemuck::bytes_of(&uniform.for_shadow(shadow_matrix)),
-            );
-        }
+        queue.write_buffer(
+            &self.shadow_far_frame_buffer,
+            0,
+            bytemuck::bytes_of(&uniform.for_shadow(shadow_matrix)),
+        );
         if let Some(statics) = &mut self.statics {
             // A sphere's radius over its distance to the share of the view's height it covers
             // (Unreal's screen size: the projection's larger scale), scaled as the preset's
@@ -2034,7 +1732,7 @@ impl Renderer {
                 cutaway_changed.is_some(),
                 camera.eye,
                 lod_scale,
-                near_shadow_matrix,
+                Some(near_shadow_matrix),
             );
         }
         if let Some(actors) = &mut self.actors {
@@ -2101,7 +1799,7 @@ impl Renderer {
             });
             actors.set_portrait(portrait.as_ref().map(|p| p.0));
             if let (Some((_, camera)), Some((gpu_portrait, _))) = (&portrait, &self.portrait) {
-                gpu_portrait.prepare(queue, camera, &self.environment.lighting);
+                gpu_portrait.prepare(queue, camera);
             }
             let lod = crate::actors::LodView {
                 view: camera.view,
@@ -2145,30 +1843,20 @@ impl Renderer {
         report.triangles.effects =
             2 * u64::from(self.effects.stats.parts + self.effects.stats.ribbons);
         if let Some(water) = &mut self.water {
-            report.water = water.prepare(queue, camera, seconds, &self.ripples, self.mirrored);
+            report.water = water.prepare(camera);
             report.triangles.water = water.triangles();
         }
-        let sun = (lighting.sun_color, lighting.sun_intensity);
-        if let Some(forest) = &mut self.forest {
-            forest.prepare(queue, camera, sun.0, sun.1);
-        }
         if let Some(motes) = &mut self.motes {
-            let atmosphere = &self.environment.post.atmosphere;
-            let tint = atmosphere
-                .sun_tint
-                .unwrap_or(crate::environment::DEFAULT_SHAFT_TINT)
-                .linear();
             motes.prepare(
                 queue,
                 camera,
                 seconds,
-                sun.0 * tint * sun.1.min(2.5),
-                atmosphere.shaft_elevation,
-                // Snow and rain take the sky's light and a little of the sun's.
-                lighting.ambient + lighting.sky * 0.5 + lighting.sun * 0.25,
+                // Snow and rain take the sky light and a little of the sun's, as the scene
+                // takes them (the light per unit of colour, before the exposure).
+                (lighting.sky + lighting.lower) * 0.5
+                    + lighting.sun * (0.25 / std::f32::consts::PI),
             );
         }
-        let grade = &lighting.grade;
         self.post.prepare(
             queue,
             camera,
@@ -2176,13 +1864,9 @@ impl Renderer {
             self.targets.size,
             self.output_size,
             self.output_format.is_srgb(),
-            &self.environment.post,
-            (
-                if self.baking { 0.0 } else { grade.vignette },
-                grade.highlight_shoulder,
-            ),
+            &self.environment.bloom,
+            if self.baking { 0.0 } else { lighting.vignette },
             &self.quality,
-            sun,
             lighting.exposure,
             lighting.fog_of_war.filter(|_| self.fog.enabled()),
             lighting.finish,
@@ -2204,26 +1888,21 @@ impl Renderer {
             landscape.draw_picture(&mut encoder, &self.frame_group);
         }
         self.ground_picture = ground_picture;
-        let background = self.forest.as_ref().map_or(lighting.background, |f| {
-            f.background(lighting.background, sun.1)
-        });
         // The sky takes the world fog at its farthest.
         let background = if self.baking {
-            background
+            lighting.background
         } else {
-            lighting.fog.sky(background)
+            lighting.fog.sky(lighting.background)
         };
         // Skinning recorded in the culling's compute pass (one pass begun, not two).
         let mut skinned = false;
         // The world UI overlay drawn in the final pass (the output stored once, not loaded
         // and stored again).
         let mut overlaid = false;
-        // The water's mirror took this frame (the next frame's water reads it).
-        let mut mirror_written = false;
         for (index, pass) in self.graph.passes().iter().enumerate() {
             // The frame is recorded into five encoders of similar cost, finished in
             // parallel ([`crate::encode`]): the uploads' copies and the culling, the
-            // shadows and water fields, the forward pass, the effects and post effects,
+            // shadows, the forward pass, the effects and post effects,
             // and the final pass with what follows it.
             // Each goes to a worker as soon as it is recorded, but the forward pass's: the
             // render thread finishes that one at the end.
@@ -2285,8 +1964,8 @@ impl Renderer {
                     }
                 }
                 (passes::SHADOW, PassKind::Render) => {
-                    // A pass a layer: the one fitted map, or Unreal's near and far cascades
-                    // (the same casters into both).
+                    // A pass a layer: Unreal's near and far cascades (the same casters into
+                    // both).
                     let mut stamps = stamps;
                     let groups = [&self.shadow_frame_group, &self.shadow_far_frame_group];
                     for (layer_index, (layer, group)) in
@@ -2326,7 +2005,7 @@ impl Renderer {
                                     &mut rp,
                                     group,
                                     self.environment.lighting.shadow_ceiling,
-                                    layer_index == 0 && self.shadow_layers.len() > 1,
+                                    layer_index == 0,
                                 );
                             }
                             if let Some(actors) = &self.actors {
@@ -2335,40 +2014,21 @@ impl Renderer {
                         }
                     }
                 }
-                (passes::RIPPLES, PassKind::Render) => {
-                    if let Some(water) = &mut self.water {
-                        if water.ripples_pending() {
-                            report.draws += water.encode_ripples(&mut encoder, stamps);
-                        } else if writes.is_some() {
-                            // Nothing to draw or clear: a timed frame keeps the pass.
-                            drop(encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
-                                label: Some(passes::RIPPLES),
-                                timestamp_writes: compute_stamps(),
-                            }));
-                        }
-                    }
-                }
-                (passes::CAUSTICS, PassKind::Render) => {
-                    if let Some(water) = &self.water {
-                        report.draws += water.encode_caustics(&mut encoder, stamps);
-                    }
-                }
                 (passes::FORWARD, PassKind::Render) => {
                     // Unreal's ambient occlusion comes first: a prepass of the ground and the
                     // placed models (normal and depth), then its steps; the lighting below
-                    // reads the result. With one sample a pixel it draws the scene's own
-                    // depth, which the forward pass keeps (Unreal's prepass): the ground and
-                    // the models are then shaded once a pixel.
+                    // reads the result. It draws the scene's own depth, which the forward pass
+                    // keeps (Unreal's prepass): the ground and the models are then shaded once
+                    // a pixel.
                     let mut prepassed = false;
                     if let (Some(occlusion), Some(settings), Some((first, _))) = (
                         &self.occlusion,
                         lighting.occlusion,
                         self.bindings.shade.occlusion,
                     ) {
-                        prepassed = crate::targets::samples() == 1;
+                        prepassed = true;
                         {
-                            let mut pre = occlusion
-                                .prepass(&mut encoder, prepassed.then_some(&self.targets.depth));
+                            let mut pre = occlusion.prepass(&mut encoder, &self.targets.depth);
                             if let Some(landscape) = &self.landscape {
                                 report.draws +=
                                     landscape.draw_occlusion(&mut pre, &self.frame_group);
@@ -2397,24 +2057,18 @@ impl Renderer {
                         }
                         occlusion.compute(&mut encoder, &gpu.queue, camera, &settings, first);
                     }
-                    let multisampled = crate::targets::samples() > 1;
-                    // Unreal's Single Layer Water reads the scene and its depth as the opaque
-                    // pass leaves them: the pass ends before the water, they are copied, and a
-                    // second pass draws the water and what comes after it.
-                    let split_water = !multisampled
-                        && (self.environment.lighting.exposure > 0.0)
-                        && self.without & crate::audit::NO_WATER == 0
-                        && self
-                            .water
-                            .as_ref()
-                            .is_some_and(crate::water::gpu::WaterGpu::unreal_active);
+                    // The water (Unreal's Single Layer Water) reads the scene and its depth as
+                    // the opaque pass leaves them: the pass ends before the water, they are
+                    // copied, and a second pass draws the water and what comes after it.
+                    let split_water =
+                        self.without & crate::audit::NO_WATER == 0 && self.water.is_some();
                     let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                         label: Some(passes::FORWARD),
                         color_attachments: &[
                             Some(wgpu::RenderPassColorAttachment {
                                 view: &self.targets.color,
                                 depth_slice: None,
-                                resolve_target: multisampled.then_some(&self.targets.resolved),
+                                resolve_target: None,
                                 ops: wgpu::Operations {
                                     load: wgpu::LoadOp::Clear(wgpu::Color {
                                         r: f64::from(background.x),
@@ -2422,20 +2076,13 @@ impl Renderer {
                                         b: f64::from(background.z),
                                         a: 1.0,
                                     }),
-                                    // Multisampled colour is resolved in the pass (in tile
-                                    // memory on Apple GPUs) and never stored.
-                                    store: if multisampled {
-                                        wgpu::StoreOp::Discard
-                                    } else {
-                                        wgpu::StoreOp::Store
-                                    },
+                                    store: wgpu::StoreOp::Store,
                                 },
                             }),
                             Some(wgpu::RenderPassColorAttachment {
                                 view: &self.targets.linear,
                                 depth_slice: None,
-                                resolve_target: multisampled
-                                    .then_some(&self.targets.linear_resolved),
+                                resolve_target: None,
                                 ops: wgpu::Operations {
                                     load: wgpu::LoadOp::Clear(wgpu::Color {
                                         r: FAR_DEPTH,
@@ -2443,11 +2090,7 @@ impl Renderer {
                                         b: 0.0,
                                         a: 0.0,
                                     }),
-                                    store: if multisampled {
-                                        wgpu::StoreOp::Discard
-                                    } else {
-                                        wgpu::StoreOp::Store
-                                    },
+                                    store: wgpu::StoreOp::Store,
                                 },
                             }),
                         ],
@@ -2504,29 +2147,18 @@ impl Renderer {
                     if let Some(actors) = &self.actors {
                         report.draws += actors.draw_forward(&mut rp, &self.frame_group);
                     }
-                    if let Some(motes) = &self.motes {
-                        report.draws += motes.draw_leaves(&mut rp, &self.frame_group);
-                    }
-                    if let Some(forest) = &self.forest {
-                        report.draws += forest.draw(&mut rp, &self.frame_group);
-                    }
                     if !split_water {
-                        if let (Some(water), Some(mirror)) = (&self.water, self.mirror.group())
-                            && self.without & crate::audit::NO_WATER == 0
-                        {
-                            report.draws += water.draw(&mut rp, &self.frame_group, mirror);
-                        }
                         report.draws += self.draw_after_water(&mut rp);
                     } else {
                         drop(rp);
-                        let size = self.targets.resolved_texture.size();
+                        let size = self.targets.color_texture.size();
                         encoder.copy_texture_to_texture(
-                            self.targets.resolved_texture.as_image_copy(),
+                            self.targets.color_texture.as_image_copy(),
                             self.targets.scene_copy_texture.as_image_copy(),
                             size,
                         );
                         encoder.copy_texture_to_texture(
-                            self.targets.linear_resolved_texture.as_image_copy(),
+                            self.targets.linear_texture.as_image_copy(),
                             self.targets.linear_copy_texture.as_image_copy(),
                             size,
                         );
@@ -2565,7 +2197,7 @@ impl Renderer {
                             multiview_mask: None,
                         });
                         if let Some(water) = &self.water {
-                            report.draws += water.draw_unreal(&mut rp, &self.frame_group);
+                            report.draws += water.draw(&mut rp, &self.frame_group);
                         }
                         report.draws += self.draw_after_water(&mut rp);
                     }
@@ -2576,9 +2208,9 @@ impl Renderer {
                     // Distortion bends a copy of the scene taken before any effect draws.
                     if self.effects.graphs.has_distortion() {
                         encoder.copy_texture_to_texture(
-                            self.targets.resolved_texture.as_image_copy(),
+                            self.targets.color_texture.as_image_copy(),
                             self.targets.scene_copy_texture.as_image_copy(),
-                            self.targets.resolved_texture.size(),
+                            self.targets.color_texture.size(),
                         );
                     }
                     // Over the resolved scene, reading its depth (soft particles); nothing
@@ -2587,7 +2219,7 @@ impl Renderer {
                         let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                             label: Some(passes::EFFECTS),
                             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                                view: &self.targets.resolved,
+                                view: &self.targets.color,
                                 depth_slice: None,
                                 resolve_target: None,
                                 ops: wgpu::Operations {
@@ -2602,26 +2234,11 @@ impl Renderer {
                         });
                         report.draws += self.effects.draw(&mut rp, &self.frame_group);
                     }
-                    // The finished scene for the next frame's water reflections.
-                    if self.water.is_some() && !self.baking {
-                        report.draws += self.mirror.encode(&mut encoder);
-                        mirror_written = true;
-                    }
-                }
-                (passes::CONTACT, PassKind::Render) => {
-                    report.draws +=
-                        self.post
-                            .encode_contact(&mut encoder, &self.frame_group, stamps);
                 }
                 (passes::BLOOM, PassKind::Render) => {
                     report.draws += self
                         .post
                         .encode_bloom(&mut encoder, &self.frame_group, stamps);
-                }
-                (passes::HAZE, PassKind::Render) => {
-                    report.draws += self
-                        .post
-                        .encode_haze(&mut encoder, &self.frame_group, stamps);
                 }
                 (passes::POST, PassKind::Render) => {
                     // Unless the passes are timed apart, the world UI overlay follows in the
@@ -2720,9 +2337,6 @@ impl Renderer {
                     .isolated_ms
                     .push(submitted.elapsed().as_secs_f32() * 1000.0);
             }
-        }
-        if mirror_written {
-            self.mirrored = Some(camera.view_projection);
         }
         if let Some(timer) = &self.timer {
             timer.resolve(&mut encoder);

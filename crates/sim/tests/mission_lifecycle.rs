@@ -322,7 +322,7 @@ function on_tick()
   mission.set("t" .. (t % 3), t / 7)
   if t == 12 then mission.say("Marshal", "unit.marshal", "Onward.", 1, true) end
   if t == 40 then mission.complete_objective("reach") mission.begin_objective("hold") mission.spawn("ambusher") end
-  if t == 60 then mission.camera("third-person", "hero", "guard", 6, 1.8, 60, 0.5) end
+  if t == 60 then mission.camera("rts", "hero") end
 end"#;
 
 fn busy() -> Mission {

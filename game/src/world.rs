@@ -23,7 +23,7 @@ pub struct MatchSpec<'a> {
     pub atmosphere: Option<&'a str>,
     /// Another water profile for the map's water, to preview it (D171).
     pub water: Option<&'a str>,
-    /// Other weather than the map's (`rain`, `snow`, `godRays`, `clear`).
+    /// Other weather than the map's (`rain`, `snow`, `enchantedForest`, `clear`).
     pub weather: Option<&'a str>,
     /// A measured battle instead of a match: this many soldiers for each of eight players,
     /// facing each other around the middle of the starts (no computer players).
@@ -62,7 +62,7 @@ pub struct Loaded {
     pub day: Option<DayCycle>,
     /// A sandbox map (no victory; the old game revealed it to a local player).
     pub sandbox: bool,
-    /// Scenery and live models that stop a close camera's boom.
+    /// Scenery and live models that stop a shot preset's camera.
     pub obstacles: canopy_scene::obstruction::Obstacles,
     /// The map's music and its biome's ambience (sound event ids, D97).
     pub music: Vec<String>,
@@ -114,35 +114,21 @@ pub fn day_hour(start: f32, seconds: f32, day_seconds: f32) -> f32 {
     canopy_render::environment::wrap_hour(start + seconds / day_seconds.max(1.0) * 24.0)
 }
 
-/// The old sky's day cycle in a match: the hour starts at the map's and advances 24 hours
+/// The old sky's day clock in a match: the hour starts at the map's and advances 24 hours
 /// every `day_seconds` of match time (the map's `dayMinutes`, ten by default); sandboxes
-/// and a requested hour stay fixed.
+/// and a requested hour stay fixed. It times the biome's ambience (day and night loops);
+/// the light is the atmosphere's whatever the hour.
 #[derive(Debug, Clone)]
 pub struct DayCycle {
     pub start_hour: f32,
     /// Seconds of match time per day.
     pub day_seconds: f32,
-    pub lighting: canopy_render::environment::LightingConfig,
-    pub biome: canopy_render::environment::BiomeConfig,
-    /// The map's weather, which tones the light too.
-    pub weather: canopy_render::environment::Weather,
 }
 
 impl DayCycle {
     /// The hour after `seconds` of match time.
     pub fn hour(&self, seconds: f32) -> f32 {
         day_hour(self.start_hour, seconds, self.day_seconds)
-    }
-
-    /// The light at `seconds` of match time.
-    pub fn lighting(&self, seconds: f32) -> canopy_render::environment::Lighting {
-        let mut lighting = canopy_render::environment::Lighting::resolve(
-            &self.lighting,
-            &self.biome,
-            self.hour(seconds),
-        );
-        self.weather.light(&mut lighting);
-        lighting
     }
 }
 
@@ -215,8 +201,6 @@ pub fn load(paths: &Paths, spec: &MatchSpec<'_>) -> Result<(Loaded, Match)> {
                 atmosphere: None,
                 water: None,
                 fog: None,
-                light: None,
-                grade: None,
             },
             decals: None,
             ground: None,
@@ -235,8 +219,6 @@ pub fn load(paths: &Paths, spec: &MatchSpec<'_>) -> Result<(Loaded, Match)> {
                 atmosphere: None,
                 water: None,
                 fog: None,
-                light: None,
-                grade: None,
             },
             decals: None,
             ground: None,
@@ -322,7 +304,7 @@ pub fn load(paths: &Paths, spec: &MatchSpec<'_>) -> Result<(Loaded, Match)> {
     Ok((loaded, game))
 }
 
-/// The static scene, presenter and lighting of a built world.
+/// The static scene, presenter and environment of a built world.
 #[allow(clippy::too_many_arguments)]
 fn assemble(
     map: &map::UtcMap,
@@ -356,16 +338,15 @@ fn assemble(
         .map_or(canopy_content::map::DAY_MINUTES, |l| {
             l.environment.day_minutes()
         });
-    let day = (hour.is_none() && !map.sandbox && dynamic).then(|| DayCycle {
+    let day = (hour.is_none() && !map.sandbox && dynamic).then_some(DayCycle {
         start_hour: scene.hour,
         day_seconds: (day_minutes * 60.0) as f32,
-        lighting: look.lighting.clone(),
-        biome: look.biome.clone(),
-        weather: look.weather(map),
     });
-    let hour = hour.unwrap_or(scene.hour);
-    let environment =
-        Environment::new(&look.lighting, &look.biome, hour).with_weather(look.weather(map));
+    // A requested hour holds (`--hour`): the ambience plays its loop.
+    if let Some(hour) = hour {
+        scene.hour = hour;
+    }
+    let environment = Environment::new(&look.biome).with_weather(look.weather(map));
     let _span = tracing::info_span!("match_obstacles").entered();
     let obstacles = canopy_scene::obstruction::Obstacles::new(
         &pack,

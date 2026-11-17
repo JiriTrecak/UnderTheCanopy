@@ -218,9 +218,9 @@
     }
   },
   "display": {
-    "scale": 1,
+    "scale": 0.5,
     "character": "base",
-    "healthHeight": 7.6
+    "healthHeight": 3.8
   },
   "license": "Generated with Tripo (image to 3D, detailed segmentation) from an ImageGen (gpt-image-2) concept for Under the Canopy; animated by tools/units/juggernaut.py."
 }

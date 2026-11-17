@@ -20,7 +20,7 @@
       "ally"
     ],
     "allowSelf": true,
-    "range": 16,
+    "range": 8,
     "outOfRange": "reject"
   },
   "cast": {

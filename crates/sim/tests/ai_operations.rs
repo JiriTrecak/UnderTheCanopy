@@ -198,7 +198,7 @@ fn a_squad_withdraws_from_a_visibly_stronger_force() {
             SOLDIER,
             P2,
             128.0 + f64::from(i % 4),
-            140.0 + f64::from(i / 4),
+            134.0 + f64::from(i / 4),
         );
     }
     let tick = world.tick();

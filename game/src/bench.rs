@@ -10,7 +10,7 @@
 //! Every world scene runs as its own `canopy shot` process (a clean device and the same
 //! deterministic tick each time) with `CANOPY_SHOT_BENCH=<frames>`, which measures whole
 //! frames and every pass alone from submit to idle (`canopy_render::bench`). Options the
-//! benchmark does not know (graphics: `--preset`, `--render-scale`, `--haze`, …) go to
+//! benchmark does not know (graphics: `--preset`, `--render-scale`, `--no-bloom`, …) go to
 //! every shot. `menu` renders the main menu in this process; `hud` reads the play
 //! capture's HUD cost per frame (CPU). Results print as a table and are written to
 //! `target/bench-render/<label>.json` and `.md`.
@@ -279,7 +279,7 @@ fn menu(paths: &Paths, size: [u32; 2], frames: u32) -> Result<Value> {
         replays: user.join("replays"),
     };
     let look = canopy_scene::Look::load(&paths.data, canopy_content::map::BIOMES[0])?;
-    let environment = canopy_render::Environment::new(&look.lighting, &look.biome, 12.0);
+    let environment = canopy_render::Environment::new(&look.biome);
     let mut renderer = Renderer::new(
         &gpu,
         canopy_render::capture::CAPTURE_FORMAT,
@@ -365,7 +365,7 @@ fn match_frames(paths: &Paths, size: [u32; 2], frames: u32) -> Result<Value> {
         replays: user.join("replays"),
     };
     let look = canopy_scene::Look::load(&paths.data, canopy_content::map::BIOMES[0])?;
-    let environment = canopy_render::Environment::new(&look.lighting, &look.biome, 12.0);
+    let environment = canopy_render::Environment::new(&look.biome);
     let mut renderer = Renderer::new(
         &gpu,
         canopy_render::capture::CAPTURE_FORMAT,

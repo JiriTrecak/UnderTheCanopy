@@ -16,8 +16,8 @@
       "accent": "#fff3d3",
       "durationTicks": 40,
       "count": 1,
-      "size": 1.9,
-      "height": 0.12,
+      "size": 0.95,
+      "height": 0.06,
       "follow": true,
       "intensity": 0.22
     }

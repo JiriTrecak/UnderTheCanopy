@@ -195,7 +195,7 @@ pub fn work_point(ctx: &mut Ctx, target: EntityId, worker: EntityId) -> Option<S
     if ctx.catalog.kind(t.definition) == canopy_content::game::Kind::Building {
         let size = ctx.spatial.size();
         let mut candidates = Vec::new();
-        for ring in 1..=(radius.ceil() as i64 + 2) {
+        for ring in 1..=(radius.ceil() as i64 + 1) {
             let mut cells = perimeter(
                 ctx.catalog,
                 size,
@@ -282,7 +282,7 @@ pub fn work_point(ctx: &mut Ctx, target: EntityId, worker: EntityId) -> Option<S
 /// towards its hall, so it stands beside the gnawer, out of its way, and steps over in a
 /// moment (its load counts from when the spot frees, so the step costs the spot nothing).
 /// Each further worker in the queue stands [`WAIT_ASIDE`]`.0` further out.
-const WAIT_ASIDE: (f64, f64) = (2.0, 1.0);
+const WAIT_ASIDE: (f64, f64) = (1.0, 0.5);
 
 /// Where gnaw spot `index` of `resource` lies (D167), in milli-cells; `place` 0 is the spot
 /// itself, `place` n the n-th place beside it where workers wait their turn.

@@ -14,16 +14,16 @@ use serde::{Deserialize, Serialize};
 use serde_with::skip_serializing_none;
 
 /// Cells across a hall spot: the main hall's footprint.
-pub const HALL_SPOT: f64 = 20.0;
+pub const HALL_SPOT: f64 = 10.0;
 /// Cells across a fruit site's footprint (its round blocker is the disc inside it).
-pub const FRUIT_SITE: f64 = 20.0;
+pub const FRUIT_SITE: f64 = 6.0;
 /// Cells of open ground between a hall's edge and a fruit's, straight out: the closest a
 /// Nectar drop-off may stand to a fruit, and where every base's hall spot stands (D167).
 /// Fixed by design, the same for every fruit everywhere: it sets the walk a load takes,
 /// and the shipped gnaw spots are timed to it (the two in front saturate with two workers,
-/// the two on the flanks with three: ten a fruit). A multiple of the building lattice's 4
+/// the two on the flanks with three: ten a fruit). A multiple of the building lattice's 2
 /// cells.
-pub const BASE_GAP: f64 = 12.0;
+pub const BASE_GAP: f64 = 6.0;
 
 /// The least distance in cells between a fruit's middle and the middle of a Nectar
 /// drop-off `drop_off` cells across (its footprint's larger side) next to a fruit
@@ -43,7 +43,7 @@ pub fn too_near_fruit(dx: f64, dz: f64, fruit: f64, drop_off: f64) -> bool {
 }
 /// Metres across a base's decal: a little wider than the hall spot, so the pad shows
 /// round the hall standing on it.
-pub const DECAL_SIZE: f64 = 26.0;
+pub const DECAL_SIZE: f64 = 13.0;
 /// Most main bases a map may have (the game's player limit).
 pub const MOST_MAIN_BASES: usize = 8;
 
@@ -119,9 +119,9 @@ impl Turn {
     pub fn offset(self) -> (f64, f64) {
         let reach = if self.diagonal() {
             let ideal = HALL_SPOT / 2.0 + (BASE_GAP + FRUIT_SITE / 2.0) / std::f64::consts::SQRT_2;
-            let mut step = (ideal / 4.0).round() * 4.0;
+            let mut step = (ideal / 2.0).round() * 2.0;
             while too_near_fruit(step, step, FRUIT_SITE, HALL_SPOT) {
-                step += 4.0;
+                step += 2.0;
             }
             step
         } else {
@@ -346,14 +346,14 @@ pub fn fruit_kinds(content: &crate::Content) -> Vec<&crate::game::Definition> {
     kinds
 }
 
-/// Whether a hall spot's middle lies on the building lattice (its edges at -0.5 + 4k).
+/// Whether a hall spot's middle lies on the building lattice (its edges at -0.5 + 2k).
 pub fn on_lattice(x: f64, z: f64) -> bool {
-    let edge = |c: f64| ((c - HALL_SPOT / 2.0 + 0.5) / 4.0).fract() == 0.0;
+    let edge = |c: f64| ((c - HALL_SPOT / 2.0 + 0.5) / 2.0).fract() == 0.0;
     edge(x) && edge(z)
 }
 
 /// The nearest lattice middle for a hall spot near (`x`, `z`).
 pub fn snap(x: f64, z: f64) -> (f64, f64) {
-    let one = |c: f64| ((c - HALL_SPOT / 2.0 + 0.5) / 4.0).round() * 4.0 + HALL_SPOT / 2.0 - 0.5;
+    let one = |c: f64| ((c - HALL_SPOT / 2.0 + 0.5) / 2.0).round() * 2.0 + HALL_SPOT / 2.0 - 0.5;
     (one(x), one(z))
 }

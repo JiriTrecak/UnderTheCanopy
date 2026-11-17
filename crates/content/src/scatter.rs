@@ -1,12 +1,10 @@
 //! Scatter sets (D164): named lists of scenery the editor's Scatter brush lays at a
 //! density instead of one by one, `landscape/scatter/<name>.json`, id `scatter.<name>`.
 //!
-//! A set is either ground cover (clover, moss, ferns, pebbles: pieces standing on the
-//! ground) or water pieces (lily pads, floating leaves: scenery of `type` `water`, lying
-//! on the water's surface); never both. What the brush lays is ordinary scenery: the
-//! set only says what to pick from, how often, and how near the pieces may lie.
+//! A set is ground cover: clover, moss, ferns, pebbles, pieces standing on the ground.
+//! What the brush lays is ordinary scenery: the set only says what to pick from, how
+//! often, and how near the pieces may lie.
 
-use crate::assets::SceneryType;
 use crate::assets::package::SceneryDefinition;
 use crate::error::Error;
 use crate::package::Collection;
@@ -117,12 +115,10 @@ fn problems(
             "two scales from 0.05 to 100, the smaller first".into(),
         ));
     }
-    let mut kinds = Vec::new();
     for (i, piece) in set.pieces.iter().enumerate() {
         let at = |field: &str| format!("pieces[{i}].{field}");
-        match scenery.get(piece.scenery.as_str()) {
-            Some(s) => kinds.push(s.kind == SceneryType::Water),
-            None => found.push((at("scenery"), format!("unknown scenery {}", piece.scenery))),
+        if !scenery.contains_key(piece.scenery.as_str()) {
+            found.push((at("scenery"), format!("unknown scenery {}", piece.scenery)));
         }
         if !(piece.weight() > 0.0 && piece.weight().is_finite()) {
             found.push((at("weight"), "a weight above 0".into()));
@@ -130,12 +126,6 @@ fn problems(
         if piece.radius.is_some_and(|r| !(r > 0.0 && r <= 64.0)) {
             found.push((at("radius"), "a radius above 0, at most 64 m".into()));
         }
-    }
-    if kinds.contains(&true) && kinds.contains(&false) {
-        found.push((
-            "pieces".into(),
-            "a set is all water pieces (type water) or none".into(),
-        ));
     }
     found
 }
@@ -161,11 +151,11 @@ mod tests {
             "prop",
             serde_json::json!([{"width": 2.0, "depth": 1.0, "x": 0.5}]),
         );
-        let pad = scenery("scenery.pad", "water", serde_json::Value::Null);
+        let pebble = scenery("scenery.pebble", "prop", serde_json::Value::Null);
         assert_eq!(reach(&clover), 1.0);
-        assert_eq!(reach(&pad), 1.0);
+        assert_eq!(reach(&pebble), 1.0);
         let by_id: BTreeMap<&str, &SceneryDefinition> =
-            [("scenery.clover", &clover), ("scenery.pad", &pad)].into();
+            [("scenery.clover", &clover), ("scenery.pebble", &pebble)].into();
         let set = |pieces: serde_json::Value| -> ScatterSet {
             serde_json::from_value(serde_json::json!({
                 "id": "scatter.test", "name": "Test", "pieces": pieces,
@@ -174,10 +164,11 @@ mod tests {
         };
         let good = set(serde_json::json!([{"scenery": "scenery.clover", "weight": 2}]));
         assert!(problems(&good, &by_id).is_empty());
-        let mixed = set(serde_json::json!([
-            {"scenery": "scenery.clover"}, {"scenery": "scenery.pad"}, {"scenery": "scenery.nope"}
+        let bad = set(serde_json::json!([
+            {"scenery": "scenery.clover"}, {"scenery": "scenery.pebble", "weight": 0},
+            {"scenery": "scenery.nope"}
         ]));
-        let found = problems(&mixed, &by_id);
+        let found = problems(&bad, &by_id);
         assert_eq!(found.len(), 2, "{found:?}");
     }
 }

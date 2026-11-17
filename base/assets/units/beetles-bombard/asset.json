@@ -95,9 +95,9 @@
     }
   },
   "display": {
-    "scale": 2,
+    "scale": 1,
     "character": "base",
-    "healthHeight": 4.4
+    "healthHeight": 2.2
   },
   "license": "Generated with Tripo (image to 3D, segmentation) from an ImageGen (gpt-image-2) concept for Under the Canopy; made six-legged and animated by tools/units/bombard.py, which also builds the shell (geometry_2)."
 }

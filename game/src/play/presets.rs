@@ -30,7 +30,7 @@ const ROOM_TALL: f32 = 1.55;
 const ROOM_LONG: f32 = 1.35;
 /// The least a shot shows between the bars, cells: a small unit is seen in its place,
 /// as large as a hero is, not filling the picture.
-const LEAST_SPAN: f32 = 11.0;
+const LEAST_SPAN: f32 = 5.5;
 /// How far a single's camera turns from the face toward the side, radians.
 const SINGLE_TURN: f32 = 0.61;
 /// How far a wide shot on a unit turns from its front, radians.

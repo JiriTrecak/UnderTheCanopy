@@ -12,47 +12,23 @@ use canopy_render::{
     camera::{CameraView, RtsCamera},
     capture::{CAPTURE_FORMAT, Capture},
     device::DeviceOptions,
-    environment::{BiomeConfig, LightingConfig},
+    environment::BiomeConfig,
     statics::StaticInstance,
     terrain::{LayerKind, TerrainDesc, TerrainLayer, TextureGrid},
-    water::{
-        DEFAULT_BANK, DEFAULT_FOAM, DEFAULT_WAVES, WaterDesc, WaterProfile, WaterSky,
-        ripples::{Mover, WaterField},
-    },
+    water::{UnrealWater, WaterDesc, WaterField},
 };
 use glam::{Mat4, Vec3};
 use std::path::PathBuf;
 
-const LIGHTING: &str = r#"{
-  "daylight": { "test": {
-    "day": { "ambient": { "rgb": [255, 255, 255], "multiplier": 1 },
-             "sky": { "rgb": [200, 220, 255], "multiplier": 1 },
-             "sun": { "rgb": [255, 250, 240], "multiplier": 3 } },
-    "night": { "ambient": { "rgb": [40, 40, 60], "multiplier": 1 },
-               "sky": { "rgb": [20, 20, 40], "multiplier": 1 },
-               "sun": { "rgb": [60, 60, 90], "multiplier": 1 } } } },
-  "phases": { "dawnStart": 5.8, "dawnEnd": 6.2, "duskStart": 17.8, "duskEnd": 18.2 },
-  "groundProbe": { "up": [0.7, 0.7, 0.7], "side": [0.5, 0.5, 0.5], "down": [0.3, 0.3, 0.3] },
-  "environment": { "intensity": 0.75, "irradiance": [[0.5, 0.5, 0.5], [0, 0, 0], [0, 0, 0], [0, 0, 0],
-    [0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]] },
-  "shadow": { "resolution": 1024, "below": 6, "above": 12, "padding": 2, "step": 4 }
-}"#;
-
 const BIOME: &str = r##"{
-  "name": "Test", "daylight": "test",
-  "light": { "sunTint": "#ffffff", "sunStrength": 1, "sunDirection": 0, "sunHeight": 60,
-    "ambientTint": "#ffffff", "ambientStrength": 0.5, "skyTint": "#ffffff",
-    "fillStrength": 1, "shadowSoftness": 2 },
-  "canopy": { "height": 140, "scale": 240, "coverage": 0.5, "softness": 0.2, "strength": 0.2,
-    "sway": 1, "speed": 0.3, "cloudShadow": 0, "seed": 1 },
-  "grade": { "exposure": 1, "contrast": 1, "saturation": 1, "highlightShoulder": 0,
-    "shadowTint": "#ffffff", "highlightTint": "#ffffff", "splitStrength": 0,
-    "vignette": 0 },
+  "name": "Test",
+  "light": { "sunDirection": [0.0, 0.866, 0.5], "sunColor": [1.0, 0.98, 0.94],
+    "sunIntensity": 10, "skyColor": [0.5, 0.55, 0.65], "skyIntensity": 1,
+    "lowerColor": [0.2, 0.2, 0.2], "exposure": 1,
+    "shadowCascades": { "resolution": 1024, "exponent": 3, "transition": 0.1 },
+    "fogOfWar": { "color": [0.05, 0.05, 0.06], "ring": 0.09, "noiseTile": 10,
+      "strengthMultiplier": 1, "strengthSum": 0 } },
   "bloom": { "strength": 0, "threshold": 1, "knee": 0.1, "radius": 1 },
-  "contact": { "strength": 0, "radius": 1, "bias": 0.1 },
-  "atmosphere": { "enabled": false, "color": "#ffffff", "density": 0, "shaftDensity": 0,
-    "baseHeight": 0, "heightFalloff": 4, "sunStrength": 1, "noiseScale": 0.1,
-    "noiseStrength": 0.5, "driftSpeed": 0.3 },
   "terrain": {
     "soil": { "albedo": "a", "normal": "n", "tiling": 1, "blend": -1 },
     "grass": { "albedo": "a", "normal": "n", "tiling": 1, "blend": 0.5 },
@@ -61,9 +37,7 @@ const BIOME: &str = r##"{
     "stones": { "albedo": "a", "normal": "n", "tiling": 1, "blend": 0.5 },
     "rock": { "albedo": "a", "normal": "n", "tiling": 1, "blend": -1 } },
   "water": "w",
-  "groundCover": { "radius": 1.3, "strength": 0.8 },
-  "surroundings": { "floorTexture": "tile/albedo", "floorColor": "#808080", "hazeColor": "#c0c0c0",
-    "hazeStart": 170, "hazeEnd": 850 }
+  "groundCover": { "radius": 1.3, "strength": 0.8 }
 }"##;
 
 fn texture_blob(format: TextureFormat, rgba: [u8; 4]) -> Vec<u8> {
@@ -226,6 +200,10 @@ fn write_pack() -> PathBuf {
             "tile/normal",
             texture_blob(TextureFormat::Rgba8Unorm, [128, 128, 255, 128]),
         ),
+        (
+            "ripples/normal",
+            texture_blob(TextureFormat::Rgba8Unorm, [128, 128, 255, 255]),
+        ),
     ] {
         let at = writer.write_blob(&blob).unwrap();
         writer.add_entry(name.into(), EntryKind::Texture, at);
@@ -266,7 +244,6 @@ fn terrain() -> TerrainDesc {
             cell_size: 4.0,
             cells: [9, 9],
         },
-        surroundings: None,
         shade: None,
         overlay: None,
         abyss: None,
@@ -286,10 +263,9 @@ fn a_tiny_world_renders_without_holes() {
         eprintln!("software adapter {}: skipped", gpu.name());
         return;
     }
-    let lighting: LightingConfig = serde_json::from_str(LIGHTING).unwrap();
     let biome: BiomeConfig = serde_json::from_str(BIOME).unwrap();
-    biome.validate(&lighting).unwrap();
-    let environment = Environment::new(&lighting, &biome, 12.0);
+    biome.validate().unwrap();
+    let environment = Environment::new(&biome);
     let (width, height) = (256, 144);
     let mut renderer = Renderer::new(&gpu, CAPTURE_FORMAT, [width, height], environment);
     let pack_path = write_pack();
@@ -308,7 +284,7 @@ fn a_tiny_world_renders_without_holes() {
     renderer.load_world(&gpu, &pack, &world).unwrap();
     let mut camera = RtsCamera::new([0.0, 0.0], None);
     camera.zoom_range = (0.05, 2.0);
-    camera.set_zoom(0.15);
+    camera.set_zoom(0.3);
     let view: CameraView = camera.view(
         width as f32 / height as f32,
         &canopy_render::camera::FlatGround,
@@ -346,14 +322,18 @@ fn a_tiny_world_renders_without_holes() {
         .filter(|t| t[0] < 4 && t[1] < 4 && t[2] < 4)
         .count();
     assert_eq!(black, 0, "{black} black pixels");
-    // The emissive cube covers the middle of the view; lit ground surrounds it.
-    let red = texels.iter().filter(|t| t[0] > 200 && t[1] < 80).count();
+    // The emissive cube (red, toned towards pink by the tone curve) covers the middle of
+    // the view; lit ground surrounds it.
+    let red = texels
+        .iter()
+        .filter(|t| t[0] > 200 && t[0] > t[1] + 80)
+        .count();
     let green = texels.iter().filter(|t| t[1] > t[0] && t[1] > t[2]).count();
     assert!(red > 200, "cube coverage {red}");
     assert!(green > 1000, "ground coverage {green}");
     // The cube stands in the middle: the centre column crosses it.
     let column = (0..height).map(|y| texels[(y * width + width / 2) as usize]);
-    assert!(column.filter(|t| t[0] > 200 && t[1] < 80).count() > 10);
+    assert!(column.filter(|t| t[0] > 200 && t[0] > t[1] + 80).count() > 10);
 
     // A building foundation on the mound's flank, its base above the falling ground:
     // the pad and bank draw (and cast a shadow) without holes.
@@ -374,7 +354,8 @@ fn a_tiny_world_renders_without_holes() {
     );
     let pixels = capture.read(&gpu.device).unwrap();
     assert_eq!(with.foundations, 1);
-    assert_eq!(with.draws, report.draws + 2, "{with:?}");
+    // its forward draw and its shadow into both cascades
+    assert_eq!(with.draws, report.draws + 3, "{with:?}");
     let black = pixels
         .chunks_exact(4)
         .filter(|t| t[0] < 4 && t[1] < 4 && t[2] < 4)
@@ -405,79 +386,54 @@ fn gpu() -> Option<Gpu> {
 }
 
 #[test]
-fn a_tiny_lake_renders_with_wakes_and_every_post_effect() {
+fn a_tiny_lake_renders_with_its_water_and_every_post_effect() {
     let Some(gpu) = gpu() else {
         eprintln!("no GPU: skipped");
         return;
     };
-    let lighting: LightingConfig = serde_json::from_str(LIGHTING).unwrap();
     let mut biome: BiomeConfig = serde_json::from_str(BIOME).unwrap();
-    biome.contact.strength = 0.4;
     biome.bloom.strength = 0.3;
-    biome.atmosphere.enabled = true;
-    biome.atmosphere.shaft_density = 0.002;
-    biome.atmosphere.density = 0.0002;
-    biome.validate(&lighting).unwrap();
-    let environment = Environment::new(&lighting, &biome, 12.0);
+    biome.validate().unwrap();
+    let environment = Environment::new(&biome);
     let (width, height) = (256, 144);
     let mut renderer = Renderer::new(&gpu, CAPTURE_FORMAT, [width, height], environment);
     let pack_path = write_pack();
     let pack = canopy_assets::Pack::load(&pack_path).unwrap();
     let terrain = lake();
-    let profile = WaterProfile {
-        shallow: [0.024, 0.107, 0.117],
-        deep: [0.008, 0.021, 0.032],
-        clarity: 0.85,
-        ripple_scale: 0.15,
-        ripple_strength: 0.055,
-        foam_strength: 0.02,
-        reflection_strength: 0.5,
-        caustic_strength: 0.18,
-        caustic_color: None,
-        cloud_strength: 0.03,
-        glint: 0.0,
-        ice: Default::default(),
-        flow_speed: 1.0,
-        waves: DEFAULT_WAVES,
-        sky: Some(WaterSky {
-            zenith: [0.1, 0.2, 0.4],
-            horizon: [0.3, 0.35, 0.4],
-            clouds: 0.4,
-        }),
-        bank: DEFAULT_BANK,
-        foam: DEFAULT_FOAM,
-        motes: 0.0,
-        patches: 0.0,
-        wind: 0.0,
+    // Red goes first through the water, so what lies under it turns blue-green.
+    let unreal = UnrealWater {
+        absorption: [1.2, 0.18, 0.28],
+        scattering: [0.03, 0.04, 0.035],
+        anisotropy: 0.1,
+        refraction_near: 1.1,
+        refraction_far: 1.02,
+        refraction_distance: 50.0,
+        roughness: 0.02,
+        fresnel_roughness: 0.1,
+        specular: 0.255,
+        ripples: "ripples/normal".into(),
+        ripple_near: 4.0,
+        ripple_far: 25.0,
+        ripple_far_start: 50.0,
+        ripple_far_length: 100.0,
+        ripple_strength: 0.25,
+        distant_strength: [0.25, 0.3],
+        distant_power: 9.0,
+        ripple_speed: 0.6,
+        bend: 0.2,
     };
     let world = World {
-        water: Some(WaterDesc::still(profile, terrain.span)),
+        water: Some(WaterDesc { unreal }),
         terrain: Some(terrain.clone()),
         ..Default::default()
     };
     renderer.load_world(&gpu, &pack, &world).unwrap();
     let mut camera = RtsCamera::new([-6.0, 0.0], None);
     camera.zoom_range = (0.05, 2.0);
-    camera.set_zoom(0.15);
+    camera.set_zoom(0.3);
     let view: CameraView = camera.view(width as f32 / height as f32, &terrain);
-    // Bodies wading west to east through the lake for two seconds.
-    for f in 0..120 {
-        let t = f as f32 / 60.0;
-        let movers: Vec<Mover> = (0..4)
-            .map(|i| Mover {
-                id: i,
-                x: -12.0 + t * 2.0,
-                z: i as f32 * 2.0 - 3.0,
-                surface: 0,
-                elevation: 0.0,
-            })
-            .collect();
-        assert!(terrain.water(movers[0].x, 0.0) > terrain.walk(movers[0].x, 0.0, 0));
-        renderer
-            .ripples_mut()
-            .update(&movers, &terrain, t, [-6.0, 0.0]);
-    }
-    assert!(renderer.ripples_mut().len() >= 8);
+    // The west of the view is the lake.
+    assert!(terrain.water(-12.0, 0.0) > terrain.walk(-12.0, 0.0, 0));
 
     let capture = Capture::new(&gpu.device, width, height);
     let shoot = |renderer: &mut Renderer| {
@@ -504,12 +460,11 @@ fn a_tiny_lake_renders_with_wakes_and_every_post_effect() {
     assert_eq!(
         report.passes,
         [
-            "cull", "skin", "shadow", "ripples", "caustics", "forward", "effects", "contact",
-            "bloom", "haze", "post", "world_ui", "ui"
+            "cull", "skin", "shadow", "forward", "effects", "bloom", "post", "world_ui", "ui"
         ]
     );
     assert!(
-        report.water.cells > 0 && report.water.rings > 0,
+        report.water.cells > 0 && report.water.draws > 0,
         "{report:?}"
     );
     let black = |p: &[[u8; 4]]| {
@@ -534,13 +489,30 @@ fn a_tiny_lake_renders_with_wakes_and_every_post_effect() {
         }
         sum.map(|v| v / n)
     };
+    // The west is under water: the same bed drawn dry is redder.
     let water = mean(4, width / 5);
-    let ground = mean(width * 4 / 5, width - 4);
+    renderer.without = canopy_render::audit::NO_WATER;
+    let (dry_report, dry_pixels) = shoot(&mut renderer);
+    renderer.without = 0;
+    assert_eq!(dry_report.water.draws, report.water.draws);
+    let dry = {
+        let mut sum = [0f32; 3];
+        let mut n = 0.0;
+        for y in height / 3..height * 2 / 3 {
+            for x in 4..width / 5 {
+                let t = dry_pixels[(y * width + x) as usize];
+                for c in 0..3 {
+                    sum[c] += f32::from(t[c]);
+                }
+                n += 1.0;
+            }
+        }
+        sum.map(|v| v / n)
+    };
     assert!(
-        water[2] / water[0].max(1.0) > ground[2] / ground[0].max(1.0),
-        "water {water:?} ground {ground:?}"
+        water[0] / water[2].max(1.0) < dry[0] / dry[2].max(1.0) * 0.95,
+        "water {water:?} dry {dry:?}"
     );
-    assert!(water[1] < ground[1], "water {water:?} ground {ground:?}");
 
     // Half render scale: the same picture at the output size, no holes.
     renderer.set_quality(
@@ -574,9 +546,8 @@ fn the_ui_pass_composites_the_hud_in_srgb_space() {
     let Some(gpu) = gpu() else {
         return;
     };
-    let lighting: LightingConfig = serde_json::from_str(LIGHTING).unwrap();
     let biome: BiomeConfig = serde_json::from_str(BIOME).unwrap();
-    let environment = Environment::new(&lighting, &biome, 12.0);
+    let environment = Environment::new(&biome);
     let (width, height) = (64, 32);
     let mut renderer = Renderer::new(&gpu, CAPTURE_FORMAT, [width, height], environment);
     let capture = Capture::new(&gpu.device, width, height);
@@ -645,9 +616,8 @@ fn effects_fog_world_ui_and_hud_images_render() {
         world_ui::{OverlayVertex, WorldUiFrame, overlay},
     };
     let Some(gpu) = gpu() else { return };
-    let lighting: LightingConfig = serde_json::from_str(LIGHTING).unwrap();
     let biome: BiomeConfig = serde_json::from_str(BIOME).unwrap();
-    let environment = Environment::new(&lighting, &biome, 12.0);
+    let environment = Environment::new(&biome);
     let (width, height) = (256, 144);
     let mut renderer = Renderer::new(&gpu, CAPTURE_FORMAT, [width, height], environment);
     let pack_path = write_pack();
@@ -671,7 +641,7 @@ fn effects_fog_world_ui_and_hud_images_render() {
     );
     let mut camera = RtsCamera::new([0.0, 0.0], None);
     camera.zoom_range = (0.05, 2.0);
-    camera.set_zoom(0.15);
+    camera.set_zoom(0.3);
     let view = camera.view(
         width as f32 / height as f32,
         &canopy_render::camera::FlatGround,
@@ -770,7 +740,7 @@ fn effects_fog_world_ui_and_hud_images_render() {
     let (_, striped) = shoot(&mut renderer);
     let lit_by_strip = luminance(&striped, centre.0, centre.1, centre.2, centre.3);
     assert!(
-        lit_by_strip > before + 20.0,
+        lit_by_strip > before + 10.0,
         "strip {before} → {lit_by_strip}"
     );
 
@@ -808,8 +778,8 @@ fn effects_fog_world_ui_and_hud_images_render() {
     );
     renderer.set_world_ui(&mut WorldUiFrame::default());
 
-    // Unexplored everywhere: the ground goes black; in sight everywhere it is as before
-    // where the map is (the map covers x, z ≥ 0 here).
+    // Unexplored everywhere: the ground goes dark in the fog of war's colour; in sight
+    // everywhere it is as before where the map is (the map covers x, z ≥ 0 here).
     let cells = vec![0u8; 64 * 64];
     renderer.set_fog(
         &gpu,
@@ -820,16 +790,15 @@ fn effects_fog_world_ui_and_hud_images_render() {
         }),
     );
     let (_, dark) = shoot(&mut renderer);
-    let black = |p: &[u8]| {
+    if let Ok(out) = std::env::var("CANOPY_TEST_FOG") {
+        image::save_buffer(out, &dark, width, height, image::ExtendedColorType::Rgba8).unwrap();
+    }
+    let mean = |p: &[u8]| {
         p.chunks_exact(4)
-            .filter(|t| t[0] < 6 && t[1] < 6 && t[2] < 6)
-            .count()
+            .map(|t| f64::from(t[0]) + f64::from(t[1]) + f64::from(t[2]))
+            .sum::<f64>()
+            / (p.len() / 4) as f64
     };
-    assert!(
-        black(&dark) > (width * height / 3) as usize,
-        "{}",
-        black(&dark)
-    );
     let seen = vec![2u8; 64 * 64];
     renderer.set_fog(
         &gpu,
@@ -840,7 +809,12 @@ fn effects_fog_world_ui_and_hud_images_render() {
         }),
     );
     let (_, bright) = shoot(&mut renderer);
-    assert!(black(&bright) < black(&dark));
+    assert!(
+        mean(&dark) < mean(&bright) * 0.5,
+        "fogged {} in sight {}",
+        mean(&dark),
+        mean(&bright)
+    );
     renderer.set_fog(&gpu, None);
 
     // The HUD images.

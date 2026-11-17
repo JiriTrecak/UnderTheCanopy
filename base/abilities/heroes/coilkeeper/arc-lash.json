@@ -4,7 +4,7 @@
   "delivery": {
     "kind": "chain",
     "bounces": 5,
-    "radius": 8,
+    "radius": 4,
     "intervalTicks": 5,
     "retentionPermille": 850,
     "skipFullHealth": false
@@ -28,7 +28,7 @@
       "enemy"
     ],
     "allowSelf": false,
-    "range": 18,
+    "range": 9,
     "outOfRange": "reject"
   },
   "cast": {

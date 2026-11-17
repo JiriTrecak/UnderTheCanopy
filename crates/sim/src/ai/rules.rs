@@ -186,7 +186,7 @@ impl AiRules {
                 engage_permille: 1100,
                 camp_permille: 1400,
                 retreat_health_permille: 280,
-                pursuit_radius: 20,
+                pursuit_radius: 10,
             },
             limits: AiLimits {
                 commands_per_beat: 4,

@@ -8,7 +8,7 @@
     "armor": 0,
     "armorType": "light"
   },
-  "vision": 28,
+  "vision": 14,
   "behaviorSets": [
     "behavior-set.worker"
   ],
@@ -32,8 +32,8 @@
       ]
     },
     "movement": {
-      "speed": 15,
-      "walkSpeed": 2.5
+      "speed": 7.5,
+      "walkSpeed": 1.25
     }
   },
   "creation": {
@@ -50,7 +50,7 @@
   "supplyCost": 1,
   "dimensions": {
     "size": "small",
-    "height": 3.3
+    "height": 1.65
   },
   "modelScale": 1.65,
   "presentation": {

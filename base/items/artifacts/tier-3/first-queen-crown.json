@@ -12,7 +12,7 @@
     "maxHp": 150,
     "aura": {
       "target": "allies",
-      "radius": 7,
+      "radius": 4,
       "modifiers": {
         "damagePermille": 150,
         "armor": 2

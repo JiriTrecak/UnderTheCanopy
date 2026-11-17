@@ -381,7 +381,7 @@ pub(crate) fn follow(
         spatial.update_body(e);
         return;
     };
-    let close = spatial.body_range(e, leader) <= 4.0;
+    let close = spatial.body_range(e, leader) <= 1.0;
     let (lx, ly) = leader.position.cell();
     let origin = Spot::new(lx, ly, spatial.deck_of(leader));
     let retry = e.unit.as_ref().expect("unit").retry_at <= tick;

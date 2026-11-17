@@ -3,12 +3,12 @@
   "model": "asset.models.props.neutral-rubble",
   "icon": "asset.portraits.buildings.neutral-rubble",
   "footprint": {
-    "width": 12,
-    "depth": 4
+    "width": 6,
+    "depth": 2
   },
   "entrance": {
     "x": 0.5,
-    "y": 2.5
+    "y": 1.5
   },
   "body": {
     "maxHp": 900,

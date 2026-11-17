@@ -66,12 +66,12 @@ fn races(content: &Content, good: &str) -> Vec<(String, Id)> {
 /// with `extra` more workers standing by.
 fn map(worker: &str, fruit: &str, extra: usize) -> UtcMap {
     let mut bases = vec![
-        json!({"id": "base.1", "kind": "main", "player": 1, "x": 101.5, "z": 101.5,
+        json!({"id": "base.1", "kind": "main", "player": 1, "x": 100.5, "z": 100.5,
                                 "turn": "s", "fruit": fruit}),
     ];
     // An expansion off to the side, its hall spot free.
     bases.push(
-        json!({"id": "base.2", "kind": "expansion", "x": 161.5, "z": 101.5, "turn": "s",
+        json!({"id": "base.2", "kind": "expansion", "x": 160.5, "z": 100.5, "turn": "s",
                       "fruit": fruit}),
     );
     let entities: Vec<_> = (0..extra)
@@ -193,15 +193,15 @@ fn halls_keep_the_base_gap_from_fruit() {
     let builder = workers_of(&world, &worker)[0].0;
     let build = |z: f64| {
         json!({"type": "build", "actors": [builder], "definition": hall.as_str(),
-               "position": {"x": 161.5, "y": z}})
+               "position": {"x": 160.5, "y": z}})
     };
     // One lattice step nearer the expansion's fruit than its hall spot is refused…
     assert_eq!(
-        economy_fixture::try_command(&mut world, build(105.5)).as_deref(),
+        economy_fixture::try_command(&mut world, build(102.5)).as_deref(),
         Some("message.too-near-fruit")
     );
     // …and the hall spot itself, the closest a hall may stand, is fine.
-    assert_eq!(economy_fixture::try_command(&mut world, build(101.5)), None);
+    assert_eq!(economy_fixture::try_command(&mut world, build(100.5)), None);
 }
 
 #[test]
@@ -241,7 +241,7 @@ fn ten_workers_saturate_a_fruit_site() {
         );
         // Workers waiting their turn stand beside their spot, never on the gnawer.
         assert!(
-            closest >= 1.5,
+            closest >= 0.75,
             "{race}: a waiting worker stood {closest} cells away"
         );
     }

@@ -160,16 +160,9 @@ fn albedo_of(uv: vec2f, color: vec4f, owner: vec4f) -> vec4f {
     return base;
 }
 
-// Alpha-tested coverage: a sharpened alpha for alpha-to-coverage, so MSAA smooths the
-// cut edge (D24); fully transparent texels are discarded.
-fn coverage(alpha: f32) -> f32 {
-    let cutoff = material.params.z;
-    return clamp((alpha - cutoff) / max(fwidth(alpha), 1e-4) + 0.5, 0.0, 1.0);
-}
-
 // Unreal's dithered opacity mask: the pixel is drawn
 // when alpha + dither - 0.5 >= 1/3, the dither ((2 y + x) mod 5 + noise) / 6 over the pixels.
-// Unreal's noise is a texture of the view; ours a hash. Coverage then follows alpha.
+// Unreal's noise is a texture of the view; ours a hash.
 fn dithered_coverage(alpha: f32, frag: vec2f) -> f32 {
     let p = vec2u(frag);
     let level = f32((p.y * 2u + p.x) % 5u);
@@ -178,12 +171,13 @@ fn dithered_coverage(alpha: f32, frag: vec2f) -> f32 {
     return select(0.0, 1.0, alpha + dither - 0.5 >= 0.3333);
 }
 
-// A masked material's coverage at a pixel.
+// A masked material's coverage at a pixel (one sample a pixel: drawn or not): its alpha
+// against the material's cutoff, or Unreal's dithered opacity mask.
 fn mask_coverage(alpha: f32, frag: vec2f) -> f32 {
-    if (frame.counts.z == 1u && material.shading.y > 0.5) {
+    if (material.shading.y > 0.5) {
         return dithered_coverage(alpha, frag);
     }
-    return coverage(alpha);
+    return select(0.0, 1.0, alpha >= material.params.z);
 }
 
 // What a material fragment needs from its pass.
@@ -200,10 +194,6 @@ struct MaterialFragment {
     tint: vec3f,
     // How much the instance works, 0 at rest to 1 (ACTIVE materials, D65).
     activity: f32,
-    // Rime over the albedo (0 none; scenery takes the biome's, D80).
-    frost: f32,
-    // 1 for live models (units, buildings): they take the atmosphere's unit light.
-    unit: f32,
     // The instance's point in the emissive pulse, 0–1 (`placement_phase`).
     phase: f32,
     // Baked light of its own (a placed model with a lightmap; `Surface.lightmap` and the
@@ -438,18 +428,15 @@ fn shade_material(f: MaterialFragment) -> vec4f {
     var surface: Surface;
     surface.position = f.world;
     surface.normal = n;
-    surface.albedo = frosted(base.rgb, n, f.world, f.frost);
-    surface.roughness = mix(material.params.x * mr.g, 0.75, f.frost * 0.5);
+    surface.albedo = base.rgb;
+    surface.roughness = material.params.x * mr.g;
     surface.metalness = material.params.y * mr.b;
     surface.occlusion = occlusion;
     surface.backside = material.light.x;
-    surface.specular = select(1.0, 0.0, has(PAINTED));
-    if (frame.counts.z == 1u) {
-        // the Unreal model takes the material's own specular level and, for two-sided foliage,
-        // its subsurface colour: lerp(colour, base colour x colour, tint)
-        surface.specular *= material.shading.x;
-        surface.subsurface = material.subsurface.rgb * mix(vec3f(1.0), base.rgb, material.subsurface.a);
-    }
+    // the material's own specular level and, for two-sided foliage, its subsurface colour:
+    // lerp(colour, base colour x colour, tint)
+    surface.specular = select(1.0, 0.0, has(PAINTED)) * material.shading.x;
+    surface.subsurface = material.subsurface.rgb * mix(vec3f(1.0), base.rgb, material.subsurface.a);
     surface.model = LIGHT_STANDARD;
     if (f.lightmap.a > 0.5) {
         surface.model = LIGHT_LIGHTMAP;
@@ -468,12 +455,7 @@ fn shade_material(f: MaterialFragment) -> vec4f {
         }
         glow = material.glow.rgb * amount;
     }
-    var lit: vec3f;
-    if (f.unit > 0.5 && frame.unit_key.w > 0.5) {
-        lit = unit_light(surface, view, f.frag.xy);
-    } else {
-        lit = surface_light(surface, view, f.frag.xy);
-    }
+    let lit = surface_light(surface, view, f.frag.xy);
     return vec4f(lit + emissive + glow, alpha);
 }
 

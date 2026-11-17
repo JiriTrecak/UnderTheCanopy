@@ -57,19 +57,12 @@ fn vs_main(
 @fragment
 fn fs_main(in: DetailOut) -> SceneOut {
     let d = records[in.record];
-    // Under water a piece is read through it (D171): shifted by the surface's waves along
-    // the image's right and down, and blurrier with the way through the water.
-    let wet = through_water(in.world);
-    let shift = vec2f(dot(wet.xy, d.tangent), dot(wet.xy, vec2f(-d.tangent.y, d.tangent.x)))
-        / max(d.extent, vec2f(0.001));
-    let local = clamp(in.local + shift, vec2f(0.0), vec2f(1.0));
-    let blur = log2(wet.z);
-    let uv = d.rect.xy + local * d.rect.zw;
-    let texel = textureSampleBias(detail_albedo, detail_sampler, uv, blur);
+    let uv = d.rect.xy + in.local * d.rect.zw;
+    let texel = textureSample(detail_albedo, detail_sampler, uv);
     // A piece's square keeps a trace of coverage everywhere, so its colour survives the
     // cook past the edge; that trace is no coverage.
     let cover = clamp((texel.a - COVER_FLOOR) / (1.0 - COVER_FLOOR), 0.0, 1.0);
-    let relief = textureSampleBias(detail_relief, detail_sampler, uv, blur);
+    let relief = textureSample(detail_relief, detail_sampler, uv);
 
     // The ground's frame under the piece: its normal, the image's right and down on it.
     let up = normalize(vec3f(in.slope.x, sqrt(max(1.0 - dot(in.slope, in.slope), 0.04)), in.slope.y));
@@ -103,13 +96,13 @@ fn fs_main(in: DetailOut) -> SceneOut {
     var surface: Surface;
     surface.position = in.world;
     surface.normal = normal;
-    surface.albedo = frosted(texel.rgb, normal, in.world, frost_amount());
+    surface.albedo = texel.rgb;
     surface.roughness = 0.9;
     surface.metalness = 0.0;
     surface.occlusion = 1.0;
     surface.backside = 0.0;
     surface.specular = 1.0;
-    surface.model = LIGHT_GROUND;
+    surface.model = LIGHT_STANDARD;
     let lit = surface_light(surface, normalize(frame.eye.xyz - in.world), in.clip.xy);
 
     // The piece under its own shadow, and the shadow alone on the ground beside it.
@@ -117,11 +110,10 @@ fn fs_main(in: DetailOut) -> SceneOut {
     if (alpha < 0.004) {
         discard;
     }
-    let under = under_water(in.world, lit * frame_shade(in.world));
-    let seen = under.color * cover * (1.0 - shadow);
+    let seen = lit * frame_shade(in.world) * cover * (1.0 - shadow);
     let sunk = mix(seen, frame.abyss.rgb * alpha, abyss_depth(in.world));
     var out: SceneOut;
-    out.color = vec4f(apply_fog(in.world, fogged_premultiplied(under.air, sunk, alpha)), alpha);
+    out.color = vec4f(fogged_premultiplied(in.world, sunk, alpha), alpha);
     out.depth = encode_depth(view_depth(in.world));
     return out;
 }

@@ -11,7 +11,7 @@
     "active": {
       "cooldownTicks": 1000,
       "target": "allies",
-      "radius": 6,
+      "radius": 3,
       "charges": 2,
       "status": {
         "durationTicks": 320,

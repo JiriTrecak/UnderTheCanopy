@@ -296,23 +296,7 @@ pub fn index(packages: &[Package], files: Files, errors: &mut Vec<Error>) -> Ass
         }
     }
     for element in elements(&SCENERY, packages, &mut paths, errors) {
-        let file = element.file.clone();
         if let Some(scenery) = element.parse::<SceneryDefinition>(errors) {
-            // A water piece (D164) lies on the water's surface: it closes nothing, carries
-            // nothing and is no resource.
-            let water = scenery.kind == SceneryType::Water;
-            if water
-                && (scenery.blocker.is_some()
-                    || scenery.blockers.is_some()
-                    || scenery.deck.is_some()
-                    || scenery.harvesting.is_some())
-            {
-                errors.push(Error::new(
-                    &file,
-                    "type",
-                    "a water piece has no blockers, deck or harvesting",
-                ));
-            }
             out.scenery.push(scenery);
         }
     }
@@ -568,18 +552,20 @@ pub fn index(packages: &[Package], files: Files, errors: &mut Vec<Error>) -> Ass
     }
     for w in water {
         let label = paths.get(w.id.as_str()).cloned().unwrap_or_default();
-        if w.water.calm.is_some_and(|c| !(0.0..=1.0).contains(&c)) {
+        // The ripples' normal map is a runtime file of an asset (`<asset id>/<file>`).
+        let ripples = &w.water.unreal.ripples;
+        let resolves = ripples.rsplit_once('/').is_some_and(|(id, name)| {
+            assets.get(id).is_some_and(|a| {
+                a.resources
+                    .iter()
+                    .any(|f| !f.is_source() && f.name() == name)
+            })
+        });
+        if !resolves {
             errors.push(Error::new(
                 &label,
-                "water.calm",
-                "calm runs from 0 (still) to 1 (wild)",
-            ));
-        }
-        if w.water.clarity.is_nan() || w.water.clarity <= 0.0 {
-            errors.push(Error::new(
-                &label,
-                "water.clarity",
-                "clarity must be positive",
+                "water.unreal.ripples",
+                format!("{ripples} is not a file of an asset"),
             ));
         }
         out.catalogue.push(LandscapeAsset {

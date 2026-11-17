@@ -10,8 +10,7 @@ editor selects, moves and deletes.
 Phases (all, in this order, when none is named): `landmarks` (the giant tree and the hand
 placed pieces), `frame` (the forest floor round the play area), `giants` (the frame's giant
 mushrooms and ferns), `edge` (a wall of young trees and big ferns along the play area's edge), `rims` (moss, clover and stones along every cliff's top and foot),
-`banks` (reeds and ferns along the shores), `water` (lily pads and floating leaves),
-`groves` (the mushroom pockets on islands and corners). Each phase first takes its own
+`banks` (reeds and ferns along the shores), `groves` (the mushroom pockets on islands and corners). Each phase first takes its own
 sets' pieces away, so it can run again.
 
     python3 tools/maps/mushroom_grove.py shot [--out <png>] [extra shot arguments]
@@ -998,14 +997,6 @@ class Dresser:
             laid += self.scatter('scatter.rim-stones', chain, radius=6, density=0.5, mode='bank', reach=2, scale=[1.2, 2.2])
         print('banks laid', laid)
 
-    def water(self):
-        for s in ('scatter.lily-pads', 'scatter.floating-leaves'):
-            self.erase(s)
-        laid = {'pads': 0, 'leaves': 0}
-        for chain in self.shore_chains():
-            laid['pads'] += self.scatter('scatter.lily-pads', chain, radius=8, density=0.1, scale=[1.6, 3.2])
-            laid['leaves'] += self.scatter('scatter.floating-leaves', chain, radius=10, density=0.012, scale=[1.0, 1.8])
-        print('water', laid)
 
     def components(self):
         """Connected open ground of one level: (level, columns)."""
@@ -1215,7 +1206,7 @@ class Dresser:
         print('patches:', made, 'made,', sprinkled, 'cliff-foot sprinkles,', len(objs) - len(kept), 'frame pieces cleared')
 
 
-PHASES = ['landmarks', 'shoreline', 'frame_level', 'bends', 'hills', 'moat', 'thin_bands', 'islands', 'bases', 'wells', 'camps', 'frame', 'giants', 'edge', 'rims', 'banks', 'water', 'groves', 'features', 'details', 'clear_bases', 'patches', 'base_ferns', 'boulders', 'ramp_ferns']
+PHASES = ['landmarks', 'shoreline', 'frame_level', 'bends', 'hills', 'moat', 'thin_bands', 'islands', 'bases', 'wells', 'camps', 'frame', 'giants', 'edge', 'rims', 'banks', 'groves', 'features', 'details', 'clear_bases', 'patches', 'base_ferns', 'boulders', 'ramp_ferns']
 
 
 def shot(argv):

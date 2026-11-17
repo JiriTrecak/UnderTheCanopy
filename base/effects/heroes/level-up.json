@@ -13,8 +13,8 @@
       "accent": "#fff0c8",
       "durationTicks": 36,
       "count": 1,
-      "size": 18.0,
-      "height": 3.0,
+      "size": 9.0,
+      "height": 1.5,
       "intensity": 30.0
     },
     {
@@ -31,14 +31,14 @@
         "loop": false,
         "fadeInTicks": 0,
         "fadeOutTicks": 4,
-        "referenceDistance": 16,
-        "maxDistance": 100
+        "referenceDistance": 8,
+        "maxDistance": 50
       },
       "colour": "#ffffff",
       "accent": "#ffffff",
       "durationTicks": 80,
       "count": 1,
-      "size": 1,
+      "size": 0.5,
       "height": 0
     }
   ],

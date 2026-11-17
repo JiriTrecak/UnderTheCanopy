@@ -2,7 +2,7 @@
   "id": "ability.hornbreaker.steadfast",
   "activation": "passive",
   "aura": {
-    "radius": 16,
+    "radius": 8,
     "meleeOnly": false
   },
   "ranks": [

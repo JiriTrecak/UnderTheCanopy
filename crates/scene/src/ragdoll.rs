@@ -35,7 +35,7 @@ use std::{
 
 /// World units per second² bodies fall at: brisker than the earth's, as the old corpse
 /// fall was (15 t²).
-const GRAVITY: f32 = 22.0;
+const GRAVITY: f32 = 11.0;
 /// Most bodies falling at once; deaths beyond play their death clip as before.
 pub const MAX_FALLING: usize = 96;
 /// Ticks of the death clip before physics takes over (the first flinch).
@@ -53,18 +53,18 @@ const WEAPON_MASS: (f32, f32) = (0.08, 0.3);
 /// killed it, hopping off its feet ([`HOP`]) and skidding as it falls (Jiri: "actually see
 /// units move a bit back when hit"). Weapons and abilities may set their own
 /// (`presentation.push`).
-pub const PUSH: f32 = 5.0;
+pub const PUSH: f32 = 2.5;
 const PUSH_FOOT: f32 = 0.75;
 /// Every blow lifts the body at this share of its push: a short hop back.
 const HOP: f32 = 0.3;
 /// Harder blows launch the whole body: from [`LAUNCH`]`.0` world units per second the feet
 /// share the push more and more, and every part rises at up to [`LIFT`] of the push, fully
-/// from `LAUNCH.1` (a fireball's 9 throws a body off the ground in an arc; the default
+/// from `LAUNCH.1` (a fireball's 4.5 throws a body off the ground in an arc; the default
 /// knocks it back a step).
-const LAUNCH: (f32, f32) = (5.5, 11.0);
+const LAUNCH: (f32, f32) = (2.75, 5.5);
 const LIFT: f32 = 0.5;
 /// A loose weapon flies off with up to this much extra sideways speed and spin.
-const WEAPON_TOSS: f32 = 1.4;
+const WEAPON_TOSS: f32 = 0.7;
 const WEAPON_SPIN: f32 = 7.0;
 const FRICTION: f32 = 0.6;
 const RESTITUTION: f32 = 0.05;
@@ -929,9 +929,9 @@ mod tests {
             (peak, back)
         };
         let (sword_peak, sword_back) = fall(PUSH);
-        let (fire_peak, fire_back) = fall(9.0);
+        let (fire_peak, fire_back) = fall(4.5);
         assert!(
-            sword_back > 0.8,
+            sword_back > 0.4,
             "a sword's kill knocks the body back: {sword_back}"
         );
         assert!(

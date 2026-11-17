@@ -8,7 +8,7 @@
     "armor": 6,
     "armorType": "heavy"
   },
-  "vision": 34,
+  "vision": 17,
   "behaviorSets": [
     "behavior-set.ground-army"
   ],
@@ -16,23 +16,23 @@
     "combat": {
       "damage": 74,
       "damageType": "siege",
-      "range": 22,
+      "range": 11,
       "cooldownTicks": 96,
-      "aggroRange": 26,
+      "aggroRange": 13,
       "attack": {
         "windupTicks": 20,
         "recoveryTicks": 18,
-        "rangeBuffer": 0.75
+        "rangeBuffer": 0.375
       },
       "shell": {
         "flightTicks": 30,
-        "radius": 2.8,
+        "radius": 1.4,
         "slowPermille": 0,
         "slowTicks": 0
       }
     },
     "movement": {
-      "speed": 12
+      "speed": 6
     },
     "abilities": {
       "maxMana": 160,
@@ -99,7 +99,7 @@
   "unitNature": "mechanical",
   "dimensions": {
     "size": "huge",
-    "height": 5.3
+    "height": 2.65
   },
   "modelScale": 0.77,
   "presentation": {
@@ -147,11 +147,6 @@
         "effect": "effect.units.juggernaut-crash",
         "event": "crash"
       }
-    ],
-    "cameraAnchor": {
-      "height": 1.6,
-      "forward": 0.2,
-      "distance": 8
-    }
+    ]
   }
 }

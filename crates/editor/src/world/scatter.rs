@@ -8,8 +8,6 @@
 //! never across the edge between play and the forest-floor frame (which it dresses), and
 //! clear of starts, buildings, units and camps. **Edge modes** keep it within a
 //! few cells of a cliff's rim, a cliff's foot or a bank, so a stroke dresses an edge.
-//! A set of water pieces (lily pads, leaves: scenery of `type` `water`) lays only on
-//! water, densest at the banks and thinning towards open water.
 //!
 //! One function lays for the view and for MCP (`map_scatter`), from the stroke and a
 //! seed alone: the same stroke lays the same pieces. A stroke is one undo step: the
@@ -20,7 +18,7 @@ use crate::map::Session;
 use crate::tabs::Edit;
 use canopy_content::Content;
 use canopy_content::assets::package::SceneryDefinition;
-use canopy_content::assets::{Blocker, BlockerShape, SceneryType};
+use canopy_content::assets::{Blocker, BlockerShape};
 use canopy_content::map::blocks::{BLOCK, BlockKind, Blocks};
 use canopy_content::map::{MAP_HALO, UtcMap};
 use canopy_content::scatter::ScatterSet;
@@ -33,13 +31,6 @@ pub const WIDEST: f32 = 32.0;
 /// How near two pieces may lie, as a share of their footprints together: they touch but
 /// do not sit in each other.
 const SPACING: f32 = 0.85;
-/// A water piece's footprint at scale 1 when its set names none, metres: its card is a
-/// metre across.
-const WATER_REACH: f32 = 0.45;
-/// How far from a bank water pieces thin out to their fewest, metres.
-const FALLOFF: f32 = 12.0;
-/// The share of water pieces kept out in open water, against those at a bank.
-const OPEN_WATER: f32 = 0.15;
 /// How far starts keep pieces off, cells round the start: its hall, mine and workers.
 const START_CLEAR: f32 = 16.0;
 /// How far pieces keep from a building's or unit's footprint, cells.
@@ -59,14 +50,10 @@ pub enum Mode {
     Foot,
     /// Within reach of water, on the bank.
     Bank,
-    /// On the water: a set of water pieces, densest at the banks.
-    Water,
 }
 
 impl Mode {
-    pub const ALL: [Mode; 5] = [Mode::Area, Mode::Rim, Mode::Foot, Mode::Bank, Mode::Water];
-    /// The modes a ground set lays in.
-    pub const GROUND: [Mode; 4] = [Mode::Area, Mode::Rim, Mode::Foot, Mode::Bank];
+    pub const ALL: [Mode; 4] = [Mode::Area, Mode::Rim, Mode::Foot, Mode::Bank];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -74,7 +61,6 @@ impl Mode {
             Mode::Rim => "Rim",
             Mode::Foot => "Foot",
             Mode::Bank => "Bank",
-            Mode::Water => "Water",
         }
     }
 
@@ -99,7 +85,7 @@ pub struct Brush {
     pub radius: f32,
     /// How much of the ground under the brush the pieces' footprints cover, 0–1.
     pub density: f32,
-    /// Where it lays; a water set always lays on water.
+    /// Where it lays.
     pub mode: Mode,
     /// How far from the edge an edge mode lays, cells.
     pub reach: f32,
@@ -121,17 +107,15 @@ pub struct Brush {
 pub struct SetInfo {
     pub id: String,
     pub name: String,
-    /// Water pieces: it lays on water only.
-    pub water: bool,
     /// Its pieces' scenery names, for the panel.
     pub pieces: Vec<String>,
     /// Its pieces' scenery ids and weights, for their pictures.
     pub scenery: Vec<(String, f64)>,
 }
 
-/// The sets of `content` as the panel offers them, ground sets first.
+/// The sets of `content` as the panel offers them.
 pub fn infos(content: &Content) -> Vec<SetInfo> {
-    let mut out: Vec<SetInfo> = content
+    content
         .scatter
         .values()
         .map(|set| {
@@ -139,11 +123,6 @@ pub fn infos(content: &Content) -> Vec<SetInfo> {
             SetInfo {
                 id: set.id.clone(),
                 name: set.name.clone(),
-                water: set
-                    .pieces
-                    .first()
-                    .and_then(|p| scenery(&p.scenery))
-                    .is_some_and(|s| s.kind == SceneryType::Water),
                 pieces: set
                     .pieces
                     .iter()
@@ -156,9 +135,7 @@ pub fn infos(content: &Content) -> Vec<SetInfo> {
                     .collect(),
             }
         })
-        .collect();
-    out.sort_by_key(|s| s.water);
-    out
+        .collect()
 }
 
 impl Default for Brush {
@@ -199,8 +176,6 @@ pub struct Piece {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Lay {
     pub pieces: Vec<Piece>,
-    /// Water pieces: they lay only on water.
-    pub water: bool,
     pub scale: [f32; 2],
     pub radius: f32,
     pub density: f32,
@@ -213,27 +188,19 @@ impl Lay {
     /// What `brush` lays of `set`; an error names what the content lacks.
     pub fn of(brush: &Brush, set: &ScatterSet, content: &Content) -> Result<Self, String> {
         let mut pieces = Vec::new();
-        let mut water = None;
         for p in &set.pieces {
             let scenery = content
                 .scenery
                 .iter()
                 .find(|s| s.id.as_str() == p.scenery)
                 .ok_or_else(|| format!("{}: no scenery {}", set.id, p.scenery))?;
-            let on_water = scenery.kind == SceneryType::Water;
-            water.get_or_insert(on_water);
-            let reach = if on_water {
-                f64::from(WATER_REACH)
-            } else {
-                canopy_content::scatter::reach(scenery)
-            };
+            let reach = canopy_content::scatter::reach(scenery);
             pieces.push(Piece {
                 scenery: p.scenery.clone(),
                 weight: p.weight() as f32,
                 radius: p.radius.unwrap_or(reach) as f32,
             });
         }
-        let water = water.unwrap_or(false);
         let [low, high] = set.scale();
         let scale = brush
             .scale
@@ -241,17 +208,10 @@ impl Lay {
             .map(|s| s.clamp(0.05, 100.0));
         Ok(Self {
             pieces,
-            water,
             scale: [scale[0].min(scale[1]), scale[0].max(scale[1])],
             radius: brush.radius.clamp(0.5, WIDEST),
             density: brush.density.clamp(0.0, 1.0),
-            mode: if water {
-                Mode::Water
-            } else if brush.mode == Mode::Water {
-                Mode::Area
-            } else {
-                brush.mode
-            },
+            mode: brush.mode,
             reach: brush.reach.clamp(1.0, REACH_MOST),
             seed: brush.seed,
         })
@@ -407,11 +367,7 @@ impl Ground {
                 .chain(s.blockers.iter().flatten())
                 .cloned()
                 .collect();
-            let reach = if s.kind == SceneryType::Water {
-                f64::from(WATER_REACH)
-            } else {
-                canopy_content::scatter::reach(s)
-            };
+            let reach = canopy_content::scatter::reach(s);
             pieces.push((
                 s.id.to_string(),
                 o.x as f32,
@@ -507,7 +463,7 @@ impl Ground {
     }
 
     /// Whether a piece reaching `r` may lie at (`x`, `z`) for `lay`, and how likely it is
-    /// kept there (water thins out from the banks); none where it may not.
+    /// kept there; none where it may not.
     fn fits(&self, lay: &Lay, x: f32, z: f32, r: f32) -> Option<f32> {
         self.fits_in(lay.mode, lay.reach, x, z, r)
     }
@@ -534,12 +490,7 @@ impl Ground {
             return None;
         }
         match (mode, here) {
-            (Mode::Water, Cell::Water(_)) => {
-                let bank = self.nearest(x, z, FALLOFF, |c| !matches!(c, Cell::Water(_)));
-                let near = 1.0 - bank.unwrap_or(FALLOFF) / FALLOFF;
-                Some(OPEN_WATER + (1.0 - OPEN_WATER) * near)
-            }
-            (Mode::Water, _) | (_, Cell::Water(_)) => None,
+            (_, Cell::Water(_)) => None,
             (Mode::Area, Cell::Open(_) | Cell::Frame(_)) => Some(1.0),
             (Mode::Rim, Cell::Open(level) | Cell::Frame(level)) => self
                 .nearest(x, z, reach_cells, |c| match c {
@@ -1098,7 +1049,7 @@ mod tests {
         )
     }
 
-    fn lay(water: bool, mode: Mode) -> Lay {
+    fn lay(mode: Mode) -> Lay {
         Lay {
             pieces: vec![
                 Piece {
@@ -1112,7 +1063,6 @@ mod tests {
                     radius: 1.6,
                 },
             ],
-            water,
             scale: [0.7, 1.3],
             radius: 10.0,
             density: 0.6,
@@ -1125,7 +1075,7 @@ mod tests {
     #[test]
     fn the_same_stroke_lays_the_same_pieces_and_a_longer_one_only_adds() {
         let ground = ground();
-        let lay = lay(false, Mode::Area);
+        let lay = lay(Mode::Area);
         let path = [[30.0, 20.0], [36.0, 22.0], [42.0, 26.0]];
         let short = scatter(&ground, &lay, &path[..2]);
         let long = scatter(&ground, &lay, &path);
@@ -1175,7 +1125,7 @@ mod tests {
         let lay = Lay {
             density: 1.0,
             radius: 20.0,
-            ..lay(false, Mode::Area)
+            ..lay(Mode::Area)
         };
         // A stroke along the frame's edge with play.
         let laid = scatter(&ground, &lay, &[[10.0, 32.0], [50.0, 32.0]]);
@@ -1195,7 +1145,7 @@ mod tests {
         let lay = Lay {
             density: 1.0,
             radius: 30.0,
-            ..lay(false, Mode::Area)
+            ..lay(Mode::Area)
         };
         // Strokes over the pond, the ramp and the start.
         let laid = scatter(
@@ -1215,53 +1165,13 @@ mod tests {
     }
 
     #[test]
-    fn the_water_mode_lays_only_on_water_densest_at_the_banks() {
-        let ground = ground();
-        let lay = Lay {
-            density: 1.0,
-            radius: 20.0,
-            pieces: vec![Piece {
-                scenery: "scenery.pad".into(),
-                weight: 1.0,
-                radius: 0.45,
-            }],
-            ..lay(true, Mode::Water)
-        };
-        let laid = scatter(&ground, &lay, &[[32.0, 80.0], [32.0, 81.0]]);
-        assert!(laid.len() > 20, "{} laid", laid.len());
-        let mut near = 0;
-        let mut far = 0;
-        for l in &laid {
-            assert!(matches!(ground.cell(l.x, l.z), Cell::Water(_)), "{l:?}");
-            let bank = ground
-                .nearest(l.x, l.z, FALLOFF, |c| !matches!(c, Cell::Water(_)))
-                .unwrap_or(FALLOFF);
-            if bank < 4.0 {
-                near += 1;
-            } else if bank > 8.0 {
-                far += 1;
-            }
-        }
-        assert!(near > far, "{near} near the bank, {far} far out");
-        // A ground set never lays there.
-        assert!(
-            scatter(
-                &ground,
-                &super::tests::lay(false, Mode::Area),
-                &[[32.0, 80.0]]
-            )
-            .is_empty()
-        );
-    }
-
-    #[test]
     fn edge_modes_keep_to_their_edge() {
         let ground = ground();
         let path = [[50.0, 40.0], [74.0, 40.0]];
         let base = Lay {
             density: 1.0,
             radius: 10.0,
-            ..lay(false, Mode::Rim)
+            ..lay(Mode::Rim)
         };
         let rim = scatter(&ground, &base, &path);
         assert!(!rim.is_empty());
@@ -1285,7 +1195,7 @@ mod tests {
 
     #[test]
     fn erasing_takes_only_the_sets_pieces_under_the_brush() {
-        let lay = lay(false, Mode::Area);
+        let lay = lay(Mode::Area);
         let objects = vec![
             json!({"id": "a.1", "asset": "scenery.a", "x": 10.0, "z": 10.0}),
             json!({"id": "b.1", "asset": "model.b", "x": 12.0, "z": 10.0}),

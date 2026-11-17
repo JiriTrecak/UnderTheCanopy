@@ -86,8 +86,8 @@
     }
   },
   "display": {
-    "scale": 1,
-    "healthHeight": 9.3
+    "scale": 0.5,
+    "healthHeight": 4.65
   },
   "shading": "building",
   "license": "Generated with Tripo (image to 3D, segmentation) from an ImageGen (gpt-image-2) concept for Under the Canopy; animated by tools/buildings/hornwatch.py."

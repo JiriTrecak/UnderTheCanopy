@@ -91,8 +91,8 @@ pub const PULSE_GAP_SECONDS: f32 = 0.15;
 /// Most markers at once; the oldest goes first.
 pub const MAX_MARKERS: usize = 24;
 /// Ring radius at a point, and for a gathered resource without a footprint.
-pub const POINT_RADIUS: f32 = 0.85;
-pub const GATHER_RADIUS: f32 = 1.25;
+pub const POINT_RADIUS: f32 = 0.425;
+pub const GATHER_RADIUS: f32 = 0.625;
 
 /// A ring the local player sees where an accepted command points.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -167,7 +167,7 @@ pub fn producers(k: &Knowledge, selection: &[u32]) -> Vec<u32> {
 fn target_marker(k: &Knowledge, kind: MarkerKind, t: &Target) -> Marker {
     let d = k.catalog.get(t.definition);
     let radius = match &d.footprint {
-        Some(f) => (f64::from(f.width).hypot(f64::from(f.depth)) / 2.0 + 0.25) as f32,
+        Some(f) => (f64::from(f.width).hypot(f64::from(f.depth)) / 2.0 + 0.125) as f32,
         None if kind == MarkerKind::Gather => GATHER_RADIUS,
         None => POINT_RADIUS,
     };

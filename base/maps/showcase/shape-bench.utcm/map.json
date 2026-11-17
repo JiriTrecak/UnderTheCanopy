@@ -34,8 +34,8 @@
       "id": "base.1",
       "kind": "main",
       "player": 1,
-      "x": 37.5,
-      "z": 97.5,
+      "x": 38.5,
+      "z": 98.5,
       "turn": "e",
       "fruit": "building.neutral.physalis",
       "decal": {
@@ -47,8 +47,8 @@
       "id": "base.2",
       "kind": "main",
       "player": 2,
-      "x": 161.5,
-      "z": 149.5,
+      "x": 162.5,
+      "z": 150.5,
       "turn": "n",
       "fruit": "building.neutral.physalis",
       "decal": {

@@ -74,8 +74,8 @@
     }
   },
   "display": {
-    "scale": 1,
-    "healthHeight": 11.6
+    "scale": 0.5,
+    "healthHeight": 5.8
   },
   "shading": "building",
   "license": "Generated with Tripo (image to 3D, retopology) from an ImageGen (gpt-image-2.5) concept for Under the Canopy; made game-ready by tools/buildings/nest_cast.py."

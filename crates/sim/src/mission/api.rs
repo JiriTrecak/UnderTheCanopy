@@ -11,8 +11,8 @@ use super::{
     entity_by_placement,
     sandbox::Scalar,
     state::{
-        Camera, CameraMode, Dialogue, Facing, MAX_FACING, MAX_VARIABLE_TEXT, MAX_VARIABLES,
-        MissionState, ObjectiveState, Scene, Variable,
+        Camera, Dialogue, Facing, MAX_FACING, MAX_VARIABLE_TEXT, MAX_VARIABLES, MissionState,
+        ObjectiveState, Scene, Variable,
     },
     systems::Systems,
 };
@@ -39,8 +39,6 @@ pub const CALL_LIMIT: u32 = 256;
 pub const MAX_DAMAGE: usize = 64;
 /// What a variable refuses to hold.
 const VARIABLE_VALUE: &str = "A variable holds a string, a number or a boolean";
-/// Camera transition when a shot gives none.
-const DEFAULT_TRANSITION_MS: u32 = 350;
 
 pub const NAMES: [&str; 45] = [
     "has_item",
@@ -687,45 +685,18 @@ impl<'a> Api<'a> {
         none()
     }
 
+    /// `camera("rts", unit)`: a scene on a unit, the view looking at it.
     fn camera(&mut self, a: &Args) -> Reply {
+        if !matches!(a.get(0), Scalar::String(mode) if mode == "rts") {
+            return Err("Camera mode must be rts".into());
+        }
         let placement = self.placement(a.get(1))?;
         let subject = entity_by_placement(self.state, &placement.id);
         if self.placed(placement)?.kind != Kind::Unit {
             return Err("Camera subject must be a unit".into());
         }
-        let look_at = match a.get(2) {
-            Scalar::Nil => None,
-            raw => {
-                let target = self.placement(raw)?;
-                if self.placed(target)?.kind != Kind::Unit {
-                    return Err("Camera look-at must be a unit".into());
-                }
-                Some(target.id.clone())
-            }
-        };
-        let transition_ms = match a.get(6) {
-            Scalar::Nil => DEFAULT_TRANSITION_MS,
-            raw => (number(raw, 0.0, 5.0)? * 1000.0).round() as u32,
-        };
-        let mode = match a.get(0) {
-            Scalar::String(mode) => CameraMode::parse(mode),
-            _ => None,
-        }
-        .ok_or("Camera mode must be rts, third-person or first-person")?;
-        let lens = |index: usize, name: &str, min: f64, max: f64, scale: f64| match a.get(index) {
-            Scalar::Nil => Ok(None),
-            raw => number(raw, min, max)
-                .map(|v| Some((v * scale).round() as u32))
-                .map_err(|_| format!("Camera {name} must be a number in {min}..{max}")),
-        };
         let camera = Camera {
-            mode,
             entity: placement.id.clone(),
-            look_at,
-            distance: lens(3, "distance", 1.0, 30.0, 1000.0)?,
-            height: lens(4, "height", 0.2, 30.0, 1000.0)?,
-            fov: lens(5, "field of view", 25.0, 90.0, 1000.0)?,
-            transition_ms,
         };
         let position = match subject {
             Some(entity) => {

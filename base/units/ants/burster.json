@@ -8,7 +8,7 @@
     "armor": 0,
     "armorType": "light"
   },
-  "vision": 32,
+  "vision": 16,
   "behaviorSets": [
     "behavior-set.ground-army"
   ],
@@ -16,17 +16,17 @@
     "combat": {
       "damage": 10,
       "damageType": "melee",
-      "range": 0.6,
+      "range": 0.3,
       "cooldownTicks": 40,
-      "aggroRange": 20,
+      "aggroRange": 10,
       "attack": {
         "windupTicks": 6,
         "recoveryTicks": 6,
-        "rangeBuffer": 0.6
+        "rangeBuffer": 0.3
       }
     },
     "movement": {
-      "speed": 18
+      "speed": 9
     },
     "abilities": {
       "maxMana": 10,
@@ -83,7 +83,7 @@
   "supplyCost": 1,
   "dimensions": {
     "size": "large",
-    "height": 4.1
+    "height": 2.05
   },
   "modelScale": 2.05,
   "presentation": {},

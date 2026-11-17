@@ -47,15 +47,15 @@ use std::{
 };
 
 /// A large unit's body radius, cells: a route of player 1's it cannot walk is flagged.
-pub const LARGE_RADIUS: f64 = 3.0;
+pub const LARGE_RADIUS: f64 = 1.5;
 /// Cells a unit must be able to walk to from where it stands, or it is shut in.
-pub const POCKET_CELLS: usize = 300;
+pub const POCKET_CELLS: usize = 75;
 /// The narrowest corridor (cells across) a scripted neutral building may spawn in.
-pub const CORRIDOR_WIDTH: u32 = 13;
+pub const CORRIDOR_WIDTH: u32 = 7;
 /// Ticks a skipped scene may take to end.
 const SCENE_TICKS: u32 = 200;
 /// Cells around a route's ends left out of its width: where units gather, not the way.
-const END_CELLS: i32 = 4;
+const END_CELLS: i32 = 2;
 /// How far (cells) a route's end may move off a closed point onto open ground.
 const SNAP_CELLS: i32 = 12;
 /// The variable the dry run sets once the cast stands: spawns from then on pass.

@@ -38,14 +38,14 @@ const REISSUE: u32 = 2 * SECOND;
 /// A walk or attack that has not ended after this long is given up.
 const STEP_LIMIT: u32 = 180 * SECOND;
 /// Within this many cells of its goal, a walk has arrived.
-const ARRIVED: f64 = 10.0;
+const ARRIVED: f64 = 5.0;
 /// How often, and how many cells at a time, a walk's goal comes nearer when nobody can
 /// reach it.
 const SHIFTS: u32 = 6;
 const SHIFT: f64 = 4.0;
 /// `pickup()` gathers the items lying this near the hero, asking for each at most so
 /// often.
-const LOOT_REACH: f64 = 14.0;
+const LOOT_REACH: f64 = 7.0;
 const LOOT_TRIES: u32 = 4;
 
 /// Where a plan stands.
@@ -519,7 +519,7 @@ fn walkers<'a>(
 }
 
 /// Within this many cells of its goal, a hero walking alone has arrived.
-const ARRIVED_ALONE: f64 = 3.0;
+const ARRIVED_ALONE: f64 = 1.5;
 
 /// Nobody in the army has an order.
 fn idle(army: &[&crate::entity::Entity]) -> bool {
@@ -666,7 +666,7 @@ fn standing(
     if tick.is_multiple_of(REISSUE) {
         for (unit, at) in &standing.kept {
             if let Some(e) = know::own(world, unit)
-                && distance(cells(e), *at) > 4.0
+                && distance(cells(e), *at) > 2.0
                 && know::health(world, e) >= KEPT_HURT
                 && e.unit.as_ref().is_some_and(|u| u.order.is_none())
             {
@@ -731,7 +731,7 @@ fn order_pickup(
     };
     // The hero walks up to it first: a pickup from afar is routed through the crowd.
     match know::placement(world, id).filter(|e| e.item.is_some()) {
-        Some(item) if distance(cells(item), cells(hero)) <= 5.0 => out.push(Action::Pickup {
+        Some(item) if distance(cells(item), cells(hero)) <= 2.5 => out.push(Action::Pickup {
             actor: hero.id.0,
             target: item.id.0,
             append: None,
@@ -902,7 +902,7 @@ fn hero_turn(world: &World, plan: &HeroPlan, out: &mut Vec<Action>) {
         // The healer's own light never touches itself.
         let wounded = army
             .iter()
-            .filter(|e| e.id != hero.id && distance(cells(e), at) <= 14.0)
+            .filter(|e| e.id != hero.id && distance(cells(e), at) <= 7.0)
             .map(|e| (know::health(world, e), e.id.0))
             .filter(|(h, _)| *h < plan.heal_below)
             .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
@@ -918,7 +918,7 @@ fn hero_turn(world: &World, plan: &HeroPlan, out: &mut Vec<Action>) {
     // The fight near the hero: the foe of the nearest of its own that is fighting.
     let foe = army
         .iter()
-        .filter(|e| distance(cells(e), at) <= 12.0)
+        .filter(|e| distance(cells(e), at) <= 6.0)
         .filter_map(|e| {
             let target = e.unit.as_ref()?.target?;
             let foe = world.state().entities.get(target)?;
@@ -1590,7 +1590,7 @@ impl Turn<'_> {
                         // Unseen where it stood: gone.
                         let place = last.or_else(|| self.places.get(id.as_str()).copied());
                         if let (Some(at), Some(place)) = (front, place)
-                            && distance(at, place) <= 6.0
+                            && distance(at, place) <= 3.0
                         {
                             return done(true);
                         }
@@ -1609,7 +1609,7 @@ impl Turn<'_> {
                     (_, None) => done(false),
                     (None, Some(h)) => {
                         let place = self.places.get(id.as_str()).copied();
-                        let near = place.is_none_or(|p| distance(cells(h), p) <= 8.0);
+                        let near = place.is_none_or(|p| distance(cells(h), p) <= 4.0);
                         if near {
                             done(true)
                         } else {

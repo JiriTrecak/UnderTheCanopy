@@ -2,7 +2,7 @@
   "id": "ability.ants.royal-presence",
   "activation": "passive",
   "aura": {
-    "radius": 10,
+    "radius": 5,
     "meleeOnly": false
   },
   "ranks": [

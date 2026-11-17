@@ -752,7 +752,7 @@ fn charge_step(
     {
         return Step::Blocked;
     }
-    const CONTACT: f64 = 0.65 * 0.65;
+    const CONTACT: f64 = 0.325 * 0.325;
     if ctx.spatial.body_range(a, b) <= CONTACT {
         return Step::Arrived;
     }
@@ -766,7 +766,7 @@ fn charge_step(
     );
     let (dx, dy) = (to.0 - from.0, to.1 - from.1);
     let n = crate::math::hypot(dx, dy);
-    let step = (speed / 40.0).min((ctx.spatial.body_range(a, b).sqrt() - 0.3).max(0.0));
+    let step = (speed / 40.0).min((ctx.spatial.body_range(a, b).sqrt() - 0.15).max(0.0));
     let next = (
         ((from.0 + dx / n * step) * 1000.0 + 0.5).floor() as i32,
         ((from.1 + dy / n * step) * 1000.0 + 0.5).floor() as i32,

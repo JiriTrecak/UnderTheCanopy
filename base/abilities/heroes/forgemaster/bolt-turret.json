@@ -14,14 +14,14 @@
   ],
   "targeting": {
     "kind": "point",
-    "radius": 2,
+    "radius": 1,
     "alive": true,
     "visible": true,
     "relations": [
       "enemy"
     ],
     "allowSelf": false,
-    "range": 12,
+    "range": 6,
     "outOfRange": "reject"
   },
   "cast": {
@@ -62,7 +62,7 @@
       },
       "durationTicks": 1600,
       "replace": false,
-      "radius": 2,
+      "radius": 1,
       "maxActive": 4
     }
   ],

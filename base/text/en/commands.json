@@ -40,7 +40,5 @@
   "command.upgrade.name": "Upgrade building",
   "command.upgrade.description": "Upgrade this building.",
   "navigation.back.name": "Back",
-  "navigation.back.description": "Return to the previous commands.",
-  "navigation.camera.name": "Cycle camera",
-  "navigation.camera.description": "Switch between RTS, third-person and first-person views."
+  "navigation.back.description": "Return to the previous commands."
 }

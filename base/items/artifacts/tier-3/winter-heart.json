@@ -12,7 +12,7 @@
     "maxHp": 180,
     "aura": {
       "target": "enemies",
-      "radius": 5,
+      "radius": 3,
       "modifiers": {
         "moveSpeedPermille": -150
       }
@@ -20,7 +20,7 @@
     "active": {
       "cooldownTicks": 2400,
       "target": "enemies",
-      "radius": 5,
+      "radius": 3,
       "damage": 120,
       "damageType": "spell",
       "status": {

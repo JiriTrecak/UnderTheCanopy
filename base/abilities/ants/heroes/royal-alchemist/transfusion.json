@@ -20,7 +20,7 @@
       "enemy"
     ],
     "allowSelf": false,
-    "range": 12,
+    "range": 6,
     "outOfRange": "reject",
     "filter": {
       "buildings": false
@@ -66,7 +66,7 @@
       "target": "target",
       "query": {
         "center": "caster",
-        "radius": 12,
+        "radius": 6,
         "relations": [
           "ally"
         ],

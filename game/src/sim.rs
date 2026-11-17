@@ -377,13 +377,12 @@ pub struct SceneTarget {
     pub position: [f32; 2],
 }
 
-/// The shot's subject and the unit it looks at, resolved from their placement ids to
-/// the entities they made (old worker `targets`: from the whole state, so a shot can
-/// frame units the player has not seen; the scene reveals its set anyway).
+/// The shot's subject, resolved from its placement id to the entity it made (old worker
+/// `targets`: from the whole state, so a shot can frame units the player has not seen;
+/// the scene reveals its set anyway).
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct SceneTargets {
     pub subject: Option<SceneTarget>,
-    pub look_at: Option<SceneTarget>,
     /// The saved-camera shot (`mission.camera_to`), resolved against the map's cameras.
     pub frames: Option<crate::play::shots::Frames>,
 }
@@ -438,7 +437,6 @@ pub fn scene_targets(world: &World, view: &View) -> Option<SceneTargets> {
     };
     Some(SceneTargets {
         subject: find(&camera.entity),
-        look_at: camera.look_at.as_deref().and_then(find),
         frames,
     })
 }

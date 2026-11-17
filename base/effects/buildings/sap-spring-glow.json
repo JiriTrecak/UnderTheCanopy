@@ -16,8 +16,8 @@
       "accent": "#ffe2a0",
       "durationTicks": 120,
       "count": 1,
-      "size": 11,
-      "height": 0.6,
+      "size": 5.5,
+      "height": 0.3,
       "intensity": 14,
       "motion": {
         "opacity": {
@@ -39,8 +39,8 @@
       "accent": "#fff0c8",
       "durationTicks": 120,
       "count": 1,
-      "size": 3.2,
-      "height": 0.2,
+      "size": 1.6,
+      "height": 0.1,
       "intensity": 0.4,
       "motion": {
         "opacity": {

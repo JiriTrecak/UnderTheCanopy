@@ -1078,47 +1078,6 @@ fn markers_pulse_and_expire_like_the_old_rings() {
 }
 
 #[test]
-fn the_camera_command_cycles_unit_cameras_and_escape_returns_to_rts() {
-    use super::follow::CameraMode;
-    let mut h = Harness::new(vec![]);
-    // The fixture has no camera metadata; add the content's presentation entry.
-    let mut content = (*h.content).clone();
-    let back = content.actions.navigation.back.clone();
-    content.actions.navigation.camera = Some(canopy_content::game::NavigationMeta {
-        name: "Cycle camera".into(),
-        hotkey: Some("J".into()),
-        priority: 55,
-        ..back
-    });
-    h.content = Arc::new(content);
-    h.refresh();
-    let worker = h.mine(fx::WORKER)[0];
-    h.click(worker);
-    let camera = h.play.commands.iter().find(|c| c.id == "camera").cloned();
-    assert_eq!(camera.map(|c| c.name), Some("Camera: RTS".to_owned()));
-    h.key("J");
-    assert_eq!(h.play.camera_mode, CameraMode::ThirdPerson);
-    assert!(
-        h.play
-            .commands
-            .iter()
-            .any(|c| c.id == "camera" && c.name == "Camera: Third person")
-    );
-    h.key("J");
-    assert_eq!(h.play.camera_mode, CameraMode::FirstPerson);
-    // Escape leaves the unit camera before it opens the game menu.
-    h.key("Escape");
-    assert_eq!(h.play.camera_mode, CameraMode::Rts);
-    assert!(h.play.take_events().is_empty());
-    h.key("J");
-    assert_eq!(h.play.camera_mode, CameraMode::ThirdPerson);
-    // Nothing selected: no unit to follow.
-    h.click_px(Vec2::new(5.0, 5.0), Button::Left);
-    assert_eq!(h.play.camera_mode, CameraMode::Rts);
-    assert!(h.take().is_empty(), "the camera sends no command");
-}
-
-#[test]
 fn rebound_command_keys_press_their_commands() {
     use crate::settings::{Chord, keys};
     let mut h = Harness::new(vec![]);

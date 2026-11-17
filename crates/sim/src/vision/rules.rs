@@ -6,8 +6,8 @@
 use crate::{catalog::Catalog, entity::Entity};
 use canopy_content::{conditions::Locomotion, placement::Owner};
 
-/// Flight height in world units when a definition does not say (old `flightHeight ?? 6`).
-pub const DEFAULT_FLIGHT_HEIGHT: f64 = 6.0;
+/// Flight height in world units when a definition does not say (half the old `flightHeight ?? 6`, units at half size).
+pub const DEFAULT_FLIGHT_HEIGHT: f64 = 3.0;
 
 pub trait SightRules {
     /// Sight radius in cells; 0 for entities that see nothing. Forms and upgrades may

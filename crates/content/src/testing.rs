@@ -409,7 +409,6 @@ impl<'a> Assets<'a> {
                 "projectileSocket",
                 "impactEffect",
                 "castContact",
-                "cameraAnchor",
             ] {
                 if let Some(v) = entry.get(key) {
                     presentation.insert(key.into(), v.clone());

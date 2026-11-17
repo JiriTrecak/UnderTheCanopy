@@ -548,7 +548,7 @@ pub fn admit_harvesters(ctx: &mut Ctx) {
 
 /// Cells from its gnaw spot at which a worker walking there sees whether the spot is taken
 /// and, if so, heads for the place beside it instead (D167).
-const SPOT_LOOK: i64 = 6;
+const SPOT_LOOK: i64 = 3;
 
 /// Workers walking to a taken gnaw spot (someone gnaws or waits there) turn for the next
 /// free place beside it when they come near, so they never stand on the gnawer.

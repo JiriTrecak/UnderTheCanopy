@@ -6,7 +6,7 @@
       "mana": 25,
       "heal": 100,
       "damage": 50,
-      "range": 12,
+      "range": 3,
       "cooldownTicks": 200
     }
   ],

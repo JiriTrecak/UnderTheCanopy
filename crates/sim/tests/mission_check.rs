@@ -143,11 +143,11 @@ fn routes_are_walked_by_the_real_pathfinder_and_measured() {
         report.findings
     );
     // Wide enough for the army, too narrow for a large unit: flagged, not failed.
-    let (report, route) = far(4);
+    let (report, route) = far(2);
     assert!(route.reached && !route.large, "{route:?}");
     // The narrowest point lies at the gap.
     let (width, (x, _)) = route.width.unwrap();
-    assert!(width == 3 && (146..=152).contains(&x), "{route:?}");
+    assert!(width == 1 && (146..=152).contains(&x), "{route:?}");
     assert!(report.findings.is_empty(), "{:#?}", report.findings);
     assert!(
         report.warnings[0]

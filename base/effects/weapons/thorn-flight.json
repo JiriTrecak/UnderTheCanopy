@@ -13,9 +13,9 @@
       "accent": "#ffffff",
       "durationTicks": 40,
       "count": 1,
-      "size": 0.1,
+      "size": 0.05,
       "height": 0,
-      "arcHeight": 0.65,
+      "arcHeight": 0.325,
       "intensity": 0.0
     },
     {
@@ -26,7 +26,7 @@
       "accent": "#fbf6ea",
       "durationTicks": 40,
       "count": 1,
-      "size": 1.0,
+      "size": 0.5,
       "height": 0,
       "rides": "path",
       "blend": "normal",
@@ -38,8 +38,8 @@
       "intensity": 0.85,
       "ribbon": {
         "durationTicks": 8,
-        "width": 0.42,
-        "tile": 1.2,
+        "width": 0.21,
+        "tile": 0.6,
         "scroll": 0.0,
         "opacityOverLife": [
           {
@@ -75,7 +75,7 @@
       "accent": "#cfc2a6",
       "durationTicks": 40,
       "count": 12,
-      "size": 0.28,
+      "size": 0.14,
       "height": 0,
       "blend": "normal",
       "intensity": 0.7,
@@ -88,7 +88,7 @@
         "mode": "continuous",
         "lifetimeTicks": 14,
         "rate": 30,
-        "speed": 0.4,
+        "speed": 0.2,
         "speedVariation": 0.6,
         "direction": {
           "x": 0,
@@ -98,9 +98,9 @@
         "coneDegrees": 180,
         "gravity": 0.0,
         "drag": 1.5,
-        "spawnRadius": 0.12,
-        "startSize": 0.28,
-        "endSize": 0.07,
+        "spawnRadius": 0.06,
+        "startSize": 0.14,
+        "endSize": 0.035,
         "spin": 0,
         "fadeIn": 0.0,
         "fadeOut": 0.6,

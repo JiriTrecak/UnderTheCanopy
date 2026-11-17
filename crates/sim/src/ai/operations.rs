@@ -247,8 +247,8 @@ fn search_ring(f: &Frame) -> Vec<Pt> {
 }
 
 /// How far out the army stages, and the home guard stands.
-pub(super) const STAGING: f64 = 12.0;
-const GUARD_POST: f64 = 6.0;
+pub(super) const STAGING: f64 = 6.0;
+const GUARD_POST: f64 = 3.0;
 /// Reinforcements that set out together.
 const REINFORCEMENT_GROUP: usize = 3;
 
@@ -284,7 +284,7 @@ pub fn strategy(b: &mut Beat) {
             }),
             MissionKind::Scout => f.visible(point),
             MissionKind::Assault => {
-                f.visible(point) && !f.hostiles.iter().any(|&i| dist(f.at(i).p, point) < 15.0)
+                f.visible(point) && !f.hostiles.iter().any(|&i| dist(f.at(i).p, point) < 7.5)
             }
             _ => false,
         };
@@ -718,7 +718,7 @@ pub fn operations(b: &mut Beat) {
             e.unit
                 && (dist(e.p, home) < 30.0
                     || (f.def(e).behaviors.combat.is_some()
-                        && wells.iter().any(|&w| dist(e.p, w) < 18.0)))
+                        && wells.iter().any(|&w| dist(e.p, w) < 9.0)))
         })
         .collect();
     let threat_power: f64 = threats.iter().map(|e| f.power(e)).sum();
@@ -738,7 +738,7 @@ pub fn operations(b: &mut Beat) {
         * 2.0;
     let hall_danger = f.stores.iter().map(|&i| f.at(i)).any(|h| {
         f64::from(h.hp.unwrap_or(0)) < f64::from(f.max_hp(h)) * 0.55
-            && threats.iter().any(|e| dist(e.p, h.p) < 12.0)
+            && threats.iter().any(|e| dist(e.p, h.p) < 6.0)
     });
     let severe =
         threat_power > (local_power * 0.85).max(total_power * 0.3).max(small_raid) || hall_danger;
@@ -790,7 +790,7 @@ pub fn operations(b: &mut Beat) {
                 .hostiles
                 .iter()
                 .map(|&i| f.at(i))
-                .any(|e| f.def(e).behaviors.combat.is_some() && dist(e.p, scout.p) < 8.0);
+                .any(|e| f.def(e).behaviors.combat.is_some() && dist(e.p, scout.p) < 4.0);
             let goal = if threatened { home } else { target };
             let destination = f.nearest_safe(goal, &indices(f, &[scout]));
             b.emit(
@@ -926,7 +926,7 @@ pub fn operations(b: &mut Beat) {
         let mut members: Vec<&Known> = available
             .iter()
             .copied()
-            .filter(|e| dist(e.p, anchor) < 32.0)
+            .filter(|e| dist(e.p, anchor) < 16.0)
             .collect();
         members.sort_by(|a, b| {
             f.def(b)
@@ -968,7 +968,7 @@ pub fn operations(b: &mut Beat) {
         .filter(|e| {
             !m.members.contains(&e.id)
                 && !super::continuity::approaching_army(f, e, leader.p)
-                && !near(e, 14.0)
+                && !near(e, 7.0)
         })
         .collect();
     b.s.mission = Some(m.clone());
@@ -1000,13 +1000,13 @@ pub fn operations(b: &mut Beat) {
     // Progress is getting closer to the operation's point, or fighting on the way. The
     // squad's centre alone jitters as members shuffle and reinforcements join, and the
     // safe point may be where the squad already stands, so neither proves progress.
-    let fighting = f.hostiles.iter().any(|&h| dist(f.at(h).p, center) < 18.0);
+    let fighting = f.hostiles.iter().any(|&h| dist(f.at(h).p, center) < 9.0);
     let reference = f.geo.from_place(&m.progress_point);
-    if m.progress_point == m.point || fighting || dist(center, point) + 3.0 < dist(reference, point)
+    if m.progress_point == m.point || fighting || dist(center, point) + 1.5 < dist(reference, point)
     {
         m.progress_point = f.geo.place(center);
         m.progress_tick = tick;
-    } else if tick - m.progress_tick > STALL_TICKS && dist(center, point) > 12.0 {
+    } else if tick - m.progress_tick > STALL_TICKS && dist(center, point) > 6.0 {
         if m.kind == MissionKind::Camp
             && let Some(camp) = b.s.camps.get_mut(&m.key)
         {
@@ -1034,7 +1034,7 @@ pub fn operations(b: &mut Beat) {
                     .then(a.id.cmp(&b.id))
             });
         if let Some(scout) = scout
-            && !near(scout, 12.0)
+            && !near(scout, 6.0)
         {
             b.emit(
                 move_to(f, &[scout], destination, Some(false)),
@@ -1044,7 +1044,7 @@ pub fn operations(b: &mut Beat) {
         let rest: Vec<&Known> = squad
             .iter()
             .copied()
-            .filter(|e| Some(e.id) != scout.map(|s| s.id) && !near(e, 14.0))
+            .filter(|e| Some(e.id) != scout.map(|s| s.id) && !near(e, 7.0))
             .collect();
         if !rest.is_empty() {
             let destination = f.nearest_safe(staging(f, STAGING), &indices(f, &rest));
@@ -1059,7 +1059,7 @@ pub fn operations(b: &mut Beat) {
         .hostiles
         .iter()
         .map(|&i| f.at(i))
-        .filter(|e| dist(e.p, center) < 18.0)
+        .filter(|e| dist(e.p, center) < 9.0)
         .collect();
     let enemy_power: f64 = visible.iter().map(|e| f.power(e)).sum();
     let our_power: f64 = squad.iter().map(|e| f.power(e)).sum();
@@ -1086,12 +1086,12 @@ pub fn operations(b: &mut Beat) {
         );
         return;
     }
-    let gathered = squad.iter().filter(|e| dist(e.p, center) <= 14.0).count() as f64 >= n * 0.7;
+    let gathered = squad.iter().filter(|e| dist(e.p, center) <= 7.0).count() as f64 >= n * 0.7;
     if m.stage == Stage::Assemble
         && tick - m.started < 400
         && visible.is_empty()
         && !gathered
-        && dist(center, destination) > 20.0
+        && dist(center, destination) > 10.0
     {
         let target = f.nearest_safe(center, &indices(f, &squad));
         b.emit(
@@ -1106,7 +1106,7 @@ pub fn operations(b: &mut Beat) {
         Stage::Engage
     };
     b.s.mission = Some(m.clone());
-    let travelers: Vec<&Known> = squad.iter().copied().filter(|e| !near(e, 14.0)).collect();
+    let travelers: Vec<&Known> = squad.iter().copied().filter(|e| !near(e, 7.0)).collect();
     if !travelers.is_empty() {
         b.emit(
             move_to(f, &travelers, destination, Some(true)),
@@ -1122,17 +1122,17 @@ pub fn operations(b: &mut Beat) {
         .hostiles
         .iter()
         .map(|&i| f.at(i))
-        .find(|e| f.def(e).kind == Kind::Building && dist(e.p, point) < 12.0);
+        .find(|e| f.def(e).kind == Kind::Building && dist(e.p, point) < 6.0);
     if let Some(building) = building {
         let attackers: Vec<u32> = squad
             .iter()
             .filter(|e| {
-                dist(e.p, building.p) < 18.0
+                dist(e.p, building.p) < 9.0
                     && !f
                         .hostiles
                         .iter()
                         .map(|&h| f.at(h))
-                        .any(|h| h.unit && dist(h.p, e.p) < 10.0)
+                        .any(|h| h.unit && dist(h.p, e.p) < 5.0)
             })
             .map(|e| e.id)
             .collect();
@@ -1148,7 +1148,7 @@ pub fn operations(b: &mut Beat) {
             );
         }
     }
-    if threats.is_empty() && !guards.is_empty() && !guards.iter().any(|g| near(g, 14.0)) {
+    if threats.is_empty() && !guards.is_empty() && !guards.iter().any(|g| near(g, 7.0)) {
         let destination = f.nearest_safe(staging(f, GUARD_POST), &indices(f, &guards));
         b.emit(
             move_to(f, &guards, destination, Some(true)),

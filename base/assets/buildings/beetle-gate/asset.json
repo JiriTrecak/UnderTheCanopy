@@ -55,8 +55,8 @@
     }
   },
   "display": {
-    "scale": 1,
-    "healthHeight": 6.5
+    "scale": 0.5,
+    "healthHeight": 3.25
   },
   "shading": "building",
   "license": "Generated with Tripo (image to 3D) from an ImageGen (gpt-image-2) concept for Under the Canopy; made game-ready by tools/buildings/beetle_gate.py."

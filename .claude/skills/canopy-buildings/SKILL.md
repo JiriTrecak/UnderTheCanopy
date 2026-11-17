@@ -37,7 +37,7 @@ Footprints are multiples of 4 cells. Size each building against the race's main 
 
 For other kinds (barracks, farm, tower, altar):
 1. Look up the Warcraft III footprint (`pathTex`).
-2. Scale it to the 20-cell hall, then round to a multiple of 4.
+2. Scale it to the 10-cell hall, then round to a multiple of 2 (D183: units and buildings are half the size they were).
 3. Propose the size to Jiri before building.
 
 The model is `WIDTH` = the footprint in metres across its widest side. Its height follows the Tripo proportions; the forge is 16 × 14 × 11 m, and the hall is 18.8 m wide and 13.5 m tall.
@@ -49,9 +49,9 @@ In `asset.json`, match the footprint:
 
 In the definition, the `entrance` is `{x: 0.5, y: f/2 + 0.5}`.
 
-**Placement on maps:** footprint edges lie on the 4-cell lattice from −0.5, so the centre must be ≡ (−0.5 + f/2) mod 4:
-- 12- and 20-cell footprints: centres at 1.5 mod 4;
-- 16-cell footprints: centres at 3.5 mod 4.
+**Placement on maps:** footprint edges lie on the 2-cell lattice from −0.5, so the centre must be ≡ (−0.5 + f/2) mod 2:
+- 2-, 6- and 10-cell footprints: centres at 0.5 mod 2;
+- 4- and 8-cell footprints: centres at 1.5 mod 2.
 
 See `snap()` in `tools/maps/lookdev_fall.py`. A misaligned building fails `map_shipped`.
 

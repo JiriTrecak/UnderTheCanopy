@@ -437,7 +437,6 @@ pub(super) fn editor_ui(rig: &mut Rig, paths: &Paths) -> Result<()> {
     last_map_flows(&mut ui, paths, &scratch);
     detail_flows(&mut ui);
     scatter_flows(&mut ui);
-    walk_flows(&mut ui);
     patch_flows(&mut ui);
     ground_flows(&mut ui, &scratch);
     workbench_flows(&mut ui);
@@ -838,9 +837,8 @@ fn undo_all(ui: &mut Ui, n: usize) {
     }
 }
 
-/// The atmosphere workbench (D124): its layouts, its own moods made from a shared
-/// daylight, a mood selected and moved on the timeline, a derived atmosphere; and the map
-/// panel's atmosphere picker.
+/// The atmosphere workbench (D124, D182): its layouts, the sun raised, a section switched
+/// off, a derived atmosphere; and the map panel's atmosphere picker.
 fn atmosphere_flows(ui: &mut Ui) {
     use egui::{PointerButton, pos2};
     ui.flow("atmosphere picker");
@@ -869,37 +867,30 @@ fn atmosphere_flows(ui: &mut Ui) {
     ui.settle();
     ui.frames(30);
     ui.check(ui.shows("Stage "), "the workbench shows its stage");
-    if ui.click("Four moods") {
-        ui.frames(10);
-        ui.check(ui.shows("Stage Night"), "four moods show night");
-    }
     if ui.click("A/B") {
         ui.frames(10);
         ui.check(ui.shows("Stage Now"), "A/B shows the atmosphere now");
     }
     ui.click("One");
     ui.frames(4);
+    ui.check(ui.shows("Bearing"), "the sun shows its bearing");
     let before = unsaved(ui);
-    if ui.find("Make its own moods").is_some() {
-        ui.click("Make its own moods");
+    let height = ui.field(|w| w.role == "Slider" && w.label == "Height");
+    if ui.check(height.is_some(), "the sun has a height") {
+        let at = height.expect("checked").rect.center();
+        ui.drag(at, at + egui::vec2(40.0, 0.0), PointerButton::Primary);
         ui.settle();
-        ui.check(unsaved(ui) > before, "its own moods are an edit");
+        ui.check(unsaved(ui) > before, "raising the sun is an edit");
     }
-    let timeline = ui.widgets().iter().find(|w| w.label == "Timeline").cloned();
-    let mood = ui
-        .widgets()
-        .iter()
-        .find(|w| w.label.starts_with("Mood ") || w.label.starts_with("Key "))
-        .cloned();
-    if ui.check(timeline.is_some(), "a timeline") && ui.check(mood.is_some(), "moods on it") {
-        let at = mood.expect("checked").rect.center();
-        ui.click_at(at, PointerButton::Primary);
-        ui.frames(3);
-        ui.check(ui.shows("Holds until"), "a mood selected shows its hours");
-        let hour = timeline.expect("checked").rect.width() / 24.0;
-        ui.drag(at, at + egui::vec2(hour * 0.3, 0.0), PointerButton::Primary);
+    let before = unsaved(ui);
+    let bloom = ui.field(|w| w.role == "CheckBox" && w.label == "Bloom on");
+    if ui.check(bloom.is_some(), "bloom switches on and off") {
+        ui.click_at(
+            bloom.expect("checked").rect.center(),
+            PointerButton::Primary,
+        );
         ui.settle();
-        ui.check(unsaved(ui) > 0, "moving a mood is an edit");
+        ui.check(unsaved(ui) > before, "switching bloom is an edit");
     }
     if ui.click("Derive") {
         ui.settle();
@@ -1147,7 +1138,7 @@ fn map_flows(ui: &mut Ui) {
     ui.settle();
     if open_dropdown(ui, "Water") {
         ui.check(
-            ui.shows("The biome's own") && ui.shows("Still pond"),
+            ui.shows("The biome's own") && ui.shows("Forest pond"),
             "the map's water is a gallery of the water profiles",
         );
         let _ = ui.shoot("editor-ui-gallery-water");
@@ -1305,8 +1296,8 @@ fn map_flows(ui: &mut Ui) {
     ui.click("Map");
     ui.settle();
     ui.check(
-        ui.shows("Direction") && ui.find("Point").is_some(),
-        "Map's panel holds the sun and symmetry",
+        ui.find("Atmosphere").is_some() && ui.find("Point").is_some(),
+        "Map's panel holds the atmosphere and symmetry",
     );
     ui.click("Snow");
     ui.settle();
@@ -2102,8 +2093,8 @@ fn detail_flows(ui: &mut Ui) {
 
 /// The Scatter brush (D164) on Mushroom Grove: the tool by key and the dressed world it turns
 /// to, its labelled controls, a stroke of clover along a rim that lays ordinary scenery,
-/// lily pads on a pond (only on its water, drawn on the surface), the same call twice
-/// alike, erasing, and undo back to the map as it was.
+/// a pond's bank dressed (never its water), the same call twice alike, erasing, and undo
+/// back to the map as it was.
 fn scatter_flows(ui: &mut Ui) {
     use egui::{Key, Modifiers, PointerButton, pos2, vec2};
     use serde_json::{Value, json};
@@ -2144,7 +2135,7 @@ fn scatter_flows(ui: &mut Ui) {
     );
     if open_dropdown(ui, "Scatter set") {
         ui.check(
-            ["Clover", "Lily pads"].iter().all(|s| ui.find(s).is_some()),
+            ["Clover", "Bank"].iter().all(|s| ui.find(s).is_some()),
             "the set's dropdown offers the sets as pictures",
         );
         let _ = ui.shoot("editor-ui-scatter-sets");
@@ -2208,45 +2199,48 @@ fn scatter_flows(ui: &mut Ui) {
     ui.frames(10);
     let _ = ui.shoot("editor-ui-scatter-rim");
 
-    ui.flow("scatter: lily pads");
-    let pads = json!({
-        "map": "mushroom-grove", "op": "scatter", "set": "scatter.lily-pads",
-        "points": [POND, [POND[0] + 4.0, POND[1] + 2.0]], "radius": 16.0, "density": 0.55, "seed": 3,
+    ui.flow("scatter: a pond's bank");
+    let bank = json!({
+        "map": "mushroom-grove", "op": "scatter", "set": "scatter.clover", "mode": "bank",
+        "points": [POND, [POND[0] + 4.0, POND[1] + 2.0]], "radius": 24.0, "density": 0.55, "seed": 3,
     });
-    let first = ui.editor.run_tool("map_scatter", pads.clone());
+    let first = ui.editor.run_tool("map_scatter", bank.clone());
     ui.settle();
-    let with_pads = objects(ui);
+    let with_bank = objects(ui);
     ui.check(
         first
             .as_ref()
             .is_ok_and(|r| r["laid"].as_u64().unwrap_or(0) > 0),
-        "map_scatter lays lily pads on the pond",
+        "map_scatter dresses the pond's bank",
     );
     ui.editor.set_map_camera(POND, 34.0, 0.0, 0.9);
     ui.settle();
     ui.frames(20);
-    let _ = ui.shoot("editor-ui-scatter-water");
+    let _ = ui.shoot("editor-ui-scatter-bank");
     ui.key(Key::Z, Modifiers::COMMAND);
     ui.settle();
-    let _ = ui.editor.run_tool("map_scatter", pads);
+    let _ = ui.editor.run_tool("map_scatter", bank);
     ui.settle();
     let again = objects(ui);
-    ui.check(again == with_pads, "the same call lays the same pieces");
-    let ground = ui.editor.run_tool(
+    ui.check(again == with_bank, "the same call lays the same pieces");
+    let on_water = ui.editor.run_tool(
         "map_scatter",
-        json!({"map": "mushroom-grove", "op": "scatter", "set": "scatter.clover", "mode": "water", "points": [POND]}),
+        json!({"map": "mushroom-grove", "op": "scatter", "set": "scatter.clover", "points": [POND], "radius": 3.0}),
     );
-    ui.check(ground.is_err(), "a ground set refuses the water mode");
+    ui.check(
+        on_water.is_ok_and(|r| r["laid"].as_u64() == Some(0)),
+        "nothing lays on the pond's water",
+    );
 
     ui.flow("scatter: erase and undo");
     let erased = ui.editor.run_tool(
         "map_scatter",
-        json!({"map": "mushroom-grove", "op": "erase", "set": "scatter.lily-pads", "points": [POND], "radius": 30.0}),
+        json!({"map": "mushroom-grove", "op": "erase", "set": "scatter.clover", "points": [POND], "radius": 30.0}),
     );
     ui.settle();
     let left = objects(ui).len();
     ui.check(
-        erased.is_ok_and(|r| r["erased"].as_u64().unwrap_or(0) > 0) && left < with_pads.len(),
+        erased.is_ok_and(|r| r["erased"].as_u64().unwrap_or(0) > 0) && left < with_bank.len(),
         "erasing takes the set's pieces away",
     );
     undo_all(ui, 6);
@@ -2254,122 +2248,6 @@ fn scatter_flows(ui: &mut Ui) {
     ui.check(back, "undo takes every stroke back");
     ui.click("Blocks");
     ui.frames(6);
-}
-
-/// The walk (D180) on Mushroom Grove: Third person beside the view switch and Shift J, the
-/// stand-in on the ground under the view's centre, a second of W walking it at its speed
-/// with the camera after it and its eye at its eye height over the ground, up a ramp, and
-/// Esc back to the RTS camera over where it stands.
-fn walk_flows(ui: &mut Ui) {
-    use egui::{Event, Key, Modifiers};
-    use std::f32::consts::FRAC_PI_2;
-    ui.flow("walk: third person on mushroom grove");
-    ui.editor.select(canopy_editor::Kind::Maps);
-    ui.settle();
-    load_map(ui, "Mushroom", "Mushroom Grove");
-    ui.editor.set_block_view("generated");
-    // Before the south-west start's hall, looking west at it.
-    ui.editor
-        .set_map_camera([278.0, 653.0], 90.0, FRAC_PI_2, 0.95);
-    ui.settle();
-    ui.frames(20);
-    let _ = ui.shoot("editor-ui-walk-rts");
-    ui.check(
-        ui.find("Third person").is_some(),
-        "the view switch offers Third person",
-    );
-    ui.key(Key::J, Modifiers::SHIFT);
-    ui.settle();
-    ui.frames(20);
-    let Some(start) = ui.editor.walk_probe() else {
-        ui.check(false, "Shift J walks");
-        return;
-    };
-    ui.check(
-        (start.feet.x - 278.0).abs() < 0.01 && (start.feet.z - 653.0).abs() < 0.01,
-        "the stand-in stands under the centre of the view",
-    );
-    let offered = ui
-        .field(|w| w.role == "ComboBox" && w.label == "Stand-in")
-        .is_some();
-    ui.check(offered, "the walk offers the stand-in");
-    // A unit's eye over the ground under it, wherever it stands.
-    let eye_kept = |p: canopy_editor::WalkProbe| {
-        (p.focus.y - (p.ground + p.eye_height)).abs() < 0.01 && p.eye_height > 0.2
-    };
-    ui.check(eye_kept(start), "the camera follows the stand-in's eye");
-    let hold = |ui: &mut Ui, key: Key, frames: usize| {
-        let event = |pressed| Event::Key {
-            key,
-            physical_key: None,
-            pressed,
-            repeat: false,
-            modifiers: Modifiers::NONE,
-        };
-        ui.send(vec![event(true)]);
-        ui.frames(frames);
-        ui.send(vec![event(false)]);
-        ui.frames(2);
-    };
-    // A second of W (the headless frames are a thirtieth of a second each).
-    hold(ui, Key::W, 30);
-    let Some(walked) = ui.editor.walk_probe() else {
-        ui.check(false, "the walk lasts while walking");
-        return;
-    };
-    let moved = walked.feet.distance(start.feet);
-    ui.check(
-        (moved - walked.speed).abs() < walked.speed * 0.2,
-        &format!(
-            "a second of W walks the stand-in its speed ({moved:.1} of {:.1})",
-            walked.speed
-        ),
-    );
-    ui.check(
-        walked.feet.x < start.feet.x,
-        "W walks the way the view looked",
-    );
-    ui.check(
-        walked.eye.distance(start.eye) > moved * 0.5,
-        "the camera follows the stand-in",
-    );
-    ui.check(
-        eye_kept(walked),
-        "the eye stays at the stand-in's eye height",
-    );
-    let _ = ui.shoot("editor-ui-walk-flat");
-    ui.escape();
-    ui.settle();
-    let stopped = ui.editor.walk_probe().is_none();
-    ui.check(stopped, "Esc stops walking");
-    // Up the ramp near (640, 468), from 3 m to 6 m, walking +x.
-    ui.editor
-        .set_map_camera([622.0, 468.0], 90.0, -FRAC_PI_2, 0.95);
-    ui.settle();
-    ui.key(Key::J, Modifiers::SHIFT);
-    ui.settle();
-    ui.frames(20);
-    let low = ui.editor.walk_probe();
-    hold(ui, Key::W, 42);
-    let high = ui.editor.walk_probe();
-    if let (Some(low), Some(high)) = (low, high) {
-        ui.check(
-            high.ground > low.ground + 1.0,
-            &format!(
-                "the stand-in walks up the ramp ({:.2} to {:.2})",
-                low.ground, high.ground
-            ),
-        );
-        ui.check(eye_kept(high), "on the ramp the eye keeps its height");
-    } else {
-        ui.check(false, "the walk starts again");
-    }
-    let _ = ui.shoot("editor-ui-walk-slope");
-    ui.key(Key::J, Modifiers::SHIFT);
-    ui.settle();
-    let stopped = ui.editor.walk_probe().is_none();
-    ui.check(stopped, "Shift J stops walking");
-    ui.frames(4);
 }
 
 /// The Patch tool (D169) on Patch Bench: the tool by Shift U and its labelled controls, a
@@ -2863,26 +2741,6 @@ fn light_flows(ui: &mut Ui) {
         ui.shows("Placed lights") || ui.find("Put out").is_some(),
         "a click picks a light or clears the selection",
     );
-
-    ui.flow("lights: the sun");
-    ui.click("Map");
-    ui.settle();
-    ui.check(ui.shows("Direction"), "Map's panel holds the sun");
-    if let Some(sun) = ui.find("Sun") {
-        let at = sun.rect.center();
-        ui.drag(at, at + egui::vec2(80.0, -30.0), PointerButton::Primary);
-        ui.settle();
-        ui.check(unsaved(ui) > 0, "dragging the sun turns it");
-        ui.check(
-            ui.find("Atmosphere's").is_some(),
-            "the map sets its own sun",
-        );
-        undo_all(ui, 3);
-    }
-    ui.check(unsaved(ui) == 0, "undo gives the sun back");
-    ui.click("Doodads");
-    ui.click("Lights");
-    ui.settle();
 
     ui.flow("lights: the budget");
     ui.click("Budget");

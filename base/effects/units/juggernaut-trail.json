@@ -13,7 +13,7 @@
       "accent": "#ffd9a0",
       "durationTicks": 40,
       "count": 1,
-      "size": 0.55,
+      "size": 0.275,
       "height": 0,
       "blend": "additive",
       "texture": {
@@ -23,8 +23,8 @@
       },
       "intensity": 4.5,
       "core": 1.0,
-      "length": 2.2,
-      "arcHeight": 4.5
+      "length": 1.1,
+      "arcHeight": 2.25
     },
     {
       "id": "fire",
@@ -34,7 +34,7 @@
       "accent": "#ffffff",
       "durationTicks": 40,
       "count": 34,
-      "size": 1.5,
+      "size": 0.75,
       "height": 0,
       "rides": "tracer",
       "blend": "additive",
@@ -78,7 +78,7 @@
         "mode": "continuous",
         "lifetimeTicks": 16,
         "rate": 80,
-        "speed": 0.6,
+        "speed": 0.3,
         "speedVariation": 0.6,
         "direction": {
           "x": 0,
@@ -88,9 +88,9 @@
         "coneDegrees": 180,
         "gravity": 0.0,
         "drag": 1.5,
-        "spawnRadius": 0.15,
-        "startSize": 1.5,
-        "endSize": 3.0,
+        "spawnRadius": 0.075,
+        "startSize": 0.75,
+        "endSize": 1.5,
         "spin": 0,
         "fadeIn": 0.0,
         "fadeOut": 0.5,
@@ -181,8 +181,8 @@
           }
         ],
         "turbulence": {
-          "strength": 0.44999999999999996,
-          "scale": 1.2,
+          "strength": 0.225,
+          "scale": 0.6,
           "speed": 1.5
         }
       }
@@ -195,7 +195,7 @@
       "accent": "#7a746c",
       "durationTicks": 40,
       "count": 39,
-      "size": 1.7,
+      "size": 0.85,
       "height": 0,
       "rides": "tracer",
       "blend": "normal",
@@ -217,7 +217,7 @@
         "mode": "continuous",
         "lifetimeTicks": 50,
         "rate": 30,
-        "speed": 0.4,
+        "speed": 0.2,
         "speedVariation": 0.6,
         "direction": {
           "x": 0,
@@ -225,11 +225,11 @@
           "z": 0
         },
         "coneDegrees": 180,
-        "gravity": -0.6,
+        "gravity": -0.3,
         "drag": 1.2,
-        "spawnRadius": 0.1,
-        "startSize": 1.7,
-        "endSize": 5.1,
+        "spawnRadius": 0.05,
+        "startSize": 0.85,
+        "endSize": 2.55,
         "spin": 0,
         "fadeIn": 0.0,
         "fadeOut": 0.5,
@@ -274,8 +274,8 @@
           }
         ],
         "turbulence": {
-          "strength": 0.85,
-          "scale": 1.5,
+          "strength": 0.425,
+          "scale": 0.75,
           "speed": 1.0
         }
       }
@@ -288,7 +288,7 @@
       "accent": "#a02a08",
       "durationTicks": 40,
       "count": 20,
-      "size": 0.16,
+      "size": 0.08,
       "height": 0,
       "blend": "additive",
       "intensity": 3.5,
@@ -301,7 +301,7 @@
         "mode": "continuous",
         "lifetimeTicks": 18,
         "rate": 40,
-        "speed": 1.6,
+        "speed": 0.8,
         "speedVariation": 0.6,
         "direction": {
           "x": 0,
@@ -309,11 +309,11 @@
           "z": 0
         },
         "coneDegrees": 180,
-        "gravity": 6.0,
+        "gravity": 3.0,
         "drag": 1.5,
-        "spawnRadius": 0.12,
-        "startSize": 0.16,
-        "endSize": 0.04,
+        "spawnRadius": 0.06,
+        "startSize": 0.08,
+        "endSize": 0.02,
         "spin": 0,
         "fadeIn": 0.0,
         "fadeOut": 0.6,
@@ -332,7 +332,7 @@
       "accent": "#ff5a14",
       "durationTicks": 40,
       "count": 1,
-      "size": 1.0,
+      "size": 0.5,
       "height": 0,
       "rides": "tracer",
       "blend": "normal",
@@ -344,8 +344,8 @@
       "intensity": 1.0,
       "ribbon": {
         "durationTicks": 6,
-        "width": 1.4,
-        "tile": 1.6,
+        "width": 0.7,
+        "tile": 0.8,
         "scroll": 4.0,
         "opacityOverLife": [
           {

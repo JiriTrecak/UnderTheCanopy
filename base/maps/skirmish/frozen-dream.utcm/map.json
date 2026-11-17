@@ -3,13 +3,13 @@
   "camps": [
     {
       "aggression": "players",
-      "aggroRange": 8,
+      "aggroRange": 4,
       "home": {
         "x": 128.0,
         "y": 128.0
       },
       "id": "camp.0",
-      "leash": 18,
+      "leash": 9,
       "members": [
         "camp.0/1",
         "camp.0/2",
@@ -21,13 +21,13 @@
     },
     {
       "aggression": "players",
-      "aggroRange": 8,
+      "aggroRange": 4,
       "home": {
         "x": 100.0,
         "y": 150.0
       },
       "id": "camp.1",
-      "leash": 18,
+      "leash": 9,
       "members": [
         "camp.1/1",
         "camp.1/2"
@@ -36,13 +36,13 @@
     },
     {
       "aggression": "players",
-      "aggroRange": 8,
+      "aggroRange": 4,
       "home": {
         "x": 156.0,
         "y": 106.0
       },
       "id": "camp.2",
-      "leash": 18,
+      "leash": 9,
       "members": [
         "camp.2/1",
         "camp.2/2"
@@ -51,13 +51,13 @@
     },
     {
       "aggression": "players",
-      "aggroRange": 8,
+      "aggroRange": 4,
       "home": {
         "x": 172.0,
         "y": 126.0
       },
       "id": "camp.3",
-      "leash": 18,
+      "leash": 9,
       "members": [
         "camp.3/1",
         "camp.3/2"
@@ -66,13 +66,13 @@
     },
     {
       "aggression": "players",
-      "aggroRange": 8,
+      "aggroRange": 4,
       "home": {
         "x": 84.0,
         "y": 130.0
       },
       "id": "camp.4",
-      "leash": 18,
+      "leash": 9,
       "members": [
         "camp.4/1",
         "camp.4/2"
@@ -218,8 +218,8 @@
       "id": "base.1",
       "kind": "main",
       "player": 1,
-      "x": 193.5,
-      "z": 41.5,
+      "x": 194.5,
+      "z": 42.5,
       "turn": "w",
       "fruit": "building.neutral.physalis",
       "decal": {
@@ -231,8 +231,8 @@
       "id": "base.2",
       "kind": "main",
       "player": 2,
-      "x": 73.5,
-      "z": 213.5,
+      "x": 74.5,
+      "z": 214.5,
       "turn": "w",
       "fruit": "building.neutral.physalis",
       "decal": {
@@ -243,8 +243,8 @@
     {
       "id": "base.3",
       "kind": "expansion",
-      "x": 201.5,
-      "z": 85.5,
+      "x": 202.5,
+      "z": 86.5,
       "turn": "e",
       "fruit": "building.neutral.physalis",
       "decal": {
@@ -255,8 +255,8 @@
     {
       "id": "base.4",
       "kind": "expansion",
-      "x": 45.5,
-      "z": 149.5,
+      "x": 46.5,
+      "z": 150.5,
       "turn": "sw",
       "fruit": "building.neutral.physalis",
       "decal": {
@@ -267,8 +267,8 @@
     {
       "id": "base.5",
       "kind": "expansion",
-      "x": 233.5,
-      "z": 121.5,
+      "x": 234.5,
+      "z": 122.5,
       "turn": "s",
       "fruit": "building.neutral.physalis",
       "decal": {
@@ -279,8 +279,8 @@
     {
       "id": "base.6",
       "kind": "expansion",
-      "x": 25.5,
-      "z": 73.5,
+      "x": 26.5,
+      "z": 74.5,
       "turn": "s",
       "fruit": "building.neutral.physalis",
       "decal": {
@@ -291,8 +291,8 @@
     {
       "id": "base.7",
       "kind": "expansion",
-      "x": 93.5,
-      "z": 29.5,
+      "x": 94.5,
+      "z": 34.5,
       "turn": "s",
       "fruit": "building.neutral.physalis",
       "decal": {
@@ -303,8 +303,8 @@
     {
       "id": "base.8",
       "kind": "expansion",
-      "x": 125.5,
-      "z": 193.5,
+      "x": 130.5,
+      "z": 194.5,
       "turn": "e",
       "fruit": "building.neutral.physalis",
       "decal": {
@@ -315,8 +315,8 @@
     {
       "id": "base.9",
       "kind": "expansion",
-      "x": 57.5,
-      "z": 65.5,
+      "x": 58.5,
+      "z": 66.5,
       "turn": "n",
       "fruit": "building.neutral.physalis",
       "decal": {
@@ -327,8 +327,8 @@
     {
       "id": "base.10",
       "kind": "expansion",
-      "x": 201.5,
-      "z": 189.5,
+      "x": 202.5,
+      "z": 190.5,
       "turn": "s",
       "fruit": "building.neutral.physalis",
       "decal": {

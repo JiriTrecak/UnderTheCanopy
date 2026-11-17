@@ -625,13 +625,13 @@ fn strategic(
                     && (t.unit || spell.targeting.include_buildings == Some(true))
                     && side(t) == Side::Ally
                     && t.id != caster.id
-                    && d > 144.0
+                    && d > 36.0
                     && d <= range * range
             })
             .map(|t| {
                 let threat = enemies
                     .iter()
-                    .filter(|e| d2((e.x(), e.y()), (t.x(), t.y())) <= 64.0)
+                    .filter(|e| d2((e.x(), e.y()), (t.x(), t.y())) <= 16.0)
                     .count();
                 (t.id, threat)
             })
@@ -642,7 +642,7 @@ fn strategic(
     }
     if intent == AiIntent::Escape
         && (f64::from(caster.hp) > f64::from(caster.max_hp) * 0.5
-            || !enemies.iter().any(|e| d2((e.x(), e.y()), here) <= 100.0))
+            || !enemies.iter().any(|e| d2((e.x(), e.y()), here) <= 25.0))
     {
         return Vec::new();
     }
@@ -671,7 +671,7 @@ fn strategic(
             let theta =
                 (f64::from(i) + f64::from(caster.id.0 % 16)) / 16.0 * std::f64::consts::PI * 2.0;
             let radius = range.min(if intent == AiIntent::Escape {
-                16.0
+                8.0
             } else {
                 128.0
             }) * f64::from(ring)

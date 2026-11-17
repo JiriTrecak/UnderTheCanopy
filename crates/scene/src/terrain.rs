@@ -14,15 +14,12 @@
 
 use canopy_content::{
     assets::landscape::{AssetKind, LandscapeAsset, Projection, Shading},
-    map::{
-        MAP_HALO, UtcMap,
-        blocks::{BlockKind, Blocks},
-    },
+    map::{MAP_HALO, UtcMap},
 };
 use canopy_render::{
-    environment::{BiomeConfig, Hex, TREE_COVER_RADIUS},
-    terrain::{EdgeSheet, LayerKind, Surroundings, TerrainDesc, TerrainLayer, TextureGrid},
-    water::{Calm, DEFAULT_WAVES, WaterDesc, WaterProfile, WaterWaves},
+    environment::{BiomeConfig, TREE_COVER_RADIUS},
+    terrain::{EdgeSheet, LayerKind, TerrainDesc, TerrainLayer, TextureGrid},
+    water::WaterDesc,
 };
 use std::collections::BTreeMap;
 
@@ -55,9 +52,6 @@ pub struct Grids<'a> {
     pub water: &'a [f32],
     pub grass: &'a [f32],
     pub rock: &'a [f32],
-    /// Vertices under a thin sheet of water, which lies on the painted ground: no
-    /// waterbed of their own. Empty for none.
-    pub sheet: &'a [bool],
 }
 
 /// Which layer a paint layer feeds.
@@ -148,11 +142,7 @@ pub fn vertex_weights(
         masks[SOIL][i] = 255;
         masks[GRASS][i] = round_u8(grass * ((ground - water) / 0.2).clamp(0.0, 1.0));
         masks[DIRT][i] = round_u8(road);
-        let under = if g.sheet.get(i).copied().unwrap_or(false) {
-            0.0
-        } else {
-            (water - ground + 0.1) * 5.0
-        };
+        let under = (water - ground + 0.1) * 5.0;
         masks[WATERBED][i] = round_u8(under.max(bed).clamp(0.0, 1.0));
         masks[STONES][i] = round_u8(stones);
         masks[ROCK][i] = round_u8(rock);
@@ -224,14 +214,11 @@ struct Painted<'a> {
     cliff: bool,
 }
 
-/// A catalogue water profile as the renderer draws it (linear colours; old
-/// `DEFAULT_WATER_WAVES` when it declares no swells).
-/// Unreal's Single Layer Water as the renderer takes it (D182).
-fn unreal_water(
-    u: &canopy_content::assets::landscape::UnrealWater,
-) -> canopy_render::water::UnrealWater {
+/// A catalogue water profile as the renderer draws it: Unreal's Single Layer Water (D182).
+pub fn water_profile(water: &canopy_content::assets::landscape::WaterProfile) -> WaterDesc {
+    let u = &water.unreal;
     let v3 = |v: [f64; 3]| v.map(|x| x as f32);
-    canopy_render::water::UnrealWater {
+    let unreal = canopy_render::water::UnrealWater {
         absorption: v3(u.absorption),
         scattering: v3(u.scattering),
         anisotropy: u.anisotropy as f32,
@@ -251,77 +238,8 @@ fn unreal_water(
         distant_power: u.distant_power as f32,
         ripple_speed: u.ripple_speed as f32,
         bend: u.bend as f32,
-    }
-}
-
-pub fn water_profile(
-    water: &canopy_content::assets::landscape::WaterProfile,
-) -> Result<WaterProfile, String> {
-    let color = |hex: &str| {
-        let text = format!("\"{hex}\"");
-        serde_json::from_str::<Hex>(&text)
-            .map(|h| h.linear().to_array())
-            .map_err(|e| e.to_string())
     };
-    // `calm` scales the fine fields, written for its middle, and brings the wind (D171).
-    let calm = water.calm.map_or(Calm::NONE, |c| Calm::of(c as f32));
-    let mut waves = water.waves.as_ref().map_or(DEFAULT_WAVES, |w| WaterWaves {
-        height: w.height as f32,
-        length: w.length as f32,
-        speed: w.speed as f32,
-        depth_start: w.depth_start as f32,
-        depth_end: w.depth_end as f32,
-        shallow_strength: w.shallow_strength as f32,
-        shore_width: w.shore_width as f32,
-        crest_strength: w.crest_strength as f32,
-    });
-    waves.height *= calm.swell;
-    Ok(WaterProfile {
-        shallow: color(&water.shallow_color)?,
-        deep: color(&water.deep_color)?,
-        clarity: water.clarity as f32,
-        ripple_scale: water.ripple_scale as f32,
-        ripple_strength: water.ripple_strength as f32 * calm.ripples,
-        foam_strength: water.foam_strength as f32,
-        reflection_strength: water.reflection_strength as f32,
-        caustic_strength: water.caustic_strength as f32,
-        caustic_color: match &water.caustic_color {
-            Some(hex) => Some(color(hex)?),
-            None => None,
-        },
-        cloud_strength: water.cloud_strength as f32,
-        flow_speed: water.flow_speed as f32,
-        glint: water.glint.unwrap_or(0.0) as f32,
-        waves,
-        ice: match &water.ice {
-            Some(ice) => canopy_render::water::WaterIce {
-                width: ice.width as f32,
-                floes: ice.floes as f32,
-                cracks: ice.cracks as f32,
-                color: color(&ice.color)?,
-            },
-            None => Default::default(),
-        },
-        sky: match &water.sky {
-            Some(sky) => Some(canopy_render::water::WaterSky {
-                zenith: color(&sky.zenith)?,
-                horizon: color(&sky.horizon)?,
-                clouds: sky.clouds.clamp(0.0, 1.0) as f32,
-            }),
-            None => None,
-        },
-        bank: match &water.bank_color {
-            Some(hex) => color(hex)?,
-            None => canopy_render::water::DEFAULT_BANK,
-        },
-        foam: match &water.foam_color {
-            Some(hex) => color(hex)?,
-            None => canopy_render::water::DEFAULT_FOAM,
-        },
-        motes: water.motes.unwrap_or(0.0).clamp(0.0, 1.0) as f32,
-        patches: water.patches.unwrap_or(0.0).clamp(0.0, 1.0) as f32,
-        wind: calm.wind,
-    })
+    WaterDesc { unreal }
 }
 
 /// The voids of `data`'s blocks over the ground `heights` (the generator's), in the
@@ -618,27 +536,12 @@ pub fn build(
         })
         .collect();
     let cliffs: Vec<bool> = customs.iter().map(|c| c.cliff).collect();
-    // A biome with a water of its own for painted shallows: they are a thin sheet over
-    // the ground painted there.
-    let shallows = biome.shallow_water.as_ref().and_then(|_| {
-        let blocks = Blocks::of(data)?.ok()?;
-        Some(crate::generate::classify(&blocks, span as usize))
-    });
-    let sheet: Vec<bool> = shallows.as_ref().map_or_else(Vec::new, |cells| {
-        (0..w * w)
-            .map(|i| {
-                cells.by(i % w, i / w, |k| k == BlockKind::Shallow)
-                    && !cells.by(i % w, i / w, |k| k == BlockKind::Deep)
-            })
-            .collect()
-    });
     let grids = Grids {
         vertices: w,
         heights: &decoded.heights,
         water: &decoded.water_heights,
         grass: &grass_cover,
         rock: &decoded.rock,
-        sheet: &sheet,
     };
     let extras = fixed.len() - FIXED;
     let soft: Vec<bool> = fixed.iter().map(|l| l.fade > 0.0).collect();
@@ -762,67 +665,18 @@ pub fn build(
         });
     }
 
-    let profile_of = |id: &str| {
-        catalogue
-            .get(id)
-            .and_then(|a| a.water.as_ref())
-            .ok_or_else(|| format!("{id} is not a catalogue water profile"))
-            .and_then(water_profile)
-    };
+    // The map's chosen water (D171), else its biome's. The map's per-cell profiles and
+    // flow (`waterProfiles`, `waterFlow`) are kept in its file but not drawn.
     let chosen = map
-        .landscape
-        .as_ref()
-        .and_then(|l| l.environment.water.as_deref());
-    let mut profiles =
-        vec![profile_of(chosen.unwrap_or(&biome.water)).map_err(|e| format!("map water: {e}"))?];
-    for id in &decoded.water_profiles {
-        profiles.push(profile_of(id)?);
-    }
-    let mut flow: Vec<[u8; 4]> = decoded
-        .water_flow
-        .iter()
-        .map(|f| [f.x, f.z, f.foam, f.profile])
-        .collect();
-    // Painted shallows take the biome's shallow water where the map names no profile, and
-    // so does the ground their soft banks reach (three cells), so the sheet thins out to
-    // its waterline as one water and no cell's edge shows in it.
-    if let (Some(id), Some(cells)) = (&biome.shallow_water, &shallows)
-        && profiles.len() < canopy_render::water::MAX_PROFILES
-    {
-        const BANK: usize = 3;
-        let slot = profiles.len() as u8;
-        profiles.push(profile_of(id).map_err(|e| format!("biome shallow water: {e}"))?);
-        let side = span as usize;
-        let shallow = |x: usize, z: usize| cells.kind[z * side + x] == BlockKind::Shallow;
-        for (i, cell) in flow.iter_mut().enumerate().take(side * side) {
-            let (x, z) = (i % side, i / side);
-            let near = || {
-                (z.saturating_sub(BANK)..=(z + BANK).min(side - 1)).any(|nz| {
-                    (x.saturating_sub(BANK)..=(x + BANK).min(side - 1)).any(|nx| shallow(nx, nz))
-                })
-            };
-            if cell[3] == 0 && cells.kind[i] != BlockKind::Deep && near() {
-                cell[3] = slot;
-            }
-        }
-    }
-    let unreal = map
         .landscape
         .as_ref()
         .and_then(|l| l.environment.water.as_deref())
         .unwrap_or(&biome.water);
-    let unreal = catalogue
-        .get(unreal)
+    let water = catalogue
+        .get(chosen)
         .and_then(|a| a.water.as_ref())
-        .and_then(|w| w.unreal.as_ref())
-        .map(unreal_water);
-    let water = WaterDesc {
-        profiles,
-        flow,
-        decals: Vec::new(),
-        unreal,
-    };
-    let s = &biome.surroundings;
+        .map(water_profile)
+        .ok_or_else(|| format!("map water: {chosen} is not a catalogue water profile"))?;
     let abyss = abyss(data, &decoded.heights, biome);
     let terrain = TerrainDesc {
         abyss,
@@ -839,12 +693,6 @@ pub fn build(
             cell_size: layout.cell_size as f32,
             cells: layout.cells,
         },
-        surroundings: Some(Surroundings {
-            floor_texture: format!("{}/albedo.png", s.floor_texture),
-            floor_color: s.floor_color.linear().to_array(),
-            haze_color: s.haze_color.linear().to_array(),
-            haze: [s.haze_start, s.haze_end],
-        }),
         shade: decoded.shade,
         overlay: decoded
             .overlay
@@ -871,7 +719,6 @@ mod tests {
             water,
             grass: zero,
             rock: zero,
-            sheet: &[],
         }
     }
 
@@ -963,7 +810,6 @@ mod tests {
             water: &water,
             grass: &grass,
             rock: &zero,
-            sheet: &[],
         };
         let masks = vertex_weights(&g, &[], 0, &[], &[]);
         // x = 0: under water (waterbed, no grass); x = 4: dry, grass.

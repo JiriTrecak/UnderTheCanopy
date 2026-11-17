@@ -1,6 +1,6 @@
 """Cuts one shape out of a cut-out sheet (a transparent gpt-image sheet, or one on white)
-as its own small texture asset: straight alpha, colour bled into the transparent texels,
-for a biome's falling-leaf motes (`motes.leafTexture`) or any single sprite.
+as its own small texture asset (a single sprite): straight alpha, colour bled into the
+transparent texels.
 
     "$(ls /Applications/Blender.app/Contents/Resources/*/python/bin/python3* | head -1)" \\
         tools/terrain/build_sprite.py <asset name> <sheet.png> <shape index> [--size 256]

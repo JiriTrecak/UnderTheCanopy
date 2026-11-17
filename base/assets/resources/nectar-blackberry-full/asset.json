@@ -39,7 +39,7 @@
   },
   "license": "Generated with Tripo (image to 3D) from a gpt-image-2 concept for Under the Canopy (art/styles/nectar-*.webp); made game-ready by tools/props/import_tripo.py (tools/props/nectar_fruit.json).",
   "display": {
-    "scale": 1,
-    "healthHeight": 21
+    "scale": 0.5,
+    "healthHeight": 10.5
   }
 }

@@ -360,8 +360,8 @@ fn beam(cue: &CueView, l: &EffectLayer, age: f32, opacity: f32, out: &mut Effect
     let dir = (b - a) / length;
     let side = dir.cross(Vec3::Y).try_normalize().unwrap_or(Vec3::X);
     let up = side.cross(dir);
-    let jitter = cue.spread.unwrap_or(0.3);
-    let joints = ((length / 1.5).ceil() as u32).clamp(2, 12);
+    let jitter = cue.spread.unwrap_or(0.15);
+    let joints = ((length / 0.75).ceil() as u32).clamp(2, 12);
     let flicker = (age * 15.0).floor() as u32;
     let unit = |h: u32| f32::from((h & 0xffff) as u16) / 65535.0 * 2.0 - 1.0;
     let point = |i: u32| {
@@ -856,9 +856,9 @@ impl EffectEvaluator {
                     out.ribbons.push(RibbonQuad {
                         p: [
                             v4(p.base, 0.035 * fa),
-                            v4(p.tip, 0.24 * fa),
-                            v4(q.tip, 0.24 * fb),
-                            v4(q.base, 0.035 * fb),
+                            v4(p.tip, 0.12 * fa),
+                            v4(q.tip, 0.12 * fb),
+                            v4(q.base, 0.0175 * fb),
                         ],
                         color: [0.95, 0.80, 0.54, 1.0],
                         look: [1.0, 0.0, 0.0, 0.0],
@@ -1283,7 +1283,6 @@ impl EffectEvaluator {
                         l.color[2],
                         opacity.clamp(0.0, 1.0) * 0.999,
                     ],
-                    shadow_only: false,
                     activity: 0.0,
                     aim: None,
                     posed: None,
@@ -1464,7 +1463,7 @@ impl EffectEvaluator {
         let dir = (b - a) / length;
         let side = dir.cross(Vec3::Y).try_normalize().unwrap_or(Vec3::X);
         let up = side.cross(dir);
-        let jitter = cue.spread.unwrap_or(0.3);
+        let jitter = cue.spread.unwrap_or(0.15);
         let width = cue.size;
         let flicker = (age * 20.0).floor() as u32;
         let hash = |x: u32| {
@@ -1669,7 +1668,7 @@ impl EffectEvaluator {
         let impact = rain.impact.as_ref();
         let mut e = base;
         e.shape[2] = spread;
-        e.shape[3] = l.length.unwrap_or(1.8);
+        e.shape[3] = l.length.unwrap_or(0.9);
         e.color[3] = l.intensity.unwrap_or(1.0);
         e.e0 = [rain.back[0], rain.back[1], rain.back[2], fall];
         e.e1 = [
@@ -1719,7 +1718,6 @@ impl EffectEvaluator {
                         l.color[2],
                         l.intensity.unwrap_or(1.0).clamp(0.0, 1.0),
                     ],
-                    shadow_only: false,
                     activity: 1.0,
                     aim: None,
                     posed: None,
@@ -1818,7 +1816,6 @@ impl EffectEvaluator {
                     l.color[2],
                     if opacity >= 1.0 { 1.0 } else { opacity },
                 ],
-                shadow_only: false,
                 activity: 0.0,
                 aim: None,
                 posed: None,

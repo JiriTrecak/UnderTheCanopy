@@ -26,7 +26,7 @@ use std::collections::BTreeMap;
 /// How close to the mound's mouth a unit must come to go under, in cells; a body broader
 /// than that (a hero) only has to come within two cells of its own radius, since it cannot
 /// stand nearer the mound.
-const MOUTH: i64 = 3;
+const MOUTH: i64 = 2;
 /// A trip must save this much time over walking to be worth it, in ticks.
 const MARGIN_TICKS: i64 = 80;
 /// Slack beyond twice the straight walk to the mouth and the queue before a unit that has
@@ -292,7 +292,7 @@ pub fn tick(state: &mut State, catalog: &Catalog, spatial: &mut Spatial) {
                 }
                 let (entry, exit) = (entry.expect("entry"), exit.expect("exit"));
                 let reach =
-                    (MOUTH as f64).max(spatial.profiles.get(e.definition).body.radius + 2.0);
+                    (MOUTH as f64).max(spatial.profiles.get(e.definition).body.radius + 1.0);
                 let near = distance(e.position, mouth(catalog, entry)) <= reach;
                 let open = state
                     .tunnels

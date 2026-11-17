@@ -13,36 +13,36 @@
       {
         "definition": "unit.beetles.worker",
         "offset": {
-          "x": -6,
-          "y": 14
+          "x": -4,
+          "y": 7
         }
       },
       {
         "definition": "unit.beetles.worker",
         "offset": {
-          "x": -3,
-          "y": 14
+          "x": -2,
+          "y": 7
         }
       },
       {
         "definition": "unit.beetles.worker",
         "offset": {
           "x": 0,
-          "y": 14
+          "y": 7
         }
       },
       {
         "definition": "unit.beetles.worker",
         "offset": {
-          "x": 3,
-          "y": 14
+          "x": 2,
+          "y": 7
         }
       },
       {
         "definition": "unit.beetles.worker",
         "offset": {
-          "x": 6,
-          "y": 14
+          "x": 4,
+          "y": 7
         }
       }
     ],
@@ -51,7 +51,7 @@
       {
         "item": "item.nectar",
         "workers": 5,
-        "radius": 40
+        "radius": 20
       }
     ],
     "hero": {
@@ -63,7 +63,7 @@
       ],
       "offset": {
         "x": 0,
-        "y": -16
+        "y": -8
       }
     }
   },
@@ -100,7 +100,7 @@
   ],
   "construction": {
     "scaffold": "asset.models.construction.beetles",
-    "padding": 0.4,
+    "padding": 0.2,
     "revealAt": 0.95,
     "retractUntil": 0.985,
     "dustEffect": "effect.construction.dust",

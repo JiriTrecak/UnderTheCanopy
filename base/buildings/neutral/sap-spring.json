@@ -3,16 +3,16 @@
   "model": "asset.models.props.neutral-sap-spring",
   "icon": "asset.portraits.buildings.neutral-sap-spring",
   "footprint": {
-    "width": 12,
-    "depth": 12
+    "width": 6,
+    "depth": 6
   },
   "entrance": {
     "x": 0.5,
-    "y": 6.5
+    "y": 3.5
   },
   "behaviors": {},
   "restoration": {
-    "radius": 8,
+    "radius": 4,
     "intervalTicks": 40,
     "health": 3,
     "healthPermille": 15

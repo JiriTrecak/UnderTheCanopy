@@ -2,7 +2,7 @@
   "id": "behavior-set.ground-army",
   "behaviors": {
     "movement": {
-      "speed": 4,
+      "speed": 2,
       "turnRate": 720
     },
     "playerControl": {}

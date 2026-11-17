@@ -379,12 +379,12 @@ fn player_starts_are_playable() {
             "without gaps",
         ),
         (
-            json!([start(1, 4.5, "setup.test"), start(2, 200.5, "setup.test")]),
+            json!([start(1, 2.5, "setup.test"), start(2, 200.5, "setup.test")]),
             "Player 1 needs a building-grid-aligned start",
         ),
         (
-            json!([start(1, 40.5, "setup.test"), start(2, 50.5, "setup.test")]),
-            "at least 20 cells apart",
+            json!([start(1, 40.5, "setup.test"), start(2, 46.5, "setup.test")]),
+            "at least 10 cells apart",
         ),
     ] {
         fails(with("/playerStarts", starts), expected);

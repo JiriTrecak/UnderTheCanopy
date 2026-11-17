@@ -23,7 +23,7 @@ pub fn next_version() -> u64 {
 }
 
 /// `map` drawn on the zinc stage: plain zinc with a faint grid (or, without the grid in
-/// the pack, the biome's rock tinted so it averages zinc), without the forest around it.
+/// the pack, the biome's rock tinted so it averages zinc).
 pub fn zinc_ground(
     world: &canopy_sim::World,
     map: &UtcMap,
@@ -42,7 +42,6 @@ pub fn zinc_ground(
     terrain.rock = floats(1.0, &terrain.rock);
     terrain.grass = floats(0.0, &terrain.grass);
     let mut scene = canopy_scene::build(world, &map, pack, look).map_err(|e| e.to_string())?;
-    scene.world.forest = None;
     if let Some(desc) = &mut scene.world.terrain {
         neutral(desc, pack);
     }
@@ -88,7 +87,6 @@ fn neutral(desc: &mut TerrainDesc, pack: &Pack) {
     }
     base.painted = true;
     desc.layers.truncate(1);
-    desc.surroundings = None;
 }
 
 /// The average linear colour of a texture (its smallest level).

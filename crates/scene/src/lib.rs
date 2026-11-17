@@ -9,7 +9,6 @@ pub mod damage;
 pub mod details;
 pub mod effects;
 pub mod fog;
-pub mod follow;
 pub mod generate;
 pub mod interpolate;
 pub mod live;
@@ -27,11 +26,9 @@ use anyhow::{Context, Result, bail};
 use canopy_content::{Content, map::UtcMap};
 use canopy_render::{
     World,
-    environment::{BiomeConfig, CONFIG_FOLDER, Hex, LightingConfig},
+    environment::{BiomeConfig, CONFIG_FOLDER, Hex},
     statics::Glow,
-    surroundings::{ForestDesc, TrunkRing},
     terrain::TerrainDesc,
-    water::WaterConfig,
 };
 use canopy_sim::{MatchSetup, Slot, SlotKind};
 use serde::Deserialize;
@@ -176,17 +173,15 @@ impl Glows {
 /// The configuration a map's look needs.
 #[derive(Clone)]
 pub struct Look {
-    pub lighting: LightingConfig,
     pub biome: BiomeConfig,
     pub players: Players,
     pub glows: Glows,
-    pub water: WaterConfig,
 }
 
 impl Look {
     /// The look of a match on `map` (D118, `canopy_render::look`): its biome (or
     /// `biome`, a preview) from `content`'s packages under the map's atmosphere (or
-    /// `atmosphere`, a preview; else the biome's default), with the map's overrides.
+    /// `atmosphere`, a preview; else the biome's default), with the map's fog over it.
     pub fn for_map(
         data: &Path,
         content: &Content,
@@ -194,7 +189,6 @@ impl Look {
         biome: Option<&str>,
         atmosphere: Option<&str>,
     ) -> Result<Self> {
-        let lighting = LightingConfig::load(data)?;
         let mut sources = canopy_render::look::Sources::base(data);
         sources.biomes.extend(content.biomes.clone());
         for (id, document) in &content.atmospheres {
@@ -204,35 +198,21 @@ impl Look {
                 .insert(id.clone(), (file, document.clone()));
         }
         let environment = map.landscape.as_ref().map(|l| &l.environment);
+        // An absent fog is no override (`null` would remove the atmosphere's).
         let overrides = environment
-            .map(|e| {
-                serde_json::json!({
-                    "light": e.light,
-                    "grade": e.grade,
-                    "fog": e.fog,
-                })
-            })
-            .map(|mut v| {
-                // Absent overrides are no overrides (`null` would remove the field).
-                if let Some(o) = v.as_object_mut() {
-                    o.retain(|_, v| !v.is_null());
-                }
-                v
-            });
+            .and_then(|e| e.fog.as_ref())
+            .map(|fog| serde_json::json!({ "fog": fog }));
         let atmosphere = atmosphere.or(environment.and_then(|e| e.atmosphere.as_deref()));
         let biome = canopy_render::look::load(
             &sources,
             biome.unwrap_or(map.biome()),
             atmosphere,
             overrides.as_ref(),
-            &lighting,
         )?;
         Ok(Self {
-            lighting,
             biome,
             players: Players::load(data)?,
             glows: Glows::load(data)?,
-            water: WaterConfig::load(data)?,
         })
     }
 
@@ -255,14 +235,11 @@ impl Look {
 
     /// Reads `config/` for the map's biome.
     pub fn load(data: &Path, biome: &str) -> Result<Self> {
-        let lighting = LightingConfig::load(data)?;
-        let biome = BiomeConfig::load(data, biome, &lighting)?;
+        let biome = BiomeConfig::load(data, biome)?;
         Ok(Self {
-            lighting,
             biome,
             players: Players::load(data)?,
             glows: Glows::load(data)?,
-            water: WaterConfig::load(data)?,
         })
     }
 }
@@ -312,7 +289,7 @@ pub struct MapScene {
     pub colors: Vec<[f32; 3]>,
     /// Static instance of each tree entity.
     pub tree_slots: BTreeMap<canopy_sim::entity::EntityId, usize>,
-    /// The simulation's terrain (bridge decks for the water's wakes).
+    /// The simulation's terrain (its bridge decks).
     pub sim_terrain: Arc<canopy_sim::terrain::Terrain>,
     /// The scenery's looping effects (D118), which the presenter hands the render thread.
     pub scenery_effects: Vec<statics::SceneryEffectSpot>,
@@ -321,7 +298,7 @@ pub struct MapScene {
 }
 
 impl MapScene {
-    /// Water and walking heights for the ripple emitter.
+    /// Water and walking heights (bridge decks too), for what lies on them.
     pub fn water_field(&self) -> live::SceneWater<'_> {
         live::SceneWater {
             desc: self.terrain(),
@@ -425,13 +402,6 @@ pub fn build(
         generated.as_ref().map_or(&[][..], |g| g.lips.as_slice()),
         &look.biome,
     );
-    let forest = look
-        .biome
-        .surroundings
-        .forest
-        .as_ref()
-        .map(|f| forest(f, &look.biome, map.size, pack))
-        .transpose()?;
     let scenery: statics::SceneryModels = pack
         .scenery()?
         .prototypes
@@ -440,9 +410,7 @@ pub fn build(
         .collect();
     let colors = player_colors(&look.players, map);
     let mut sockets = socket_finder(pack);
-    let mut scene = statics::build(world, content, map, &scenery, &surface, &mut sockets);
-    let mut water = water;
-    water.decals = std::mem::take(&mut scene.water_decals);
+    let scene = statics::build(world, content, map, &scenery, &surface, &mut sockets);
     let details = details::of_map(
         map,
         generated.as_ref().map(|g| g.standing.as_slice()),
@@ -471,8 +439,6 @@ pub fn build(
             point_lights: scene.lights,
             actor_models: Vec::new(),
             water: Some(water),
-            water_textures: look.water.textures(),
-            forest,
             blockout: None,
             dressing,
             details,
@@ -511,52 +477,6 @@ pub fn build(
     })
 }
 
-/// The biome's forest around the map, with its models found in the pack's scenery.
-pub fn forest(
-    config: &canopy_render::environment::ForestConfig,
-    biome: &BiomeConfig,
-    size: u32,
-    pack: &canopy_assets::Pack,
-) -> Result<ForestDesc> {
-    let scenery = pack.scenery()?;
-    let model = |id: &str| -> Result<String> {
-        scenery
-            .prototypes
-            .iter()
-            .find(|p| p.id == id)
-            .map(|p| p.model.clone())
-            .with_context(|| format!("surroundings: no scenery model {id}"))
-    };
-    Ok(ForestDesc {
-        map_size: size,
-        trunk: model(&config.trunk)?,
-        mushroom: config.mushroom.as_deref().map(model).transpose()?,
-        log: config.log.as_deref().map(model).transpose()?,
-        limb_texture: config
-            .limb_texture
-            .as_ref()
-            .map(|id| format!("{id}/albedo.png")),
-        rings: config
-            .rings
-            .iter()
-            .map(|r| TrunkRing {
-                distance: r.distance,
-                spacing: r.spacing,
-                height: r.height,
-            })
-            .collect(),
-        leaf_colors: config
-            .leaf_colors
-            .iter()
-            .map(|c| c.linear().to_array())
-            .collect(),
-        leaf_spacing: config.leaf_spacing,
-        leaf_length: config.leaf_length,
-        seed: biome.canopy.seed,
-        canopy_height: biome.canopy.height,
-    })
-}
-
 /// The weather `map` asks for (`landscape.environment.weather`), as the renderer draws it.
 pub fn weather_of(map: &canopy_content::map::UtcMap) -> canopy_render::environment::Weather {
     weather_kind(
@@ -576,7 +496,6 @@ pub fn weather_kind(
     match kind {
         Some(WeatherKind::Rain) => Weather::Rain,
         Some(WeatherKind::Snow) => Weather::Snow,
-        Some(WeatherKind::GodRays) => Weather::GodRays,
         Some(WeatherKind::EnchantedForest) => Weather::EnchantedForest,
         Some(WeatherKind::Clear | WeatherKind::Spores) | None => Weather::Clear,
     }

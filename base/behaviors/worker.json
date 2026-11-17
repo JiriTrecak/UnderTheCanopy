@@ -2,8 +2,8 @@
   "id": "behavior-set.worker",
   "behaviors": {
     "movement": {
-      "speed": 4,
-      "walkSpeed": 2,
+      "speed": 2,
+      "walkSpeed": 1,
       "idleWander": true,
       "turnRate": 720
     },

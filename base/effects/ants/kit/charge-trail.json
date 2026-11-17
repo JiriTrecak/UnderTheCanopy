@@ -13,7 +13,7 @@
       "accent": "#f2dcb4",
       "durationTicks": 80,
       "count": 8,
-      "size": 1.0,
+      "size": 0.5,
       "height": 0.0,
       "startTick": 0,
       "blend": "normal",
@@ -26,7 +26,7 @@
         "mode": "continuous",
         "lifetimeTicks": 26,
         "rate": 8,
-        "speed": 1.4,
+        "speed": 0.7,
         "speedVariation": 0.5,
         "direction": {
           "x": 0,
@@ -34,11 +34,11 @@
           "z": 0
         },
         "coneDegrees": 70,
-        "gravity": -0.3,
+        "gravity": -0.15,
         "drag": 1.6,
-        "spawnRadius": 0.8,
-        "startSize": 0.5,
-        "endSize": 1.6,
+        "spawnRadius": 0.4,
+        "startSize": 0.25,
+        "endSize": 0.8,
         "spin": 0,
         "fadeIn": 0.1,
         "fadeOut": 0.7

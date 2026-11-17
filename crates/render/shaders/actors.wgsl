@@ -107,7 +107,6 @@ fn actor_color(in: VsOut, front: bool) -> vec4f {
     let actor = actors[in.instance];
     var f: MaterialFragment;
     f.tint = vec3f(1.0);
-    f.frost = 0.0;
     f.activity = actor.look.y;
     f.frag = in.clip;
     f.world = in.world;
@@ -116,9 +115,6 @@ fn actor_color(in: VsOut, front: bool) -> vec4f {
     f.color = in.color;
     f.owner = actor.color;
     f.front = front;
-    // The atmosphere's unit light lights units and buildings; effect models (tinted)
-    // keep their own look.
-    f.unit = select(0.0, 1.0, all(actor.tint == vec4f(1.0)));
     // Live models move: their emissive pulses keep in step (phase 0) rather than follow
     // where they stand.
     f.phase = 0.0;
@@ -128,7 +124,7 @@ fn actor_color(in: VsOut, front: bool) -> vec4f {
 @fragment
 fn fs_main(in: VsOut, @builtin(front_facing) front: bool) -> SceneOut {
     let shaded = actor_color(in, front);
-    if ((has(ALPHA_MASK) && shaded.a <= select(0.0, 0.5, frame.cascades.w > 0.5)) || dither_discard(1.0 - actors[in.instance].look.x, in.clip.xy)) {
+    if ((has(ALPHA_MASK) && shaded.a <= 0.5) || dither_discard(1.0 - actors[in.instance].look.x, in.clip.xy)) {
         discard;
     }
     return material_out(shaded, in.world);

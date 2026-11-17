@@ -451,7 +451,7 @@ impl Motion {
             f64::from(desired.y) - f64::from(current.y) / 1000.0,
         );
         let body = self.spatial.body_of(e);
-        let target = if (dx * dx + dy * dy).sqrt() <= 7.0 {
+        let target = if (dx * dx + dy * dy).sqrt() <= 3.5 {
             self.spatial
                 .nearest(arrival, 3, Some(id), Some(&body), None, None)
         } else {
@@ -918,7 +918,7 @@ impl Motion {
                         f64::from(current.x) / 1000.0,
                         f64::from(current.y) / 1000.0,
                         leader,
-                    ) < 25.0
+                    ) < 6.25
             });
             if tick < yielding.until && waiting {
                 return;

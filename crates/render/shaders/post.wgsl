@@ -1,38 +1,27 @@
 // The final pass (renderer §4.1, step 9): upscale from the render scale with light
-// sharpening, the biome's post effects (contact shade, bloom, volumetric haze; old
-// atmosphere composite), then display encoding → the one tone mapper → the baked grade
-// volume → vignette.
-//
-// The tone mapper is the old game's hue-preserving highlight shoulder in display space;
-// at knee 0 it is bypassed and values clip at 1, exactly as today's outdoor frames.
+// sharpening, the fog of war on the scene's light, bloom, then the exposure, the natural
+// vignette, the AgX tone curve, display encoding and the grade's look-up table.
 
 struct Post {
-    // x: vignette, y: shoulder knee (0 = clip), z: 1 when the output view encodes sRGB,
-    // w: sharpening (0 at native scale)
+    // x: vignette, y: exposure, z: 1 when the output view encodes sRGB, w: sharpening
+    // (0 at native scale)
     params: vec4f,
-    // x: contact strength, y: bloom strength, z: 1 with haze, w: 0
+    // x: bloom strength (0: none)
     effects: vec4f,
-    // contact and haze texture sizes (texels)
-    sizes: vec4f,
-    // the Unreal model's fog of war: rgb its colour; w: metres between the rings of its
-    // edge's blur (0: none)
+    // the fog of war: rgb its colour; w: metres between the rings of its edge's blur (0: none)
     fog_of_war: vec4f,
     // x: repeats of the edge's noise per metre; y, z: the strength's multiplier and sum;
     // w: texels across the blurred sight (`fog_seen`)
     fog_noise: vec4f,
 }
 
-
-
 @group(1) @binding(2) var scene: texture_2d<f32>;
 @group(1) @binding(3) var grade: texture_3d<f32>;
 @group(1) @binding(4) var linear_sampler: sampler;
 @group(1) @binding(5) var<uniform> post: Post;
-@group(1) @binding(6) var contact_map: texture_2d<f32>;
 @group(1) @binding(7) var bloom_near: texture_2d<f32>;
 @group(1) @binding(8) var bloom_mid: texture_2d<f32>;
 @group(1) @binding(9) var bloom_far: texture_2d<f32>;
-@group(1) @binding(10) var haze_map: texture_2d<f32>;
 @group(1) @binding(11) var fog_noise: texture_2d<f32>;
 // The sight blurred for the fog of war's edge (`fs_sight`), `post.fog_noise.w` texels a row
 // (a buffer: the stage's sampled textures are all taken).
@@ -58,7 +47,7 @@ fn sight_at(uv: vec2f) -> f32 {
     return clamp((light - 0.35294) / 0.64706, 0.0, 1.0);
 }
 
-// The Unreal model's fog of war, a post-process material that runs on
+// The fog of war, a post-process material that runs on
 // the scene's light before the tone mapper. Out of sight the light becomes
 // saturate(0.8 x light + 0.1) x the fog colour with a quarter of its saturation taken; in
 // sight it stays. Between, the sight is blurred over 16 rings of 3 taps weighted by their
@@ -120,66 +109,23 @@ fn blurred_sight(uv: vec2f) -> f32 {
 }
 
 // The blurred sight's picture (`fog_seen`): a texel a `post.fog_noise.w`th of the fog texture.
+// A low-resolution level read with a 3 x 3 tent of bilinear taps a texel apart: a smooth
+// upsample, with none of plain bilinear's blocks.
+fn tent(level: texture_2d<f32>, uv: vec2f) -> vec3f {
+    let texel = 1.0 / vec2f(textureDimensions(level));
+    var sum = vec3f(0.0);
+    for (var y = -1; y <= 1; y++) {
+        for (var x = -1; x <= 1; x++) {
+            let weight = select(1.0, 2.0, x == 0) * select(1.0, 2.0, y == 0);
+            sum += textureSampleLevel(level, linear_sampler, uv + vec2f(f32(x), f32(y)) * texel, 0.0).rgb * weight;
+        }
+    }
+    return sum / 16.0;
+}
+
 @fragment
 fn fs_sight(@builtin(position) frag: vec4f) -> @location(0) vec4f {
     return vec4f(blurred_sight(frag.xy / post.fog_noise.w), 0.0, 0.0, 1.0);
-}
-
-// The Unreal model's tone mapper, built into its look-up table pass: not Unreal's film
-// curve but AgX. The
-// scene's colour goes to ACES AP1 by Unreal's matrix, from AP1 to linear Rec.709 by a matrix
-// without white adaptation, through AgX (inset, log2 over −12.47393…4.026069 stops, its
-// contrast polynomial, outset, a 2.2 power), back to AP1 the same way and out by Unreal's AP1
-// to sRGB. The colour grading between the first two steps is at its defaults (identity).
-// Linear in, linear out.
-fn agx_tone(linear: vec3f) -> vec3f {
-    let ap1 = vec3f(
-        dot(vec3f(0.613191, 0.339512, 0.0473663), linear),
-        dot(vec3f(0.0702069, 0.916336, 0.01345), linear),
-        dot(vec3f(0.0206189, 0.109567, 0.869607), linear),
-    );
-    let rec = vec3f(
-        dot(vec3f(1.73125, -0.604043, -0.0801077), ap1),
-        dot(vec3f(-0.131619, 1.13484, -0.00867943), ap1),
-        dot(vec3f(-0.0245683, -0.12575, 1.06564), ap1),
-    );
-    let inset = vec3f(
-        dot(rec, vec3f(0.842479, 0.0784336, 0.0792237)),
-        dot(rec, vec3f(0.0423282, 0.878469, 0.0791661)),
-        dot(rec, vec3f(0.0423757, 0.0784336, 0.879143)),
-    );
-    let stops = clamp(log2(max(inset, vec3f(1e-6))), vec3f(-12.4739), vec3f(4.02607)) + 12.4739;
-    let x = stops * 0.0606061;
-    let x2 = x * x;
-    let x4 = x2 * x2;
-    let curve = 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + 0.4298 * x2
-        + stops * 0.00721818 - 0.00232;
-    let outset = vec3f(
-        dot(curve, vec3f(1.19688, -0.0980209, -0.0990297)),
-        dot(curve, vec3f(-0.0528969, 1.1519, -0.0989612)),
-        dot(curve, vec3f(-0.0529716, -0.0980434, 1.15107)),
-    );
-    let shown = pow(max(outset, vec3f(0.0)), vec3f(2.2));
-    let back = vec3f(
-        dot(vec3f(0.603203, 0.326327, 0.0479841), shown),
-        dot(vec3f(0.0701292, 0.919895, 0.0127605), shown),
-        dot(vec3f(0.0221824, 0.116076, 0.940793), shown),
-    );
-    return max(vec3f(
-        dot(vec3f(1.70505, -0.621791, -0.0832584), back),
-        dot(vec3f(-0.130257, 1.1408, -0.0105485), back),
-        dot(vec3f(-0.0240033, -0.128969, 1.15297), back),
-    ), vec3f(0.0));
-}
-
-fn shoulder(c: vec3f, knee: f32) -> vec3f {
-    let peak = max(c.r, max(c.g, c.b));
-    if (knee <= 0.0 || peak <= knee) {
-        return c;
-    }
-    let room = max(0.01, 1.0 - knee);
-    let compressed = knee + room * (1.0 - exp(-(peak - knee) / room));
-    return c * compressed / peak;
 }
 
 // The scene at `uv`: one texel at native scale; bilinear with a light unsharp mask
@@ -197,193 +143,38 @@ fn scene_color(uv: vec2f, frag: vec2f) -> vec3f {
     return max(c + (c - n * 0.25) * post.params.w, vec3f(0.0));
 }
 
-// Contact shade upsampled with bilinear weights times depth similarity (old
-// `contactShade`, which compared reconstructed positions). Most of the screen has no
-// shade: when all four texels are unshaded the weights are skipped.
-fn contact_shade(uv: vec2f, depth: f32) -> f32 {
-    let size = post.sizes.xy;
-    let pixel = uv * size - 0.5;
-    let base = floor(pixel);
-    let f = pixel - base;
-    let last = vec2i(size) - 1;
-    var shades: array<f32, 4>;
-    var lowest = 1.0;
-    for (var i = 0; i < 4; i++) {
-        let texel = clamp(vec2i(base) + vec2i(i % 2, i / 2), vec2i(0), last);
-        shades[i] = textureLoad(contact_map, texel, 0).r;
-        lowest = min(lowest, shades[i]);
-    }
-    if (lowest > 0.996) {
-        return 1.0;
-    }
-    var sum = 0.0;
-    var weight = 0.0;
-    for (var i = 0; i < 4; i++) {
-        let offset = vec2f(f32(i % 2), f32(i / 2));
-        let tuv = (base + offset + 0.5) / size;
-        let bilinear = mix(1.0 - f, f, offset);
-        let w = bilinear.x * bilinear.y * exp(-abs(depth_at_uv(tuv) - depth) * 2.0) + 0.00001;
-        sum += shades[i] * w;
-        weight += w;
-    }
-    return sum / weight;
-}
-
-// Depth of field for close cameras: the world beyond a few dozen metres goes soft, as a
-// small creature's eye focused near it would see the forest, and the third-person view
-// reads as tiny against giant scenery. Off at RTS pitches (the view fade). A golden-angle
-// disk over the scene, each tap weighted by its own blur so the sharp foreground never
-// smears into the background.
-const DOF_START: f32 = 40.0;
-const DOF_FULL: f32 = 260.0;
-const DOF_RADIUS: f32 = 0.006;
-const DOF_TAPS: i32 = 24;
-
-fn dof_luminance(c: vec3f) -> f32 {
-    return dot(c, vec3f(0.2126, 0.7152, 0.0722));
-}
-
-fn close_view() -> f32 {
-    return clamp((view.forward.y + 0.65) / 0.3, 0.0, 1.0);
-}
-
-fn blur_of(depth: f32) -> f32 {
-    return smoothstep(DOF_START, DOF_FULL, min(depth, 4000.0));
-}
-
-fn depth_of_field(uv: vec2f, frag: vec2f, color: vec3f, depth: f32, close: f32) -> vec3f {
-    let blur = blur_of(depth) * close;
-    if (blur < 0.01) {
-        return color;
-    }
-    let radius = DOF_RADIUS * blur * vec2f(view.scene.y * view.scene.z, 1.0);
-    // The disk turns per pixel, so its taps never line up into a repeated pattern, and
-    // bright taps count less (a Karis average), so a single glint cannot stamp copies of
-    // itself across the blur.
-    let spin = fract(52.9829189 * fract(dot(floor(frag), vec2f(0.06711056, 0.00583715)))) * 6.2831853;
-    let centre = 1.0 / (1.0 + dof_luminance(color));
-    var sum = color * centre;
-    var weight = centre;
-    for (var i = 0; i < DOF_TAPS; i++) {
-        let r = sqrt((f32(i) + 0.5) / f32(DOF_TAPS));
-        let a = f32(i) * 2.39996 + spin;
-        let tuv = uv + vec2f(cos(a), sin(a)) * r * radius;
-        let tap = textureSampleLevel(scene, linear_sampler, tuv, 0.0).rgb;
-        let w = blur_of(depth_at_uv(tuv)) / (1.0 + dof_luminance(tap));
-        sum += tap * w;
-        weight += w;
-    }
-    return mix(color, sum / weight, blur);
-}
-
-// The haze upsampled the same way.
-fn haze_at(uv: vec2f, depth: f32) -> vec4f {
-    let size = post.sizes.zw;
-    let pixel = uv * size - 0.5;
-    let base = floor(pixel);
-    let f = pixel - base;
-    var sum = vec4f(0.0);
-    var weight = 0.0;
-    var nearest = vec4f(0.0, 0.0, 0.0, 1.0);
-    var nearest_gap = 1e30;
-    // Depth differences count relative to the distance, so far views (close cameras looking
-    // along the forest) keep their edges; a pixel no texel matches takes the closest one.
-    let tolerance = max(0.67, min(depth, 4000.0) * 0.03);
-    for (var y = 0; y < 2; y++) {
-        for (var x = 0; x < 2; x++) {
-            let offset = vec2f(f32(x), f32(y));
-            let tuv = (base + offset + 0.5) / size;
-            let bilinear = mix(1.0 - f, f, offset);
-            // Beyond 4 km is sky (haze.wgsl), resolved edge pixels included.
-            let gap = abs(min(depth_at_uv(tuv), 4000.0) - min(depth, 4000.0));
-            let w = bilinear.x * bilinear.y * exp(-gap / tolerance);
-            let texel = clamp(vec2i(base + offset), vec2i(0), vec2i(size) - 1);
-            let value = textureLoad(haze_map, texel, 0);
-            sum += value * w;
-            weight += w;
-            if (gap < nearest_gap) {
-                nearest_gap = gap;
-                nearest = value;
-            }
-        }
-    }
-    if (weight < 0.001) {
-        return nearest;
-    }
-    return sum / weight;
-}
-
 @fragment
 fn fs_main(in: FullscreenOut) -> @location(0) vec4f {
     var hdr = scene_color(in.uv, in.clip.xy);
-    let effects = post.effects;
-    let close = close_view();
-    if (close > 0.0) {
-        hdr = depth_of_field(in.uv, in.clip.xy, hdr, depth_at_uv(in.uv), close);
-    }
-    if (effects.x > 0.0 || effects.y > 0.0 || effects.z > 0.0) {
-        let depth = depth_at_uv(in.uv);
-        if (effects.x > 0.0) {
-            hdr *= mix(1.0, contact_shade(in.uv, depth), effects.x);
-        }
-        var glow = vec3f(0.0);
-        if (effects.y > 0.0) {
-            // Bloom carries the canopy shade so highlights cannot light the shade back up.
-            glow = (textureSampleLevel(bloom_near, linear_sampler, in.uv, 0.0).rgb * 0.2
-                + textureSampleLevel(bloom_mid, linear_sampler, in.uv, 0.0).rgb * 0.3
-                + textureSampleLevel(bloom_far, linear_sampler, in.uv, 0.0).rgb * 0.5)
-                * effects.y * canopy_light(world_at(in.uv, depth));
-        }
-        if (effects.w <= 0.0) {
-            hdr += glow;
-        }
-        if (effects.z > 0.0) {
-            let fog = haze_at(in.uv, depth);
-            hdr = hdr * fog.a + fog.rgb;
-        }
-        if (effects.w > 0.0) {
-            // Unreal's order: the fog of war material works on the scene with its air, and
-            // the bloom is added in the tone mapper's pass after it.
-            if (post.fog_of_war.w > 0.0 && frame.fog.y > 0.5) {
-                hdr = unreal_fog_of_war(hdr, world_at(in.uv, depth));
-            }
-            hdr += glow;
-        }
-    } else if (effects.w > 0.0 && post.fog_of_war.w > 0.0 && frame.fog.y > 0.5) {
+    // Unreal's order: the fog of war material works on the scene with its air, and the bloom
+    // is added in the tone mapper's pass after it.
+    if (post.fog_of_war.w > 0.0 && frame.fog.y > 0.5) {
         hdr = unreal_fog_of_war(hdr, world_at(in.uv, depth_at_uv(in.uv)));
     }
-    if (effects.w > 0.0) {
-        // The Unreal model: exposure and the vignette on the scene's light, the tone mapper,
-        // display encoding, then the grade's look-up table.
-        var light = hdr * effects.w;
-        // Unreal's natural vignette (cos⁴ falloff), a circle whatever the aspect
-        let dims = vec2f(textureDimensions(scene));
-        let aspect = dims.x / dims.y;
-        let pos = (in.uv * 2.0 - 1.0) * vec2f(1.0, 1.0 / aspect) * (sqrt(2.0) / sqrt(1.0 + aspect * aspect))
-            * post.params.x;
-        let falloff = 1.0 / (dot(pos, pos) + 1.0);
-        light *= falloff * falloff;
-        // Unreal's look-up table pass (its LUT combine shader): the
-        // tone mapper first (here AgX), its result display-encoded, and the grading table looked up with
-        // that (Unreal's 16³ tables at c × 15/16 + ½/16, mixed by its weights; ours is baked
-        // into `grade` already mixed).
-        let size = f32(textureDimensions(grade).x);
-        let toned = clamp(srgb_encode(agx_tone(light)), vec3f(0.0), vec3f(1.0));
-        let film = textureSampleLevel(grade, linear_sampler, toned * ((size - 1.0) / size) + 0.5 / size, 0.0).rgb;
-        if (post.params.z > 0.5) {
-            return vec4f(srgb_decode(film), 1.0);
-        }
-        // (their tone mapper leaves a luma in alpha for the anti-aliasing pass)
-        return vec4f(film, clamp(dot(film, vec3f(0.299, 0.587, 0.114)), 0.0, 1.0));
+    if (post.effects.x > 0.0) {
+        hdr += (tent(bloom_near, in.uv) * 0.2 + tent(bloom_mid, in.uv) * 0.3
+            + tent(bloom_far, in.uv) * 0.5) * post.effects.x;
     }
-    var display = srgb_encode(max(hdr, vec3f(0.0)));
-    display = clamp(shoulder(display, post.params.y), vec3f(0.0), vec3f(1.0));
+    // The exposure and the vignette on the scene's light, the tone mapper, display encoding,
+    // then the grade's look-up table.
+    var light = hdr * post.params.y;
+    // Unreal's natural vignette (cos⁴ falloff), a circle whatever the aspect
+    let dims = vec2f(textureDimensions(scene));
+    let aspect = dims.x / dims.y;
+    let pos = (in.uv * 2.0 - 1.0) * vec2f(1.0, 1.0 / aspect) * (sqrt(2.0) / sqrt(1.0 + aspect * aspect))
+        * post.params.x;
+    let falloff = 1.0 / (dot(pos, pos) + 1.0);
+    light *= falloff * falloff;
+    // Unreal's look-up table pass (its LUT combine shader): the
+    // tone mapper first (here AgX), its result display-encoded, and the grading table looked up with
+    // that (Unreal's 16³ tables at c × 15/16 + ½/16, mixed by its weights; ours is baked
+    // into `grade` already mixed).
     let size = f32(textureDimensions(grade).x);
-    let lut_uv = display * ((size - 1.0) / size) + 0.5 / size;
-    display = textureSampleLevel(grade, linear_sampler, lut_uv, 0.0).rgb;
-    display *= 1.0 - smoothstep(0.15, 0.72, length(in.uv - 0.5)) * post.params.x;
+    let toned = clamp(srgb_encode(agx_tone(light)), vec3f(0.0), vec3f(1.0));
+    let film = textureSampleLevel(grade, linear_sampler, toned * ((size - 1.0) / size) + 0.5 / size, 0.0).rgb;
     if (post.params.z > 0.5) {
-        return vec4f(srgb_decode(display), 1.0);
+        return vec4f(srgb_decode(film), 1.0);
     }
-    return vec4f(display, 1.0);
+    // (the tone mapper leaves a luma in alpha for the anti-aliasing pass)
+    return vec4f(film, clamp(dot(film, vec3f(0.299, 0.587, 0.114)), 0.0, 1.0));
 }

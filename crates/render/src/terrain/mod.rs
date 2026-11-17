@@ -14,7 +14,6 @@ pub mod foundations;
 pub mod gpu;
 pub mod grass;
 pub mod rocks;
-pub mod sky;
 
 use crate::camera::CameraView;
 use glam::{Vec3, Vec4};
@@ -171,18 +170,6 @@ impl TextureGrid {
     }
 }
 
-/// Render-only ground around the map.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Surroundings {
-    /// Pack entry of the floor texture (albedo).
-    pub floor_texture: String,
-    /// Linear multiplier.
-    pub floor_color: [f32; 3],
-    /// Linear haze colour and its start and end distance.
-    pub haze_color: [f32; 3],
-    pub haze: [f32; 2],
-}
-
 /// A terrain to draw.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TerrainDesc {
@@ -197,7 +184,6 @@ pub struct TerrainDesc {
     /// In compositing order; the first is the base.
     pub layers: Vec<TerrainLayer>,
     pub grid: TextureGrid,
-    pub surroundings: Option<Surroundings>,
     /// The map's frame shade per vertex, `(span + 1)²`, 0 to 1 ([`crate::shade`]).
     pub shade: Option<Vec<f32>>,
     /// The map's painted ground: a pack image over a world rectangle.
@@ -775,7 +761,6 @@ mod tests {
                 cell_size: 5.0,
                 cells: [(span + 8) / 5, (span + 8) / 5],
             },
-            surroundings: None,
             shade: None,
             overlay: None,
             abyss: None,

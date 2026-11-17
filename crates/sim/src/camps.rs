@@ -21,13 +21,13 @@ use serde::{Deserialize, Serialize};
 
 /// Cells within which a neutral ability caster sees its targets (old `gameHost.ts`
 /// `visibleEntity` for `"none"`): camp spell casting (M2.6) uses this sight.
-pub const CASTER_SIGHT: u32 = 24;
+pub const CASTER_SIGHT: u32 = 12;
 /// How far from home a returning member looks for a free cell.
 const HOME_SEARCH: i32 = 5;
 /// Ticks between attempts to route home.
 pub const RETURN_RETRY_TICKS: u32 = 20;
 /// Rings around a death site searched for a free drop cell.
-const DROP_RINGS: i32 = 6;
+const DROP_RINGS: i32 = 3;
 
 /// A unit's camp.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -267,7 +267,7 @@ pub fn on_death(
     created
 }
 
-/// The nearest free cell around a death site, no item closer than two cells, reachable in
+/// The nearest free cell around a death site, no item closer than one cell, reachable in
 /// a straight line (old `dropPosition`); the site itself when everything is crowded.
 pub(crate) fn drop_position(
     state: &State,
@@ -296,7 +296,7 @@ pub(crate) fn drop_position(
                         i64::from(x) - i64::from(p.x) * 1000,
                         i64::from(y) - i64::from(p.y) * 1000,
                     );
-                    ix * ix + iy * iy < 4_000_000
+                    ix * ix + iy * iy < 1_000_000
                 });
                 if spatial.free(p, Some(except), None, None)
                     && spatial.clear_segment(from, p.fixed(), None, &body)

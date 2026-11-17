@@ -662,11 +662,11 @@ fn playable(v: &mut Validator) {
     );
     let _ = size;
     for s in starts {
-        if s.x < x0 + 8.0 || s.z < z0 + 8.0 || s.x > x1 - 9.0 || s.z > z1 - 9.0 {
+        if s.x < x0 + 4.0 || s.z < z0 + 4.0 || s.x > x1 - 5.0 || s.z > z1 - 5.0 {
             v.fail(
                 "playerStarts",
                 format!(
-                    "Player {} needs a building-grid-aligned start at least 8 navigation cells inside the map.",
+                    "Player {} needs a building-grid-aligned start at least 4 navigation cells inside the map.",
                     s.player
                 ),
             );
@@ -675,12 +675,12 @@ fn playable(v: &mut Validator) {
     let crowded = starts.iter().any(|s| {
         starts
             .iter()
-            .any(|t| t.player != s.player && (t.x - s.x).hypot(t.z - s.z) < 20.0)
+            .any(|t| t.player != s.player && (t.x - s.x).hypot(t.z - s.z) < 10.0)
     });
     if crowded {
         v.fail(
             "playerStarts",
-            "Player starts must be at least 20 cells apart.",
+            "Player starts must be at least 10 cells apart.",
         );
     }
 }

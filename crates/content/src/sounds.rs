@@ -206,8 +206,8 @@ pub fn default_distance(category: SoundCategory) -> Distance {
             max: 48.0,
         },
         _ => Distance {
-            reference: 12.0,
-            max: 64.0,
+            reference: 6.0,
+            max: 32.0,
         },
     }
 }

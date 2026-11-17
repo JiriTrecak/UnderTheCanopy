@@ -689,15 +689,13 @@ impl Rig {
         Ok(())
     }
 
-    /// Draws the newest tick as the window would: the camera a scene or the unit camera
-    /// holds, the world, the HUD (or the mission's letterbox and speaker), and returns
+    /// Draws the newest tick as the window would: the camera a scene holds, the world, the HUD (or the mission's letterbox and speaker), and returns
     /// the picture's RGBA pixels. `timing` measures and prints what the HUD costs.
     pub fn render(&mut self, timing: bool) -> Result<Vec<u8>> {
         let size = self.size;
         let mut screen = self.refresh();
-        self.live.hidden_entity = None;
         let terrain = self.loaded.scene.terrain();
-        // A close camera (unit shot, unit camera) keeps the canopies whole.
+        // A saved-camera shot keeps the canopies whole.
         let mut close_camera = false;
         // A saved-camera shot (`mission.camera_to`) frames the picture at this tick, blends
         // included, while cinematic mode lasts or a blend runs.
@@ -735,76 +733,16 @@ impl Rig {
             self.camera.look_at(x, z);
             screen.camera = view::frame(&mut self.camera, aspect, &self.loaded.scene);
         }
-        // A mission cinematic looks as the window would once its blends end: a scene's unit
-        // shot through its unit, else at the scene through the narrower lens.
+        // A mission cinematic looks as the window would once its blends end: at the shot's
+        // unit or the scene through the narrower lens.
         if let (None, Some(scene)) = (&framed, self.play.cinematic()) {
-            let shot = self.play.scene_camera().cloned();
-            let (live, content, catalog) = (&self.live, &self.content, &self.catalog);
-            let subject = |t: &sim::SceneTarget| {
-                super::follow::subject_of(live, content, catalog.get(t.definition), t.id)
-            };
-            let unit = shot
-                .as_ref()
-                .zip(targets.as_ref())
-                .and_then(|(camera, targets)| {
-                    let obstruction =
-                        |o, d, far| live.camera_obstruction(&self.loaded.obstacles, o, d, far);
-                    super::cinematic::pose(camera, targets, subject, terrain, &obstruction)
-                });
-            match unit {
-                Some((key, pose)) => {
-                    if key.mode == super::follow::CameraMode::FirstPerson {
-                        self.live.hidden_entity = Some(key.entity);
-                        self.live.show(
-                            &mut self.renderer,
-                            &self.gpu,
-                            &self.loaded.pack,
-                            self.previous.as_ref(),
-                            &self.newest,
-                            1.0,
-                        );
-                    }
-                    screen.camera = super::follow::Follow::default().view(key, &pose, 10.0, aspect);
-                    close_camera = true;
-                }
-                None => {
-                    if let Some(scene) = scene {
-                        let [x, z] =
-                            super::cinematic::focus(scene, shot.as_ref(), targets.as_ref());
-                        self.camera.look_at(x, z);
-                    }
-                    let lens = super::cinematic::Lens { blend: 1.0 };
-                    screen.camera =
-                        lens.apply(view::frame(&mut self.camera, aspect, &self.loaded.scene));
-                }
+            if let Some(scene) = scene {
+                let shot = self.play.scene_camera();
+                let [x, z] = super::cinematic::focus(scene, shot, targets.as_ref());
+                self.camera.look_at(x, z);
             }
-        }
-
-        // A unit camera (J) looks from the focused unit, as the window would once its blend
-        // ends; the first-person body is not drawn.
-        let mode = self.play.camera_mode;
-        if mode != super::follow::CameraMode::Rts && self.play.cinematic().is_none() {
-            self.live.hidden_entity = (mode == super::follow::CameraMode::FirstPerson)
-                .then(|| self.play.selection.focus())
-                .flatten();
-            screen = self.refresh();
-            let terrain = self.loaded.scene.terrain();
-            if let Some(pose) = self.play.selection.focus().and_then(|id| {
-                let subject = super::follow::subject(&self.live, self.play.knowledge(), id)?;
-                let obstruction = |o, d, far| {
-                    self.live
-                        .camera_obstruction(&self.loaded.obstacles, o, d, far)
-                };
-                super::follow::ground_pose(&subject, mode, terrain, &obstruction)
-            }) {
-                screen.camera = super::follow::Follow::default().view(
-                    super::follow::Key::unit(mode, 0),
-                    &pose,
-                    super::follow::TRANSITION_SECONDS,
-                    aspect,
-                );
-                close_camera = true;
-            }
+            let lens = super::cinematic::Lens { blend: 1.0 };
+            screen.camera = lens.apply(view::frame(&mut self.camera, aspect, &self.loaded.scene));
         }
 
         let terrain = self.loaded.scene.terrain();

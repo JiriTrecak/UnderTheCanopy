@@ -288,8 +288,8 @@ fn a_colony_with_no_room_near_home_builds_where_its_open_ground_goes_on() {
     // Home is a pocket with no room for a barracks; a lane too narrow to build in leads
     // east to a meadow further off than the rings searched around home reach.
     let open = |x: i32, z: i32| {
-        ((24..=48).contains(&x) && (24..=58).contains(&z))
-            || ((49..=111).contains(&x) && (33..=35).contains(&z))
+        ((25..=46).contains(&x) && (25..=47).contains(&z))
+            || ((47..=111).contains(&x) && (33..=35).contains(&z))
             || ((112..=200).contains(&x) && (12..=70).contains(&z))
             || ((185..=240).contains(&x) && (180..=240).contains(&z))
     };

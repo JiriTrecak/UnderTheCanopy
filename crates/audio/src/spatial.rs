@@ -84,7 +84,7 @@ impl Distances {
 impl Default for Distances {
     /// The distances most shipped effect sounds use.
     fn default() -> Self {
-        Self::new(12.0, 80.0)
+        Self::new(6.0, 40.0)
     }
 }
 

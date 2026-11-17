@@ -414,7 +414,7 @@ fn near_fruit(ctx: &Ground, def: Def, x: f64, y: f64) -> bool {
         return false;
     }
     let across = bases::across(d);
-    let look = bases::least_reach(64.0, across);
+    let look = bases::least_reach(32.0, across);
     ctx.index
         .resources
         .near(round_milli(x), round_milli(y), (look * 1000.0) as i64)

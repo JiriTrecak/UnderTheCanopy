@@ -19,7 +19,7 @@
         "unit.beetles.bombard",
         "unit.beetles.juggernaut"
       ],
-      "splashRadius": 3.5,
+      "splashRadius": 1.75,
       "splashSlowPermille": 250
     }
   ]

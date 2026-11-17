@@ -15,20 +15,20 @@
   ],
   "bodySizes": {
     "small": {
-      "radius": 1.25,
-      "formationSpacing": 2.75
+      "radius": 0.625,
+      "formationSpacing": 1.375
     },
     "medium": {
-      "radius": 1.5,
-      "formationSpacing": 3.25
+      "radius": 0.75,
+      "formationSpacing": 1.625
     },
     "large": {
-      "radius": 2.5,
-      "formationSpacing": 5.25
+      "radius": 1.25,
+      "formationSpacing": 2.625
     },
     "huge": {
-      "radius": 3.5,
-      "formationSpacing": 7.25
+      "radius": 1.75,
+      "formationSpacing": 3.625
     }
   },
   "levelUp": {

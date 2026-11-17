@@ -2,13 +2,13 @@
   "camps": [
     {
       "aggression": "players",
-      "aggroRange": 8,
+      "aggroRange": 4,
       "home": {
         "x": 300.0,
         "y": 690.0
       },
       "id": "camp.0",
-      "leash": 18,
+      "leash": 9,
       "members": [
         "camp.0/1",
         "camp.0/2"
@@ -17,13 +17,13 @@
     },
     {
       "aggression": "players",
-      "aggroRange": 8,
+      "aggroRange": 4,
       "home": {
         "x": 595.0,
         "y": 285.0
       },
       "id": "camp.1",
-      "leash": 18,
+      "leash": 9,
       "members": [
         "camp.1/1",
         "camp.1/2"
@@ -32,13 +32,13 @@
     },
     {
       "aggression": "players",
-      "aggroRange": 8,
+      "aggroRange": 4,
       "home": {
         "x": 284.0,
         "y": 600.0
       },
       "id": "camp.2",
-      "leash": 18,
+      "leash": 9,
       "members": [
         "camp.2/1",
         "camp.2/2",
@@ -49,13 +49,13 @@
     },
     {
       "aggression": "players",
-      "aggroRange": 8,
+      "aggroRange": 4,
       "home": {
         "x": 611.0,
         "y": 375.0
       },
       "id": "camp.3",
-      "leash": 18,
+      "leash": 9,
       "members": [
         "camp.3/1",
         "camp.3/2",
@@ -65,13 +65,13 @@
     },
     {
       "aggression": "players",
-      "aggroRange": 8,
+      "aggroRange": 4,
       "home": {
         "x": 212.0,
         "y": 486.0
       },
       "id": "camp.4",
-      "leash": 18,
+      "leash": 9,
       "members": [
         "camp.4/1",
         "camp.4/2",
@@ -83,13 +83,13 @@
     },
     {
       "aggression": "players",
-      "aggroRange": 8,
+      "aggroRange": 4,
       "home": {
         "x": 683.0,
         "y": 489.0
       },
       "id": "camp.5",
-      "leash": 18,
+      "leash": 9,
       "members": [
         "camp.5/1",
         "camp.5/2"
@@ -98,13 +98,13 @@
     },
     {
       "aggression": "players",
-      "aggroRange": 8,
+      "aggroRange": 4,
       "home": {
         "x": 440.0,
         "y": 712.0
       },
       "id": "camp.6",
-      "leash": 18,
+      "leash": 9,
       "members": [
         "camp.6/1",
         "camp.6/2",
@@ -116,13 +116,13 @@
     },
     {
       "aggression": "players",
-      "aggroRange": 8,
+      "aggroRange": 4,
       "home": {
         "x": 455.0,
         "y": 263.0
       },
       "id": "camp.7",
-      "leash": 18,
+      "leash": 9,
       "members": [
         "camp.7/1",
         "camp.7/2"
@@ -131,13 +131,13 @@
     },
     {
       "aggression": "players",
-      "aggroRange": 8,
+      "aggroRange": 4,
       "home": {
         "x": 303.0,
         "y": 372.0
       },
       "id": "camp.8",
-      "leash": 18,
+      "leash": 9,
       "members": [
         "camp.8/1",
         "camp.8/2"
@@ -146,13 +146,13 @@
     },
     {
       "aggression": "players",
-      "aggroRange": 8,
+      "aggroRange": 4,
       "home": {
         "x": 589.0,
         "y": 600.0
       },
       "id": "camp.9",
-      "leash": 18,
+      "leash": 9,
       "members": [
         "camp.9/1",
         "camp.9/2",
@@ -163,13 +163,13 @@
     },
     {
       "aggression": "players",
-      "aggroRange": 8,
+      "aggroRange": 4,
       "home": {
         "x": 506.0,
         "y": 682.0
       },
       "id": "camp.10",
-      "leash": 18,
+      "leash": 9,
       "members": [
         "camp.10/1",
         "camp.10/2",
@@ -181,13 +181,13 @@
     },
     {
       "aggression": "players",
-      "aggroRange": 8,
+      "aggroRange": 4,
       "home": {
         "x": 389.0,
         "y": 293.0
       },
       "id": "camp.11",
-      "leash": 18,
+      "leash": 9,
       "members": [
         "camp.11/1",
         "camp.11/2",
@@ -199,13 +199,13 @@
     },
     {
       "aggression": "players",
-      "aggroRange": 8,
+      "aggroRange": 4,
       "home": {
         "x": 366.0,
         "y": 552.0
       },
       "id": "camp.12",
-      "leash": 18,
+      "leash": 9,
       "members": [
         "camp.12/1",
         "camp.12/2",
@@ -217,13 +217,13 @@
     },
     {
       "aggression": "players",
-      "aggroRange": 8,
+      "aggroRange": 4,
       "home": {
         "x": 529.0,
         "y": 423.0
       },
       "id": "camp.13",
-      "leash": 18,
+      "leash": 9,
       "members": [
         "camp.13/1",
         "camp.13/2",
@@ -235,13 +235,13 @@
     },
     {
       "aggression": "players",
-      "aggroRange": 8,
+      "aggroRange": 4,
       "home": {
         "x": 340.0,
         "y": 640.0
       },
       "id": "camp.14",
-      "leash": 18,
+      "leash": 9,
       "members": [
         "camp.14/1",
         "camp.14/2"
@@ -250,13 +250,13 @@
     },
     {
       "aggression": "players",
-      "aggroRange": 8,
+      "aggroRange": 4,
       "home": {
         "x": 555.0,
         "y": 335.0
       },
       "id": "camp.15",
-      "leash": 18,
+      "leash": 9,
       "members": [
         "camp.15/1",
         "camp.15/2"
@@ -265,13 +265,13 @@
     },
     {
       "aggression": "players",
-      "aggroRange": 8,
+      "aggroRange": 4,
       "home": {
         "x": 250.0,
         "y": 540.0
       },
       "id": "camp.16",
-      "leash": 18,
+      "leash": 9,
       "members": [
         "camp.16/1",
         "camp.16/2"
@@ -280,13 +280,13 @@
     },
     {
       "aggression": "players",
-      "aggroRange": 8,
+      "aggroRange": 4,
       "home": {
         "x": 645.0,
         "y": 435.0
       },
       "id": "camp.17",
-      "leash": 18,
+      "leash": 9,
       "members": [
         "camp.17/1",
         "camp.17/2"
@@ -997,8 +997,8 @@
       "id": "base.1",
       "kind": "main",
       "player": 1,
-      "x": 229.5,
-      "z": 653.5,
+      "x": 230.5,
+      "z": 654.5,
       "turn": "s",
       "fruit": "building.neutral.physalis",
       "nectar": 9600,
@@ -1011,8 +1011,8 @@
       "id": "base.2",
       "kind": "main",
       "player": 2,
-      "x": 665.5,
-      "z": 321.5,
+      "x": 666.5,
+      "z": 322.5,
       "turn": "n",
       "fruit": "building.neutral.physalis",
       "nectar": 9600,
@@ -1024,8 +1024,8 @@
     {
       "id": "base.3",
       "kind": "expansion",
-      "x": 337.5,
-      "z": 705.5,
+      "x": 338.5,
+      "z": 706.5,
       "turn": "w",
       "fruit": "building.neutral.physalis",
       "nectar": 9600,
@@ -1037,8 +1037,8 @@
     {
       "id": "base.4",
       "kind": "expansion",
-      "x": 557.5,
-      "z": 269.5,
+      "x": 558.5,
+      "z": 270.5,
       "turn": "e",
       "fruit": "building.neutral.physalis",
       "nectar": 9600,
@@ -1050,8 +1050,8 @@
     {
       "id": "base.5",
       "kind": "expansion",
-      "x": 485.5,
-      "z": 697.5,
+      "x": 486.5,
+      "z": 698.5,
       "turn": "sw",
       "fruit": "building.neutral.physalis",
       "nectar": 9600,
@@ -1063,8 +1063,8 @@
     {
       "id": "base.6",
       "kind": "expansion",
-      "x": 413.5,
-      "z": 277.5,
+      "x": 414.5,
+      "z": 278.5,
       "turn": "ne",
       "fruit": "building.neutral.physalis",
       "nectar": 9600,
@@ -1076,8 +1076,8 @@
     {
       "id": "base.7",
       "kind": "expansion",
-      "x": 325.5,
-      "z": 557.5,
+      "x": 326.5,
+      "z": 558.5,
       "turn": "sw",
       "fruit": "building.neutral.physalis",
       "nectar": 9600,
@@ -1089,8 +1089,8 @@
     {
       "id": "base.8",
       "kind": "expansion",
-      "x": 569.5,
-      "z": 417.5,
+      "x": 570.5,
+      "z": 418.5,
       "turn": "ne",
       "fruit": "building.neutral.physalis",
       "nectar": 9600,
@@ -1102,8 +1102,8 @@
     {
       "id": "base.9",
       "kind": "expansion",
-      "x": 261.5,
-      "z": 385.5,
+      "x": 262.5,
+      "z": 386.5,
       "turn": "ne",
       "fruit": "building.neutral.physalis",
       "nectar": 4800,
@@ -1115,8 +1115,8 @@
     {
       "id": "base.10",
       "kind": "expansion",
-      "x": 633.5,
-      "z": 589.5,
+      "x": 634.5,
+      "z": 590.5,
       "turn": "sw",
       "fruit": "building.neutral.physalis",
       "nectar": 4800,
@@ -1128,8 +1128,8 @@
     {
       "id": "base.11",
       "kind": "expansion",
-      "x": 561.5,
-      "z": 677.5,
+      "x": 562.5,
+      "z": 678.5,
       "turn": "sw",
       "fruit": "building.neutral.physalis",
       "nectar": 9600,
@@ -1141,8 +1141,8 @@
     {
       "id": "base.12",
       "kind": "expansion",
-      "x": 333.5,
-      "z": 297.5,
+      "x": 334.5,
+      "z": 298.5,
       "turn": "ne",
       "fruit": "building.neutral.physalis",
       "nectar": 9600,
@@ -1154,8 +1154,8 @@
     {
       "id": "base.13",
       "kind": "expansion",
-      "x": 221.5,
-      "z": 445.5,
+      "x": 222.5,
+      "z": 446.5,
       "turn": "sw",
       "fruit": "building.neutral.physalis",
       "nectar": 9600,
@@ -1167,8 +1167,8 @@
     {
       "id": "base.14",
       "kind": "expansion",
-      "x": 673.5,
-      "z": 529.5,
+      "x": 674.5,
+      "z": 530.5,
       "turn": "ne",
       "fruit": "building.neutral.physalis",
       "nectar": 9600,
@@ -1181,9 +1181,7 @@
   "landscape": {
     "environment": {
       "hour": 12.0,
-      "playing": true,
-      "water": "water.breezy-lake",
-      "atmosphere": "atmosphere.woodland-day"
+      "playing": true
     }
   }
 }

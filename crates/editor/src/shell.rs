@@ -794,7 +794,6 @@ impl Shell {
                 reference: session.blocks.reference.overlay(),
                 details: session.details.clone(),
                 ground_look: ground_generated,
-                close: None,
             });
         }
         if let Some(request) = atmosphere_request
@@ -816,7 +815,6 @@ impl Shell {
                 reference: None,
                 details: None,
                 ground_look: ground_scene.clone(),
-                close: None,
             });
         }
         if let Some((root, size)) = map_size
@@ -841,8 +839,6 @@ impl Shell {
                     .clone()
                     .filter(|_| session.blocks.view == crate::world::View::Generated),
                 ground_look: ground_scene,
-                // Walking: through the stand-in's camera (D180).
-                close: session.blocks.walk.as_ref().and_then(|w| w.view),
             });
         }
         for edit in edits {
@@ -1209,8 +1205,7 @@ impl Shell {
         // The atmospheres the map panel's picker offers.
         let source = Arc::as_ptr(&content) as usize;
         if session.blocks.atmospheres_source != source {
-            session.blocks.atmospheres =
-                crate::atmosphere::infos(&content, &resources.looks[&key].lighting);
+            session.blocks.atmospheres = crate::atmosphere::infos(&content);
             session.blocks.waters = content
                 .landscape
                 .iter()
@@ -3256,12 +3251,6 @@ impl Shell {
         }
     }
 
-    /// The open map's walk this frame (captures).
-    pub fn walk_probe(&mut self) -> Option<crate::world::walk::Probe> {
-        let root = self.active_map_root()?;
-        crate::world::walk::probe(self.maps.get(&root)?)
-    }
-
     /// What the open map's Select holds: its placements' ids (captures).
     pub fn map_selection(&mut self) -> Vec<String> {
         self.active_map_root()
@@ -3334,13 +3323,11 @@ impl Shell {
         }
     }
 
-    /// The block editor's view: "blocks", "generated" or "pathing" (captures).
-    /// Shows the atmosphere workbenches' stages in `layout` (one, hours, compare) at
-    /// `hour`, on map `stage` when given (captures).
-    pub fn set_atmosphere_view(&mut self, layout: &str, hour: f32, stage: Option<&str>) {
+    /// Shows the atmosphere workbenches' stages in `layout` (one, compare), on map
+    /// `stage` when given (captures).
+    pub fn set_atmosphere_view(&mut self, layout: &str, stage: Option<&str>) {
         use crate::atmosphere::workbench::Layout;
         let layout = match layout {
-            "hours" => Layout::Hours,
             "compare" => Layout::Compare,
             _ => Layout::One,
         };
@@ -3352,13 +3339,13 @@ impl Shell {
         }
         for session in self.atmospheres.values_mut() {
             session.layout = layout;
-            session.hour = hour;
             if let Some(stage) = stage {
                 session.stage = Some(stage.to_string());
             }
         }
     }
 
+    /// The block editor's view: "blocks", "generated" or "pathing" (captures).
     pub fn set_block_view(&mut self, view: &str) {
         if let Some(root) = self.active_map_root()
             && let Some(session) = self.maps.get_mut(&root)

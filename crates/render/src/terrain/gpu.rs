@@ -1,4 +1,4 @@
-//! Terrain on the GPU: textures, chunk lists and the floor around the map.
+//! Terrain on the GPU: textures and chunk lists.
 
 use super::{
     CHUNK, ChunkDraw, ChunkGrid, LODS, LayerKind, MAX_LAYERS, NO_LAYER, TerrainDesc, box_visible,
@@ -198,44 +198,6 @@ fn normals(desc: &TerrainDesc) -> Vec<[i8; 4]> {
         }
     }
     out
-}
-
-/// The surroundings floor: three rows around the map at 15.9, 80 and 420 units beyond
-/// the playable edge, sloping gently down (old `ForestSurroundingsLayer.floorGeometry`).
-fn floor_mesh(desc: &TerrainDesc) -> Vec<[f32; 3]> {
-    const ROWS: [f32; 3] = [15.9, 80.0, 420.0];
-    const SEGMENTS: usize = 32;
-    let size = desc.span as f32 - 2.0 * (-desc.origin);
-    let point = |side: usize, t: f32, d: f32| -> [f32; 3] {
-        let along = -d + (size + 2.0 * d) * t;
-        let (x, z) = match side {
-            0 => (along, -d),
-            1 => (size + d, along),
-            2 => (size - along, size + d),
-            _ => (-d, size - along),
-        };
-        let y = desc.sample(x.clamp(0.0, size), z.clamp(0.0, size)) - 0.25 - (d - 16.0) * 0.008;
-        [x, y, z]
-    };
-    let mut out = Vec::new();
-    for side in 0..4 {
-        for s in 0..SEGMENTS {
-            let (t0, t1) = (s as f32 / SEGMENTS as f32, (s + 1) as f32 / SEGMENTS as f32);
-            for r in 0..ROWS.len() - 1 {
-                let (d0, d1) = (ROWS[r], ROWS[r + 1]);
-                let (a, b) = (point(side, t0, d0), point(side, t1, d0));
-                let (c, d) = (point(side, t0, d1), point(side, t1, d1));
-                out.extend_from_slice(&[a, b, c, b, d, c]);
-            }
-        }
-    }
-    out
-}
-
-#[repr(C)]
-#[derive(Debug, Clone, Copy, Pod, Zeroable)]
-struct FloorUniform {
-    floor_color: [f32; 4],
 }
 
 /// Which tiles were added to the arrays for a layer: pack entries, or tiles in memory
@@ -464,7 +426,7 @@ fn grown_array(
 /// Terrain resources and pipelines.
 pub struct TerrainGpu {
     grid: ChunkGrid,
-    /// The lowest ground, the floor around the map included, less a metre.
+    /// The lowest ground, less a metre.
     lowest: f32,
     index_buffer: wgpu::Buffer,
     ranges: [(u32, u32); LODS],
@@ -477,12 +439,10 @@ pub struct TerrainGpu {
     /// Into the occlusion prepass ([`crate::occlusion`]).
     occlusion: wgpu::RenderPipeline,
     shadow: wgpu::RenderPipeline,
-    floor: Option<(wgpu::Buffer, u32, wgpu::RenderPipeline)>,
     /// The walls' tops (D125): vertices, indices, their count and the pipeline.
     caps: Option<(wgpu::Buffer, wgpu::Buffer, u32, wgpu::RenderPipeline)>,
     /// The cliff kits' rock along the walls.
     pub rocks: Option<super::rocks::RocksGpu>,
-    aux_group: wgpu::BindGroup,
     foundations: FoundationsGpu,
     /// The map's grass blades (D127).
     grass: Option<super::grass::GrassGpu>,
@@ -1113,7 +1073,7 @@ impl TerrainGpu {
             },
             primitive,
             depth_stencil: Some(targets::scene_depth_prepassed(true)),
-            multisample: targets::scene_multisample(false),
+            multisample: wgpu::MultisampleState::default(),
             fragment: Some(wgpu::FragmentState {
                 module: &shader,
                 entry_point: Some("fs_main"),
@@ -1197,7 +1157,7 @@ impl TerrainGpu {
                 ..Default::default()
             },
             depth_stencil: Some(targets::scene_depth(true)),
-            multisample: targets::scene_multisample(false),
+            multisample: wgpu::MultisampleState::default(),
             fragment: Some(wgpu::FragmentState {
                 module: &shader,
                 entry_point: Some("fs_foundation"),
@@ -1242,158 +1202,7 @@ impl TerrainGpu {
             records: Vec::new(),
         };
 
-        let simple = |label: &str,
-                      source: &str,
-                      blend: Option<wgpu::BlendState>,
-                      write_depth: bool,
-                      layouts: &[Option<&wgpu::BindGroupLayout>]| {
-            let module = crate::shader::module(device, label, crate::shader::LIT, source);
-            let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some(label),
-                bind_group_layouts: layouts,
-                immediate_size: 0,
-            });
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some(label),
-                layout: Some(&layout),
-                vertex: wgpu::VertexState {
-                    module: &module,
-                    entry_point: Some("vs_main"),
-                    compilation_options: Default::default(),
-                    buffers: &[Some(wgpu::VertexBufferLayout {
-                        array_stride: 12,
-                        step_mode: wgpu::VertexStepMode::Vertex,
-                        attributes: &wgpu::vertex_attr_array![0 => Float32x3],
-                    })],
-                },
-                primitive: wgpu::PrimitiveState::default(),
-                depth_stencil: Some(targets::scene_depth(write_depth)),
-                multisample: targets::scene_multisample(false),
-                fragment: Some(wgpu::FragmentState {
-                    module: &module,
-                    entry_point: Some("fs_main"),
-                    compilation_options: Default::default(),
-                    targets: &targets::forward_targets(blend, blend.is_none()),
-                }),
-                multiview_mask: None,
-                cache: None,
-            })
-        };
-        let floor_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("floor"),
-            entries: &[
-                tex_entry(
-                    0,
-                    frag,
-                    wgpu::TextureSampleType::Float { filterable: false },
-                    d2,
-                ),
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: frag,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
-                tex_entry(2, frag, filterable, d2),
-                wgpu::BindGroupLayoutEntry {
-                    binding: 3,
-                    visibility: frag,
-                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 4,
-                    visibility: vf,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
-            ],
-        });
-        let floor_color = desc
-            .surroundings
-            .as_ref()
-            .map_or([1.0; 3], |s| s.floor_color);
-        let floor_uniform = FloorUniform {
-            floor_color: [floor_color[0], floor_color[1], floor_color[2], 0.0],
-        };
-        let floor_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("floor look"),
-            contents: bytemuck::bytes_of(&floor_uniform),
-            usage: wgpu::BufferUsages::UNIFORM,
-        });
-        let floor_texture = match &desc.surroundings {
-            Some(s) => Some(texture::upload(
-                device,
-                queue,
-                features,
-                &pack
-                    .texture(&s.floor_texture)
-                    .with_context(|| s.floor_texture.clone())?,
-            )),
-            None => None,
-        };
-        let floor_view = floor_texture
-            .as_ref()
-            .unwrap_or(&texture::solid(
-                device,
-                queue,
-                "no floor",
-                wgpu::TextureFormat::Rgba8UnormSrgb,
-                [255; 4],
-            ))
-            .create_view(&Default::default());
-        let floor_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("floor"),
-            layout: &floor_layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(&ground.views[0]),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: floor_buffer.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: wgpu::BindingResource::TextureView(&floor_view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 3,
-                    resource: wgpu::BindingResource::Sampler(&ground.samplers[1]),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 4,
-                    resource: ground.buffer.as_entire_binding(),
-                },
-            ],
-        });
-        let mut lowest = desc.heights.iter().copied().fold(f32::MAX, f32::min);
-        let floor = desc.surroundings.as_ref().map(|_| {
-            let mesh = floor_mesh(desc);
-            lowest = mesh.iter().fold(lowest, |low, v| low.min(v[1]));
-            let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some("floor"),
-                contents: bytemuck::cast_slice(&mesh),
-                usage: wgpu::BufferUsages::VERTEX,
-            });
-            let pipeline = simple(
-                "floor",
-                include_str!("../../shaders/floor.wgsl"),
-                None,
-                true,
-                &[Some(frame_layout), Some(&floor_layout)],
-            );
-            (buffer, mesh.len() as u32, pipeline)
-        });
+        let lowest = desc.heights.iter().copied().fold(f32::MAX, f32::min);
 
         // The walls' tops, shaded as the ground (D125).
         let caps = desc
@@ -1434,7 +1243,7 @@ impl TerrainGpu {
                         ..Default::default()
                     },
                     depth_stencil: Some(targets::scene_depth(true)),
-                    multisample: targets::scene_multisample(false),
+                    multisample: wgpu::MultisampleState::default(),
                     fragment: Some(wgpu::FragmentState {
                         module: &shader,
                         entry_point: Some("fs_cap"),
@@ -1525,10 +1334,8 @@ impl TerrainGpu {
             forward,
             occlusion,
             shadow,
-            floor,
             caps,
             rocks,
-            aux_group: floor_group,
             foundations,
             main_counts: [(0, 0); LODS],
             shadow_count: 0,
@@ -1538,8 +1345,7 @@ impl TerrainGpu {
     }
 
     /// Chooses chunks and levels for the camera and the shadow view and uploads them.
-    /// The lowest ground, the floor around the map included, less a metre: nothing below
-    /// it can be seen.
+    /// The lowest ground, less a metre: nothing below it can be seen.
     pub fn lowest(&self) -> f32 {
         self.lowest
     }
@@ -1787,13 +1593,6 @@ impl TerrainGpu {
             pass.set_pipeline(&f.forward);
             pass.set_bind_group(2, &f.main.1, &[]);
             pass.draw(0..foundations::VERTICES, 0..f.main_count);
-            draws += 1;
-        }
-        if let Some((buffer, n, pipeline)) = &self.floor {
-            pass.set_pipeline(pipeline);
-            pass.set_bind_group(1, &self.aux_group, &[]);
-            pass.set_vertex_buffer(0, buffer.slice(..));
-            pass.draw(0..*n, 0..1);
             draws += 1;
         }
         draws

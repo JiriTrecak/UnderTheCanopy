@@ -21,11 +21,11 @@ use glam::{Mat4, Vec3, Vec4};
 pub const GAME_PITCH_DEGREES: f32 = 56.0;
 /// The aspect the framing is authored for.
 pub const GAME_ASPECT: f32 = 16.0 / 9.0;
-/// World units across the focus plane at the default zoom and 16:9 (32 building cells).
-pub const GAME_VIEW_WIDTH: f32 = 128.0;
+/// World units across the focus plane at the default zoom and 16:9 (32 building cells, 16 terrain blocks).
+pub const GAME_VIEW_WIDTH: f32 = 64.0;
 /// Eye height kept above the ground under the eye, and above the water surface.
-pub const MIN_TERRAIN_CLEARANCE: f32 = 4.0;
-pub const MIN_WATER_CLEARANCE: f32 = 12.0;
+pub const MIN_TERRAIN_CLEARANCE: f32 = 2.0;
+pub const MIN_WATER_CLEARANCE: f32 = 6.0;
 /// Keyboard and edge-scroll panning speed at the player's default, in screen widths a
 /// second: the step follows the visible width, so scrolling looks the same at any zoom
 /// (D173; Warcraft III and StarCraft II scroll about a screen a second or faster).
@@ -111,7 +111,7 @@ pub fn game_zoom() -> (f32, f32) {
 }
 
 /// The nearest the play and editor cameras come, world units from the focus.
-pub const NEAREST_DISTANCE: f32 = 36.0;
+pub const NEAREST_DISTANCE: f32 = 18.0;
 
 /// Ground and water heights the camera follows, world units.
 pub trait Ground {
@@ -391,19 +391,19 @@ mod tests {
     #[test]
     fn framing_matches_the_old_constants() {
         assert!(close(game_fov_degrees(), 34.31829, 1e-4));
-        assert!(close(game_distance(), 116.59146, 1e-3));
+        assert!(close(game_distance(), 58.29573, 1e-3));
         let (min, max) = game_zoom();
         assert!(close(min, 0.30877, 1e-4));
         assert_eq!(max, 1.25);
         let camera = RtsCamera::new([100.0, 100.0], None);
         let view = camera.view(16.0 / 9.0, &FlatGround);
-        // 96.66 up and 65.20 south of the focus.
-        assert!(close(view.eye.y, 96.659, 1e-2));
-        assert!(close(view.eye.z - 100.0, 65.197, 1e-2));
+        // 48.33 up and 32.60 south of the focus.
+        assert!(close(view.eye.y, 48.3295, 1e-2));
+        assert!(close(view.eye.z - 100.0, 32.5985, 1e-2));
         assert!(close(view.far, 2.0 * game_distance() + 32.0, 1e-3));
-        // 128 units across the focus plane.
+        // 64 units across the focus plane.
         let [min_x, max_x, ..] = camera.footprint(16.0 / 9.0, 0.0).unwrap();
-        assert!(max_x - min_x > 128.0);
+        assert!(max_x - min_x > 64.0);
     }
 
     #[test]
@@ -447,8 +447,8 @@ mod tests {
             WARCRAFT_FOV_DEGREES,
             1e-3
         ));
-        // Reforged's own camera distance, 1650 units at 1/32 cell each, near zoom 0.70.
-        assert!(close(0.70 * Lens::warcraft().distance, 51.6, 0.6));
+        // Reforged's own camera distance, 1650 units at 1/64 cell each (units at half size), near zoom 0.70.
+        assert!(close(0.70 * Lens::warcraft().distance, 25.8, 0.3));
         camera.set_lens(Lens::game());
         assert!(close(camera.distance, 0.8 * game_distance(), 1e-3));
     }
@@ -487,7 +487,7 @@ mod tests {
     struct Hill;
     impl Ground for Hill {
         fn height(&self, _: f32, z: f32) -> f32 {
-            if z > 150.0 { 120.0 } else { 5.0 }
+            if z > 125.0 { 120.0 } else { 5.0 }
         }
         fn water(&self, _: f32, _: f32) -> Option<f32> {
             None
@@ -498,24 +498,24 @@ mod tests {
     fn the_rig_follows_the_ground() {
         let camera = RtsCamera::new([100.0, 100.0], None);
         let view = camera.view(16.0 / 9.0, &Hill);
-        // The eye is over the hill (z ≈ 165): the rig rises to keep 4 units above it.
-        assert!(close(view.eye.y, 124.0, 1e-3));
-        assert!(close(view.eye.y - view.target.y, 96.659, 1e-2));
+        // The eye is over the hill (z ≈ 133): the rig rises to keep 2 units above it.
+        assert!(close(view.eye.y, 122.0, 1e-3));
+        assert!(close(view.eye.y - view.target.y, 48.3295, 1e-2));
     }
 
     #[test]
     fn panning_follows_the_screen_and_zoom_the_old_rates() {
         let mut camera = RtsCamera::new([100.0, 100.0], None);
         camera.pan_for([0.0, 1.0], 1000.0, 1.5);
-        // Steps are capped at 50 ms: 1.5 screens of 128 units · 0.05 = 9.6 units north.
-        assert!(close(camera.focus[1], 90.4, 1e-3));
+        // Steps are capped at 50 ms: 1.5 screens of 64 units · 0.05 = 4.8 units north.
+        assert!(close(camera.focus[1], 95.2, 1e-3));
         camera.pan_for([1.0, 1.0], 50.0, 1.5);
-        assert!(close(camera.focus[0], 100.0 + 9.6 / 2f32.sqrt(), 1e-3));
+        assert!(close(camera.focus[0], 100.0 + 4.8 / 2f32.sqrt(), 1e-3));
         // Zoomed in to half the width, the same step covers half the ground.
         let mut close_up = RtsCamera::new([100.0, 100.0], None);
         close_up.set_zoom(0.6);
         close_up.pan_for([1.0, 0.0], 50.0, 1.5);
-        assert!(close(close_up.focus[0], 100.0 + 9.6 * 0.6, 1e-3));
+        assert!(close(close_up.focus[0], 100.0 + 4.8 * 0.6, 1e-3));
         // A 100 px notch zooms out by about 4% once fully applied.
         let before = camera.distance;
         camera.wheel(100.0);

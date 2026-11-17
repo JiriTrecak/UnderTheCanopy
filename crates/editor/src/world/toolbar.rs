@@ -231,7 +231,7 @@ impl Sub {
             Sub::Details => "Stones, pebbles, stains and leaves on the ground (N)",
             Sub::Grass => "The biome's grass, cell by cell (A)",
             Sub::Plants => "Trees, ferns, reeds and vines",
-            Sub::Scatter => "Clover, moss, lily pads: a set's scenery brushed on (U)",
+            Sub::Scatter => "Clover, moss, ferns: a set's scenery brushed on (U)",
             Sub::Patch => "A grove of forest floor painted as one patch (Shift U)",
             Sub::Gameplay => {
                 "Starts, resource nodes, camps, buildings, units, items, breakables (P)"

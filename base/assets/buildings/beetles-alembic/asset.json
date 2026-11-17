@@ -80,8 +80,8 @@
     }
   },
   "display": {
-    "scale": 1,
-    "healthHeight": 13.5
+    "scale": 0.5,
+    "healthHeight": 6.75
   },
   "shading": "building",
   "license": "Generated with Tripo (image to 3D, segmentation) from an ImageGen (gpt-image-2) concept for Under the Canopy; stretched to its footprint and animated by tools/buildings/alembic.py."

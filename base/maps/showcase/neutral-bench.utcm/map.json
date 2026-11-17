@@ -8,8 +8,8 @@
       "mainFort": "start.player.1/main-fort",
       "player": 1,
       "setup": "setup.ants",
-      "x": 29.5,
-      "z": 129.5
+      "x": 30.5,
+      "z": 130.5
     }
   ],
   "entities": [
@@ -18,8 +18,8 @@
       "id": "bench.hall",
       "owner": "player.1",
       "position": {
-        "x": 29.5,
-        "y": 129.5
+        "x": 30.5,
+        "y": 130.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -34,8 +34,8 @@
       "id": "bench.merchant",
       "owner": "none",
       "position": {
-        "x": 101.5,
-        "y": 109.5
+        "x": 102.5,
+        "y": 110.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -47,8 +47,8 @@
       "id": "bench.sap-spring",
       "owner": "none",
       "position": {
-        "x": 121.5,
-        "y": 109.5
+        "x": 122.5,
+        "y": 110.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -60,8 +60,8 @@
       "id": "bench.dew-spring",
       "owner": "none",
       "position": {
-        "x": 141.5,
-        "y": 109.5
+        "x": 142.5,
+        "y": 110.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -73,8 +73,8 @@
       "id": "bench.amber-cache",
       "owner": "none",
       "position": {
-        "x": 101.5,
-        "y": 141.5
+        "x": 102.5,
+        "y": 142.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -86,8 +86,8 @@
       "id": "bench.supply-crate",
       "owner": "none",
       "position": {
-        "x": 109.5,
-        "y": 141.5
+        "x": 110.5,
+        "y": 142.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -99,8 +99,8 @@
       "id": "bench.seed-pod",
       "owner": "none",
       "position": {
-        "x": 117.5,
-        "y": 141.5
+        "x": 118.5,
+        "y": 142.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -112,8 +112,8 @@
       "id": "bench.rubble",
       "owner": "none",
       "position": {
-        "x": 133.5,
-        "y": 141.5
+        "x": 134.5,
+        "y": 142.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -125,8 +125,8 @@
       "id": "bench.rubble-turned",
       "owner": "none",
       "position": {
-        "x": 149.5,
-        "y": 145.5
+        "x": 150.5,
+        "y": 146.5
       },
       "rotation": 90.0,
       "initialState": {

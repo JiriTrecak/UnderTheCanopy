@@ -1,23 +1,16 @@
-//! Atmospheres in the editor (D124): what the map panel's picker offers, and the
-//! atmosphere workbench.
+//! Atmospheres in the editor (D124, D182): what the map panel's picker offers, the
+//! atmosphere workbench, and the sun's direction as a compass bearing and a height.
 
 mod fields;
 pub mod scopes;
 pub mod workbench;
 
-use canopy_render::environment::{
-    Daylight, DaylightChoice, LightingConfig, linear_to_srgb, srgb_to_linear,
-};
-use glam::Vec3;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::world::settings::AtmosphereInfo;
 
-/// Samples a strip takes over the day.
-pub const STRIP: usize = 48;
-
 /// Every atmosphere of `content`, by name, for pickers.
-pub fn infos(content: &canopy_content::Content, lighting: &LightingConfig) -> Vec<AtmosphereInfo> {
+pub fn infos(content: &canopy_content::Content) -> Vec<AtmosphereInfo> {
     let mut out: Vec<AtmosphereInfo> = content
         .atmospheres
         .iter()
@@ -33,66 +26,113 @@ pub fn infos(content: &canopy_content::Content, lighting: &LightingConfig) -> Ve
                 .and_then(Value::as_str)
                 .unwrap_or_default()
                 .to_string(),
-            strip: strip(document, lighting),
         })
         .collect();
     out.sort_by_key(|a| a.name.to_lowercase());
     out
 }
 
-/// `#rrggbb` as linear light; white when it is not one.
-pub fn tint(document: &Value, pointer: &str) -> Vec3 {
-    document
-        .pointer(pointer)
-        .and_then(Value::as_str)
-        .and_then(|h| {
-            let h = h.strip_prefix('#')?;
-            let byte = |i: usize| u8::from_str_radix(h.get(i..i + 2)?, 16).ok();
-            Some(Vec3::new(
-                srgb_to_linear(f32::from(byte(0)?) / 255.0),
-                srgb_to_linear(f32::from(byte(2)?) / 255.0),
-                srgb_to_linear(f32::from(byte(4)?) / 255.0),
-            ))
-        })
-        .unwrap_or(Vec3::ONE)
+/// The compass bearing the sun shines from (0 north, 90 east; +x is east, +z south) and
+/// its height above the horizon, degrees, from a vector towards it.
+pub fn sun_angles(towards: [f64; 3]) -> (f64, f64) {
+    let [x, y, z] = towards;
+    let length = (x * x + y * y + z * z).sqrt().max(1e-9);
+    let bearing = x.atan2(-z).to_degrees().rem_euclid(360.0);
+    let height = (y / length).clamp(-1.0, 1.0).asin().to_degrees();
+    (bearing, height)
 }
 
-/// The daylight an atmosphere document uses, from `lighting` when it names a profile.
-pub fn daylight(document: &Value, lighting: &LightingConfig) -> Option<Daylight> {
-    let choice: DaylightChoice = serde_json::from_value(document.get("daylight")?.clone()).ok()?;
-    choice.profile(lighting).cloned()
+/// The unit vector towards a sun at compass `bearing` and `height` degrees, as an
+/// atmosphere writes it.
+pub fn sun_vector(bearing: f64, height: f64) -> [f64; 3] {
+    let (b, h) = (bearing.to_radians(), height.to_radians());
+    let round = |v: f64| (v * 1e5).round() / 1e5;
+    [
+        round(h.cos() * b.sin()),
+        round(h.sin()),
+        round(-h.cos() * b.cos()),
+    ]
 }
 
-/// Linear light as display sRGB bytes, exposed so `white` shows as white.
-pub fn display(c: Vec3, white: f32) -> [u8; 3] {
-    let c = (c / white.max(1e-4)).clamp(Vec3::ZERO, Vec3::ONE);
-    [c.x, c.y, c.z].map(|v| (linear_to_srgb(v) * 255.0).round() as u8)
-}
+/// The eight compass points, from north.
+const COMPASS: [&str; 8] = [
+    "north",
+    "north-east",
+    "east",
+    "south-east",
+    "south",
+    "south-west",
+    "west",
+    "north-west",
+];
 
-/// What a sun and an ambient of this much light, as our noon is, show as white.
-pub const NOON_WHITE: f32 = 9.0;
-
-/// The light on flat ground over the day (sun from above plus ambient), as display
-/// colours: what the strip under an atmosphere's name shows.
-pub fn strip(document: &Value, lighting: &LightingConfig) -> Vec<[u8; 3]> {
-    let Some(daylight) = daylight(document, lighting) else {
-        return Vec::new();
+/// An atmosphere's `light` as `atmosphere_info` tells it: the sun's direction also as
+/// a bearing and a height, the renderer's defaults filled in, the sky's harmonics and
+/// the grade table's entries only counted.
+pub fn describe_light(light: Option<&Value>) -> Value {
+    let Some(mut light) = light.cloned().filter(Value::is_object) else {
+        return Value::Null;
     };
-    let number = |p: &str, d: f32| {
-        document
-            .pointer(p)
-            .and_then(Value::as_f64)
-            .map_or(d, |v| v as f32)
-    };
-    let sun_tint = tint(document, "/light/sunTint") * number("/light/sunStrength", 1.0);
-    let ambient_tint = tint(document, "/light/ambientTint") * number("/light/ambientStrength", 1.0);
-    (0..STRIP)
-        .map(|i| {
-            let hour = i as f32 * 24.0 / STRIP as f32;
-            let s = daylight.at(&lighting.phases, lighting.toning.as_ref(), hour);
-            let light =
-                s.sun.0 * s.sun.1 * sun_tint * 0.7 + s.ambient.0 * s.ambient.1 * ambient_tint;
-            display(light, NOON_WHITE)
-        })
-        .collect()
+    let towards = light
+        .get("sunDirection")
+        .and_then(Value::as_array)
+        .map(|v| [0, 1, 2].map(|i| v.get(i).and_then(Value::as_f64).unwrap_or(0.0)));
+    if let Some(towards) = towards {
+        let (bearing, height) = sun_angles(towards);
+        light["sun"] = json!({
+            "bearing": (bearing * 10.0).round() / 10.0,
+            "height": (height * 10.0).round() / 10.0,
+            "from": COMPASS[((bearing / 45.0).round() as usize) % 8],
+        });
+    }
+    let defaults = [
+        (
+            "dynamicShadowDistance",
+            json!(canopy_render::environment::DEFAULT_SHADOW_DISTANCE),
+        ),
+        (
+            "shadowCeiling",
+            json!(canopy_render::environment::DEFAULT_SHADOW_CEILING),
+        ),
+        ("shadowCascades", {
+            let c = canopy_render::environment::Cascades::default();
+            json!({"resolution": c.resolution, "exponent": c.exponent, "transition": c.transition})
+        }),
+        ("vignette", json!(0.0)),
+    ];
+    for (key, value) in defaults {
+        if light.get(key).is_none() {
+            light[key] = value;
+        }
+    }
+    if let Some(sh) = light.get("skySh").and_then(Value::as_array) {
+        light["skySh"] = json!(format!("{} coefficients", sh.len()));
+    }
+    if let Some(rgb) = light.pointer("/lut/rgb").and_then(Value::as_str) {
+        light["lut"]["rgb"] = json!(format!("{} entries", rgb.len() / 6));
+    }
+    light
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A bearing and a height make the vector they are read back from.
+    #[test]
+    fn the_sun_turns_into_a_vector_and_back() {
+        for (bearing, height) in [(80.0, 22.0), (0.0, 45.0), (270.0, 10.0), (135.0, 85.0)] {
+            let v = sun_vector(bearing, height);
+            let length = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+            assert!((length - 1.0).abs() < 1e-4);
+            let (b, h) = sun_angles(v);
+            assert!((b - bearing).abs() < 0.01, "{b} {bearing}");
+            assert!((h - height).abs() < 0.01, "{h} {height}");
+        }
+        // East is +x, north −z.
+        let (b, _) = sun_angles([1.0, 0.5, 0.0]);
+        assert!((b - 90.0).abs() < 1e-6);
+        let (b, _) = sun_angles([0.0, 0.5, -1.0]);
+        assert!(b.abs() < 1e-6);
+    }
 }

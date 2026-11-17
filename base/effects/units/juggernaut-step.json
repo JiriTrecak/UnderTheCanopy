@@ -15,8 +15,8 @@
       "accent": "#b3a58f",
       "durationTicks": 20,
       "count": 1,
-      "size": 4.2,
-      "height": 0.08,
+      "size": 2.1,
+      "height": 0.04,
       "blend": "normal"
     },
     {
@@ -29,8 +29,8 @@
       "accent": "#b3a58f",
       "durationTicks": 56,
       "count": 10,
-      "size": 0.9,
-      "height": 0.15,
+      "size": 0.45,
+      "height": 0.075,
       "blend": "normal",
       "texture": {
         "asset": "asset.effects.construction-dust",
@@ -41,7 +41,7 @@
         "mode": "burst",
         "lifetimeTicks": 52,
         "rate": 10,
-        "speed": 3.2,
+        "speed": 1.6,
         "speedVariation": 0.5,
         "direction": {
           "x": 0,
@@ -49,11 +49,11 @@
           "z": 0
         },
         "coneDegrees": 88,
-        "gravity": -0.2,
+        "gravity": -0.1,
         "drag": 2.2,
-        "spawnRadius": 0.5,
-        "startSize": 1.1,
-        "endSize": 3.0,
+        "spawnRadius": 0.25,
+        "startSize": 0.55,
+        "endSize": 1.5,
         "spin": 0.3,
         "fadeIn": 0.05,
         "fadeOut": 0.7

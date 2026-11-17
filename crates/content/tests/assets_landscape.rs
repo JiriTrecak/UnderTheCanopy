@@ -58,12 +58,13 @@ fn catalogue() -> Vec<Value> {
     assets.push(asset(
         "water.test",
         "water-profile",
-        json!({"water": {
-        "shallowColor": "#336655", "deepColor": "#112233", "clarity": 2.0, "rippleScale": 0.1,
-        "rippleStrength": 0.1, "foamStrength": 0.5, "reflectionStrength": 0.5,
-        "causticStrength": 0.5, "cloudStrength": 0.1, "flowSpeed": 1.0,
-        "waves": {"height": 0.3, "length": 12.0, "speed": 0.6, "depthStart": 0.4, "depthEnd": 2.5,
-            "shallowStrength": 0.02, "shoreWidth": 0.6, "crestStrength": 0.2}}}),
+        json!({"water": {"unreal": {
+        "absorption": [0.6, 0.18, 0.28], "scattering": [0.03, 0.04, 0.035], "anisotropy": 0.1,
+        "refractionNear": 1.1, "refractionFar": 1.02, "refractionDistance": 50.0,
+        "roughness": 0.02, "fresnelRoughness": 0.1, "specular": 0.255,
+        "ripples": "asset.test.ripples/normal.png", "rippleNear": 4.0, "rippleFar": 25.0,
+        "rippleFarStart": 50.0, "rippleFarLength": 100.0, "rippleStrength": 0.25,
+        "distantStrength": [0.25, 0.3], "distantPower": 9.0, "rippleSpeed": 0.6, "bend": 0.2}}}),
     ));
     assets
 }

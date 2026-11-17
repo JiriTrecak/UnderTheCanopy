@@ -13,8 +13,8 @@
       "accent": "#b8c8ff",
       "durationTicks": 60,
       "count": 1,
-      "size": 1.9,
-      "height": 1.2,
+      "size": 0.95,
+      "height": 0.6,
       "startTick": 0,
       "blend": "additive",
       "orientation": "camera",
@@ -38,8 +38,8 @@
       "accent": "#b8c8ff",
       "durationTicks": 60,
       "count": 1,
-      "size": 2.2,
-      "height": 0.06,
+      "size": 1.1,
+      "height": 0.03,
       "blend": "additive",
       "sustain": true
     }

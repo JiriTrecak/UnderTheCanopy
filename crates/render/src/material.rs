@@ -145,8 +145,9 @@ impl Variant {
         }
     }
 
-    /// Back-face culling, alpha-to-coverage and blending of the variant.
-    pub fn states(self) -> (Option<wgpu::Face>, bool, Option<wgpu::BlendState>) {
+    /// Back-face culling and blending of the variant (masked ones are alpha-tested in the
+    /// shader against the material's cutoff).
+    pub fn states(self) -> (Option<wgpu::Face>, Option<wgpu::BlendState>) {
         // The scene's alpha channel is left as it is by surfaces that add or multiply.
         let keep_alpha = wgpu::BlendComponent {
             src_factor: wgpu::BlendFactor::Zero,
@@ -155,13 +156,11 @@ impl Variant {
         };
         let cull = (!self.double_sided()).then_some(wgpu::Face::Back);
         match self {
-            Self::Opaque { .. } => (cull, false, None),
-            Self::Mask { .. } => (cull, true, None),
-            Self::Blend { .. } => (cull, false, Some(wgpu::BlendState::ALPHA_BLENDING)),
+            Self::Opaque { .. } | Self::Mask { .. } => (cull, None),
+            Self::Blend { .. } => (cull, Some(wgpu::BlendState::ALPHA_BLENDING)),
             // The shader outputs colour × alpha (material.wgsl `blend_output`).
             Self::Additive { .. } => (
                 cull,
-                false,
                 Some(wgpu::BlendState {
                     color: wgpu::BlendComponent {
                         src_factor: wgpu::BlendFactor::One,
@@ -174,7 +173,6 @@ impl Variant {
             // The shader outputs its colour faded to white by alpha.
             Self::Modulate { .. } => (
                 cull,
-                false,
                 Some(wgpu::BlendState {
                     color: wgpu::BlendComponent {
                         src_factor: wgpu::BlendFactor::Dst,

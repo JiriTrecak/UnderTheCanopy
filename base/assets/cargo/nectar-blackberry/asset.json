@@ -25,7 +25,7 @@
     "forward": "+Z"
   },
   "display": {
-    "scale": 1
+    "scale": 0.5
   },
   "license": "Original artwork for Under the Canopy: made by tools/props/nectar_cargo.py."
 }

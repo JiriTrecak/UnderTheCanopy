@@ -87,16 +87,6 @@ impl Shell {
             .atmospheres
             .get(id)
             .ok_or_else(|| format!("No atmosphere {id}"))?;
-        let data = self.data.clone().ok_or("No data folder")?;
-        let lighting =
-            canopy_render::environment::LightingConfig::load(&data).map_err(|e| e.to_string())?;
-        let strip = crate::atmosphere::strip(document, &lighting);
-        let at = |hour: f32| {
-            let i = ((hour / 24.0) * strip.len() as f32) as usize % strip.len().max(1);
-            strip
-                .get(i)
-                .map(|c| format!("#{:02x}{:02x}{:02x}", c[0], c[1], c[2]))
-        };
         // The file as written (a derived one names its base).
         let raw_base = content
             .files
@@ -154,10 +144,8 @@ impl Shell {
             "name": document.get("name"),
             "description": document.get("description"),
             "base": raw_base,
-            "daylight": document.get("daylight"),
-            "groundLight": {
-                "night": at(0.0), "dawn": at(6.5), "day": at(12.0), "dusk": at(18.5)
-            },
+            "light": crate::atmosphere::describe_light(document.get("light")),
+            "bloom": document.get("bloom"),
             "fog": document.get("fog"),
             "weather": document.get("weather"),
             "defaultOfBiomes": biomes,
@@ -805,7 +793,6 @@ impl Shell {
                     json!({
                         "id": s.id,
                         "name": s.name,
-                        "water": s.water,
                         "scale": set.scale(),
                         "pieces": set.pieces.iter().map(|p| json!({
                             "scenery": p.scenery,
@@ -831,25 +818,11 @@ impl Shell {
                 let known: Vec<&str> = content.scatter.keys().map(String::as_str).collect();
                 format!("No scatter set {wanted}: {}", known.join(", "))
             })?;
-        let water = infos.iter().any(|i| i.id == set.id && i.water);
         let mode = match args.mode.as_deref() {
-            None => {
-                if water {
-                    Mode::Water
-                } else {
-                    Mode::Area
-                }
-            }
+            None => Mode::Area,
             Some(name) => Mode::named(name)
-                .ok_or_else(|| format!("No mode {name}: area, rim, foot, bank or water"))?,
+                .ok_or_else(|| format!("No mode {name}: area, rim, foot or bank"))?,
         };
-        if water != (mode == Mode::Water) {
-            return Err(if water {
-                format!("{} lays on water only (mode water)", set.id)
-            } else {
-                format!("{} lays on the ground: area, rim, foot or bank", set.id)
-            });
-        }
         let points = args.points.clone().unwrap_or_default();
         if points.is_empty() {
             return Err("points (the stroke) are needed".into());
@@ -919,8 +892,8 @@ impl Shell {
         Ok(result)
     }
 
-    /// The light layer's tool (M7): the lights in a box, how many a game view holds, the
-    /// sun; changes to many lights and the sun as one undo step.
+    /// The light layer's tool (M7): the lights in a box, how many a game view holds;
+    /// changes to many lights as one undo step.
     fn map_lights(&mut self, args: crate::mcp::MapLightsArgs) -> Result<Value, String> {
         use crate::world::lights::{self, Field};
         use canopy_content::assets::scenery_look;
@@ -976,23 +949,6 @@ impl Shell {
                 None => {}
             }
         }
-        let mut sun: Vec<(&str, Option<f64>)> = Vec::new();
-        if let Some(s) = &args.sun {
-            if s.reset == Some(true) {
-                sun = vec![("sunDirection", None), ("sunHeight", None)];
-            }
-            if let Some(v) = s.direction {
-                sun.retain(|(f, _)| *f != "sunDirection");
-                sun.push((
-                    "sunDirection",
-                    Some(within(v, lights::SUN_DIRECTION, "direction")?),
-                ));
-            }
-            if let Some(v) = s.height {
-                sun.retain(|(f, _)| *f != "sunHeight");
-                sun.push(("sunHeight", Some(within(v, lights::SUN_HEIGHT, "height")?)));
-            }
-        }
         let area = match (args.from, args.to) {
             (Some(a), Some(b)) => Some((
                 a[0].min(b[0]),
@@ -1030,7 +986,7 @@ impl Shell {
             )
         };
         let mut done = Value::Null;
-        if !fields.is_empty() || !sun.is_empty() {
+        if !fields.is_empty() {
             let docs = self.map_docs(&root)?;
             let map = self.loaded_map(&root)?.clone();
             let spots = lights::spots(&map, &lookup, &sockets(self, &map, &root));
@@ -1056,36 +1012,25 @@ impl Shell {
                     .collect(),
             };
             let session = self.maps.get(&root).expect("loaded");
-            let mut commands = Vec::new();
-            if !fields.is_empty() {
-                commands.extend(lights::commands(
-                    &session.path("scenery.json"),
-                    &docs.scenery["objects"],
-                    |asset| lookup.light(asset).cloned(),
-                    &ids,
-                    &fields,
-                ));
-            }
+            let commands = lights::commands(
+                &session.path("scenery.json"),
+                &docs.scenery["objects"],
+                |asset| lookup.light(asset).cloned(),
+                &ids,
+                &fields,
+            );
             let changed = commands.len();
-            commands.extend(lights::sun_commands(
-                &session.path("map.json"),
-                &docs.map,
-                &sun,
-            ));
             done = if commands.is_empty() {
                 json!("nothing changed")
             } else {
                 let edit = map_view::step(session, "Lights", commands);
                 self.run_map_edit(&root, edit, false)?;
-                json!({ "lights": changed, "sun": !sun.is_empty() })
+                json!({ "lights": changed })
             };
         }
         // The lights as they are now.
-        let data = self.data.clone();
         let map = self.loaded_map(&root)?.clone();
         let spots = lights::spots(&map, &lookup, &sockets(self, &map, &root));
-        let look =
-            data.and_then(|d| canopy_scene::Look::for_map(&d, &content, &map, None, None).ok());
         let heat = lights::heat(&spots, map.size, &lights::GameView::farthest());
         let round = |v: f32| (f64::from(v) * 100.0).round() / 100.0;
         let listed: Vec<Value> = spots
@@ -1111,16 +1056,6 @@ impl Shell {
             .collect();
         const MOST: usize = 400;
         let more = listed.len().saturating_sub(MOST);
-        let sun = lights::sun_of(&map, look.as_ref().map(|l| &l.biome.light)).map(|s| {
-            json!({
-                "direction": round(s.direction),
-                "height": round(s.height),
-                "hour": s.hour,
-                "comesFrom": round(s.bearing()),
-                "elevation": round(s.elevation()),
-                "mapSets": { "direction": s.own.0, "height": s.own.1 },
-            })
-        });
         Ok(json!({
             "done": done,
             "lights": listed.into_iter().take(MOST).collect::<Vec<_>>(),
@@ -1129,7 +1064,6 @@ impl Shell {
             "out": spots.iter().filter(|s| s.out()).count(),
             "budget": lights::BUDGET,
             "densestGameView": heat.densest().map(|(n, x, z)| json!({ "lights": n, "x": x, "z": z })),
-            "sun": sun,
         }))
     }
 

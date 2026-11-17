@@ -1,7 +1,0 @@
-{
-  "id": "scenery.water-leaf-a",
-  "name": "Floating oak leaf",
-  "category": "water",
-  "type": "water",
-  "model": "asset.models.environment.water-leaf-a"
-}

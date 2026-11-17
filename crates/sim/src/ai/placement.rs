@@ -164,7 +164,7 @@ pub fn placeable(f: &Frame, def: Def, p: Pt, rotation: i32) -> bool {
     let approach = if remote {
         let (dx, dy) = (f.home.x - p.x, f.home.y - p.y);
         let d = (dx * dx + dy * dy).sqrt().max(1.0);
-        let reach = extent.width.max(extent.depth) / 2.0 + 4.0;
+        let reach = extent.width.max(extent.depth) / 2.0 + 2.0;
         f.nearest_safe(Pt::new(p.x + dx / d * reach, p.y + dy / d * reach), &[])
     } else {
         f.home
@@ -541,19 +541,19 @@ mod tests {
 
     #[test]
     fn sites_snap_to_the_building_lattice() {
-        // Edges sit on −0.5 + 4k, so an 8-cell footprint is centred on 4k + 3.5 and a
-        // 4-cell one on 4k + 1.5.
+        // Edges sit on −0.5 + 2k, so an 8-cell footprint is centred on 2k + 3.5 and a
+        // 4-cell one on 2k + 1.5.
         let hall = building(8, 8);
         let p = snap(&hall, Pt::new(40.2, 37.9), 0);
-        assert_eq!((p.x, p.y), (39.5, 39.5));
+        assert_eq!((p.x, p.y), (39.5, 37.5));
         let house = building(4, 4);
         let p = snap(&house, Pt::new(40.2, 37.9), 0);
-        assert_eq!((p.x, p.y), (41.5, 37.5));
+        assert_eq!((p.x, p.y), (39.5, 37.5));
         assert!(placement_geometry_error(&house, p.x, p.y, 0.0).is_none());
         // A quarter turn swaps width and depth before snapping.
         let long = building(8, 4);
         let p = snap(&long, Pt::new(40.2, 37.9), 90);
-        assert_eq!((p.x, p.y), (41.5, 39.5));
+        assert_eq!((p.x, p.y), (39.5, 37.5));
         assert!(placement_geometry_error(&long, p.x, p.y, 90.0).is_none());
     }
 }

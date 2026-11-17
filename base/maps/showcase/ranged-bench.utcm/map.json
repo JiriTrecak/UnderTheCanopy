@@ -4,13 +4,13 @@
   "camps": [
     {
       "aggression": "players",
-      "aggroRange": 24,
+      "aggroRange": 12,
       "home": {
         "x": 105.0,
         "y": 78.0
       },
       "id": "bench.camp",
-      "leash": 40,
+      "leash": 20,
       "lootPool": "loot.camp.easy",
       "members": [
         "bench.camp.0",
@@ -36,8 +36,8 @@
       "mainFort": "start.player.1/main-fort",
       "player": 1,
       "setup": "setup.beetles",
-      "x": 113.5,
-      "z": 129.5
+      "x": 114.5,
+      "z": 130.5
     }
   ],
   "entities": [
@@ -52,8 +52,8 @@
         }
       },
       "position": {
-        "x": 113.5,
-        "y": 129.5
+        "x": 114.5,
+        "y": 130.5
       },
       "rotation": 0.0
     },

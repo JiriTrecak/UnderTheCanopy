@@ -15,7 +15,6 @@ pub mod capture;
 pub mod card;
 pub mod cinematic;
 pub mod debug;
-pub mod follow;
 pub mod hud;
 pub mod input;
 pub mod keys;
@@ -200,7 +199,7 @@ pub struct Ring {
 pub struct Aim {
     pub origin: [f32; 2],
     pub point: [f32; 2],
-    /// Disc radius at the point (0.8 for unit spells, as the old outline).
+    /// Disc radius at the point (0.4 for unit spells: the old outline at half size).
     pub radius: f32,
     /// A line delivery's length and half width, from the caster towards the point.
     pub line: Option<(f32, f32)>,
@@ -300,8 +299,6 @@ pub struct Play {
     pub show_network: bool,
     /// Commands sent, newest last (debug overlay).
     pub sent: Vec<(Duration, Action)>,
-    /// The unit camera (J cycles it; Escape and camera jumps return to RTS).
-    pub camera_mode: follow::CameraMode,
     /// The interface is hidden (Alt+Z by default, as in Warcraft III): the HUD, chat,
     /// mission panels, health bars and labels go; the world, selection rings, markers
     /// and the keys stay. Escape, Enter (chat) and the game menu bring it back.
@@ -360,7 +357,6 @@ impl Play {
             scroll: [canopy_render::camera::SCROLL_SCREENS_PER_SECOND; 2],
             show_network: false,
             sent: Vec::new(),
-            camera_mode: follow::CameraMode::Rts,
             interface_hidden: false,
         };
         // Facts from before the match was shown are not news.
@@ -502,11 +498,6 @@ impl Play {
     /// went away or changed.
     fn refresh(&mut self) {
         self.commands = card::commands(&self.know, self.selection.ids());
-        match card::camera(&self.know, self.selection.ids(), self.camera_mode) {
-            Some(c) => self.commands.push(c),
-            // The followed unit died, left sight or entered a building.
-            None => self.camera_mode = follow::CameraMode::Rts,
-        }
         self.entries = card::menu(&self.know, &self.commands, self.menu.as_deref());
         for c in self.commands.iter_mut().chain(self.entries.iter_mut()) {
             c.chord = self.keymap.command(&c.id, c.hotkey.as_deref());
@@ -685,7 +676,7 @@ impl Play {
         let reach = |d: &canopy_content::game::Definition| {
             d.footprint
                 .as_ref()
-                .map_or(0.8, |f| f.width.max(f.depth) as f32 / 2.0)
+                .map_or(0.4, |f| f.width.max(f.depth) as f32 / 2.0)
         };
         let inside = |p: [f32; 2], r: f32| {
             hit.is_some_and(|hit| (p[0] - hit.x).abs() <= r && (p[1] - hit.z).abs() <= r)
@@ -1002,7 +993,7 @@ impl Play {
         let range = value(&ability.targeting.range);
         let radius = match (&ability.targeting.kind, &ability.targeting.radius) {
             (canopy_content::abilities::TargetingKind::Point, Some(r)) => value(r),
-            _ => 0.8,
+            _ => 0.4,
         };
         let line = match &ability.delivery {
             Some(canopy_content::abilities::Delivery::Line { length, width, .. }) => {
@@ -1495,9 +1486,6 @@ impl Play {
             Shortcut::Cancel => {
                 if self.mode != Mode::Idle {
                     self.mode = Mode::Idle;
-                } else if self.camera_mode != follow::CameraMode::Rts {
-                    self.camera_mode = follow::CameraMode::Rts;
-                    self.refresh();
                 } else if self.menu.is_some() {
                     self.activate_id("back", false);
                 } else {
@@ -1834,10 +1822,6 @@ impl Play {
                     source: (c.id.clone(), c.actors.clone()),
                     name: c.name.clone(),
                 };
-            }
-            Activate::Camera => {
-                self.mode = Mode::Idle;
-                self.camera_mode = self.camera_mode.next();
             }
             Activate::Menu(_) => {}
         }

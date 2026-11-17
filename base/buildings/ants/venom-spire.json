@@ -7,14 +7,14 @@
     "armor": 3,
     "armorType": "structure"
   },
-  "vision": 25,
+  "vision": 13,
   "footprint": {
-    "width": 8,
-    "depth": 8
+    "width": 4,
+    "depth": 4
   },
   "entrance": {
     "x": 0.5,
-    "y": 4.5
+    "y": 2.5
   },
   "behaviorSets": [
     "behavior-set.player-building"
@@ -24,8 +24,8 @@
   "garrison": {
     "capacity": 1,
     "accepts": [],
-    "height": 5.8,
-    "lookoutRadius": 1.35,
+    "height": 2.9,
+    "lookoutRadius": 0.675,
     "crew": "unit.ants.venom-spitter"
   },
   "presentation": {

@@ -3,7 +3,7 @@
   "activation": "targeted",
   "delivery": {
     "kind": "charge",
-    "speed": 36,
+    "speed": 18,
     "maxTicks": 80
   },
   "ranks": [
@@ -28,7 +28,7 @@
       "enemy"
     ],
     "allowSelf": false,
-    "range": 18,
+    "range": 9,
     "outOfRange": "reject",
     "filter": {
       "locomotion": [

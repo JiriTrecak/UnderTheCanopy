@@ -2,11 +2,10 @@
 //! III's three styles (linear, exponential, exponential squared) and height fog that
 //! fills low ground and chasms while ledges stay clear. A biome opts in with `fog`
 //! (`landscape/biomes/<id>.json`) and a map can replace it (`landscape.environment.fog`);
-//! without either nothing changes, the surroundings' haze alone fades the far forest as
-//! before.
+//! without either nothing changes.
 //!
 //! Every forward surface takes it in `scene_out` (`frame.wgsl`: terrain, scenery, units,
-//! water, the floor and forest beyond the map), effects in their premultiplied output
+//! water), effects in their premultiplied output
 //! (additive light dims by what the fog lets through and never takes the fog's colour),
 //! and the sky behind everything takes the fog at its farthest ([`WorldFog::sky`]). The
 //! fog of war is applied after it, so unexplored ground stays black. Neither the minimap
@@ -36,10 +35,6 @@ pub struct Fog {
     pub distance: Option<DistanceFog>,
     #[serde(default)]
     pub height: Option<HeightFog>,
-    /// Whether the fog's colours darken and tint with the hour's light (true when
-    /// absent): the colours are as authored by day.
-    #[serde(default)]
-    pub follows_daylight: Option<bool>,
     /// How surfaces mix with the fog (display values when absent, D121).
     #[serde(default)]
     pub blend: FogBlend,

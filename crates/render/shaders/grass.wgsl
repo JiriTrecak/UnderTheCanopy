@@ -115,7 +115,7 @@ fn fs_blade(in: BladeOut, @builtin(front_facing) front: bool) -> SceneOut {
     surface.occlusion = mix(0.4, 0.75, t);
     surface.backside = 0.2;
     surface.specular = 0.25;
-    surface.model = LIGHT_GROUND;
+    surface.model = LIGHT_STANDARD;
     let view = normalize(frame.eye.xyz - in.world);
     let color = surface_light(surface, view, in.clip.xy);
     return scene_out(vec4f(color, 1.0), in.world);

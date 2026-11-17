@@ -5,34 +5,34 @@
   "selectionClass": "army",
   "dimensions": {
     "size": "medium",
-    "height": 4.3
+    "height": 2.15
   },
   "body": {
     "maxHp": 800,
     "armor": 3,
     "armorType": "heavy"
   },
-  "vision": 12,
+  "vision": 6,
   "behaviorSets": [
     "behavior-set.neutral"
   ],
   "behaviors": {
     "movement": {
-      "speed": 10.2
+      "speed": 5.1
     },
     "combat": {
       "damage": 25,
       "damageType": "piercing",
-      "range": 10,
+      "range": 5,
       "cooldownTicks": 60,
-      "aggroRange": 12,
+      "aggroRange": 6,
       "attack": {
         "windupTicks": 17,
         "recoveryTicks": 14,
-        "rangeBuffer": 0.75
+        "rangeBuffer": 0.375
       },
       "projectile": {
-        "speed": 32
+        "speed": 16
       }
     }
   },

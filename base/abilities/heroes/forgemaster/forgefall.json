@@ -32,14 +32,14 @@
   ],
   "targeting": {
     "kind": "point",
-    "radius": 5,
+    "radius": 3,
     "alive": true,
     "visible": true,
     "relations": [
       "enemy"
     ],
     "allowSelf": false,
-    "range": 22,
+    "range": 11,
     "outOfRange": "reject",
     "maxTargets": 24,
     "includeBuildings": true

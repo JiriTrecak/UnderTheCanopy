@@ -460,9 +460,6 @@ pub fn commands(content: &canopy_content::Content) -> Vec<Entry> {
     for (id, a) in &actions.categories {
         add(format!("category:{id}"), &a.name, a.hotkey.as_deref());
     }
-    if let Some(camera) = &actions.navigation.camera {
-        add("camera".into(), &camera.name, camera.hotkey.as_deref());
-    }
     let back = &actions.navigation.back;
     add("navigation:back".into(), &back.name, back.hotkey.as_deref());
     for (id, o) in &actions.overrides {

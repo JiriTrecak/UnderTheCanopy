@@ -8,11 +8,11 @@
     "armor": 0,
     "armorType": "light"
   },
-  "vision": 28,
+  "vision": 14,
   "behaviorSets": [],
   "behaviors": {
     "movement": {
-      "speed": 15,
+      "speed": 7.5,
       "turnRate": 720
     }
   },
@@ -20,7 +20,7 @@
   "supplyCost": 1,
   "dimensions": {
     "size": "small",
-    "height": 5.6
+    "height": 2.8
   },
   "modelScale": 2.79,
   "experienceYield": 0

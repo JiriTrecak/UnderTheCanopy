@@ -12,7 +12,7 @@
       "enemy"
     ],
     "allowSelf": false,
-    "range": 3,
+    "range": 2,
     "outOfRange": "reject",
     "filter": {
       "heroes": false,

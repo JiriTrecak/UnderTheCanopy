@@ -118,12 +118,11 @@ pub enum SceneryCategory {
     Other,
 }
 
-/// `prop` sits on dry land, `water` on wet cells, `span` (bridges) and `ground` anywhere.
+/// `prop` sits on dry land, `span` (bridges) and `ground` anywhere.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub enum SceneryType {
     Prop,
-    Water,
     Span,
     Ground,
 }

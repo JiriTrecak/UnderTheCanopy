@@ -1,14 +1,13 @@
 {
-  "id": "asset.texture.woodland-caustics",
-  "name": "woodland caustics",
+  "id": "asset.textures.water-ripples",
+  "name": "Water ripples",
   "kind": "texture",
   "tags": [
-    "original",
-    "woodland"
+    "water"
   ],
   "resources": [
     {
-      "role": "albedo",
+      "role": "normal",
       "index": 1,
       "format": "png"
     }

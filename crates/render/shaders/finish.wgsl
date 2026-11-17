@@ -1,4 +1,4 @@
-// What follows the tone mapper under the Unreal model (post.rs, `light.unreal.finish`): the
+// What follows the tone mapper (post.rs, the atmosphere's `light.finish`): the
 // tone mapper writes its display colour with a luma in alpha into an 8-bit picture; Unreal's
 // FXAA reads that; a luma sharpen reads the anti-aliased picture and the
 // scene's depth and writes the frame.

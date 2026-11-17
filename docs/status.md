@@ -27,12 +27,11 @@ The first run cooks the asset pack (about 30 s), later runs reuse it. In a match
 
 [Parity checklist](parity.md): 197 features done, 6 partial, none missing, 9 dropped on purpose (see that page and D41). Added late in the night:
 - save export and import through native file dialogs;
-- the old observer panel, mission objectives history, mission cinematics with scripted unit shots;
+- the old observer panel, mission objectives history, mission cinematics;
 - debug speed, reveal and fog perspective (F9);
 - levels of detail and graphics presets (D42);
 - the scenery cutaway: giant canopy models open around your units (`m3-effects/scenery-cutaway`; no shipped map uses them yet);
 - the old filled spell-aim outline (`m4-play/spell-aim-line`);
-- a third-person camera that stops at trees and buildings, whose boom had also been twice the old length (`m4-play/camera-third-person`).
 
 ## Review captures
 
@@ -40,7 +39,7 @@ The first run cooks the asset pack (about 30 s), later runs reuse it. In a match
 - `m3-terrain/`, `m3-water/`: the world.
 - `m3-live/`: units, bases, battles.
 - `m3-effects/`: spells, fog, world UI, minimap, portrait.
-- `m4-play/`, `m4-screens/`: HUD, placement, unit cameras, every screen.
+- `m4-play/`, `m4-screens/`: HUD, placement, every screen.
 
 ## Decisions to review
 

@@ -8,7 +8,7 @@
     "armor": 0,
     "armorType": "light"
   },
-  "vision": 36,
+  "vision": 18,
   "behaviorSets": [
     "behavior-set.ground-army"
   ],
@@ -16,20 +16,20 @@
     "combat": {
       "damage": 8,
       "damageType": "spell",
-      "range": 13,
+      "range": 6.5,
       "cooldownTicks": 64,
-      "aggroRange": 18,
+      "aggroRange": 9,
       "attack": {
         "windupTicks": 14,
         "recoveryTicks": 10,
-        "rangeBuffer": 0.75
+        "rangeBuffer": 0.375
       },
       "projectile": {
-        "speed": 30
+        "speed": 15
       }
     },
     "movement": {
-      "speed": 15
+      "speed": 7.5
     },
     "abilities": {
       "maxMana": 240,
@@ -95,7 +95,7 @@
   "supplyCost": 2,
   "dimensions": {
     "size": "small",
-    "height": 4.0
+    "height": 2.0
   },
   "modelScale": 1.99,
   "presentation": {

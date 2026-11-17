@@ -3,7 +3,7 @@
   "activation": "targeted",
   "delivery": {
     "kind": "charge",
-    "speed": 34,
+    "speed": 17,
     "maxTicks": 80
   },
   "ranks": [
@@ -17,7 +17,7 @@
       "enemy"
     ],
     "allowSelf": false,
-    "range": 20,
+    "range": 10,
     "outOfRange": "reject",
     "filter": {
       "locomotion": [
@@ -53,7 +53,7 @@
       "target": "target",
       "query": {
         "center": "target",
-        "radius": 4,
+        "radius": 2,
         "relations": [
           "enemy"
         ],
@@ -67,7 +67,7 @@
       "target": "target",
       "query": {
         "center": "target",
-        "radius": 4,
+        "radius": 2,
         "relations": [
           "enemy"
         ],

@@ -9,9 +9,9 @@ use crate::{catalog::Def, entity::Milli};
 use canopy_content::map::{Behaviour, WaveSource};
 
 /// A wave unit this close to where it was sent has arrived (cells).
-const ARRIVED: i64 = 8;
+const ARRIVED: i64 = 4;
 /// An arrived wave unit attacks enemies this close (cells).
-const ENGAGE: i64 = 24;
+const ENGAGE: i64 = 12;
 
 impl Play<'_, '_> {
     /// Sends the waves that are due (Waves behaviour only; timers keep running otherwise).

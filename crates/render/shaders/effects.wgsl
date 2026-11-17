@@ -877,13 +877,12 @@ fn depth_fade(clip: vec4f, world: vec3f, soft: f32) -> f32 {
 fn effect_out(color: vec3f, alpha: f32, additive: f32, world: vec3f) -> vec4f {
     // Sunk into a void's abyss, covering light takes its colour and added light goes out.
     let abyss = frame.abyss.rgb * (1.0 - clamp(additive, 0.0, 1.0));
-    let lit = apply_fog(world, mix(color * frame_shade(world), abyss, abyss_depth(world)));
+    let lit = mix(color * frame_shade(world), abyss, abyss_depth(world));
     let a = max(alpha, 0.0);
     let coverage = min(a, 1.0) * (1.0 - clamp(additive, 0.0, 1.0));
-    // The world fog dims the effect's light and lays its own colour over what it covers
-    // (the fog of war darkening that too).
+    // The world fog dims the effect's light and lays its own colour over what it covers.
     let fog = world_fog(world);
-    return vec4f(lit * a * fog.a + apply_fog(world, fog.rgb) * coverage, coverage);
+    return vec4f(lit * a * fog.a + fog.rgb * coverage, coverage);
 }
 
 @fragment
@@ -990,7 +989,7 @@ fn fs_main(in: VsOut) -> @location(0) vec4f {
     if (alpha <= 0.0) {
         discard;
     }
-    if (in.look.w > 0.5 && frame.counts.z == 1u) {
+    if (in.look.w > 0.5) {
         color = translucent_lit(color, in.look.w - 1.0);
     }
     return effect_out(color, alpha, in.shade.x, in.world);

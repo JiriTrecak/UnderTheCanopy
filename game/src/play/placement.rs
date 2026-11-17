@@ -73,7 +73,7 @@ pub fn ghost(
         let reach = d
             .footprint
             .as_ref()
-            .map_or(4.0, |f| f64::from(f.width.max(f.depth)));
+            .map_or(2.0, |f| f64::from(f.width.max(f.depth)));
         let nearest = k
             .view
             .entities

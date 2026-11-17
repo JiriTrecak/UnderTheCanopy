@@ -98,7 +98,7 @@ pub fn formation_destinations(
     }
     let mut slots: Vec<Spot> = Vec::with_capacity(n);
     let search_radius =
-        f64::from(size - 1).min(12f64.max((n as f64).sqrt().ceil() * 3.0 * spacing.max(1.0)));
+        f64::from(size - 1).min(6f64.max((n as f64).sqrt().ceil() * 3.0 * spacing.max(1.0)));
     let mut radius = 0;
     while slots.len() < n && f64::from(radius) <= search_radius {
         let mut ring: Vec<Spot> = Vec::new();

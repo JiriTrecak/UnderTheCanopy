@@ -6,7 +6,7 @@
 
 use super::{ui_host::UiHost, widgets};
 use crate::settings::{
-    CameraLens, Chord, GraphicsPreset, Haze, RESOLUTIONS, Settings, WindowMode,
+    CameraLens, Chord, GraphicsPreset, RESOLUTIONS, Settings, WindowMode,
     keys::{BindError, Entry},
 };
 use canopy_audio::Bus;
@@ -131,11 +131,7 @@ impl SettingsUi {
             "settings/graphics/render-scale-value",
             &format!("{}%", (g.render_scale * 100.0).round()),
         );
-        let haze: Vec<String> = Haze::ALL.iter().map(|h| h.label().to_string()).collect();
-        let haze_index = Haze::ALL.iter().position(|h| *h == g.haze).unwrap_or(2);
-        widgets::options(ui, "settings/graphics/haze", &haze, haze_index);
         widgets::checked(ui, "settings/graphics/shadows", g.shadows);
-        widgets::checked(ui, "settings/graphics/contact", g.contact_shadows);
         widgets::checked(ui, "settings/graphics/bloom", g.bloom);
         widgets::checked(ui, "settings/graphics/vsync", g.vsync);
         let modes: Vec<String> = WindowMode::ALL
@@ -361,22 +357,11 @@ impl SettingsUi {
                     c.graphics = true;
                 }
             }
-            "settings.haze" => {
-                if let Some(h) = selected(&action.kind).and_then(|i| Haze::ALL.get(i)) {
-                    settings.graphics.preset = GraphicsPreset::Custom;
-                    settings.graphics.haze = *h;
-                    c.graphics = true;
-                }
-            }
-            "settings.shadows" | "settings.contact" | "settings.bloom" => {
+            "settings.shadows" | "settings.bloom" => {
                 if let Some(on) = toggled(&action.kind) {
                     match name {
                         // Shadows are not part of a preset.
                         "settings.shadows" => settings.graphics.shadows = on,
-                        "settings.contact" => {
-                            settings.graphics.preset = GraphicsPreset::Custom;
-                            settings.graphics.contact_shadows = on;
-                        }
                         _ => {
                             settings.graphics.preset = GraphicsPreset::Custom;
                             settings.graphics.bloom = on;

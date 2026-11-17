@@ -8,14 +8,14 @@
     "armor": 1,
     "armorType": "light"
   },
-  "vision": 28,
+  "vision": 14,
   "behaviorSets": [
     "behavior-set.worker"
   ],
   "behaviors": {
     "movement": {
-      "speed": 15,
-      "walkSpeed": 8
+      "speed": 7.5,
+      "walkSpeed": 4
     },
     "abilities": {
       "maxMana": 60,
@@ -73,7 +73,7 @@
   "supplyCost": 1,
   "dimensions": {
     "size": "small",
-    "height": 4.4
+    "height": 2.2
   },
   "modelScale": 2.2
 }

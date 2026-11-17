@@ -37,7 +37,7 @@ pub struct StaticInstance {
     /// Linear colour multiplying the model's albedo (a placement's tint, D118); `None`
     /// keeps it.
     pub tint: Option<[f32; 3]>,
-    /// Its baked light (the Unreal lighting model, on a landscape with mesh lightmaps):
+    /// Its baked light (on a landscape with mesh lightmaps):
     /// `None` is lit from the volume's baked light as before.
     pub baked: Option<BakedLight>,
 }
@@ -77,8 +77,7 @@ const MODEL_STRIDE: u64 = 256;
 pub const SHADOW_MIN_HEIGHT: f32 = 0.75;
 /// How far wind may lift a vertex above its rest bounds, world units.
 const SWAY_REACH: f32 = 1.0;
-/// Canopy parts this far above their base stipple away at RTS pitches (statics.wgsl
-/// `RTS_CEILING`).
+/// Canopy parts this far above their base are not drawn (statics.wgsl `RTS_CEILING`).
 const RTS_CEILING: f32 = 75.0;
 /// The cutaway opens only canopy models at least this tall (statics.wgsl `cut_away`).
 const CUTAWAY_HEIGHT: f32 = 7.5;
@@ -1351,7 +1350,7 @@ impl StaticsGpu {
             ];
             let mut pipelines = HashMap::new();
             for variant in Variant::ALL {
-                let (cull_mode, a2c, blend) = variant.states();
+                let (cull_mode, blend) = variant.states();
                 let opaque = matches!(variant, Variant::Opaque { .. });
                 let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                     label: Some("statics"),
@@ -1371,7 +1370,7 @@ impl StaticsGpu {
                     } else {
                         targets::scene_depth(false)
                     }),
-                    multisample: targets::scene_multisample(a2c),
+                    multisample: wgpu::MultisampleState::default(),
                     fragment: Some(wgpu::FragmentState {
                         module: &module,
                         entry_point: Some(if opaque { "fs_opaque" } else { "fs_main" }),
@@ -1455,7 +1454,7 @@ impl StaticsGpu {
                 rock_pipeline(
                     "statics rock",
                     targets::scene_depth_prepassed(true),
-                    targets::scene_multisample(false),
+                    wgpu::MultisampleState::default(),
                     "fs_opaque",
                     &targets::forward_targets(None, true),
                 ),
@@ -1487,7 +1486,7 @@ impl StaticsGpu {
                             },
                             primitive,
                             depth_stencil: Some(depth),
-                            multisample: targets::scene_multisample(false),
+                            multisample: wgpu::MultisampleState::default(),
                             fragment: Some(wgpu::FragmentState {
                                 module: &module,
                                 entry_point: Some(fragment),

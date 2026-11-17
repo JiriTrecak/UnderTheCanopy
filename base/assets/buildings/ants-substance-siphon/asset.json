@@ -81,8 +81,8 @@
     }
   },
   "display": {
-    "scale": 1,
-    "healthHeight": 6.7
+    "scale": 0.5,
+    "healthHeight": 3.35
   },
   "shading": "building",
   "license": "Generated with Tripo (image to 3D, segmentation) from an ImageGen (gpt-image-2) concept for Under the Canopy; made game-ready and animated by tools/buildings/ant_building.py with tools/buildings/ants/substance-siphon.json."

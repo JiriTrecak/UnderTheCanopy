@@ -25,7 +25,7 @@
 
 use super::{DRY_WATER_HEIGHT, MAP_HALO, TerrainData, grid::Grid};
 
-/// Cells per block side (the building lattice).
+/// Cells per block side (two steps of the building lattice).
 pub const BLOCK: u32 = 4;
 /// Height of one level in metres (one cliff level).
 pub const LEVEL_HEIGHT: f32 = 3.0;

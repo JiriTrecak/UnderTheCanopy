@@ -347,8 +347,8 @@ pub fn camp_of(
         .iter()
         .filter_map(|m| content.definition(m).and_then(|d| d.dimensions.as_ref()))
         .map(|d| d.radius)
-        .fold(0.5, f64::max);
-    let ring = (widest + 0.8) / (std::f64::consts::PI / count).sin();
+        .fold(0.25, f64::max);
+    let ring = (widest + 0.4) / (std::f64::consts::PI / count).sin();
     let entities: Vec<Value> = members
         .iter()
         .enumerate()
@@ -373,10 +373,10 @@ pub fn camp_of(
         .map(|p| p.to_string());
     let mut camp = json!({
         "aggression": "players",
-        "aggroRange": 8,
+        "aggroRange": 4,
         "home": {"x": cx.round(), "y": cz.round()},
         "id": id,
-        "leash": 18,
+        "leash": 9,
         "members": entities.iter().map(|e| e["id"].clone()).collect::<Vec<_>>(),
     });
     if let Some(pool) = pool {
@@ -385,10 +385,10 @@ pub fn camp_of(
     (entities, camp)
 }
 
-/// A start position on the hall's lattice (its 20-cell footprint's corner on the 4-cell
+/// A start position on the hall's lattice (its 10-cell footprint's corner on the 2-cell
 /// building grid anchored at -0.5).
 pub fn start_position(x: f64, z: f64) -> (f64, f64) {
-    let snap = |v: f64| ((v - 1.5) / 4.0).round() * 4.0 + 1.5;
+    let snap = |v: f64| ((v - 0.5) / 2.0).round() * 2.0 + 0.5;
     (snap(x), snap(z))
 }
 
@@ -417,7 +417,7 @@ mod tests {
 
     #[test]
     fn starts_snap_to_the_hall_lattice() {
-        assert_eq!(start_position(117.0, 226.4), (117.5, 225.5));
-        assert_eq!(start_position(500.0, 500.0), (501.5, 501.5));
+        assert_eq!(start_position(117.0, 226.4), (116.5, 226.5));
+        assert_eq!(start_position(500.0, 500.0), (500.5, 500.5));
     }
 }

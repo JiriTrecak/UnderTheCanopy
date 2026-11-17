@@ -8,7 +8,7 @@
     "armor": 1,
     "armorType": "light"
   },
-  "vision": 32,
+  "vision": 16,
   "behaviorSets": [
     "behavior-set.ground-army"
   ],
@@ -16,25 +16,25 @@
     "combat": {
       "damage": 12,
       "damageType": "spell",
-      "range": 15,
+      "range": 7.5,
       "cooldownTicks": 64,
-      "aggroRange": 20,
+      "aggroRange": 10,
       "attack": {
         "windupTicks": 16,
         "recoveryTicks": 12,
-        "rangeBuffer": 0.75
+        "rangeBuffer": 0.375
       },
       "projectile": {
-        "speed": 60
+        "speed": 30
       },
       "chain": {
         "bounces": 1,
-        "radius": 5.0,
+        "radius": 2.5,
         "retentionPermille": 500
       }
     },
     "movement": {
-      "speed": 15
+      "speed": 7.5
     },
     "abilities": {
       "maxMana": 220,
@@ -100,7 +100,7 @@
   "supplyCost": 3,
   "dimensions": {
     "size": "small",
-    "height": 4.5
+    "height": 2.25
   },
   "modelScale": 2.54,
   "presentation": {

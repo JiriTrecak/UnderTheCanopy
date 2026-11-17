@@ -12,8 +12,8 @@
         "x": 124,
         "y": 300
       },
-      "aggroRange": 8,
-      "leash": 16,
+      "aggroRange": 4,
+      "leash": 8,
       "aggression": "players",
       "fixedDrops": [
         "item.resin-salve"
@@ -30,8 +30,8 @@
         "x": 78,
         "y": 288
       },
-      "aggroRange": 10,
-      "leash": 20,
+      "aggroRange": 5,
+      "leash": 10,
       "aggression": "players",
       "lootPool": "loot.camp.medium"
     },
@@ -45,8 +45,8 @@
         "x": 344,
         "y": 234
       },
-      "aggroRange": 10,
-      "leash": 20,
+      "aggroRange": 5,
+      "leash": 10,
       "aggression": "players",
       "lootPool": "loot.camp.medium"
     },
@@ -61,8 +61,8 @@
         "x": 222,
         "y": 66
       },
-      "aggroRange": 11,
-      "leash": 18,
+      "aggroRange": 6,
+      "leash": 9,
       "aggression": "players",
       "fixedDrops": [
         "item.warcaller-standard"
@@ -75,8 +75,8 @@
       "id": "colony.nest",
       "owner": "player.1",
       "position": {
-        "x": 201.5,
-        "y": 241.5
+        "x": 202.5,
+        "y": 242.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -472,8 +472,8 @@
       "id": "sap-spring",
       "owner": "none",
       "position": {
-        "x": 145.5,
-        "y": 345.5
+        "x": 146.5,
+        "y": 346.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -485,8 +485,8 @@
       "id": "peddler",
       "owner": "none",
       "position": {
-        "x": 305.5,
-        "y": 313.5
+        "x": 306.5,
+        "y": 314.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -555,8 +555,8 @@
       "id": "falls-cache",
       "owner": "none",
       "position": {
-        "x": 153.5,
-        "y": 133.5
+        "x": 154.5,
+        "y": 134.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -572,8 +572,8 @@
       "id": "nook-rubble",
       "owner": "none",
       "position": {
-        "x": 333.5,
-        "y": 313.5
+        "x": 334.5,
+        "y": 314.5
       },
       "rotation": 90.0,
       "initialState": {
@@ -585,8 +585,8 @@
       "id": "nook-rubble.2",
       "owner": "none",
       "position": {
-        "x": 333.5,
-        "y": 325.5
+        "x": 334.5,
+        "y": 326.5
       },
       "rotation": 90.0,
       "initialState": {
@@ -598,8 +598,8 @@
       "id": "nook-spring",
       "owner": "none",
       "position": {
-        "x": 365.5,
-        "y": 345.5
+        "x": 366.5,
+        "y": 346.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -621,8 +621,8 @@
       "id": "road-cache",
       "owner": "none",
       "position": {
-        "x": 189.5,
-        "y": 329.5
+        "x": 190.5,
+        "y": 330.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -637,8 +637,8 @@
       "id": "road-pod.1",
       "owner": "none",
       "position": {
-        "x": 221.5,
-        "y": 349.5
+        "x": 222.5,
+        "y": 350.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -650,8 +650,8 @@
       "id": "road-pod.2",
       "owner": "none",
       "position": {
-        "x": 189.5,
-        "y": 369.5
+        "x": 190.5,
+        "y": 370.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -663,8 +663,8 @@
       "id": "roots-pod",
       "owner": "none",
       "position": {
-        "x": 361.5,
-        "y": 233.5
+        "x": 362.5,
+        "y": 234.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -676,8 +676,8 @@
       "id": "den-crate",
       "owner": "none",
       "position": {
-        "x": 97.5,
-        "y": 73.5
+        "x": 98.5,
+        "y": 74.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -692,8 +692,8 @@
       "id": "hollow-pod",
       "owner": "none",
       "position": {
-        "x": 133.5,
-        "y": 337.5
+        "x": 134.5,
+        "y": 338.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -735,8 +735,8 @@
       "id": "strays-crate",
       "owner": "none",
       "position": {
-        "x": 73.5,
-        "y": 361.5
+        "x": 74.5,
+        "y": 362.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -1183,8 +1183,8 @@
     {
       "id": "base.1",
       "kind": "expansion",
-      "x": 201.5,
-      "z": 241.5,
+      "x": 202.5,
+      "z": 242.5,
       "turn": "n",
       "fruit": "building.neutral.physalis",
       "decal": {
@@ -1195,8 +1195,8 @@
     {
       "id": "base.2",
       "kind": "expansion",
-      "x": 161.5,
-      "z": 225.5,
+      "x": 162.5,
+      "z": 226.5,
       "turn": "s",
       "fruit": "building.neutral.physalis",
       "decal": {
@@ -1207,8 +1207,8 @@
     {
       "id": "base.4",
       "kind": "expansion",
-      "x": 65.5,
-      "z": 333.5,
+      "x": 66.5,
+      "z": 334.5,
       "turn": "n",
       "fruit": "building.neutral.physalis",
       "decal": {

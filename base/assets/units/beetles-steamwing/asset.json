@@ -133,9 +133,9 @@
     }
   },
   "display": {
-    "scale": 2.0,
+    "scale": 1.0,
     "character": "base",
-    "healthHeight": 3.1
+    "healthHeight": 1.55
   },
   "license": "Generated with Tripo (image to 3D, segmentation) from an ImageGen (gpt-image-2) concept for Under the Canopy; prepared and animated by tools/units/steamwing.py (the bolt is modelled there)."
 }

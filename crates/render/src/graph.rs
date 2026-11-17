@@ -17,21 +17,12 @@ pub enum Resource {
     Palettes,
     /// The sun's depth map.
     ShadowMap,
-    /// HDR scene colour (multisampled) and its single-sample resolve.
+    /// HDR scene colour.
     SceneColor,
-    /// Scene depth: multisampled, and the resolved linear depth of opaque surfaces and
-    /// water.
+    /// Scene depth, and the linear depth of opaque surfaces.
     SceneDepth,
-    /// Unit wakes around the camera focus.
-    RippleField,
-    /// This frame's caustics pattern.
-    Caustics,
-    /// Screen-space contact shading at the post-effect resolution.
-    ContactShade,
     /// The bloom mip chain.
     Bloom,
-    /// Volumetric haze and light shafts (scattered light, transmission).
-    Haze,
     /// The presented (or captured) image.
     Output,
     /// The minimap image the HUD shows.
@@ -171,14 +162,10 @@ pub mod passes {
     pub const CULL: &str = "cull";
     pub const SKIN: &str = "skin";
     pub const SHADOW: &str = "shadow";
-    pub const RIPPLES: &str = "ripples";
-    pub const CAUSTICS: &str = "caustics";
     pub const FORWARD: &str = "forward";
-    /// Particles, decals and ribbons over the resolved scene, reading its depth.
+    /// Particles, decals and ribbons over the scene, reading its depth.
     pub const EFFECTS: &str = "effects";
-    pub const CONTACT: &str = "contact";
     pub const BLOOM: &str = "bloom";
-    pub const HAZE: &str = "haze";
     pub const POST: &str = "post";
     pub const WORLD_UI: &str = "world_ui";
     pub const MINIMAP: &str = "minimap";
@@ -191,11 +178,7 @@ pub mod passes {
 /// the quality settings allow.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct FrameFeatures {
-    /// Water with its ripple field and caustics.
-    pub water: bool,
-    pub contact: bool,
     pub bloom: bool,
-    pub haze: bool,
     /// The HUD's minimap image.
     pub minimap: bool,
     /// The HUD's selection portrait image.
@@ -203,12 +186,11 @@ pub struct FrameFeatures {
 }
 
 /// The world frame (renderer §4.1): GPU culling of statics for both views, the joint
-/// palettes of the live models, the sun shadow map, the water's ripple field and caustics,
-/// the forward HDR pass (terrain, statics, live models, water, world UI on the ground,
-/// effects; MSAA resolved in the pass, with linear depth), the post effects the biome
-/// uses (contact shading, bloom, volumetric haze), the final pass (upscale, effects, tone
-/// map, grade) into the output, the world UI overlay on it, the HUD's minimap and
-/// portrait images, then the game UI over everything.
+/// palettes of the live models, the sun shadow cascades, the forward HDR pass (terrain,
+/// statics, live models, water, world UI on the ground; one sample a pixel, with linear
+/// depth), the effects, bloom when the atmosphere has it, the final pass (fog of war, tone
+/// map, grade, anti-aliasing and sharpen) into the output, the world UI overlay on it, the
+/// HUD's minimap and portrait images, then the game UI over everything.
 pub fn world_frame(features: FrameFeatures) -> FrameGraph {
     use PassKind::*;
     use Resource::*;
@@ -219,15 +201,9 @@ pub fn world_frame(features: FrameFeatures) -> FrameGraph {
             .reads(&[VisibleStatics, Palettes])
             .writes(&[ShadowMap]),
     ];
-    let mut forward_reads = vec![VisibleStatics, Palettes, ShadowMap];
-    if features.water {
-        list.push(Pass::new(passes::RIPPLES, Render).writes(&[RippleField]));
-        list.push(Pass::new(passes::CAUSTICS, Render).writes(&[Caustics]));
-        forward_reads.extend([RippleField, Caustics]);
-    }
     list.push(
         Pass::new(passes::FORWARD, Render)
-            .reads(&forward_reads)
+            .reads(&[VisibleStatics, Palettes, ShadowMap])
             .writes(&[SceneColor, SceneDepth]),
     );
     list.push(
@@ -236,14 +212,6 @@ pub fn world_frame(features: FrameFeatures) -> FrameGraph {
             .writes(&[SceneColor]),
     );
     let mut post_reads = vec![SceneColor, SceneDepth];
-    if features.contact {
-        list.push(
-            Pass::new(passes::CONTACT, Render)
-                .reads(&[SceneDepth])
-                .writes(&[ContactShade]),
-        );
-        post_reads.push(ContactShade);
-    }
     if features.bloom {
         list.push(
             Pass::new(passes::BLOOM, Render)
@@ -251,14 +219,6 @@ pub fn world_frame(features: FrameFeatures) -> FrameGraph {
                 .writes(&[Bloom]),
         );
         post_reads.push(Bloom);
-    }
-    if features.haze {
-        list.push(
-            Pass::new(passes::HAZE, Render)
-                .reads(&[SceneDepth, ShadowMap])
-                .writes(&[Haze]),
-        );
-        post_reads.push(Haze);
     }
     list.push(
         Pass::new(passes::POST, Render)
@@ -304,10 +264,7 @@ mod tests {
         assert_eq!(graph.index(passes::WORLD_UI), Some(6));
         assert_eq!(graph.index(passes::UI), Some(7));
         let all = world_frame(FrameFeatures {
-            water: true,
-            contact: true,
             bloom: true,
-            haze: true,
             minimap: true,
             portrait: true,
         });
@@ -315,14 +272,12 @@ mod tests {
         assert_eq!(
             names,
             [
-                "cull", "skin", "shadow", "ripples", "caustics", "forward", "effects", "contact",
-                "bloom", "haze", "post", "world_ui", "minimap", "portrait", "ui"
+                "cull", "skin", "shadow", "forward", "effects", "bloom", "post", "world_ui",
+                "minimap", "portrait", "ui"
             ]
         );
         assert_eq!(all.last_use(Palettes), Some(passes::PORTRAIT));
-        // The haze marches through the sun's shadow map after the scene is drawn.
-        assert_eq!(all.last_use(ShadowMap), Some(passes::HAZE));
-        assert_eq!(all.last_use(RippleField), Some(passes::FORWARD));
+        assert_eq!(all.last_use(ShadowMap), Some(passes::FORWARD));
     }
 
     #[test]

@@ -65,9 +65,7 @@ Nothing a player notices first is still open; the remaining rows are small. Owne
 | Arrow pan 28 u/s, edge scroll 20 px | `SCROLL_SCREENS_PER_SECOND`, `EDGE_SCROLL_PIXELS` | changed (D173) | `run.rs` `update_camera`: 1.5 screens a second at any zoom, keyboard and edge speeds in the settings |
 | Middle-drag pan | `panPersp` | done | `run.rs`: pans from the centre ray as the old `panPersp` |
 | Centre selection / main building (Home), alerts (Space), next drop-off (Backspace), double-press groups and heroes | `settlementHud.onKey` | done | `idle_workers_menu_keys_tab_and_chat`, `control_groups_assign_recall_and_centre_on_a_double_press` |
-| **Unit cameras: RTS → third person → first person (J, "Camera: …" command), Esc and camera jumps return to RTS, pan/zoom ignored while following, smooth 350 ms blend, first-person body hidden** | `unitCamera.ts`, `renderer.unitCamera`, `unitCameraCommand` | done (added in this audit) | `play/follow.rs` and its tests, `the_camera_command_cycles_unit_cameras_and_escape_returns_to_rts`; `canopy shot --play --input "focus:marshal;key:J"` (captures `m4-play/camera-third-person.png`, `camera-first-person.png`) |
-| Third-person boom stops at terrain | `updateUnitCamera` | done | `follow::clear_boom`, `the_boom_stops_in_front_of_rising_ground` |
-| Third-person boom stops at scenery and buildings | `cameraObstruction` | done | `play/follow.rs` `clear_boom` with `canopy_scene::obstruction` (rays against the full meshes of scenery, felled trees excluded, and of buildings and deposits) and the ground; the first-person body is drawn into the shadow only (`ActorInstance::shadow_only`). The boom scales by the definition's `modelScale` as the old one (it had used the model's unit scale, doubling the Marshal's boom) |
+| Unit cameras: RTS → third person → first person (J, "Camera: …" command), the third-person boom against terrain, scenery and buildings | `unitCamera.ts`, `renderer.unitCamera`, `unitCameraCommand`, `cameraObstruction` | dropped (the RTS camera only) | |
 | Spectator Q/E turn, B largest fight | none | new | `run.rs` (fixed keys; `docs/play.md` corrected: they were never in the old game) |
 
 ## Selection
@@ -249,7 +247,7 @@ Nothing a player notices first is still open; the remaining rows are small. Owne
 |---|---|---|---|
 | Game resolution: Native or 8 fixed sizes, interface native | `RENDER_RESOLUTIONS` | done | `a_resolution_cap_lowers_the_render_scale` |
 | Shadows: soft / filtered / off | `SHADOW_MODES` | partial | on/off; the filtered mode is not offered (decision D41, review) |
-| Volumetric fog / light shafts off/low/medium/high | `ATMOSPHERE_QUALITIES` | done | `settings/graphics/haze` |
+| Volumetric fog / light shafts off/low/medium/high | `ATMOSPHERE_QUALITIES` | dropped (D182: one lighting model, no haze) | |
 | HUD layout spread / compact | `settings/hud.ts` | done (added) | `settings/interface/hud-layout` |
 | HUD size 30–100 %, default 65 | `settings/hud.ts` | done | `settings/interface/hud-scale` |
 | Spell effect volume (default 0.65) | `settings/audio.ts` | done (+ master, interface, music, mute in background) | `settings/audio/*` |
@@ -304,7 +302,7 @@ No mission maps are mirrored, so missions cannot be played yet; the HUD is shown
 | Dialogue: speaker, portrait, text; lifted clear of a large HUD | `MissionHud` | done | D39 |
 | Letterbox in cinematics | `mission-letterbox` | done | capture `mission-cinematic-sample.png` |
 | Keys and clicks held during cinematics (game menu still opens), selection rings hidden | `blockKey`, `gameSelect([])` | done (added) | `Play::cinematic` |
-| Cinematic camera: jumps to the scene and returns after | `session.tick` | done | `play/cinematic.rs`: jumps to the scene and returns; scripted unit shots (`scene.camera`) through their unit with boom, height, lens and blend; the −8 % lens; the scene's set revealed. Unit shots are tested with fixtures; no shipped mission map uses them yet |
+| Cinematic camera: jumps to the scene and returns after | `session.tick` | done | `play/cinematic.rs`: jumps to the scene (or the unit of `mission.camera("rts", unit)`) and returns; the −8 % lens; the scene's set revealed. The old third- and first-person unit shots are dropped (the RTS camera only) |
 | Mission result: "Mission complete" / "Mission failed", next chapter, return to campaign | `MissionHud.result` | done (wording restored in this audit) | `ResultModel::build` |
 | Company carried to the next chapter | `onMissionContinue` | done | D38 |
 | Campaign progress, missions unlock in order | none (old list had no locks) | new | `Progress` |
@@ -324,10 +322,10 @@ No mission maps are mirrored, so missions cannot be played yet; the HUD is shown
 | Feature | Old | Status | Evidence |
 |---|---|---|---|
 | Terrain layers, cliffs | `terrain/*` | done | captures `m3-terrain/` |
-| Water, ripples, wakes | `water/*` | done (no SSR/refraction, D34) | captures `m3-water/` |
-| Sun, sky, shadows, haze, canopy shade, contact shading, bloom, grade | `sky.ts`, `atmosphere/*` | done | renderer §9, captures |
+| Water, ripples, wakes | `water/*` | replaced: Unreal's Single Layer Water, no wakes (D182) | captures `m3-water/` (the old water) |
+| Sun, sky, shadows, haze, canopy shade, contact shading, bloom, grade | `sky.ts`, `atmosphere/*` | replaced (D182: Unreal's lighting model; haze, canopy shade and contact shading dropped) | renderer §9, the lighting model |
 | **Day/night cycle in matches (600 s a day from the map's hour; sandboxes fixed)** | `Sky.tick`, `setPlaying` | done (added in this audit) | `world::DayCycle`, `a_match_day_lasts_ten_minutes`; `--hour` keeps a shot's hour fixed |
-| Forest beyond the map | `forestSurroundings.ts` | done | D34 |
+| Forest beyond the map | `forestSurroundings.ts` | dropped (the RTS camera only; D34 had carried it over) | |
 | Foliage wind, tree sway | `foliageWind.ts` | done | |
 | Units: baked animation, blends, attack phases, work strokes, casts, hit reactions | `characters/*` | done | D35 |
 | Team colours | `maskedTeamColor` | done | |
@@ -337,7 +335,7 @@ No mission maps are mirrored, so missions cannot be played yet; the HUD is shown
 | Spell effects (particles, flipbooks, models, lights, ribbons) | `abilities/*` | done | D40, captures `m3-effects/spells-*.png` |
 | Construction dust, shell impacts | `constructionScaffold.ts`, `shellEffects.ts` | done | D40 |
 | Effect model translucency (Uproot looks lighter) | `effectModel.ts` | partial | D40 (review) |
-| **Scenery cutaway: canopy trees open around your units** | `sceneryCutaway.ts` | done | `canopy_render::cutaway` (the old 192 × 108 depth and coverage mask, stippled in `statics.wgsl`, never in shadows; none for close cameras); capture `m3-effects/scenery-cutaway`. No shipped map places a canopy model yet |
+| **Scenery cutaway: canopy trees open around your units** | `sceneryCutaway.ts` | done | `canopy_render::cutaway` (the old 192 × 108 depth and coverage mask, stippled in `statics.wgsl`, never in shadows; none during a saved-camera shot); capture `m3-effects/scenery-cutaway`. No shipped map places a canopy model yet |
 | Rain and beam layers, mist regions, close depth of field | old | dropped (nothing shipped uses them, renderer §9) | |
 | Dew, resin shimmer, vivid foliage, snow surface | old | dropped (Q5/Q6) | |
 | Speech jaw movement | `speech.ts` | dropped (Q6) | |

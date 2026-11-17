@@ -13,7 +13,7 @@
     "active": {
       "cooldownTicks": 1400,
       "target": "enemies",
-      "radius": 4,
+      "radius": 2,
       "damage": 60,
       "damageType": "spell",
       "status": {

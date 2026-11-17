@@ -93,8 +93,6 @@ pub struct ActorInstance {
     /// Multiplies the shaded colour (rgb) and coverage (a). Effect models below full
     /// coverage blend over the scene and cast no shadow (old effect model materials).
     pub tint: [f32; 4],
-    /// Drawn into the sun's shadow only: the body a first-person camera looks out of.
-    pub shadow_only: bool,
     /// How much the model works, 0 at rest to 1: drives its active emission (D65).
     pub activity: f32,
     /// Turns the model's `turret` node (and everything on it) this many radians about its
@@ -119,7 +117,6 @@ impl ActorInstance {
             poses: [Pose::default(); MAX_POSES],
             pose_count: 0,
             tint: NO_TINT,
-            shadow_only: false,
             activity: 0.0,
             aim: None,
             posed: None,
@@ -511,7 +508,7 @@ impl ActorsGpu {
             let mut pipelines = HashMap::new();
             let mut solid_pipelines = HashMap::new();
             for variant in Variant::ALL {
-                let (cull_mode, a2c, blend) = variant.states();
+                let (cull_mode, blend) = variant.states();
                 let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                     label: Some("actors"),
                     layout: Some(&layout),
@@ -526,7 +523,7 @@ impl ActorsGpu {
                         ..Default::default()
                     },
                     depth_stencil: Some(targets::scene_depth(blend.is_none())),
-                    multisample: targets::scene_multisample(a2c),
+                    multisample: wgpu::MultisampleState::default(),
                     fragment: Some(wgpu::FragmentState {
                         module: &module,
                         entry_point: Some("fs_main"),
@@ -552,7 +549,7 @@ impl ActorsGpu {
                             ..Default::default()
                         },
                         depth_stencil: Some(targets::scene_depth_prepassed(true)),
-                        multisample: targets::scene_multisample(a2c),
+                        multisample: wgpu::MultisampleState::default(),
                         fragment: Some(wgpu::FragmentState {
                             module: &module,
                             entry_point: Some("fs_solid"),
@@ -1103,7 +1100,7 @@ impl ActorsGpu {
             };
             let sphere = world_sphere(&instance.transform, model.sphere.0, model.sphere.1);
             let scale_y = instance.transform.y_axis.truncate().length();
-            let in_camera = !instance.shadow_only && sphere_visible(&camera_planes, sphere);
+            let in_camera = sphere_visible(&camera_planes, sphere);
             if instance.translucent() {
                 if in_camera && instance.tint[3] > 0.0 {
                     order.push((instance.model, 2, 0, false, i as u32));

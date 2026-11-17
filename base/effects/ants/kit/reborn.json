@@ -13,8 +13,8 @@
       "accent": "#c9b8ff",
       "durationTicks": 80,
       "count": 1,
-      "size": 1.4,
-      "height": 0.06,
+      "size": 0.7,
+      "height": 0.03,
       "blend": "additive",
       "sustain": true,
       "follow": true,
@@ -36,8 +36,8 @@
       "accent": "#8a5cff",
       "durationTicks": 80,
       "count": 3,
-      "size": 0.16,
-      "height": 0.6,
+      "size": 0.08,
+      "height": 0.3,
       "startTick": 0,
       "blend": "additive",
       "intensity": 2.0,
@@ -51,7 +51,7 @@
         "mode": "continuous",
         "lifetimeTicks": 40,
         "rate": 3,
-        "speed": 0.6,
+        "speed": 0.3,
         "speedVariation": 0.6,
         "direction": {
           "x": 0,
@@ -59,11 +59,11 @@
           "z": 0
         },
         "coneDegrees": 30,
-        "gravity": -2.0,
+        "gravity": -1.0,
         "drag": 1.0,
-        "spawnRadius": 0.6,
-        "startSize": 0.16,
-        "endSize": 0.048,
+        "spawnRadius": 0.3,
+        "startSize": 0.08,
+        "endSize": 0.024,
         "spin": 0,
         "fadeIn": 0.0,
         "fadeOut": 0.5,
@@ -87,8 +87,8 @@
           }
         ],
         "turbulence": {
-          "strength": 0.5,
-          "scale": 1.2,
+          "strength": 0.25,
+          "scale": 0.6,
           "speed": 2.0
         }
       },

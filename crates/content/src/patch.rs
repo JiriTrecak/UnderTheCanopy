@@ -213,11 +213,7 @@ pub(crate) fn read(
     files: &mut BTreeMap<String, String>,
     errors: &mut Vec<Error>,
 ) -> BTreeMap<String, PatchRecipe> {
-    let known: std::collections::BTreeSet<&str> = scenery
-        .iter()
-        .filter(|s| s.kind != crate::assets::SceneryType::Water)
-        .map(|s| s.id.as_str())
-        .collect();
+    let known: std::collections::BTreeSet<&str> = scenery.iter().map(|s| s.id.as_str()).collect();
     let mut out = BTreeMap::new();
     for element in crate::load::elements(&PATCHES, packages, files, errors) {
         let file = element.file.clone();

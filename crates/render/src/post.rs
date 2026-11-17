@@ -1,76 +1,33 @@
-//! Post effects and the final pass (renderer §4.1, step 9; old `AtmospherePass` and
-//! `BeautyPass`): contact shading and bloom at a small effect resolution, volumetric
-//! haze at the quality's resolution, then one pass that upscales the scene from the
-//! render scale and composites everything before tone mapping and grading.
+//! Post effects and the final pass (renderer §4.1, step 9): bloom down a mip chain, then
+//! one pass that upscales the scene from the render scale, lays the fog of war over its
+//! light, adds the bloom and tone maps and grades it; with the atmosphere's `finish`, FXAA
+//! and a sharpen after it (`shaders/finish.wgsl`).
 //!
-//! Every effect reads the resolved scene colour and linear depth of the forward pass.
-//! Which effects run is the frame graph's decision (biome × quality); a disabled effect
-//! has no target and its slot in the final pass binds a neutral 1×1 texture.
+//! Every effect reads the scene colour and linear depth of the forward pass. Which effects
+//! run is the frame graph's decision (atmosphere × quality); bloom that does not run has no
+//! target and its slots in the final pass bind a neutral 1×1 texture.
 
 use crate::{
     camera::CameraView,
-    environment::{Atmosphere, Bloom, Contact, DEFAULT_SHAFT_TINT, GRADE_SIZE},
+    environment::{Bloom, GRADE_SIZE},
     graph::FrameFeatures,
-    quality::{HazeQuality, Quality, effect_size},
+    quality::Quality,
     targets::{HDR_FORMAT, Targets},
 };
 use bytemuck::{Pod, Zeroable};
-use glam::Vec3;
 
-/// Size of the canopy openings texture (the canopy pattern's).
-pub const OPENINGS_SIZE: u32 = 256;
-/// Edge of the mist noise volume.
-const NOISE_SIZE: u32 = 32;
-const BLOOM_LEVELS: usize = 3;
-const CONTACT_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R8Unorm;
+const BLOOM_LEVELS: usize = 4;
 /// The tone mapper's picture under the finishing passes: display colour with a luma in
 /// alpha, 8 bits a channel as Unreal's.
 const DISPLAY_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 
-/// How a biome's post effects look.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct PostLook {
-    pub bloom: Bloom,
-    pub contact: Contact,
-    pub atmosphere: Atmosphere,
-}
-
-impl PostLook {
-    /// The effects this look uses under `quality`.
-    pub fn features(&self, quality: &Quality, water: bool) -> FrameFeatures {
-        FrameFeatures {
-            water,
-            contact: quality.contact_shadows && self.contact.strength > 0.0,
-            bloom: quality.bloom && self.bloom.strength > 0.0,
-            haze: quality.haze != HazeQuality::Off
-                && self.atmosphere.enabled
-                && (self.atmosphere.density > 0.0 || self.atmosphere.shaft_density > 0.0),
-            minimap: false,
-            portrait: false,
-        }
+/// The effects `bloom` uses under `quality`.
+pub fn features(bloom: &Bloom, quality: &Quality) -> FrameFeatures {
+    FrameFeatures {
+        bloom: quality.bloom && bloom.strength > 0.0,
+        minimap: false,
+        portrait: false,
     }
-}
-
-/// The old mist noise: a 32³ repeating lattice of hashed values (R8).
-pub fn noise_volume() -> Vec<u8> {
-    let n = NOISE_SIZE as usize;
-    let fract = |v: f64| v - v.floor();
-    let mut out = Vec::with_capacity(n * n * n);
-    for z in 0..n {
-        for y in 0..n {
-            for x in 0..n {
-                let mut a = fract(x as f64 * 0.1031);
-                let mut b = fract(y as f64 * 0.1031);
-                let mut c = fract(z as f64 * 0.1031);
-                let d = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33);
-                a += d;
-                b += d;
-                c += d;
-                out.push((fract((a + b) * c) * 255.0).round() as u8);
-            }
-        }
-    }
-    out
 }
 
 #[repr(C)]
@@ -87,11 +44,11 @@ struct ViewUniform {
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Pod, Zeroable)]
 struct PostUniform {
+    /// x: vignette, y: exposure, z: 1 when the output view encodes sRGB, w: sharpening.
     params: [f32; 4],
+    /// x: bloom strength.
     effects: [f32; 4],
-    sizes: [f32; 4],
-    /// The Unreal model's fog of war: its colour; w: metres between the rings of its edge's
-    /// blur (0: none).
+    /// The fog of war: its colour; w: metres between the rings of its edge's blur (0: none).
     fog_of_war: [f32; 4],
     /// x: repeats of the edge's noise per metre; y, z: the strength's multiplier and sum.
     fog_noise: [f32; 4],
@@ -123,18 +80,6 @@ struct Finish {
 struct BloomUniform {
     params: [f32; 4],
     texel: [f32; 4],
-}
-
-#[repr(C)]
-#[derive(Debug, Clone, Copy, Pod, Zeroable)]
-struct HazeUniform {
-    fog: [f32; 4],
-    sun: [f32; 4],
-    shape: [f32; 4],
-    noise: [f32; 4],
-    wind: [f32; 4],
-    /// x: sine of the shafts' own elevation, y: 1 when they have one (else the sun's).
-    beam: [f32; 4],
 }
 
 struct Target {
@@ -294,7 +239,6 @@ fn draw_fullscreen_then(
 struct Neutral {
     white: wgpu::TextureView,
     black: wgpu::TextureView,
-    clear_air: wgpu::TextureView,
 }
 
 pub struct PostStack {
@@ -311,23 +255,15 @@ pub struct PostStack {
     /// Whether the look asks for the finishing passes (`set_finish`).
     finish_wanted: bool,
     finish: Option<Finish>,
-    contact_layout: wgpu::BindGroupLayout,
-    contact_pipeline: wgpu::RenderPipeline,
     bloom_layout: wgpu::BindGroupLayout,
     bloom_pipeline: wgpu::RenderPipeline,
-    haze_layout: wgpu::BindGroupLayout,
-    march_pipeline: wgpu::RenderPipeline,
-    filter_pipeline: wgpu::RenderPipeline,
     view_buffer: wgpu::Buffer,
     post_buffer: wgpu::Buffer,
-    contact_buffer: wgpu::Buffer,
     bloom_buffers: Vec<wgpu::Buffer>,
-    haze_buffer: wgpu::Buffer,
     linear_sampler: wgpu::Sampler,
     grade: wgpu::TextureView,
-    noise: wgpu::TextureView,
-    /// The drifting noise at the edge of the Unreal model's fog of war (red and green); a
-    /// flat half until one is set.
+    /// The drifting noise at the edge of the fog of war (red and green); a flat half until
+    /// one is set.
     fog_noise: wgpu::TextureView,
     /// The fog of war's edge blur, drawn once a frame (`encode_sight`): its picture, its
     /// pipeline and group, and the texels across it drawn.
@@ -336,22 +272,16 @@ pub struct PostStack {
     sight_pipeline: wgpu::RenderPipeline,
     sight_group: wgpu::BindGroup,
     sight_side: std::cell::Cell<u32>,
-    openings: wgpu::Texture,
     neutral: Neutral,
     features: FrameFeatures,
-    contact: Option<Target>,
     bloom: Vec<Target>,
-    haze: Option<(Target, Target)>,
-    haze_steps: u32,
     composite_group: wgpu::BindGroup,
-    contact_group: Option<wgpu::BindGroup>,
     bloom_groups: Vec<wgpu::BindGroup>,
-    haze_groups: Option<(wgpu::BindGroup, wgpu::BindGroup)>,
     /// Bytes of the effect targets.
     pub bytes: u64,
 }
 
-/// The side of the blurred sight's picture (the Unreal model's fog of war edge,
+/// The side of the blurred sight's picture (the fog of war's edge,
 /// `post.wgsl` `fs_sight`); up to it, a texel a fog texel, a multiple of 64 (rows of
 /// whole 256 bytes, for the copy into its buffer).
 pub const SIGHT_SIDE: u32 = 1024;
@@ -417,7 +347,6 @@ impl PostStack {
         frame_layout: &wgpu::BindGroupLayout,
         targets: &Targets,
         grade: &[u8],
-        openings_data: &[u8],
     ) -> Self {
         let layout = |label, extra: &[(u32, wgpu::BindingType)]| {
             device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -432,11 +361,9 @@ impl PostStack {
                 (3, tex(true, wgpu::TextureViewDimension::D3)),
                 (4, SAMPLER),
                 (5, uniform()),
-                (6, tex(false, D2)),
                 (7, tex(true, D2)),
                 (8, tex(true, D2)),
                 (9, tex(true, D2)),
-                (10, tex(false, D2)),
                 (11, tex(true, D2)),
                 (
                     12,
@@ -453,18 +380,7 @@ impl PostStack {
             "finish",
             &[(2, tex(true, D2)), (3, SAMPLER), (4, uniform())],
         );
-        let contact_layout = layout("contact", &[(2, uniform())]);
         let bloom_layout = layout("bloom", &[(2, uniform()), (3, tex(true, D2)), (4, SAMPLER)]);
-        let haze_layout = layout(
-            "haze",
-            &[
-                (2, uniform()),
-                (3, tex(true, wgpu::TextureViewDimension::D3)),
-                (4, tex(true, D2)),
-                (5, tex(true, D2)),
-                (6, SAMPLER),
-            ],
-        );
         let pipeline = |label: &str,
                         modules: &[crate::shader::Module],
                         source: &str,
@@ -499,7 +415,7 @@ impl PostStack {
                 cache: None,
             })
         };
-        use crate::shader::{HAZE, Module, POST};
+        use crate::shader::{Module, POST};
         let composite_pipeline = pipeline(
             "post",
             POST,
@@ -558,37 +474,12 @@ impl PostStack {
             &finish_layout,
             output_format,
         );
-        let contact_pipeline = pipeline(
-            "contact",
-            &[Module::View],
-            include_str!("../shaders/contact.wgsl"),
-            "fs_main",
-            &contact_layout,
-            CONTACT_FORMAT,
-        );
         let bloom_pipeline = pipeline(
             "bloom",
             &[Module::View],
             include_str!("../shaders/bloom.wgsl"),
             "fs_main",
             &bloom_layout,
-            HDR_FORMAT,
-        );
-        let haze_source = include_str!("../shaders/haze.wgsl");
-        let march_pipeline = pipeline(
-            "haze march",
-            HAZE,
-            haze_source,
-            "fs_march",
-            &haze_layout,
-            HDR_FORMAT,
-        );
-        let filter_pipeline = pipeline(
-            "haze filter",
-            HAZE,
-            haze_source,
-            "fs_filter",
-            &haze_layout,
             HDR_FORMAT,
         );
         let buffer = |label, size: usize| {
@@ -610,8 +501,8 @@ impl PostStack {
             white: texture_with(
                 device,
                 queue,
-                "no contact",
-                CONTACT_FORMAT,
+                "white",
+                wgpu::TextureFormat::R8Unorm,
                 [1, 1, 1],
                 d2,
                 &[255],
@@ -627,42 +518,7 @@ impl PostStack {
                 &[0; 8],
                 8,
             ),
-            // Half-float (0, 0, 0, 1): nothing scattered, everything transmitted.
-            clear_air: texture_with(
-                device,
-                queue,
-                "no haze",
-                HDR_FORMAT,
-                [1, 1, 1],
-                d2,
-                &[0, 0, 0, 0, 0, 0, 0, 0x3c],
-                8,
-            ),
         };
-        let noise = texture_with(
-            device,
-            queue,
-            "mist noise",
-            wgpu::TextureFormat::R8Unorm,
-            [NOISE_SIZE; 3],
-            wgpu::TextureDimension::D3,
-            &noise_volume(),
-            1,
-        );
-        let openings = device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("canopy openings"),
-            size: wgpu::Extent3d {
-                width: OPENINGS_SIZE,
-                height: OPENINGS_SIZE,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: d2,
-            format: wgpu::TextureFormat::R8Unorm,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-            view_formats: &[],
-        });
         let grade = Self::grade_texture(device, queue, grade);
         let fog_noise = texture_with(
             device,
@@ -714,14 +570,7 @@ impl PostStack {
                 },
             ],
         });
-        let effects = [
-            &neutral.white,
-            &neutral.black,
-            &neutral.black,
-            &neutral.black,
-            &neutral.clear_air,
-            &fog_noise,
-        ];
+        let effects = [&neutral.black, &neutral.black, &neutral.black, &fog_noise];
         let composite_group = Self::composite_bind(
             device,
             &composite_layout,
@@ -733,7 +582,7 @@ impl PostStack {
             effects,
             &sight_buffer,
         );
-        let mut stack = Self {
+        Self {
             composite_group,
             composite_layout,
             composite_pipeline,
@@ -746,43 +595,27 @@ impl PostStack {
             finish_buffer: buffer("finish", std::mem::size_of::<FinishUniform>()),
             finish_wanted: false,
             finish: None,
-            contact_layout,
-            contact_pipeline,
             bloom_layout,
             bloom_pipeline,
-            haze_layout,
-            march_pipeline,
-            filter_pipeline,
             view_buffer,
             post_buffer,
-            contact_buffer: buffer("contact", 16),
             bloom_buffers: (0..BLOOM_LEVELS)
                 .map(|_| buffer("bloom", std::mem::size_of::<BloomUniform>()))
                 .collect(),
-            haze_buffer: buffer("haze", std::mem::size_of::<HazeUniform>()),
             linear_sampler,
             grade,
-            noise,
             fog_noise,
             sight,
             sight_buffer,
             sight_pipeline,
             sight_group,
             sight_side: std::cell::Cell::new(4),
-            openings,
             neutral,
             features: FrameFeatures::default(),
-            contact: None,
             bloom: Vec::new(),
-            haze: None,
-            haze_steps: 0,
-            contact_group: None,
             bloom_groups: Vec::new(),
-            haze_groups: None,
             bytes: 0,
-        };
-        stack.set_openings(queue, openings_data);
-        stack
+        }
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -794,7 +627,7 @@ impl PostStack {
         targets: &Targets,
         grade: &wgpu::TextureView,
         sampler: &wgpu::Sampler,
-        effects: [&wgpu::TextureView; 6],
+        effects: [&wgpu::TextureView; 4],
         sight: &wgpu::Buffer,
     ) -> wgpu::BindGroup {
         let t = wgpu::BindingResource::TextureView;
@@ -808,11 +641,11 @@ impl PostStack {
                 },
                 wgpu::BindGroupEntry {
                     binding: 1,
-                    resource: t(&targets.linear_resolved),
+                    resource: t(&targets.linear),
                 },
                 wgpu::BindGroupEntry {
                     binding: 2,
-                    resource: t(&targets.resolved),
+                    resource: t(&targets.color),
                 },
                 wgpu::BindGroupEntry {
                     binding: 3,
@@ -827,28 +660,20 @@ impl PostStack {
                     resource: post.as_entire_binding(),
                 },
                 wgpu::BindGroupEntry {
-                    binding: 6,
+                    binding: 7,
                     resource: t(effects[0]),
                 },
                 wgpu::BindGroupEntry {
-                    binding: 7,
+                    binding: 8,
                     resource: t(effects[1]),
                 },
                 wgpu::BindGroupEntry {
-                    binding: 8,
+                    binding: 9,
                     resource: t(effects[2]),
                 },
                 wgpu::BindGroupEntry {
-                    binding: 9,
-                    resource: t(effects[3]),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 10,
-                    resource: t(effects[4]),
-                },
-                wgpu::BindGroupEntry {
                     binding: 11,
-                    resource: t(effects[5]),
+                    resource: t(effects[3]),
                 },
                 wgpu::BindGroupEntry {
                     binding: 12,
@@ -880,7 +705,7 @@ impl PostStack {
         self.grade = Self::grade_texture(device, queue, volume);
     }
 
-    /// Replaces the noise at the edge of the Unreal model's fog of war: `size` RGBA8 texels,
+    /// Replaces the noise at the edge of the fog of war: `size` RGBA8 texels,
     /// red and green read (call `configure` afterwards).
     pub fn set_fog_noise(
         &mut self,
@@ -901,24 +726,7 @@ impl PostStack {
         );
     }
 
-    pub fn set_openings(&mut self, queue: &wgpu::Queue, openings: &[u8]) {
-        queue.write_texture(
-            self.openings.as_image_copy(),
-            openings,
-            wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(OPENINGS_SIZE),
-                rows_per_image: None,
-            },
-            wgpu::Extent3d {
-                width: OPENINGS_SIZE,
-                height: OPENINGS_SIZE,
-                depth_or_array_layers: 1,
-            },
-        );
-    }
-
-    /// Whether the Unreal model's finishing passes run (FXAA, then the sharpen), at the
+    /// Whether the finishing passes run (FXAA, then the sharpen), at the
     /// scene's own size (call `configure` afterwards).
     pub fn set_finish(&mut self, on: bool) {
         self.finish_wanted = on;
@@ -931,33 +739,26 @@ impl PostStack {
         device: &wgpu::Device,
         targets: &Targets,
         features: FrameFeatures,
-        haze: HazeQuality,
         output: [u32; 2],
     ) {
         self.features = features;
-        let small = effect_size(targets.size);
         self.bytes = 0;
-        self.contact = features
-            .contact
-            .then(|| target(device, "contact", CONTACT_FORMAT, small));
         self.bloom = if features.bloom {
             (0..BLOOM_LEVELS)
-                .map(|i| target(device, "bloom", HDR_FORMAT, small.map(|v| (v >> i).max(1))))
+                // half the scene's size and down by halves: every level a proper 2x step of
+                // the one before, so small highlights neither flicker nor block (Unreal's chain)
+                .map(|i| {
+                    target(
+                        device,
+                        "bloom",
+                        HDR_FORMAT,
+                        targets.size.map(|v| (v >> (i + 1)).max(1)),
+                    )
+                })
                 .collect()
         } else {
             Vec::new()
         };
-        self.haze = if features.haze {
-            haze.size(targets.size).map(|size| {
-                (
-                    target(device, "haze", HDR_FORMAT, size),
-                    target(device, "haze filtered", HDR_FORMAT, size),
-                )
-            })
-        } else {
-            None
-        };
-        self.haze_steps = haze.spec().map_or(0, |s| s.1);
         self.finish = self.finish_wanted.then(|| {
             let display = target(device, "display", DISPLAY_FORMAT, targets.size);
             let antialiased = target(device, "antialiased", DISPLAY_FORMAT, targets.size);
@@ -972,7 +773,7 @@ impl PostStack {
                         },
                         wgpu::BindGroupEntry {
                             binding: 1,
-                            resource: wgpu::BindingResource::TextureView(&targets.linear_resolved),
+                            resource: wgpu::BindingResource::TextureView(&targets.linear),
                         },
                         wgpu::BindGroupEntry {
                             binding: 2,
@@ -1006,37 +807,15 @@ impl PostStack {
         self.bytes += self.finish.as_ref().map_or(0, |f| {
             px(f.display.size) * if f.upscale.is_some() { 12 } else { 8 }
         });
-        self.bytes += self.contact.as_ref().map_or(0, |t| px(t.size));
         self.bytes += self.bloom.iter().map(|t| px(t.size) * 8).sum::<u64>();
-        self.bytes += self.haze.as_ref().map_or(0, |t| px(t.0.size) * 16);
 
         let t = wgpu::BindingResource::TextureView;
         let view = self.view_buffer.as_entire_binding();
-        let depth = || t(&targets.linear_resolved);
-        self.contact_group = self.contact.as_ref().map(|_| {
-            device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("contact"),
-                layout: &self.contact_layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: view.clone(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: depth(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: self.contact_buffer.as_entire_binding(),
-                    },
-                ],
-            })
-        });
+        let depth = || t(&targets.linear);
         self.bloom_groups = (0..self.bloom.len())
             .map(|i| {
                 let source = if i == 0 {
-                    &targets.resolved
+                    &targets.color
                 } else {
                     &self.bloom[i - 1].view
                 };
@@ -1068,54 +847,11 @@ impl PostStack {
                 })
             })
             .collect();
-        let openings = self.openings.create_view(&Default::default());
-        self.haze_groups = self.haze.as_ref().map(|(raw, _)| {
-            let group = |input: &wgpu::TextureView| {
-                let t = wgpu::BindingResource::TextureView;
-                device.create_bind_group(&wgpu::BindGroupDescriptor {
-                    label: Some("haze"),
-                    layout: &self.haze_layout,
-                    entries: &[
-                        wgpu::BindGroupEntry {
-                            binding: 0,
-                            resource: view.clone(),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 1,
-                            resource: depth(),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 2,
-                            resource: self.haze_buffer.as_entire_binding(),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 3,
-                            resource: t(&self.noise),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 4,
-                            resource: t(&openings),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 5,
-                            resource: t(input),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 6,
-                            resource: wgpu::BindingResource::Sampler(&self.linear_sampler),
-                        },
-                    ],
-                })
-            };
-            (group(&self.neutral.clear_air), group(&raw.view))
-        });
         let n = &self.neutral;
         let effects = [
-            self.contact.as_ref().map_or(&n.white, |c| &c.view),
-            self.bloom.first().map_or(&n.black, |b| &b.view),
             self.bloom.get(1).map_or(&n.black, |b| &b.view),
             self.bloom.get(2).map_or(&n.black, |b| &b.view),
-            self.haze.as_ref().map_or(&n.clear_air, |h| &h.1.view),
+            self.bloom.get(3).map_or(&n.black, |b| &b.view),
             &self.fog_noise,
         ];
         self.composite_group = Self::composite_bind(
@@ -1141,10 +877,9 @@ impl PostStack {
         scene: [u32; 2],
         output: [u32; 2],
         output_srgb: bool,
-        look: &PostLook,
-        grade: (f32, f32),
+        bloom: &Bloom,
+        vignette: f32,
         quality: &Quality,
-        sun: (Vec3, f32),
         exposure: f32,
         fog_of_war: Option<crate::environment::FogOfWarLook>,
         finish: Option<crate::environment::FinishLook>,
@@ -1168,12 +903,10 @@ impl PostStack {
         };
         queue.write_buffer(&self.view_buffer, 0, bytemuck::bytes_of(&view));
         let f = self.features;
-        let small = self.contact.as_ref().map_or([1, 1], |c| c.size);
-        let haze_size = self.haze.as_ref().map_or([1, 1], |h| h.0.size);
         let post = PostUniform {
             params: [
-                grade.0,
-                grade.1,
+                vignette,
+                exposure,
                 // (under the finishing passes the composite writes display colour as it is)
                 if output_srgb && self.finish.is_none() {
                     1.0
@@ -1186,23 +919,7 @@ impl PostStack {
                     quality.sharpen.clamp(0.0, 1.0)
                 },
             ],
-            effects: [
-                if f.contact {
-                    look.contact.strength
-                } else {
-                    0.0
-                },
-                if f.bloom { look.bloom.strength } else { 0.0 },
-                if self.haze.is_some() { 1.0 } else { 0.0 },
-                // The Unreal model's exposure and filmic curve; 0 keeps the old tone path.
-                exposure,
-            ],
-            sizes: [
-                small[0] as f32,
-                small[1] as f32,
-                haze_size[0] as f32,
-                haze_size[1] as f32,
-            ],
+            effects: [if f.bloom { bloom.strength } else { 0.0 }, 0.0, 0.0, 0.0],
             fog_of_war: fog_of_war.map_or([0.0; 4], |f| {
                 [f.color[0], f.color[1], f.color[2], f.ring.max(0.0)]
             }),
@@ -1241,16 +958,8 @@ impl PostStack {
             };
             queue.write_buffer(&self.finish_buffer, 0, bytemuck::bytes_of(&uniform));
         }
-        if f.contact {
-            let c = &look.contact;
-            queue.write_buffer(
-                &self.contact_buffer,
-                0,
-                bytemuck::cast_slice(&[c.radius, c.bias, 0.0, 0.0]),
-            );
-        }
         if f.bloom {
-            let b = &look.bloom;
+            let b = bloom;
             for (i, buffer) in self.bloom_buffers.iter().enumerate() {
                 let source = if i == 0 {
                     scene
@@ -1261,7 +970,7 @@ impl PostStack {
                     params: [
                         b.threshold,
                         b.knee,
-                        if i == 0 { 1.0 } else { b.radius * 2.0 },
+                        if i == 0 { 1.0 } else { b.radius },
                         if i == 0 { 1.0 } else { 0.0 },
                     ],
                     texel: [1.0 / source[0] as f32, 1.0 / source[1] as f32, 0.0, 0.0],
@@ -1269,63 +978,6 @@ impl PostStack {
                 queue.write_buffer(buffer, 0, bytemuck::bytes_of(&uniform));
             }
         }
-        if let Some((raw, _)) = &self.haze {
-            let a = &look.atmosphere;
-            let (sun_color, intensity) = sun;
-            let tint = a.sun_tint.unwrap_or(DEFAULT_SHAFT_TINT).linear();
-            let shaft = sun_color.lerp(Vec3::ONE, 0.6 * (intensity / 8.0).min(1.0))
-                * tint
-                * intensity.min(2.5);
-            let fog = a.color.linear();
-            let uniform = HazeUniform {
-                fog: [fog.x, fog.y, fog.z, a.density],
-                sun: [shaft.x, shaft.y, shaft.z, a.shaft_density],
-                shape: [
-                    a.base_height,
-                    a.height_falloff,
-                    a.sun_strength,
-                    self.haze_steps as f32,
-                ],
-                noise: [
-                    a.noise_scale,
-                    a.noise_strength,
-                    a.drift_speed,
-                    a.overhead_strength,
-                ],
-                wind: [
-                    a.wind[0],
-                    a.wind[1],
-                    1.0 / raw.size[0] as f32,
-                    1.0 / raw.size[1] as f32,
-                ],
-                beam: match a.shaft_elevation {
-                    Some(e) => [e.to_radians().sin(), 1.0, 0.0, 0.0],
-                    None => [0.0; 4],
-                },
-            };
-            queue.write_buffer(&self.haze_buffer, 0, bytemuck::bytes_of(&uniform));
-        }
-    }
-
-    pub fn encode_contact(
-        &self,
-        encoder: &mut wgpu::CommandEncoder,
-        frame: &wgpu::BindGroup,
-        timestamps: Option<wgpu::RenderPassTimestampWrites<'_>>,
-    ) -> u32 {
-        let (Some(target), Some(group)) = (&self.contact, &self.contact_group) else {
-            return 0;
-        };
-        draw_fullscreen(
-            encoder,
-            "contact",
-            &target.view,
-            timestamps,
-            &self.contact_pipeline,
-            frame,
-            group,
-        );
-        1
     }
 
     pub fn encode_bloom(
@@ -1349,38 +1001,8 @@ impl PostStack {
         n as u32
     }
 
-    pub fn encode_haze(
-        &self,
-        encoder: &mut wgpu::CommandEncoder,
-        frame: &wgpu::BindGroup,
-        timestamps: Option<wgpu::RenderPassTimestampWrites<'_>>,
-    ) -> u32 {
-        let (Some((raw, filtered)), Some((march, filter))) = (&self.haze, &self.haze_groups) else {
-            return 0;
-        };
-        draw_fullscreen(
-            encoder,
-            "haze march",
-            &raw.view,
-            part_of(&timestamps, 0, 2),
-            &self.march_pipeline,
-            frame,
-            march,
-        );
-        draw_fullscreen(
-            encoder,
-            "haze filter",
-            &filtered.view,
-            part_of(&timestamps, 1, 2),
-            &self.filter_pipeline,
-            frame,
-            filter,
-        );
-        2
-    }
-
-    /// The fog of war's edge blur into its picture, before `encode_final` (with the Unreal
-    /// model's fog of war only).
+    /// The fog of war's edge blur into its picture, before `encode_final` (when the
+    /// atmosphere has a fog of war).
     pub fn encode_sight(&self, encoder: &mut wgpu::CommandEncoder, frame: &wgpu::BindGroup) {
         let side = self.sight_side.get();
         let view = self
@@ -1505,21 +1127,5 @@ impl PostStack {
             upscale_group,
             then,
         )
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_mist_noise_is_the_old_lattice() {
-        let noise = noise_volume();
-        assert_eq!(noise.len(), 32 * 32 * 32);
-        // (0, 0, 0): a = b = c = 0 → d = 0 → fract(0) = 0.
-        assert_eq!(noise[0], 0);
-        // Spread over the whole range.
-        let mean = noise.iter().map(|&v| f64::from(v)).sum::<f64>() / noise.len() as f64;
-        assert!((100.0..155.0).contains(&mean), "{mean}");
     }
 }

@@ -1,210 +1,74 @@
 {
   "id": "atmosphere.wood-grave",
   "name": "Wood Grave",
-  "description": "Low golden sun over calm soil, long soft shadows, cool open shade.",
-  "daylight": {
-    "keys": [
-      {
-        "hour": 1.0,
-        "until": 4.5,
-        "mood": "night",
-        "sun": {
-          "rgb": [
-            70,
-            82,
-            150
-          ],
-          "multiplier": 0.25
-        },
-        "ambient": {
-          "rgb": [
-            60,
-            74,
-            140
-          ],
-          "multiplier": 0.3
-        },
-        "sky": {
-          "rgb": [
-            60,
-            74,
-            140
-          ],
-          "multiplier": 0.2
-        }
-      },
-      {
-        "hour": 6.3,
-        "mood": "dawn",
-        "sun": {
-          "rgb": [
-            255,
-            170,
-            110
-          ],
-          "multiplier": 4.0
-        },
-        "ambient": {
-          "rgb": [
-            150,
-            150,
-            200
-          ],
-          "multiplier": 1.2
-        },
-        "sky": {
-          "rgb": [
-            150,
-            150,
-            200
-          ],
-          "multiplier": 1.0
-        }
-      },
-      {
-        "hour": 9.0,
-        "until": 17.0,
-        "mood": "day",
-        "sun": {
-          "rgb": [
-            255,
-            218,
-            152
-          ],
-          "multiplier": 8.5
-        },
-        "ambient": {
-          "rgb": [
-            183,
-            213,
-            255
-          ],
-          "multiplier": 1.03
-        },
-        "sky": {
-          "rgb": [
-            183,
-            213,
-            255
-          ],
-          "multiplier": 0.91
-        }
-      },
-      {
-        "hour": 18.6,
-        "mood": "dusk",
-        "sun": {
-          "rgb": [
-            255,
-            128,
-            70
-          ],
-          "multiplier": 3.0
-        },
-        "ambient": {
-          "rgb": [
-            150,
-            110,
-            170
-          ],
-          "multiplier": 1.0
-        },
-        "sky": {
-          "rgb": [
-            150,
-            110,
-            170
-          ],
-          "multiplier": 0.8
-        }
-      },
-      {
-        "hour": 20.9,
-        "sun": {
-          "rgb": [
-            70,
-            82,
-            150
-          ],
-          "multiplier": 0.25
-        },
-        "ambient": {
-          "rgb": [
-            60,
-            74,
-            140
-          ],
-          "multiplier": 0.3
-        },
-        "sky": {
-          "rgb": [
-            60,
-            74,
-            140
-          ],
-          "multiplier": 0.2
-        }
-      }
-    ]
-  },
+  "description": "Low golden sun over calm soil, cool open shade.",
   "light": {
-    "sunTint": "#ffffff",
-    "sunStrength": 1.0,
-    "sunDirection": 145,
-    "sunHeight": 22,
-    "ambientTint": "#ffffff",
-    "ambientStrength": 1.0,
-    "skyTint": "#ffffff",
-    "fillStrength": 1.0,
-    "shadowSoftness": 4.5,
-    "shadowSpread": 3,
-    "frost": 0,
-    "shadowCeiling": 30
+    "sunDirection": [
+      0.9131,
+      0.37461,
+      -0.161
+    ],
+    "sunColor": [
+      1.0,
+      0.67244,
+      0.40198
+    ],
+    "sunIntensity": 10.0,
+    "skyColor": [
+      0.30499,
+      0.42869,
+      0.67954
+    ],
+    "skyIntensity": 1.0,
+    "lowerColor": [
+      0.26225,
+      0.18782,
+      0.11444
+    ],
+    "exposure": 1.0,
+    "reflectionAverage": 0.5,
+    "ambientOcclusion": {
+      "intensity": 0.6,
+      "radius": 90.0,
+      "power": 4.0,
+      "bias": 3.0,
+      "fadeDistance": 20000.0,
+      "fadeRadius": 0.0,
+      "mipBlend": 0.6,
+      "mipScale": 1.7,
+      "mipThreshold": 0.01,
+      "quality": 60.0
+    },
+    "dynamicShadowDistance": 140.0,
+    "shadowCascades": {
+      "resolution": 4096,
+      "exponent": 3.0,
+      "transition": 0.1
+    },
+    "fogOfWar": {
+      "color": [
+        0.05,
+        0.05,
+        0.06
+      ],
+      "ring": 0.09,
+      "noiseTile": 10.0,
+      "strengthMultiplier": 1.0,
+      "strengthSum": 0.0
+    },
+    "finish": {
+      "sharpenIntensity": 3.0,
+      "sharpenClamp": 1.0,
+      "sharpenRelaxation": 0.06,
+      "sharpenDepthThreshold": 0.2
+    },
+    "shadowCeiling": 30.0,
+    "vignette": 0.4
   },
-  "canopy": {
-    "height": 150,
-    "scale": 240,
-    "coverage": 0.5,
-    "softness": 0.3,
-    "strength": 0.3,
-    "skyShade": 0.35,
-    "sway": 1.2,
-    "speed": 0.3,
-    "seed": 517
-  },
-  "grade": {
-    "exposure": 0.93,
-    "contrast": 1.12,
-    "saturation": 1.0,
-    "highlightShoulder": 0.5,
-    "shadowTint": "#2e3440",
-    "highlightTint": "#fff4e4",
-    "splitStrength": 0.15,
-    "vignette": 0.42
-  },
-  "contact": {
-    "strength": 1.0,
-    "radius": 1.5,
-    "bias": 0.05
-  },
-  "shafts": {
-    "enabled": true,
-    "color": "#8b9478",
-    "sunTint": "#ffd9a0",
-    "density": 0.0004,
-    "shaftDensity": 0.0012,
-    "baseHeight": 0.5,
-    "heightFalloff": 24,
-    "sunStrength": 1.6,
-    "noiseScale": 0.05,
-    "noiseStrength": 0.8,
-    "driftSpeed": 0.3,
-    "overheadStrength": 0.08,
-    "shaftElevation": 70
-  },
-  "haze": {
-    "color": "#5a5244",
-    "start": 150,
-    "end": 850
+  "bloom": {
+    "strength": 0.6,
+    "threshold": 0.6,
+    "knee": 0.2,
+    "radius": 1.5
   }
 }

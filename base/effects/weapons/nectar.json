@@ -12,7 +12,7 @@
       "startTick": 0,
       "anchor": "target",
       "shape": "missile",
-      "arcHeight": 0.65,
+      "arcHeight": 0.325,
       "model": {
         "asset": "asset.models.effects.nectar",
         "role": "geometry",
@@ -27,7 +27,7 @@
       "accent": "#ffffff",
       "durationTicks": 40,
       "count": 1,
-      "size": 1.4,
+      "size": 0.7,
       "height": 0
     }
   ]

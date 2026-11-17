@@ -72,14 +72,14 @@ impl Default for Tuning {
     fn default() -> Self {
         Self {
             gap: 100,
-            arrive: 3000,
+            arrive: 1500,
             look_ticks: 10,
             settle_ticks: 8,
             negotiate_ticks: 12,
             reroute_ticks: 40,
             push_rounds: 4,
-            push_most: 350,
-            push_room: 20,
+            push_most: 175,
+            push_room: 10,
             squeeze: 50,
             aside: true,
             approach: Approach::Spots,

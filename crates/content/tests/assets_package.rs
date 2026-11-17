@@ -34,6 +34,17 @@ fn root(name: &str) -> PathBuf {
     std::env::temp_dir().join(format!("canopy-assets-{name}-{}", std::process::id()))
 }
 
+/// A water profile whose ripples are `ripples`.
+fn water(ripples: &str) -> Value {
+    json!({"id": "water.clear", "name": "Clear", "water": {"unreal": {
+        "absorption": [0.6, 0.18, 0.28], "scattering": [0.03, 0.04, 0.035], "anisotropy": 0.1,
+        "refractionNear": 1.1, "refractionFar": 1.02, "refractionDistance": 50.0,
+        "roughness": 0.02, "fresnelRoughness": 0.1, "specular": 0.255, "ripples": ripples,
+        "rippleNear": 4.0, "rippleFar": 25.0, "rippleFarStart": 50.0, "rippleFarLength": 100.0,
+        "rippleStrength": 0.25, "distantStrength": [0.25, 0.3], "distantPower": 9.0,
+        "rippleSpeed": 0.6, "bend": 0.2}}})
+}
+
 fn pine() -> Value {
     json!({"id": "asset.pine", "name": "Pine", "kind": "tree",
         "resources": [{"role": "geometry", "index": 1, "format": "glb"},
@@ -61,10 +72,7 @@ fn asset_folders_build_the_registries() {
             ),
             (
                 "landscape/water/clear.json",
-                json!({"id": "water.clear", "name": "Clear", "water": {
-                "shallowColor": "#ffffff", "deepColor": "#000000", "clarity": 1, "rippleScale": 1,
-                "rippleStrength": 1, "foamStrength": 1, "reflectionStrength": 1, "causticStrength": 1,
-                "cloudStrength": 1, "flowSpeed": 1}}),
+                water("asset.pine/geometry.glb"),
             ),
         ],
     );
@@ -98,6 +106,22 @@ fn asset_folders_build_the_registries() {
     );
     assert_eq!(entry("asset.pine").clearance, 1.5);
     assert!(entry("water.clear").water.is_some());
+    // A water's ripples are a runtime file of an asset.
+    let broken = package(
+        &root.join("broken"),
+        "base",
+        "base",
+        &[
+            ("assets/forest/pine/asset.json", pine()),
+            ("assets/forest/pine/geometry.glb", json!("glb")),
+            ("assets/forest/pine/source.blend", json!("blend")),
+            ("landscape/water/clear.json", water("asset.pine/normal.png")),
+        ],
+    );
+    let mut errors = Vec::new();
+    index(&[broken], Files::Check, &mut errors);
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert_eq!(errors[0].location, "water.unreal.ripples");
 }
 
 #[test]

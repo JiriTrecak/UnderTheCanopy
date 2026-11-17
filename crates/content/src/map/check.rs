@@ -404,9 +404,7 @@ pub(super) fn document(map: &UtcMap, file: &str, errors: &mut Vec<Error>) {
             24.0,
         );
         let e = &landscape.environment;
-        for (at, message) in
-            super::look::problems(e.fog.as_ref(), e.light.as_ref(), e.grade.as_ref())
-        {
+        for (at, message) in super::look::problems(e.fog.as_ref()) {
             r.fail(format!("landscape.environment.{at}"), message);
         }
         if let Some(minutes) = landscape.environment.day_minutes {

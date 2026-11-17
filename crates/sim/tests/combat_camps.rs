@@ -65,13 +65,13 @@ fn a_cleared_camp_pays_its_loot_pool_once() {
     run_until(&mut world, 1200, |w| !alive(w, "c3"));
     assert_eq!(world.state().cleared_camps, ["camp.test"]);
     // Three weighted rolls with seed 7 (one could have been empty), around the last body,
-    // two cells apart.
+    // one cell apart.
     assert_eq!(
         items(&world),
         [
             ("item.charm".to_string(), 100, 99),
-            ("item.trinket".to_string(), 100, 97),
-            ("item.trinket".to_string(), 98, 99),
+            ("item.trinket".to_string(), 100, 98),
+            ("item.trinket".to_string(), 101, 99),
         ]
     );
     assert_ne!(world.state().random, seed);

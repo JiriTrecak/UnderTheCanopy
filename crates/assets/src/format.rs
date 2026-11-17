@@ -310,16 +310,16 @@ pub struct Material {
     pub foliage: bool,
     /// Wrap-lighting factor for thin foliage.
     pub backside_lighting: f32,
-    /// Unreal's two-sided foliage (the Unreal lighting model only): the linear colour of the
+    /// Unreal's two-sided foliage: the linear colour of the
     /// light a leaf lets through; black for none.
     pub subsurface: [f32; 3],
     /// How far that colour follows the base colour, 0–1 (Unreal's lerp of the subsurface colour
     /// to base colour times subsurface colour).
     pub subsurface_tint: f32,
-    /// Unreal's dithered opacity mask (the Unreal lighting model only): a pixel is drawn when
+    /// Unreal's dithered opacity mask: a pixel is drawn when
     /// its alpha plus a per-pixel dither passes, so coverage follows alpha instead of a cut.
     pub dithered: bool,
-    /// Layered rock (the Unreal lighting model only; Unreal's cliff materials): a second,
+    /// Layered rock (Unreal's cliff materials): a second,
     /// world-aligned texture set over the base one, and the ground's own material where the
     /// vertex colour's red is painted down. Eight rows, as `Material.rock` in
     /// `shaders/lib/material.wgsl` lists them.

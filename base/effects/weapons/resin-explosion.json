@@ -16,8 +16,8 @@
       "accent": "#ffffff",
       "durationTicks": 32,
       "count": 1,
-      "size": 4.2,
-      "height": 1.25,
+      "size": 2.1,
+      "height": 0.625,
       "blend": "normal",
       "flipbook": {
         "columns": 4,
@@ -45,8 +45,8 @@
       "accent": "#ffbe61",
       "durationTicks": 6,
       "count": 1,
-      "size": 3,
-      "height": 1,
+      "size": 1.5,
+      "height": 0.5,
       "intensity": 3
     }
   ]

@@ -7,14 +7,14 @@
     "armor": 5,
     "armorType": "structure"
   },
-  "vision": 16,
+  "vision": 8,
   "footprint": {
-    "width": 12,
-    "depth": 12
+    "width": 6,
+    "depth": 6
   },
   "entrance": {
     "x": 0.5,
-    "y": 6.5
+    "y": 3.5
   },
   "creation": {
     "method": "construct",

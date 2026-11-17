@@ -18,7 +18,7 @@ These pages describe the maintained game and tools. Gameplay values come from `c
 - [Art direction](game/art.md), [asset publication](asset-pipeline/publication.md), [Asset Studio](asset-pipeline/studio.md)
 - [World and campaign design](wiki/factions/story.md): working narrative cornerstones, faction arcs and open story decisions.
 - [Weather](expansion/weather.md), [atmosphere](expansion/volumetric-atmosphere.md), [graphics settings](expansion/graphics-settings.md)
-- [Spell effects](expansion/spell-effects.md), [unit cameras](expansion/unit-camera-modes.md), [team colors](declarations/team-color.md)
+- [Spell effects](expansion/spell-effects.md), [team colors](declarations/team-color.md)
 
 ## Implementation contracts
 

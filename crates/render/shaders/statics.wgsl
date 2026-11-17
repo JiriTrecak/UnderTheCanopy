@@ -297,15 +297,13 @@ fn lit(in: VsOut, front: bool) -> vec4f {
     f.owner = instances[in.instance].color;
     f.front = front;
     f.tint = instances[in.instance].tint.rgb;
-    f.frost = frost_amount();
-    f.unit = 0.0;
     f.phase = placement_phase(affine_translation(Affine(instances[in.instance].r0, instances[in.instance].r1, instances[in.instance].r2)), PULSE_SALT);
     // Scenery never works: active emission stays dark (D65).
     f.activity = 0.0;
     if (has(FOLIAGE)) {
         f.tint *= foliage_variation(instances[in.instance]);
     }
-    if (frame.counts.z == 1u && instances[in.instance].baked_entry.y > 0.5) {
+    if (instances[in.instance].baked_entry.y > 0.5) {
         let b = baked_sample(instances[in.instance], in.lightmap_uv);
         f.lightmap = b.light;
         f.lightmap_sh = b.sh;
@@ -317,7 +315,7 @@ fn lit(in: VsOut, front: bool) -> vec4f {
 }
 
 fn cut(instance: u32, clip: vec4f, world: vec3f) -> bool {
-    return cut_away(instance, clip.xy, world) || above_rts(instance, clip.xy, world);
+    return cut_away(instance, clip.xy, world) || above_rts(instance, world);
 }
 
 // Sections the cutaway may open, alpha-tested and blended sections.
@@ -327,14 +325,14 @@ fn fs_main(in: VsOut, @builtin(front_facing) front: bool) -> SceneOut {
         discard;
     }
     let shaded = lit(in, front);
-    if (has(ALPHA_MASK) && shaded.a <= select(0.0, 0.5, frame.cascades.w > 0.5)) {
+    if (has(ALPHA_MASK) && shaded.a <= 0.5) {
         discard;
     }
     return material_out(shaded, in.world);
 }
 
 // The occlusion prepass (occlusion.rs): what `fs_main` will shade, its shading normal and
-// depth. One sample a pixel: a masked texel counts from half its coverage.
+// depth: a masked texel counts as `fs_main` counts it.
 @fragment
 fn fs_occlusion(in: VsOut, @builtin(front_facing) front: bool) -> OcclusionOut {
     if (cut(in.instance, in.clip, in.world)) {
@@ -442,20 +440,13 @@ fn cut_away(id: u32, frag: vec2f, world: vec3f) -> bool {
 }
 
 // Giants above the RTS view: a canopy model's parts more than `RTS_CEILING` above its
-// base stipple away as the camera pitches down (the surroundings' rule, surroundings.wgsl),
-// so a tree can rise into the canopy for close cameras without covering the map from
+// base are not drawn, so a tree can rise into the canopy without covering the map from
 // above. statics.rs keeps its own `RTS_CEILING` in step.
 // Shadows keep the whole tree, so its crown still shades the ground.
 const RTS_CEILING: f32 = 75.0;
 
-fn above_rts(id: u32, frag: vec2f, world: vec3f) -> bool {
-    if (model.wind.z <= 0.0) {
-        return false;
-    }
-    if (world.y - instances[id].r1.w < RTS_CEILING) {
-        return false;
-    }
-    return dither_discard(1.0 - view_fade(), frag);
+fn above_rts(id: u32, world: vec3f) -> bool {
+    return model.wind.z > 0.0 && world.y - instances[id].r1.w >= RTS_CEILING;
 }
 
 // --- Shadows -------------------------------------------------------------------------
@@ -477,11 +468,11 @@ fn vs_depth(@location(0) position: vec4f, @builtin(instance_index) slot: u32, @b
     return out;
 }
 
-// A giant's parts above the biome's shadow ceiling cast no shadow: the playable ground's
-// light is the map's (and the drifting canopy's), never a crown's or a cap's; the bole or
-// stalk below keeps its long shadow.
+// A giant's parts above the atmosphere's shadow ceiling cast no shadow (D64): the playable
+// ground's light is the map's, never a crown's or a cap's; the bole or stalk below keeps its
+// long shadow.
 fn above_shadow_ceiling(height: f32) -> bool {
-    return model.wind.z > 0.0 && height > frame.haze_range.w;
+    return model.wind.z > 0.0 && height > frame.shadow.y;
 }
 
 @fragment

@@ -1,17 +1,13 @@
-//! Mission cinematics' camera (old `session.tick`, `Renderer.updateUnitCamera` and
-//! `Camera.cinematic`): while a scripted scene or a cinematic line plays, the view
-//! narrows its lens by 8 % (blending in and out with a 220 ms time constant) and looks at
-//! the scene; a scene's unit shot (`mission.camera`) puts the camera behind or in the eyes
-//! of a unit, optionally aimed at another, with the shot's boom, height, lens and blend.
-//! An RTS-mode shot (or one whose unit is not drawn) looks at its unit, else at the
-//! scene. The simulation thread resolves the shot's placements to entities
-//! ([`crate::sim::SceneTargets`]) and reveals the scene's set ([`crate::sim::stage`]).
+//! Mission cinematics' camera (old `session.tick` and `Camera.cinematic`): while a
+//! scripted scene or a cinematic line plays, the view narrows its lens by 8 % (blending in
+//! and out with a 220 ms time constant) and looks at the scene, or at the unit a scene's
+//! shot (`mission.camera`) names. The simulation thread resolves the shot's placement to
+//! its entity ([`crate::sim::SceneTargets`]) and reveals the scene's set
+//! ([`crate::sim::stage`]).
 
-use super::follow::{self, CameraMode, Key, Pose, Shot, Subject};
-use crate::sim::{SceneTarget, SceneTargets};
+use crate::sim::SceneTargets;
 use canopy_render::CameraView;
-use canopy_sim::mission::state::{Camera, CameraMode as ShotMode};
-use glam::Vec3;
+use canopy_sim::mission::state::Camera;
 
 /// How much a cinematic narrows the RTS lens (old `1 − .08 · cinematicBlend`).
 pub const LENS_NARROWING: f32 = 0.08;
@@ -51,28 +47,7 @@ impl Lens {
     }
 }
 
-/// The unit camera a shot asks for; `None` for an RTS shot.
-pub fn mode(camera: &Camera) -> Option<CameraMode> {
-    match camera.mode {
-        ShotMode::Rts => None,
-        ShotMode::ThirdPerson => Some(CameraMode::ThirdPerson),
-        ShotMode::FirstPerson => Some(CameraMode::FirstPerson),
-    }
-}
-
-/// A shot's overrides in world units, degrees and seconds (the simulation keeps
-/// milli-units).
-pub fn shot(camera: &Camera) -> Shot {
-    let milli = |v: Option<u32>| v.map(|v| v as f32 / 1000.0);
-    Shot {
-        distance: milli(camera.distance),
-        height: milli(camera.height),
-        fov_degrees: milli(camera.fov),
-        transition_seconds: camera.transition_ms as f32 / 1000.0,
-    }
-}
-
-/// Where the RTS view looks during a scene: an RTS shot's unit, else the scene.
+/// Where the view looks during a scene: the shot's unit, else the scene.
 pub fn focus(scene: [f32; 2], camera: Option<&Camera>, targets: Option<&SceneTargets>) -> [f32; 2] {
     camera
         .and(targets)
@@ -80,38 +55,10 @@ pub fn focus(scene: [f32; 2], camera: Option<&Camera>, targets: Option<&SceneTar
         .map_or(scene, |s| s.position)
 }
 
-/// The unit shot's key and pose: the subject as drawn (`subject` gives it for a target,
-/// `None` when it is not drawn), aimed at the eye point of the unit looked at, the
-/// third-person boom kept in front of the ground. `None` for RTS shots and undrawn units.
-pub fn pose(
-    camera: &Camera,
-    targets: &SceneTargets,
-    subject: impl Fn(&SceneTarget) -> Option<Subject>,
-    ground: &dyn canopy_render::camera::Ground,
-    obstruction: follow::Obstruction,
-) -> Option<(Key, Pose)> {
-    let mode = mode(camera)?;
-    let target = targets.subject?;
-    let s = subject(&target)?;
-    let aim = targets.look_at.as_ref();
-    let look_at = aim
-        .and_then(&subject)
-        .map(|a| a.position + Vec3::Y * a.eye_height);
-    let shot = shot(camera);
-    let pose = follow::ground_shot_pose(&s, mode, &shot, look_at, ground, obstruction)?;
-    let key = Key {
-        mode,
-        entity: target.id,
-        look_at: aim.map(|a| a.id),
-        lens: [shot.fov_degrees, shot.height, shot.distance],
-    };
-    Some((key, pose))
-}
-
 /// A small mission on `base` (a skirmish map) that stages one scene at the first start:
 /// the content's default starting hero (the first race's when the content has no default
-/// hero) facing a rival of the same kind twelve cells north, a third-person shot from
-/// behind the hero aimed at the rival, and a cinematic line. Every id comes from the
+/// hero) facing a rival of the same kind twelve cells north, a shot on the hero, and a
+/// cinematic line. Every id comes from the
 /// content and the map, so the same builder serves test-owned content and captures of
 /// the shipped game.
 #[cfg(test)]
@@ -165,7 +112,7 @@ pub fn scene_map(
   mission.objective("Meet the rival at the ford")
   mission.begin_scene({x}, {sy})
   mission.face("scene.hero", {x}, {ry})
-  mission.camera("third-person", "scene.hero", "scene.rival", 8, nil, 50, 0)
+  mission.camera("rts", "scene.hero")
   mission.say("Marshal", "{hero}", "There they are. Hold the line.", 8, true, "scene.hero")
 end
 "#,
@@ -205,26 +152,10 @@ mod tests {
         }
     }
 
-    /// The subject as a test draws it: at its position, facing the way it faces.
-    fn drawn(world: &World, t: &SceneTarget) -> Option<Subject> {
-        let e = world
-            .state()
-            .entities
-            .get(canopy_sim::entity::EntityId(t.id))?;
-        let yaw = (e.rotation as f32 / 1000.0).to_radians();
-        Some(Subject {
-            position: Vec3::new(t.position[0], 0.0, t.position[1]),
-            yaw,
-            eye_height: 1.5,
-            eye_forward: 0.2,
-            distance: 7.0,
-        })
-    }
-
     /// A test-owned mission stages a scene with `begin_scene`, `face`, `camera` and `say`:
-    /// the simulation resolves the shot to entities, the picture reveals the scene's set
-    /// without telling the player's view, and the camera stands behind the hero looking
-    /// at the rival through the shot's lens.
+    /// the simulation resolves the shot to its unit, the picture reveals the scene's set
+    /// without telling the player's view, and the view looks at the hero through the
+    /// narrower lens.
     #[test]
     fn a_scripted_scene_frames_its_units() {
         let content = ai_fixture::content();
@@ -238,7 +169,6 @@ mod tests {
         assert_eq!(m.error, None);
         let scene = m.scene.as_ref().expect("a scene");
         let camera = scene.camera.as_ref().expect("a shot");
-        assert_eq!(mode(camera), Some(CameraMode::ThirdPerson));
         assert!(
             m.dialogue
                 .as_ref()
@@ -246,9 +176,7 @@ mod tests {
         );
 
         let targets = sim::scene_targets(&world, &view).expect("targets");
-        let (hero, rival) = (targets.subject.unwrap(), targets.look_at.unwrap());
-        assert_ne!(hero.id, rival.id);
-        assert!((hero.position[1] - rival.position[1] - 12.0).abs() < 1.0);
+        let hero = targets.subject.expect("the shot's unit");
 
         // The set is revealed for the picture only.
         let staged = sim::stage(&world, &view).expect("staged");
@@ -268,30 +196,8 @@ mod tests {
         assert!(staged.entities.len() >= view.entities.len());
         assert!(staged.entities.windows(2).all(|w| w[0].id() < w[1].id()));
 
-        // Behind the hero, the boom and lens of the shot, aimed at the rival's eyes.
-        let (key, pose) = pose(
-            camera,
-            &targets,
-            |t| drawn(&world, t),
-            &FlatGround,
-            &follow::open_air,
-        )
-        .unwrap();
-        assert_eq!(key.entity, hero.id);
-        assert_eq!(key.look_at, Some(rival.id));
-        assert_eq!(pose.fov_degrees, 50.0);
-        assert_eq!(pose.transition_seconds, 0.0);
-        let rival_eye = Vec3::new(rival.position[0], 1.5, rival.position[1]);
-        assert!((pose.target - rival_eye).length() < 1e-4);
-        let boom = pose.eye - pose.focus;
-        assert!(
-            (boom.length() - 8.0 * 1.16f32.sqrt()).abs() < 0.3,
-            "{boom:?}"
-        );
-        // The hero faces the rival (north, −z), so the eye is south of it.
-        assert!(pose.eye.z > pose.focus.z, "{:?} {:?}", pose.eye, pose.focus);
-
-        // An RTS view during the scene looks at the shot's unit through a narrower lens.
+        // The view during the scene looks at the shot's unit through a narrower lens.
+        assert!((hero.position[0] - sx).abs() < 1.0 && (hero.position[1] - sy).abs() < 1.0);
         assert_eq!(focus([sx, sy], Some(camera), Some(&targets)), hero.position);
         assert_eq!(focus([sx, sy], None, Some(&targets)), [sx, sy]);
         let mut lens = Lens::default();

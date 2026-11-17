@@ -8,7 +8,7 @@ use canopy_sim::{
     entity::{Entity, Milli},
     mission::{
         self, Current, MissionEffect, Systems,
-        state::{CameraMode, ObjectiveState, Variable},
+        state::{ObjectiveState, Variable},
     },
     state::State,
 };
@@ -498,7 +498,7 @@ fn scenes_and_cameras() {
     let world = on_start(r#"mission.begin_scene(1, 1) mission.end_scene()"#);
     assert_eq!(mission(&world).scene, None);
 
-    let world = on_start(r#"mission.camera("third-person", "hero", "guard", 6, 1.8, 60, 0.5)"#);
+    let world = on_start(r#"mission.camera("rts", "hero")"#);
     let scene = mission(&world).scene.clone().unwrap();
     assert_eq!(
         scene.position,
@@ -507,55 +507,19 @@ fn scenes_and_cameras() {
             y: 60_000
         }
     );
-    let camera = scene.camera.unwrap();
-    assert_eq!(camera.mode, CameraMode::ThirdPerson);
-    assert_eq!(
-        (camera.entity.as_str(), camera.look_at.as_deref()),
-        ("hero", Some("guard"))
-    );
-    assert_eq!(
-        (
-            camera.distance,
-            camera.height,
-            camera.fov,
-            camera.transition_ms
-        ),
-        (Some(6000), Some(1800), Some(60_000), 500)
-    );
-    let world = on_start(r#"mission.camera("rts", "guard")"#);
-    let camera = mission(&world).scene.clone().unwrap().camera.unwrap();
-    assert_eq!(
-        (camera.look_at, camera.distance, camera.transition_ms),
-        (None, None, 350)
-    );
+    assert_eq!(scene.camera.unwrap().entity, "hero");
 
     assert_eq!(
-        fails(r#"mission.camera("first-person", "missing")"#),
+        fails(r#"mission.camera("rts", "missing")"#),
         "Unknown entity ID: missing"
     );
     assert_eq!(
-        fails(r#"mission.camera("first-person", "hall")"#),
+        fails(r#"mission.camera("rts", "hall")"#),
         "Camera subject must be a unit"
     );
     assert_eq!(
-        fails(r#"mission.camera("first-person", "hero", "hall")"#),
-        "Camera look-at must be a unit"
-    );
-    assert_eq!(
-        fails(r#"mission.camera("orbit", "hero")"#),
-        "Camera mode must be rts, third-person or first-person"
-    );
-    assert_eq!(
-        fails(r#"mission.camera("rts", "hero", nil, 6, 1.8, 200)"#),
-        "Camera field of view must be a number in 25..90"
-    );
-    assert_eq!(
-        fails(r#"mission.camera("rts", "hero", nil, 6, 0.1)"#),
-        "Camera height must be a number in 0.2..30"
-    );
-    assert_eq!(
-        fails(r#"mission.camera("rts", "hero", nil, nil, nil, nil, 6)"#),
-        "Expected a number in 0..5"
+        fails(r#"mission.camera("third-person", "hero")"#),
+        "Camera mode must be rts"
     );
 }
 

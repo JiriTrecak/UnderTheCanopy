@@ -3,9 +3,7 @@
 //! listed models and hiding felled trees as presentations ask.
 
 use crate::sim::{Mailbox, Snapshot, render_tick};
-use canopy_render::{
-    Gpu, Renderer, actors::ActorInstance, effects::EffectFrame, water::ripples::Mover,
-};
+use canopy_render::{Gpu, Renderer, actors::ActorInstance, effects::EffectFrame};
 use canopy_scene::{
     effects::frame::EffectEvaluator,
     interpolate,
@@ -26,8 +24,6 @@ pub struct LiveScene {
     pub held: u32,
     /// The tick shown by the latest frame.
     pub shown: f64,
-    /// Ground units of the latest frame, for the water's wakes.
-    movers: Vec<Mover>,
     effects: Option<EffectEvaluator>,
     effect_frame: EffectFrame,
     /// The camera's eye, to order translucent effects back to front.
@@ -58,8 +54,6 @@ pub struct LiveScene {
     /// Deliveries rising in the latest frame, and the (interpolated) tick it shows.
     pops: Vec<canopy_scene::live::Pop>,
     pop_tick: f64,
-    /// An entity whose model is not drawn (the first-person camera's own body).
-    pub hidden_entity: Option<u32>,
 }
 
 impl LiveScene {
@@ -153,14 +147,13 @@ impl LiveScene {
     }
 
     /// The units giant canopy models open around (old `cutawaySubjects`): the living
-    /// units the frame draws, where they are drawn, except a hidden camera body.
+    /// units the frame draws, where they are drawn.
     pub fn cutaway_subjects(
         &self,
     ) -> impl Iterator<Item = canopy_render::cutaway::CutawaySubject> + '_ {
         self.ui_bodies
             .iter()
             .filter(|b| !b.building && !b.item && !b.deposit && !b.remembered && b.hp != Some(0))
-            .filter(|b| self.hidden_entity != Some(b.id))
             .map(|b| canopy_render::cutaway::CutawaySubject {
                 position: self
                     .keys
@@ -307,19 +300,6 @@ impl LiveScene {
         self.effects = Some(evaluator);
     }
 
-    /// Feeds the frame's ground units to the water's ripples (every frame).
-    pub fn feed_ripples(
-        &self,
-        renderer: &mut Renderer,
-        scene: &canopy_scene::MapScene,
-        seconds: f32,
-        focus: [f32; 2],
-    ) {
-        renderer
-            .ripples_mut()
-            .update(&self.movers, &scene.water_field(), seconds, focus);
-    }
-
     /// Copies the newest snapshots when the simulation published any. After a jump of the
     /// world (a replay seek) the fog and the hidden trees are sent afresh.
     pub fn poll(&mut self, mailbox: &Mailbox) {
@@ -337,13 +317,6 @@ impl LiveScene {
     /// The latest frame's selectable bodies: id, (circle radius, pick height), position.
     pub fn bodies(&self) -> &[(u32, [f32; 2], glam::Vec3)] {
         &self.bodies
-    }
-
-    /// Where the latest frame draws an entity's model (model space to world).
-    pub fn entity_transform(&self, id: u32) -> Option<glam::Mat4> {
-        let key = ((canopy_scene::live::Part::Entity as u64) << 40) | u64::from(id);
-        let i = self.keys.binary_search(&key).ok()?;
-        self.instances.get(i).map(|x| x.transform)
     }
 
     /// The latest frame's live model instances.
@@ -469,7 +442,6 @@ impl LiveScene {
             renderer.set_effects(&mut self.effect_frame);
         }
         // One instance per presented actor, in order.
-        self.movers.clear();
         self.bodies.clear();
         for (actor, instance) in b.actors.iter().zip(&self.instances[..actors]) {
             if let Some(body) = actor.body
@@ -477,24 +449,6 @@ impl LiveScene {
             {
                 self.bodies
                     .push((actor.key as u32, body, instance.transform.w_axis.truncate()));
-            }
-            if let Some((surface, elevation)) = actor.walker {
-                let p = instance.transform.w_axis;
-                self.movers.push(Mover {
-                    id: actor.key as u32,
-                    x: p.x,
-                    z: p.z,
-                    surface,
-                    elevation,
-                });
-            }
-        }
-        if let Some(id) = self.hidden_entity {
-            let key = ((canopy_scene::live::Part::Entity as u64) << 40) | u64::from(id);
-            if let Ok(i) = self.keys.binary_search(&key)
-                && let Some(x) = self.instances.get_mut(i)
-            {
-                x.shadow_only = true;
             }
         }
         renderer.set_actors(&self.instances);

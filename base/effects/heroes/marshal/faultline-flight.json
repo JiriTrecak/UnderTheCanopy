@@ -16,18 +16,18 @@
       "accent": "#ffe4a2",
       "durationTicks": 28,
       "count": 1,
-      "size": 6.5,
-      "height": 0.4,
+      "size": 3.25,
+      "height": 0.2,
       "orientation": "ground",
       "intensity": 1.35,
-      "length": 1.15,
+      "length": 0.575,
       "trail": {
         "durationTicks": 18,
         "maxPoints": 28,
-        "width": 1.35,
+        "width": 0.675,
         "colour": "#eea447",
         "opacity": 0.6,
-        "breakDistance": 12
+        "breakDistance": 6
       },
       "texture": {
         "asset": "asset.effects.seismic-crescent",
@@ -46,11 +46,11 @@
       "accent": "#ffe4a2",
       "durationTicks": 28,
       "count": 1,
-      "size": 4.5,
-      "height": 1.3,
+      "size": 2.25,
+      "height": 0.65,
       "orientation": "camera",
       "intensity": 0.8,
-      "length": 0.65,
+      "length": 0.325,
       "texture": {
         "asset": "asset.effects.seismic-crescent",
         "role": "image",

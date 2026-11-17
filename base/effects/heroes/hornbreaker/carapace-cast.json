@@ -16,10 +16,10 @@
       "accent": "#ffe4a2",
       "durationTicks": 28,
       "count": 1,
-      "size": 6,
-      "height": 2.8,
+      "size": 3,
+      "height": 1.4,
       "intensity": 0.85,
-      "length": 1.12,
+      "length": 0.56,
       "texture": {
         "asset": "asset.effects.marshal.carapace-shell",
         "role": "image",
@@ -35,7 +35,7 @@
         "mode": "burst",
         "lifetimeTicks": 32,
         "rate": 8,
-        "speed": 5,
+        "speed": 2.5,
         "speedVariation": 0.5,
         "direction": {
           "x": 0,
@@ -43,10 +43,10 @@
           "z": 0
         },
         "coneDegrees": 75,
-        "gravity": 5,
+        "gravity": 2.5,
         "drag": 1,
-        "spawnRadius": 1.7,
-        "startSize": 0.25,
+        "spawnRadius": 0.85,
+        "startSize": 0.125,
         "endSize": 0,
         "spin": 3,
         "fadeIn": 0.04,
@@ -58,8 +58,8 @@
       "accent": "#ffe4a2",
       "durationTicks": 32,
       "count": 28,
-      "size": 0.25,
-      "height": 0.8,
+      "size": 0.125,
+      "height": 0.4,
       "texture": {
         "asset": "asset.effects.holy-light-spark",
         "role": "image",
@@ -77,8 +77,8 @@
       "accent": "#ffe4a2",
       "durationTicks": 12,
       "count": 1,
-      "size": 6,
-      "height": 2,
+      "size": 3,
+      "height": 1,
       "intensity": 10
     }
   ]

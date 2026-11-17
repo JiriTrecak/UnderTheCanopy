@@ -13,10 +13,10 @@
       "accent": "#c9b8ff",
       "durationTicks": 4,
       "count": 1,
-      "size": 0.9,
+      "size": 0.45,
       "height": 0.0,
       "blend": "additive",
-      "spread": 0.12,
+      "spread": 0.06,
       "intensity": 0.4
     },
     {
@@ -27,10 +27,10 @@
       "accent": "#ffffff",
       "durationTicks": 4,
       "count": 1,
-      "size": 0.22,
+      "size": 0.11,
       "height": 0.0,
       "blend": "additive",
-      "spread": 0.08
+      "spread": 0.04
     },
     {
       "id": "tracer",
@@ -40,7 +40,7 @@
       "accent": "#ffffff",
       "durationTicks": 40,
       "count": 1,
-      "size": 0.26,
+      "size": 0.13,
       "height": 0,
       "blend": "additive",
       "texture": {
@@ -50,7 +50,7 @@
       },
       "intensity": 5.0,
       "core": 1.0,
-      "length": 8
+      "length": 4
     },
     {
       "id": "trail-wake",
@@ -60,7 +60,7 @@
       "accent": "#8a5cff",
       "durationTicks": 40,
       "count": 1,
-      "size": 1.0,
+      "size": 0.5,
       "height": 0,
       "rides": "tracer",
       "blend": "normal",
@@ -72,8 +72,8 @@
       "intensity": 1.2,
       "ribbon": {
         "durationTicks": 6,
-        "width": 0.7,
-        "tile": 2.0,
+        "width": 0.35,
+        "tile": 1.0,
         "scroll": 2.0,
         "opacityOverLife": [
           {
@@ -119,7 +119,7 @@
       "accent": "#8a5cff",
       "durationTicks": 40,
       "count": 17,
-      "size": 0.14,
+      "size": 0.07,
       "height": 0,
       "blend": "additive",
       "intensity": 3.0,
@@ -132,7 +132,7 @@
         "mode": "continuous",
         "lifetimeTicks": 9,
         "rate": 70,
-        "speed": 1.4,
+        "speed": 0.7,
         "speedVariation": 0.6,
         "direction": {
           "x": 0,
@@ -142,9 +142,9 @@
         "coneDegrees": 180,
         "gravity": 0.0,
         "drag": 1.5,
-        "spawnRadius": 0.12,
-        "startSize": 0.14,
-        "endSize": 0.035,
+        "spawnRadius": 0.06,
+        "startSize": 0.07,
+        "endSize": 0.0175,
         "spin": 0,
         "fadeIn": 0.0,
         "fadeOut": 0.6,
@@ -163,7 +163,7 @@
       "accent": "#ffffff",
       "durationTicks": 40,
       "count": 20,
-      "size": 0.8,
+      "size": 0.4,
       "height": 0,
       "rides": "tracer",
       "blend": "normal",
@@ -185,7 +185,7 @@
         "mode": "continuous",
         "lifetimeTicks": 24,
         "rate": 30,
-        "speed": 0.4,
+        "speed": 0.2,
         "speedVariation": 0.6,
         "direction": {
           "x": 0,
@@ -193,11 +193,11 @@
           "z": 0
         },
         "coneDegrees": 180,
-        "gravity": -1.0,
+        "gravity": -0.5,
         "drag": 1.2,
-        "spawnRadius": 0.1,
-        "startSize": 0.8,
-        "endSize": 2.4000000000000004,
+        "spawnRadius": 0.05,
+        "startSize": 0.4,
+        "endSize": 1.2,
         "spin": 0,
         "fadeIn": 0.0,
         "fadeOut": 0.5,
@@ -242,8 +242,8 @@
           }
         ],
         "turbulence": {
-          "strength": 0.4,
-          "scale": 1.5,
+          "strength": 0.2,
+          "scale": 0.75,
           "speed": 1.0
         }
       }

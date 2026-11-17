@@ -77,7 +77,7 @@
           "damagePermille": {
             "rankParameter": "cleave"
           },
-          "radius": 6,
+          "radius": 3,
           "arcDegrees": 110,
           "maxTargets": 6,
           "includeBuildings": false

@@ -13,8 +13,8 @@
       "accent": "#c9b8ff",
       "durationTicks": 16,
       "count": 1,
-      "size": 2.0,
-      "height": 1.0,
+      "size": 1.0,
+      "height": 0.5,
       "blend": "additive",
       "orientation": "camera",
       "intensity": 0.8

@@ -159,7 +159,6 @@ pub fn interpolate(
             poses: poses.poses,
             pose_count: poses.count,
             tint: canopy_render::actors::NO_TINT,
-            shadow_only: false,
             activity: actor.activity,
             aim,
             posed: falling,
@@ -204,7 +203,6 @@ mod tests {
             poses: Poses::single(0, 0.0),
             snap: false,
             body: None,
-            walker: None,
             activity: 0.0,
             aim: None,
         };

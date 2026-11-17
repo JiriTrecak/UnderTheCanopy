@@ -684,7 +684,7 @@ pub struct EffectLayer {
     pub intensity: Option<f32>,
     /// How much the bright centre of each sprite burns white (0–1).
     pub core: f32,
-    /// Lit as a translucent surface facing up (the Unreal model only).
+    /// Lit as a translucent surface facing up.
     #[serde(default)]
     pub lit: bool,
     /// A lit layer's subsurface colour as a grey (0–1).

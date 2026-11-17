@@ -1,8 +1,8 @@
 // A map's dressing (dressing.rs): the walls (D125), one texture from each wall's top to its
-// foot, tiled along it, lit like scenery and frosted with the biome.
+// foot, tiled along it, lit like scenery.
 
 struct CliffInfo {
-    // 1 / tile, roughness, has normal map, frost share
+    // 1 / tile, roughness, has normal map, w unused
     params: vec4f,
 }
 
@@ -97,7 +97,7 @@ fn fs_cliff(in: CliffOut) -> SceneOut {
     surface.position = in.world;
     surface.normal = n;
     // Grooves between stones are dark in both the albedo and the bounce they get.
-    surface.albedo = frosted(albedo.rgb, n, in.world, frost_amount() * cliff.params.w) * mix(0.35, 1.0, in.occlusion);
+    surface.albedo = albedo.rgb * mix(0.35, 1.0, in.occlusion);
     surface.roughness = cliff.params.y;
     surface.metalness = 0.0;
     surface.occlusion = in.occlusion;

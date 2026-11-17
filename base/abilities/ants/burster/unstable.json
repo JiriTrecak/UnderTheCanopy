@@ -68,7 +68,7 @@
           "target": "target",
           "query": {
             "center": "point",
-            "radius": 4,
+            "radius": 2,
             "relations": [
               "enemy"
             ],
@@ -85,7 +85,7 @@
           "target": "target",
           "query": {
             "center": "point",
-            "radius": 4,
+            "radius": 2,
             "relations": [
               "ally"
             ],

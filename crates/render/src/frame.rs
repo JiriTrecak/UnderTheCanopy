@@ -4,9 +4,6 @@ use crate::{camera::CameraView, environment::Lighting};
 use bytemuck::{Pod, Zeroable};
 use glam::Mat4;
 
-/// How far receivers step along their normal before reading the sun's map, world units.
-pub const NORMAL_OFFSET: f32 = 0.025;
-
 /// Mirrors `Frame` in `shaders/lib/frame.wgsl`.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Pod, Zeroable)]
@@ -17,32 +14,17 @@ pub struct FrameUniform {
     pub viewport: [f32; 4],
     pub sun_direction: [f32; 4],
     pub sun: [f32; 4],
-    pub ambient: [f32; 4],
-    pub sky: [f32; 4],
-    pub probe_up: [f32; 4],
-    pub probe_side: [f32; 4],
-    pub probe_down: [f32; 4],
     pub environment: [[f32; 4]; 9],
-    pub canopy: [f32; 4],
-    pub canopy_offset: [f32; 4],
+    /// x: 1 / the shadow cascades' resolution, y: the giants' shadow ceiling, metres.
     pub shadow: [f32; 4],
-    /// rgb: background; w: the camera's view fade (0 at RTS pitches, 1 near the horizon,
-    /// [`crate::surroundings::view_fade`]).
+    /// rgb: background.
     pub background: [f32; 4],
-    pub haze: [f32; 4],
-    pub haze_range: [f32; 4],
     pub counts: [u32; 4],
     /// x: 1 / fog size, y: fog on (0/1), z: fog size.
     pub fog: [f32; 4],
     /// x: scenery cutaway on (0/1) ([`crate::cutaway`]); y: frame shade on (0/1), z: world x
     /// and z of the shade's vertex 0, w: 1 / shade vertices per side ([`crate::shade`]).
     pub cutaway: [f32; 4],
-    /// The light on live models alone ([`Lighting::units`], D121): rgb the key's
-    /// irradiance, w 1 when there is one; the unit vector towards the key, w 1 when it
-    /// is the sun (shadowed, under the canopy); rgb the fill's irradiance.
-    pub unit_key: [f32; 4],
-    pub unit_key_direction: [f32; 4],
-    pub unit_fill: [f32; 4],
     /// The world fog ([`crate::world_fog::WorldFog`]): distance fog (style, start, end or
     /// density, most) and its colour, height fog (density, top, falloff, most) and its
     /// colour.
@@ -55,17 +37,6 @@ pub struct FrameUniform {
     pub abyss: [f32; 4],
     /// x: world x and z of the abyss's vertex 0; y: 1 / its vertices per side.
     pub abyss_grid: [f32; 4],
-    /// The water medium ([`crate::shade`]): x world x and z of its vertex 0, y 1 / its
-    /// vertices per side, z 1 with water (0 without), w the highest water level.
-    pub water: [f32; 4],
-    /// The sun's width ([`Lighting::shadow_spread`], [`penumbra`]): x the filter radius,
-    /// in the sun map's uv, a shadow gains per unit of the map's depth between a caster
-    /// and what it shades (0: one width everywhere); y the widest radius, uv.
-    pub penumbra: [f32; 4],
-    /// The canyons' shade ([`Lighting::canyon_shade`], `canyon_light` in `frame.wgsl`):
-    /// rgb what the ambient light keeps where the terrain hides the whole sky (linear),
-    /// w its strength (0: none, or no terrain to read the sky's cover from).
-    pub canyon: [f32; 4],
     /// The volume's baked light ([`crate::landscape::VolumeFile`]): xyz its origin, w its
     /// step; xyz its voxels along x, height and z, w 1 when there is one.
     pub volume: [f32; 4],
@@ -90,7 +61,7 @@ pub struct FrameUniform {
     /// near one is `shadow_matrix`; the map's layers 1 and 0).
     pub shadow_matrix_far: [[f32; 4]; 4],
     /// x: the view depth where the near cascade starts to give way, y: 1 / the depth it gives
-    /// way over, z: 1 with cascades.
+    /// way over.
     pub cascades: [f32; 4],
     /// xy: the near and the far cascade's depth bias, in their maps' depth.
     pub cascade_bias: [f32; 4],
@@ -98,26 +69,7 @@ pub struct FrameUniform {
     pub ground_picture_far: [f32; 4],
 }
 
-const _: () = assert!(std::mem::size_of::<FrameUniform>() == 1040);
-
-/// The frame's penumbra row for a sun `spread` degrees wide seen through `shadow` (world
-/// → the sun map's clip): a point `d` metres behind its caster is lit by the part of the
-/// sun's disk the caster leaves, a disk of radius `d · tan(spread / 2)` around it in
-/// the map, no wider than [`crate::shadow::penumbra_reach`].
-fn penumbra(shadow: Mat4, spread: f32) -> [f32; 4] {
-    // The orthographic map's scales: uv and depth per metre.
-    let uv = shadow.row(0).truncate().length() * 0.5;
-    let depth = shadow.row(2).truncate().length();
-    if spread <= 0.0 || uv <= 0.0 || depth <= 0.0 {
-        return [0.0; 4];
-    }
-    [
-        (spread.to_radians() * 0.5).tan() * uv / depth,
-        crate::shadow::penumbra_reach(spread) * uv,
-        0.0,
-        0.0,
-    ]
-}
+const _: () = assert!(std::mem::size_of::<FrameUniform>() == 800);
 
 /// Most point lights the frame buffer holds: the scenery's in view
 /// ([`crate::scenery_lights`]), then the marks' and the effects'.
@@ -225,31 +177,26 @@ fn v4(v: glam::Vec3, w: f32) -> [f32; 4] {
 pub struct FrameParams<'a> {
     pub camera: &'a CameraView,
     pub lighting: &'a Lighting,
-    pub shadow_matrix: Mat4,
+    /// The sun's shadow cascades.
+    pub cascades: crate::shadow::CascadeViews,
+    /// 1 / the cascades' resolution.
     pub shadow_texel: f32,
-    /// Unreal's cascades in place of the one fitted map: `shadow_matrix` is the near one's.
-    pub cascades: Option<crate::shadow::CascadeViews>,
     pub shadows: bool,
     /// Shader switches of terms a capture measures without ([`crate::audit`]).
     pub without: u32,
     pub seconds: f32,
     pub viewport: [u32; 2],
-    pub haze: glam::Vec3,
-    pub haze_range: [f32; 2],
     pub point_lights: u32,
     /// Cells per side of the viewer's fog of war; `None` without fog.
     pub fog: Option<u32>,
     /// Some unit covers the scenery cutaway's mask.
     pub cutaway: bool,
-    /// The world's shade texture (the painted frame shade, the sky's cover); `None`
-    /// without a terrain.
+    /// The world's shade texture (the painted frame shade); `None` without a terrain.
     pub shade: Option<crate::shade::ShadePlacement>,
     /// The world fog (none in the minimap and the portrait).
     pub world_fog: crate::world_fog::WorldFog,
     /// The world's voids; `None` without.
     pub abyss: Option<crate::shade::AbyssPlacement>,
-    /// The world's water as a medium; `None` without.
-    pub water: Option<crate::shade::WaterPlacement>,
     /// The volume's baked light; `None` without.
     pub volume: Option<crate::landscape::VolumeFile>,
     /// The fog slab and its shape map's first word in the volume buffer; `None` without.
@@ -265,7 +212,6 @@ pub struct FrameParams<'a> {
 impl FrameUniform {
     pub fn new(p: &FrameParams<'_>) -> Self {
         let l = p.lighting;
-        let (offset, transmission) = crate::environment::canopy_motion(&l.canopy, p.seconds);
         let mut environment = [[0.0; 4]; 9];
         for (out, c) in environment.iter_mut().zip(l.environment) {
             *out = v4(c, 0.0);
@@ -280,40 +226,19 @@ impl FrameUniform {
         let (w, h) = (p.viewport[0] as f32, p.viewport[1] as f32);
         Self {
             view_proj: p.camera.view_projection.to_cols_array_2d(),
-            shadow_matrix: p.shadow_matrix.to_cols_array_2d(),
+            shadow_matrix: p.cascades.near.view_projection.to_cols_array_2d(),
             eye: v4(p.camera.eye, p.seconds),
             viewport: [w, h, 1.0 / w, 1.0 / h],
             sun_direction: v4(l.sun_direction, if p.shadows { 1.0 } else { 0.0 }),
-            sun: v4(l.sun * transmission, 0.0),
-            ambient: v4(l.ambient, 0.0),
-            sky: v4(l.sky, 0.0),
-            probe_up: v4(l.ground_probe[0], 0.0),
-            probe_side: v4(l.ground_probe[1], 0.0),
-            probe_down: v4(l.ground_probe[2], 0.0),
+            sun: v4(l.sun, 0.0),
             environment,
-            canopy: [
-                1.0 / l.canopy.scale,
-                l.canopy.height,
-                l.canopy.strength,
-                if l.canopy.strength > 0.0 { 1.0 } else { 0.0 },
-            ],
-            canopy_offset: [offset[0], offset[1], l.canopy.sky_shade, 0.0],
-            shadow: [
-                p.shadow_texel,
-                l.shadow_softness,
-                // Normal offset of receivers, and a constant depth bias.
-                NORMAL_OFFSET,
-                0.0004,
-            ],
-            background: v4(l.background, crate::surroundings::view_fade(p.camera)),
-            haze: v4(p.haze, 0.0),
-            haze_range: [p.haze_range[0], p.haze_range[1], l.frost, l.shadow_ceiling],
+            shadow: [p.shadow_texel, l.shadow_ceiling, 0.0, 0.0],
+            background: v4(l.background, 0.0),
             counts: [
                 p.point_lights,
                 p.without,
-                // The Unreal lighting model (under trial, docs/renderer.md, the Unreal lighting model, D182).
-                u32::from(l.exposure > 0.0),
-                // The stationary sun's dynamic shadow distance, whole metres (0: none).
+                0,
+                // The stationary sun's dynamic shadow distance, whole metres.
                 l.dynamic_shadow_distance.round() as u32,
             ],
             fog: p.fog.map_or([0.0; 4], |size| {
@@ -328,11 +253,6 @@ impl FrameUniform {
                 ],
                 None => [if p.cutaway { 1.0 } else { 0.0 }, 0.0, 0.0, 0.0],
             },
-            unit_key: l.units.map_or([0.0; 4], |u| v4(u.key, 1.0)),
-            unit_key_direction: l.units.map_or([0.0; 4], |u| {
-                v4(u.direction, if u.follows_sun { 1.0 } else { 0.0 })
-            }),
-            unit_fill: l.units.map_or([0.0; 4], |u| v4(u.fill, 0.0)),
             distance_fog: p
                 .world_fog
                 .distance_for(p.camera.eye.distance(p.camera.target)),
@@ -348,21 +268,6 @@ impl FrameUniform {
             abyss_grid: p.abyss.map_or([0.0; 4], |a| {
                 [a.origin, 1.0 / a.vertices.max(1) as f32, 0.0, 0.0]
             }),
-            water: p
-                .water
-                .filter(|_| p.without & crate::audit::NO_WATER == 0)
-                .map_or([0.0; 4], |w| {
-                    [w.origin, 1.0 / w.vertices.max(1) as f32, 1.0, w.top]
-                }),
-            penumbra: penumbra(p.shadow_matrix, l.shadow_spread),
-            canyon: v4(
-                l.canyon_shade_tint,
-                if p.shade.is_some_and(|s| s.sky) {
-                    l.canyon_shade
-                } else {
-                    0.0
-                },
-            ),
             volume: p.volume.map_or([0.0; 4], |v| {
                 [v.origin[0], v.origin[1], v.origin[2], v.step]
             }),
@@ -410,24 +315,9 @@ impl FrameUniform {
                 .map_or([0.0; 4], |(f, _)| [f.centre[0], f.centre[1], 0.0, 0.0]),
             ground_picture: p.ground_picture[0],
             ground_picture_far: p.ground_picture[1],
-            shadow_matrix_far: p
-                .cascades
-                .map_or(Mat4::IDENTITY, |c| c.far.view_projection)
-                .to_cols_array_2d(),
-            cascades: {
-                let mut c = p
-                    .cascades
-                    .map_or([0.0; 4], |c| [c.fade[0], 1.0 / c.fade[1], 1.0, 0.0]);
-                c[3] = if crate::targets::samples() == 1 {
-                    1.0
-                } else {
-                    0.0
-                };
-                c
-            },
-            cascade_bias: p
-                .cascades
-                .map_or([0.0; 4], |c| [c.bias[0], c.bias[1], 0.0, 0.0]),
+            shadow_matrix_far: p.cascades.far.view_projection.to_cols_array_2d(),
+            cascades: [p.cascades.fade[0], 1.0 / p.cascades.fade[1], 0.0, 0.0],
+            cascade_bias: [p.cascades.bias[0], p.cascades.bias[1], 0.0, 0.0],
         }
     }
 
@@ -469,7 +359,7 @@ pub fn layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
                 },
                 count: None,
             },
-            // the sun's shadow map: a layer a cascade (one layer without cascades)
+            // the sun's shadow map: a layer a cascade
             wgpu::BindGroupLayoutEntry {
                 binding: 1,
                 visibility: wgpu::ShaderStages::FRAGMENT,
@@ -486,7 +376,6 @@ pub fn layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
                 ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
                 count: None,
             },
-            texture(3, wgpu::TextureSampleType::Float { filterable: true }),
             wgpu::BindGroupLayoutEntry {
                 binding: 4,
                 visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
@@ -513,22 +402,10 @@ pub fn layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
             texture(8, wgpu::TextureSampleType::Float { filterable: false }),
             texture(9, wgpu::TextureSampleType::Float { filterable: true }),
             texture(10, wgpu::TextureSampleType::Float { filterable: true }),
-            // The water medium and the water's profiles ([`crate::shade`]).
-            texture(11, wgpu::TextureSampleType::Float { filterable: true }),
             // The volume's baked light ([`crate::shade::ShadeGpu::set_volume`]), packed half
             // floats in a buffer: textures are at their limit in the terrain's fragments.
             wgpu::BindGroupLayoutEntry {
                 binding: 13,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Storage { read_only: true },
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            },
-            wgpu::BindGroupLayoutEntry {
-                binding: 12,
                 visibility: wgpu::ShaderStages::FRAGMENT,
                 ty: wgpu::BindingType::Buffer {
                     ty: wgpu::BufferBindingType::Storage { read_only: true },

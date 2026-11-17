@@ -1,9 +1,7 @@
 //! The map editor's light layer (M7, docs/editor.md "The light layer"): every placed
 //! light of the map's scenery drawn as a marker with its reach and how it fades, picked
 //! one or many and edited together (each placement's `light` override in scenery.json,
-//! a field equal to its scenery's light left out); the sun, where it comes from at the
-//! map's hour, edited the same way (the map's `landscape.environment.light`); and the
-//! budget: how many lights reach the view against what the renderer keeps
+//! a field equal to its scenery's light left out); and the budget: how many lights reach the view against what the renderer keeps
 //! ([`BUDGET`]), with a heat tint where a game view would hold more.
 
 use crate::document::Command;
@@ -16,7 +14,7 @@ use canopy_content::assets::{Light, LightChange, LightFalloff, LightFlicker, sce
 use canopy_content::map::{HeightMode, UtcMap};
 use egui::{Color32, Pos2, Rect, RichText, Sense, Stroke, Ui, vec2};
 use glam::{Mat4, Quat, Vec2, Vec3, Vec4};
-use serde_json::{Value, json};
+use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// The scenery lights the renderer keeps in a view, on every preset (D118).
@@ -26,9 +24,6 @@ const GOLD: Color32 = Color32::from_rgb(255, 214, 120);
 const PICK_POINTS: f32 = 14.0;
 /// A new flicker's rate, wavers a second.
 const FLICKER_RATE: f64 = 6.0;
-/// The sun's height a map may set (`light.sunHeight`), and its direction.
-pub const SUN_HEIGHT: std::ops::RangeInclusive<f64> = 15.0..=85.0;
-pub const SUN_DIRECTION: std::ops::RangeInclusive<f64> = -180.0..=180.0;
 
 /// The layer's state in a map's session.
 #[derive(Debug, Clone, Default)]
@@ -37,8 +32,6 @@ pub struct State {
     pub shown: bool,
     /// The selected lights, by their scenery object's id.
     pub selection: Vec<String>,
-    /// The sun is selected (its panel shows).
-    pub sun: bool,
     /// The budget overlay: lights in view against the budget, and the heat tint.
     pub budget: bool,
     /// Lights reaching the view last frame.
@@ -48,18 +41,13 @@ pub struct State {
 }
 
 impl State {
-    /// Options by name (captures): `budget` turns the overlay on, `sun` selects the sun,
-    /// `none` clears the selection and the overlay.
+    /// Options by name (captures): `budget` turns the overlay on, `none` clears the
+    /// selection and the overlay.
     pub fn set_options<'a>(&mut self, options: impl Iterator<Item = &'a str>) {
         for option in options {
             match option {
                 "budget" => self.budget = true,
-                "sun" => {
-                    self.sun = true;
-                    self.selection.clear();
-                }
                 "none" => {
-                    self.sun = false;
                     self.budget = false;
                     self.selection.clear();
                 }
@@ -452,145 +440,6 @@ pub fn edit(
     Some(edit)
 }
 
-/// The commands that set (or, for `None`, remove) fields of map.json's
-/// `landscape.environment.light` (`sunDirection`, `sunHeight`), leaving the rest of the
-/// environment as it is; the light override goes when nothing is left in it.
-pub fn sun_commands(document: &str, map: &Value, fields: &[(&str, Option<f64>)]) -> Vec<Command> {
-    let set = |pointer: &str, value: Value| Command::Set {
-        document: document.to_string(),
-        pointer: pointer.to_string(),
-        value,
-        at: None,
-    };
-    let given: serde_json::Map<String, Value> = fields
-        .iter()
-        .filter_map(|(name, v)| Some((name.to_string(), json!((*v)?))))
-        .collect();
-    let environment = map
-        .pointer("/landscape/environment")
-        .filter(|v| v.is_object());
-    let light = environment
-        .and_then(|e| e.get("light"))
-        .and_then(Value::as_object);
-    match (environment, light) {
-        (Some(_), Some(light)) => {
-            let mut keys: BTreeSet<&str> = light.keys().map(String::as_str).collect();
-            let mut out = Vec::new();
-            for (name, value) in fields {
-                let pointer = format!("/landscape/environment/light/{name}");
-                match value {
-                    Some(v) => {
-                        keys.insert(name);
-                        if light.get(*name).and_then(Value::as_f64) != Some(*v) {
-                            out.push(set(&pointer, json!(v)));
-                        }
-                    }
-                    None => {
-                        if keys.remove(name) {
-                            out.push(Command::Remove {
-                                document: document.to_string(),
-                                pointer,
-                            });
-                        }
-                    }
-                }
-            }
-            if keys.is_empty() {
-                return vec![Command::Remove {
-                    document: document.to_string(),
-                    pointer: "/landscape/environment/light".into(),
-                }];
-            }
-            out
-        }
-        _ if given.is_empty() => Vec::new(),
-        (Some(_), None) => vec![set("/landscape/environment/light", Value::Object(given))],
-        (None, _) => {
-            // A map without its own environment: the defaults the map panel writes.
-            let environment = json!({"hour": 12.0, "playing": true, "light": given});
-            if map.get("landscape").is_some_and(Value::is_object) {
-                vec![set("/landscape/environment", environment)]
-            } else {
-                vec![set("/landscape", json!({ "environment": environment }))]
-            }
-        }
-    }
-}
-
-/// One undo step setting the sun's fields (`None` clears one: the atmosphere's again).
-pub fn sun_edit(session: &Session, docs: &Docs, fields: &[(&str, Option<f64>)]) -> Option<Edit> {
-    let commands = sun_commands(&session.path("map.json"), &docs.map, fields);
-    if commands.is_empty() {
-        return None;
-    }
-    let mut edit = step(session, "Sun", commands);
-    if fields.iter().all(|(_, v)| v.is_some()) {
-        edit.merge = Some(format!("{} sun", session.root));
-    }
-    Some(edit)
-}
-
-/// The sun at the map's hour.
-#[derive(Debug, Clone, Copy)]
-pub struct Sun {
-    /// Degrees its orbit turns (`sunDirection`) and its height (`sunHeight`).
-    pub direction: f32,
-    pub height: f32,
-    pub hour: f32,
-    /// Towards the sun.
-    pub towards: Vec3,
-    /// Whether the map sets each of direction and height itself.
-    pub own: (bool, bool),
-}
-
-impl Sun {
-    /// The compass bearing it comes from (0 north, 90 east), degrees.
-    pub fn bearing(&self) -> f32 {
-        // +x is east, +z south.
-        self.towards
-            .x
-            .atan2(-self.towards.z)
-            .to_degrees()
-            .rem_euclid(360.0)
-    }
-
-    /// Its elevation above the horizon, degrees.
-    pub fn elevation(&self) -> f32 {
-        self.towards.y.clamp(-1.0, 1.0).asin().to_degrees()
-    }
-}
-
-/// The sun of `map` under `light` (its atmosphere's light with the map's overrides): the
-/// map's own fields first, so an edit shows before its look is composed again.
-pub fn sun_of(map: &UtcMap, light: Option<&canopy_render::environment::BiomeLight>) -> Option<Sun> {
-    let environment = map.landscape.as_ref().map(|l| &l.environment);
-    let own = environment.and_then(|e| e.light.as_ref());
-    let direction = own
-        .and_then(|l| l.sun_direction)
-        .map(|v| v as f32)
-        .or(light.map(|l| l.sun_direction))?;
-    let height = own
-        .and_then(|l| l.sun_height)
-        .map(|v| v as f32)
-        .or(light.map(|l| l.sun_height))?;
-    let hour = environment.map_or(12.0, |e| e.hour as f32);
-    Some(Sun {
-        direction,
-        height,
-        hour,
-        towards: canopy_render::environment::sun_direction(hour, direction, height),
-        own: (
-            own.is_some_and(|l| l.sun_direction.is_some()),
-            own.is_some_and(|l| l.sun_height.is_some()),
-        ),
-    })
-}
-
-fn session_sun(session: &Session) -> Option<Sun> {
-    let light = session.scene.as_ref().map(|s| s.light.biome.light);
-    sun_of(session.map.as_ref()?, light.as_ref())
-}
-
 // --- The budget ------------------------------------------------------------------------
 
 /// Whether a sphere touches the view of `planes` (normalised, inside positive).
@@ -743,27 +592,20 @@ fn session_spots(session: &Session, content: &Content) -> Vec<Spot> {
 }
 
 /// The view's part of the layer, over the map: the heat tint, every light's pool, reach
-/// and marker, the selection, the box being dragged, the sun, and the budget's numbers.
-/// The sun's marker is a widget: a click selects it, a drag turns and raises it.
+/// and marker, the selection, the box being dragged, and the budget's numbers.
 #[allow(clippy::too_many_arguments)]
 pub fn draw(
     ui: &mut Ui,
     session: &mut Session,
     content: Option<&Content>,
-    docs: Option<&Docs>,
     painter: &egui::Painter,
     view_projection: Mat4,
     rect: Rect,
     hit: Option<Vec3>,
     dragging: Option<Rect>,
-    edits: &mut Vec<Edit>,
 ) {
     let tool = session.blocks.tool == super::BlockTool::Lights;
-    let map_shown = session.blocks.category == super::toolbar::Category::Map;
     if !tool && !session.blocks.lights.shown {
-        if map_shown {
-            draw_sun(ui, session, docs, painter, view_projection, rect, edits);
-        }
         return;
     }
     let Some(content) = content else {
@@ -1076,131 +918,6 @@ pub fn draw(
             }
         }
     }
-    if map_shown {
-        draw_sun(ui, session, docs, painter, view_projection, rect, edits);
-    }
-}
-
-/// The sun over the view while Map's panel shows (D142): from the focus towards where it
-/// stands at the map's hour; dragged sideways it turns, up and down it rises.
-fn draw_sun(
-    ui: &mut Ui,
-    session: &mut Session,
-    docs: Option<&Docs>,
-    painter: &egui::Painter,
-    view_projection: Mat4,
-    rect: Rect,
-    edits: &mut Vec<Edit>,
-) {
-    let Some(map) = session.map.as_ref() else {
-        return;
-    };
-    let to = |p: Vec3| project(view_projection, rect, p);
-    let ground = |x: f32, z: f32| crate::map::tools::ground_at(map, x, z);
-    let on_ground = |x: f32, z: f32, lift: f32| Vec3::new(x, ground(x, z) + lift, z);
-    let Some(sun) = session_sun(session) else {
-        return;
-    };
-    let camera = session.camera;
-    let target = on_ground(camera.focus[0], camera.focus[1], 0.0);
-    let (Some(base), Some(mut disc)) = (
-        to(target),
-        to(target + sun.towards * camera.distance * 0.32),
-    ) else {
-        return;
-    };
-    let inner = rect.shrink(28.0);
-    if !inner.contains(disc) {
-        // Kept inside the view, along its way from the focus.
-        let d = disc - base;
-        let mut t = 1.0f32;
-        for (v, lo, hi, b) in [
-            (d.x, inner.left(), inner.right(), base.x),
-            (d.y, inner.top(), inner.bottom(), base.y),
-        ] {
-            if v.abs() > 1e-3 {
-                let edge = if v > 0.0 { hi } else { lo };
-                t = t.min(((edge - b) / v).max(0.0));
-            }
-        }
-        disc = base + d * t;
-    }
-    let on = true;
-    let gold = Color32::from_rgb(255, 196, 92);
-    let color = if on { GOLD } else { gold };
-    // Where shadows fall: away from the sun, along the ground.
-    let flat = Vec2::new(sun.towards.x, sun.towards.z).normalize_or_zero();
-    if let Some(shadow) = to(on_ground(
-        target.x - flat.x * camera.distance * 0.12,
-        target.z - flat.y * camera.distance * 0.12,
-        0.1,
-    )) {
-        painter.arrow(
-            base,
-            shadow - base,
-            Stroke::new(1.5, Color32::from_rgba_unmultiplied(255, 196, 92, 140)),
-        );
-    }
-    painter.line_segment(
-        [base, disc],
-        Stroke::new(1.0, Color32::from_rgba_unmultiplied(255, 196, 92, 120)),
-    );
-    painter.circle(
-        disc,
-        if on { 12.0 } else { 10.0 },
-        color,
-        Stroke::new(1.5, Color32::from_black_alpha(170)),
-    );
-    for k in 0..8 {
-        let a = Vec2::from_angle(k as f32 / 8.0 * std::f32::consts::TAU);
-        let (a, b) = (disc + vec2(a.x, a.y) * 15.0, disc + vec2(a.x, a.y) * 20.0);
-        painter.line_segment([a, b], Stroke::new(2.0, color));
-    }
-    if on {
-        painter.circle_stroke(disc, 24.0, Stroke::new(2.0, GOLD));
-    }
-    let hours = sun.hour.rem_euclid(24.0);
-    painter.text(
-        disc + vec2(0.0, 26.0),
-        egui::Align2::CENTER_TOP,
-        format!(
-            "Sun  {:02}:{:02}",
-            hours.floor() as u32,
-            (hours.fract() * 60.0).round() as u32 % 60
-        ),
-        egui::FontId::proportional(11.0),
-        color,
-    );
-    let response = ui.interact(
-        Rect::from_center_size(disc, vec2(44.0, 44.0)),
-        egui::Id::new(("light-sun", &session.root)),
-        Sense::click_and_drag(),
-    );
-    response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, true, on, "Sun"));
-    let response = response.on_hover_text(
-        "The sun at the map's hour: drag sideways to turn it, up and down to raise it",
-    );
-    if response.dragged()
-        && let Some(docs) = docs
-    {
-        let d = response.drag_delta();
-        if d != egui::Vec2::ZERO {
-            let direction = wrap_degrees(f64::from(sun.direction + d.x * 0.5));
-            let height = (f64::from(sun.height - d.y * 0.25)).clamp(15.0, 85.0);
-            edits.extend(sun_edit(
-                session,
-                docs,
-                &[
-                    ("sunDirection", Some(round(direction, 1))),
-                    ("sunHeight", Some(round(height, 1))),
-                ],
-            ));
-        }
-    }
-}
-
-fn wrap_degrees(v: f64) -> f64 {
-    (v + 180.0).rem_euclid(360.0) - 180.0
 }
 
 fn round(v: f64, decimals: i32) -> f64 {
@@ -1238,7 +955,6 @@ pub fn pick(
         })
         .collect();
     let state = &mut session.blocks.lights;
-    state.sun = false;
     if dragged {
         let area = Rect::from_two_pos(from, to);
         let inside = points
@@ -1340,7 +1056,7 @@ fn number(
     (v != first).then(|| round(v, decimals))
 }
 
-/// The map's panel while Lights is the tool: the sun, the selected lights, or the layer's
+/// The map's panel while Lights is the tool: the selected lights, or the layer's
 /// numbers and how to pick.
 pub fn panel(
     ui: &mut Ui,
@@ -1561,11 +1277,11 @@ pub fn panel(
     }
 }
 
-/// With nothing picked: the map's lights, the budget, the sun, how to pick.
+/// With nothing picked: the map's lights, the budget, how to pick.
 fn overview(ui: &mut Ui, session: &mut Session, spots: &[Spot]) {
     ui.label(RichText::new("Lights").size(15.0).color(TEXT).strong());
     ui.label(
-        RichText::new("Click a light or the sun; drag a box round several; Shift adds")
+        RichText::new("Click a light; drag a box round several; Shift adds")
             .size(11.5)
             .color(MUTED),
     );
@@ -1606,87 +1322,10 @@ pub fn budget_switch(ui: &mut Ui, session: &mut Session) {
     }
 }
 
-/// The sun in Map's panel (D142): where it comes from at the map's hour, its direction
-/// and height as the map's own light fields, and back to the atmosphere's.
-pub fn sun_fields(ui: &mut Ui, session: &mut Session, docs: Option<&Docs>, edits: &mut Vec<Edit>) {
-    let Some(sun) = session_sun(session) else {
-        ui.label(RichText::new("The map's look is still loading").color(MUTED));
-        return;
-    };
-    let hours = sun.hour.rem_euclid(24.0);
-    const COMPASS: [&str; 8] = [
-        "north",
-        "north-east",
-        "east",
-        "south-east",
-        "south",
-        "south-west",
-        "west",
-        "north-west",
-    ];
-    let bearing = sun.bearing();
-    ui.label(
-        RichText::new(format!(
-            "At {:02}:{:02} from the {}, {:.0}° up",
-            hours.floor() as u32,
-            (hours.fract() * 60.0).round() as u32 % 60,
-            COMPASS[((bearing / 45.0).round() as usize) % 8],
-            sun.elevation()
-        ))
-        .size(11.5)
-        .color(MUTED),
-    );
-    let mut fields: Vec<(&str, Option<f64>)> = Vec::new();
-    if let Some(v) = number(
-        ui,
-        "Direction",
-        &[round(f64::from(sun.direction), 1)],
-        sun.own.0,
-        SUN_DIRECTION,
-        0.5,
-        1,
-        "°",
-    ) {
-        fields.push(("sunDirection", Some(v)));
-    }
-    if let Some(v) = number(
-        ui,
-        "Height",
-        &[round(f64::from(sun.height), 1)],
-        sun.own.1,
-        SUN_HEIGHT,
-        0.25,
-        1,
-        "",
-    ) {
-        fields.push(("sunHeight", Some(v)));
-    }
-    ui.label(
-        RichText::new("Direction turns the sun's daily path; height 60 keeps it as it is")
-            .size(11.0)
-            .color(FAINT),
-    );
-    ui.add_space(10.0);
-    ui.horizontal(|ui| {
-        if (sun.own.0 || sun.own.1)
-            && ui
-                .button("Atmosphere's")
-                .on_hover_text("Back to the atmosphere's sun")
-                .clicked()
-        {
-            fields = vec![("sunDirection", None), ("sunHeight", None)];
-        }
-    });
-    if !fields.is_empty()
-        && let Some(docs) = docs
-    {
-        edits.extend(sun_edit(session, docs, &fields));
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     fn lantern() -> Light {
         Light {
@@ -1795,45 +1434,6 @@ mod tests {
         assert_eq!(
             changed(Some(&def), Some(&flick), &now, &Field::FlickerAmount(0.0)),
             None
-        );
-    }
-
-    #[test]
-    fn the_sun_writes_only_its_own_fields() {
-        let map = json!({"landscape": {"environment": {
-            "hour": 18.0, "playing": true, "atmosphere": "atmosphere.dusk",
-            "weather": {"kind": "rain"}, "light": {"sunTint": "#ffeedd"},
-        }}});
-        let c = sun_commands("m.json", &map, &[("sunDirection", Some(40.0))]);
-        assert_eq!(c.len(), 1);
-        assert_eq!(
-            set_value(&c, "/landscape/environment/light/sunDirection"),
-            Some(&json!(40.0))
-        );
-        // Clearing the sun keeps the map's other light fields.
-        let mut with_sun = map.clone();
-        with_sun["landscape"]["environment"]["light"]["sunHeight"] = json!(30.0);
-        let c = sun_commands(
-            "m.json",
-            &with_sun,
-            &[("sunDirection", None), ("sunHeight", None)],
-        );
-        assert!(
-            matches!(&c[..], [Command::Remove { pointer, .. }] if pointer == "/landscape/environment/light/sunHeight")
-        );
-        // The last field gone takes the empty override with it.
-        let bare = json!({"landscape": {"environment": {"hour": 6.0, "playing": false, "light": {"sunHeight": 30.0}}}});
-        let c = sun_commands("m.json", &bare, &[("sunHeight", None)]);
-        assert!(
-            matches!(&c[..], [Command::Remove { pointer, .. }] if pointer == "/landscape/environment/light")
-        );
-        // A map without an environment gets one with the light alone.
-        let c = sun_commands("m.json", &json!({}), &[("sunHeight", Some(45.0))]);
-        assert_eq!(
-            set_value(&c, "/landscape"),
-            Some(
-                &json!({"environment": {"hour": 12.0, "playing": true, "light": {"sunHeight": 45.0}}})
-            )
         );
     }
 

@@ -11,7 +11,7 @@ pub mod keys;
 
 use anyhow::{Context, Result};
 use canopy_audio::AudioSettings;
-use canopy_render::{HazeQuality, Preset, Quality};
+use canopy_render::{Preset, Quality};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -23,49 +23,6 @@ pub const VERSION: u32 = 1;
 pub const FILE: &str = "settings.json";
 /// Longest player name (old `maxlength`).
 pub const MAX_NAME: usize = 32;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[serde(rename_all = "camelCase")]
-pub enum Haze {
-    Off,
-    Low,
-    #[default]
-    Medium,
-    High,
-}
-
-impl Haze {
-    pub const ALL: [Haze; 4] = [Haze::Off, Haze::Low, Haze::Medium, Haze::High];
-
-    pub fn quality(self) -> HazeQuality {
-        match self {
-            Self::Off => HazeQuality::Off,
-            Self::Low => HazeQuality::Low,
-            Self::Medium => HazeQuality::Medium,
-            Self::High => HazeQuality::High,
-        }
-    }
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Off => "Off",
-            Self::Low => "Low",
-            Self::Medium => "Medium",
-            Self::High => "High",
-        }
-    }
-}
-
-impl Haze {
-    fn of(quality: HazeQuality) -> Self {
-        match quality {
-            HazeQuality::Off => Self::Off,
-            HazeQuality::Low => Self::Low,
-            HazeQuality::Medium => Self::Medium,
-            HazeQuality::High => Self::High,
-        }
-    }
-}
 
 /// The graphics preset (D42). `Auto` takes the adapter's preset at every start, so a
 /// settings file moved to another machine still fits; `Custom` uses the individual
@@ -155,9 +112,7 @@ pub struct Graphics {
     /// A cap on the scene's resolution (`None`: native).
     pub resolution: Option<[u32; 2]>,
     pub shadows: bool,
-    pub contact_shadows: bool,
     pub bloom: bool,
-    pub haze: Haze,
     pub vsync: bool,
     pub window: WindowMode,
 }
@@ -171,9 +126,7 @@ impl Default for Graphics {
             render_scale: q.render_scale,
             resolution: None,
             shadows: true,
-            contact_shadows: q.contact_shadows,
             bloom: q.bloom,
-            haze: Haze::Medium,
             vsync: true,
             window: WindowMode::Windowed,
         }
@@ -209,9 +162,7 @@ impl Graphics {
         if let Some(preset) = self.active_preset() {
             let q = preset.quality();
             self.render_scale = q.render_scale;
-            self.contact_shadows = q.contact_shadows;
             self.bloom = q.bloom;
-            self.haze = Haze::of(q.haze);
         }
     }
 
@@ -240,9 +191,7 @@ impl Graphics {
         }
         Quality {
             render_scale: scale,
-            contact_shadows: self.contact_shadows,
             bloom: self.bloom,
-            haze: self.haze.quality(),
             ..Quality::default()
         }
     }
@@ -544,7 +493,7 @@ mod tests {
         };
         settings.graphics.render_scale = 0.75;
         settings.graphics.resolution = Some([1920, 1080]);
-        settings.graphics.haze = Haze::High;
+        settings.graphics.bloom = false;
         settings.graphics.window = WindowMode::Exclusive;
         settings.audio.music = 0.2;
         settings.hud.scale = 80;
@@ -595,10 +544,11 @@ mod tests {
         assert_eq!(g.active_preset(), Some(Preset::Medium));
         assert_eq!(g.quality([1920, 1080]), Preset::Medium.quality());
         // The individual settings mirror the preset.
-        assert!(!g.contact_shadows);
-        assert_eq!(g.haze, Haze::Low);
+        g.set_preset(GraphicsPreset::Low);
+        assert!(!g.bloom);
         g.set_preset(GraphicsPreset::Ultra);
-        assert_eq!(g.quality([1920, 1080]).haze, HazeQuality::High);
+        assert!(g.bloom);
+        assert_eq!(g.quality([1920, 1080]), Preset::Ultra.quality());
         g.set_preset(GraphicsPreset::Custom);
         g.bloom = false;
         assert!(!g.quality([1920, 1080]).bloom);

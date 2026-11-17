@@ -93,7 +93,6 @@
       "normal": "asset.terrain.wall-mossy-stone-normal/data.bin",
       "tile": 3.0,
       "roughness": 0.85,
-      "frost": 0,
       "name": "Mossy fieldstone"
     },
     "walls": [
@@ -125,52 +124,9 @@
     }
   },
   "preview": "asset.biomes.underleaf",
-  "surroundings": {
-    "floorTexture": "asset.terrain.underleaf-litter",
-    "floorColor": "#4b4632",
-    "forest": {
-      "trunk": "scenery.giants-beech-trunk",
-      "mushroom": "scenery.giants-parasol",
-      "log": "scenery.giants-branch",
-      "limbTexture": "asset.textures.forest-giants-bark",
-      "rings": [
-        {
-          "distance": 48,
-          "spacing": 92,
-          "height": 155
-        },
-        {
-          "distance": 145,
-          "spacing": 110,
-          "height": 195
-        },
-        {
-          "distance": 270,
-          "spacing": 120,
-          "height": 240
-        }
-      ],
-      "leafColors": [
-        "#4f6a33",
-        "#6d873d",
-        "#8a964a",
-        "#3c5630",
-        "#9c8a40"
-      ],
-      "leafSpacing": 16,
-      "leafLength": 24
-    }
-  },
   "groundCover": {
     "radius": 0,
     "strength": 0
-  },
-  "motes": {
-    "dust": 400,
-    "dustBrightness": 1.2,
-    "leaves": 50,
-    "leafTexture": "asset.texture.underleaf-falling-leaf/image.png",
-    "leafSize": 1.1
   },
   "ambience": {
     "day": "sound.ambience.underleaf-day",

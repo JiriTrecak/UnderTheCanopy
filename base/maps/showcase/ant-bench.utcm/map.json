@@ -4,13 +4,13 @@
   "camps": [
     {
       "aggression": "players",
-      "aggroRange": 10,
+      "aggroRange": 5,
       "home": {
         "x": 126.0,
         "y": 124.0
       },
       "id": "bench.camp",
-      "leash": 24,
+      "leash": 12,
       "lootPool": "loot.camp.easy",
       "members": [
         "bench.camp.0",
@@ -30,8 +30,8 @@
       "mainFort": "start.player.1/main-fort",
       "player": 1,
       "setup": "setup.ants",
-      "x": 29.5,
-      "z": 129.5
+      "x": 30.5,
+      "z": 130.5
     }
   ],
   "entities": [
@@ -46,8 +46,8 @@
         }
       },
       "position": {
-        "x": 29.5,
-        "y": 129.5
+        "x": 30.5,
+        "y": 130.5
       },
       "rotation": 0.0
     },
@@ -72,8 +72,8 @@
         "construction": "complete"
       },
       "position": {
-        "x": 49.5,
-        "y": 101.5
+        "x": 50.5,
+        "y": 102.5
       },
       "rotation": 0.0
     },
@@ -85,8 +85,8 @@
         "construction": "complete"
       },
       "position": {
-        "x": 29.5,
-        "y": 157.5
+        "x": 30.5,
+        "y": 158.5
       },
       "rotation": 0.0
     },

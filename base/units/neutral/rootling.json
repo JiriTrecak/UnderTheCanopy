@@ -5,31 +5,31 @@
   "selectionClass": "army",
   "dimensions": {
     "size": "medium",
-    "height": 4.9
+    "height": 2.45
   },
   "body": {
     "maxHp": 520,
     "armor": 2,
     "armorType": "heavy"
   },
-  "vision": 12,
+  "vision": 6,
   "behaviorSets": [
     "behavior-set.neutral"
   ],
   "behaviors": {
     "movement": {
-      "speed": 10.2
+      "speed": 5.1
     },
     "combat": {
       "damage": 22,
       "damageType": "melee",
-      "range": 0.6,
+      "range": 0.3,
       "cooldownTicks": 66,
-      "aggroRange": 10,
+      "aggroRange": 5,
       "attack": {
         "windupTicks": 14,
         "recoveryTicks": 12,
-        "rangeBuffer": 0.6
+        "rangeBuffer": 0.3
       }
     }
   },

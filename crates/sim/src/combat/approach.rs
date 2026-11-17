@@ -15,7 +15,7 @@ use crate::{
 /// Detour destinations remembered while looking for a direct approach.
 const DETOURS: usize = 8;
 /// Penalty in cells for a cell an ally already heads to.
-const RESERVED_PENALTY: f64 = 4.0;
+const RESERVED_PENALTY: f64 = 2.0;
 
 struct Candidate {
     score: f64,
@@ -102,7 +102,7 @@ pub fn stale_goal(
             f64::from(t.position.x) / 1000.0,
             f64::from(t.position.y) / 1000.0,
         );
-        let off = (((x - tx) * (x - tx) + (y - ty) * (y - ty)).sqrt() - distance).abs() > 1.0;
+        let off = (((x - tx) * (x - tx) + (y - ty) * (y - ty)).sqrt() - distance).abs() > 0.5;
         let spacing = 2.0 * body.radius * spatial.tuning.ring_spacing as f64 / 100.0;
         let fought = state.entities.iter().any(|o| {
             o.id != actor
@@ -245,7 +245,7 @@ fn ring(
     // whatever cell the goal rounds to.
     let distance = tr + ar;
     let aim = ring_aim(tr, ar);
-    let spacing = (2.0 * ar * spatial.tuning.ring_spacing as f64 / 100.0).max(0.5);
+    let spacing = (2.0 * ar * spatial.tuning.ring_spacing as f64 / 100.0).max(0.25);
     let slots = ((std::f64::consts::TAU * distance / spacing).floor() as usize).max(1);
     let mut centre = (
         f64::from(t.position.x) / 1000.0,
@@ -323,7 +323,7 @@ fn ring(
         (((bearing + std::f64::consts::TAU) % std::f64::consts::TAU / step).round() as usize)
             % slots
     };
-    let reach = distance + weapon.range + 0.25;
+    let reach = distance + weapon.range + 0.125;
     let mut taken = vec![false; slots];
     let mut placed: Option<usize> = None;
     let mut queued: Vec<&(f64, EntityId, f64, Option<f64>)> = Vec::new();
@@ -372,7 +372,7 @@ fn ring(
     let (angle, radius) = match placed {
         Some(k) => (k as f64 * step, aim),
         // A row further out, on its own side: it steps in when a spot frees.
-        None => (own_bearing, distance + 2.0 * ar + 0.5),
+        None => (own_bearing, distance + 2.0 * ar + 0.25),
     };
     let point = (
         centre.0 + radius * cos(angle),
@@ -391,8 +391,8 @@ fn ring(
     let gap = ((here.0 - centre.0) * (here.0 - centre.0)
         + (here.1 - centre.1) * (here.1 - centre.1))
         .sqrt();
-    if turn.abs() > std::f64::consts::FRAC_PI_3 && gap < distance * 4.0 + 8.0 {
-        let outer = distance + 2.0 * ar + 1.0;
+    if turn.abs() > std::f64::consts::FRAC_PI_3 && gap < distance * 4.0 + 4.0 {
+        let outer = distance + 2.0 * ar + 0.5;
         let steps = (turn.abs() / std::f64::consts::FRAC_PI_4).ceil() as usize;
         for k in 1..steps {
             let a = own_bearing + turn * k as f64 / steps as f64;

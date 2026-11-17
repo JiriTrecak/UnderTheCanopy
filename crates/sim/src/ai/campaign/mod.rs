@@ -44,11 +44,11 @@ use serde_with::skip_serializing_none;
 /// Ticks between decisions (orders, roster checks); timers run every tick.
 pub const DECIDE_TICKS: u32 = 20;
 /// Defenders walk back once further than this from home (cells).
-const HOME_SLACK: i64 = 3;
+const HOME_SLACK: i64 = 2;
 /// A defender drawn further than this from home breaks off and walks back (cells).
-const LEASH: i64 = 18;
+const LEASH: i64 = 9;
 /// Defenders this close to a fighting neighbour join in (cells).
-const ALERT: i64 = 10;
+const ALERT: i64 = 5;
 /// Seconds before a destroyed building is rebuilt.
 const REBUILD_DELAY_SECONDS: u32 = 30;
 /// Ticks before a blocked rebuild, revival or hatch is tried again.
@@ -585,7 +585,7 @@ impl Play<'_, '_> {
             return building.position;
         };
         // Half the longer side, so any rotation stays inside, and two cells of room.
-        let reach = (f.width.max(f.depth) as i32 * Milli::CELL) / 2 + 2 * Milli::CELL;
+        let reach = (f.width.max(f.depth) as i32 * Milli::CELL) / 2 + Milli::CELL;
         let p = building.position;
         Milli {
             x: p.x + (from.x - p.x).clamp(-reach, reach),

@@ -16,7 +16,7 @@
       "ally"
     ],
     "allowSelf": false,
-    "range": 6,
+    "range": 3,
     "outOfRange": "reject",
     "filter": {
       "natures": [

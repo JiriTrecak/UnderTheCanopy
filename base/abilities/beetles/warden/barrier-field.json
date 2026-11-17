@@ -65,7 +65,7 @@
         "moveSpeedPermille": -300
       },
       "barrier": {
-        "radius": 4.0,
+        "radius": 2,
         "arcDegrees": 150.0
       }
     }

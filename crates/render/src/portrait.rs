@@ -1,53 +1,56 @@
 //! The selection portrait as a render-to-texture output (renderer §6, D24 Q14): the
-//! selected unit's live model, animated, rendered on its own into a small multisampled HDR
-//! target with the portrait's lights, then resolved to an sRGB image with premultiplied
-//! alpha that the HUD shows over its panel (old `SelectionPortrait`: an orthographic view
-//! fitted to the model's box from the front and a little above, the model turned −0.32
-//! rad, warm key light from the upper left, the world's tone mapping).
+//! selected unit's live model, animated, rendered on its own into a small HDR target under
+//! the portrait's own light, then toned like the world (an exposure and the AgX tone curve)
+//! into an sRGB image with premultiplied alpha that the HUD shows over its panel (old
+//! `SelectionPortrait`: an orthographic view fitted to the model's box from the front and a
+//! little above, the model turned −0.32 rad, a warm key light from the upper left).
 //!
 //! The model is a live model like any other ([`crate::actors::ActorsGpu::set_portrait`]):
-//! the same buffers, skinning and materials.
+//! the same buffers, skinning and materials, lit by the one lighting model.
 
 use crate::{
     camera::CameraView,
-    environment::Lighting,
+    environment::{Light, Lighting},
     frame::{FrameParams, FrameUniform},
     targets,
 };
 use glam::{Mat4, Vec3};
 
-/// The old portrait's key light (`#ffe2b3` × 3.2 from (−4, 7, 6)) and ambient
-/// (`#ffefd5` × 1.2).
-const KEY: (u32, f32) = (0xffe2b3, 3.2);
-const AMBIENT: (u32, f32) = (0xffefd5, 1.2);
+/// The portrait's sun: the old key light's warm colour (`#ffe2b3`) from the upper left
+/// front, in lux as the world's sun.
+const SUN_DIRECTION: [f32; 3] = [-4.0, 7.0, 6.0];
+const SUN_COLOR: [f32; 3] = [1.0, 0.761, 0.451];
+const SUN_LUX: f32 = 10.0;
+/// The portrait's sky light: a cool open sky over warm ground.
+const SKY_COLOR: [f32; 3] = [0.305, 0.429, 0.68];
+const LOWER_COLOR: [f32; 3] = [0.262, 0.188, 0.114];
+/// Scene light times this before the tone curve, as the world's exposure.
+pub const EXPOSURE: f32 = 1.0;
 
-fn linear(hex: u32) -> Vec3 {
-    let c = |s: u32| {
-        let v = ((hex >> s) & 255) as f32 / 255.0;
-        if v <= 0.04045 {
-            v / 12.92
-        } else {
-            ((v + 0.055) / 1.055).powf(2.4)
-        }
+/// The portrait's light: its own sun and sky light whatever the world's, no shadows,
+/// occlusion or fog.
+pub fn lighting() -> Lighting {
+    let direction = Vec3::from_array(SUN_DIRECTION).normalize();
+    let light = Light {
+        sun_direction: direction.to_array(),
+        sun_color: SUN_COLOR,
+        sun_intensity: SUN_LUX,
+        sky_color: SKY_COLOR,
+        sky_intensity: 1.0,
+        lower_color: LOWER_COLOR,
+        sky_sh: None,
+        exposure: EXPOSURE,
+        reflection_average: None,
+        ambient_occlusion: None,
+        dynamic_shadow_distance: crate::environment::DEFAULT_SHADOW_DISTANCE,
+        shadow_cascades: Default::default(),
+        fog_of_war: None,
+        finish: None,
+        shadow_ceiling: crate::environment::DEFAULT_SHADOW_CEILING,
+        vignette: 0.0,
+        lut: None,
     };
-    Vec3::new(c(16), c(8), c(0))
-}
-
-/// The portrait's lighting: the world's, with the portrait's own key light and ambient,
-/// no hemisphere, canopy or shadows.
-pub fn lighting(world: &Lighting) -> Lighting {
-    let mut l = world.clone();
-    l.sun_direction = Vec3::new(-4.0, 7.0, 6.0).normalize();
-    l.sun_color = linear(KEY.0);
-    l.sun_intensity = KEY.1;
-    l.sun = l.sun_color * l.sun_intensity;
-    l.ambient = linear(AMBIENT.0) * AMBIENT.1;
-    l.sky = Vec3::ZERO;
-    l.canopy.strength = 0.0;
-    l.canopy.cloud_shadow = 0.0;
-    // The portrait has its own key light whatever the hour and the atmosphere.
-    l.units = None;
-    l
+    Lighting::of(&light, None)
 }
 
 /// An orthographic reverse-Z camera looking along `forward` at `centre`, showing
@@ -115,9 +118,7 @@ pub fn frame(min: Vec3, max: Vec3, building: bool, aspect: f32) -> CameraView {
 pub struct PortraitGpu {
     pub size: u32,
     color: wgpu::TextureView,
-    resolved: wgpu::TextureView,
     linear: wgpu::TextureView,
-    linear_resolved: wgpu::TextureView,
     depth: wgpu::TextureView,
     texture: wgpu::Texture,
     pub view: wgpu::TextureView,
@@ -133,13 +134,13 @@ impl PortraitGpu {
             height: size,
             depth_or_array_layers: 1,
         };
-        let make = |label, format, samples, usage| {
+        let make = |label, format, usage| {
             device
                 .create_texture(&wgpu::TextureDescriptor {
                     label: Some(label),
                     size: extent,
                     mip_level_count: 1,
-                    sample_count: samples,
+                    sample_count: 1,
                     dimension: wgpu::TextureDimension::D2,
                     format,
                     usage,
@@ -149,31 +150,9 @@ impl PortraitGpu {
         };
         let attachment = wgpu::TextureUsages::RENDER_ATTACHMENT;
         let sampled = attachment | wgpu::TextureUsages::TEXTURE_BINDING;
-        let color = make(
-            "portrait colour",
-            targets::HDR_FORMAT,
-            targets::samples(),
-            attachment,
-        );
-        let resolved = make("portrait resolved", targets::HDR_FORMAT, 1, sampled);
-        let linear = make(
-            "portrait depth",
-            targets::LINEAR_DEPTH_FORMAT,
-            targets::samples(),
-            attachment,
-        );
-        let linear_resolved = make(
-            "portrait depth resolved",
-            targets::LINEAR_DEPTH_FORMAT,
-            1,
-            attachment,
-        );
-        let depth = make(
-            "portrait z",
-            targets::DEPTH_FORMAT,
-            targets::samples(),
-            attachment,
-        );
+        let color = make("portrait colour", targets::HDR_FORMAT, sampled);
+        let linear = make("portrait depth", targets::LINEAR_DEPTH_FORMAT, attachment);
+        let depth = make("portrait z", targets::DEPTH_FORMAT, attachment);
         let texture = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("portrait"),
             size: extent,
@@ -192,39 +171,65 @@ impl PortraitGpu {
             mapped_at_creation: false,
         });
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("portrait blit"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Float { filterable: false },
-                    view_dimension: wgpu::TextureViewDimension::D2,
-                    multisampled: false,
+            label: Some("portrait tone"),
+            entries: &[
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: false },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
                 },
-                count: None,
-            }],
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                },
+            ],
         });
+        let tone = wgpu::util::DeviceExt::create_buffer_init(
+            device,
+            &wgpu::util::BufferInitDescriptor {
+                label: Some("portrait tone"),
+                contents: bytemuck::cast_slice(&[EXPOSURE, 0.0, 0.0, 0.0]),
+                usage: wgpu::BufferUsages::UNIFORM,
+            },
+        );
         let blit_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("portrait blit"),
+            label: Some("portrait tone"),
             layout: &layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: wgpu::BindingResource::TextureView(&resolved),
-            }],
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&color),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: tone.as_entire_binding(),
+                },
+            ],
         });
         let module = crate::shader::module(
             device,
             "portrait",
-            &[],
+            &[crate::shader::Module::Color],
             include_str!("../shaders/portrait.wgsl"),
         );
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("portrait blit"),
+            label: Some("portrait tone"),
             bind_group_layouts: &[Some(&layout)],
             immediate_size: 0,
         });
         let blit = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("portrait blit"),
+            label: Some("portrait tone"),
             layout: Some(&pipeline_layout),
             vertex: wgpu::VertexState {
                 module: &module,
@@ -251,9 +256,7 @@ impl PortraitGpu {
         Self {
             size,
             color,
-            resolved,
             linear,
-            linear_resolved,
             depth,
             texture,
             view,
@@ -267,33 +270,24 @@ impl PortraitGpu {
         &self.texture
     }
 
-    /// The portrait's frame uniform for `camera` under the world's `lighting`.
-    pub fn prepare(
-        &self,
-        queue: &impl crate::upload::Writes,
-        camera: &CameraView,
-        world: &Lighting,
-    ) {
-        let light = lighting(world);
+    /// The portrait's frame uniform for `camera` under the portrait's light.
+    pub fn prepare(&self, queue: &impl crate::upload::Writes, camera: &CameraView) {
+        let light = lighting();
         let uniform = FrameUniform::new(&FrameParams {
             camera,
             lighting: &light,
-            shadow_matrix: Mat4::IDENTITY,
+            cascades: crate::shadow::CascadeViews::NONE,
             shadow_texel: 1.0,
-            cascades: None,
             shadows: false,
             without: 0,
             seconds: 0.0,
             viewport: [self.size, self.size],
-            haze: Vec3::ZERO,
-            haze_range: [1e6, 1e6 + 1.0],
             point_lights: 0,
             fog: None,
             cutaway: false,
             shade: None,
             world_fog: Default::default(),
             abyss: None,
-            water: None,
             volume: None,
             fog_volume: None,
             occlusion: None,
@@ -309,43 +303,26 @@ impl PortraitGpu {
         timestamps: Option<wgpu::RenderPassTimestampWrites<'_>>,
         draw: impl FnOnce(&mut wgpu::RenderPass<'_>) -> u32,
     ) -> u32 {
-        let multisampled = targets::samples() > 1;
         let mut draws = {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("portrait"),
                 color_attachments: &[
                     Some(wgpu::RenderPassColorAttachment {
-                        view: if multisampled {
-                            &self.color
-                        } else {
-                            &self.resolved
-                        },
+                        view: &self.color,
                         depth_slice: None,
-                        resolve_target: multisampled.then_some(&self.resolved),
+                        resolve_target: None,
                         ops: wgpu::Operations {
                             load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
-                            store: if multisampled {
-                                wgpu::StoreOp::Discard
-                            } else {
-                                wgpu::StoreOp::Store
-                            },
+                            store: wgpu::StoreOp::Store,
                         },
                     }),
                     Some(wgpu::RenderPassColorAttachment {
-                        view: if multisampled {
-                            &self.linear
-                        } else {
-                            &self.linear_resolved
-                        },
+                        view: &self.linear,
                         depth_slice: None,
-                        resolve_target: multisampled.then_some(&self.linear_resolved),
+                        resolve_target: None,
                         ops: wgpu::Operations {
                             load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
-                            store: if multisampled {
-                                wgpu::StoreOp::Discard
-                            } else {
-                                wgpu::StoreOp::Store
-                            },
+                            store: wgpu::StoreOp::Discard,
                         },
                     }),
                 ],
@@ -364,7 +341,7 @@ impl PortraitGpu {
             draw(&mut pass)
         };
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("portrait resolve"),
+            label: Some("portrait tone"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: &self.view,
                 depth_slice: None,

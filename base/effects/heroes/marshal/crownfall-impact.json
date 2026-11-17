@@ -16,8 +16,8 @@
       "accent": "#ffe4a2",
       "durationTicks": 24,
       "count": 1,
-      "size": 9,
-      "height": 6,
+      "size": 4.5,
+      "height": 3,
       "motion": {
         "scale": {
           "periodTicks": 96,
@@ -44,8 +44,8 @@
       "accent": "#ffe4a2",
       "durationTicks": 68,
       "count": 1,
-      "size": 20,
-      "height": 0.15,
+      "size": 10,
+      "height": 0.075,
       "motion": {
         "scale": {
           "periodTicks": 180,
@@ -73,8 +73,8 @@
       "accent": "#ffe4a2",
       "durationTicks": 14,
       "count": 1,
-      "size": 1.5,
-      "height": 12,
+      "size": 0.75,
+      "height": 6,
       "intensity": 0.4
     },
     {
@@ -88,8 +88,8 @@
       "accent": "#ffe4a2",
       "durationTicks": 16,
       "count": 1,
-      "size": 7,
-      "height": 0.09,
+      "size": 3.5,
+      "height": 0.045,
       "intensity": 0.6
     },
     {
@@ -103,8 +103,8 @@
       "accent": "#ffe4a2",
       "durationTicks": 16,
       "count": 1,
-      "size": 14,
-      "height": 3,
+      "size": 7,
+      "height": 1.5,
       "intensity": 20
     },
     {
@@ -116,7 +116,7 @@
         "mode": "burst",
         "lifetimeTicks": 52,
         "rate": 8,
-        "speed": 13,
+        "speed": 6.5,
         "speedVariation": 0.5,
         "direction": {
           "x": 0,
@@ -124,10 +124,10 @@
           "z": 0
         },
         "coneDegrees": 75,
-        "gravity": 19,
+        "gravity": 9.5,
         "drag": 0.7,
-        "spawnRadius": 4,
-        "startSize": 0.48,
+        "spawnRadius": 2,
+        "startSize": 0.24,
         "endSize": 0,
         "spin": 3,
         "fadeIn": 0.04,
@@ -139,8 +139,8 @@
       "accent": "#ffe4a2",
       "durationTicks": 52,
       "count": 64,
-      "size": 0.48,
-      "height": 0.3,
+      "size": 0.24,
+      "height": 0.15,
       "texture": {
         "asset": "asset.effects.holy-light-spark",
         "role": "image",
@@ -156,7 +156,7 @@
         "mode": "burst",
         "lifetimeTicks": 60,
         "rate": 8,
-        "speed": 5,
+        "speed": 2.5,
         "speedVariation": 0.5,
         "direction": {
           "x": 0,
@@ -164,10 +164,10 @@
           "z": 0
         },
         "coneDegrees": 75,
-        "gravity": 2.5,
+        "gravity": 1.25,
         "drag": 0.5,
-        "spawnRadius": 5,
-        "startSize": 0.17,
+        "spawnRadius": 2.5,
+        "startSize": 0.085,
         "endSize": 0,
         "spin": 3,
         "fadeIn": 0.04,
@@ -179,8 +179,8 @@
       "accent": "#ffe4a2",
       "durationTicks": 72,
       "count": 28,
-      "size": 0.17,
-      "height": 0.3,
+      "size": 0.085,
+      "height": 0.15,
       "intensity": 0.75,
       "texture": {
         "asset": "asset.effects.holy-light-spark",
@@ -199,11 +199,11 @@
       "accent": "#ffe4a2",
       "durationTicks": 32,
       "count": 10,
-      "size": 0.3,
-      "height": 9,
+      "size": 0.15,
+      "height": 4.5,
       "intensity": 0.9,
-      "spread": 6,
-      "length": 3.2,
+      "spread": 3,
+      "length": 1.6,
       "texture": {
         "asset": "asset.effects.holy-light-spark",
         "role": "image",

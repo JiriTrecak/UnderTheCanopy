@@ -149,8 +149,8 @@
     }
   },
   "display": {
-    "scale": 1,
-    "healthHeight": 17.9
+    "scale": 0.5,
+    "healthHeight": 8.95
   },
   "shading": "building",
   "license": "Generated with Tripo (image to 3D, segmentation) from an ImageGen (gpt-image-2) concept for Under the Canopy; animated by tools/buildings/elder_bastion.py."

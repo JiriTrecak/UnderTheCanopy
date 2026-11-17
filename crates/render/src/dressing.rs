@@ -53,8 +53,6 @@ pub struct CliffMesh {
     /// Metres one texture tile covers.
     pub tile: f32,
     pub roughness: f32,
-    /// How much of the biome's frost it takes (1: all).
-    pub frost: f32,
 }
 
 /// A world's dressing.
@@ -67,7 +65,7 @@ pub struct DressingDesc {
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Pod, Zeroable)]
 struct CliffUniform {
-    /// 1 / tile, roughness, has normal map, frost share.
+    /// 1 / tile, roughness, has normal map, nothing.
     params: [f32; 4],
 }
 
@@ -271,7 +269,7 @@ impl DressingGpu {
                             1.0 / mesh.tile.max(0.1),
                             mesh.roughness,
                             if mesh.normal.is_some() { 1.0 } else { 0.0 },
-                            mesh.frost,
+                            0.0,
                         ],
                     }),
                     usage: wgpu::BufferUsages::UNIFORM,
@@ -353,7 +351,7 @@ impl DressingGpu {
                 ..Default::default()
             },
             depth_stencil: Some(targets::scene_depth_prepassed(true)),
-            multisample: targets::scene_multisample(false),
+            multisample: wgpu::MultisampleState::default(),
             fragment: Some(wgpu::FragmentState {
                 module: &module,
                 entry_point: Some("fs_cliff"),

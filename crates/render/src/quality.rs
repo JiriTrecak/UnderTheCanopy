@@ -1,71 +1,20 @@
 //! Graphics quality settings the player controls: the render scale and which post
-//! effects run. The biome decides how an effect looks; these decide whether it runs and
+//! effects run. The atmosphere decides how an effect looks; these decide whether it runs and
 //! at what cost.
-
-/// Volumetric haze quality (old `AtmosphereQuality`): the march's resolution scale,
-/// samples per ray and a pixel cap that bounds Retina and large windows.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum HazeQuality {
-    Off,
-    Low,
-    #[default]
-    Medium,
-    High,
-}
-
-impl HazeQuality {
-    /// Resolution scale, steps and the most pixels the march may cover.
-    pub fn spec(self) -> Option<(f32, u32, u32)> {
-        match self {
-            Self::Off => None,
-            Self::Low => Some((0.33, 16, 180_000)),
-            Self::Medium => Some((0.5, 24, 360_000)),
-            Self::High => Some((0.66, 40, 900_000)),
-        }
-    }
-
-    /// The march's size for a scene of `size`.
-    pub fn size(self, size: [u32; 2]) -> Option<[u32; 2]> {
-        let (scale, _, max_pixels) = self.spec()?;
-        let pixels = (size[0] as f32 * size[1] as f32).max(1.0);
-        let s = scale.min((max_pixels as f32 / pixels).sqrt());
-        Some([
-            ((size[0] as f32 * s).floor() as u32).max(1),
-            ((size[1] as f32 * s).floor() as u32).max(1),
-        ])
-    }
-
-    pub fn parse(text: &str) -> Option<Self> {
-        Some(match text {
-            "off" => Self::Off,
-            "low" => Self::Low,
-            "medium" => Self::Medium,
-            "high" => Self::High,
-            _ => return None,
-        })
-    }
-}
 
 /// The renderer's quality settings.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Quality {
     /// Internal resolution over output resolution, [`MIN_RENDER_SCALE`]–1. The scene
-    /// renders (with MSAA) at the scaled size; the final pass upsamples it.
+    /// renders at the scaled size; the final passes upsample it.
     pub render_scale: f32,
     /// Unsharp-mask strength of the upscale, 0–1 (unused at scale 1).
     pub sharpen: f32,
-    /// Screen-space contact shading where the biome has it.
-    pub contact_shadows: bool,
-    /// Bloom where the biome has it.
+    /// Bloom where the atmosphere has it.
     pub bloom: bool,
-    /// Volumetric haze and shafts where the biome has them.
-    pub haze: HazeQuality,
     /// The largest deviation a live model's level of detail may show, in pixels of the
     /// scene (0 draws every model in full).
     pub lod_pixels: f32,
-    /// The sun's shadow map size, a power of two in 256–4096; 0 takes the lighting
-    /// configuration's (`config/lighting.json`, 2048).
-    pub shadow_map: u32,
     /// Most pixels the scene may render (0: no limit): lowers the render scale on large
     /// outputs so a preset costs about the same on any display.
     pub max_scene_pixels: u32,
@@ -97,11 +46,8 @@ impl Default for Quality {
         Self {
             render_scale: 1.0,
             sharpen: 0.25,
-            contact_shadows: true,
             bloom: true,
-            haze: HazeQuality::Medium,
             lod_pixels: DEFAULT_LOD_PIXELS,
-            shadow_map: 0,
             max_scene_pixels: 0,
             scenery_lights: MAX_SCENERY_LIGHTS,
             scenery_effects: MAX_SCENERY_EFFECTS,
@@ -111,19 +57,10 @@ impl Default for Quality {
 }
 
 /// Projected deviation of levels of detail at the default quality: half a pixel, below
-/// what MSAA edges show.
+/// what anti-aliased edges show.
 pub const DEFAULT_LOD_PIXELS: f32 = 0.5;
 
 impl Quality {
-    /// The shadow map's size under the lighting configuration `config`.
-    pub fn shadow_resolution(&self, config: &crate::environment::ShadowConfig) -> u32 {
-        if self.shadow_map == 0 {
-            config.resolution
-        } else {
-            self.shadow_map.clamp(256, 4096).next_power_of_two()
-        }
-    }
-
     /// The internal (scene) size for an output of `size`: the render scale, lowered to
     /// keep within the pixel budget.
     pub fn scene_size(&self, size: [u32; 2]) -> [u32; 2] {
@@ -162,26 +99,19 @@ impl Preset {
         let high = Quality::default();
         match self {
             Self::Ultra => Quality {
-                haze: HazeQuality::High,
                 lod_pixels: 0.25,
                 ..high
             },
             Self::High => high,
             Self::Medium => Quality {
                 max_scene_pixels: MEDIUM_PIXELS,
-                contact_shadows: false,
-                haze: HazeQuality::Low,
                 lod_pixels: 1.5,
-                shadow_map: 1024,
                 ..high
             },
             Self::Low => Quality {
                 max_scene_pixels: LOW_PIXELS,
-                contact_shadows: false,
                 bloom: false,
-                haze: HazeQuality::Off,
                 lod_pixels: 3.0,
-                shadow_map: 1024,
                 grass: 0.5,
                 ..high
             },
@@ -222,14 +152,6 @@ impl Preset {
     }
 }
 
-/// The post-effect buffers (contact shade, bloom) stay small at any resolution: half the
-/// scene at most and about 180,000 pixels (old `beautyBufferSize`).
-pub fn effect_size(size: [u32; 2]) -> [u32; 2] {
-    let pixels = (size[0] as f32 * size[1] as f32).max(1.0);
-    let s = 0.5f32.min((180_000.0 / pixels).sqrt());
-    size.map(|v| ((v as f32 * s).floor() as u32).max(1))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -253,16 +175,7 @@ mod tests {
     }
 
     #[test]
-    fn sizes_follow_the_old_budgets() {
-        // 1080p: the post buffers are ≈ 0.295× (565 × 318).
-        assert_eq!(effect_size([1920, 1080]), [565, 318]);
-        // A small window keeps half resolution.
-        assert_eq!(effect_size([400, 300]), [200, 150]);
-        // Medium haze is capped by its pixel budget at 1080p, half size below it.
-        let [w, h] = HazeQuality::Medium.size([1920, 1080]).unwrap();
-        assert!((799..=800).contains(&w) && (449..=450).contains(&h));
-        assert_eq!(HazeQuality::Medium.size([800, 600]), Some([400, 300]));
-        assert_eq!(HazeQuality::Off.size([800, 600]), None);
+    fn the_scene_size_follows_the_scale_and_the_budget() {
         let q = Quality {
             render_scale: 0.75,
             ..Default::default()
@@ -273,13 +186,11 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(tiny.scene_size([1000, 500]), [500, 250]);
-        assert_eq!(HazeQuality::parse("high"), Some(HazeQuality::High));
         // A pixel budget lowers the scale on large outputs only.
         let medium = Preset::Medium.quality();
         assert_eq!(medium.scene_size([1920, 1080]), [1440, 810]);
         assert_eq!(medium.scene_size([1280, 720]), [1280, 720]);
         let [w, h] = medium.scene_size([2560, 1600]);
         assert!((w * h).abs_diff(MEDIUM_PIXELS) < 4000, "{w}×{h}");
-        assert_eq!(HazeQuality::parse("ultra"), None);
     }
 }

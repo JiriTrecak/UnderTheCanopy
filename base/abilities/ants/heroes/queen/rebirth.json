@@ -57,7 +57,7 @@
       "target": "caster",
       "amount": 8,
       "corpses": {
-        "radius": 14,
+        "radius": 7,
         "relations": [
           "ally"
         ],
@@ -65,7 +65,7 @@
       },
       "healthPermille": 1000,
       "manaPermille": 1000,
-      "placementRadius": 6,
+      "placementRadius": 3,
       "supply": "allow-over-cap",
       "grants": [
         "reborn"

@@ -31,7 +31,6 @@ pub mod settings;
 pub mod slope;
 mod strip;
 pub mod toolbar;
-pub mod walk;
 
 use crate::document::{Command, Sample};
 use crate::map::Session;
@@ -84,7 +83,7 @@ pub enum BlockTool {
     Slope,
     /// Ground details (D133) brushed on: stones, pebbles, stains, leaves (Shift: erases).
     Detail,
-    /// A scatter set's scenery brushed on at a density (D164): clover, moss, lily pads
+    /// A scatter set's scenery brushed on at a density (D164): clover, moss, ferns
     /// (Shift: takes the set's pieces away).
     Scatter,
     /// A procedural patch painted as one object (D169): its outline brushed on (Shift
@@ -495,12 +494,6 @@ pub struct State {
     pub refused: Option<(String, f64)>,
     /// The view's last projection and rectangle (captures find world points on screen).
     pub last_view: Option<(glam::Mat4, Rect)>,
-    /// Walking the map through a stand-in unit's third-person camera (D180).
-    pub walk: Option<walk::Walk>,
-    /// The unit the walk stands in, kept between walks.
-    pub walker: Option<String>,
-    /// Start or stop walking on the next frame (the view switch's Walk).
-    pub walk_toggle: bool,
 }
 
 impl State {
@@ -591,9 +584,6 @@ impl Default for State {
             reference: reference::Reference::default(),
             refused: None,
             last_view: None,
-            walk: None,
-            walker: None,
-            walk_toggle: false,
         }
     }
 }
@@ -1690,7 +1680,7 @@ fn snapped_delta(
     delta: (f64, f64),
 ) -> (f64, f64) {
     let step = if lattice(session, content) || !session.blocks.fine {
-        4.0
+        2.0
     } else {
         1.0
     };
@@ -1984,12 +1974,12 @@ fn move_all(
     out
 }
 
-/// A building's centre on the 4-cell building lattice (its edges at -0.5 + 4k), for a
+/// A building's centre on the 2-cell building lattice (its edges at -0.5 + 2k), for a
 /// footprint `width` × `depth` cells.
 fn on_lattice(x: f64, z: f64, width: u32, depth: u32) -> (f64, f64) {
     let snap = |v: f64, size: u32| {
         let offset = f64::from(size) / 2.0 - 0.5;
-        ((v - offset) / 4.0).round() * 4.0 + offset
+        ((v - offset) / 2.0).round() * 2.0 + offset
     };
     (snap(x, width), snap(z, depth))
 }
@@ -2031,7 +2021,7 @@ fn landing(
         rotation: 0.0,
     };
     let building = |d: &canopy_content::game::Definition| {
-        let (w, h) = d.footprint.as_ref().map_or((4, 4), |f| (f.width, f.depth));
+        let (w, h) = d.footprint.as_ref().map_or((2, 2), |f| (f.width, f.depth));
         let (x, z) = on_lattice(x, z, w, h);
         Landing {
             x,
@@ -2282,7 +2272,7 @@ fn nudge(
     let cells = if shift && !lattice(session, content) {
         1.0
     } else {
-        4.0
+        2.0
     };
     let (dx, dz) = if way.x.abs() >= way.y.abs() {
         (way.x.signum(), 0.0)
@@ -2652,31 +2642,6 @@ pub fn show(
         }
     }
     let input = ui.input(|i| i.clone());
-    // Walking (D180): Shift+J or the view switch's Third person starts and stops it, Esc
-    // stops it; while it lasts the keys and drags walk the stand-in, and no tool works.
-    if let Some(content) = content {
-        let keys = !input.modifiers.command && !ui.ctx().egui_wants_keyboard_input();
-        let walking = session.blocks.walk.is_some();
-        // The key's own modifiers count: Shift held as J went down.
-        let shift_j = input.events.iter().any(|e| {
-            matches!(e, egui::Event::Key { key, pressed: true, modifiers, .. }
-                if *key == walk::KEY && (modifiers.shift || input.modifiers.shift))
-        });
-        let toggle = std::mem::take(&mut session.blocks.walk_toggle) || (keys && shift_j);
-        if toggle && !walking {
-            walk::enter(session, content);
-        } else if walking && (toggle || (keys && input.key_pressed(egui::Key::Escape))) {
-            walk::leave(session);
-            strip::view_bar(ui.ctx(), session, full);
-            return out;
-        }
-        if session.blocks.walk.is_some() {
-            walk::frame(ui, session, content, &response, &input, rect);
-            walk::panel(ui.ctx(), session, content, rect);
-            strip::view_bar(ui.ctx(), session, full);
-            return out;
-        }
-    }
     let Some(map) = session.map.as_ref() else {
         return out;
     };
@@ -4174,7 +4139,7 @@ pub fn show(
             &session.blocks.selection,
         );
     }
-    // The light layer: every placed light with its reach, the sun, the budget.
+    // The light layer: every placed light with its reach, the budget.
     let dragging = (session.blocks.tool == BlockTool::Lights
         && response.dragged_by(egui::PointerButton::Primary))
     .then(|| {
@@ -4188,13 +4153,11 @@ pub fn show(
         ui,
         session,
         content,
-        docs,
         &painter,
         view_projection,
         rect,
         column.map(|(_, p)| p),
         dragging,
-        &mut out.edits,
     );
     // The playable area: a strong line round it, on the ground, and its size at a corner.
     if let Some(map) = session.map.as_ref() {

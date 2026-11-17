@@ -16,17 +16,17 @@
       "accent": "#fff2d4",
       "durationTicks": 8,
       "count": 1,
-      "size": 0.12,
-      "height": 0.8,
+      "size": 0.06,
+      "height": 0.4,
       "intensity": 0.3,
-      "length": 2,
+      "length": 1,
       "trail": {
         "durationTicks": 5,
         "maxPoints": 12,
-        "width": 0.7,
+        "width": 0.35,
         "colour": "#e7d1a3",
         "opacity": 0.42,
-        "breakDistance": 6
+        "breakDistance": 3
       }
     }
   ]

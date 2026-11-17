@@ -10,8 +10,8 @@
         "construction": "complete"
       },
       "position": {
-        "x": 121.5,
-        "y": 129.5
+        "x": 122.5,
+        "y": 130.5
       },
       "rotation": 0.0
     },
@@ -257,8 +257,8 @@
       "mainFort": "start.player.1/main-fort",
       "player": 1,
       "setup": "setup.ants",
-      "x": 121.5,
-      "z": 129.5,
+      "x": 122.5,
+      "z": 130.5,
       "rotation": 90
     }
   ],

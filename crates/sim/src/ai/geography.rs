@@ -178,7 +178,7 @@ impl Geography {
                 CampSite {
                     id: c.id.clone(),
                     point: Pt::new(c.home.x, c.home.y),
-                    radius: f64::from(c.leash.min(16)),
+                    radius: f64::from(c.leash.min(8)),
                     composition,
                 }
             })

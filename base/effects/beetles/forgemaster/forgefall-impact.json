@@ -13,8 +13,8 @@
       "accent": "#ffffff",
       "durationTicks": 8,
       "count": 1,
-      "size": 22.0,
-      "height": 2.0,
+      "size": 11.0,
+      "height": 1.0,
       "intensity": 16.0,
       "startTick": 0
     },
@@ -26,8 +26,8 @@
       "accent": "#ffffff",
       "durationTicks": 4,
       "count": 1,
-      "size": 9.0,
-      "height": 1.4,
+      "size": 4.5,
+      "height": 0.7,
       "startTick": 0,
       "blend": "additive",
       "intensity": 2.6,
@@ -46,7 +46,7 @@
       "accent": "#ffffff",
       "durationTicks": 12,
       "count": 1,
-      "size": 3.4,
+      "size": 1.7,
       "height": 0.0,
       "model": {
         "asset": "asset.models.effects.beetles-anvil",
@@ -92,8 +92,8 @@
       "accent": "#ffffff",
       "durationTicks": 3,
       "count": 36,
-      "size": 1.0,
-      "height": 0.8,
+      "size": 0.5,
+      "height": 0.4,
       "texture": {
         "asset": "asset.effects.vfx.puff",
         "role": "image",
@@ -135,7 +135,7 @@
         "mode": "burst",
         "lifetimeTicks": 34,
         "rate": 36,
-        "speed": 7.0,
+        "speed": 3.5,
         "speedVariation": 0.5,
         "direction": {
           "x": 0,
@@ -143,11 +143,11 @@
           "z": 0
         },
         "coneDegrees": 70,
-        "gravity": -3.0,
+        "gravity": -1.5,
         "drag": 2.5,
-        "spawnRadius": 1.5,
-        "startSize": 2.0,
-        "endSize": 5.0,
+        "spawnRadius": 0.75,
+        "startSize": 1.0,
+        "endSize": 2.5,
         "spin": 0,
         "fadeIn": 0.0,
         "fadeOut": 0.5,
@@ -244,8 +244,8 @@
           }
         ],
         "turbulence": {
-          "strength": 0.8,
-          "scale": 2.5,
+          "strength": 0.4,
+          "scale": 1.25,
           "speed": 1.5
         }
       }
@@ -258,8 +258,8 @@
       "accent": "#ffffff",
       "durationTicks": 3,
       "count": 180,
-      "size": 1.0,
-      "height": 0.6,
+      "size": 0.5,
+      "height": 0.3,
       "texture": {
         "asset": "asset.effects.vfx.puff",
         "role": "image",
@@ -301,7 +301,7 @@
         "mode": "burst",
         "lifetimeTicks": 44,
         "rate": 180,
-        "speed": 34.0,
+        "speed": 17.0,
         "speedVariation": 0.2,
         "direction": {
           "x": 0,
@@ -309,11 +309,11 @@
           "z": 0
         },
         "coneDegrees": 88,
-        "gravity": -0.8,
+        "gravity": -0.4,
         "drag": 3.0,
-        "spawnRadius": 1.4,
-        "startSize": 1.0,
-        "endSize": 3.0,
+        "spawnRadius": 0.7,
+        "startSize": 0.5,
+        "endSize": 1.5,
         "spin": 0,
         "fadeIn": 0.0,
         "fadeOut": 0.5,
@@ -412,8 +412,8 @@
           }
         ],
         "turbulence": {
-          "strength": 0.6,
-          "scale": 2.0,
+          "strength": 0.3,
+          "scale": 1.0,
           "speed": 2.0
         }
       }
@@ -426,8 +426,8 @@
       "accent": "#ff5a14",
       "durationTicks": 3,
       "count": 64,
-      "size": 0.18,
-      "height": 0.5,
+      "size": 0.09,
+      "height": 0.25,
       "blend": "additive",
       "intensity": 4.0,
       "core": 0.8,
@@ -440,7 +440,7 @@
         "mode": "burst",
         "lifetimeTicks": 12,
         "rate": 64,
-        "speed": 46.0,
+        "speed": 23.0,
         "speedVariation": 0.4,
         "direction": {
           "x": 0,
@@ -450,9 +450,9 @@
         "coneDegrees": 89,
         "gravity": 0.0,
         "drag": 2.5,
-        "spawnRadius": 0.8,
-        "startSize": 0.28,
-        "endSize": 0.12,
+        "spawnRadius": 0.4,
+        "startSize": 0.14,
+        "endSize": 0.06,
         "spin": 0,
         "fadeIn": 0.0,
         "fadeOut": 0.6,
@@ -468,8 +468,8 @@
       "accent": "#3a3532",
       "durationTicks": 3,
       "count": 90,
-      "size": 0.22,
-      "height": 0.6,
+      "size": 0.11,
+      "height": 0.3,
       "blend": "normal",
       "texture": {
         "asset": "asset.effects.vfx.ash",
@@ -489,7 +489,7 @@
         "mode": "burst",
         "lifetimeTicks": 60,
         "rate": 90,
-        "speed": 18.0,
+        "speed": 9.0,
         "speedVariation": 0.6,
         "direction": {
           "x": 0,
@@ -497,11 +497,11 @@
           "z": 0
         },
         "coneDegrees": 85,
-        "gravity": 7.0,
+        "gravity": 3.5,
         "drag": 1.5,
-        "spawnRadius": 1.0,
-        "startSize": 0.24,
-        "endSize": 0.16,
+        "spawnRadius": 0.5,
+        "startSize": 0.12,
+        "endSize": 0.08,
         "spin": 6,
         "fadeIn": 0.0,
         "fadeOut": 0.5,
@@ -528,8 +528,8 @@
           }
         ],
         "turbulence": {
-          "strength": 0.5,
-          "scale": 1.5,
+          "strength": 0.25,
+          "scale": 0.75,
           "speed": 1.5
         }
       }
@@ -542,8 +542,8 @@
       "accent": "#a02a08",
       "durationTicks": 3,
       "count": 40,
-      "size": 0.1,
-      "height": 0.6,
+      "size": 0.05,
+      "height": 0.3,
       "blend": "additive",
       "intensity": 4.0,
       "core": 0.8,
@@ -556,7 +556,7 @@
         "mode": "burst",
         "lifetimeTicks": 40,
         "rate": 40,
-        "speed": 14.0,
+        "speed": 7.0,
         "speedVariation": 0.5,
         "direction": {
           "x": 0,
@@ -564,11 +564,11 @@
           "z": 0
         },
         "coneDegrees": 70,
-        "gravity": 9.0,
+        "gravity": 4.5,
         "drag": 0.6,
-        "spawnRadius": 0.8,
-        "startSize": 0.12,
-        "endSize": 0.06,
+        "spawnRadius": 0.4,
+        "startSize": 0.06,
+        "endSize": 0.03,
         "spin": 0,
         "fadeIn": 0.0,
         "fadeOut": 0.4,
@@ -586,8 +586,8 @@
       "accent": "#ffffff",
       "durationTicks": 16,
       "count": 1,
-      "size": 15.0,
-      "height": 0.1,
+      "size": 7.5,
+      "height": 0.05,
       "orientation": "ground",
       "blend": "additive",
       "intensity": 1.6,
@@ -634,8 +634,8 @@
       "accent": "#9a8466",
       "durationTicks": 3,
       "count": 48,
-      "size": 1.0,
-      "height": 0.3,
+      "size": 0.5,
+      "height": 0.15,
       "blend": "normal",
       "texture": {
         "asset": "asset.effects.vfx.puff",
@@ -651,12 +651,12 @@
         "mode": "once",
         "randomStart": true
       },
-      "soft": 0.8,
+      "soft": 0.4,
       "emitter": {
         "mode": "burst",
         "lifetimeTicks": 56,
         "rate": 48,
-        "speed": 20.0,
+        "speed": 10.0,
         "speedVariation": 0.4,
         "direction": {
           "x": 0,
@@ -664,11 +664,11 @@
           "z": 0
         },
         "coneDegrees": 89,
-        "gravity": -0.3,
+        "gravity": -0.15,
         "drag": 2.4,
-        "spawnRadius": 2.0,
-        "startSize": 1.0,
-        "endSize": 3.6,
+        "spawnRadius": 1.0,
+        "startSize": 0.5,
+        "endSize": 1.8,
         "spin": 0,
         "fadeIn": 0.0,
         "fadeOut": 0.5,
@@ -718,8 +718,8 @@
       "accent": "#6e6862",
       "durationTicks": 24,
       "count": 64,
-      "size": 1.0,
-      "height": 0.6,
+      "size": 0.5,
+      "height": 0.3,
       "startTick": 3,
       "blend": "normal",
       "texture": {
@@ -740,7 +740,7 @@
         "mode": "continuous",
         "lifetimeTicks": 110,
         "rate": 40,
-        "speed": 2.4,
+        "speed": 1.2,
         "speedVariation": 0.5,
         "direction": {
           "x": 0,
@@ -748,11 +748,11 @@
           "z": 0
         },
         "coneDegrees": 25,
-        "gravity": -2.2,
+        "gravity": -1.1,
         "drag": 1.0,
-        "spawnRadius": 1.8,
-        "startSize": 1.6,
-        "endSize": 4.5,
+        "spawnRadius": 0.9,
+        "startSize": 0.8,
+        "endSize": 2.25,
         "spin": 0,
         "fadeIn": 0.0,
         "fadeOut": 0.5,
@@ -795,8 +795,8 @@
           }
         ],
         "turbulence": {
-          "strength": 0.8,
-          "scale": 2.5,
+          "strength": 0.4,
+          "scale": 1.25,
           "speed": 1.0
         }
       }
@@ -809,8 +809,8 @@
       "accent": "#6a5c4c",
       "durationTicks": 3,
       "count": 22,
-      "size": 0.35,
-      "height": 0.5,
+      "size": 0.175,
+      "height": 0.25,
       "blend": "normal",
       "texture": {
         "asset": "asset.effects.vfx.chunk",
@@ -830,7 +830,7 @@
         "mode": "burst",
         "lifetimeTicks": 50,
         "rate": 22,
-        "speed": 14.0,
+        "speed": 7.0,
         "speedVariation": 0.5,
         "direction": {
           "x": 0,
@@ -838,11 +838,11 @@
           "z": 0
         },
         "coneDegrees": 50,
-        "gravity": 22.0,
+        "gravity": 11.0,
         "drag": 0.3,
-        "spawnRadius": 1.0,
-        "startSize": 0.38,
-        "endSize": 0.32,
+        "spawnRadius": 0.5,
+        "startSize": 0.19,
+        "endSize": 0.16,
         "spin": 8,
         "fadeIn": 0.0,
         "fadeOut": 0.15,
@@ -860,8 +860,8 @@
       "accent": "#ffffff",
       "durationTicks": 320,
       "count": 1,
-      "size": 11.0,
-      "height": 0.05,
+      "size": 5.5,
+      "height": 0.025,
       "startTick": 1,
       "orientation": "ground",
       "blend": "normal",

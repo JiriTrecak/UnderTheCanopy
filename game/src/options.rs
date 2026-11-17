@@ -14,7 +14,7 @@
 //! canopy shot --map <id> --camera <x,z,zoom[,yaw] | battle[,zoom]> --out <png>
 //!             [--tick <n>] [--players <n>] [--races <race,…>] [--crowd <n> | --gallery [--only <text>]] [--colors <i,j,…>] [--size <w>x<h>]
 //!             [--hour <h>] [--time <s>] [--frames <n>] [--no-shadows] [--pitch <deg>]
-//!             [--movers <n>] [--sequence <frames>,<step>] [--effect <id>[,<age>[,<radius>]]]…
+//!             [--sequence <frames>,<step>] [--effect <id>[,<age>[,<radius>]]]…
 //!             [--flight <id>,<age>,<metres>,<ticks>]…
 //!             [--kill <text>[,<ticks>]] [--viewer <slot>]
 //!             [--select all|player:<slot>|<id,…>] [--health damaged|always|selected]
@@ -24,9 +24,8 @@
 //!             [--set <variable>=<value>]…  (a mission scene's frames; see `play::preview`)
 //! canopy shot --map <mission> --scene list  (the mission's scenes)
 //! graphics: [--preset low|medium|high|ultra] (first; later options adjust it)
-//!           [--render-scale <0.5–1>] [--no-contact] [--no-bloom] [--haze off|low|medium|high]
+//!           [--render-scale <0.5–1>] [--no-bloom]
 //!           [--lod-pixels <px>] (live models' level-of-detail deviation; 0: full detail)
-//!           [--shadow-map <256–4096>]
 //!           [--biome <id>] (preview the map in another biome's look)
 //!           [--atmosphere <id>] (preview the map in another atmosphere, D118)
 //!           [--water <id>] (the map's water as another water profile, D171)
@@ -220,7 +219,7 @@ pub struct Options {
     pub camera: Option<CameraChoice>,
     /// Hour of the day; the map's own when absent.
     pub hour: Option<f32>,
-    /// Weather (`clear`, `rain`, `snow`, `godRays`); the map's own when absent.
+    /// Weather (`clear`, `rain`, `snow`, `enchantedForest`); the map's own when absent.
     pub weather: Option<String>,
     /// Animation time of a shot, seconds (wind, canopy drift).
     pub time: f32,
@@ -234,8 +233,6 @@ pub struct Options {
     /// The camera's vertical field of view at 16:9, degrees, framed like the game's
     /// (`canopy_render::camera::Lens::framed`); over the settings' lens in the game.
     pub fov: Option<f32>,
-    /// Synthetic bodies a shot walks through the view before capturing (ripples).
-    pub movers: u32,
     /// `--sequence <frames>,<step>`: after the shot, `frames − 1` more pictures, each `step`
     /// ticks later (`<out>-001.png`, …): effects and fights as animations.
     pub sequence: Option<(u32, u32)>,
@@ -253,7 +250,7 @@ pub struct Options {
     /// A shot's sight in place of a viewer's fog of war (`--sight`): a square greyscale
     /// picture over the whole map, white in sight.
     pub sight: Option<PathBuf>,
-    /// The noise at the edge of the Unreal model's fog of war (`--sight-noise`): a picture
+    /// The noise at the edge of the fog of war (`--sight-noise`): a picture
     /// whose red and green are read.
     pub sight_noise: Option<PathBuf>,
     /// Standalone effects a shot plays at the camera's focus, in a row.
@@ -342,7 +339,6 @@ impl Options {
             quality: canopy_render::Quality::default(),
             pitch: None,
             fov: None,
-            movers: 0,
             sequence: None,
             tour: None,
             biome: None,
@@ -447,27 +443,17 @@ impl Options {
                     }
                     options.quality.render_scale = scale;
                 }
-                "--no-contact" => options.quality.contact_shadows = false,
                 "--preset" => {
                     let text = value("--preset")?;
                     options.quality = canopy_render::Preset::parse(&text)
                         .with_context(|| format!("--preset {text}: low, medium, high or ultra"))?
                         .quality();
                 }
-                "--shadow-map" => {
-                    options.quality.shadow_map =
-                        value("--shadow-map")?.parse().context("--shadow-map")?
-                }
                 "--lod-pixels" => {
                     options.quality.lod_pixels =
                         value("--lod-pixels")?.parse().context("--lod-pixels")?
                 }
                 "--no-bloom" => options.quality.bloom = false,
-                "--haze" => {
-                    let text = value("--haze")?;
-                    options.quality.haze = canopy_render::HazeQuality::parse(&text)
-                        .with_context(|| format!("--haze {text}: off, low, medium or high"))?;
-                }
                 "--pitch" => {
                     let pitch: f32 = value("--pitch")?.parse().context("--pitch")?;
                     if !(10.0..=89.0).contains(&pitch) {
@@ -482,7 +468,6 @@ impl Options {
                     }
                     options.fov = Some(fov);
                 }
-                "--movers" => options.movers = value("--movers")?.parse().context("--movers")?,
                 "--sequence" => {
                     let text = value("--sequence")?;
                     let (frames, step) = text
@@ -566,7 +551,7 @@ impl Options {
                     size = [w.parse().context("--size")?, h.parse().context("--size")?];
                 }
                 other => bail!(
-                    "unknown option {other} (expected --data, --no-vsync, --map, --autoplay, --spectate, --players, --races, --tick, --crowd, --gallery, --only, --colors, --camera, --hour, --render-scale, --no-contact, --no-bloom, --haze, --preset, --lod-pixels, --shadow-map, --biome, --atmosphere, --water, --weather, --fov; shot: --without, --out, --size, --time, --frames, --no-shadows, --pitch, --movers, --sequence, --effect, --flight, --viewer, --select, --health, --damage, --kill, --play, --observe, --input, --scene, --sheet, --compare, --set, --sight, --sight-noise)"
+                    "unknown option {other} (expected --data, --no-vsync, --map, --autoplay, --spectate, --players, --races, --tick, --crowd, --gallery, --only, --colors, --camera, --hour, --render-scale, --no-bloom, --preset, --lod-pixels, --biome, --atmosphere, --water, --weather, --fov; shot: --without, --out, --size, --time, --frames, --no-shadows, --pitch, --sequence, --effect, --flight, --viewer, --select, --health, --damage, --kill, --play, --observe, --input, --scene, --sheet, --compare, --set, --sight, --sight-noise)"
                 ),
             }
             first = false;
@@ -663,12 +648,11 @@ mod tests {
         assert_eq!(options.map.as_deref(), Some("m"));
         assert_eq!(options.hour, Some(9.5));
         assert_eq!(options.command, Command::Play);
-        let graphics = parse(&["--render-scale", "0.75", "--no-bloom", "--haze", "low"]).unwrap();
+        let graphics = parse(&["--render-scale", "0.75", "--no-bloom"]).unwrap();
         assert_eq!(graphics.quality.render_scale, 0.75);
-        assert!(!graphics.quality.bloom && graphics.quality.contact_shadows);
-        assert_eq!(graphics.quality.haze, canopy_render::HazeQuality::Low);
+        assert!(!graphics.quality.bloom);
         assert!(parse(&["--render-scale", "2"]).is_err());
-        assert!(parse(&["--haze", "ultra"]).is_err());
+        assert!(parse(&["--haze", "low"]).is_err());
         assert_eq!(parse(&[]).unwrap().data, None);
         assert_eq!(
             parse(&["edit", "--data", "repo"]).unwrap().command,

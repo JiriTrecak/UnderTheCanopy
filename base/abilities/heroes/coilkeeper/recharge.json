@@ -17,14 +17,14 @@
   ],
   "targeting": {
     "kind": "point",
-    "radius": 6,
+    "radius": 3,
     "alive": true,
     "visible": true,
     "relations": [
       "ally"
     ],
     "allowSelf": false,
-    "range": 18,
+    "range": 9,
     "outOfRange": "reject",
     "maxTargets": 16
   },

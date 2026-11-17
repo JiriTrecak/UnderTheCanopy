@@ -8,7 +8,7 @@
     "armor": 0,
     "armorType": "light"
   },
-  "vision": 32,
+  "vision": 16,
   "behaviorSets": [
     "behavior-set.ground-army"
   ],
@@ -16,16 +16,16 @@
     "combat": {
       "damage": 16,
       "damageType": "piercing",
-      "range": 16,
+      "range": 8,
       "cooldownTicks": 48,
-      "aggroRange": 22,
+      "aggroRange": 11,
       "attack": {
         "windupTicks": 14,
         "recoveryTicks": 12,
-        "rangeBuffer": 0.75
+        "rangeBuffer": 0.375
       },
       "projectile": {
-        "speed": 28
+        "speed": 14
       },
       "targets": [
         "ground",
@@ -33,7 +33,7 @@
       ]
     },
     "movement": {
-      "speed": 15
+      "speed": 7.5
     }
   },
   "creation": {
@@ -50,7 +50,7 @@
   "supplyCost": 2,
   "dimensions": {
     "size": "medium",
-    "height": 4.0
+    "height": 2.0
   },
   "modelScale": 3.0,
   "presentation": {

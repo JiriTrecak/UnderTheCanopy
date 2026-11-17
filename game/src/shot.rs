@@ -21,7 +21,7 @@ use std::path::Path;
 /// started `age` ticks before the captured tick, travelling layers from 6 m west; flights
 /// (`--flight`) fly a weapon's launch effect from the west in rows 4 m apart.
 fn play_effects(options: &Options, loaded: &world::Loaded, game: &mut world::Match) -> Result<()> {
-    use canopy_render::water::ripples::WaterField;
+    use canopy_render::water::WaterField;
     if options.effects.is_empty() {
         return Ok(());
     }
@@ -378,35 +378,6 @@ pub fn run(options: &Options, paths: &Paths, out: &Path, size: [u32; 2]) -> Resu
     for i in 0..frames {
         let hook: Option<&dyn Fn(&mut wgpu::CommandEncoder)> =
             if i + 1 == frames { Some(&copy) } else { None };
-        if options.movers == 0 {
-            // The match's ground units (still: a shot shows one tick).
-            live.feed_ripples(
-                &mut renderer,
-                &loaded.scene,
-                options.time - (frames - 1 - i) as f32 / 60.0,
-                [camera_view.target.x, camera_view.target.z],
-            );
-        } else {
-            // Synthetic bodies walking east through the focus at 2.5 units/s over the
-            // frames before the capture, one 60 Hz frame apart, to show their wakes.
-            let t = options.time - (frames - 1 - i) as f32 / 60.0;
-            let focus = [camera_view.target.x, camera_view.target.z];
-            let movers: Vec<canopy_render::water::ripples::Mover> = (0..options.movers)
-                .map(|m| {
-                    let row = m as f32 - options.movers as f32 / 2.0;
-                    canopy_render::water::ripples::Mover {
-                        id: m,
-                        x: focus[0] - 20.0 + 2.5 * t + (m % 3) as f32 * 1.5,
-                        z: focus[1] + row * 2.0,
-                        surface: 0,
-                        elevation: 0.0,
-                    }
-                })
-                .collect();
-            renderer
-                .ripples_mut()
-                .update(&movers, loaded.scene.terrain(), t, focus);
-        }
         let frame_start = std::time::Instant::now();
         live.eye = Some(camera_view.eye);
         live.view = Some(camera_view.view_projection);
@@ -710,13 +681,7 @@ pub fn run(options: &Options, paths: &Paths, out: &Path, size: [u32; 2]) -> Resu
         }
     }
     let scene = renderer.scene_size();
-    println!(
-        "  scene {}×{} | water {:?} | forest {:?}",
-        scene[0],
-        scene[1],
-        last.water,
-        renderer.forest().map(|f| f.stats)
-    );
+    println!("  scene {}×{} | water {:?}", scene[0], scene[1], last.water);
     println!(
         "  cpu record {cpu:.2} ms/frame over {} frames",
         measured.len()

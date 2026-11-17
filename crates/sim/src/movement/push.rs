@@ -86,7 +86,7 @@ impl Motion {
                         .combat
                         .as_ref()
                         .map_or(0.0, |c| c.range);
-                    self.spatial.body_range(e, t) <= (range + 0.5) * (range + 0.5)
+                    self.spatial.body_range(e, t) <= (range + 0.25) * (range + 0.25)
                 });
         let planted = !walks
             || matches!(u.order, Some(Order::Hold))
