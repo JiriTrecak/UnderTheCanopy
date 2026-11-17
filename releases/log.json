@@ -32,7 +32,9 @@
       "Ant Workers have their own voice.",
       "The ants' army is being reforged: the War Nest trains the new Warrior, a chitin knight with a spiked sword, and the Spitter.",
       "Units and buildings under attack blink red on the minimap.",
-      "A hero levelling up now sounds it, with a deep boom."
+      "A hero levelling up now sounds it, with a deep boom.",
+      "Combat sounds: blows, arrows, acid, spells and siege shells land with a sound, and units and buildings fall with one.",
+      "Spoken alerts: an announcer warns of attacks, missing resources and supply, and reports finished research."
     ],
     "improved": [
       "Big battles run steadier: the simulation and falling bodies get priority, and settled bodies cost nothing",
