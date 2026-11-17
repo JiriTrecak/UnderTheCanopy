@@ -469,10 +469,15 @@ fn shadow_map(
     (all, each)
 }
 
-/// The shadow map's resolution for an environment: Unreal's two cascades at the
-/// atmosphere's resolution.
-fn shadow_resolution(environment: &Environment) -> u32 {
-    environment.lighting.cascades.resolution.clamp(256, 4096)
+/// The shadow map's resolution: Unreal's two cascades at the atmosphere's resolution,
+/// within the preset's cap (lower presets keep smaller maps on smaller GPUs).
+fn shadow_resolution(environment: &Environment, quality: &Quality) -> u32 {
+    let own = environment.lighting.cascades.resolution.clamp(256, 4096);
+    if quality.shadow_cap > 0 {
+        own.min(quality.shadow_cap.max(256))
+    } else {
+        own
+    }
 }
 
 /// What the frame bind groups hold besides the per-frame buffers.
@@ -682,7 +687,7 @@ impl Renderer {
             usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let shadow_resolution = shadow_resolution(&environment);
+        let shadow_resolution = shadow_resolution(&environment, &Quality::default());
         let (shadow_view, shadow_layers) = shadow_map(device, "sun shadow", shadow_resolution, 2);
         let dummy_shadow = shadow_map(device, "no shadow", 1, 1).0;
         let shadow_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
@@ -870,7 +875,7 @@ impl Renderer {
 
     /// Remakes the shadow map when the environment asks for another size.
     fn fit_shadow_map(&mut self, gpu: &Gpu) {
-        let resolution = shadow_resolution(&self.environment);
+        let resolution = shadow_resolution(&self.environment, &self.quality);
         if resolution != self.shadow_resolution {
             self.shadow_resolution = resolution;
             (self.shadow_view, self.shadow_layers) =

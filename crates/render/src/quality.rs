@@ -26,6 +26,8 @@ pub struct Quality {
     pub scenery_effects: u32,
     /// Share of the grass's blades drawn (0 none, 1 all; D127).
     pub grass: f32,
+    /// The largest side of each sun shadow cascade's map, texels (0: the atmosphere's own).
+    pub shadow_cap: u32,
 }
 
 /// Room for scenery lights in the frame's light buffer: what the marks' and the effects'
@@ -52,6 +54,7 @@ impl Default for Quality {
             scenery_lights: MAX_SCENERY_LIGHTS,
             scenery_effects: MAX_SCENERY_EFFECTS,
             grass: 1.0,
+            shadow_cap: 0,
         }
     }
 }
@@ -106,6 +109,7 @@ impl Preset {
             Self::Medium => Quality {
                 max_scene_pixels: MEDIUM_PIXELS,
                 lod_pixels: 1.5,
+                shadow_cap: 2048,
                 ..high
             },
             Self::Low => Quality {
@@ -113,6 +117,7 @@ impl Preset {
                 bloom: false,
                 lod_pixels: 3.0,
                 grass: 0.5,
+                shadow_cap: 1024,
                 ..high
             },
         }
