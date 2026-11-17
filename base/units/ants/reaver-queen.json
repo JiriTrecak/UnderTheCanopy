@@ -147,7 +147,17 @@
       "forward": 0.2,
       "distance": 9
     },
-    "impactEffect": "effect.ants.kit.hit-reaver"
+    "impactEffect": "effect.ants.kit.hit-reaver",
+    "sounds": [
+      {
+        "sound": "sound.combat.bite",
+        "on": "impact"
+      },
+      {
+        "sound": "sound.combat.death-large",
+        "on": "death"
+      }
+    ]
   },
   "underground": false
 }

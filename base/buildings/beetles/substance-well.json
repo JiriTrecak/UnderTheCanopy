@@ -95,6 +95,12 @@
         "event": "surge",
         "socket": "socket_coil"
       }
+    ],
+    "sounds": [
+      {
+        "sound": "sound.combat.building-collapse",
+        "on": "death"
+      }
     ]
   }
 }

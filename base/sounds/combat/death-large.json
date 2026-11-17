@@ -1,0 +1,20 @@
+{
+  "id": "sound.combat.death-large",
+  "category": "world",
+  "note": "A big armoured beast collapsing: a heavy crack of thick shell, then a big body crashing onto soft earth with a deep, solid thump and a short settling of dirt. Weighty and final. No roar, no voice.",
+  "volume": [
+    0.75,
+    0.9
+  ],
+  "pitch": [
+    0.93,
+    1.07
+  ],
+  "limit": 3,
+  "clips": [
+    "asset.audio.combat.death-large-2",
+    "asset.audio.combat.death-large-3",
+    "asset.audio.combat.death-large-1",
+    "asset.audio.combat.death-large-4"
+  ]
+}

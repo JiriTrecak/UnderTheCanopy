@@ -102,6 +102,16 @@
     "projectileSocket": "socket_projectile",
     "launchEffect": "effect.beetles.weapons.syringe",
     "impactEffect": "effect.beetles.weapons.syringe-impact",
-    "castContact": 0.36
+    "castContact": 0.36,
+    "sounds": [
+      {
+        "sound": "sound.combat.pierce",
+        "on": "impact"
+      },
+      {
+        "sound": "sound.combat.death-small",
+        "on": "death"
+      }
+    ]
   }
 }

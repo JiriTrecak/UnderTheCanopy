@@ -1,0 +1,17 @@
+{
+  "id": "asset.textures.backdrop-wood-grave-ceiling",
+  "name": "Wood Grave backdrop ceiling",
+  "kind": "texture",
+  "tags": [
+    "backdrop",
+    "imagegen"
+  ],
+  "resources": [
+    {
+      "role": "image",
+      "index": 1,
+      "format": "png"
+    }
+  ],
+  "license": "Original ImageGen (gpt-image-2.5) painting for Under the Canopy, flat colour, made seamless by mirroring."
+}

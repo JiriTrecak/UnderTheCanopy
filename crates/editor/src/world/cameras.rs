@@ -242,6 +242,7 @@ pub fn look_through(map: &UtcMap, c: &MapCamera) -> crate::map::Camera {
         yaw: (c.yaw as f32).to_radians(),
         pitch: (c.pitch as f32).to_radians(),
         lens: None,
+        close: false,
     }
 }
 

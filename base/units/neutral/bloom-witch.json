@@ -42,6 +42,16 @@
   "presentation": {
     "projectileSocket": "socket_projectile",
     "launchEffect": "effect.neutral.bloom-witch-bolt",
-    "impactEffect": "effect.neutral.bloom-witch-burst"
+    "impactEffect": "effect.neutral.bloom-witch-burst",
+    "sounds": [
+      {
+        "sound": "sound.combat.magic",
+        "on": "impact"
+      },
+      {
+        "sound": "sound.combat.death-small",
+        "on": "death"
+      }
+    ]
   }
 }

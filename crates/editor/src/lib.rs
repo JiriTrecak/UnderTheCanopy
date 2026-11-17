@@ -422,6 +422,18 @@ impl Editor {
         self.shell.set_atmosphere_view(layout, hour, stage);
     }
 
+    /// As [`Self::set_atmosphere_view`], through the game's third-person view when `close`
+    /// (captures).
+    pub fn set_atmosphere_camera(
+        &mut self,
+        layout: &str,
+        hour: f32,
+        stage: Option<&str>,
+        close: bool,
+    ) {
+        self.shell.set_atmosphere_camera(layout, hour, stage, close);
+    }
+
     /// Opens the block tool's picker on the next frame (captures).
     pub fn open_block_picker(&mut self) {
         self.shell.open_block_picker();

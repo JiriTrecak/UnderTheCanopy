@@ -1,0 +1,20 @@
+{
+  "id": "sound.combat.pierce",
+  "category": "world",
+  "note": "An arrow striking a target: an arrowhead punches into a thick wooden shield. A short, hard, dull thwack with a tiny vibrating twang of the arrow shaft after it. No bow release, no whoosh of flight, a single arrow.",
+  "volume": [
+    0.75,
+    0.9
+  ],
+  "pitch": [
+    0.93,
+    1.07
+  ],
+  "limit": 4,
+  "clips": [
+    "asset.audio.combat.pierce-1",
+    "asset.audio.combat.pierce-2",
+    "asset.audio.combat.pierce-3",
+    "asset.audio.combat.pierce-4"
+  ]
+}

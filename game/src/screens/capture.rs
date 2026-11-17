@@ -1571,6 +1571,10 @@ fn atmospheres(rig: &mut Rig, paths: &Paths) -> Result<()> {
     editor.set_atmosphere_view("compare", 18.5, stage.as_deref());
     settle(&mut editor, rig, 40);
     shoot(&mut editor, rig, "editor-atmosphere-compare")?;
+    // The third-person view: the forest beyond the map, its canopy and the beams.
+    editor.set_atmosphere_camera("one", 12.0, stage.as_deref(), true);
+    settle(&mut editor, rig, 60);
+    shoot(&mut editor, rig, "editor-atmosphere-close")?;
     Ok(())
 }
 

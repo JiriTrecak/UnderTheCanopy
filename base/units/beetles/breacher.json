@@ -91,6 +91,16 @@
       "height": 1.6,
       "forward": 0.2,
       "distance": 7
-    }
+    },
+    "sounds": [
+      {
+        "sound": "sound.combat.blunt",
+        "on": "impact"
+      },
+      {
+        "sound": "sound.combat.death-small",
+        "on": "death"
+      }
+    ]
   }
 }

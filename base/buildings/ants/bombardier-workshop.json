@@ -66,6 +66,12 @@
         "event": "beat",
         "socket": "socket_wings"
       }
+    ],
+    "sounds": [
+      {
+        "sound": "sound.combat.building-collapse",
+        "on": "death"
+      }
     ]
   },
   "requires": [

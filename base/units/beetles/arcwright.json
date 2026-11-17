@@ -107,6 +107,16 @@
     "projectileSocket": "socket_projectile",
     "launchEffect": "effect.beetles.weapons.arc",
     "impactEffect": "effect.beetles.weapons.arc-impact",
-    "castContact": 0.5
+    "castContact": 0.5,
+    "sounds": [
+      {
+        "sound": "sound.combat.spark",
+        "on": "impact"
+      },
+      {
+        "sound": "sound.combat.death-small",
+        "on": "death"
+      }
+    ]
   }
 }

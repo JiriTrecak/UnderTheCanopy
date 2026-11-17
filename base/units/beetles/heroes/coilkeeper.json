@@ -281,7 +281,17 @@
   "presentation": {
     "projectileSocket": "socket_projectile",
     "launchEffect": "effect.beetles.weapons.arc",
-    "impactEffect": "effect.beetles.weapons.arc-impact"
+    "impactEffect": "effect.beetles.weapons.arc-impact",
+    "sounds": [
+      {
+        "sound": "sound.combat.spark",
+        "on": "impact"
+      },
+      {
+        "sound": "sound.combat.death-large",
+        "on": "death"
+      }
+    ]
   },
   "hero": true,
   "displayOrder": 3

@@ -1,0 +1,297 @@
+{
+  "items": [
+    {
+      "name": "alert-under-attack-1",
+      "kind": "line",
+      "line": "voice.alerts.under-attack-1",
+      "speaker": "speaker.announcer",
+      "model": "eleven_v3",
+      "settings": {
+        "stability": 0.5,
+        "speed": 1.0
+      },
+      "takes": 1,
+      "dir": "base/assets/audio/voices/alerts/under-attack-1",
+      "id": "asset.audio.voice.alerts-under-attack-1",
+      "title": "Alert: We are under attack.",
+      "event": {
+        "id": "sound.alerts.under-attack",
+        "category": "interface"
+      }
+    },
+    {
+      "name": "alert-under-attack-2",
+      "kind": "line",
+      "line": "voice.alerts.under-attack-2",
+      "speaker": "speaker.announcer",
+      "model": "eleven_v3",
+      "settings": {
+        "stability": 0.5,
+        "speed": 1.0
+      },
+      "takes": 1,
+      "dir": "base/assets/audio/voices/alerts/under-attack-2",
+      "id": "asset.audio.voice.alerts-under-attack-2",
+      "title": "Alert: We are under attack.",
+      "event": {
+        "id": "sound.alerts.under-attack",
+        "category": "interface"
+      }
+    },
+    {
+      "name": "alert-base-under-attack-1",
+      "kind": "line",
+      "line": "voice.alerts.base-under-attack-1",
+      "speaker": "speaker.announcer",
+      "model": "eleven_v3",
+      "settings": {
+        "stability": 0.5,
+        "speed": 1.0
+      },
+      "takes": 1,
+      "dir": "base/assets/audio/voices/alerts/base-under-attack-1",
+      "id": "asset.audio.voice.alerts-base-under-attack-1",
+      "title": "Alert: Our base is under attack.",
+      "event": {
+        "id": "sound.alerts.base-under-attack",
+        "category": "interface"
+      }
+    },
+    {
+      "name": "alert-base-under-attack-2",
+      "kind": "line",
+      "line": "voice.alerts.base-under-attack-2",
+      "speaker": "speaker.announcer",
+      "model": "eleven_v3",
+      "settings": {
+        "stability": 0.5,
+        "speed": 1.0
+      },
+      "takes": 1,
+      "dir": "base/assets/audio/voices/alerts/base-under-attack-2",
+      "id": "asset.audio.voice.alerts-base-under-attack-2",
+      "title": "Alert: Our base is under attack.",
+      "event": {
+        "id": "sound.alerts.base-under-attack",
+        "category": "interface"
+      }
+    },
+    {
+      "name": "alert-not-enough-resources-1",
+      "kind": "line",
+      "line": "voice.alerts.not-enough-resources-1",
+      "speaker": "speaker.announcer",
+      "model": "eleven_v3",
+      "settings": {
+        "stability": 0.5,
+        "speed": 1.0
+      },
+      "takes": 1,
+      "dir": "base/assets/audio/voices/alerts/not-enough-resources-1",
+      "id": "asset.audio.voice.alerts-not-enough-resources-1",
+      "title": "Alert: Not enough resources.",
+      "event": {
+        "id": "sound.alerts.not-enough-resources",
+        "category": "interface",
+        "cooldown": 1.5
+      }
+    },
+    {
+      "name": "alert-not-enough-resources-2",
+      "kind": "line",
+      "line": "voice.alerts.not-enough-resources-2",
+      "speaker": "speaker.announcer",
+      "model": "eleven_v3",
+      "settings": {
+        "stability": 0.5,
+        "speed": 1.0
+      },
+      "takes": 1,
+      "dir": "base/assets/audio/voices/alerts/not-enough-resources-2",
+      "id": "asset.audio.voice.alerts-not-enough-resources-2",
+      "title": "Alert: Not enough resources.",
+      "event": {
+        "id": "sound.alerts.not-enough-resources",
+        "category": "interface",
+        "cooldown": 1.5
+      }
+    },
+    {
+      "name": "alert-need-supply-1",
+      "kind": "line",
+      "line": "voice.alerts.need-supply-1",
+      "speaker": "speaker.announcer",
+      "model": "eleven_v3",
+      "settings": {
+        "stability": 0.5,
+        "speed": 1.0
+      },
+      "takes": 1,
+      "dir": "base/assets/audio/voices/alerts/need-supply-1",
+      "id": "asset.audio.voice.alerts-need-supply-1",
+      "title": "Alert: We need more supply.",
+      "event": {
+        "id": "sound.alerts.need-supply",
+        "category": "interface",
+        "cooldown": 1.5
+      }
+    },
+    {
+      "name": "alert-not-enough-mana-1",
+      "kind": "line",
+      "line": "voice.alerts.not-enough-mana-1",
+      "speaker": "speaker.announcer",
+      "model": "eleven_v3",
+      "settings": {
+        "stability": 0.5,
+        "speed": 1.0
+      },
+      "takes": 1,
+      "dir": "base/assets/audio/voices/alerts/not-enough-mana-1",
+      "id": "asset.audio.voice.alerts-not-enough-mana-1",
+      "title": "Alert: Not enough mana.",
+      "event": {
+        "id": "sound.alerts.not-enough-mana",
+        "category": "interface",
+        "cooldown": 1.5
+      }
+    },
+    {
+      "name": "alert-cannot-build-there-1",
+      "kind": "line",
+      "line": "voice.alerts.cannot-build-there-1",
+      "speaker": "speaker.announcer",
+      "model": "eleven_v3",
+      "settings": {
+        "stability": 0.5,
+        "speed": 1.0
+      },
+      "takes": 1,
+      "dir": "base/assets/audio/voices/alerts/cannot-build-there-1",
+      "id": "asset.audio.voice.alerts-cannot-build-there-1",
+      "title": "Alert: Can't build there.",
+      "event": {
+        "id": "sound.alerts.cannot-build-there",
+        "category": "interface",
+        "cooldown": 1.5
+      }
+    },
+    {
+      "name": "alert-cannot-build-there-2",
+      "kind": "line",
+      "line": "voice.alerts.cannot-build-there-2",
+      "speaker": "speaker.announcer",
+      "model": "eleven_v3",
+      "settings": {
+        "stability": 0.5,
+        "speed": 1.0
+      },
+      "takes": 1,
+      "dir": "base/assets/audio/voices/alerts/cannot-build-there-2",
+      "id": "asset.audio.voice.alerts-cannot-build-there-2",
+      "title": "Alert: Can't build there.",
+      "event": {
+        "id": "sound.alerts.cannot-build-there",
+        "category": "interface",
+        "cooldown": 1.5
+      }
+    },
+    {
+      "name": "alert-research-complete-1",
+      "kind": "line",
+      "line": "voice.alerts.research-complete-1",
+      "speaker": "speaker.announcer",
+      "model": "eleven_v3",
+      "settings": {
+        "stability": 0.5,
+        "speed": 1.0
+      },
+      "takes": 1,
+      "dir": "base/assets/audio/voices/alerts/research-complete-1",
+      "id": "asset.audio.voice.alerts-research-complete-1",
+      "title": "Alert: Research complete.",
+      "event": {
+        "id": "sound.alerts.research-complete",
+        "category": "interface"
+      }
+    },
+    {
+      "name": "alert-upgrade-complete-1",
+      "kind": "line",
+      "line": "voice.alerts.upgrade-complete-1",
+      "speaker": "speaker.announcer",
+      "model": "eleven_v3",
+      "settings": {
+        "stability": 0.5,
+        "speed": 1.0
+      },
+      "takes": 1,
+      "dir": "base/assets/audio/voices/alerts/upgrade-complete-1",
+      "id": "asset.audio.voice.alerts-upgrade-complete-1",
+      "title": "Alert: Upgrade complete.",
+      "event": {
+        "id": "sound.alerts.upgrade-complete",
+        "category": "interface"
+      }
+    },
+    {
+      "name": "alert-hero-returned-1",
+      "kind": "line",
+      "line": "voice.alerts.hero-returned-1",
+      "speaker": "speaker.announcer",
+      "model": "eleven_v3",
+      "settings": {
+        "stability": 0.5,
+        "speed": 1.0
+      },
+      "takes": 1,
+      "dir": "base/assets/audio/voices/alerts/hero-returned-1",
+      "id": "asset.audio.voice.alerts-hero-returned-1",
+      "title": "Alert: Your hero has returned.",
+      "event": {
+        "id": "sound.alerts.hero-returned",
+        "category": "interface"
+      }
+    },
+    {
+      "name": "alert-inventory-full-1",
+      "kind": "line",
+      "line": "voice.alerts.inventory-full-1",
+      "speaker": "speaker.announcer",
+      "model": "eleven_v3",
+      "settings": {
+        "stability": 0.5,
+        "speed": 1.0
+      },
+      "takes": 1,
+      "dir": "base/assets/audio/voices/alerts/inventory-full-1",
+      "id": "asset.audio.voice.alerts-inventory-full-1",
+      "title": "Alert: Inventory full.",
+      "event": {
+        "id": "sound.alerts.inventory-full",
+        "category": "interface",
+        "cooldown": 1.5
+      }
+    },
+    {
+      "name": "alert-limit-reached-1",
+      "kind": "line",
+      "line": "voice.alerts.limit-reached-1",
+      "speaker": "speaker.announcer",
+      "model": "eleven_v3",
+      "settings": {
+        "stability": 0.5,
+        "speed": 1.0
+      },
+      "takes": 1,
+      "dir": "base/assets/audio/voices/alerts/limit-reached-1",
+      "id": "asset.audio.voice.alerts-limit-reached-1",
+      "title": "Alert: Limit reached.",
+      "event": {
+        "id": "sound.alerts.limit-reached",
+        "category": "interface",
+        "cooldown": 1.5
+      }
+    }
+  ]
+}

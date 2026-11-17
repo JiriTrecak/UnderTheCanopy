@@ -86,6 +86,12 @@
         "event": "strike",
         "socket": "socket_anvil"
       }
+    ],
+    "sounds": [
+      {
+        "sound": "sound.combat.building-collapse",
+        "on": "death"
+      }
     ]
   }
 }

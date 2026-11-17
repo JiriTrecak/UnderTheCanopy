@@ -1176,6 +1176,14 @@ pub struct Grade {
     pub highlight_tint: Hex,
     pub split_strength: f32,
     pub vignette: f32,
+    /// A filmic S-curve on brightness (0–1): deeper darks and brighter lights about a fixed
+    /// mid-grey, hues kept. 0: none.
+    #[serde(default)]
+    pub curve: f32,
+    /// Local contrast (0–1): each pixel's brightness against its wide surroundings' is
+    /// raised, so forms stand off what lies behind them. 0: none.
+    #[serde(default)]
+    pub clarity: f32,
 }
 
 /// Bloom of highlights over `threshold` (linear light). Disabled (D121): contributes almost nothing in our looks; kept so it need not be rebuilt; do not use without a reason.
@@ -1377,6 +1385,115 @@ pub struct ForestConfig {
     pub leaf_colors: Vec<Hex>,
     pub leaf_spacing: f32,
     pub leaf_length: f32,
+    /// Painted rings of trunks and a painted ceiling (texture asset ids).
+    #[serde(default)]
+    pub backdrop: Option<BackdropConfig>,
+}
+
+/// The forest's painted backdrop: rings of painted trunk cards around the map, a canopy of
+/// painted leaf cut-outs overhead and the sky in its gaps, for views towards the horizon.
+/// The paintings are flat colour; the atmosphere lights them.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct BackdropConfig {
+    #[serde(default)]
+    pub rings: Vec<BackdropRingConfig>,
+    #[serde(default)]
+    pub canopy: Option<BackdropCanopyConfig>,
+    /// The deep forest's colour, which deeper rings sink into.
+    #[serde(default = "deep_shade")]
+    pub shade: Hex,
+    /// Brightness of the sky in the canopy's gaps.
+    #[serde(default = "full_light")]
+    pub sky: f32,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct BackdropRingConfig {
+    /// A texture asset: the trunks side by side, flat colour, transparent around them.
+    pub texture: String,
+    #[serde(default = "one_repeat")]
+    pub variants: u32,
+    /// World units beyond the map's corners (negative: inside them, through the frame's
+    /// corners, still clear of the map's sides).
+    pub distance: f32,
+    /// Trunks around the ring and their width at the foot (the height follows the
+    /// painting).
+    pub count: u32,
+    pub width: f32,
+    /// How much widths vary (0–1) and how far trunks stray in and out (world units).
+    #[serde(default)]
+    pub spread: f32,
+    #[serde(default)]
+    pub jitter: f32,
+    /// Their foot above the ground (below it when negative).
+    #[serde(default)]
+    pub base: f32,
+    /// How deep in the forest's shade it stands (0–1).
+    #[serde(default)]
+    pub depth: f32,
+    #[serde(default = "full_light")]
+    pub light: f32,
+    /// Picks the ring's layout.
+    #[serde(default)]
+    pub seed: u32,
+}
+
+/// The canopy: layers of one painting of leaf clumps from below (flat colour, transparent
+/// in the gaps) at different heights, scales and turns, so it reads as volume.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct BackdropCanopyConfig {
+    /// A texture asset.
+    pub texture: String,
+    /// Metres the layers bend down at their rim, so the far canopy faces the eye.
+    #[serde(default)]
+    pub droop: f32,
+    #[serde(default = "full_light")]
+    pub light: f32,
+    pub layers: Vec<CanopyLayerConfig>,
+    /// Clearings through every layer, where the sky shows and the light shafts fall.
+    #[serde(default)]
+    pub clearings: Option<CanopyClearingsConfig>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CanopyClearingsConfig {
+    /// World units between possible clearings, and a clearing's size.
+    pub spacing: f32,
+    pub size: f32,
+    /// Share of the possible places that are open (0–1).
+    pub share: f32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CanopyLayerConfig {
+    pub height: f32,
+    /// World units of one repeat of the painting.
+    pub scale: f32,
+    /// Degrees the painting turns, and its shift in repeats.
+    #[serde(default)]
+    pub turn: f32,
+    #[serde(default)]
+    pub offset: [f32; 2],
+    /// How deep in shade its far rim lies (0–1).
+    #[serde(default)]
+    pub depth: f32,
+}
+
+fn deep_shade() -> Hex {
+    parse_hex("#2a2c1e").expect("a colour")
+}
+
+fn one_repeat() -> u32 {
+    1
+}
+
+fn full_light() -> f32 {
+    1.0
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
@@ -1515,6 +1632,8 @@ impl BiomeConfig {
         range("grade.highlightShoulder", g.highlight_shoulder, 0.0, 0.99)?;
         range("grade.splitStrength", g.split_strength, 0.0, 1.0)?;
         range("grade.vignette", g.vignette, 0.0, 1.0)?;
+        range("grade.curve", g.curve, 0.0, 1.0)?;
+        range("grade.clarity", g.clarity, 0.0, 1.0)?;
         if self.terrain.extra.len() > MAX_EXTRA_GROUNDS {
             return Err(format!(
                 "terrain.extra takes at most {MAX_EXTRA_GROUNDS} layers"
@@ -1539,8 +1658,15 @@ impl BiomeConfig {
             return Err("surroundings haze must end after it starts".into());
         }
         if let Some(f) = &s.forest {
-            if f.trunk.is_empty() || f.rings.is_empty() || f.rings.len() > 8 {
-                return Err("surroundings.forest needs a trunk and 1–8 rings".into());
+            let painted = f
+                .backdrop
+                .as_ref()
+                .is_some_and(|b| !b.rings.is_empty() || b.canopy.is_some());
+            if f.trunk.is_empty() || (f.rings.is_empty() && !painted) || f.rings.len() > 8 {
+                return Err(
+                    "surroundings.forest needs a trunk and 1–8 rings, or none with a backdrop"
+                        .into(),
+                );
             }
             if f.leaf_colors.is_empty() {
                 return Err("surroundings.forest needs leaf colours".into());
@@ -1572,6 +1698,46 @@ impl BiomeConfig {
                 256.0,
             )?;
             range("surroundings.forest.leafLength", f.leaf_length, 0.5, 128.0)?;
+            if let Some(b) = &f.backdrop {
+                range("surroundings.forest.backdrop.sky", b.sky, 0.0, 32.0)?;
+                for (i, r) in b.rings.iter().enumerate() {
+                    let name =
+                        |field: &str| format!("surroundings.forest.backdrop.rings.{i}.{field}");
+                    range(&name("distance"), r.distance, -512.0, 4096.0)?;
+                    range(&name("variants"), r.variants as f32, 1.0, 16.0)?;
+                    range(&name("count"), r.count as f32, 1.0, 512.0)?;
+                    range(&name("width"), r.width, 1.0, 1024.0)?;
+                    range(&name("spread"), r.spread, 0.0, 1.0)?;
+                    range(&name("jitter"), r.jitter, 0.0, 1024.0)?;
+                    range(&name("base"), r.base, -512.0, 512.0)?;
+                    range(&name("depth"), r.depth, 0.0, 1.0)?;
+                    range(&name("light"), r.light, 0.0, 8.0)?;
+                }
+                if let Some(c) = &b.canopy {
+                    let name = |field: &str| format!("surroundings.forest.backdrop.canopy.{field}");
+                    range(&name("droop"), c.droop, 0.0, 2048.0)?;
+                    range(&name("light"), c.light, 0.0, 8.0)?;
+                    if c.layers.is_empty() || c.layers.len() > crate::backdrop::CANOPY_LAYERS {
+                        return Err(format!(
+                            "surroundings.forest.backdrop.canopy needs 1–{} layers",
+                            crate::backdrop::CANOPY_LAYERS
+                        ));
+                    }
+                    if let Some(h) = &c.clearings {
+                        range(&name("clearings.spacing"), h.spacing, 8.0, 4096.0)?;
+                        range(&name("clearings.size"), h.size, 1.0, h.spacing)?;
+                        range(&name("clearings.share"), h.share, 0.0, 1.0)?;
+                    }
+                    for (i, l) in c.layers.iter().enumerate() {
+                        let name = |field: &str| {
+                            format!("surroundings.forest.backdrop.canopy.layers.{i}.{field}")
+                        };
+                        range(&name("height"), l.height, 1.0, 4096.0)?;
+                        range(&name("scale"), l.scale, 1.0, 8192.0)?;
+                        range(&name("depth"), l.depth, 0.0, 1.0)?;
+                    }
+                }
+            }
         }
         if let Some(blocks) = &self.blocks {
             let a = &blocks.abyss;
@@ -1986,6 +2152,19 @@ pub fn grade_color(g: &Grade, c: Vec3) -> Vec3 {
     };
     c = Vec3::splat(luminance(c)).lerp(c, sat);
     c = 0.18 * (c.max(Vec3::ZERO) / 0.18).powf(g.contrast);
+    if g.curve > 0.0 {
+        // About the display brightness our frames average (a third), the two halves bend
+        // away from it with slope 1 + curve there: brightness only, so hues hold.
+        let pivot = 0.33;
+        let k = 1.0 + g.curve;
+        let l = luminance(c).max(1e-5);
+        let s = if l < pivot {
+            pivot * (l / pivot).powf(k)
+        } else {
+            1.0 - (1.0 - pivot) * ((1.0 - l).max(0.0) / (1.0 - pivot)).powf(k)
+        };
+        c *= s / l;
+    }
     let peak = c.max_element();
     if g.highlight_shoulder > 0.0 && peak > 0.9 {
         c *= (0.9 + 0.1 * (1.0 - (-(peak - 0.9) / 0.1).exp())) / peak;
@@ -2127,6 +2306,8 @@ mod tests {
                 highlight_tint: white(),
                 split_strength: 0.0,
                 vignette: 0.0,
+                curve: 0.0,
+                clarity: 0.0,
             },
             bloom: Bloom {
                 strength: 0.0,

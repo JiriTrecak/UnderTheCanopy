@@ -95,6 +95,12 @@
         "event": "release",
         "socket": "socket_hangar"
       }
+    ],
+    "sounds": [
+      {
+        "sound": "sound.combat.building-collapse",
+        "on": "death"
+      }
     ]
   }
 }

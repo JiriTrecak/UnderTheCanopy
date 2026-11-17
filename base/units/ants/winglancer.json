@@ -82,6 +82,16 @@
   "modelScale": 1.38,
   "presentation": {
     "castContact": 0.4722222222222222,
-    "impactEffect": "effect.ants.kit.hit-needle"
+    "impactEffect": "effect.ants.kit.hit-needle",
+    "sounds": [
+      {
+        "sound": "sound.combat.blade",
+        "on": "impact"
+      },
+      {
+        "sound": "sound.combat.death-small",
+        "on": "death"
+      }
+    ]
   }
 }

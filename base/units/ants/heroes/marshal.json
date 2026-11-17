@@ -278,7 +278,17 @@
   "modelScale": 4.76,
   "presentation": {
     "castContact": 0.5384615384615384,
-    "impactEffect": "effect.ants.kit.hit-heavy"
+    "impactEffect": "effect.ants.kit.hit-heavy",
+    "sounds": [
+      {
+        "sound": "sound.combat.blade",
+        "on": "impact"
+      },
+      {
+        "sound": "sound.combat.death-large",
+        "on": "death"
+      }
+    ]
   },
   "displayOrder": 3
 }

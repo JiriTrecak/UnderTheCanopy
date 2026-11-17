@@ -43,7 +43,13 @@
     "projectile": "effect.beetles.weapons.bolt",
     "projectileSocket": "socket_projectile",
     "launchEffect": "effect.beetles.weapons.bolter-muzzle",
-    "impactEffect": "effect.beetles.weapons.bolt-impact"
+    "impactEffect": "effect.beetles.weapons.bolt-impact",
+    "sounds": [
+      {
+        "sound": "sound.combat.pierce",
+        "on": "impact"
+      }
+    ]
   },
   "selectable": false
 }

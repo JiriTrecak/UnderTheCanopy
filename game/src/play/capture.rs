@@ -196,6 +196,7 @@ impl Rig {
         renderer.set_quality(&gpu, options.quality);
         renderer.load_world(&gpu, &loaded.pack, &loaded.scene.world)?;
         let mut live = LiveScene::default();
+        live.set_playable(loaded.scene.playable);
         // The match's effects as the game loads them: what it can reach, the rest on
         // first use.
         match loaded.effects.take() {

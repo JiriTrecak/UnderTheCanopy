@@ -1,0 +1,8 @@
+{
+  "id": "sound.alerts.inventory-full",
+  "category": "interface",
+  "cooldown": 1.5,
+  "clips": [
+    "asset.audio.voice.alerts-inventory-full-1"
+  ]
+}

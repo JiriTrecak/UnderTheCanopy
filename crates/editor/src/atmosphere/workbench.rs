@@ -107,6 +107,48 @@ pub struct Session {
     pub(super) open: Vec<&'static str>,
     /// The map the camera was last framed on.
     framed: Option<String>,
+    /// The camera it is seen through: the game's RTS view or its third-person view, and
+    /// whether the map's camera is still to be set to it.
+    pub camera: StageCamera,
+    pub(crate) reframe: bool,
+}
+
+/// The game's two views of a map, as the stage shows them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum StageCamera {
+    /// From above at the game's pitch, lens and normal zoom.
+    #[default]
+    Rts,
+    /// Behind and a little above a unit, looking along the ground towards the horizon:
+    /// the forest beyond the map, its canopy and the sunbeams show.
+    ThirdPerson,
+}
+
+impl StageCamera {
+    /// The map camera over `focus` looking along `yaw`.
+    fn camera(self, focus: [f32; 2], yaw: f32) -> crate::map::Camera {
+        use canopy_render::camera::{GAME_PITCH_DEGREES, game_distance, game_fov_degrees};
+        match self {
+            Self::Rts => crate::map::Camera {
+                focus,
+                distance: game_distance(),
+                yaw,
+                pitch: GAME_PITCH_DEGREES.to_radians(),
+                lens: Some(game_fov_degrees()),
+                close: false,
+            },
+            Self::ThirdPerson => crate::map::Camera {
+                focus,
+                distance: 9.0,
+                yaw,
+                pitch: GAME_PITCH_DEGREES.to_radians(),
+                lens: Some(55.0),
+                // The stage asks for the close aim (`Request::close`): the map's own
+                // camera stays an orbit for the map editor.
+                close: false,
+            },
+        }
+    }
 }
 
 impl Session {
@@ -133,6 +175,8 @@ impl Session {
             error: None,
             open: vec!["Light"],
             framed: None,
+            camera: StageCamera::Rts,
+            reframe: false,
         }
     }
 }
@@ -144,6 +188,8 @@ pub struct Request {
     pub size: [u32; 2],
     pub panes: Vec<Pane>,
     pub read: bool,
+    /// Seen through the game's third-person aim (`crate::map::Camera::close`).
+    pub close: bool,
 }
 
 /// What the workbench sees.
@@ -537,20 +583,26 @@ pub fn show(ui: &mut Ui, session: &mut Session, raw: &Value, view: View) -> Out 
     if let Some(root) = session.stage.clone()
         && let Some(map) = view.maps.get_mut(&root)
     {
-        // First seen here: framed at game zoom over the middle of the map.
+        // First seen here: the chosen view over the middle of the map; a view chosen
+        // later keeps the place and the direction.
         if session.framed.as_deref() != Some(root.as_str())
             && let Some(size) = map.map.as_ref().map(|m| m.size)
         {
-            map.camera = crate::map::Camera {
-                focus: [size as f32 / 2.0, size as f32 / 2.0],
-                distance: 70.0,
-                yaw: 0.0,
-                pitch: 0.95,
-                lens: None,
-            };
+            map.camera = session
+                .camera
+                .camera([size as f32 / 2.0, size as f32 / 2.0], 0.0);
             session.framed = Some(root.clone());
+            session.reframe = false;
         }
-        move_camera(&mut map.camera, moved);
+        if session.reframe {
+            map.camera = session.camera.camera(map.camera.focus, map.camera.yaw);
+            session.reframe = false;
+        }
+        move_camera(
+            &mut map.camera,
+            moved,
+            session.camera == StageCamera::ThirdPerson,
+        );
     }
     let timeline_rect = Rect::from_min_size(
         pos2(left.left(), stage_rect.bottom() + 6.0),
@@ -667,6 +719,24 @@ fn toolbar(
                         }
                     }
                 });
+        }
+        ui.separator();
+        for (camera, label, tip) in [
+            (StageCamera::Rts, "RTS", "The game's camera from above"),
+            (
+                StageCamera::ThirdPerson,
+                "Third person",
+                "Behind a unit, towards the forest beyond the map",
+            ),
+        ] {
+            if ui
+                .selectable_label(session.camera == camera, label)
+                .on_hover_text(tip)
+                .clicked()
+            {
+                session.camera = camera;
+                session.reframe = true;
+            }
         }
         ui.separator();
         let play = if session.playing { "Pause" } else { "Play" };
@@ -1113,6 +1183,7 @@ fn stage(
             size: [16, 16],
             panes: Vec::new(),
             read: false,
+            close: false,
         });
         return moved;
     }
@@ -1141,6 +1212,7 @@ fn stage(
         size,
         panes: pane_list,
         read,
+        close: session.camera == StageCamera::ThirdPerson,
     });
     moved
 }
@@ -1169,11 +1241,17 @@ fn camera_input(ui: &Ui, response: &egui::Response, moved: &mut Moved) {
     }
 }
 
-fn move_camera(camera: &mut crate::map::Camera, moved: Moved) {
+fn move_camera(camera: &mut crate::map::Camera, moved: Moved, close: bool) {
     camera.yaw -= moved.turn.x * 0.008;
-    camera.pitch = (camera.pitch + moved.turn.y * 0.006).clamp(0.25, 1.5);
-    camera.distance = (camera.distance * (-moved.zoom * 0.002).exp()).clamp(8.0, 2000.0);
-    let speed = camera.distance * 0.0025;
+    // The third-person view keeps the game's aim: turning looks round, zooming moves the
+    // eye in and out.
+    if close {
+        camera.distance = (camera.distance * (-moved.zoom * 0.002).exp()).clamp(3.0, 40.0);
+    } else {
+        camera.pitch = (camera.pitch + moved.turn.y * 0.006).clamp(0.25, 1.5);
+        camera.distance = (camera.distance * (-moved.zoom * 0.002).exp()).clamp(8.0, 2000.0);
+    }
+    let speed = if close { 0.1 } else { camera.distance * 0.0025 };
     let (s, c) = camera.yaw.sin_cos();
     // Dragging pulls the ground along.
     camera.focus[0] -= (c * moved.pan.x - s * moved.pan.y) * speed;

@@ -1,0 +1,40 @@
+{
+  "provider": "elevenlabs",
+  "kind": "effect",
+  "spec": {
+    "name": "combat-shell-4",
+    "kind": "effect",
+    "prompt": "A mortar shell landing on soft ground: a solid, deep, earthy explosion thump, dirt and small stones thrown up and pattering back down. Short, punchy and controlled, a fantasy siege artillery impact. No long rumble, no glass, no metal debris. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+    "seconds": 1.2,
+    "influence": 0.7,
+    "takes": 1,
+    "dir": "base/assets/audio/combat/shell-4",
+    "id": "asset.audio.combat.shell-4",
+    "title": "Combat: shell 4",
+    "event": {
+      "id": "sound.combat.shell",
+      "category": "world",
+      "note": "A mortar shell landing on soft ground: a solid, deep, earthy explosion thump, dirt and small stones thrown up and pattering back down. Short, punchy and controlled, a fantasy siege artillery impact. No long rumble, no glass, no metal debris.",
+      "volume": [
+        0.75,
+        0.9
+      ],
+      "pitch": [
+        0.93,
+        1.07
+      ],
+      "limit": 4
+    }
+  },
+  "takes": [
+    "take-1.mp3"
+  ],
+  "picked": "take-1.mp3",
+  "request": {
+    "text": "A mortar shell landing on soft ground: a solid, deep, earthy explosion thump, dirt and small stones thrown up and pattering back down. Short, punchy and controlled, a fantasy siege artillery impact. No long rumble, no glass, no metal debris. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+    "model_id": "eleven_text_to_sound_v2",
+    "prompt_influence": 0.7,
+    "duration_seconds": 1.2
+  },
+  "endpoint": "/v1/sound-generation"
+}

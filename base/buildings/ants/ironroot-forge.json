@@ -69,6 +69,12 @@
         "event": "dip",
         "socket": "socket_blade"
       }
+    ],
+    "sounds": [
+      {
+        "sound": "sound.combat.building-collapse",
+        "on": "death"
+      }
     ]
   }
 }

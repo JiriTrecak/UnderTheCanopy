@@ -16,6 +16,15 @@ struct Haze {
     wind: vec4f,
     // x: sine of the shafts' own elevation, y: 1 when set (else they follow the sun)
     beam: vec4f,
+    // The painted canopy (backdrop.rs): droop, layer count, 0, 1 when there is one;
+    // centre x, z, half extent, the map's half size; per layer height, 1 / scale, cos and
+    // sin of its turn; offsets, two layers a row.
+    canopy: vec4f,
+    canopy_place: vec4f,
+    canopy_layers: array<vec4f, 4>,
+    canopy_offsets: array<vec4f, 2>,
+    // the canopy's clearings: spacing, size, share
+    canopy_holes: vec4f,
 }
 
 @group(1) @binding(2) var<uniform> haze: Haze;
@@ -59,8 +68,80 @@ fn beam_direction() -> vec3f {
     return vec3f(flat.x * across, up, flat.y * across);
 }
 
-// Where the canopy lets light along `s` through (old `overheadOpening`).
+// The canopy's clearings: on a grid of `spacing` world units, a share of cells holds a round
+// hole of about `size` across through every layer. 1 inside a hole, 0 outside. (backdrop.wgsl
+// and haze.wgsl share this.)
+fn clearing_hash(cell: vec2f) -> vec4f {
+    let q = vec4f(
+        dot(cell, vec2f(127.1, 311.7)),
+        dot(cell, vec2f(269.5, 183.3)),
+        dot(cell, vec2f(419.2, 371.9)),
+        dot(cell, vec2f(73.1, 157.9)),
+    );
+    return fract(sin(q) * 43758.5453);
+}
+
+fn clearing(xz: vec2f, holes: vec4f) -> f32 {
+    if (holes.x <= 0.0) {
+        return 0.0;
+    }
+    let cell = floor(xz / holes.x);
+    var open = 0.0;
+    for (var y = -1; y <= 1; y++) {
+        for (var x = -1; x <= 1; x++) {
+            let c = cell + vec2f(f32(x), f32(y));
+            let h = clearing_hash(c);
+            if (h.z < holes.z) {
+                let centre = (c + 0.2 + h.xy * 0.6) * holes.x;
+                let r = holes.y * (0.35 + 0.4 * h.w);
+                open = max(open, 1.0 - smoothstep(r * 0.45, r, length(xz - centre)));
+            }
+        }
+    }
+    return open;
+}
+
+// How much light along `s` one painted canopy layer lets through to `p`: where the light
+// crossed the layer (its bend at the rim taken where the flat layer would be crossed), the
+// blurred painting's openness there; all of it above the layer.
+fn layer_opening(p: vec3f, s: vec3f, i: i32) -> f32 {
+    let l = haze.canopy_layers[i];
+    let flat = (l.x - p.y) / max(s.y, 0.01);
+    let at = p.xz + s.xz * max(flat, 0.0);
+    let half = haze.canopy_place.w;
+    let beyond = max(length(at - haze.canopy_place.xy) - half, 0.0)
+        / max(haze.canopy_place.z - half, 1.0);
+    let height = l.x - haze.canopy.x * beyond * beyond;
+    if (p.y >= height) {
+        return 1.0;
+    }
+    if (s.y <= 0.01) {
+        return 0.0;
+    }
+    let hit = p.xz + s.xz * (height - p.y) / s.y;
+    let turned = vec2f(hit.x * l.z - hit.y * l.w, hit.x * l.w + hit.y * l.z);
+    let pair = haze.canopy_offsets[i / 2];
+    let offset = select(pair.xy, pair.zw, (i % 2) == 1);
+    return 1.0 - textureSampleLevel(openings, repeat_sampler, turned * l.y + offset, 1.0).a;
+}
+
+// Where the canopy lets light along `s` through: every layer of the backdrop's painted
+// leaves when it has them, else the canopy pattern's openings (old `overheadOpening`).
 fn opening(p: vec3f, s: vec3f) -> f32 {
+    if (haze.canopy.w > 0.5) {
+        var open = 1.0;
+        var lowest = 1e9;
+        for (var i = 0; i < i32(haze.canopy.y); i++) {
+            open *= layer_opening(p, s, i);
+            lowest = min(lowest, haze.canopy_layers[i].x);
+        }
+        // A clearing lets the light through every layer, where it crosses the lowest.
+        if (p.y < lowest && s.y > 0.01) {
+            let at = p.xz + s.xz * (lowest - p.y) / s.y;
+            open = max(open, clearing(at, haze.canopy_holes));
+        }
+        return open;
+    }
     if (frame.canopy.w < 0.5 || p.y >= frame.canopy.y) {
         return 1.0;
     }
@@ -69,6 +150,57 @@ fn opening(p: vec3f, s: vec3f) -> f32 {
     }
     let uv = (p.xz + s.xz * (frame.canopy.y - p.y) / s.y) * frame.canopy.x + frame.canopy_offset.xy;
     return textureSampleLevel(openings, repeat_sampler, uv, 0.0).r;
+}
+
+// Sunbeams under a painted canopy, after three-good-godrays (Casey Primozic, zlib, adapted
+// from N8python's goodGodRays): the view ray is marched from the eye to the surface (or
+// GODRAYS_FAR) in a step count varied per pixel; a sample is lit where the light along the
+// shafts' direction comes through the canopy (its painted gaps and clearings) and, for the
+// sun's own direction, the shadow map lets it (outside the map: lit). Each lit sample adds
+// the ray's length times the density, weakened by (1 − d / far)^attenuation; the sum is
+// averaged over the samples, saturated as 1 − exp(−x) and capped at GODRAYS_MOST, and the
+// scene is blended that far towards the light's colour (the sun's at the hour).
+const GODRAYS_FAR: f32 = 900.0;
+const GODRAYS_MOST: f32 = 0.25;
+const GODRAYS_ATTENUATION: f32 = 2.0;
+const GODRAYS_STEPS: f32 = 60.0;
+
+fn godrays_sunlight(p: vec3f) -> f32 {
+    if (frame.sun_direction.w < 0.5) {
+        return 1.0;
+    }
+    let clip = frame.shadow_matrix * vec4f(p, 1.0);
+    let uv = clip.xy * vec2f(0.5, -0.5) + 0.5;
+    if (any(uv < vec2f(0.0)) || any(uv > vec2f(1.0)) || clip.z < 0.0 || clip.z > 1.0) {
+        return 1.0;
+    }
+    return textureSampleCompareLevel(shadow_map, shadow_sampler, uv, clip.z - 0.00025);
+}
+
+fn godrays(origin: vec3f, ray: vec3f, length_: f32, frag: vec2f) -> vec4f {
+    let noise = fract(52.9829189 * fract(0.06711056 * frag.x + 0.00583715 * frag.y));
+    let n = round(GODRAYS_STEPS + (GODRAYS_STEPS / 8.0 + 2.0) * noise);
+    let beam = beam_direction();
+    // The shadow map holds the sun's own direction only.
+    let own = haze.beam.y < 0.5;
+    let density = haze.sun.a;
+    let saturated = -log(1.0 - GODRAYS_MOST) * n;
+    var illum = 0.0;
+    for (var i = 0.0; i < n; i += 1.0) {
+        let t = i / n * length_;
+        let p = origin + ray * t;
+        // Lit or in shade, as a shadow map decides: under a gap the canopy lets through.
+        var lit = smoothstep(0.6, 0.9, opening(p, beam));
+        if (lit > 0.001 && own) {
+            lit *= godrays_sunlight(p);
+        }
+        illum += lit * length_ * density * pow(1.0 - t / GODRAYS_FAR, GODRAYS_ATTENUATION);
+        if (illum > saturated) {
+            break;
+        }
+    }
+    let amount = clamp(1.0 - exp(-illum / n), 0.0, GODRAYS_MOST);
+    return vec4f(haze.sun.rgb * amount, 1.0 - amount);
 }
 
 @fragment
@@ -84,6 +216,11 @@ fn fs_march(in: FullscreenOut) -> @location(0) vec4f {
     // Close cameras look along the forest floor: the light hangs in the whole view, the
     // sky included, out to where the haze takes over.
     let reach = mix(96.0, 260.0, close);
+    // Under a painted canopy close cameras see sunbeams (`godrays`).
+    if (haze.canopy.w > 0.5 && close > 0.5) {
+        let far = world_at(in.uv, min(depth, GODRAYS_FAR));
+        return godrays(view.eye.xyz, normalize(far - view.eye.xyz), length(far - view.eye.xyz), in.clip.xy);
+    }
     let end = world_at(in.uv, select(depth, reach, sky));
     let origin = view.eye.xyz;
     let ray = normalize(end - origin);

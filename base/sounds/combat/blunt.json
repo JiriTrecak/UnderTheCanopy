@@ -1,0 +1,20 @@
+{
+  "id": "sound.combat.blunt",
+  "category": "world",
+  "note": "A heavy war hammer smashing into a reinforced shield: a solid steel-and-wood impact, a deep punchy thud with a hard metallic clank on top. Short and weighty, the low end felt as much as heard, clearly audible at full level. No swing whoosh before it, no long ringing tail.",
+  "volume": [
+    0.75,
+    0.9
+  ],
+  "pitch": [
+    0.93,
+    1.07
+  ],
+  "limit": 4,
+  "clips": [
+    "asset.audio.combat.blunt-3",
+    "asset.audio.combat.blunt-1",
+    "asset.audio.combat.blunt-2",
+    "asset.audio.combat.blunt-4"
+  ]
+}

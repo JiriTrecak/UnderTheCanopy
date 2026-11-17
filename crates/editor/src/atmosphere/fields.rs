@@ -297,6 +297,8 @@ const SECTIONS: &[Section] = &[
                 "0 clips",
             ),
             ("/grade/vignette", "Vignette", Number(0.0, 1.0, 0.01), ""),
+            ("/grade/curve", "Filmic curve", Number(0.0, 1.0, 0.01), ""),
+            ("/grade/clarity", "Clarity", Number(0.0, 1.0, 0.01), ""),
         ],
     },
     Section {
@@ -345,6 +347,12 @@ const SECTIONS: &[Section] = &[
                 "/shafts/heightFalloff",
                 "Height falloff",
                 Number(0.5, 24.0, 0.1),
+                "",
+            ),
+            (
+                "/shafts/shaftElevation",
+                "Shaft angle",
+                Number(10.0, 90.0, 1.0),
                 "",
             ),
         ],

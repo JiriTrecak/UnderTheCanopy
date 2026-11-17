@@ -1,0 +1,8 @@
+{
+  "id": "sound.alerts.limit-reached",
+  "category": "interface",
+  "cooldown": 1.5,
+  "clips": [
+    "asset.audio.voice.alerts-limit-reached-1"
+  ]
+}

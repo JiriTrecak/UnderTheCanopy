@@ -414,7 +414,9 @@ What the scene uses for it:
 - **Motes:** dust in the beams and falling maple leaves (`motes` in the biome).
 - **Surroundings:** the biome's distant rings now use the look-dev trunk, without the old fly agarics and logs, with a warmer haze.
 
-Still to do: the overhead leaf sheet beyond the map is the old procedural one; a painted far-forest backdrop; leaf litter that piles where the falling leaves land is not attempted.
+The forest beyond the map is now a painted backdrop (D177, 2026-11-13, from canopy concept 4, "painted"): rings of single trunk cards that sink darker into the deep forest the further out they stand, a canopy of leaf cut-outs in layers with clearings, a sky dome behind, and sunbeams through the clearings from the haze pass. Every painting is flat colour, lit by the atmosphere, so it holds at every hour. It shows only towards the horizon, never in the RTS view.
+
+Still to do: leaf litter that piles where the falling leaves land is not attempted.
 
 ## Underleaf: the campaign's forest biome (2026-10-22)
 

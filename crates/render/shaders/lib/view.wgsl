@@ -5,7 +5,7 @@ struct View {
     inv_view_proj: mat4x4f,
     // xyz camera position; w: seconds
     eye: vec4f,
-    // xyz view direction
+    // xyz view direction; w: the focus distance (eye to the camera's target)
     forward: vec4f,
     // scene (internal) resolution: width, height, 1/width, 1/height
     scene: vec4f,

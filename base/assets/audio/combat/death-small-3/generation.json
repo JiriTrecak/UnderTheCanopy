@@ -1,0 +1,40 @@
+{
+  "provider": "elevenlabs",
+  "kind": "effect",
+  "spec": {
+    "name": "combat-death-small-3",
+    "kind": "effect",
+    "prompt": "A small armoured creature killed: a short crack of its shell giving way, then its body falling onto soft forest ground with a light thud and a quick final rustle. Simple and quiet. No voice, no squeal, no gore. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+    "seconds": 1.2,
+    "influence": 0.7,
+    "takes": 1,
+    "dir": "base/assets/audio/combat/death-small-3",
+    "id": "asset.audio.combat.death-small-3",
+    "title": "Combat: death-small 3",
+    "event": {
+      "id": "sound.combat.death-small",
+      "category": "world",
+      "note": "A small armoured creature killed: a short crack of its shell giving way, then its body falling onto soft forest ground with a light thud and a quick final rustle. Simple and quiet. No voice, no squeal, no gore.",
+      "volume": [
+        0.75,
+        0.9
+      ],
+      "pitch": [
+        0.93,
+        1.07
+      ],
+      "limit": 3
+    }
+  },
+  "takes": [
+    "take-1.mp3"
+  ],
+  "picked": "take-1.mp3",
+  "request": {
+    "text": "A small armoured creature killed: a short crack of its shell giving way, then its body falling onto soft forest ground with a light thud and a quick final rustle. Simple and quiet. No voice, no squeal, no gore. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+    "model_id": "eleven_text_to_sound_v2",
+    "prompt_influence": 0.7,
+    "duration_seconds": 1.2
+  },
+  "endpoint": "/v1/sound-generation"
+}

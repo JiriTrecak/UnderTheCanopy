@@ -249,6 +249,7 @@ impl InMatch {
         // Effects, world UI, the minimap's background and the portrait image, before the
         // world moves to the simulation thread and before any live model is drawn.
         let mut live = LiveScene::default();
+        live.set_playable(loaded.scene.playable);
         {
             let _span = tracing::info_span!("match_effects").entered();
             // The effects the match can reach, loaded by the loader when it had the GPU.

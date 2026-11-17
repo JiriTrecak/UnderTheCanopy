@@ -33,7 +33,8 @@
       "Ant Workers have their own voice.",
       "The ants' army is being reforged: the War Nest trains the new Warrior, a chitin knight with a spiked sword, and the Spitter.",
       "Units and buildings under attack blink red on the minimap.",
-      "A hero levelling up now sounds it, with a deep boom."
+      "A hero levelling up now sounds it, with a deep boom.",
+      "Close-up views show a painted forest beyond the map, with sunbeams falling through clearings in the canopy."
     ],
     "improved": [
       "Big battles run steadier: the simulation and falling bodies get priority, and settled bodies cost nothing",
@@ -79,8 +80,10 @@
       "Unit speeds follow clear tiers: heroes are as quick as the army, siege is slow, flyers are fast.",
       "Workers gnaw fruit faster to match their new speed; ten workers still saturate a fruit.",
       "Pestering a unit plays its complaints in order, Warcraft style.",
+      "The forest around a map no longer shows black under the fog of war.",
       "The minimap shows Substance Deposits and Substance Wells in violet.",
       "The fog of war glides smoothly as units move instead of stepping.",
+      "The atmosphere editor shows maps through the RTS or third-person camera, with filmic curve and clarity controls.",
       "Ponds are deep emerald with darker patches, and sunlight gathers in soft glowing streaks that drift across the bed."
     ],
     "fixed": [

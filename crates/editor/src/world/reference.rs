@@ -312,6 +312,7 @@ pub fn parse_preset(text: &str) -> Result<Camera, String> {
         yaw: yaw.to_radians(),
         pitch: pitch.unwrap_or(GAME_PITCH_DEGREES).to_radians(),
         lens: Some(fov),
+        close: false,
     })
 }
 
@@ -492,6 +493,7 @@ mod tests {
             yaw: 0.3,
             pitch: 1.2,
             lens: Some(22.0),
+            close: false,
         };
         let back = parse_preset(&format!(
             "--map canyon-bench {} --hour 16.5",

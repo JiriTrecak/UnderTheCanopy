@@ -1,6 +1,8 @@
 //! The viewer's fog of war on the render thread: follows the view's `FogView` by revision
 //! and hands the renderer only the cells that changed (bridge decks fold into the ground
-//! cell under them: in sight when any floor is, as the old flat overview).
+//! cell under them: in sight when any floor is, as the old flat overview). The map's frame
+//! beyond its playable area, where nothing can stand, is drawn in sight: it is scenery,
+//! never news.
 
 use canopy_render::{Gpu, Renderer, fog::FogCells};
 use canopy_sim::view::FogView;
@@ -11,12 +13,29 @@ pub struct FogFeed {
     size: u32,
     flat: Vec<u8>,
     changed: Vec<u32>,
+    /// The playable area: min x, max x, min z, max z (cells); `None` fogs the whole map.
+    playable: Option<[u32; 4]>,
 }
 
 impl FogFeed {
     /// Sends the whole fog next time (the world jumped: a replay seek).
     pub fn forget(&mut self) {
         self.revision = None;
+    }
+
+    /// The map's playable area (min x, max x, min z, max z in cells, as
+    /// `LoadedScene::playable`): the frame beyond it shows in sight.
+    pub fn set_playable(&mut self, playable: [f32; 4]) {
+        self.playable = Some(playable.map(|v| v.max(0.0) as u32));
+        self.revision = None;
+    }
+
+    fn in_frame(&self, cell: u32, size: u32) -> bool {
+        let Some([x0, x1, z0, z1]) = self.playable else {
+            return false;
+        };
+        let (x, z) = (cell % size, cell / size);
+        x < x0 || x > x1 || z < z0 || z > z1
     }
 
     /// Brings the renderer's fog to `fog` (`None`: observers see everything).
@@ -49,6 +68,9 @@ impl FogFeed {
                             None => continue,
                         }
                     };
+                    if self.in_frame(cell, fog.size) {
+                        continue;
+                    }
                     self.flat[cell as usize] = fog.flat(cell);
                     self.changed.push(cell);
                 }
@@ -70,6 +92,13 @@ impl FogFeed {
                     let node = fog.cells.get(cells + i).copied().unwrap_or(0);
                     if let Some(flat) = self.flat.get_mut(cell as usize) {
                         *flat = (*flat).max(node);
+                    }
+                }
+                if self.playable.is_some() {
+                    for cell in 0..cells as u32 {
+                        if self.in_frame(cell, fog.size) {
+                            self.flat[cell as usize] = 2;
+                        }
                     }
                 }
                 renderer.set_fog(

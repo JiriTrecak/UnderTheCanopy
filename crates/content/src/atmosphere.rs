@@ -222,6 +222,16 @@ pub struct Grade {
     pub highlight_tint: String,
     pub split_strength: f64,
     pub vignette: f64,
+    /// A filmic S-curve on brightness (0–1); 0 or absent: none.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub curve: f64,
+    /// Local contrast against the wide surroundings (0–1); 0 or absent: none.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub clarity: f64,
+}
+
+fn is_zero(v: &f64) -> bool {
+    *v == 0.0
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]

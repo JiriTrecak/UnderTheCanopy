@@ -1,0 +1,8 @@
+{
+  "id": "sound.alerts.under-attack",
+  "category": "interface",
+  "clips": [
+    "asset.audio.voice.alerts-under-attack-1",
+    "asset.audio.voice.alerts-under-attack-2"
+  ]
+}

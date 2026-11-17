@@ -94,6 +94,16 @@
   "modelScale": 2.32,
   "presentation": {
     "castContact": 0.5,
-    "impactEffect": "effect.ants.kit.hit-heavy"
+    "impactEffect": "effect.ants.kit.hit-heavy",
+    "sounds": [
+      {
+        "sound": "sound.combat.bite",
+        "on": "impact"
+      },
+      {
+        "sound": "sound.combat.death-small",
+        "on": "death"
+      }
+    ]
   }
 }

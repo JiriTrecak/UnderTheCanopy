@@ -1,0 +1,17 @@
+{
+  "id": "asset.textures.backdrop-wood-grave-trunks",
+  "name": "Wood Grave backdrop trunks",
+  "kind": "texture",
+  "tags": [
+    "backdrop",
+    "imagegen"
+  ],
+  "resources": [
+    {
+      "role": "image",
+      "index": 1,
+      "format": "png"
+    }
+  ],
+  "license": "Original ImageGen (gpt-image-2.5) painting for Under the Canopy, flat colour."
+}

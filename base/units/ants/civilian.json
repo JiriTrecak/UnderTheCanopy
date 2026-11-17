@@ -23,5 +23,13 @@
     "height": 5.6
   },
   "modelScale": 2.79,
-  "experienceYield": 0
+  "experienceYield": 0,
+  "presentation": {
+    "sounds": [
+      {
+        "sound": "sound.combat.death-small",
+        "on": "death"
+      }
+    ]
+  }
 }

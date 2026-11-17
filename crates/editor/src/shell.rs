@@ -807,7 +807,10 @@ impl Shell {
             self.scene = Some(crate::stage::SceneShot {
                 root: request.stage.clone(),
                 scene: scene.clone(),
-                camera: session.camera,
+                camera: crate::map::Camera {
+                    close: request.close,
+                    ..session.camera
+                },
                 ground,
                 size: request.size,
                 overlay: Default::default(),
@@ -3338,7 +3341,19 @@ impl Shell {
     /// Shows the atmosphere workbenches' stages in `layout` (one, hours, compare) at
     /// `hour`, on map `stage` when given (captures).
     pub fn set_atmosphere_view(&mut self, layout: &str, hour: f32, stage: Option<&str>) {
-        use crate::atmosphere::workbench::Layout;
+        self.set_atmosphere_camera(layout, hour, stage, false);
+    }
+
+    /// As [`Self::set_atmosphere_view`], seen through the game's third-person view when
+    /// `close` (captures).
+    pub fn set_atmosphere_camera(
+        &mut self,
+        layout: &str,
+        hour: f32,
+        stage: Option<&str>,
+        close: bool,
+    ) {
+        use crate::atmosphere::workbench::{Layout, StageCamera};
         let layout = match layout {
             "hours" => Layout::Hours,
             "compare" => Layout::Compare,
@@ -3350,9 +3365,18 @@ impl Shell {
                 .entry(document.clone())
                 .or_insert_with(|| crate::atmosphere::workbench::Session::new(&document));
         }
+        let camera = if close {
+            StageCamera::ThirdPerson
+        } else {
+            StageCamera::Rts
+        };
         for session in self.atmospheres.values_mut() {
             session.layout = layout;
             session.hour = hour;
+            if session.camera != camera {
+                session.camera = camera;
+                session.reframe = true;
+            }
             if let Some(stage) = stage {
                 session.stage = Some(stage.to_string());
             }

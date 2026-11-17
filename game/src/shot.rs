@@ -273,6 +273,7 @@ pub fn run(options: &Options, paths: &Paths, out: &Path, size: [u32; 2]) -> Resu
         None => view::frame(&mut camera, aspect, &loaded.scene),
     };
     let mut live = LiveScene::default();
+    live.set_playable(loaded.scene.playable);
     live.eye = Some(camera_view.eye);
     live.view = Some(camera_view.view_projection);
     live.attach_world_ui(

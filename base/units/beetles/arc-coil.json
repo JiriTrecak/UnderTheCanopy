@@ -46,7 +46,13 @@
   "modelScale": 1.6,
   "presentation": {
     "launchEffect": "effect.beetles.weapons.arc",
-    "impactEffect": "effect.beetles.weapons.arc-impact"
+    "impactEffect": "effect.beetles.weapons.arc-impact",
+    "sounds": [
+      {
+        "sound": "sound.combat.spark",
+        "on": "impact"
+      }
+    ]
   },
   "selectable": false
 }

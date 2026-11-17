@@ -1,0 +1,40 @@
+{
+  "provider": "elevenlabs",
+  "kind": "effect",
+  "spec": {
+    "name": "combat-death-large-4",
+    "kind": "effect",
+    "prompt": "A big armoured beast collapsing: a heavy crack of thick shell, then a big body crashing onto soft earth with a deep, solid thump and a short settling of dirt. Weighty and final. No roar, no voice. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+    "seconds": 1.5,
+    "influence": 0.7,
+    "takes": 1,
+    "dir": "base/assets/audio/combat/death-large-4",
+    "id": "asset.audio.combat.death-large-4",
+    "title": "Combat: death-large 4",
+    "event": {
+      "id": "sound.combat.death-large",
+      "category": "world",
+      "note": "A big armoured beast collapsing: a heavy crack of thick shell, then a big body crashing onto soft earth with a deep, solid thump and a short settling of dirt. Weighty and final. No roar, no voice.",
+      "volume": [
+        0.75,
+        0.9
+      ],
+      "pitch": [
+        0.93,
+        1.07
+      ],
+      "limit": 3
+    }
+  },
+  "takes": [
+    "take-1.mp3"
+  ],
+  "picked": "take-1.mp3",
+  "request": {
+    "text": "A big armoured beast collapsing: a heavy crack of thick shell, then a big body crashing onto soft earth with a deep, solid thump and a short settling of dirt. Weighty and final. No roar, no voice. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+    "model_id": "eleven_text_to_sound_v2",
+    "prompt_influence": 0.7,
+    "duration_seconds": 1.5
+  },
+  "endpoint": "/v1/sound-generation"
+}

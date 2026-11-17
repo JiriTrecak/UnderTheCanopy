@@ -1,0 +1,1204 @@
+{
+  "items": [
+    {
+      "name": "combat-acid-1",
+      "kind": "effect",
+      "prompt": "A thick gob of acid splashing onto armour: a wet, heavy splat followed by a short, fierce fizzing sizzle as it eats into the surface, like acid poured on hot metal, fading out within half a second. One splash, not a spray. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 1.0,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/acid-1",
+      "id": "asset.audio.combat.acid-1",
+      "title": "Combat: acid 1",
+      "event": {
+        "id": "sound.combat.acid",
+        "category": "world",
+        "note": "A thick gob of acid splashing onto armour: a wet, heavy splat followed by a short, fierce fizzing sizzle as it eats into the surface, like acid poured on hot metal, fading out within half a second. One splash, not a spray.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 4
+      }
+    },
+    {
+      "name": "combat-acid-2",
+      "kind": "effect",
+      "prompt": "A thick gob of acid splashing onto armour: a wet, heavy splat followed by a short, fierce fizzing sizzle as it eats into the surface, like acid poured on hot metal, fading out within half a second. One splash, not a spray. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 1.0,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/acid-2",
+      "id": "asset.audio.combat.acid-2",
+      "title": "Combat: acid 2",
+      "event": {
+        "id": "sound.combat.acid",
+        "category": "world",
+        "note": "A thick gob of acid splashing onto armour: a wet, heavy splat followed by a short, fierce fizzing sizzle as it eats into the surface, like acid poured on hot metal, fading out within half a second. One splash, not a spray.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 4
+      }
+    },
+    {
+      "name": "combat-acid-3",
+      "kind": "effect",
+      "prompt": "A thick gob of acid splashing onto armour: a wet, heavy splat followed by a short, fierce fizzing sizzle as it eats into the surface, like acid poured on hot metal, fading out within half a second. One splash, not a spray. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 1.0,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/acid-3",
+      "id": "asset.audio.combat.acid-3",
+      "title": "Combat: acid 3",
+      "event": {
+        "id": "sound.combat.acid",
+        "category": "world",
+        "note": "A thick gob of acid splashing onto armour: a wet, heavy splat followed by a short, fierce fizzing sizzle as it eats into the surface, like acid poured on hot metal, fading out within half a second. One splash, not a spray.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 4
+      }
+    },
+    {
+      "name": "combat-acid-4",
+      "kind": "effect",
+      "prompt": "A thick gob of acid splashing onto armour: a wet, heavy splat followed by a short, fierce fizzing sizzle as it eats into the surface, like acid poured on hot metal, fading out within half a second. One splash, not a spray. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 1.0,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/acid-4",
+      "id": "asset.audio.combat.acid-4",
+      "title": "Combat: acid 4",
+      "event": {
+        "id": "sound.combat.acid",
+        "category": "world",
+        "note": "A thick gob of acid splashing onto armour: a wet, heavy splat followed by a short, fierce fizzing sizzle as it eats into the surface, like acid poured on hot metal, fading out within half a second. One splash, not a spray.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 4
+      }
+    },
+    {
+      "name": "combat-bite-1",
+      "kind": "effect",
+      "prompt": "Powerful jaws clamping shut on hard armour: two sharp, hard mandibles snap together on a crab-like shell. A loud, crisp crack and crunch of hard shell, like a big crab claw crushing a walnut, very short, with a small gritty crunch after it. No growl, no slurping, no wet gore. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 1.0,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/bite-1",
+      "id": "asset.audio.combat.bite-1",
+      "title": "Combat: bite 1",
+      "event": {
+        "id": "sound.combat.bite",
+        "category": "world",
+        "note": "Powerful jaws clamping shut on hard armour: two sharp, hard mandibles snap together on a crab-like shell. A loud, crisp crack and crunch of hard shell, like a big crab claw crushing a walnut, very short, with a small gritty crunch after it. No growl, no slurping, no wet gore.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 4
+      }
+    },
+    {
+      "name": "combat-bite-2",
+      "kind": "effect",
+      "prompt": "Powerful jaws clamping shut on hard armour: two sharp, hard mandibles snap together on a crab-like shell. A loud, crisp crack and crunch of hard shell, like a big crab claw crushing a walnut, very short, with a small gritty crunch after it. No growl, no slurping, no wet gore. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 1.0,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/bite-2",
+      "id": "asset.audio.combat.bite-2",
+      "title": "Combat: bite 2",
+      "event": {
+        "id": "sound.combat.bite",
+        "category": "world",
+        "note": "Powerful jaws clamping shut on hard armour: two sharp, hard mandibles snap together on a crab-like shell. A loud, crisp crack and crunch of hard shell, like a big crab claw crushing a walnut, very short, with a small gritty crunch after it. No growl, no slurping, no wet gore.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 4
+      }
+    },
+    {
+      "name": "combat-bite-3",
+      "kind": "effect",
+      "prompt": "Powerful jaws clamping shut on hard armour: two sharp, hard mandibles snap together on a crab-like shell. A loud, crisp crack and crunch of hard shell, like a big crab claw crushing a walnut, very short, with a small gritty crunch after it. No growl, no slurping, no wet gore. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 1.0,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/bite-3",
+      "id": "asset.audio.combat.bite-3",
+      "title": "Combat: bite 3",
+      "event": {
+        "id": "sound.combat.bite",
+        "category": "world",
+        "note": "Powerful jaws clamping shut on hard armour: two sharp, hard mandibles snap together on a crab-like shell. A loud, crisp crack and crunch of hard shell, like a big crab claw crushing a walnut, very short, with a small gritty crunch after it. No growl, no slurping, no wet gore.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 4
+      }
+    },
+    {
+      "name": "combat-bite-4",
+      "kind": "effect",
+      "prompt": "Powerful jaws clamping shut on hard armour: two sharp, hard mandibles snap together on a crab-like shell. A loud, crisp crack and crunch of hard shell, like a big crab claw crushing a walnut, very short, with a small gritty crunch after it. No growl, no slurping, no wet gore. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 1.0,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/bite-4",
+      "id": "asset.audio.combat.bite-4",
+      "title": "Combat: bite 4",
+      "event": {
+        "id": "sound.combat.bite",
+        "category": "world",
+        "note": "Powerful jaws clamping shut on hard armour: two sharp, hard mandibles snap together on a crab-like shell. A loud, crisp crack and crunch of hard shell, like a big crab claw crushing a walnut, very short, with a small gritty crunch after it. No growl, no slurping, no wet gore.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 4
+      }
+    },
+    {
+      "name": "combat-blade-1",
+      "kind": "effect",
+      "prompt": "A sword strike landing on armour: a sharp steel blade hits a hard armour plate. A bright, cutting metallic clang with a crisp slicing edge right at the start, then a short metallic ring that dies away within half a second. Mid-heavy and satisfying, like a classic fantasy melee hit. No swoosh before the hit, no second hit. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 1.0,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/blade-1",
+      "id": "asset.audio.combat.blade-1",
+      "title": "Combat: blade 1",
+      "event": {
+        "id": "sound.combat.blade",
+        "category": "world",
+        "note": "A sword strike landing on armour: a sharp steel blade hits a hard armour plate. A bright, cutting metallic clang with a crisp slicing edge right at the start, then a short metallic ring that dies away within half a second. Mid-heavy and satisfying, like a classic fantasy melee hit. No swoosh before the hit, no second hit.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 4
+      }
+    },
+    {
+      "name": "combat-blade-2",
+      "kind": "effect",
+      "prompt": "A sword strike landing on armour: a sharp steel blade hits a hard armour plate. A bright, cutting metallic clang with a crisp slicing edge right at the start, then a short metallic ring that dies away within half a second. Mid-heavy and satisfying, like a classic fantasy melee hit. No swoosh before the hit, no second hit. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 1.0,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/blade-2",
+      "id": "asset.audio.combat.blade-2",
+      "title": "Combat: blade 2",
+      "event": {
+        "id": "sound.combat.blade",
+        "category": "world",
+        "note": "A sword strike landing on armour: a sharp steel blade hits a hard armour plate. A bright, cutting metallic clang with a crisp slicing edge right at the start, then a short metallic ring that dies away within half a second. Mid-heavy and satisfying, like a classic fantasy melee hit. No swoosh before the hit, no second hit.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 4
+      }
+    },
+    {
+      "name": "combat-blade-3",
+      "kind": "effect",
+      "prompt": "A sword strike landing on armour: a sharp steel blade hits a hard armour plate. A bright, cutting metallic clang with a crisp slicing edge right at the start, then a short metallic ring that dies away within half a second. Mid-heavy and satisfying, like a classic fantasy melee hit. No swoosh before the hit, no second hit. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 1.0,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/blade-3",
+      "id": "asset.audio.combat.blade-3",
+      "title": "Combat: blade 3",
+      "event": {
+        "id": "sound.combat.blade",
+        "category": "world",
+        "note": "A sword strike landing on armour: a sharp steel blade hits a hard armour plate. A bright, cutting metallic clang with a crisp slicing edge right at the start, then a short metallic ring that dies away within half a second. Mid-heavy and satisfying, like a classic fantasy melee hit. No swoosh before the hit, no second hit.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 4
+      }
+    },
+    {
+      "name": "combat-blade-4",
+      "kind": "effect",
+      "prompt": "A sword strike landing on armour: a sharp steel blade hits a hard armour plate. A bright, cutting metallic clang with a crisp slicing edge right at the start, then a short metallic ring that dies away within half a second. Mid-heavy and satisfying, like a classic fantasy melee hit. No swoosh before the hit, no second hit. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 1.0,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/blade-4",
+      "id": "asset.audio.combat.blade-4",
+      "title": "Combat: blade 4",
+      "event": {
+        "id": "sound.combat.blade",
+        "category": "world",
+        "note": "A sword strike landing on armour: a sharp steel blade hits a hard armour plate. A bright, cutting metallic clang with a crisp slicing edge right at the start, then a short metallic ring that dies away within half a second. Mid-heavy and satisfying, like a classic fantasy melee hit. No swoosh before the hit, no second hit.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 4
+      }
+    },
+    {
+      "name": "combat-blunt-1",
+      "kind": "effect",
+      "prompt": "A heavy war hammer smashing into a reinforced shield: a solid steel-and-wood impact, a deep punchy thud with a hard metallic clank on top. Short and weighty, the low end felt as much as heard, clearly audible at full level. No swing whoosh before it, no long ringing tail. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 1.0,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/blunt-1",
+      "id": "asset.audio.combat.blunt-1",
+      "title": "Combat: blunt 1",
+      "event": {
+        "id": "sound.combat.blunt",
+        "category": "world",
+        "note": "A heavy war hammer smashing into a reinforced shield: a solid steel-and-wood impact, a deep punchy thud with a hard metallic clank on top. Short and weighty, the low end felt as much as heard, clearly audible at full level. No swing whoosh before it, no long ringing tail.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 4
+      }
+    },
+    {
+      "name": "combat-blunt-2",
+      "kind": "effect",
+      "prompt": "A heavy war hammer smashing into a reinforced shield: a solid steel-and-wood impact, a deep punchy thud with a hard metallic clank on top. Short and weighty, the low end felt as much as heard, clearly audible at full level. No swing whoosh before it, no long ringing tail. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 1.0,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/blunt-2",
+      "id": "asset.audio.combat.blunt-2",
+      "title": "Combat: blunt 2",
+      "event": {
+        "id": "sound.combat.blunt",
+        "category": "world",
+        "note": "A heavy war hammer smashing into a reinforced shield: a solid steel-and-wood impact, a deep punchy thud with a hard metallic clank on top. Short and weighty, the low end felt as much as heard, clearly audible at full level. No swing whoosh before it, no long ringing tail.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 4
+      }
+    },
+    {
+      "name": "combat-blunt-3",
+      "kind": "effect",
+      "prompt": "A heavy war hammer smashing into a reinforced shield: a solid steel-and-wood impact, a deep punchy thud with a hard metallic clank on top. Short and weighty, the low end felt as much as heard, clearly audible at full level. No swing whoosh before it, no long ringing tail. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 1.0,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/blunt-3",
+      "id": "asset.audio.combat.blunt-3",
+      "title": "Combat: blunt 3",
+      "event": {
+        "id": "sound.combat.blunt",
+        "category": "world",
+        "note": "A heavy war hammer smashing into a reinforced shield: a solid steel-and-wood impact, a deep punchy thud with a hard metallic clank on top. Short and weighty, the low end felt as much as heard, clearly audible at full level. No swing whoosh before it, no long ringing tail.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 4
+      }
+    },
+    {
+      "name": "combat-blunt-4",
+      "kind": "effect",
+      "prompt": "A heavy war hammer smashing into a reinforced shield: a solid steel-and-wood impact, a deep punchy thud with a hard metallic clank on top. Short and weighty, the low end felt as much as heard, clearly audible at full level. No swing whoosh before it, no long ringing tail. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 1.0,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/blunt-4",
+      "id": "asset.audio.combat.blunt-4",
+      "title": "Combat: blunt 4",
+      "event": {
+        "id": "sound.combat.blunt",
+        "category": "world",
+        "note": "A heavy war hammer smashing into a reinforced shield: a solid steel-and-wood impact, a deep punchy thud with a hard metallic clank on top. Short and weighty, the low end felt as much as heard, clearly audible at full level. No swing whoosh before it, no long ringing tail.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 4
+      }
+    },
+    {
+      "name": "combat-building-collapse-1",
+      "kind": "effect",
+      "prompt": "A large building of packed earth and timber collapsing: beams crack and split, walls give way in a crumbling rumble, earth and rubble pour down and settle. Heavy but controlled. No explosion, no glass, no screams. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 2.5,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/building-collapse-1",
+      "id": "asset.audio.combat.building-collapse-1",
+      "title": "Combat: building-collapse 1",
+      "event": {
+        "id": "sound.combat.building-collapse",
+        "category": "world",
+        "note": "A large building of packed earth and timber collapsing: beams crack and split, walls give way in a crumbling rumble, earth and rubble pour down and settle. Heavy but controlled. No explosion, no glass, no screams.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 3
+      }
+    },
+    {
+      "name": "combat-building-collapse-2",
+      "kind": "effect",
+      "prompt": "A large building of packed earth and timber collapsing: beams crack and split, walls give way in a crumbling rumble, earth and rubble pour down and settle. Heavy but controlled. No explosion, no glass, no screams. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 2.5,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/building-collapse-2",
+      "id": "asset.audio.combat.building-collapse-2",
+      "title": "Combat: building-collapse 2",
+      "event": {
+        "id": "sound.combat.building-collapse",
+        "category": "world",
+        "note": "A large building of packed earth and timber collapsing: beams crack and split, walls give way in a crumbling rumble, earth and rubble pour down and settle. Heavy but controlled. No explosion, no glass, no screams.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 3
+      }
+    },
+    {
+      "name": "combat-building-collapse-3",
+      "kind": "effect",
+      "prompt": "A large building of packed earth and timber collapsing: beams crack and split, walls give way in a crumbling rumble, earth and rubble pour down and settle. Heavy but controlled. No explosion, no glass, no screams. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 2.5,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/building-collapse-3",
+      "id": "asset.audio.combat.building-collapse-3",
+      "title": "Combat: building-collapse 3",
+      "event": {
+        "id": "sound.combat.building-collapse",
+        "category": "world",
+        "note": "A large building of packed earth and timber collapsing: beams crack and split, walls give way in a crumbling rumble, earth and rubble pour down and settle. Heavy but controlled. No explosion, no glass, no screams.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 3
+      }
+    },
+    {
+      "name": "combat-building-collapse-4",
+      "kind": "effect",
+      "prompt": "A large building of packed earth and timber collapsing: beams crack and split, walls give way in a crumbling rumble, earth and rubble pour down and settle. Heavy but controlled. No explosion, no glass, no screams. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 2.5,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/building-collapse-4",
+      "id": "asset.audio.combat.building-collapse-4",
+      "title": "Combat: building-collapse 4",
+      "event": {
+        "id": "sound.combat.building-collapse",
+        "category": "world",
+        "note": "A large building of packed earth and timber collapsing: beams crack and split, walls give way in a crumbling rumble, earth and rubble pour down and settle. Heavy but controlled. No explosion, no glass, no screams.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 3
+      }
+    },
+    {
+      "name": "combat-death-large-1",
+      "kind": "effect",
+      "prompt": "A big armoured beast collapsing: a heavy crack of thick shell, then a big body crashing onto soft earth with a deep, solid thump and a short settling of dirt. Weighty and final. No roar, no voice. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 1.5,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/death-large-1",
+      "id": "asset.audio.combat.death-large-1",
+      "title": "Combat: death-large 1",
+      "event": {
+        "id": "sound.combat.death-large",
+        "category": "world",
+        "note": "A big armoured beast collapsing: a heavy crack of thick shell, then a big body crashing onto soft earth with a deep, solid thump and a short settling of dirt. Weighty and final. No roar, no voice.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 3
+      }
+    },
+    {
+      "name": "combat-death-large-2",
+      "kind": "effect",
+      "prompt": "A big armoured beast collapsing: a heavy crack of thick shell, then a big body crashing onto soft earth with a deep, solid thump and a short settling of dirt. Weighty and final. No roar, no voice. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 1.5,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/death-large-2",
+      "id": "asset.audio.combat.death-large-2",
+      "title": "Combat: death-large 2",
+      "event": {
+        "id": "sound.combat.death-large",
+        "category": "world",
+        "note": "A big armoured beast collapsing: a heavy crack of thick shell, then a big body crashing onto soft earth with a deep, solid thump and a short settling of dirt. Weighty and final. No roar, no voice.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 3
+      }
+    },
+    {
+      "name": "combat-death-large-3",
+      "kind": "effect",
+      "prompt": "A big armoured beast collapsing: a heavy crack of thick shell, then a big body crashing onto soft earth with a deep, solid thump and a short settling of dirt. Weighty and final. No roar, no voice. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 1.5,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/death-large-3",
+      "id": "asset.audio.combat.death-large-3",
+      "title": "Combat: death-large 3",
+      "event": {
+        "id": "sound.combat.death-large",
+        "category": "world",
+        "note": "A big armoured beast collapsing: a heavy crack of thick shell, then a big body crashing onto soft earth with a deep, solid thump and a short settling of dirt. Weighty and final. No roar, no voice.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 3
+      }
+    },
+    {
+      "name": "combat-death-large-4",
+      "kind": "effect",
+      "prompt": "A big armoured beast collapsing: a heavy crack of thick shell, then a big body crashing onto soft earth with a deep, solid thump and a short settling of dirt. Weighty and final. No roar, no voice. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 1.5,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/death-large-4",
+      "id": "asset.audio.combat.death-large-4",
+      "title": "Combat: death-large 4",
+      "event": {
+        "id": "sound.combat.death-large",
+        "category": "world",
+        "note": "A big armoured beast collapsing: a heavy crack of thick shell, then a big body crashing onto soft earth with a deep, solid thump and a short settling of dirt. Weighty and final. No roar, no voice.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 3
+      }
+    },
+    {
+      "name": "combat-death-machine-1",
+      "kind": "effect",
+      "prompt": "A small steam-powered war machine wrecked: metal plates buckle with a crunch, a pipe bursts in a sharp hiss of escaping steam, and a few loose metal parts clatter onto the ground. Short and clean, no explosion. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 1.5,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/death-machine-1",
+      "id": "asset.audio.combat.death-machine-1",
+      "title": "Combat: death-machine 1",
+      "event": {
+        "id": "sound.combat.death-machine",
+        "category": "world",
+        "note": "A small steam-powered war machine wrecked: metal plates buckle with a crunch, a pipe bursts in a sharp hiss of escaping steam, and a few loose metal parts clatter onto the ground. Short and clean, no explosion.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 3
+      }
+    },
+    {
+      "name": "combat-death-machine-2",
+      "kind": "effect",
+      "prompt": "A small steam-powered war machine wrecked: metal plates buckle with a crunch, a pipe bursts in a sharp hiss of escaping steam, and a few loose metal parts clatter onto the ground. Short and clean, no explosion. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 1.5,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/death-machine-2",
+      "id": "asset.audio.combat.death-machine-2",
+      "title": "Combat: death-machine 2",
+      "event": {
+        "id": "sound.combat.death-machine",
+        "category": "world",
+        "note": "A small steam-powered war machine wrecked: metal plates buckle with a crunch, a pipe bursts in a sharp hiss of escaping steam, and a few loose metal parts clatter onto the ground. Short and clean, no explosion.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 3
+      }
+    },
+    {
+      "name": "combat-death-machine-3",
+      "kind": "effect",
+      "prompt": "A small steam-powered war machine wrecked: metal plates buckle with a crunch, a pipe bursts in a sharp hiss of escaping steam, and a few loose metal parts clatter onto the ground. Short and clean, no explosion. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 1.5,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/death-machine-3",
+      "id": "asset.audio.combat.death-machine-3",
+      "title": "Combat: death-machine 3",
+      "event": {
+        "id": "sound.combat.death-machine",
+        "category": "world",
+        "note": "A small steam-powered war machine wrecked: metal plates buckle with a crunch, a pipe bursts in a sharp hiss of escaping steam, and a few loose metal parts clatter onto the ground. Short and clean, no explosion.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 3
+      }
+    },
+    {
+      "name": "combat-death-machine-4",
+      "kind": "effect",
+      "prompt": "A small steam-powered war machine wrecked: metal plates buckle with a crunch, a pipe bursts in a sharp hiss of escaping steam, and a few loose metal parts clatter onto the ground. Short and clean, no explosion. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 1.5,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/death-machine-4",
+      "id": "asset.audio.combat.death-machine-4",
+      "title": "Combat: death-machine 4",
+      "event": {
+        "id": "sound.combat.death-machine",
+        "category": "world",
+        "note": "A small steam-powered war machine wrecked: metal plates buckle with a crunch, a pipe bursts in a sharp hiss of escaping steam, and a few loose metal parts clatter onto the ground. Short and clean, no explosion.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 3
+      }
+    },
+    {
+      "name": "combat-death-small-1",
+      "kind": "effect",
+      "prompt": "A small armoured creature killed: a short crack of its shell giving way, then its body falling onto soft forest ground with a light thud and a quick final rustle. Simple and quiet. No voice, no squeal, no gore. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 1.2,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/death-small-1",
+      "id": "asset.audio.combat.death-small-1",
+      "title": "Combat: death-small 1",
+      "event": {
+        "id": "sound.combat.death-small",
+        "category": "world",
+        "note": "A small armoured creature killed: a short crack of its shell giving way, then its body falling onto soft forest ground with a light thud and a quick final rustle. Simple and quiet. No voice, no squeal, no gore.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 3
+      }
+    },
+    {
+      "name": "combat-death-small-2",
+      "kind": "effect",
+      "prompt": "A small armoured creature killed: a short crack of its shell giving way, then its body falling onto soft forest ground with a light thud and a quick final rustle. Simple and quiet. No voice, no squeal, no gore. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 1.2,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/death-small-2",
+      "id": "asset.audio.combat.death-small-2",
+      "title": "Combat: death-small 2",
+      "event": {
+        "id": "sound.combat.death-small",
+        "category": "world",
+        "note": "A small armoured creature killed: a short crack of its shell giving way, then its body falling onto soft forest ground with a light thud and a quick final rustle. Simple and quiet. No voice, no squeal, no gore.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 3
+      }
+    },
+    {
+      "name": "combat-death-small-3",
+      "kind": "effect",
+      "prompt": "A small armoured creature killed: a short crack of its shell giving way, then its body falling onto soft forest ground with a light thud and a quick final rustle. Simple and quiet. No voice, no squeal, no gore. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 1.2,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/death-small-3",
+      "id": "asset.audio.combat.death-small-3",
+      "title": "Combat: death-small 3",
+      "event": {
+        "id": "sound.combat.death-small",
+        "category": "world",
+        "note": "A small armoured creature killed: a short crack of its shell giving way, then its body falling onto soft forest ground with a light thud and a quick final rustle. Simple and quiet. No voice, no squeal, no gore.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 3
+      }
+    },
+    {
+      "name": "combat-death-small-4",
+      "kind": "effect",
+      "prompt": "A small armoured creature killed: a short crack of its shell giving way, then its body falling onto soft forest ground with a light thud and a quick final rustle. Simple and quiet. No voice, no squeal, no gore. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 1.2,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/death-small-4",
+      "id": "asset.audio.combat.death-small-4",
+      "title": "Combat: death-small 4",
+      "event": {
+        "id": "sound.combat.death-small",
+        "category": "world",
+        "note": "A small armoured creature killed: a short crack of its shell giving way, then its body falling onto soft forest ground with a light thud and a quick final rustle. Simple and quiet. No voice, no squeal, no gore.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 3
+      }
+    },
+    {
+      "name": "combat-magic-1",
+      "kind": "effect",
+      "prompt": "A small magic missile striking a target: a soft, round, bright impact like a muffled glassy pop, with a quick shimmering sparkle tail. Warm and pleasant, gentle, a fantasy caster's attack landing. No whoosh, no explosion, no long chime. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 1.0,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/magic-1",
+      "id": "asset.audio.combat.magic-1",
+      "title": "Combat: magic 1",
+      "event": {
+        "id": "sound.combat.magic",
+        "category": "world",
+        "note": "A small magic missile striking a target: a soft, round, bright impact like a muffled glassy pop, with a quick shimmering sparkle tail. Warm and pleasant, gentle, a fantasy caster's attack landing. No whoosh, no explosion, no long chime.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 4
+      }
+    },
+    {
+      "name": "combat-magic-2",
+      "kind": "effect",
+      "prompt": "A small magic missile striking a target: a soft, round, bright impact like a muffled glassy pop, with a quick shimmering sparkle tail. Warm and pleasant, gentle, a fantasy caster's attack landing. No whoosh, no explosion, no long chime. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 1.0,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/magic-2",
+      "id": "asset.audio.combat.magic-2",
+      "title": "Combat: magic 2",
+      "event": {
+        "id": "sound.combat.magic",
+        "category": "world",
+        "note": "A small magic missile striking a target: a soft, round, bright impact like a muffled glassy pop, with a quick shimmering sparkle tail. Warm and pleasant, gentle, a fantasy caster's attack landing. No whoosh, no explosion, no long chime.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 4
+      }
+    },
+    {
+      "name": "combat-magic-3",
+      "kind": "effect",
+      "prompt": "A small magic missile striking a target: a soft, round, bright impact like a muffled glassy pop, with a quick shimmering sparkle tail. Warm and pleasant, gentle, a fantasy caster's attack landing. No whoosh, no explosion, no long chime. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 1.0,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/magic-3",
+      "id": "asset.audio.combat.magic-3",
+      "title": "Combat: magic 3",
+      "event": {
+        "id": "sound.combat.magic",
+        "category": "world",
+        "note": "A small magic missile striking a target: a soft, round, bright impact like a muffled glassy pop, with a quick shimmering sparkle tail. Warm and pleasant, gentle, a fantasy caster's attack landing. No whoosh, no explosion, no long chime.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 4
+      }
+    },
+    {
+      "name": "combat-magic-4",
+      "kind": "effect",
+      "prompt": "A small magic missile striking a target: a soft, round, bright impact like a muffled glassy pop, with a quick shimmering sparkle tail. Warm and pleasant, gentle, a fantasy caster's attack landing. No whoosh, no explosion, no long chime. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 1.0,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/magic-4",
+      "id": "asset.audio.combat.magic-4",
+      "title": "Combat: magic 4",
+      "event": {
+        "id": "sound.combat.magic",
+        "category": "world",
+        "note": "A small magic missile striking a target: a soft, round, bright impact like a muffled glassy pop, with a quick shimmering sparkle tail. Warm and pleasant, gentle, a fantasy caster's attack landing. No whoosh, no explosion, no long chime.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 4
+      }
+    },
+    {
+      "name": "combat-pierce-1",
+      "kind": "effect",
+      "prompt": "An arrow striking a target: an arrowhead punches into a thick wooden shield. A short, hard, dull thwack with a tiny vibrating twang of the arrow shaft after it. No bow release, no whoosh of flight, a single arrow. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 1.0,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/pierce-1",
+      "id": "asset.audio.combat.pierce-1",
+      "title": "Combat: pierce 1",
+      "event": {
+        "id": "sound.combat.pierce",
+        "category": "world",
+        "note": "An arrow striking a target: an arrowhead punches into a thick wooden shield. A short, hard, dull thwack with a tiny vibrating twang of the arrow shaft after it. No bow release, no whoosh of flight, a single arrow.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 4
+      }
+    },
+    {
+      "name": "combat-pierce-2",
+      "kind": "effect",
+      "prompt": "An arrow striking a target: an arrowhead punches into a thick wooden shield. A short, hard, dull thwack with a tiny vibrating twang of the arrow shaft after it. No bow release, no whoosh of flight, a single arrow. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 1.0,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/pierce-2",
+      "id": "asset.audio.combat.pierce-2",
+      "title": "Combat: pierce 2",
+      "event": {
+        "id": "sound.combat.pierce",
+        "category": "world",
+        "note": "An arrow striking a target: an arrowhead punches into a thick wooden shield. A short, hard, dull thwack with a tiny vibrating twang of the arrow shaft after it. No bow release, no whoosh of flight, a single arrow.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 4
+      }
+    },
+    {
+      "name": "combat-pierce-3",
+      "kind": "effect",
+      "prompt": "An arrow striking a target: an arrowhead punches into a thick wooden shield. A short, hard, dull thwack with a tiny vibrating twang of the arrow shaft after it. No bow release, no whoosh of flight, a single arrow. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 1.0,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/pierce-3",
+      "id": "asset.audio.combat.pierce-3",
+      "title": "Combat: pierce 3",
+      "event": {
+        "id": "sound.combat.pierce",
+        "category": "world",
+        "note": "An arrow striking a target: an arrowhead punches into a thick wooden shield. A short, hard, dull thwack with a tiny vibrating twang of the arrow shaft after it. No bow release, no whoosh of flight, a single arrow.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 4
+      }
+    },
+    {
+      "name": "combat-pierce-4",
+      "kind": "effect",
+      "prompt": "An arrow striking a target: an arrowhead punches into a thick wooden shield. A short, hard, dull thwack with a tiny vibrating twang of the arrow shaft after it. No bow release, no whoosh of flight, a single arrow. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 1.0,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/pierce-4",
+      "id": "asset.audio.combat.pierce-4",
+      "title": "Combat: pierce 4",
+      "event": {
+        "id": "sound.combat.pierce",
+        "category": "world",
+        "note": "An arrow striking a target: an arrowhead punches into a thick wooden shield. A short, hard, dull thwack with a tiny vibrating twang of the arrow shaft after it. No bow release, no whoosh of flight, a single arrow.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 4
+      }
+    },
+    {
+      "name": "combat-shell-1",
+      "kind": "effect",
+      "prompt": "A mortar shell landing on soft ground: a solid, deep, earthy explosion thump, dirt and small stones thrown up and pattering back down. Short, punchy and controlled, a fantasy siege artillery impact. No long rumble, no glass, no metal debris. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 1.2,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/shell-1",
+      "id": "asset.audio.combat.shell-1",
+      "title": "Combat: shell 1",
+      "event": {
+        "id": "sound.combat.shell",
+        "category": "world",
+        "note": "A mortar shell landing on soft ground: a solid, deep, earthy explosion thump, dirt and small stones thrown up and pattering back down. Short, punchy and controlled, a fantasy siege artillery impact. No long rumble, no glass, no metal debris.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 4
+      }
+    },
+    {
+      "name": "combat-shell-2",
+      "kind": "effect",
+      "prompt": "A mortar shell landing on soft ground: a solid, deep, earthy explosion thump, dirt and small stones thrown up and pattering back down. Short, punchy and controlled, a fantasy siege artillery impact. No long rumble, no glass, no metal debris. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 1.2,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/shell-2",
+      "id": "asset.audio.combat.shell-2",
+      "title": "Combat: shell 2",
+      "event": {
+        "id": "sound.combat.shell",
+        "category": "world",
+        "note": "A mortar shell landing on soft ground: a solid, deep, earthy explosion thump, dirt and small stones thrown up and pattering back down. Short, punchy and controlled, a fantasy siege artillery impact. No long rumble, no glass, no metal debris.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 4
+      }
+    },
+    {
+      "name": "combat-shell-3",
+      "kind": "effect",
+      "prompt": "A mortar shell landing on soft ground: a solid, deep, earthy explosion thump, dirt and small stones thrown up and pattering back down. Short, punchy and controlled, a fantasy siege artillery impact. No long rumble, no glass, no metal debris. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 1.2,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/shell-3",
+      "id": "asset.audio.combat.shell-3",
+      "title": "Combat: shell 3",
+      "event": {
+        "id": "sound.combat.shell",
+        "category": "world",
+        "note": "A mortar shell landing on soft ground: a solid, deep, earthy explosion thump, dirt and small stones thrown up and pattering back down. Short, punchy and controlled, a fantasy siege artillery impact. No long rumble, no glass, no metal debris.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 4
+      }
+    },
+    {
+      "name": "combat-shell-4",
+      "kind": "effect",
+      "prompt": "A mortar shell landing on soft ground: a solid, deep, earthy explosion thump, dirt and small stones thrown up and pattering back down. Short, punchy and controlled, a fantasy siege artillery impact. No long rumble, no glass, no metal debris. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 1.2,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/shell-4",
+      "id": "asset.audio.combat.shell-4",
+      "title": "Combat: shell 4",
+      "event": {
+        "id": "sound.combat.shell",
+        "category": "world",
+        "note": "A mortar shell landing on soft ground: a solid, deep, earthy explosion thump, dirt and small stones thrown up and pattering back down. Short, punchy and controlled, a fantasy siege artillery impact. No long rumble, no glass, no metal debris.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 4
+      }
+    },
+    {
+      "name": "combat-spark-1",
+      "kind": "effect",
+      "prompt": "A bolt of electricity striking a target: a short, sharp crackling zap, the bright snap of a large spark jumping, with a brief electric sizzle after it. A fantasy lightning attack landing. No continuous buzzing or hum, no thunder. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 1.0,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/spark-1",
+      "id": "asset.audio.combat.spark-1",
+      "title": "Combat: spark 1",
+      "event": {
+        "id": "sound.combat.spark",
+        "category": "world",
+        "note": "A bolt of electricity striking a target: a short, sharp crackling zap, the bright snap of a large spark jumping, with a brief electric sizzle after it. A fantasy lightning attack landing. No continuous buzzing or hum, no thunder.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 4
+      }
+    },
+    {
+      "name": "combat-spark-2",
+      "kind": "effect",
+      "prompt": "A bolt of electricity striking a target: a short, sharp crackling zap, the bright snap of a large spark jumping, with a brief electric sizzle after it. A fantasy lightning attack landing. No continuous buzzing or hum, no thunder. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 1.0,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/spark-2",
+      "id": "asset.audio.combat.spark-2",
+      "title": "Combat: spark 2",
+      "event": {
+        "id": "sound.combat.spark",
+        "category": "world",
+        "note": "A bolt of electricity striking a target: a short, sharp crackling zap, the bright snap of a large spark jumping, with a brief electric sizzle after it. A fantasy lightning attack landing. No continuous buzzing or hum, no thunder.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 4
+      }
+    },
+    {
+      "name": "combat-spark-3",
+      "kind": "effect",
+      "prompt": "A bolt of electricity striking a target: a short, sharp crackling zap, the bright snap of a large spark jumping, with a brief electric sizzle after it. A fantasy lightning attack landing. No continuous buzzing or hum, no thunder. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 1.0,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/spark-3",
+      "id": "asset.audio.combat.spark-3",
+      "title": "Combat: spark 3",
+      "event": {
+        "id": "sound.combat.spark",
+        "category": "world",
+        "note": "A bolt of electricity striking a target: a short, sharp crackling zap, the bright snap of a large spark jumping, with a brief electric sizzle after it. A fantasy lightning attack landing. No continuous buzzing or hum, no thunder.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 4
+      }
+    },
+    {
+      "name": "combat-spark-4",
+      "kind": "effect",
+      "prompt": "A bolt of electricity striking a target: a short, sharp crackling zap, the bright snap of a large spark jumping, with a brief electric sizzle after it. A fantasy lightning attack landing. No continuous buzzing or hum, no thunder. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+      "seconds": 1.0,
+      "influence": 0.7,
+      "takes": 1,
+      "dir": "base/assets/audio/combat/spark-4",
+      "id": "asset.audio.combat.spark-4",
+      "title": "Combat: spark 4",
+      "event": {
+        "id": "sound.combat.spark",
+        "category": "world",
+        "note": "A bolt of electricity striking a target: a short, sharp crackling zap, the bright snap of a large spark jumping, with a brief electric sizzle after it. A fantasy lightning attack landing. No continuous buzzing or hum, no thunder.",
+        "volume": [
+          0.75,
+          0.9
+        ],
+        "pitch": [
+          0.93,
+          1.07
+        ],
+        "limit": 4
+      }
+    }
+  ]
+}

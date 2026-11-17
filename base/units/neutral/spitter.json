@@ -43,6 +43,16 @@
     "projectile": "effect.weapon.silk",
     "projectileSocket": "socket_projectile",
     "launchEffect": "effect.weapons.silk-flight",
-    "impactEffect": "effect.weapons.splinter-hit"
+    "impactEffect": "effect.weapons.splinter-hit",
+    "sounds": [
+      {
+        "sound": "sound.combat.acid",
+        "on": "impact"
+      },
+      {
+        "sound": "sound.combat.death-small",
+        "on": "death"
+      }
+    ]
   }
 }

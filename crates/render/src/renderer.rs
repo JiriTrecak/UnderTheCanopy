@@ -68,6 +68,7 @@ impl Environment {
                 bloom: biome.bloom,
                 contact: biome.contact,
                 atmosphere: biome.atmosphere,
+                clarity: biome.grade.clarity,
             },
             openings: crate::environment::canopy_openings(&biome.canopy, OPENINGS_SIZE),
             lighting: resolved,
@@ -1075,6 +1076,8 @@ impl Renderer {
         self.terrain = upload.terrain;
         self.water = upload.water;
         self.forest = upload.forest;
+        self.post
+            .set_canopy(self.forest.as_ref().and_then(|f| f.canopy()));
         self.motes = upload.motes;
         self.dressing = upload.dressing;
         self.details = upload.details;
@@ -1920,6 +1923,7 @@ impl Renderer {
             (
                 if self.baking { 0.0 } else { grade.vignette },
                 grade.highlight_shoulder,
+                if self.baking { 0.0 } else { grade.clarity },
             ),
             &self.quality,
             sun,

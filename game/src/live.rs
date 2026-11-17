@@ -63,6 +63,11 @@ pub struct LiveScene {
 }
 
 impl LiveScene {
+    /// The map's playable area (`LoadedScene::playable`): its frame shows out of the fog.
+    pub fn set_playable(&mut self, playable: [f32; 4]) {
+        self.fog.set_playable(playable);
+    }
+
     /// Shows health bars, circles, rallies and labels (`data` holds the HUD font).
     pub fn attach_world_ui(
         &mut self,

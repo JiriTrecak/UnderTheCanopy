@@ -1,0 +1,40 @@
+{
+  "provider": "elevenlabs",
+  "kind": "effect",
+  "spec": {
+    "name": "combat-death-machine-3",
+    "kind": "effect",
+    "prompt": "A small steam-powered war machine wrecked: metal plates buckle with a crunch, a pipe bursts in a sharp hiss of escaping steam, and a few loose metal parts clatter onto the ground. Short and clean, no explosion. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+    "seconds": 1.5,
+    "influence": 0.7,
+    "takes": 1,
+    "dir": "base/assets/audio/combat/death-machine-3",
+    "id": "asset.audio.combat.death-machine-3",
+    "title": "Combat: death-machine 3",
+    "event": {
+      "id": "sound.combat.death-machine",
+      "category": "world",
+      "note": "A small steam-powered war machine wrecked: metal plates buckle with a crunch, a pipe bursts in a sharp hiss of escaping steam, and a few loose metal parts clatter onto the ground. Short and clean, no explosion.",
+      "volume": [
+        0.75,
+        0.9
+      ],
+      "pitch": [
+        0.93,
+        1.07
+      ],
+      "limit": 3
+    }
+  },
+  "takes": [
+    "take-1.mp3"
+  ],
+  "picked": "take-1.mp3",
+  "request": {
+    "text": "A small steam-powered war machine wrecked: metal plates buckle with a crunch, a pipe bursts in a sharp hiss of escaping steam, and a few loose metal parts clatter onto the ground. Short and clean, no explosion. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+    "model_id": "eleven_text_to_sound_v2",
+    "prompt_influence": 0.7,
+    "duration_seconds": 1.5
+  },
+  "endpoint": "/v1/sound-generation"
+}

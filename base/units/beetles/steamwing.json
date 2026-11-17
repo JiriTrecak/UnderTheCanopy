@@ -108,6 +108,16 @@
         "state": "run",
         "socket": "socket_exhaust_b"
       }
+    ],
+    "sounds": [
+      {
+        "sound": "sound.combat.pierce",
+        "on": "impact"
+      },
+      {
+        "sound": "sound.combat.death-large",
+        "on": "death"
+      }
     ]
   }
 }

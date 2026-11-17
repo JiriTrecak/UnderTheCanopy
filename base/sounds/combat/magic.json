@@ -1,0 +1,20 @@
+{
+  "id": "sound.combat.magic",
+  "category": "world",
+  "note": "A small magic missile striking a target: a soft, round, bright impact like a muffled glassy pop, with a quick shimmering sparkle tail. Warm and pleasant, gentle, a fantasy caster's attack landing. No whoosh, no explosion, no long chime.",
+  "volume": [
+    0.75,
+    0.9
+  ],
+  "pitch": [
+    0.93,
+    1.07
+  ],
+  "limit": 4,
+  "clips": [
+    "asset.audio.combat.magic-2",
+    "asset.audio.combat.magic-3",
+    "asset.audio.combat.magic-1",
+    "asset.audio.combat.magic-4"
+  ]
+}

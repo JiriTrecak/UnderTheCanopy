@@ -16,6 +16,9 @@ const STAGE: Vec3 = Vec3::new(0.0091, 0.0091, 0.0109);
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
 /// The same texels as egui samples them (gamma-encoded, not decoded).
 const SHOWN: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+/// The map cameras' far plane reaches at least this far (the game's close cameras' own),
+/// so the forest's painted backdrop stands where it would in the game.
+const STAGE_FAR: f32 = 1600.0;
 
 /// What a viewport wants drawn this frame.
 #[derive(Debug, Clone, PartialEq)]
@@ -505,7 +508,7 @@ impl Stage {
                 shot.camera.fov_y(aspect),
                 aspect,
                 distance * 0.02,
-                distance * 6.0,
+                (distance * 6.0).max(STAGE_FAR),
             )
         });
         let seconds = self.started.elapsed().as_secs_f32();
@@ -762,7 +765,7 @@ impl Stage {
             crate::map::view::FOV,
             aspect,
             distance * 0.02,
-            distance * 12.0,
+            (distance * 12.0).max(STAGE_FAR),
         );
         let seconds = self.started.elapsed().as_secs_f32();
         // Health bars and circles where the frame draws the units.

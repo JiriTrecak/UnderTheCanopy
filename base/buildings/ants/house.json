@@ -61,6 +61,12 @@
         "event": "bloom",
         "socket": "socket_gate"
       }
+    ],
+    "sounds": [
+      {
+        "sound": "sound.combat.building-collapse",
+        "on": "death"
+      }
     ]
   },
   "tunnel": {

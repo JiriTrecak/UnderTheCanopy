@@ -152,6 +152,16 @@
       "height": 1.6,
       "forward": 0.2,
       "distance": 8
-    }
+    },
+    "sounds": [
+      {
+        "sound": "sound.combat.shell",
+        "on": "impact"
+      },
+      {
+        "sound": "sound.combat.death-machine",
+        "on": "death"
+      }
+    ]
   }
 }

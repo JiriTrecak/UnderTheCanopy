@@ -594,7 +594,16 @@ pub struct Camera {
     /// views as the game's camera is), when a view preset set one; `None` keeps the
     /// editor's own field of view ([`view::FOV`] at every aspect).
     pub lens: Option<f32>,
+    /// The game's third-person view in place of the orbit: the eye `distance` behind and
+    /// 0.4 × `distance` above a point [`CLOSE_HEIGHT`] over the focus, looking along `yaw`
+    /// a little above it, as `game::play::follow` aims it (the atmosphere stage).
+    pub close: bool,
 }
+
+/// The height over the ground the close view looks from, about a unit's eye.
+pub const CLOSE_HEIGHT: f32 = 2.5;
+/// The close view's upward aim above its point (the game's `THIRD_PERSON_LOOK_UP`).
+const CLOSE_LOOK_UP: f32 = 10.0 * std::f32::consts::PI / 180.0;
 
 impl Camera {
     pub fn over(size: u32) -> Self {
@@ -604,6 +613,7 @@ impl Camera {
             yaw: 0.0,
             pitch: 0.95,
             lens: None,
+            close: false,
         }
     }
 
@@ -613,6 +623,9 @@ impl Camera {
         let Some(degrees) = self.lens else {
             return view::FOV;
         };
+        if self.close {
+            return degrees.to_radians();
+        }
         let half = (degrees.to_radians() / 2.0).tan();
         let game = canopy_render::camera::GAME_ASPECT;
         let widened = 2.0 * (half * (game / aspect.max(0.1)).max(1.0)).atan();
@@ -624,6 +637,17 @@ impl Camera {
 
     /// Eye and target in the world, the target on the ground below the focus.
     pub fn eye_target(&self, ground: f32) -> (Vec3, Vec3) {
+        if self.close {
+            // Looking away from the eye along yaw: forward is the orbit's direction turned.
+            let forward = -Vec3::new(self.yaw.sin(), 0.0, self.yaw.cos());
+            let point = Vec3::new(self.focus[0], ground + CLOSE_HEIGHT, self.focus[1]);
+            let eye = point - forward * self.distance + Vec3::Y * (self.distance * 0.4);
+            let mut target = point + forward * 2.0;
+            let horizontal = (target.x - eye.x).hypot(target.z - eye.z);
+            let pitch = (target.y - eye.y).atan2(horizontal) + CLOSE_LOOK_UP;
+            target.y = eye.y + pitch.tan() * horizontal;
+            return (eye, target);
+        }
         let target = Vec3::new(self.focus[0], ground, self.focus[1]);
         let d = self.distance;
         let eye = target

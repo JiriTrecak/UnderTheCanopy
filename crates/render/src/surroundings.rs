@@ -43,12 +43,14 @@ pub struct ForestDesc {
     /// The biome canopy's seed and height (the old layer shared them).
     pub seed: u32,
     pub canopy_height: f32,
+    /// Painted rings and canopy; a painted canopy replaces the generated leaves.
+    pub backdrop: crate::backdrop::BackdropDesc,
 }
 
 impl ForestDesc {
     pub fn validate(&self) -> Result<(), String> {
-        if self.rings.is_empty() || self.leaf_colors.is_empty() {
-            return Err("the forest needs trunk rings and leaf colours".into());
+        if (self.rings.is_empty() && self.backdrop.is_empty()) || self.leaf_colors.is_empty() {
+            return Err("the forest needs trunk rings or a backdrop, and leaf colours".into());
         }
         if self
             .rings
@@ -402,6 +404,9 @@ pub fn generate(desc: &ForestDesc, terrain: &TerrainDesc, trunk_bounds: (Vec3, V
             ));
         }
     }
+    if desc.backdrop.canopy.is_some() {
+        return forest;
+    }
     // A bounded grid gives the overhead sheet a fixed budget on any map size.
     let colors = &desc.leaf_colors;
     let color = |random: &mut ForestRandom| colors[(random.next() * colors.len() as f64) as usize];
@@ -537,6 +542,7 @@ pub struct ForestGpu {
     haze: ([f32; 3], [f32; 2]),
     map_size: f32,
     fade: f32,
+    backdrop: Option<crate::backdrop::BackdropGpu>,
     pub bytes: u64,
     pub stats: ForestStats,
 }
@@ -968,6 +974,22 @@ impl ForestGpu {
             parts.push(part);
         }
         bytes += texture_bytes.get();
+        let backdrop = if desc.backdrop.is_empty() {
+            None
+        } else {
+            let b = crate::backdrop::BackdropGpu::new(
+                device,
+                queue,
+                features,
+                pack,
+                &desc.backdrop,
+                size_of_map(desc),
+                &frame,
+                frame_layout,
+            )?;
+            bytes += b.bytes;
+            Some(b)
+        };
         let stats = ForestStats {
             trunks: forest.trunks.len() as u32,
             props: (forest.mushrooms.len() + forest.logs.len()) as u32,
@@ -984,6 +1006,7 @@ impl ForestGpu {
             haze,
             map_size: size_of_map(desc),
             fade: 0.0,
+            backdrop,
             bytes,
             stats,
         })
@@ -1030,6 +1053,11 @@ impl ForestGpu {
         queue.write_buffer(&self.frame, 0, bytemuck::bytes_of(&frame));
     }
 
+    /// The painted canopy for the haze's light shafts, when the backdrop has one.
+    pub fn canopy(&self) -> Option<&crate::backdrop::CanopySource> {
+        self.backdrop.as_ref().and_then(|b| b.canopy())
+    }
+
     /// The background behind the forest: the biome's, turning towards the dimmed haze
     /// as the camera looks towards the horizon (old layer's background).
     pub fn background(&self, base: Vec3, sun_intensity: f32) -> Vec3 {
@@ -1055,6 +1083,11 @@ impl ForestGpu {
             pass.set_index_buffer(part.indices.slice(..), part.index_format);
             pass.draw_indexed(0..part.index_count, 0, 0..instances);
             draws += 1;
+        }
+        if let Some(backdrop) = &self.backdrop
+            && self.fade > 0.001
+        {
+            draws += backdrop.draw(pass);
         }
         draws
     }
@@ -1193,6 +1226,7 @@ mod tests {
             leaf_length: 24.0,
             seed: 731,
             canopy_height: 140.0,
+            backdrop: Default::default(),
         };
         assert!(desc.validate().is_ok());
         let forest = generate(

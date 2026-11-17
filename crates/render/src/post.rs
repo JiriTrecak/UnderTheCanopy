@@ -17,6 +17,9 @@ use crate::{
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
 
+/// The sunbeams' colour under a painted canopy as a share of the sun's light, so the
+/// air they light matches the lit ground's brightness (haze.wgsl `godrays`).
+const GODRAYS_LIGHT: f32 = 0.12;
 /// Size of the canopy openings texture (the canopy pattern's).
 pub const OPENINGS_SIZE: u32 = 256;
 /// Edge of the mist noise volume.
@@ -30,6 +33,8 @@ pub struct PostLook {
     pub bloom: Bloom,
     pub contact: Contact,
     pub atmosphere: Atmosphere,
+    /// The grade's local contrast: it reads the bloom chain's wide levels.
+    pub clarity: f32,
 }
 
 impl PostLook {
@@ -38,7 +43,8 @@ impl PostLook {
         FrameFeatures {
             water,
             contact: quality.contact_shadows && self.contact.strength > 0.0,
-            bloom: quality.bloom && self.bloom.strength > 0.0,
+            // The bloom chain: bloom's glow, or the wide surroundings clarity compares with.
+            bloom: quality.bloom && (self.bloom.strength > 0.0 || self.clarity > 0.0),
             haze: quality.haze != HazeQuality::Off
                 && self.atmosphere.enabled
                 && (self.atmosphere.density > 0.0 || self.atmosphere.shaft_density > 0.0),
@@ -87,6 +93,7 @@ struct PostUniform {
     params: [f32; 4],
     effects: [f32; 4],
     sizes: [f32; 4],
+    finish: [f32; 4],
 }
 
 #[repr(C)]
@@ -106,6 +113,24 @@ struct HazeUniform {
     wind: [f32; 4],
     /// x: sine of the shafts' own elevation, y: 1 when they have one (else the sun's).
     beam: [f32; 4],
+    /// The painted canopy the shafts fall through (`backdrop::CanopySource`): droop,
+    /// layer count, 0, 1 when there is one; centre x, z, half extent, the map's half;
+    /// per layer height, 1 / scale, cos and sin of its turn; offsets, two layers a row.
+    canopy: [f32; 4],
+    canopy_place: [f32; 4],
+    canopy_layers: [[f32; 4]; crate::backdrop::CANOPY_LAYERS],
+    canopy_offsets: [[f32; 4]; 2],
+    canopy_holes: [f32; 4],
+}
+
+/// The painted canopy as the haze reads it.
+struct CanopyShafts {
+    view: wgpu::TextureView,
+    canopy: [f32; 4],
+    place: [f32; 4],
+    layers: [[f32; 4]; crate::backdrop::CANOPY_LAYERS],
+    offsets: [[f32; 4]; 2],
+    holes: [f32; 4],
 }
 
 struct Target {
@@ -287,6 +312,8 @@ pub struct PostStack {
     grade: wgpu::TextureView,
     noise: wgpu::TextureView,
     openings: wgpu::Texture,
+    /// The backdrop's painted canopy, which the shafts use in place of the pattern.
+    canopy: Option<CanopyShafts>,
     neutral: Neutral,
     features: FrameFeatures,
     contact: Option<Target>,
@@ -585,6 +612,7 @@ impl PostStack {
             grade,
             noise,
             openings,
+            canopy: None,
             neutral,
             features: FrameFeatures::default(),
             contact: None,
@@ -703,6 +731,28 @@ impl PostStack {
         );
     }
 
+    /// The painted canopy the light shafts fall through (call `configure` afterwards);
+    /// `None` keeps the canopy pattern's openings.
+    pub fn set_canopy(&mut self, canopy: Option<&crate::backdrop::CanopySource>) {
+        self.canopy = canopy.map(|c| {
+            let mut layers = [[0.0; 4]; crate::backdrop::CANOPY_LAYERS];
+            let mut offsets = [[0.0; 4]; 2];
+            for (i, (layer, offset)) in c.layers.iter().enumerate() {
+                layers[i] = *layer;
+                offsets[i / 2][(i % 2) * 2] = offset[0];
+                offsets[i / 2][(i % 2) * 2 + 1] = offset[1];
+            }
+            CanopyShafts {
+                view: c.view.clone(),
+                canopy: [c.droop, c.layers.len() as f32, 0.0, 1.0],
+                place: c.place,
+                layers,
+                offsets,
+                holes: [c.holes[0], c.holes[1], c.holes[2], 0.0],
+            }
+        });
+    }
+
     /// (Re)creates the effect targets for the scene targets and the effects that run,
     /// and every bind group.
     pub fn configure(
@@ -799,7 +849,10 @@ impl PostStack {
                 })
             })
             .collect();
-        let openings = self.openings.create_view(&Default::default());
+        let openings = match &self.canopy {
+            Some(c) => c.view.clone(),
+            None => self.openings.create_view(&Default::default()),
+        };
         self.haze_groups = self.haze.as_ref().map(|(raw, _)| {
             let group = |input: &wgpu::TextureView| {
                 let t = wgpu::BindingResource::TextureView;
@@ -871,7 +924,7 @@ impl PostStack {
         output: [u32; 2],
         output_srgb: bool,
         look: &PostLook,
-        grade: (f32, f32),
+        grade: (f32, f32, f32),
         quality: &Quality,
         sun: (Vec3, f32),
     ) {
@@ -883,7 +936,12 @@ impl PostStack {
         let view = ViewUniform {
             inv_view_proj: camera.view_projection.inverse().to_cols_array_2d(),
             eye: [camera.eye.x, camera.eye.y, camera.eye.z, seconds],
-            forward: [forward.x, forward.y, forward.z, 0.0],
+            forward: [
+                forward.x,
+                forward.y,
+                forward.z,
+                camera.eye.distance(camera.target),
+            ],
             scene: size(scene),
             output: size(output),
             projection: [camera.projection.y_axis.y, 0.0, 0.0, 0.0],
@@ -892,6 +950,9 @@ impl PostStack {
         let f = self.features;
         let small = self.contact.as_ref().map_or([1, 1], |c| c.size);
         let haze_size = self.haze.as_ref().map_or([1, 1], |h| h.0.size);
+        // With clarity on the chain is a plain blur of the scene; bloom then takes its
+        // threshold from the blurred levels instead.
+        let unthresholded = f.bloom && look.clarity > 0.0;
         let post = PostUniform {
             params: [
                 grade.0,
@@ -919,6 +980,12 @@ impl PostStack {
                 haze_size[0] as f32,
                 haze_size[1] as f32,
             ],
+            finish: [
+                if f.bloom { grade.2 } else { 0.0 },
+                look.bloom.threshold,
+                look.bloom.knee,
+                if unthresholded { 1.0 } else { 0.0 },
+            ],
         };
         queue.write_buffer(&self.post_buffer, 0, bytemuck::bytes_of(&post));
         if f.contact {
@@ -931,6 +998,8 @@ impl PostStack {
         }
         if f.bloom {
             let b = &look.bloom;
+            // Without bloom of its own the chain spreads wide enough for clarity.
+            let radius = if b.strength > 0.0 { b.radius } else { 2.0 };
             for (i, buffer) in self.bloom_buffers.iter().enumerate() {
                 let source = if i == 0 {
                     scene
@@ -941,8 +1010,8 @@ impl PostStack {
                     params: [
                         b.threshold,
                         b.knee,
-                        if i == 0 { 1.0 } else { b.radius * 2.0 },
-                        if i == 0 { 1.0 } else { 0.0 },
+                        if i == 0 { 1.0 } else { radius * 2.0 },
+                        if i == 0 && !unthresholded { 1.0 } else { 0.0 },
                     ],
                     texel: [1.0 / source[0] as f32, 1.0 / source[1] as f32, 0.0, 0.0],
                 };
@@ -953,9 +1022,15 @@ impl PostStack {
             let a = &look.atmosphere;
             let (sun_color, intensity) = sun;
             let tint = a.sun_tint.unwrap_or(DEFAULT_SHAFT_TINT).linear();
-            let shaft = sun_color.lerp(Vec3::ONE, 0.6 * (intensity / 8.0).min(1.0))
-                * tint
-                * intensity.min(2.5);
+            // Under a painted canopy the shafts are the sun's own light at this hour, so
+            // they warm at dusk and pale under the moon as the sky does.
+            let shaft = if self.canopy.is_some() {
+                sun_color * intensity * GODRAYS_LIGHT
+            } else {
+                sun_color.lerp(Vec3::ONE, 0.6 * (intensity / 8.0).min(1.0))
+                    * tint
+                    * intensity.min(2.5)
+            };
             let fog = a.color.linear();
             let uniform = HazeUniform {
                 fog: [fog.x, fog.y, fog.z, a.density],
@@ -982,6 +1057,14 @@ impl PostStack {
                     Some(e) => [e.to_radians().sin(), 1.0, 0.0, 0.0],
                     None => [0.0; 4],
                 },
+                canopy: self.canopy.as_ref().map_or([0.0; 4], |c| c.canopy),
+                canopy_place: self.canopy.as_ref().map_or([0.0; 4], |c| c.place),
+                canopy_layers: self
+                    .canopy
+                    .as_ref()
+                    .map_or([[0.0; 4]; crate::backdrop::CANOPY_LAYERS], |c| c.layers),
+                canopy_offsets: self.canopy.as_ref().map_or([[0.0; 4]; 2], |c| c.offsets),
+                canopy_holes: self.canopy.as_ref().map_or([0.0; 4], |c| c.holes),
             };
             queue.write_buffer(&self.haze_buffer, 0, bytemuck::bytes_of(&uniform));
         }

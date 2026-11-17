@@ -14,6 +14,9 @@ struct Post {
     effects: vec4f,
     // contact and haze texture sizes (texels)
     sizes: vec4f,
+    // x: clarity, y: bloom threshold, z: bloom knee, w: 1 when the bloom chain is a plain
+    // blur (clarity on), so bloom thresholds its blurred levels
+    finish: vec4f,
 }
 
 @group(1) @binding(2) var scene: texture_2d<f32>;
@@ -83,15 +86,16 @@ fn contact_shade(uv: vec2f, depth: f32) -> f32 {
     return sum / weight;
 }
 
-// Depth of field for close cameras: the world beyond a few dozen metres goes soft, as a
-// small creature's eye focused near it would see the forest, and the third-person view
-// reads as tiny against giant scenery. Off at RTS pitches (the view fade). A golden-angle
-// disk over the scene, each tap weighted by its own blur so the sharp foreground never
-// smears into the background.
-const DOF_START: f32 = 40.0;
-const DOF_FULL: f32 = 260.0;
-const DOF_RADIUS: f32 = 0.006;
-const DOF_TAPS: i32 = 24;
+// Depth of field for close cameras, as a lens focused on what the camera follows: sharp
+// at the focus distance (`view.forward.w`), softening behind it towards the forest and in
+// front of it, the circle of confusion of a thin lens, (d − f) / d, signed (near < 0). A
+// golden-angle disk gathers each pixel's neighbours; a neighbour counts only as far as its
+// own blur reaches (scatter as gather), and one behind a sharper pixel no further than
+// that pixel's blur, so sharp edges stay clean. Off at RTS pitches (the view fade).
+// Off for now (Jiri, 2026-11-13: the blur reads badly).
+const DOF_ON: bool = false;
+const DOF_MAX: f32 = 0.0045;
+const DOF_TAPS: i32 = 32;
 
 fn dof_luminance(c: vec3f) -> f32 {
     return dot(c, vec3f(0.2126, 0.7152, 0.0722));
@@ -101,16 +105,21 @@ fn close_view() -> f32 {
     return clamp((view.forward.y + 0.65) / 0.3, 0.0, 1.0);
 }
 
-fn blur_of(depth: f32) -> f32 {
-    return smoothstep(DOF_START, DOF_FULL, min(depth, 4000.0));
+// The signed circle of confusion at `depth`: 0 in focus, towards 1 far behind, below 0
+// in front (a lens close to the ground blurs what passes right before it).
+fn confusion(depth: f32) -> f32 {
+    let focus = max(view.forward.w, 1.0);
+    let d = max(min(depth, 4000.0), 0.1);
+    return clamp((d - focus) / d, -1.0, 1.0);
 }
 
 fn depth_of_field(uv: vec2f, frag: vec2f, color: vec3f, depth: f32, close: f32) -> vec3f {
-    let blur = blur_of(depth) * close;
-    if (blur < 0.01) {
+    let centre_coc = abs(confusion(depth)) * close;
+    if (centre_coc < 0.02) {
         return color;
     }
-    let radius = DOF_RADIUS * blur * vec2f(view.scene.y * view.scene.z, 1.0);
+    let aspect = vec2f(view.scene.y * view.scene.z, 1.0);
+    let reach = DOF_MAX * centre_coc;
     // The disk turns per pixel, so its taps never line up into a repeated pattern, and
     // bright taps count less (a Karis average), so a single glint cannot stamp copies of
     // itself across the blur.
@@ -121,37 +130,47 @@ fn depth_of_field(uv: vec2f, frag: vec2f, color: vec3f, depth: f32, close: f32) 
     for (var i = 0; i < DOF_TAPS; i++) {
         let r = sqrt((f32(i) + 0.5) / f32(DOF_TAPS));
         let a = f32(i) * 2.39996 + spin;
-        let tuv = uv + vec2f(cos(a), sin(a)) * r * radius;
+        let tuv = uv + vec2f(cos(a), sin(a)) * r * reach * aspect;
+        let tap_depth = depth_at_uv(tuv);
+        var tap_coc = abs(confusion(tap_depth)) * close;
+        if (tap_depth > depth) {
+            tap_coc = min(tap_coc, centre_coc);
+        }
+        // Counts as far as its own blur reaches this pixel.
+        let covers = clamp((tap_coc - r * centre_coc) / max(centre_coc * 0.25, 0.001) + 1.0, 0.0, 1.0);
         let tap = textureSampleLevel(scene, linear_sampler, tuv, 0.0).rgb;
-        let w = blur_of(depth_at_uv(tuv)) / (1.0 + dof_luminance(tap));
+        let w = covers / (1.0 + dof_luminance(tap));
         sum += tap * w;
         weight += w;
     }
-    return mix(color, sum / weight, blur);
+    return sum / weight;
 }
 
-// The haze upsampled the same way.
+// The haze upsampled to the scene with a joint bilateral filter (as three-good-godrays'
+// compositor): the 4 × 4 low-resolution texels around the pixel, each weighted by a
+// Gaussian of its distance and by how close its depth lies to the pixel's, relative to
+// that depth, so light behind an edge never bleeds onto it; a pixel no texel matches
+// takes the closest one.
 fn haze_at(uv: vec2f, depth: f32) -> vec4f {
     let size = post.sizes.zw;
     let pixel = uv * size - 0.5;
     let base = floor(pixel);
     let f = pixel - base;
+    let d = min(depth, 4000.0);
     var sum = vec4f(0.0);
     var weight = 0.0;
     var nearest = vec4f(0.0, 0.0, 0.0, 1.0);
     var nearest_gap = 1e30;
-    // Depth differences count relative to the distance, so far views (close cameras looking
-    // along the forest) keep their edges; a pixel no texel matches takes the closest one.
-    let tolerance = max(0.67, min(depth, 4000.0) * 0.03);
-    for (var y = 0; y < 2; y++) {
-        for (var x = 0; x < 2; x++) {
+    for (var y = -1; y <= 2; y++) {
+        for (var x = -1; x <= 2; x++) {
             let offset = vec2f(f32(x), f32(y));
-            let tuv = (base + offset + 0.5) / size;
-            let bilinear = mix(1.0 - f, f, offset);
-            // Beyond 4 km is sky (haze.wgsl), resolved edge pixels included.
-            let gap = abs(min(depth_at_uv(tuv), 4000.0) - min(depth, 4000.0));
-            let w = bilinear.x * bilinear.y * exp(-gap / tolerance);
             let texel = clamp(vec2i(base + offset), vec2i(0), vec2i(size) - 1);
+            let tuv = (vec2f(texel) + 0.5) / size;
+            // Beyond 4 km is sky (haze.wgsl), resolved edge pixels included.
+            let gap = abs(min(depth_at_uv(tuv), 4000.0) - d);
+            let relative = gap / max(d * 0.02, 0.05);
+            let spread = offset - f;
+            let w = exp(-0.5 * dot(spread, spread)) * exp(-0.5 * relative * relative);
             let value = textureLoad(haze_map, texel, 0);
             sum += value * w;
             weight += w;
@@ -161,18 +180,46 @@ fn haze_at(uv: vec2f, depth: f32) -> vec4f {
             }
         }
     }
-    if (weight < 0.001) {
+    if (weight < 0.0001) {
         return nearest;
     }
     return sum / weight;
 }
 
+fn chain_luminance(c: vec3f) -> f32 {
+    return dot(c, vec3f(0.2126, 0.7152, 0.0722));
+}
+
+// What of a blurred level exceeds bloom's soft threshold (bloom.wgsl `bright`).
+fn over_threshold(color: vec3f) -> vec3f {
+    let threshold = post.finish.y;
+    let knee = post.finish.z;
+    let peak = max(color.r, max(color.g, color.b));
+    var soft = clamp(peak - threshold + knee, 0.0, 2.0 * knee);
+    soft = soft * soft / (4.0 * knee + 0.00001);
+    return color * (max(peak - threshold, soft) / max(peak, 0.00001));
+}
+
+// Local contrast: the pixel's brightness against its wide surroundings' (the bloom
+// chain's two widest levels), raised by `amount` as a ratio, so darks beside lights
+// deepen and lights beside darks brighten; hues hold, and the ratio is bounded so no
+// halo grows around strong edges.
+fn clarity(uv: vec2f, color: vec3f, amount: f32) -> vec3f {
+    let around = textureSampleLevel(bloom_mid, linear_sampler, uv, 0.0).rgb * 0.4
+        + textureSampleLevel(bloom_far, linear_sampler, uv, 0.0).rgb * 0.6;
+    let ratio = (chain_luminance(color) + 0.02) / (chain_luminance(around) + 0.02);
+    return color * clamp(pow(ratio, amount), 0.6, 1.7);
+}
+
 @fragment
 fn fs_main(in: FullscreenOut) -> @location(0) vec4f {
     var hdr = scene_color(in.uv, in.clip.xy);
+    if (post.finish.x > 0.0) {
+        hdr = clarity(in.uv, hdr, post.finish.x);
+    }
     let effects = post.effects;
     let close = close_view();
-    if (close > 0.0) {
+    if (DOF_ON && close > 0.0) {
         hdr = depth_of_field(in.uv, in.clip.xy, hdr, depth_at_uv(in.uv), close);
     }
     if (effects.x > 0.0 || effects.y > 0.0 || effects.z > 0.0) {
@@ -182,9 +229,12 @@ fn fs_main(in: FullscreenOut) -> @location(0) vec4f {
         }
         if (effects.y > 0.0) {
             // Bloom carries the canopy shade so highlights cannot light the shade back up.
-            let glow = textureSampleLevel(bloom_near, linear_sampler, in.uv, 0.0).rgb * 0.2
+            var glow = textureSampleLevel(bloom_near, linear_sampler, in.uv, 0.0).rgb * 0.2
                 + textureSampleLevel(bloom_mid, linear_sampler, in.uv, 0.0).rgb * 0.3
                 + textureSampleLevel(bloom_far, linear_sampler, in.uv, 0.0).rgb * 0.5;
+            if (post.finish.w > 0.5) {
+                glow = over_threshold(glow);
+            }
             hdr += glow * effects.y * canopy_light(world_at(in.uv, depth));
         }
         if (effects.z > 0.0) {

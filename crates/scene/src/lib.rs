@@ -550,6 +550,53 @@ pub fn forest(
         leaf_length: config.leaf_length,
         seed: biome.canopy.seed,
         canopy_height: biome.canopy.height,
+        backdrop: config
+            .backdrop
+            .as_ref()
+            .map(|b| canopy_render::backdrop::BackdropDesc {
+                rings: b
+                    .rings
+                    .iter()
+                    .map(|r| canopy_render::backdrop::BackdropRing {
+                        texture: format!("{}/image.png", r.texture),
+                        variants: r.variants,
+                        distance: r.distance,
+                        count: r.count,
+                        width: r.width,
+                        spread: r.spread,
+                        jitter: r.jitter,
+                        base: r.base,
+                        depth: r.depth,
+                        light: r.light,
+                        seed: r.seed,
+                    })
+                    .collect(),
+                canopy: b
+                    .canopy
+                    .as_ref()
+                    .map(|c| canopy_render::backdrop::BackdropCanopy {
+                        texture: format!("{}/image.png", c.texture),
+                        droop: c.droop,
+                        light: c.light,
+                        layers: c
+                            .layers
+                            .iter()
+                            .map(|l| canopy_render::backdrop::CanopyLayer {
+                                height: l.height,
+                                scale: l.scale,
+                                turn: l.turn.to_radians(),
+                                offset: l.offset,
+                                depth: l.depth,
+                            })
+                            .collect(),
+                        holes: c
+                            .clearings
+                            .map_or([0.0; 3], |h| [h.spacing, h.size, h.share]),
+                    }),
+                shade: b.shade.linear().to_array(),
+                sky: b.sky,
+            })
+            .unwrap_or_default(),
     })
 }
 

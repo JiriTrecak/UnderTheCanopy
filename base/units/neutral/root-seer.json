@@ -61,6 +61,16 @@
   "presentation": {
     "projectileSocket": "socket_projectile",
     "launchEffect": "effect.neutral.root-seer-bolt",
-    "impactEffect": "effect.neutral.root-seer-burst"
+    "impactEffect": "effect.neutral.root-seer-burst",
+    "sounds": [
+      {
+        "sound": "sound.combat.magic",
+        "on": "impact"
+      },
+      {
+        "sound": "sound.combat.death-large",
+        "on": "death"
+      }
+    ]
   }
 }

@@ -3,6 +3,7 @@
 
 pub mod actors;
 pub mod audit;
+pub mod backdrop;
 pub mod bench;
 pub mod blockout;
 pub mod camera;
