@@ -82,6 +82,14 @@
       {
         "sound": "sound.ants.archer.shoot",
         "event": "release"
+      },
+      {
+        "sound": "sound.combat.pierce",
+        "on": "impact"
+      },
+      {
+        "sound": "sound.combat.death-small",
+        "on": "death"
       }
     ],
     "voice": {

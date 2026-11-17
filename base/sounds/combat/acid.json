@@ -1,0 +1,20 @@
+{
+  "id": "sound.combat.acid",
+  "category": "world",
+  "note": "A thick gob of acid splashing onto armour: a wet, heavy splat followed by a short, fierce fizzing sizzle as it eats into the surface, like acid poured on hot metal, fading out within half a second. One splash, not a spray.",
+  "volume": [
+    0.75,
+    0.9
+  ],
+  "pitch": [
+    0.93,
+    1.07
+  ],
+  "limit": 4,
+  "clips": [
+    "asset.audio.combat.acid-1",
+    "asset.audio.combat.acid-2",
+    "asset.audio.combat.acid-3",
+    "asset.audio.combat.acid-4"
+  ]
+}

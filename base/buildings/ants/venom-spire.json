@@ -65,6 +65,12 @@
         "event": "spit",
         "socket": "socket_mouth_right"
       }
+    ],
+    "sounds": [
+      {
+        "sound": "sound.combat.building-collapse",
+        "on": "death"
+      }
     ]
   },
   "requires": [

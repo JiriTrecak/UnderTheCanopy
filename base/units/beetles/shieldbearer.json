@@ -72,6 +72,16 @@
   },
   "modelScale": 2.15,
   "presentation": {
-    "impactEffect": "effect.beetles.weapons.shield-bash"
+    "impactEffect": "effect.beetles.weapons.shield-bash",
+    "sounds": [
+      {
+        "sound": "sound.combat.blunt",
+        "on": "impact"
+      },
+      {
+        "sound": "sound.combat.death-small",
+        "on": "death"
+      }
+    ]
   }
 }

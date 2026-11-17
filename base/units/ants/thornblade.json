@@ -92,6 +92,16 @@
   },
   "modelScale": 1.92,
   "presentation": {
-    "impactEffect": "effect.ants.kit.hit-sting"
+    "impactEffect": "effect.ants.kit.hit-sting",
+    "sounds": [
+      {
+        "sound": "sound.combat.blade",
+        "on": "impact"
+      },
+      {
+        "sound": "sound.combat.death-large",
+        "on": "death"
+      }
+    ]
   }
 }

@@ -1,0 +1,20 @@
+{
+  "id": "sound.combat.building-collapse",
+  "category": "world",
+  "note": "A large building of packed earth and timber collapsing: beams crack and split, walls give way in a crumbling rumble, earth and rubble pour down and settle. Heavy but controlled. No explosion, no glass, no screams.",
+  "volume": [
+    0.75,
+    0.9
+  ],
+  "pitch": [
+    0.93,
+    1.07
+  ],
+  "limit": 3,
+  "clips": [
+    "asset.audio.combat.building-collapse-1",
+    "asset.audio.combat.building-collapse-2",
+    "asset.audio.combat.building-collapse-3",
+    "asset.audio.combat.building-collapse-4"
+  ]
+}

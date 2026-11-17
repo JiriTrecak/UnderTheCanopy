@@ -142,7 +142,17 @@
   },
   "modelScale": 1.7,
   "presentation": {
-    "impactEffect": "effect.ants.kit.hit-reaver"
+    "impactEffect": "effect.ants.kit.hit-reaver",
+    "sounds": [
+      {
+        "sound": "sound.combat.bite",
+        "on": "impact"
+      },
+      {
+        "sound": "sound.combat.death-large",
+        "on": "death"
+      }
+    ]
   },
   "underground": false
 }

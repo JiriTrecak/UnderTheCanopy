@@ -108,6 +108,12 @@
         "event": "discharge",
         "socket": "socket_door"
       }
+    ],
+    "sounds": [
+      {
+        "sound": "sound.combat.building-collapse",
+        "on": "death"
+      }
     ]
   }
 }

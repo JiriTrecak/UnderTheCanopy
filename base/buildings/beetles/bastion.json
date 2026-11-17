@@ -129,6 +129,12 @@
         "event": "gate",
         "socket": "socket_gate"
       }
+    ],
+    "sounds": [
+      {
+        "sound": "sound.combat.building-collapse",
+        "on": "death"
+      }
     ]
   },
   "heroCapacity": 1

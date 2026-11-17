@@ -60,6 +60,12 @@
       "attack": "sound.ants.worker.attack",
       "annoyed": "sound.ants.worker.annoyed",
       "ready": "sound.ants.worker.ready"
-    }
+    },
+    "sounds": [
+      {
+        "sound": "sound.combat.death-small",
+        "on": "death"
+      }
+    ]
   }
 }

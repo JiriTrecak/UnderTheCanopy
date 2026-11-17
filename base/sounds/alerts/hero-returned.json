@@ -1,0 +1,7 @@
+{
+  "id": "sound.alerts.hero-returned",
+  "category": "interface",
+  "clips": [
+    "asset.audio.voice.alerts-hero-returned-1"
+  ]
+}

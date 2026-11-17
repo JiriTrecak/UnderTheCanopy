@@ -147,6 +147,16 @@
         "effect": "effect.units.juggernaut-crash",
         "event": "crash"
       }
+    ],
+    "sounds": [
+      {
+        "sound": "sound.combat.shell",
+        "on": "impact"
+      },
+      {
+        "sound": "sound.combat.death-machine",
+        "on": "death"
+      }
     ]
   }
 }

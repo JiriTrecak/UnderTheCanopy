@@ -57,6 +57,12 @@
         "event": "scent",
         "socket": "socket_throat"
       }
+    ],
+    "sounds": [
+      {
+        "sound": "sound.combat.building-collapse",
+        "on": "death"
+      }
     ]
   },
   "behaviors": {

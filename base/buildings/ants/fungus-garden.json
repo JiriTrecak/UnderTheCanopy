@@ -57,6 +57,12 @@
         "event": "spores",
         "socket": "socket_gills"
       }
+    ],
+    "sounds": [
+      {
+        "sound": "sound.combat.building-collapse",
+        "on": "death"
+      }
     ]
   },
   "behaviors": {

@@ -1,0 +1,40 @@
+{
+  "provider": "elevenlabs",
+  "kind": "effect",
+  "spec": {
+    "name": "combat-magic-4",
+    "kind": "effect",
+    "prompt": "A small magic missile striking a target: a soft, round, bright impact like a muffled glassy pop, with a quick shimmering sparkle tail. Warm and pleasant, gentle, a fantasy caster's attack landing. No whoosh, no explosion, no long chime. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+    "seconds": 1.0,
+    "influence": 0.7,
+    "takes": 1,
+    "dir": "base/assets/audio/combat/magic-4",
+    "id": "asset.audio.combat.magic-4",
+    "title": "Combat: magic 4",
+    "event": {
+      "id": "sound.combat.magic",
+      "category": "world",
+      "note": "A small magic missile striking a target: a soft, round, bright impact like a muffled glassy pop, with a quick shimmering sparkle tail. Warm and pleasant, gentle, a fantasy caster's attack landing. No whoosh, no explosion, no long chime.",
+      "volume": [
+        0.75,
+        0.9
+      ],
+      "pitch": [
+        0.93,
+        1.07
+      ],
+      "limit": 4
+    }
+  },
+  "takes": [
+    "take-1.mp3"
+  ],
+  "picked": "take-1.mp3",
+  "request": {
+    "text": "A small magic missile striking a target: a soft, round, bright impact like a muffled glassy pop, with a quick shimmering sparkle tail. Warm and pleasant, gentle, a fantasy caster's attack landing. No whoosh, no explosion, no long chime. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+    "model_id": "eleven_text_to_sound_v2",
+    "prompt_influence": 0.7,
+    "duration_seconds": 1.0
+  },
+  "endpoint": "/v1/sound-generation"
+}

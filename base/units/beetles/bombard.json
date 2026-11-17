@@ -72,6 +72,16 @@
         "event": "release",
         "socket": "socket_muzzle"
       }
+    ],
+    "sounds": [
+      {
+        "sound": "sound.combat.shell",
+        "on": "impact"
+      },
+      {
+        "sound": "sound.combat.death-machine",
+        "on": "death"
+      }
     ]
   }
 }

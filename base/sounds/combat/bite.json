@@ -1,0 +1,20 @@
+{
+  "id": "sound.combat.bite",
+  "category": "world",
+  "note": "Powerful jaws clamping shut on hard armour: two sharp, hard mandibles snap together on a crab-like shell. A loud, crisp crack and crunch of hard shell, like a big crab claw crushing a walnut, very short, with a small gritty crunch after it. No growl, no slurping, no wet gore.",
+  "volume": [
+    0.75,
+    0.9
+  ],
+  "pitch": [
+    0.93,
+    1.07
+  ],
+  "limit": 4,
+  "clips": [
+    "asset.audio.combat.bite-1",
+    "asset.audio.combat.bite-2",
+    "asset.audio.combat.bite-3",
+    "asset.audio.combat.bite-4"
+  ]
+}

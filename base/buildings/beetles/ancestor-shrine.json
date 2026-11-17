@@ -106,6 +106,12 @@
         "event": "flash",
         "socket": "socket_dais"
       }
+    ],
+    "sounds": [
+      {
+        "sound": "sound.combat.building-collapse",
+        "on": "death"
+      }
     ]
   }
 }

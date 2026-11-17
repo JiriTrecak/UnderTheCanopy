@@ -1,4 +1,10 @@
 {
+  "speaker.announcer": {
+    "description": "A composed military aide, a man in his thirties: a crisp, clear, even baritone, brisk and matter-of-fact, calm under pressure, precise diction, no drama. Speaks English with a soft, neutral accent, clearly and evenly, close to the microphone in a quiet room: the announcer of a fantasy strategy game, giving short status reports.",
+    "model": "eleven_ttv_v3",
+    "preview": "take-1-3.mp3",
+    "voice_id": "n7vj7Lwae2i1MKTT5tVW"
+  },
   "speaker.ant-worker": {
     "description": "A busy worker ant, a grown man in his thirties, always in a hurry: a quick, clipped, slightly gravelly mid-range voice, talking fast between jobs, mildly annoyed at being interrupted, snarky and sarcastic with a sharp dry wit, exasperated sighs in his tone. Never childish, squeaky or cartoonish: an adult with somewhere to be. He speaks English with a soft, neutral accent, close to the microphone in a quiet room, performing a character in a fantasy strategy game.",
     "model": "eleven_ttv_v3",

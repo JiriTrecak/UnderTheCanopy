@@ -1,0 +1,40 @@
+{
+  "provider": "elevenlabs",
+  "kind": "effect",
+  "spec": {
+    "name": "combat-blunt-1",
+    "kind": "effect",
+    "prompt": "A heavy war hammer smashing into a reinforced shield: a solid steel-and-wood impact, a deep punchy thud with a hard metallic clank on top. Short and weighty, the low end felt as much as heard, clearly audible at full level. No swing whoosh before it, no long ringing tail. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+    "seconds": 1.0,
+    "influence": 0.7,
+    "takes": 1,
+    "dir": "base/assets/audio/combat/blunt-1",
+    "id": "asset.audio.combat.blunt-1",
+    "title": "Combat: blunt 1",
+    "event": {
+      "id": "sound.combat.blunt",
+      "category": "world",
+      "note": "A heavy war hammer smashing into a reinforced shield: a solid steel-and-wood impact, a deep punchy thud with a hard metallic clank on top. Short and weighty, the low end felt as much as heard, clearly audible at full level. No swing whoosh before it, no long ringing tail.",
+      "volume": [
+        0.75,
+        0.9
+      ],
+      "pitch": [
+        0.93,
+        1.07
+      ],
+      "limit": 4
+    }
+  },
+  "takes": [
+    "take-1.mp3"
+  ],
+  "picked": "take-1.mp3",
+  "request": {
+    "text": "A heavy war hammer smashing into a reinforced shield: a solid steel-and-wood impact, a deep punchy thud with a hard metallic clank on top. Short and weighty, the low end felt as much as heard, clearly audible at full level. No swing whoosh before it, no long ringing tail. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+    "model_id": "eleven_text_to_sound_v2",
+    "prompt_influence": 0.7,
+    "duration_seconds": 1.0
+  },
+  "endpoint": "/v1/sound-generation"
+}

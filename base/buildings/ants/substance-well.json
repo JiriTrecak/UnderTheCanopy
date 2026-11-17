@@ -75,6 +75,12 @@
         "event": "pour",
         "socket": "socket_pool"
       }
+    ],
+    "sounds": [
+      {
+        "sound": "sound.combat.building-collapse",
+        "on": "death"
+      }
     ]
   },
   "modelScale": 2

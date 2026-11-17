@@ -73,6 +73,10 @@
       {
         "sound": "sound.ants.warrior.bite",
         "event": "hit"
+      },
+      {
+        "sound": "sound.combat.death-small",
+        "on": "death"
       }
     ],
     "voice": {

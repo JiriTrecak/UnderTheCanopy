@@ -41,7 +41,13 @@
   "presentation": {
     "projectile": "effect.weapon.thorn",
     "impactEffect": "effect.ants.kit.hit-needle",
-    "launchEffect": "effect.ants.kit.spit-thorn"
+    "launchEffect": "effect.ants.kit.spit-thorn",
+    "sounds": [
+      {
+        "sound": "sound.combat.acid",
+        "on": "impact"
+      }
+    ]
   },
   "selectable": false
 }

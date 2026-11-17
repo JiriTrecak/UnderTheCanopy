@@ -43,6 +43,16 @@
     "projectile": "effect.weapon.thorn",
     "projectileSocket": "socket_projectile",
     "launchEffect": "effect.weapons.thorn-flight",
-    "impactEffect": "effect.weapons.splinter-hit"
+    "impactEffect": "effect.weapons.splinter-hit",
+    "sounds": [
+      {
+        "sound": "sound.combat.pierce",
+        "on": "impact"
+      },
+      {
+        "sound": "sound.combat.death-small",
+        "on": "death"
+      }
+    ]
   }
 }

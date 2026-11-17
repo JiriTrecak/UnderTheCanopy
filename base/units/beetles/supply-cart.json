@@ -30,5 +30,13 @@
     "size": "huge",
     "height": 1.5
   },
-  "modelScale": 1.17
+  "modelScale": 1.17,
+  "presentation": {
+    "sounds": [
+      {
+        "sound": "sound.combat.death-machine",
+        "on": "death"
+      }
+    ]
+  }
 }

@@ -61,7 +61,13 @@
   "presentation": {
     "projectile": "effect.weapon.thorn",
     "impactEffect": "effect.ants.kit.hit-sting",
-    "launchEffect": "effect.ants.kit.spit-venom"
+    "launchEffect": "effect.ants.kit.spit-venom",
+    "sounds": [
+      {
+        "sound": "sound.combat.acid",
+        "on": "impact"
+      }
+    ]
   },
   "selectable": false
 }

@@ -1,0 +1,7 @@
+{
+  "id": "sound.alerts.upgrade-complete",
+  "category": "interface",
+  "clips": [
+    "asset.audio.voice.alerts-upgrade-complete-1"
+  ]
+}

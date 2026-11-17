@@ -75,5 +75,13 @@
     "size": "small",
     "height": 2.2
   },
-  "modelScale": 2.2
+  "modelScale": 2.2,
+  "presentation": {
+    "sounds": [
+      {
+        "sound": "sound.combat.death-small",
+        "on": "death"
+      }
+    ]
+  }
 }

@@ -1,0 +1,40 @@
+{
+  "provider": "elevenlabs",
+  "kind": "effect",
+  "spec": {
+    "name": "combat-pierce-1",
+    "kind": "effect",
+    "prompt": "An arrow striking a target: an arrowhead punches into a thick wooden shield. A short, hard, dull thwack with a tiny vibrating twang of the arrow shaft after it. No bow release, no whoosh of flight, a single arrow. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+    "seconds": 1.0,
+    "influence": 0.7,
+    "takes": 1,
+    "dir": "base/assets/audio/combat/pierce-1",
+    "id": "asset.audio.combat.pierce-1",
+    "title": "Combat: pierce 1",
+    "event": {
+      "id": "sound.combat.pierce",
+      "category": "world",
+      "note": "An arrow striking a target: an arrowhead punches into a thick wooden shield. A short, hard, dull thwack with a tiny vibrating twang of the arrow shaft after it. No bow release, no whoosh of flight, a single arrow.",
+      "volume": [
+        0.75,
+        0.9
+      ],
+      "pitch": [
+        0.93,
+        1.07
+      ],
+      "limit": 4
+    }
+  },
+  "takes": [
+    "take-1.mp3"
+  ],
+  "picked": "take-1.mp3",
+  "request": {
+    "text": "An arrow striking a target: an arrowhead punches into a thick wooden shield. A short, hard, dull thwack with a tiny vibrating twang of the arrow shaft after it. No bow release, no whoosh of flight, a single arrow. Recorded close and dry for a fantasy real-time strategy game: one single sound, no reverb, no music, no voices.",
+    "model_id": "eleven_text_to_sound_v2",
+    "prompt_influence": 0.7,
+    "duration_seconds": 1.0
+  },
+  "endpoint": "/v1/sound-generation"
+}

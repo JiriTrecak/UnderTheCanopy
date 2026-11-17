@@ -35,5 +35,17 @@
   },
   "level": 6,
   "supplyCost": 1,
-  "modelScale": 3.43
+  "modelScale": 3.43,
+  "presentation": {
+    "sounds": [
+      {
+        "sound": "sound.combat.blunt",
+        "on": "impact"
+      },
+      {
+        "sound": "sound.combat.death-large",
+        "on": "death"
+      }
+    ]
+  }
 }

@@ -90,5 +90,20 @@
   "voice.ants.worker.annoyed-4": "I carry fifty times my weight. Not your clicking.",
   "voice.ants.worker.annoyed-5": "Every time you click, a berry goes bad.",
   "voice.ants.worker.annoyed-6": "The Queen has ten thousand of us, and she clicks less than you.",
-  "voice.ants.worker.annoyed-7": "Don't tell the Queen, but I licked the Nectar."
+  "voice.ants.worker.annoyed-7": "Don't tell the Queen, but I licked the Nectar.",
+  "voice.alerts.under-attack-1": "We are under attack.",
+  "voice.alerts.under-attack-2": "We are under attack.",
+  "voice.alerts.base-under-attack-1": "Our base is under attack.",
+  "voice.alerts.base-under-attack-2": "Our base is under attack.",
+  "voice.alerts.not-enough-resources-1": "Not enough resources.",
+  "voice.alerts.not-enough-resources-2": "Not enough resources.",
+  "voice.alerts.need-supply-1": "We need more supply.",
+  "voice.alerts.not-enough-mana-1": "Not enough mana.",
+  "voice.alerts.cannot-build-there-1": "Can't build there.",
+  "voice.alerts.cannot-build-there-2": "Can't build there.",
+  "voice.alerts.research-complete-1": "Research complete.",
+  "voice.alerts.upgrade-complete-1": "Upgrade complete.",
+  "voice.alerts.hero-returned-1": "Your hero has returned.",
+  "voice.alerts.inventory-full-1": "Inventory full.",
+  "voice.alerts.limit-reached-1": "Limit reached."
 }

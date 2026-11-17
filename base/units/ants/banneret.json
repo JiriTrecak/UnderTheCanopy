@@ -123,6 +123,16 @@
     "projectile": "effect.weapon.nectar",
     "projectileSocket": "socket_projectile",
     "impactEffect": "effect.ants.kit.nectar-hit",
-    "launchEffect": "effect.ants.kit.nectar-flight"
+    "launchEffect": "effect.ants.kit.nectar-flight",
+    "sounds": [
+      {
+        "sound": "sound.combat.magic",
+        "on": "impact"
+      },
+      {
+        "sound": "sound.combat.death-small",
+        "on": "death"
+      }
+    ]
   }
 }

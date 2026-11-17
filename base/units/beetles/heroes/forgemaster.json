@@ -283,7 +283,17 @@
     "projectileSocket": "socket_projectile",
     "launchEffect": "effect.beetles.weapons.bolter-muzzle",
     "impactEffect": "effect.beetles.weapons.bolt-impact",
-    "castContact": 0.54
+    "castContact": 0.54,
+    "sounds": [
+      {
+        "sound": "sound.combat.magic",
+        "on": "impact"
+      },
+      {
+        "sound": "sound.combat.death-large",
+        "on": "death"
+      }
+    ]
   },
   "hero": true,
   "displayOrder": 2

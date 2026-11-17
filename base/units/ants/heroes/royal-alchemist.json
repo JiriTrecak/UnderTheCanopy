@@ -284,7 +284,17 @@
     "projectileSocket": "socket_projectile",
     "castContact": 0.5,
     "impactEffect": "effect.ants.kit.nectar-hit",
-    "launchEffect": "effect.ants.kit.royal-nectar-flight"
+    "launchEffect": "effect.ants.kit.royal-nectar-flight",
+    "sounds": [
+      {
+        "sound": "sound.combat.magic",
+        "on": "impact"
+      },
+      {
+        "sound": "sound.combat.death-large",
+        "on": "death"
+      }
+    ]
   },
   "displayOrder": 2
 }

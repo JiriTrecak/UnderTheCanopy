@@ -86,6 +86,16 @@
   },
   "modelScale": 1.94,
   "presentation": {
-    "impactEffect": "effect.beetles.weapons.drill-strike"
+    "impactEffect": "effect.beetles.weapons.drill-strike",
+    "sounds": [
+      {
+        "sound": "sound.combat.blunt",
+        "on": "impact"
+      },
+      {
+        "sound": "sound.combat.death-small",
+        "on": "death"
+      }
+    ]
   }
 }

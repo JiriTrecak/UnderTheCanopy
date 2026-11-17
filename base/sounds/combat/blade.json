@@ -1,0 +1,20 @@
+{
+  "id": "sound.combat.blade",
+  "category": "world",
+  "note": "A sword strike landing on armour: a sharp steel blade hits a hard armour plate. A bright, cutting metallic clang with a crisp slicing edge right at the start, then a short metallic ring that dies away within half a second. Mid-heavy and satisfying, like a classic fantasy melee hit. No swoosh before the hit, no second hit.",
+  "volume": [
+    0.75,
+    0.9
+  ],
+  "pitch": [
+    0.93,
+    1.07
+  ],
+  "limit": 4,
+  "clips": [
+    "asset.audio.combat.blade-2",
+    "asset.audio.combat.blade-3",
+    "asset.audio.combat.blade-1",
+    "asset.audio.combat.blade-4"
+  ]
+}

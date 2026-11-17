@@ -105,5 +105,33 @@
     "retractUntil": 0.985,
     "dustEffect": "effect.construction.dust",
     "dustIntervalTicks": 8
+  },
+  "sounds": {
+    "alerts": {
+      "alert.under-attack": "sound.alerts.under-attack",
+      "alert.base-under-attack": "sound.alerts.base-under-attack",
+      "message.insufficient-resources": "sound.alerts.not-enough-resources",
+      "message.insufficient-materials": "sound.alerts.not-enough-resources",
+      "message.not-enough-supply": "sound.alerts.need-supply",
+      "message.not-enough-supply-build": "sound.alerts.need-supply",
+      "message.not-enough-supply-short": "sound.alerts.need-supply",
+      "message.not-enough-mana": "sound.alerts.not-enough-mana",
+      "message.mana-exhausted": "sound.alerts.not-enough-mana",
+      "message.placement-blocked": "sound.alerts.cannot-build-there",
+      "message.flatter-ground": "sound.alerts.cannot-build-there",
+      "message.dry-ground": "sound.alerts.cannot-build-there",
+      "message.build-on": "sound.alerts.cannot-build-there",
+      "message.build-within": "sound.alerts.cannot-build-there",
+      "message.build-inside-network": "sound.alerts.cannot-build-there",
+      "message.build-inside-network-with": "sound.alerts.cannot-build-there",
+      "message.explore-first": "sound.alerts.cannot-build-there",
+      "message.not-enough-clear-space-for-every": "sound.alerts.cannot-build-there",
+      "message.research-completed": "sound.alerts.research-complete",
+      "message.building-upgrade-completed": "sound.alerts.upgrade-complete",
+      "message.hero-revival-completed": "sound.alerts.hero-returned",
+      "message.inventory-is-full": "sound.alerts.inventory-full",
+      "message.unit-limit-reached": "sound.alerts.limit-reached",
+      "message.building-limit": "sound.alerts.limit-reached"
+    }
   }
 }

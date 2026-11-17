@@ -288,6 +288,10 @@
       {
         "sound": "sound.ants.queen.bolt",
         "event": "hit"
+      },
+      {
+        "sound": "sound.combat.death-large",
+        "on": "death"
       }
     ],
     "voice": {

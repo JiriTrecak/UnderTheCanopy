@@ -1,0 +1,9 @@
+{
+  "id": "sound.alerts.not-enough-resources",
+  "category": "interface",
+  "cooldown": 1.5,
+  "clips": [
+    "asset.audio.voice.alerts-not-enough-resources-1",
+    "asset.audio.voice.alerts-not-enough-resources-2"
+  ]
+}

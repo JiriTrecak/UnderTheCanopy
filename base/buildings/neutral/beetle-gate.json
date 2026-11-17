@@ -15,5 +15,13 @@
     "armor": 5,
     "armorType": "structure"
   },
-  "behaviors": {}
+  "behaviors": {},
+  "presentation": {
+    "sounds": [
+      {
+        "sound": "sound.combat.building-collapse",
+        "on": "death"
+      }
+    ]
+  }
 }

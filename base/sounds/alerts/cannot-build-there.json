@@ -1,0 +1,9 @@
+{
+  "id": "sound.alerts.cannot-build-there",
+  "category": "interface",
+  "cooldown": 1.5,
+  "clips": [
+    "asset.audio.voice.alerts-cannot-build-there-1",
+    "asset.audio.voice.alerts-cannot-build-there-2"
+  ]
+}

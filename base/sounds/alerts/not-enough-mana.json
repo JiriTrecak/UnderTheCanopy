@@ -1,0 +1,8 @@
+{
+  "id": "sound.alerts.not-enough-mana",
+  "category": "interface",
+  "cooldown": 1.5,
+  "clips": [
+    "asset.audio.voice.alerts-not-enough-mana-1"
+  ]
+}

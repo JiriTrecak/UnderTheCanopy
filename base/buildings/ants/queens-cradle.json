@@ -57,6 +57,12 @@
         "event": "stir",
         "socket": "socket_amber"
       }
+    ],
+    "sounds": [
+      {
+        "sound": "sound.combat.building-collapse",
+        "on": "death"
+      }
     ]
   },
   "behaviors": {

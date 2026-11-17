@@ -280,7 +280,17 @@
   "modelScale": 4.5,
   "presentation": {
     "impactEffect": "effect.beetles.weapons.shield-bash",
-    "castContact": 0.47
+    "castContact": 0.47,
+    "sounds": [
+      {
+        "sound": "sound.combat.blunt",
+        "on": "impact"
+      },
+      {
+        "sound": "sound.combat.death-large",
+        "on": "death"
+      }
+    ]
   },
   "hero": true,
   "displayOrder": 1
