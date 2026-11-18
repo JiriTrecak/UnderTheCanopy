@@ -127,10 +127,15 @@ impl Shell {
 
     /// Answers the tool calls that arrived; `problems` waits for the current check.
     pub fn serve_calls(&mut self) {
-        let arrived: Vec<Call> = std::mem::take(&mut self.queued_calls)
+        let mut arrived: Vec<Call> = std::mem::take(&mut self.queued_calls)
             .into_iter()
             .chain(self.calls.1.try_iter())
             .collect();
+        // Until the package's first check lands nothing has its content to answer from
+        // (a headless server just started): the calls wait for it, as `problems` does.
+        if self.first_check_pending() {
+            self.queued_calls = std::mem::take(&mut arrived);
+        }
         for Call { tool, reply } in arrived {
             if matches!(tool, Tool::Problems) {
                 self.waiting.push(reply);
@@ -199,6 +204,11 @@ impl Shell {
         }
     }
 
+    /// Whether the package has a checker whose first check has not finished yet.
+    fn first_check_pending(&self) -> bool {
+        self.store.is_some() && self.checker.as_ref().is_some_and(|c| c.report().is_none())
+    }
+
     fn problems_value(&self) -> Value {
         let problems: Vec<Value> = self
             .checker
@@ -247,7 +257,11 @@ impl Shell {
                 | Tool::MapPicture { .. }
                 | Tool::MapBlocks(_)
                 | Tool::MapRamps(_)
+                | Tool::MapOutlines(_)
+                | Tool::MapRivers(_)
+                | Tool::MapHills(_)
                 | Tool::MapShape(_)
+                | Tool::MapPaint(_)
                 | Tool::MapDetails(_)
                 | Tool::MapScatter(_)
                 | Tool::MapPatch(_)

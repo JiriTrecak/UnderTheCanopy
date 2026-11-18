@@ -1,14 +1,15 @@
 //! Ramps (D160): a ramp is one object of the map, stored in `terrain/ramps.json`: where it
 //! meets a cliff's edge, the way it falls (straight out from that edge), its width and
-//! length in blocks, how much of it is cut into the plateau and whether its edges are
+//! length in cells, how much of it is cut into the plateau and whether its edges are
 //! straight or natural. The ground is made from it as cliffs are made from blocks: the
 //! blocks under it stay the plateau and the ground as painted, so changing a ramp makes
 //! its ground again, and removing it leaves the cliff exactly as it was.
 //!
 //! - **Its frame**: `s` runs down its fall from the cliff's edge (0 there, negative into
-//!   the plateau), `t` across it, both in cells. A block is 4 cells along an axis and a
-//!   block's diagonal (5.7 cells) along a diagonal, as the blocks' own diagonal edges run.
-//! - **The middle**: a plane `width` blocks across from the plateau's level at
+//!   the plateau), `t` across it, both in cells. A step of its size is a cell along an
+//!   axis and a cell's diagonal (1.41 m) along a diagonal, as the blocks' own diagonal
+//!   edges run.
+//! - **The middle**: a plane `width` steps across from the plateau's level at
 //!   `s = −cut` down to the ground's at its foot, `s = length − cut`. Whatever of it lies
 //!   behind the edge is cut into the plateau, in a notch whose walls run down its sides;
 //!   whatever lies before it stands on the lower ground.
@@ -23,18 +24,25 @@
 //!   the ground behind them come out of the one decision every cliff goes through (D159).
 //!   Plain `f32` arithmetic with `sqrt` only, in index order: the same on every platform,
 //!   and stored in the map's heights as every ramp's are.
+//! - **Its back** ([`Back`], ramps on outlines, D191): where the higher side's edge curves
+//!   away behind the ramp's straight top (a convex curve), its ground runs back to that
+//!   edge: the middle at the plateau's height, the spill at its height at the cliff, so no
+//!   low ground is left between the curve and the ramp and the cliff ends where the ramp's
+//!   ground reaches it.
 
 use super::MAP_HALO;
-use super::blocks::{BASE_HEIGHT, BLOCK, Block, BlockKind, Blocks, LEVEL_HEIGHT};
+use super::blocks::{BASE_HEIGHT, Block, BlockKind, Blocks, LEVEL_HEIGHT};
 use super::slope::FLANK;
 use serde::{Deserialize, Serialize};
 
-/// The widest and longest ramp, blocks.
-pub const MOST: u8 = 16;
-/// Blocks of length a ramp needs per level it climbs: a level over two blocks falls
+/// The narrowest and shortest ramp, cells (steps along a diagonal).
+pub const LEAST: u8 = 4;
+/// The widest and longest ramp, cells.
+pub const MOST: u8 = 64;
+/// Cells of length a ramp needs per level it climbs: a level over eight cells falls
 /// 37.5 cm a cell, gentler than any wall (the generator's `RAMP_STEP`) and than a climb
-/// units cannot make, as a hill needs (`super::slope::SLOPE_BLOCKS_PER_LEVEL`).
-pub const BLOCKS_PER_LEVEL: u8 = 2;
+/// units cannot make, as a hill needs (`super::slope::SLOPE_CELLS_PER_LEVEL`).
+pub const CELLS_PER_LEVEL: u8 = 8;
 
 /// The way a ramp falls (downhill), north being `z = 0`.
 #[derive(
@@ -166,11 +174,11 @@ pub struct Ramp {
     pub z: i32,
     /// The way it falls: straight out from the cliff.
     pub fall: Fall,
-    /// Blocks across, 1 to [`MOST`].
+    /// Cells across, [`LEAST`] to [`MOST`], even (its sides on the cells' edges).
     pub width: u8,
-    /// Blocks along its fall, 1 to [`MOST`].
+    /// Cells along its fall, [`LEAST`] to [`MOST`].
     pub length: u8,
-    /// Blocks of its length cut into the plateau: 0 lies all before the cliff, `length`
+    /// Cells of its length cut into the plateau: 0 lies all before the cliff, `length`
     /// all in a notch.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub cut: u8,
@@ -190,8 +198,8 @@ pub struct Stamp {
 impl Default for Stamp {
     fn default() -> Self {
         Self {
-            width: 3,
-            length: 3,
+            width: 12,
+            length: 12,
             cut: 0,
             edges: Edges::Straight,
         }
@@ -223,16 +231,13 @@ impl Ramp {
     pub fn frame(&self) -> Frame {
         let (dx, dz) = self.fall.vector();
         let (unit, block) = if self.fall.diagonal() {
-            (
-                std::f32::consts::FRAC_1_SQRT_2,
-                BLOCK as f32 * std::f32::consts::SQRT_2,
-            )
+            (std::f32::consts::FRAC_1_SQRT_2, std::f32::consts::SQRT_2)
         } else {
-            (1.0, BLOCK as f32)
+            (1.0, 1.0)
         };
-        let width = f32::from(self.width.clamp(1, MOST));
-        let length = f32::from(self.length.clamp(1, MOST));
-        let cut = f32::from(self.cut.min(self.length.clamp(1, MOST)));
+        let width = f32::from(self.width.clamp(LEAST, MOST));
+        let length = f32::from(self.length.clamp(LEAST, MOST));
+        let cut = f32::from(self.cut.min(self.length.clamp(LEAST, MOST)));
         Frame {
             origin: [self.x as f32, self.z as f32],
             d: [dx as f32 * unit, dz as f32 * unit],
@@ -268,7 +273,7 @@ pub struct Frame {
     /// Unit vectors down its fall and across it.
     pub d: [f32; 2],
     pub n: [f32; 2],
-    /// Cells a block spans along `d` and `n`.
+    /// Cells a step of its size spans along `d` and `n`.
     pub block: f32,
     /// Half its width, its length and how far it is cut into the plateau, cells.
     pub half: f32,
@@ -329,8 +334,50 @@ pub const FOOT: Foot = Foot {
 pub const MIDDLE: u8 = 1;
 pub const SPILL: u8 = 2;
 
+/// Behind a ramp's top, how far back the higher side's edge lies (D191): sampled across
+/// the ramp every [`BACK_STEP`], 0 where the higher side starts at its top (a straight or
+/// concave edge) or nowhere near. A placed ramp has none.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Back {
+    /// `t` of the first sample.
+    pub from: f32,
+    /// Per sample, how far behind the top (`−cut` across the middle, the cliff's edge
+    /// beside it) the higher side starts, cells.
+    pub depth: Vec<f32>,
+}
+
+/// The spacing of a ramp's [`Back`] across it, cells.
+pub const BACK_STEP: f32 = 0.25;
+
+/// How far past the higher side's edge a ramp's back still raises the ground, cells: the
+/// samples' slack (raising the higher side itself changes nothing).
+const BACK_PAST: f32 = 0.25;
+
+impl Back {
+    /// How far behind the top the higher side starts at `t` (0 off the samples).
+    pub fn at(&self, t: f32) -> f32 {
+        let n = self.depth.len();
+        if n == 0 {
+            return 0.0;
+        }
+        let x = (t - self.from) / BACK_STEP;
+        if x < 0.0 || x > (n - 1) as f32 {
+            return 0.0;
+        }
+        let i = (x.floor() as usize).min(n - 1);
+        let j = (i + 1).min(n - 1);
+        let f = x - i as f32;
+        self.depth[i] + (self.depth[j] - self.depth[i]) * f
+    }
+
+    /// The deepest it reaches, cells.
+    pub fn deepest(&self) -> f32 {
+        self.depth.iter().copied().fold(0.0, f32::max)
+    }
+}
+
 /// A ramp laid between its two levels.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Laid {
     pub ramp: Ramp,
     pub frame: Frame,
@@ -342,6 +389,8 @@ pub struct Laid {
     low: f32,
     /// How far its spill reaches past the middle at the cliff (0 with straight edges).
     pub spread: f32,
+    /// Behind its top, the ground up to the higher side's edge (ramps on outlines).
+    pub back: Back,
 }
 
 fn smoothstep(t: f32) -> f32 {
@@ -354,7 +403,12 @@ const EPSILON: f32 = 1e-3;
 
 impl Laid {
     pub fn new(ramp: Ramp, top: u8, bottom: u8) -> Self {
-        let frame = ramp.frame();
+        Self::framed(ramp, ramp.frame(), top, bottom)
+    }
+
+    /// A ramp of `ramp`'s edges laid in `frame` (a ramp on an outline's edge falls at any
+    /// angle, D191).
+    pub fn framed(ramp: Ramp, frame: Frame, top: u8, bottom: u8) -> Self {
         let high = BASE_HEIGHT + f32::from(top) * LEVEL_HEIGHT;
         let low = BASE_HEIGHT + f32::from(bottom.min(top)) * LEVEL_HEIGHT;
         let mut laid = Self {
@@ -365,12 +419,39 @@ impl Laid {
             high,
             low,
             spread: 0.0,
+            back: Back::default(),
         };
         if ramp.edges == Edges::Natural && frame.front() > EPSILON {
             let rise = laid.plane(0.0) - low;
             laid.spread = (FOOT.side * FOOT.peak * rise / FLANK).max(FOOT.front + FOOT.least);
         }
         laid
+    }
+
+    /// Where its top lies at `t`: `−cut` across the middle, the cliff's edge beside it.
+    pub fn top(&self, t: f32) -> f32 {
+        if t.abs() <= self.frame.half + EPSILON {
+            -self.frame.cut
+        } else {
+            0.0
+        }
+    }
+
+    /// How far across its ground reaches at its top: the middle and its spill there.
+    pub fn span(&self) -> f32 {
+        self.frame.half + self.spread
+    }
+
+    /// The spill's height `across - half` past the middle at `s`, `reach` its reach there.
+    fn spill(&self, s: f32, past: f32, reach: f32) -> f32 {
+        self.low + (self.plane(s) - self.low) * (1.0 - smoothstep(past / reach))
+    }
+
+    /// Whether (`s`, `t`), behind its top, lies before the higher side's edge (`slack`
+    /// past it).
+    fn behind(&self, s: f32, t: f32, slack: f32) -> bool {
+        let depth = self.back.at(t);
+        depth > 0.0 && t.abs() < self.span() && s >= self.top(t) - depth - slack
     }
 
     /// Its middle's height at `s`.
@@ -394,28 +475,33 @@ impl Laid {
     /// the blocks' ground there (the middle) or only raises it (the spill).
     pub fn height(&self, s: f32, t: f32) -> Option<(f32, bool)> {
         let f = &self.frame;
-        if s < -f.cut - EPSILON || s > f.front() + EPSILON {
-            return None;
-        }
         let across = t.abs();
-        if across <= f.half + EPSILON {
-            return Some((self.plane(s), true));
+        let middle = across <= f.half + EPSILON;
+        // Behind its top (the cliff's own edge too, beside the middle), up to the higher
+        // side's edge: the ground it reaches there, only raised (the higher side keeps its
+        // own).
+        if (middle && s < -f.cut - EPSILON) || (!middle && s <= EPSILON) {
+            if !self.behind(s, t, BACK_PAST) {
+                return None;
+            }
+            return Some(if middle {
+                (self.high, false)
+            } else {
+                (self.spill(0.0, across - f.half, self.spread), false)
+            });
         }
-        // The cliff's own edge keeps the plateau's top: the spill lies before it.
-        if s <= EPSILON {
+        if s > f.front() + EPSILON {
             return None;
+        }
+        if middle {
+            return Some((self.plane(s), true));
         }
         let reach = self.reach(s);
         if reach <= 0.0 {
             return None;
         }
-        let u = (across - f.half) / reach;
-        (u < 1.0).then(|| {
-            (
-                self.low + (self.plane(s) - self.low) * (1.0 - smoothstep(u)),
-                false,
-            )
-        })
+        let past = across - f.half;
+        (past < reach).then(|| (self.spill(s, past, reach), false))
     }
 
     /// What it makes of the cell whose centre is at (`s`, `t`).
@@ -426,6 +512,8 @@ impl Laid {
             MIDDLE
         } else if s > 0.0 && s < f.front() && across >= f.half && across - f.half < self.reach(s) {
             SPILL
+        } else if s <= self.top(t) && self.behind(s, t, 0.0) {
+            if across < f.half { MIDDLE } else { SPILL }
         } else {
             0
         }
@@ -435,9 +523,16 @@ impl Laid {
     pub fn bounds(&self) -> [f32; 4] {
         let f = &self.frame;
         let side = f.half + self.spread + 1.0;
+        let deepest = self.back.deepest();
+        let back = if deepest > 0.0 {
+            deepest + BACK_PAST
+        } else {
+            0.0
+        };
+        let rear = -f.cut - 1.0 - back;
         let corners = [
-            f.world(-f.cut - 1.0, -side),
-            f.world(-f.cut - 1.0, side),
+            f.world(rear, -side),
+            f.world(rear, side),
             f.world(f.front() + 1.0, -side),
             f.world(f.front() + 1.0, side),
         ];
@@ -463,11 +558,10 @@ impl Laid {
     }
 }
 
-/// The block at world point `p`: its column, its cut and the kind painted on its cell.
+/// The block at world point `p`: its cell's, or what its cut gives there.
 pub fn block_at(blocks: &Blocks, p: [f32; 2]) -> Block {
     let halo = MAP_HALO as f32;
-    let b = BLOCK as f32;
-    let (fx, fz) = ((p[0] + halo) / b, (p[1] + halo) / b);
+    let (fx, fz) = (p[0] + halo, p[1] + halo);
     let (x, z) = (fx.floor(), fz.floor());
     blocks.sample(
         x as i32,
@@ -480,7 +574,7 @@ pub fn block_at(blocks: &Blocks, p: [f32; 2]) -> Block {
 /// What every ramp of a map makes ([`Blocks::ramp_ground`]).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Ground {
-    /// Vertices per side (`side · 4 + 1`).
+    /// Vertices per side (`side + 1`).
     pub vertices: usize,
     /// Per terrain vertex (row index z), the ramps' ground, `f32::NEG_INFINITY` where none.
     pub heights: Vec<f32>,
@@ -535,11 +629,12 @@ impl Blocks {
     /// What the map's ramps make, when it has any: each laid in order, a later one over an
     /// earlier where they meet (the map check refuses that).
     pub fn ramp_ground(&self) -> Option<Ground> {
-        if self.ramps.is_empty() {
+        let laid = self.laid_ramps();
+        if laid.is_empty() {
             return None;
         }
         let _span = tracing::info_span!("blocks_ramps").entered();
-        let cells = (self.side * BLOCK) as i32;
+        let cells = self.side as i32;
         let vertices = (cells + 1) as usize;
         let mut out = Ground {
             vertices,
@@ -548,8 +643,7 @@ impl Blocks {
             cells: vec![0; (cells * cells) as usize],
         };
         let halo = MAP_HALO as f32;
-        for ramp in &self.ramps {
-            let laid = ramp.laid(self);
+        for laid in laid {
             let (xs, zs) = laid.cell_range(cells);
             for vz in zs.start..=zs.end.min(cells) {
                 for vx in xs.start..=xs.end.min(cells) {
@@ -574,6 +668,19 @@ impl Blocks {
             }
         }
         Some(out)
+    }
+
+    /// Every ramp as laid: the placed ones in order, then those on outlines (D191).
+    pub fn laid_ramps(&self) -> Vec<Laid> {
+        let mut out: Vec<Laid> = self.ramps.iter().map(|r| r.laid(self)).collect();
+        for r in &self.curves.ramps {
+            if let Some(o) = self.outlines.iter().find(|o| o.id == r.outline)
+                && o.points.len() >= 3
+            {
+                out.push(r.laid(self, o));
+            }
+        }
+        out
     }
 
     /// The ramp whose ground covers world point (`wx`, `wz`), the last laid first.
@@ -619,32 +726,27 @@ fn edge(blocks: &Blocks, ramp: &Ramp) -> Option<u8> {
     top
 }
 
-/// Whether its opening's ends fall on the block lattice (the corners where columns
-/// meet), so ramps keep to the blocks' regular grid.
+/// Whether its opening's ends fall on the cells' corners, so its sides keep to the
+/// blocks' grid (an even width about a cell corner).
 fn on_lattice(ramp: &Ramp) -> bool {
     let f = ramp.frame();
-    let halo = MAP_HALO as f32;
-    let b = BLOCK as f32;
     [-f.half, f.half].into_iter().all(|t| {
         let p = f.world(0.0, t);
-        p.iter().all(|&c| {
-            let v = (c + halo) / b;
-            (v - v.round()).abs() < 1e-3
-        })
+        p.iter().all(|&c| (c - c.round()).abs() < 1e-3)
     })
 }
 
 /// Whether `ramp` can stand on `blocks` beside the `others` (their ground cells, from
 /// [`occupied`]), and the levels it joins when it can.
 pub fn fit(blocks: &Blocks, ramp: &Ramp, others: &[u8]) -> Result<(u8, u8), Refusal> {
-    if !(1..=MOST).contains(&ramp.width) || !(1..=MOST).contains(&ramp.length) {
-        return Err(format!("Width and length are 1 to {MOST} blocks"));
+    if !(LEAST..=MOST).contains(&ramp.width) || !(LEAST..=MOST).contains(&ramp.length) {
+        return Err(format!("Width and length are {LEAST} to {MOST} cells"));
     }
     if ramp.cut > ramp.length {
         return Err("Cut deeper than it is long".into());
     }
     if !on_lattice(ramp) {
-        return Err("Off the block grid".into());
+        return Err("Needs an even width".into());
     }
     let Some(top) = edge(blocks, ramp) else {
         return Err("Needs a cliff edge".into());
@@ -657,14 +759,13 @@ pub fn fit(blocks: &Blocks, ramp: &Ramp, others: &[u8]) -> Result<(u8, u8), Refu
         return Err("Needs open ground below".into());
     }
     let levels = top - bottom;
-    let needs = levels * BLOCKS_PER_LEVEL;
+    let needs = levels * CELLS_PER_LEVEL;
     if ramp.length < needs {
-        return Err(format!("Too short: needs {needs} blocks"));
+        return Err(format!("Too short: needs {needs} cells"));
     }
     let laid = Laid::new(*ramp, top, bottom);
-    let cells = (blocks.side * BLOCK) as i32;
+    let cells = blocks.side as i32;
     let halo = MAP_HALO as i32;
-    let b = BLOCK as i32;
     let map = halo..cells - halo;
     let [x0, z0, x1, z1] = laid.bounds();
     let inside = |v: f32| v >= 0.0 && v <= (cells - 2 * halo) as f32;
@@ -688,9 +789,7 @@ pub fn fit(blocks: &Blocks, ramp: &Ramp, others: &[u8]) -> Result<(u8, u8), Refu
             if !map.contains(&cx) || !map.contains(&cz) {
                 return Err("Off the map".into());
             }
-            let u = ((cx % b) as f32 + 0.5) / b as f32;
-            let v = ((cz % b) as f32 + 0.5) / b as f32;
-            let block = blocks.sample(cx / b, cz / b, u, v);
+            let block = blocks.at(cx, cz);
             if block.kind.sloped()
                 || others
                     .get((cz * cells + cx) as usize)
@@ -735,21 +834,20 @@ pub fn locate(
 ) -> Option<Located> {
     let _span = tracing::info_span!("ramp_locate").entered();
     let stamp = Stamp {
-        width: stamp.width.clamp(1, MOST),
-        length: stamp.length.clamp(1, MOST),
-        cut: stamp.cut.min(stamp.length.clamp(1, MOST)),
+        width: stamp.width.clamp(LEAST, MOST),
+        length: stamp.length.clamp(LEAST, MOST),
+        cut: stamp.cut.min(stamp.length.clamp(LEAST, MOST)),
         ..stamp
     };
-    // Candidates: every even cell point whose middle is in reach, each way it may fall,
-    // that meets an edge; nearest first, ties in a fixed order.
-    let longest = f32::from(stamp.length) * BLOCK as f32 * std::f32::consts::SQRT_2;
+    // Candidates: every cell corner whose middle is in reach (a diagonal edge of cut
+    // blocks runs through corners of either parity), each way it may fall, that meets an
+    // edge; nearest first, ties in a fixed order.
+    let longest = f32::from(stamp.length) * std::f32::consts::SQRT_2;
     let window = (reach + longest).ceil() as i32;
-    let window = window + window.rem_euclid(2);
     let (px, pz) = (pointer[0].round() as i32, pointer[1].round() as i32);
-    let (px, pz) = (px - px.rem_euclid(2), pz - pz.rem_euclid(2));
     let mut found: Vec<(i64, usize, i32, i32, Ramp)> = Vec::new();
-    for z in (pz - window..=pz + window).step_by(2) {
-        for x in (px - window..=px + window).step_by(2) {
+    for z in pz - window..=pz + window {
+        for x in px - window..=px + window {
             for (k, fall) in Fall::ALL.into_iter().enumerate() {
                 let ramp = Ramp {
                     x,
@@ -811,7 +909,7 @@ mod tests {
     use crate::map::blocks::Cut;
 
     /// A plateau at `top` west of block column `edge`, the plain (level 1) east: the
-    /// cliff's edge at world x `edge · 4 − 16`.
+    /// cliff's edge at world x `edge − 16`.
     fn cliff(edge: i32, top: u8) -> Blocks {
         let mut blocks = Blocks::flat(256);
         let side = blocks.side as i32;
@@ -828,8 +926,8 @@ mod tests {
             x,
             z,
             fall: Fall::E,
-            width: 1,
-            length: 1,
+            width: LEAST,
+            length: LEAST,
             cut: 0,
             edges: Edges::Straight,
         }
@@ -845,32 +943,30 @@ mod tests {
 
     #[test]
     fn a_ramp_locks_onto_the_nearest_edge_falling_straight_out() {
-        // The edge at world x 104 (column 30).
-        let blocks = cliff(30, 2);
+        // The edge at world x 104 (block 120).
+        let blocks = cliff(120, 2);
         let stamp = Stamp {
-            width: 3,
-            length: 3,
+            width: 12,
+            length: 12,
             ..Stamp::default()
         };
         let (ramp, fit) = locate(&blocks, [110.0, 51.0], stamp, 16.0, &[]).unwrap();
         assert_eq!((ramp.x, ramp.fall), (104, Fall::E), "{ramp:?}");
         assert_eq!(fit, Ok((2, 1)));
-        // Its opening's ends on the lattice: 3 blocks wide, centred on a block's middle.
-        assert_eq!(ramp.z.rem_euclid(4), 2);
         // Far from any cliff there is nowhere.
         assert!(locate(&blocks, [200.0, 200.0], stamp, 16.0, &[]).is_none());
     }
 
     #[test]
     fn a_glued_ramp_rises_from_the_plain_to_the_edge_and_walks() {
-        let mut blocks = cliff(30, 2);
+        let mut blocks = cliff(120, 2);
         let before = blocks.terrain(256);
         let ramp = east(
             104,
             50,
             Stamp {
-                width: 3,
-                length: 3,
+                width: 12,
+                length: 12,
                 ..Stamp::default()
             },
         );
@@ -900,14 +996,14 @@ mod tests {
 
     #[test]
     fn a_cut_ramp_lies_in_a_notch_and_meets_the_plain_at_the_edge() {
-        let mut blocks = cliff(30, 2);
+        let mut blocks = cliff(120, 2);
         let ramp = east(
             104,
             50,
             Stamp {
-                width: 3,
-                length: 3,
-                cut: 3,
+                width: 12,
+                length: 12,
+                cut: 12,
                 ..Stamp::default()
             },
         );
@@ -925,14 +1021,14 @@ mod tests {
 
     #[test]
     fn a_natural_ramp_spills_gently_and_meets_the_cliff_square() {
-        let mut blocks = cliff(30, 2);
+        let mut blocks = cliff(120, 2);
         let ramp = east(
             104,
             48,
             Stamp {
-                width: 2,
-                length: 4,
-                cut: 2,
+                width: 8,
+                length: 16,
+                cut: 8,
                 edges: Edges::Natural,
             },
         );
@@ -967,30 +1063,33 @@ mod tests {
 
     #[test]
     fn a_ramp_climbs_several_levels_only_when_long_enough() {
-        let blocks = cliff(30, 4);
+        let blocks = cliff(120, 4);
         let short = east(
             104,
             50,
             Stamp {
-                width: 3,
-                length: 2,
+                width: 12,
+                length: 8,
                 ..Stamp::default()
             },
         );
         assert_eq!(
             fit(&blocks, &short, &[]),
-            Err("Too short: needs 6 blocks".into())
+            Err("Too short: needs 24 cells".into())
         );
-        let long = Ramp { length: 6, ..short };
+        let long = Ramp {
+            length: 24,
+            ..short
+        };
         assert_eq!(fit(&blocks, &long, &[]), Ok((4, 1)));
     }
 
     #[test]
     fn a_ramp_refuses_what_it_cannot_stand_on() {
-        let blocks = cliff(30, 2);
+        let blocks = cliff(120, 2);
         let stamp = Stamp {
-            width: 3,
-            length: 3,
+            width: 12,
+            length: 12,
             ..Stamp::default()
         };
         // Not on the edge, falling into the plateau, off the lattice.
@@ -1007,8 +1106,8 @@ mod tests {
             .is_err()
         );
         assert_eq!(
-            fit(&blocks, &east(104, 52, stamp), &[]),
-            Err("Off the block grid".into())
+            fit(&blocks, &east(104, 52, Stamp { width: 11, ..stamp }), &[]),
+            Err("Needs an even width".into())
         );
         // Over another.
         let mut two = blocks.clone();
@@ -1023,14 +1122,14 @@ mod tests {
 
     #[test]
     fn a_ramp_meets_a_diagonal_edge_of_cut_blocks() {
-        // A plateau north-west of the diagonal x + z = 60 (columns), its corners cut.
+        // A plateau north-west of the diagonal x + z = 240 (blocks), its corners cut.
         let mut blocks = Blocks::flat(256);
         let side = blocks.side as i32;
         for z in 0..side {
             for x in 0..side {
-                if x + z < 60 {
+                if x + z < 240 {
                     blocks.set(x, z, Block::ground(2));
-                } else if x + z == 60 {
+                } else if x + z == 240 {
                     blocks.set(
                         x,
                         z,
@@ -1043,8 +1142,8 @@ mod tests {
             }
         }
         let stamp = Stamp {
-            width: 2,
-            length: 2,
+            width: 8,
+            length: 8,
             ..Stamp::default()
         };
         let (ramp, fit) = locate(&blocks, [110.0, 110.0], stamp, 20.0, &[]).unwrap();
@@ -1058,9 +1157,9 @@ mod tests {
             x: 104,
             z: 50,
             fall: Fall::Se,
-            width: 2,
-            length: 3,
-            cut: 1,
+            width: 8,
+            length: 12,
+            cut: 4,
             edges: Edges::Natural,
         };
         let json = serde_json::to_value(ramp).unwrap();

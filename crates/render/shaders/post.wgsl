@@ -155,6 +155,14 @@ fn fs_main(in: FullscreenOut) -> @location(0) vec4f {
         hdr += (tent(bloom_near, in.uv) * 0.2 + tent(bloom_mid, in.uv) * 0.3
             + tent(bloom_far, in.uv) * 0.5) * post.effects.x;
     }
+    // (The base colour alone, a measuring view, leaves untoned: audit.rs.)
+    if ((frame.counts.y & 8192u) != 0u) {
+        let plain = clamp(srgb_encode(hdr), vec3f(0.0), vec3f(1.0));
+        if (post.params.z > 0.5) {
+            return vec4f(hdr, 1.0);
+        }
+        return vec4f(plain, clamp(dot(plain, vec3f(0.299, 0.587, 0.114)), 0.0, 1.0));
+    }
     // The exposure and the vignette on the scene's light, the tone mapper, display encoding,
     // then the grade's look-up table.
     var light = hdr * post.params.y;

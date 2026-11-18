@@ -35,6 +35,7 @@ use crate::map::view::Docs;
 use crate::tabs::Edit;
 use canopy_content::Content;
 use canopy_content::map::MAP_HALO;
+use canopy_content::map::paint::PAINT_PER_CELL;
 use canopy_content::map::{Detail, MAX_DETAILS, Patch, UtcMap};
 use canopy_content::patch::{PatchRecipe, Window};
 use canopy_render::environment::{BiomeConfig, DetailSet};
@@ -537,11 +538,15 @@ pub struct Piece {
 pub struct Made {
     pub pieces: Vec<Piece>,
     pub details: Vec<Detail>,
-    /// The world cells (x, z) its soil paints.
-    pub soil: Vec<[i32; 2]>,
+    /// The paint samples its soil paints (world x, z times [`PAINT_PER_CELL`]) and how
+    /// much (0–255).
+    pub soil: Vec<([i32; 2], u8)>,
     /// What it could not make, said once each.
     pub notes: Vec<String>,
 }
+
+/// Metres past a soil's depth over which it comes in whole.
+const SOIL_RAMP: f32 = 1.5;
 
 /// A hash of the integers, as a share 0–1.
 fn hash(a: i64, b: i64, c: u64) -> f32 {
@@ -796,16 +801,21 @@ fn lay(
             }
         }
     }
-    // Its soil: the cells deep enough in, on open or forest-floor ground.
+    // Its soil (D188): the paint samples deep enough in, on open or forest-floor ground,
+    // coming in over a metre and a half past its depth.
     if let Some(soil) = &recipe.soil {
         let from = soil.from as f32;
-        for z in b[1].floor() as i32..=b[3].ceil() as i32 {
-            for x in b[0].floor() as i32..=b[2].ceil() as i32 {
-                let (cx, cz) = (x as f32 + 0.5, z as f32 + 0.5);
-                if depth.at(cx, cz).is_some_and(|(_, w, _)| w >= from)
-                    && ground.lies_flat(cx, cz, 0.0)
-                {
-                    made.soil.push([x, z]);
+        let per = PAINT_PER_CELL as i32;
+        let step = 1.0 / per as f32;
+        for j in (b[1].floor() as i32) * per..=(b[3].ceil() as i32) * per {
+            for i in (b[0].floor() as i32) * per..=(b[2].ceil() as i32) * per {
+                let (x, z) = (i as f32 * step, j as f32 * step);
+                let Some((_, w, _)) = depth.at(x, z) else {
+                    continue;
+                };
+                let weight = smoothstep(from, from + SOIL_RAMP, w);
+                if weight > 0.0 && ground.lies_flat(x, z, 0.0) {
+                    made.soil.push(([i, j], (weight * 255.0).round() as u8));
                 }
             }
         }
@@ -981,26 +991,27 @@ pub fn step(
         soils
             .iter()
             .position(|t| t == texture)
+            .filter(|&i| i > 0)
             .and_then(|i| u8::try_from(i).ok())
     };
     let terrain = &map.authoring.terrain;
-    let span = terrain.span() as usize;
-    let mut paint = Paint {
-        span,
-        ground: terrain
-            .ground
-            .as_ref()
-            .map(|g| g.0.clone())
-            .filter(|g| g.len() == span * span)
-            .unwrap_or_else(|| vec![0; span * span]),
+    let painted = terrain
+        .weights
+        .as_ref()
+        .and_then(|g| canopy_content::map::paint::Paint::decode(g, terrain.size).ok())
+        .unwrap_or_else(|| canopy_content::map::paint::Paint::empty(terrain.size, 0));
+    let side = painted.side;
+    let mut paint = Soils {
+        side,
+        layers: painted.layers,
         owned: map
             .authoring
             .patches
             .iter()
-            .map(|p| (p.id.clone(), (layer(&p.recipe), unruns(&p.painted, span))))
+            .map(|p| (p.id.clone(), (layer(&p.recipe), unruns(&p.painted, side))))
             .collect(),
     };
-    let unpainted = paint.ground.clone();
+    let unpainted = paint.layers.clone();
     for p in map.authoring.patches.iter().rev() {
         if touched(Some(&p.id)) {
             paint.take(&p.id);
@@ -1049,7 +1060,7 @@ pub fn step(
         patch.painted = paint
             .owned
             .get(&patch.id)
-            .map_or_else(Vec::new, |(_, cells)| runs(cells, span));
+            .map_or_else(Vec::new, |(_, cells)| runs(cells, side));
     }
     if details.len() > MAX_DETAILS {
         return Err(format!("A map holds at most {MAX_DETAILS} details"));
@@ -1077,13 +1088,18 @@ pub fn step(
             }
         });
     }
-    if paint.ground != unpainted {
+    if paint.layers != unpainted {
+        let grid = canopy_content::map::paint::Paint {
+            side,
+            layers: paint.layers,
+        }
+        .encode();
         commands.push(Command::Grid {
-            document: session.path("terrain/ground.grid"),
+            document: session.path("terrain/paint.grid"),
             element: crate::document::Sample::U8,
-            width: span as u32,
-            height: span as u32,
-            bytes: paint.ground,
+            width: side as u32,
+            height: (grid.0.len() / side) as u32,
+            bytes: grid.0,
         });
     }
     let patches_file = session.path(canopy_content::map::package::PATCHES_FILE);
@@ -1108,89 +1124,96 @@ pub fn step(
     Ok((crate::map::view::step(session, label, commands), report))
 }
 
-/// The ground grid as patches paint it: each patch's cells with what they held before.
-struct Paint {
-    span: usize,
-    ground: Vec<u8>,
-    /// By patch: its soil's layer and its cells (grid index → the value before).
+/// The painted ground as patches paint it (D188): each patch's soil samples with the
+/// weight its layer held there before.
+struct Soils {
+    side: usize,
+    /// The painted layers' weights (slice `k`: biome layer `k + 1`).
+    layers: Vec<Vec<u8>>,
+    /// By patch: its soil's layer and its samples (index → the weight before).
     owned: std::collections::BTreeMap<String, (Option<u8>, std::collections::BTreeMap<usize, u8>)>,
 }
 
-impl Paint {
-    /// Takes patch `id`'s paint away: each cell back to what it held, unless another
-    /// patch painted over it since (that patch then holds this one's old value), or a
-    /// hand painted it since.
+impl Soils {
+    /// Takes patch `id`'s soil away: each sample back to what its layer held, unless
+    /// another patch painted the same soil over it since (that patch then holds this one's
+    /// old weight).
     fn take(&mut self, id: &str) {
-        let Some((Some(layer), cells)) = self.owned.remove(id) else {
+        let Some((Some(layer), samples)) = self.owned.remove(id) else {
             return;
         };
-        for (cell, before) in cells {
-            let later = self.owned.values_mut().find(|(other, theirs)| {
-                theirs.get(&cell) == Some(&layer) && *other != Some(before)
-            });
+        for (sample, before) in samples {
+            let later = self
+                .owned
+                .values_mut()
+                .find(|(other, theirs)| *other == Some(layer) && theirs.contains_key(&sample));
             match later {
                 Some((_, theirs)) => {
-                    theirs.insert(cell, before);
+                    theirs.insert(sample, before);
                 }
                 None => {
-                    if self.ground[cell] == layer {
-                        self.ground[cell] = before;
+                    if let Some(slice) = self.layers.get_mut(usize::from(layer) - 1) {
+                        slice[sample] = before;
                     }
                 }
             }
         }
     }
 
-    /// Paints `cells` (world x, z) with `layer` for patch `id`, keeping what they held.
-    fn lay(&mut self, id: &str, layer: u8, cells: &[[i32; 2]]) {
-        let halo = MAP_HALO as i32;
+    /// Paints `samples` (paint samples from the world's origin, and weights) with `layer`
+    /// for patch `id`, keeping what they held.
+    fn lay(&mut self, id: &str, layer: u8, samples: &[([i32; 2], u8)]) {
+        let halo = (MAP_HALO * PAINT_PER_CELL) as i32;
+        let side = self.side;
+        while self.layers.len() < usize::from(layer) {
+            self.layers.push(vec![0; side * side]);
+        }
+        let slice = &mut self.layers[usize::from(layer) - 1];
         let mut owned = std::collections::BTreeMap::new();
-        for [x, z] in cells {
-            let (gx, gz) = (x + halo, z + halo);
-            if gx < 0 || gz < 0 || gx as usize >= self.span || gz as usize >= self.span {
+        for &([i, j], weight) in samples {
+            let (gi, gj) = (i + halo, j + halo);
+            if gi < 0 || gj < 0 || gi as usize >= side || gj as usize >= side {
                 continue;
             }
-            let cell = gz as usize * self.span + gx as usize;
-            owned.insert(cell, self.ground[cell]);
-            self.ground[cell] = layer;
+            let k = gj as usize * side + gi as usize;
+            owned.insert(k, slice[k]);
+            slice[k] = slice[k].max(weight);
         }
         self.owned.insert(id.to_string(), (Some(layer), owned));
     }
 }
 
-/// Cells as runs of `[z, x, length, before]` in world cells.
-fn runs(cells: &std::collections::BTreeMap<usize, u8>, span: usize) -> Vec<[i32; 4]> {
-    let halo = MAP_HALO as i32;
+/// Samples as runs of `[j, i, length, before]` (paint samples from the world's origin).
+fn runs(samples: &std::collections::BTreeMap<usize, u8>, side: usize) -> Vec<[i32; 4]> {
+    let halo = (MAP_HALO * PAINT_PER_CELL) as i32;
     let mut out: Vec<[i32; 4]> = Vec::new();
     let mut last: Option<(usize, u8)> = None;
-    for (&cell, &before) in cells {
+    for (&k, &before) in samples {
         match (out.last_mut(), last) {
-            (Some(run), Some((at, value)))
-                if cell == at + 1 && before == value && cell % span != 0 =>
-            {
+            (Some(run), Some((at, value))) if k == at + 1 && before == value && k % side != 0 => {
                 run[2] += 1;
             }
             _ => out.push([
-                (cell / span) as i32 - halo,
-                (cell % span) as i32 - halo,
+                (k / side) as i32 - halo,
+                (k % side) as i32 - halo,
                 1,
                 i32::from(before),
             ]),
         }
-        last = Some((cell, before));
+        last = Some((k, before));
     }
     out
 }
 
-/// [`runs`] back to cells.
-fn unruns(runs: &[[i32; 4]], span: usize) -> std::collections::BTreeMap<usize, u8> {
-    let halo = MAP_HALO as i32;
+/// [`runs`] back to samples.
+fn unruns(runs: &[[i32; 4]], side: usize) -> std::collections::BTreeMap<usize, u8> {
+    let halo = (MAP_HALO * PAINT_PER_CELL) as i32;
     let mut out = std::collections::BTreeMap::new();
-    for &[z, x, length, before] in runs {
+    for &[j, i, length, before] in runs {
         for k in 0..length.max(0) {
-            let (gx, gz) = (x + k + halo, z + halo);
-            if gx >= 0 && gz >= 0 && (gx as usize) < span && (gz as usize) < span {
-                out.insert(gz as usize * span + gx as usize, before.clamp(0, 255) as u8);
+            let (gi, gj) = (i + k + halo, j + halo);
+            if gi >= 0 && gj >= 0 && (gi as usize) < side && (gj as usize) < side {
+                out.insert(gj as usize * side + gi as usize, before.clamp(0, 255) as u8);
             }
         }
     }
@@ -1700,13 +1723,17 @@ pub fn panel(
         egui::Slider::new(&mut tool.radius, 1.0..=WIDEST)
             .step_by(0.5)
             .suffix(" m")
-            .text("radius"),
-    );
-    let density = ui.add(
-        egui::Slider::new(&mut tool.density, 0.1..=3.0)
-            .step_by(0.05)
-            .text("density"),
-    );
+            .text("Size"),
+    )
+    .on_hover_text("The brush's radius   [ ]");
+    let density = ui
+        .add(
+            egui::Slider::new(&mut tool.density, 0.1..=3.0)
+                .step_by(0.05)
+                .suffix("×")
+                .text("Density"),
+        )
+        .on_hover_text("How full the patch is, against its recipe's own");
     section(ui, "Recipe");
     let current = chosen_recipe(tool).unwrap_or_default();
     let recipes = tool.recipes.clone();
@@ -1915,27 +1942,29 @@ mod tests {
     }
 
     #[test]
-    fn paint_goes_with_its_patch_whoever_painted_over_it() {
-        let mut paint = Paint {
-            span: 40,
-            ground: vec![0; 40 * 40],
+    fn soil_goes_with_its_patch_whoever_painted_over_it() {
+        let side = 81;
+        let mut paint = Soils {
+            side,
+            layers: Vec::new(),
             owned: Default::default(),
         };
-        let cell = |x: i32| ((MAP_HALO as i32) * 40 + MAP_HALO as i32 + x) as usize;
-        paint.lay("a", 5, &[[0, 0], [1, 0], [2, 0]]);
-        paint.lay("b", 5, &[[2, 0], [3, 0]]);
-        // A hand paints over one of a's cells.
-        paint.ground[cell(0)] = 7;
+        let halo = (MAP_HALO * PAINT_PER_CELL) as usize;
+        let at = |i: usize| halo * side + halo + i;
+        paint.lay("a", 5, &[([0, 0], 255), ([1, 0], 200), ([2, 0], 100)]);
+        paint.lay("b", 5, &[([2, 0], 255), ([3, 0], 50)]);
+        assert_eq!(paint.layers.len(), 5);
+        assert_eq!(paint.layers[4][at(2)], 255);
         let kept = paint.owned["b"].1.clone();
-        assert_eq!(runs(&kept, 40), [[0, 2, 1, 5], [0, 3, 1, 0]]);
-        assert_eq!(unruns(&runs(&kept, 40), 40), kept);
+        assert_eq!(runs(&kept, side), [[0, 2, 1, 100], [0, 3, 1, 0]]);
+        assert_eq!(unruns(&runs(&kept, side), side), kept);
         paint.take("a");
-        assert_eq!(paint.ground[cell(0)], 7, "the hand's paint stays");
-        assert_eq!(paint.ground[cell(1)], 0);
-        assert_eq!(paint.ground[cell(2)], 5, "b still paints it");
+        assert_eq!(paint.layers[4][at(0)], 0);
+        assert_eq!(paint.layers[4][at(1)], 0);
+        assert_eq!(paint.layers[4][at(2)], 255, "b still paints it");
         paint.take("b");
-        assert_eq!(paint.ground[cell(2)], 0);
-        assert_eq!(paint.ground[cell(3)], 0);
+        assert_eq!(paint.layers[4][at(2)], 0);
+        assert_eq!(paint.layers[4][at(3)], 0);
     }
 
     #[test]

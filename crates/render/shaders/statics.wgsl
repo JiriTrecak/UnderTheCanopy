@@ -30,6 +30,9 @@ struct Instance {
     // x: its entry of `baked_entries`; y: 1 with baked light; z: where its own vertex colours
     // start in `paints`, w: 1 with them (statics.rs: painted placements of one geometry)
     baked_entry: vec4f,
+    // Where its faces take the ground under them (a heap kit's `ground`): x, y the share of
+    // the normal pointing up at which they start and at which they are all ground; z: 1 with it
+    ground: vec4f,
 }
 
 @group(2) @binding(0) var<storage, read> instances: array<Instance>;
@@ -216,11 +219,12 @@ fn vertex(in: VertexIn, slot: u32, vertex_id: u32) -> VsOut {
 }
 
 // What a rock fragment reads of the ground it stands in (`MaterialFragment.ground` and the
-// two beside it): the picture's values under it and how far its paint gives way to them.
-fn ground_under(f: MaterialFragment, paint: f32) -> MaterialFragment {
+// two beside it): the picture's values under it and how far its paint gives way to them, or
+// its faces turned up (`Instance.ground`) take the ground.
+fn ground_under(f: MaterialFragment, paint: f32, top: vec4f) -> MaterialFragment {
     var out = f;
     let at = ground_picture_at(f.world.xz);
-    if (rock_shaded() && at.z >= 0.0) {
+    if ((rock_shaded() || top.z > 0.5) && at.z >= 0.0) {
         let encoded = textureSampleLevel(ground_picture_map, repeat_sampler, at.xy, i32(at.z), 0.0);
         let colour = vec4f(srgb_decode(encoded.rgb), encoded.a);
         let packed = textureSampleLevel(ground_picture_map, repeat_sampler, at.xy, i32(at.z) + 2, 0.0);
@@ -228,7 +232,12 @@ fn ground_under(f: MaterialFragment, paint: f32) -> MaterialFragment {
         out.ground_colour = colour;
         out.ground_normal = vec4f(level.x, sqrt(max(1.0 - dot(level, level), 0.0)), level.y, packed.z);
         // the picture's alpha is 0 where no ground was drawn
-        out.ground = (1.0 - paint) * packed.a;
+        var share = select(0.0, 1.0 - paint, rock_shaded());
+        if (top.z > 0.5) {
+            let up = f.normal.y * inverseSqrt(max(dot(f.normal, f.normal), 1e-12));
+            share = max(share, smoothstep(top.x, top.y, up));
+        }
+        out.ground = share * packed.a;
     }
     return out;
 }
@@ -303,7 +312,9 @@ fn lit(in: VsOut, front: bool) -> vec4f {
     if (has(FOLIAGE)) {
         f.tint *= foliage_variation(instances[in.instance]);
     }
-    if (instances[in.instance].baked_entry.y > 0.5) {
+    // (Captures may light placed models by the probe volume instead: audit.rs; our own bake
+    // has no lightmaps of its own, D186.)
+    if (instances[in.instance].baked_entry.y > 0.5 && (frame.counts.y & (2048u | 4096u)) == 0u) {
         let b = baked_sample(instances[in.instance], in.lightmap_uv);
         f.lightmap = b.light;
         f.lightmap_sh = b.sh;
@@ -311,7 +322,7 @@ fn lit(in: VsOut, front: bool) -> vec4f {
         f.static_shadow = b.shadow;
     }
     f.tangent = in.tangent;
-    return shade_material(ground_under(f, in.color.r));
+    return shade_material(ground_under(f, in.color.r, instances[in.instance].ground));
 }
 
 fn cut(instance: u32, clip: vec4f, world: vec3f) -> bool {
@@ -349,7 +360,7 @@ fn fs_occlusion(in: VsOut, @builtin(front_facing) front: bool) -> OcclusionOut {
     f.color = in.color;
     f.front = front;
     f.tangent = in.tangent;
-    return occlusion_out(material_normal(ground_under(f, in.color.r)), in.world);
+    return occlusion_out(material_normal(ground_under(f, in.color.r, instances[in.instance].ground)), in.world);
 }
 
 // Opaque sections nothing can cut: no discard, so the GPU shades only the visible

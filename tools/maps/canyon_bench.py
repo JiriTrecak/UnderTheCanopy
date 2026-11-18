@@ -39,7 +39,7 @@ closer view:
 
 Everything else is a level-2 plateau; both starts stand on it, out of the views.
 
-The ground and the grass are painted cell by cell (`terrain/ground.grid`,
+The ground and the grass are painted from the levels (`terrain/paint.grid`,
 `terrain/grass-cover.grid`) from the blocks the server made: by the references' regions
 inside a view, and elsewhere sand with olive grass in a wandering band back from every rim,
 rim rock along the rims in patches, dark wet soil under the water.
@@ -61,11 +61,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'terrain'))
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-M = 'canyon-bench'
+M = 'test-details'
 SIZE = 256
 BORDER = 12
 HALO = 16
-PACKAGE = os.path.join(ROOT, 'base', 'maps', 'showcase', f'{M}.utcm')
+PACKAGE = os.path.join(ROOT, 'base', 'maps', 'test', f'{M}.utcm')
 
 # The capture views matching the references (`canopy shot`): focus x, z (cells), zoom (1 =
 # the game's default distance; play and the editor stop at 0.309), yaw (degrees, 0 looks
@@ -1154,11 +1154,11 @@ F_TILT_TOWARDS = [(0.58, 0.82), F_FAR]
 
 
 def f_tilt():
-    """The shape offsets (cm, rows along x) of F_BOX's block corners."""
+    """The shape offsets (cm, rows along x) of F_BOX's shape corners (every 2 cells, D187)."""
     rows = []
-    for z in range(F_BOX[1], F_BOX[3] + 1, 4):
+    for z in range(F_BOX[1], F_BOX[3] + 1, 2):
         row = []
-        for x in range(F_BOX[0], F_BOX[2] + 1, 4):
+        for x in range(F_BOX[0], F_BOX[2] + 1, 2):
             dx, dz = x - F_CENTRE[0], z - F_CENTRE[1]
             reach = f_reach(dx, dz)
             # How far towards the rim along the tilt's directions (the far one stretched as
@@ -1273,7 +1273,8 @@ def write_grass():
     ground, blades = cover(heights, water, span)
     terrain = os.path.join(PACKAGE, 'terrain')
     grids.write(os.path.join(terrain, 'grass-cover.grid'), 2, span, span, bytes(blades))
-    grids.write(os.path.join(terrain, 'ground.grid'), 2, span, span, bytes(ground))
+    width, height, raw = grids.paint_from_cells(list(ground), span)
+    grids.write(os.path.join(terrain, 'paint.grid'), 2, width, height, raw)
     print('grass on', sum(1 for v in blades if v), 'cells')
 
 
@@ -1286,11 +1287,11 @@ def author():
             kw['from'] = kw.pop('from_')
         return c.call('map_blocks', map=M, op=op, **kw)
 
-    D = f'maps/showcase/{M}.utcm/map.json'
+    D = f'maps/test/{M}.utcm/map.json'
     new = True
     for attempt in range(60):  # a fresh server checks the package first
         try:
-            c.call('create_map', id=M, name='Canyon Bench', size=SIZE, biome='wood-grave', folder='showcase')
+            c.call('create_map', id=M, name='Canyon Bench', size=SIZE, biome='wood-grave', folder='test')
             break
         except RuntimeError as error:
             if 'already exists' in str(error):
@@ -1301,6 +1302,7 @@ def author():
             time.sleep(2)
     setup = [
         {'op': 'set', 'document': D, 'pointer': '/playerStarts', 'value': []},
+        {'op': 'set', 'document': D, 'pointer': '/bases', 'value': []},
         {'op': 'set', 'document': D, 'pointer': '/entities', 'value': []},
         {'op': 'set', 'document': D, 'pointer': '/camps', 'value': []},
         {'op': 'set', 'document': D, 'pointer': '/playable',
@@ -1312,7 +1314,7 @@ def author():
     c.call('edit', label='No starts yet; the playable area; late afternoon', commands=setup)
     whole = {'from_': [-15.9, -15.9], 'to': [SIZE + 15.9, SIZE + 15.9]}
     blocks('flat')
-    columns = (SIZE + 2 * HALO) // 4 + 1
+    columns = (SIZE + 2 * HALO) // 2 + 1
     c.call('map_shape', map=M, op='set', **{'from': [-HALO, -HALO]}, values=[[0] * columns] * columns)
     blocks('level', level=2, **whole)
 
@@ -1360,7 +1362,7 @@ def author():
     blocks('cells', kind='shallow', points=E.line(3.0, E_STREAM), radius=E_STREAM_REACH)
     blocks('cells', kind='shallow', points=E.line(3.0, E_SPREAD), radius=E_SPREAD_REACH)
 
-    S = f'maps/showcase/{M}.utcm/scenery.json'
+    S = f'maps/test/{M}.utcm/scenery.json'
     c.call('edit', label='The rock and the plants', commands=[
         {'op': 'set', 'document': S, 'pointer': '/objects', 'value': placed()},
     ])
@@ -1394,12 +1396,14 @@ def author():
     # The ground and the grass, painted from what the blocks made.
     heights, water, span = saved_grids()
     ground, blades = cover(heights, water, span)
+    import grids
+    width, height, raw = grids.paint_from_cells(list(ground), span)
     c.call('edit', label='Paint the ground', commands=[
-        {'op': 'grid', 'document': f'maps/showcase/{M}.utcm/terrain/ground.grid', 'element': 'u8',
-         'width': span, 'height': span, 'bytes': base64.b64encode(bytes(ground)).decode()},
+        {'op': 'grid', 'document': f'maps/test/{M}.utcm/terrain/paint.grid', 'element': 'u8',
+         'width': width, 'height': height, 'bytes': base64.b64encode(raw).decode()},
     ])
     c.call('edit', label='Paint grass', commands=[
-        {'op': 'grid', 'document': f'maps/showcase/{M}.utcm/terrain/grass-cover.grid', 'element': 'u8',
+        {'op': 'grid', 'document': f'maps/test/{M}.utcm/terrain/grass-cover.grid', 'element': 'u8',
          'width': span, 'height': span, 'bytes': base64.b64encode(bytes(blades)).decode()},
     ])
     print(c.call('map_info', map=M))

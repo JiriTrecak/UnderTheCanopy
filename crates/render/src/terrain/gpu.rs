@@ -18,25 +18,25 @@ pub const SHADOW_LOD: u8 = 1;
 const NONE: u32 = 0xffff;
 const KIND_BASE: u32 = 0;
 const KIND_TILED: u32 = 1;
-const KIND_ATLAS: u32 = 2;
-const KIND_CLIFF: u32 = 3;
 
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Pod, Zeroable)]
 struct LayerUniform {
+    /// kind, albedo, normal (array layers), 0
     kind: [u32; 4],
+    /// tiling, blend, edge, breakup
     params: [f32; 4],
     tint: [f32; 4],
-    /// tiled: fade (metres), 0, 0, 0
-    soft: [f32; 4],
-    corners: [[u32; 4]; 4],
+    /// the texture's turn (cosine, sine) and offset (`TerrainLayer::frame`)
+    frame: [f32; 4],
 }
 
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Pod, Zeroable)]
 struct TerrainUniform {
     grid: [f32; 4],
-    cells: [f32; 4],
+    /// Paint samples per side, per cell, 1 / per side, 0.
+    paint: [f32; 4],
     counts: [u32; 4],
     /// Painted ground: corner x, z, 1 / width, 1 / depth; zero width when absent.
     overlay: [f32; 4],
@@ -138,11 +138,7 @@ fn tile_misfit(pack: &canopy_assets::Pack, first: &str, name: &str) -> Option<St
     };
     let array = pack.texture(first).ok()?;
     let (m, a) = (&texture.meta, &array.meta);
-    let fits = m.width == a.width
-        && m.height == a.height
-        && m.mips.len() == a.mips.len()
-        && m.format == a.format
-        && m.dimension == canopy_assets::TextureDimension::D2;
+    let fits = crate::texture::array_fit(m, a).is_some();
     (!fits).then(|| {
         format!(
             "{name} is {:?} {}×{} with {} mips; the terrain's tiles are {:?} {}×{} with {}",
@@ -490,10 +486,26 @@ pub struct TerrainGpu {
     records: Vec<ChunkRecord>,
     main_counts: [(u32, u32); LODS],
     shadow_count: u32,
+    /// The level the shadow pass draws its chunks at ([`SHADOW_LOD`]; the light bake's 0).
+    shadow_lod: u8,
+    /// Draws the ground's albedo from above over the whole terrain (`terrain.wgsl fs_bake`).
+    albedo_pipeline: wgpu::RenderPipeline,
+    /// The ground's material picture, for rock that takes the ground under it.
+    picture: Option<TerrainPicture>,
     /// Bytes of GPU memory.
     pub bytes: u64,
     /// Cells whose layer list had to drop a layer.
     pub crowded_cells: usize,
+}
+
+/// The terrain's ground picture ([`crate::landscape::GroundPicture::for_terrain`]): the
+/// pipeline that draws it whole (`terrain.wgsl fs_picture`), the fine level's colour and
+/// normal layers it draws into, and its square as the frame names it.
+struct TerrainPicture {
+    pipeline: wgpu::RenderPipeline,
+    colour: wgpu::TextureView,
+    normal: wgpu::TextureView,
+    square: [f32; 4],
 }
 
 /// Counts of the last prepared frame.
@@ -516,6 +528,7 @@ impl TerrainGpu {
         pack: &canopy_assets::Pack,
         desc: &TerrainDesc,
         frame_layout: &wgpu::BindGroupLayout,
+        picture: Option<&crate::landscape::GroundPicture>,
     ) -> Result<Self> {
         let _span = tracing::info_span!("terrain_upload").entered();
         desc.validate().map_err(anyhow::Error::msg)?;
@@ -596,58 +609,34 @@ impl TerrainGpu {
         bytes += u64::from(vertices * vertices) * 8;
 
         let layer_count = desc.layers.len() as u32;
-        // After the layers' masks, the ground under the grass (grass.rs `under`).
+        // The layers' painted weights (D188), one slice each at the paint's samples.
+        let side = desc.paint_side();
+        let masks = tex2d(
+            "terrain paint",
+            wgpu::TextureFormat::R8Unorm,
+            side,
+            side,
+            layer_count,
+        );
+        for (i, layer) in desc.layers.iter().enumerate() {
+            write(&masks, i as u32, &layer.mask, side, side, side);
+        }
+        bytes += u64::from(side * side * layer_count);
+        // The ground under the grass (grass.rs `under`), at the vertices.
         let under = desc
             .grass
             .as_ref()
             .map(|g| super::grass::under(g, desc.span as usize));
-        let slices = layer_count + under.as_ref().map_or(0, |u| u.len() as u32);
-        let masks = tex2d(
-            "terrain masks",
+        let under_tex = tex2d(
+            "terrain under grass",
             wgpu::TextureFormat::R8Unorm,
             vertices,
             vertices,
-            slices,
+            under.as_ref().map_or(1, |u| u.len() as u32),
         );
-        for (i, layer) in desc.layers.iter().enumerate() {
-            write(&masks, i as u32, &layer.mask, vertices, vertices, vertices);
-        }
         for (i, slice) in under.iter().flatten().enumerate() {
-            write(
-                &masks,
-                layer_count + i as u32,
-                slice,
-                vertices,
-                vertices,
-                vertices,
-            );
-        }
-        bytes += u64::from(vertices * vertices * slices);
-
-        let atlas_layers: Vec<usize> = desc
-            .layers
-            .iter()
-            .enumerate()
-            .filter(|(_, l)| matches!(l.kind, LayerKind::Atlas { .. }) || l.edges.is_some())
-            .map(|(i, _)| i)
-            .collect();
-        let [cx, cz] = desc.grid.cells;
-        let atlas = tex2d(
-            "terrain atlas cells",
-            wgpu::TextureFormat::Rg8Uint,
-            cx.max(1),
-            cz.max(1),
-            atlas_layers.len().max(1) as u32,
-        );
-        for (slot, &i) in atlas_layers.iter().enumerate() {
-            write(
-                &atlas,
-                slot as u32,
-                bytemuck::cast_slice(&desc.layers[i].cells),
-                cx * 2,
-                cx,
-                cz,
-            );
+            write(&under_tex, i as u32, slice, vertices, vertices, vertices);
+            bytes += u64::from(vertices * vertices);
         }
 
         let (selection, crowded_cells) = super::select_layers(desc);
@@ -692,90 +681,29 @@ impl TerrainGpu {
             }
         };
         let mut layer_uniforms = [LayerUniform::zeroed(); MAX_LAYERS];
-        let mut atlas_slot = 0u32;
         for (i, layer) in desc.layers.iter().enumerate() {
-            let mut soft = match &layer.kind {
-                LayerKind::Tiled { fade, .. } => [*fade, 0.0, 0.0, 0.0],
-                _ => [0.0; 4],
-            };
-            // Painted edges: `soft.y` 1, and in the corners' first row the texture cells'
-            // slot, the sheet's albedo layer, the lip's height and its shadow (as bits).
-            let mut edge_row = None;
-            if let (Some(edges), true) = (&layer.edges, used[i]) {
-                let slot = atlas_slot;
-                atlas_slot += 1;
-                soft[1] = 1.0;
-                edge_row = Some([
-                    slot,
-                    index_of(&mut albedo_names, &edges.sheet),
-                    edges.height.to_bits(),
-                    edges.shadow.clamp(0.0, 1.0).to_bits(),
-                ]);
-            } else if layer.edges.is_some() {
-                atlas_slot += 1;
-            }
-            let (kind, params, corners) = match &layer.kind {
-                LayerKind::Base { tiling } => (KIND_BASE, [*tiling, -1.0, 0.0, 0.0], [0u8; 16]),
+            let (kind, params) = match &layer.kind {
+                LayerKind::Base { tiling } => (KIND_BASE, [*tiling, 0.0, 0.0, 0.0]),
                 LayerKind::Tiled {
                     tiling,
                     blend,
                     edge,
                     breakup,
-                    ..
-                } => (KIND_TILED, [*tiling, *blend, *edge, *breakup], [0; 16]),
-                LayerKind::Atlas {
-                    columns,
-                    rows,
-                    corners,
-                } => {
-                    let slot = atlas_slot;
-                    atlas_slot += 1;
-                    (
-                        KIND_ATLAS,
-                        [*columns as f32, *rows as f32, slot as f32, 0.0],
-                        *corners,
-                    )
-                }
-                LayerKind::Cliff {
-                    start_slope,
-                    full_slope,
-                    vertical_size,
-                } => (
-                    KIND_CLIFF,
-                    [*start_slope, *full_slope, *vertical_size, 0.0],
-                    [0; 16],
-                ),
+                } => (KIND_TILED, [*tiling, *blend, *edge, *breakup]),
             };
-            let (ar, nh, om) = if used[i] {
+            let (ar, nh) = if used[i] {
                 (
                     index_of(&mut albedo_names, &layer.albedo),
                     index_of(&mut normal_names, &layer.normal),
-                    layer
-                        .occlusion
-                        .as_deref()
-                        .map_or(NONE, |name| index_of(&mut occlusion_names, name)),
                 )
             } else {
-                (NONE, NONE, NONE)
+                (NONE, NONE)
             };
-            let mut packed = [[0u32; 4]; 4];
-            for (m, &tile) in corners.iter().enumerate() {
-                packed[m / 4][m % 4] = u32::from(tile);
-            }
-            if let Some(row) = edge_row {
-                packed[0] = row;
-            }
             layer_uniforms[i] = LayerUniform {
-                kind: [kind, ar, nh, om],
+                kind: [kind, ar, nh, 0],
                 params,
-                tint: [
-                    layer.tint[0],
-                    layer.tint[1],
-                    layer.tint[2],
-                    if layer.painted { 1.0 } else { 0.0 },
-                ],
-                soft,
-                corners: packed,
+                tint: [layer.tint[0], layer.tint[1], layer.tint[2], 0.0],
+                frame: layer.frame,
             };
         }
         // The cliff kits' rock samples the same tile arrays (the shader stage has no
@@ -876,16 +804,16 @@ impl TerrainGpu {
                 vertices as f32,
                 1.0 / vertices as f32,
             ],
-            cells: [
-                desc.grid.start[0],
-                desc.grid.start[1],
-                desc.grid.cell_size,
-                super::selection_offset(desc),
+            paint: [
+                side as f32,
+                super::PAINT_PER_CELL as f32,
+                1.0 / side as f32,
+                0.0,
             ],
             // The sheer ground behind kit pieces is drawn in the first kit's rock.
             counts: [
-                cx,
-                cz,
+                0,
+                0,
                 layer_count,
                 rock_tiles.first().map_or(0, |t| t[0] + 1),
             ],
@@ -895,7 +823,7 @@ impl TerrainGpu {
             // `CANOPY_SHOW_BACKING` (a debug view, D159): the sheer ground behind kit rock
             // drawn pure magenta, so any of it that shows can be seen and counted.
             under: [
-                under.as_ref().map_or(0, |_| layer_count + 1),
+                under.as_ref().map_or(0, |_| 1),
                 u32::from(std::env::var_os("CANOPY_SHOW_BACKING").is_some()),
                 // `CANOPY_SHOW_MESH` (a debug view): the ground's cells and their triangles,
                 // the walls' tops tinted magenta, lip slabs red, face rocks and rubble blue.
@@ -953,7 +881,7 @@ impl TerrainGpu {
                 ),
                 tex_entry(1, frag, filterable, d2),
                 tex_entry(2, frag, filterable, d2a),
-                tex_entry(3, frag, wgpu::TextureSampleType::Uint, d2a),
+                tex_entry(3, frag, filterable, d2a),
                 tex_entry(4, frag, wgpu::TextureSampleType::Uint, d2),
                 tex_entry(5, frag, filterable, d2a),
                 tex_entry(6, frag, filterable, d2a),
@@ -1012,7 +940,7 @@ impl TerrainGpu {
                 plain(&heights),
                 plain(&normal_tex),
                 array_view(&masks),
-                array_view(&atlas),
+                array_view(&under_tex),
                 plain(&select_tex),
                 array_view(&albedo),
                 array_view(&normal),
@@ -1345,40 +1273,81 @@ impl TerrainGpu {
         // The map's grass: the ground's albedo baked from above once (its roots' colour),
         // then the blades' own resources.
         let mut ground = ground;
+        // The ground's albedo from above (the grass roots' colour, the light bake's bounce).
+        let albedo_pipeline = {
+            let bake_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some("ground albedo"),
+                bind_group_layouts: &[None, Some(&layout)],
+                immediate_size: 0,
+            });
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("ground albedo"),
+                layout: Some(&bake_layout),
+                vertex: wgpu::VertexState {
+                    module: &shader,
+                    entry_point: Some("vs_bake"),
+                    compilation_options: Default::default(),
+                    buffers: &[],
+                },
+                primitive: wgpu::PrimitiveState::default(),
+                depth_stencil: None,
+                multisample: wgpu::MultisampleState::default(),
+                fragment: Some(wgpu::FragmentState {
+                    module: &shader,
+                    entry_point: Some("fs_bake"),
+                    compilation_options: Default::default(),
+                    targets: &[Some(crate::bake::ALBEDO_FORMAT.into())],
+                }),
+                multiview_mask: None,
+                cache: None,
+            })
+        };
+        // The ground's material picture, drawn whole into the fine level (for rock that takes
+        // the ground under it, D189 addendum).
+        let picture = picture.filter(|p| p.size().0 > 1).map(|p| {
+            let (colour, normal) = p.layers(0);
+            let picture_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some("terrain picture"),
+                bind_group_layouts: &[None, Some(&layout)],
+                immediate_size: 0,
+            });
+            let format = crate::landscape::GroundPicture::FORMAT;
+            let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("terrain picture"),
+                layout: Some(&picture_layout),
+                vertex: wgpu::VertexState {
+                    module: &shader,
+                    entry_point: Some("vs_bake"),
+                    compilation_options: Default::default(),
+                    buffers: &[],
+                },
+                primitive: wgpu::PrimitiveState::default(),
+                depth_stencil: None,
+                multisample: wgpu::MultisampleState::default(),
+                fragment: Some(wgpu::FragmentState {
+                    module: &shader,
+                    entry_point: Some("fs_picture"),
+                    compilation_options: Default::default(),
+                    targets: &[Some(format.into()), Some(format.into())],
+                }),
+                multiview_mask: None,
+                cache: None,
+            });
+            TerrainPicture {
+                pipeline,
+                colour: colour.clone(),
+                normal: normal.clone(),
+                square: [desc.origin, desc.origin, 1.0 / desc.span as f32, 1.0],
+            }
+        });
         let grass = match &desc.grass {
             Some(grass) => {
                 let _span = tracing::info_span!("grass_ground_bake").entered();
                 let bake = super::grass::GroundBake::target(device, desc.span);
-                let bake_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                    label: Some("grass ground bake"),
-                    bind_group_layouts: &[None, Some(&layout)],
-                    immediate_size: 0,
-                });
-                let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                    label: Some("grass ground bake"),
-                    layout: Some(&bake_layout),
-                    vertex: wgpu::VertexState {
-                        module: &shader,
-                        entry_point: Some("vs_bake"),
-                        compilation_options: Default::default(),
-                        buffers: &[],
-                    },
-                    primitive: wgpu::PrimitiveState::default(),
-                    depth_stencil: None,
-                    multisample: wgpu::MultisampleState::default(),
-                    fragment: Some(wgpu::FragmentState {
-                        module: &shader,
-                        entry_point: Some("fs_bake"),
-                        compilation_options: Default::default(),
-                        targets: &[Some(wgpu::TextureFormat::Rgba8UnormSrgb.into())],
-                    }),
-                    multiview_mask: None,
-                    cache: None,
-                });
                 let target = bake
                     .texture
                     .create_view(&wgpu::TextureViewDescriptor::default());
-                ground.bake = Some((pipeline, target));
+                ground.bake = Some((albedo_pipeline.clone(), target));
                 ground.rebake(device, queue, &bind_group);
                 let gpu =
                     super::grass::GrassGpu::new(device, queue, grass, desc, &bake, frame_layout)?;
@@ -1388,7 +1357,7 @@ impl TerrainGpu {
             None => None,
         };
 
-        Ok(Self {
+        let terrain = Self {
             grass,
             ground,
             lowest: lowest - 1.0,
@@ -1412,9 +1381,56 @@ impl TerrainGpu {
             foundations,
             main_counts: [(0, 0); LODS],
             shadow_count: 0,
+            shadow_lod: SHADOW_LOD,
+            albedo_pipeline,
+            picture,
             bytes,
             crowded_cells,
-        })
+        };
+        terrain.draw_picture(device, queue);
+        Ok(terrain)
+    }
+
+    /// Draws the ground's material picture whole, when the terrain keeps one.
+    fn draw_picture(&self, device: &wgpu::Device, queue: &wgpu::Queue) {
+        let Some(p) = &self.picture else {
+            return;
+        };
+        let _span = tracing::info_span!("terrain_picture").entered();
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("terrain picture"),
+        });
+        {
+            let attachment = |view| {
+                Some(wgpu::RenderPassColorAttachment {
+                    view,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })
+            };
+            let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("terrain picture"),
+                color_attachments: &[attachment(&p.colour), attachment(&p.normal)],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            rp.set_pipeline(&p.pipeline);
+            rp.set_bind_group(1, &self.bind_group, &[]);
+            rp.draw(0..3, 0..1);
+        }
+        queue.submit([encoder.finish()]);
+    }
+
+    /// The square the ground's picture covers as the frame names it (low x, low z,
+    /// 1 / side, 1), when the terrain keeps one.
+    pub fn picture_square(&self) -> Option<[f32; 4]> {
+        self.picture.as_ref().map(|p| p.square)
     }
 
     /// Chooses chunks and levels for the camera and the shadow view and uploads them.
@@ -1450,6 +1466,7 @@ impl TerrainGpu {
                 _ => continue,
             }
             layer.tint[..3].copy_from_slice(&look.tint);
+            layer.frame = look.frame;
             // Only a layer some cell uses has tiles.
             if layer.kind[1] == NONE {
                 continue;
@@ -1500,6 +1517,7 @@ impl TerrainGpu {
         }
         queue.write_buffer(&g.buffer, 0, bytemuck::bytes_of(&uniform));
         g.rebake(device, queue, &self.bind_group);
+        self.draw_picture(device, queue);
         Ok(())
     }
 
@@ -1531,6 +1549,7 @@ impl TerrainGpu {
             start += count;
         }
         self.shadow_count = 0;
+        self.shadow_lod = SHADOW_LOD;
         if let Some(planes) = shadow_planes {
             self.grid
                 .visible_in(planes, SHADOW_LOD, &mut self.shadow_draws);
@@ -1558,6 +1577,51 @@ impl TerrainGpu {
             draws: self.main_counts.iter().filter(|c| c.1 > 0).count() as u32,
             foundations: self.foundations.main_count,
         }
+    }
+
+    /// The light bake's casters (D186): every chunk at full detail into the shadow pass, the
+    /// cliff kit's rock whole, no foundations (buildings are not baked). The next
+    /// [`Self::prepare`] puts the frame's back.
+    pub fn prepare_bake(&mut self, queue: &impl crate::upload::Writes) {
+        let all = crate::bake::ALL_PLANES;
+        self.grid.visible_in(&all, 0, &mut self.shadow_draws);
+        self.records.clear();
+        self.records
+            .extend(self.shadow_draws.iter().map(ChunkRecord::of));
+        if !self.records.is_empty() {
+            queue.write_buffer(&self.shadow_chunks, 0, bytemuck::cast_slice(&self.records));
+        }
+        self.shadow_count = self.records.len() as u32;
+        self.shadow_lod = 0;
+        self.foundations.shadow_count = 0;
+        if let Some(rocks) = &mut self.rocks {
+            let casters = crate::bake::all_casters();
+            rocks.prepare(&all, Some((&all, &casters)));
+        }
+    }
+
+    /// Draws the ground's albedo from above into `target` ([`crate::bake::ALBEDO_FORMAT`]),
+    /// its texels spanning the whole terrain: the light bake's bounce (D186).
+    pub fn draw_albedo(&self, encoder: &mut wgpu::CommandEncoder, target: &wgpu::TextureView) {
+        let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("ground albedo"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: target,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            depth_stencil_attachment: None,
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        rp.set_pipeline(&self.albedo_pipeline);
+        rp.set_bind_group(1, &self.bind_group, &[]);
+        rp.draw(0..3, 0..1);
     }
 
     /// The building foundations to draw (D44); only a changed list costs anything.
@@ -1690,7 +1754,7 @@ impl TerrainGpu {
             pass.set_pipeline(&self.shadow);
             pass.set_bind_group(2, &self.shadow_group, &[]);
             pass.set_index_buffer(self.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
-            let (first, n) = self.ranges[SHADOW_LOD as usize];
+            let (first, n) = self.ranges[self.shadow_lod as usize];
             pass.draw_indexed(first..first + n, 0, 0..self.shadow_count);
             draws += 1;
         }

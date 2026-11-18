@@ -89,10 +89,17 @@ impl Layers {
                 continue;
             }
             seen.push(&layer.albedo);
-            let name = layer
-                .albedo
-                .trim_start_matches("asset.terrain.")
-                .replace('-', " ");
+            // Named by its words: "forest-soil-02-damp-brown" is Damp brown (a bare
+            // "forest-soil-31" keeps its number).
+            let id = layer.albedo.trim_start_matches("asset.terrain.");
+            let words: Vec<&str> = id.split('-').collect();
+            let numbered = words
+                .iter()
+                .position(|w| w.chars().all(|c| c.is_ascii_digit()));
+            let name = match numbered {
+                Some(at) if at + 1 < words.len() => words[at + 1..].join(" "),
+                _ => words.join(" "),
+            };
             let mut name = name.chars();
             let name = name
                 .next()

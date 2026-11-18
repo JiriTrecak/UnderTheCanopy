@@ -76,7 +76,11 @@ pub enum Tool {
     },
     MapBlocks(MapBlocksArgs),
     MapRamps(MapRampsArgs),
+    MapOutlines(MapOutlinesArgs),
+    MapRivers(MapRiversArgs),
+    MapHills(MapHillsArgs),
     MapShape(MapShapeArgs),
+    MapPaint(MapPaintArgs),
     MapDetails(MapDetailsArgs),
     MapScatter(MapScatterArgs),
     MapPatch(MapPatchArgs),
@@ -267,7 +271,7 @@ pub struct MapCreateArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 struct MapArgs {
-    /// The map: its id (`frozen-dream`) or its package path (`maps/skirmish/frozen-dream.utcm`).
+    /// The map: its id (`test-match`) or its package path (`maps/test/test-match.utcm`).
     map: String,
 }
 
@@ -288,11 +292,12 @@ pub struct MapBlocksArgs {
     /// round, unround, slope, unslope. Ramps and hills the editor lays are objects now:
     /// map_ramps (D160); ramp and slope here lay the old kinds of blocks the authoring
     /// scripts use.
+    /// A block is one cell (D190).
     /// - raise, lower, level, paint: the blocks of the box `from`–`to`, or
-    ///   with `points`, those within `radius` blocks of that line.
-    /// - ramp: stamps a ramp centred on `at`, falling `direction`, `width` blocks across
-    ///   and `length` blocks down its fall (defaults 4 and 3; a diagonal counts the blocks
-    ///   along its edges, each a block's diagonal). It fits only where the ground beyond
+    ///   with `points`, those within `radius` metres of that line.
+    /// - ramp: stamps a ramp centred on `at`, falling `direction`, `width` cells across
+    ///   and `length` cells down its fall (4–64, defaults 16 and 12; a diagonal counts the
+    ///   blocks along its edges, each a cell's diagonal). It fits only where the ground beyond
     ///   its top is open and one level higher than the open ground beyond its foot, and
     ///   joins the two; anywhere else it is refused with the reason.
     /// - unramp: takes the ramp at `at` away (its upper half back to its top's level, the
@@ -300,16 +305,16 @@ pub struct MapBlocksArgs {
     /// - round, unround: cuts (or uncuts) the plateaus' turning corners at 45°.
     /// - slope (D128): a natural, walkable hill joining the two levels of the edge the
     ///   stroke `points` crosses (or, with `fill`, inside the outline `points`), its blocks
-    ///   within `radius` blocks each side; `mode` picks which side gives way. Too narrow a
-    ///   stroke is widened to 2 blocks across per level (the result's `note` says so); a
+    ///   within `radius` metres each side; `mode` picks which side gives way. Too narrow a
+    ///   stroke is widened to 8 cells across per level (the result's `note` says so); a
     ///   too narrow outline is refused. unslope: levels every hill (slope region) that
     ///   `points` (or the one point `at`) touch, whole, flat at the lower of the levels it
     ///   joined, its sculpted shape cleared (`radius` defaults to 0 there).
-    /// - cells, uncells: kinds painted cell by cell within `radius` cells of `points`;
-    ///   fill: the cells inside the outline `points`, painted `kind` (`none` clears).
+    /// - cells, uncells: the blocks within `radius` cells of `points` take `kind`, levels
+    ///   kept (uncells: ground); fill: the blocks inside the outline `points`.
     pub op: String,
-    /// The area's corners in world cells (x, z); `to` defaults to `from`. Every block
-    /// (4 × 4 cells) the rectangle touches is changed.
+    /// The area's corners in world cells (x, z); `to` defaults to `from`. Every block (a
+    /// cell) the rectangle touches is changed.
     pub from: Option<[f32; 2]>,
     pub to: Option<[f32; 2]>,
     /// A line or outline in world cells (x, z).
@@ -317,7 +322,7 @@ pub struct MapBlocksArgs {
     /// raise, lower, level, paint, round: the blocks inside the outline `points`
     /// instead of along it.
     pub fill: Option<bool>,
-    /// Brush radius: blocks for block ops, cells for cells.
+    /// Brush radius in metres (default 6; cells and fill: 1).
     pub radius: Option<f32>,
     /// level: the level (0–15; flat ground is 1, one level is 3 m).
     pub level: Option<u8>,
@@ -326,13 +331,13 @@ pub struct MapBlocksArgs {
     pub at: Option<[f32; 2]>,
     /// ramp: the way it falls (downhill): n, ne, e, se, s, sw, w or nw (north is z = 0).
     pub direction: Option<String>,
-    /// ramp: blocks across its fall (1–16, default 4), and along it (1–16, default 3).
+    /// ramp: cells across its fall (4–64, default 16), and along it (4–64, default 12).
     pub width: Option<u8>,
     pub length: Option<u8>,
     /// paint, cells, fill: ground, wall (forest floor), rock, shallow, deep, ice, void (a
-    /// bottomless chasm: nothing walks, builds or is drawn there) or none.
+    /// bottomless chasm: nothing walks, builds or is drawn there) or none (ground).
     pub kind: Option<String>,
-    /// cut: the corner of the block at `to` nearest this world point is cut away.
+    /// cut: the corner of the block (cell) at `to` nearest this world point is cut away.
     pub corner: Option<[f32; 2]>,
     /// slope: which side of the edge gives way: rise (the lower ground rises, default),
     /// sink (the upper ground sinks) or meet (both, halfway).
@@ -340,6 +345,146 @@ pub struct MapBlocksArgs {
     /// Makes this and later edits in the mirror too, as the editor's Symmetry does:
     /// off, point (half a turn round the middle), x (left–right) or z (top–bottom).
     pub symmetry: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct MapOutlinesArgs {
+    /// The map: its id or its package path.
+    pub map: String,
+    /// What the block editor's Outline tool does (D191), each change one undo step that
+    /// lays the outlines into the cells again:
+    /// - list: the map's outlines, bottom to top, each with its id, points, corners, level,
+    ///   kind and settings;
+    /// - create: a closed outline through `points` at `level` and of `kind`, on top of the
+    ///   others (`sharp` makes points corners; every other point is smooth);
+    /// - change: outline `id`'s `points`, `sharp`, `level` or `kind`, the rest kept;
+    /// - remove: takes outline `id` away (what lay under it shows again);
+    /// - reorder: moves outline `id` to place `to` in the stack (0 the bottom);
+    /// - reroll: another seed for the heap rocks on the stretch of outline `id` from its
+    ///   control point `point` to the next;
+    /// - add_ramp: a ramp (D160) on outline `id`'s edge `at` a place along it, falling
+    ///   straight out of it (`direction` out, a plateau's way down) or into it (in, a
+    ///   hollow's way in), `width` and `length` in metres (4–64; 8 m of length a level),
+    ///   `cut` metres into the higher side, `edges` straight or natural; it moves with the
+    ///   outline's points. Refused with the reason where it cannot stand;
+    /// - change_ramp: ramp `ramp` (its index in the outline's `ramps`) of outline `id`
+    ///   given any of `at`, `width`, `length`, `cut`, `edges`, `direction`;
+    /// - remove_ramp: takes ramp `ramp` of outline `id` away.
+    ///
+    /// A lake is an outline of kind water: `surface` (metres, free) and `depth` (metres;
+    /// wading depth, 0.5 m, or less is shallow) on create or change; without them it is
+    /// deep water at its level.
+    pub op: String,
+    /// change, remove, reorder, reroll and the ramp ops: the outline's id (from list or
+    /// create).
+    pub id: Option<String>,
+    /// create, change: control points in world metres [x, z], at least 3, a closed loop.
+    pub points: Option<Vec<[f32; 2]>>,
+    /// create, change: the indices of the points that are sharp corners (none by default:
+    /// the curve runs smooth through every point).
+    pub sharp: Option<Vec<usize>>,
+    /// create, change: the block level inside it, 0-15 (3 m each; flat ground is 1).
+    /// Default 2.
+    pub level: Option<u8>,
+    /// create, change: ground (walkable, default), closed (solid rock), void (a chasm) or
+    /// water (a lake).
+    pub kind: Option<String>,
+    /// create, change of a water outline: the lake's surface (metres, any height) and
+    /// depth (metres, over 0 to 12).
+    pub surface: Option<f32>,
+    pub depth: Option<f32>,
+    /// reorder: the outline's place in the stack, 0 the bottom.
+    pub to: Option<usize>,
+    /// reroll: the control point (index) its stretch runs from.
+    pub point: Option<usize>,
+    /// add_ramp, change_ramp: where along the outline, as a share of its length (0–1
+    /// from its first point) or a world point [x, z] near its curve.
+    pub at: Option<Along>,
+    /// change_ramp, remove_ramp: the ramp's index in the outline's `ramps` (from list).
+    pub ramp: Option<usize>,
+    /// add_ramp, change_ramp: metres across (4–64, default 12) and along its fall (4–64,
+    /// default 16).
+    pub width: Option<u8>,
+    pub length: Option<u8>,
+    /// add_ramp, change_ramp: metres of it cut into the higher side (default 0).
+    pub cut: Option<u8>,
+    /// add_ramp, change_ramp: straight (default) or natural.
+    pub edges: Option<String>,
+    /// add_ramp, change_ramp: out (down out of the outline, default) or in.
+    pub direction: Option<String>,
+    /// create (and later changes) make the mirror's twin too, as the editor's Symmetry
+    /// does: off, point, x or z.
+    pub symmetry: Option<String>,
+}
+
+/// A place along a curve: a share of its length (0–1) or a world point near it.
+#[derive(Debug, Clone, Copy, Deserialize, JsonSchema)]
+#[serde(untagged)]
+pub enum Along {
+    Share(f32),
+    Point([f32; 2]),
+}
+
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct MapRiversArgs {
+    /// The map: its id or its package path.
+    pub map: String,
+    /// A map's rivers (D191), each change one undo step that carves them into the cells
+    /// again:
+    /// - list: the rivers, each with its id, points, corners and per-point surface, width
+    ///   and depth, and where it falls (its waterfalls);
+    /// - create: a river through `points` (at least 2 [x, z] in world metres, one end to
+    ///   the other) with `surface`, `width` and `depth` per control point (metres; a
+    ///   shorter list repeats its last value, one value holds all along); it answers its
+    ///   `id`;
+    /// - change: river `id`'s `points`, `sharp`, `surface`, `width` or `depth`;
+    /// - remove: takes river `id` away (the ground under it shows again).
+    ///
+    /// The cells within its width take water at the level nearest its surface (shallow
+    /// when 0.5 m deep or less), the water's surface and bed sloping along it; it flows
+    /// downhill. Where its surface falls faster than a metre a metre it is a waterfall:
+    /// two points close together with surfaces a level apart make one.
+    pub op: String,
+    /// change, remove: the river's id.
+    pub id: Option<String>,
+    /// create, change: control points in world metres [x, z], at least 2.
+    pub points: Option<Vec<[f32; 2]>>,
+    /// create, change: the indices of the points that are corners.
+    pub sharp: Option<Vec<usize>>,
+    /// create, change: the water's surface at each point, metres.
+    pub surface: Option<Vec<f32>>,
+    /// create, change: its width at each point, metres (1–64; default 6).
+    pub width: Option<Vec<f32>>,
+    /// create, change: its depth at each point, metres (over 0 to 12; default 1.5).
+    pub depth: Option<Vec<f32>>,
+}
+
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct MapHillsArgs {
+    /// The map: its id or its package path.
+    pub map: String,
+    /// A map's hills (D191), closed curves raising (or sinking) the sculpted ground inside
+    /// them, each change one undo step:
+    /// - list: the hills, each with its id, points, corners, height and falloff;
+    /// - create: a hill through `points` (at least 3 [x, z] in world metres, a closed
+    ///   loop), `height` metres over the ground (±6, below zero a hollow) reached
+    ///   `falloff` metres in from its curve (at least 1); it answers its `id`;
+    /// - change: hill `id`'s `points`, `sharp`, `height` or `falloff`;
+    /// - remove: takes hill `id` away (the shape the brushes made stays).
+    ///
+    /// Hills add to the shape (D122) and ease out to nothing before water, ice, ramps and
+    /// voids; they never change levels, cliffs, pathing or sight.
+    pub op: String,
+    /// change, remove: the hill's id.
+    pub id: Option<String>,
+    /// create, change: control points in world metres [x, z], at least 3.
+    pub points: Option<Vec<[f32; 2]>>,
+    /// create, change: the indices of the points that are corners.
+    pub sharp: Option<Vec<usize>>,
+    /// create, change: metres over the ground inside (±6; default 2).
+    pub height: Option<f32>,
+    /// create, change: metres in from the curve to its full height (default 8).
+    pub falloff: Option<f32>,
 }
 
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
@@ -361,11 +506,11 @@ pub struct MapRampsArgs {
     pub at: Option<[f32; 2]>,
     /// change, remove: the ramp's index in list.
     pub index: Option<usize>,
-    /// Blocks across (1–16, default 3) and along its fall (1–16, default 3; a diagonal
-    /// counts blocks' diagonals). It must be at least as long as the levels it climbs.
+    /// Cells across (4–64, even, default 12) and along its fall (4–64, default 12; a
+    /// diagonal counts cells' diagonals). It needs 8 cells of length per level it climbs.
     pub width: Option<u8>,
     pub length: Option<u8>,
-    /// Blocks of its length cut into the plateau (0 lies before the cliff, `length` all
+    /// Cells of its length cut into the plateau (0 lies before the cliff, `length` all
     /// in a notch; default 0).
     pub cut: Option<u8>,
     /// straight (hard sides, default) or natural (a hill: sand spilling past its middle,
@@ -380,7 +525,7 @@ pub struct MapRampsArgs {
 pub struct MapShapeArgs {
     /// The map: its id or its package path.
     pub map: String,
-    /// What the Shape brushes do to the sculpted ground (D122: a height per block corner
+    /// What the Shape brushes do to the sculpted ground (D122, D190: a height at every cell corner
     /// over its level, ±6 m; water, ice, ramps and voids stay at their level):
     /// - raise, lower: by `amount` cm along the stroke;
     /// - smooth: towards each corner's neighbours by `strength`;
@@ -391,7 +536,7 @@ pub struct MapShapeArgs {
     pub op: String,
     /// The stroke in world cells (x, z): one point dabs, several draw a line.
     pub points: Option<Vec<[f32; 2]>>,
-    /// The brush's radius in blocks (default 3).
+    /// The brush's radius in metres (default 12).
     pub radius: Option<f32>,
     /// raise, lower, roughen: centimetres at the brush's heart (default 100).
     pub amount: Option<f32>,
@@ -407,6 +552,36 @@ pub struct MapShapeArgs {
     pub from: Option<[f32; 2]>,
     /// set: rows of centimetres, each along x, the rows along z.
     pub values: Option<Vec<Vec<i16>>>,
+    /// Makes this and later edits in the mirror too: off, point, x or z.
+    pub symmetry: Option<String>,
+}
+
+/// The Ground brush's tool (D188): a soil's weight painted on the ground as one undo step.
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct MapPaintArgs {
+    /// The map: its id or its package path.
+    pub map: String,
+    /// `list` answers the biome's soils (each `layer` index, name and texture); anything
+    /// else (or none) paints.
+    pub op: Option<String>,
+    /// The soil painted: its layer index from `list` (0 the base) or its texture id or
+    /// name ("asset.terrain.moss", "Moss"). Not needed with `erase`.
+    pub layer: Option<Value>,
+    /// The stroke in world metres (x, z): one point dabs, several draw a line.
+    pub points: Option<Vec<[f32; 2]>>,
+    /// Paints inside this polygon (world metres) instead of along `points`.
+    pub fill: Option<Vec<[f32; 2]>>,
+    /// The brush's radius in metres (default 3).
+    pub radius: Option<f32>,
+    /// How much of the soil one pass lays, 0–1 (default 0.5); the other soils give way by
+    /// as much.
+    pub strength: Option<f32>,
+    /// The outer share of the radius over which the brush fades, 0–1 (default 0.6).
+    pub falloff: Option<f32>,
+    /// Breaks the paint into flecks, 0–1 (default 0: solid), as the Speckle preset does.
+    pub noise: Option<f32>,
+    /// Takes every soil back towards the base, as Shift does.
+    pub erase: Option<bool>,
     /// Makes this and later edits in the mirror too: off, point, x or z.
     pub symmetry: Option<String>,
 }
@@ -488,7 +663,8 @@ pub struct MapScatterArgs {
     pub mode: Option<String>,
     /// rim, foot, bank: how far from the edge, cells (1–8, default 3).
     pub reach: Option<f32>,
-    /// The scale range [smallest, largest] (default: the set's, 0.7–1.3 unless it says).
+    /// The scale range [smallest, largest] for every piece (default: each piece's own range,
+    /// else the set's, 0.7–1.3 unless it says).
     pub scale: Option<[f32; 2]>,
     /// Its seed (default 1): the same call lays the same pieces.
     pub seed: Option<u64>,
@@ -847,7 +1023,7 @@ impl Handler {
     }
 
     #[tool(
-        description = "Edits a map's blocks (D80) as the block editor's tools do, one undo step: raise, lower, level, paint a kind, stamp a ramp across a cliff (eight directions, a width and length in blocks; refused where the ground at its ends is not one level apart) or remove one, slopes (natural hills joining two levels, D128) and diagonal cuts over an area. Heights, cliffs, water and closed ground follow from the blocks; the world is generated from them."
+        description = "Edits a map's blocks (D80; a block is one cell, D190) as the block editor's tools do, one undo step: raise, lower, level, paint a kind, stamp a ramp across a cliff (eight directions, a width and length in cells; refused where the ground at its ends is not one level apart) or remove one, slopes (natural hills joining two levels, D128) and diagonal cuts over an area. Heights, cliffs, water and closed ground follow from the blocks; the world is generated from them."
     )]
     async fn map_blocks(
         &self,
@@ -857,13 +1033,43 @@ impl Handler {
     }
 
     #[tool(
-        description = "A map's ramps (D160), as the block editor's Ramp tool and its ramp panel make them, one undo step each: list them; place one (width and length in blocks, how many blocks of it are cut into the plateau, straight or natural edges) locked onto the nearest cliff edge near a point, falling straight out from it; change one's size, cut or edges; remove one. Each ramp is one object; its ground is made from it, the blocks under it unchanged, so removing it leaves the cliff as it was."
+        description = "A map's ramps (D160), as the block editor's Ramp tool and its ramp panel make them, one undo step each: list them; place one (width and length in cells, how many cells of it are cut into the plateau, straight or natural edges) locked onto the nearest cliff edge near a point, falling straight out from it; change one's size, cut or edges; remove one. Each ramp is one object; its ground is made from it, the blocks under it unchanged, so removing it leaves the cliff as it was."
     )]
     async fn map_ramps(
         &self,
         Parameters(args): Parameters<MapRampsArgs>,
     ) -> Result<CallToolResult, ErrorData> {
         self.ask(Tool::MapRamps(args)).await
+    }
+
+    #[tool(
+        description = "A map's outlines (D191), as the block editor's Outline tool makes them, one undo step each: list them; create a closed curve through points (smooth unless a point is sharp) at a block level and of a kind (ground, closed rock, void, or water: a lake with a free surface and depth); change its points, corners, level, kind, surface or depth; remove it; reorder the stack (the last on top); reroll the heap rocks of one stretch; add, change or remove ramps on its edge (at any angle, falling straight out of or into the curve, sized in metres, moving with its points). The outlines are laid into the 1 m cells over the base layer the block tools paint: a cell takes the topmost outline its middle lies in, a diagonal cut where the curve crosses it, so the walkable edge lies within about half a metre of the curve."
+    )]
+    async fn map_outlines(
+        &self,
+        Parameters(args): Parameters<MapOutlinesArgs>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.ask(Tool::MapOutlines(args)).await
+    }
+
+    #[tool(
+        description = "A map's rivers (D191), one undo step each: list; create an open curve with a surface height, width and depth at each control point (interpolated along it); change; remove. Its cells become water, the surface sloping along it and flowing downhill; where the surface falls faster than a metre a metre it is a waterfall, white with foam below."
+    )]
+    async fn map_rivers(
+        &self,
+        Parameters(args): Parameters<MapRiversArgs>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.ask(Tool::MapRivers(args)).await
+    }
+
+    #[tool(
+        description = "A map's hills (D191), one undo step each: list; create a closed curve that raises (or sinks) the sculpted ground inside it by a height (±6 m), eased in over a falloff from its curve; change; remove (the shape the brushes made stays). Hills ease out before water, ramps and voids and never change levels, cliffs or pathing."
+    )]
+    async fn map_hills(
+        &self,
+        Parameters(args): Parameters<MapHillsArgs>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.ask(Tool::MapHills(args)).await
     }
 
     #[tool(
@@ -874,6 +1080,16 @@ impl Handler {
         Parameters(args): Parameters<MapShapeArgs>,
     ) -> Result<CallToolResult, ErrorData> {
         self.ask(Tool::MapShape(args)).await
+    }
+
+    #[tool(
+        description = "Paints a map's ground (D188) as the block editor's Ground brush does, one undo step: list the biome's soils, then paint one soil's weight along a stroke (points, radius, strength, falloff, noise) or inside a polygon (fill), the other soils giving way; erase takes everything back towards the base. Symmetry mirrors it. Shown only: no rule reads paint."
+    )]
+    async fn map_paint(
+        &self,
+        Parameters(args): Parameters<MapPaintArgs>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.ask(Tool::MapPaint(args)).await
     }
 
     #[tool(
@@ -1322,7 +1538,11 @@ pub fn parse(name: &str, args: Value) -> Result<Tool, String> {
         }
         "map_blocks" => Tool::MapBlocks(arg(args)?),
         "map_ramps" => Tool::MapRamps(arg(args)?),
+        "map_outlines" => Tool::MapOutlines(arg(args)?),
+        "map_rivers" => Tool::MapRivers(arg(args)?),
+        "map_hills" => Tool::MapHills(arg(args)?),
         "map_shape" => Tool::MapShape(arg(args)?),
+        "map_paint" => Tool::MapPaint(arg(args)?),
         "map_details" => Tool::MapDetails(arg(args)?),
         "map_scatter" => Tool::MapScatter(arg(args)?),
         "map_patch" => Tool::MapPatch(arg(args)?),
@@ -1387,7 +1607,7 @@ pub fn needs_approval(name: &str, args: &Value) -> bool {
 
 #[tool_handler(
     name = "Under the Canopy editor",
-    instructions = "Edits the game's base package (units, buildings, items, abilities, effects, races, rules, assets, maps) through the open editor. Find documents with list_elements, read them with read_document and their shape with document_schema, change them with edit (one undo step per call), check with problems, then save. Maps have their own tools: create_map, map_blocks (the block editor, D80), map_ramps (its ramps and hills, D160), map_shape (its Shape brushes, D122), map_details (its Detail brush: stones, pebbles, stains and leaves on the ground, D133), map_scatter (its Scatter brush: clover, moss, ferns as scenery at a density, D164), map_patch (its Patch tool: a procedural grove of forest floor as one object, D169), map_lights (its placed lights), map_place (bases and camps, D167), map_convert_bases, map_remove, map_info, map_picture and map_atmosphere; atmosphere_info reads an atmosphere (D124). Campaigns too: create_campaign, campaign_steps, add_campaign_step, move_campaign_step, remove_campaign_step, set_campaign_step, set_mission_tech, mission_tech_tree, set_mission_players, campaign_outline, set_campaign_outline and campaign_read_through (docs/campaign.md); outline pictures: generate_image and view_image (skill canopy-outlines for ideation). Sounds: sound_events, generate_sound, pick_sound and keep_voice (D97, skill canopy-sounds). The Combat Lab: lab_run (scenarios are documents under @labs/). open shows a document to the user. read_skill lists and reads the repository's skills (canopy-editor covers the editor and these tools; the canopy-* skills the formats); read_doc reads docs/*.md."
+    instructions = "Edits the game's base package (units, buildings, items, abilities, effects, races, rules, assets, maps) through the open editor. Find documents with list_elements, read them with read_document and their shape with document_schema, change them with edit (one undo step per call), check with problems, then save. Maps have their own tools: create_map, map_blocks (the block editor, D80), map_ramps (its ramps and hills, D160), map_outlines (cliffs, plateaus and lakes as curves, with ramps on their edges, D191), map_rivers (rivers and waterfalls), map_hills (hills drawn as curves), map_shape (its Shape brushes, D122), map_paint (its Ground brush: soils painted on the ground, D188), map_details (its Detail brush: stones, pebbles, stains and leaves on the ground, D133), map_scatter (its Scatter brush: clover, moss, ferns as scenery at a density, D164), map_patch (its Patch tool: a procedural grove of forest floor as one object, D169), map_lights (its placed lights), map_place (bases and camps, D167), map_convert_bases, map_remove, map_info, map_picture and map_atmosphere; atmosphere_info reads an atmosphere (D124). Campaigns too: create_campaign, campaign_steps, add_campaign_step, move_campaign_step, remove_campaign_step, set_campaign_step, set_mission_tech, mission_tech_tree, set_mission_players, campaign_outline, set_campaign_outline and campaign_read_through (docs/campaign.md); outline pictures: generate_image and view_image (skill canopy-outlines for ideation). Sounds: sound_events, generate_sound, pick_sound and keep_voice (D97, skill canopy-sounds). The Combat Lab: lab_run (scenarios are documents under @labs/). open shows a document to the user. read_skill lists and reads the repository's skills (canopy-editor covers the editor and these tools; the canopy-* skills the formats); read_doc reads docs/*.md."
 )]
 impl ServerHandler for Handler {}
 

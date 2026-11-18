@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 /// Folder holding the maps, relative to the data folder.
 pub const MAPS_FOLDER: &str = "base/maps";
 /// Subfolders searched (recursively) for map packages.
-pub const MAP_GROUPS: [&str; 3] = ["campaign", "skirmish", "showcase"];
+pub const MAP_GROUPS: [&str; 3] = ["campaign", "skirmish", "test"];
 
 /// A map the game offers.
 #[derive(Debug, Clone, PartialEq, Eq)]

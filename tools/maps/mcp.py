@@ -2,7 +2,7 @@
 
     import mcp
     c = mcp.Client()
-    c.call("map_info", map="frozen-dream")
+    c.call("map_info", map="test-match")
 
 The token is the editor's per-install token in the game's user folder (CANOPY_MCP_TOKEN_FILE
 overrides where it is read from, CANOPY_MCP_PORT the port, for the server and this client

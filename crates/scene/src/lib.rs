@@ -392,8 +392,26 @@ pub fn build(
         map.authoring.terrain.vertices() as usize,
         generated.as_ref().and_then(|g| g.surface.clone()),
     ));
-    let (mut terrain, water) =
-        terrain::build(ground_map, &content.landscape, &look.biome).map_err(anyhow::Error::msg)?;
+    let (mut terrain, water) = terrain::build(
+        ground_map,
+        &content.landscape,
+        &look.biome,
+        generated.as_ref().map(|g| g.standing.as_slice()),
+    )
+    .map_err(anyhow::Error::msg)?;
+    // The camera follows the ground units stand on (the levels and the shape), not the
+    // ground the generator drops behind a cliff kit's rock.
+    terrain.walkable = generated
+        .as_ref()
+        .and_then(|_| map.authoring.terrain.heights().ok())
+        .map(|mut heights| {
+            if let Some(offsets) = surface.offsets() {
+                for (h, o) in heights.iter_mut().zip(offsets) {
+                    *h += o;
+                }
+            }
+            heights
+        });
     terrain.caps = generated.as_ref().map(|g| g.caps.clone());
     terrain.rocks = generated.as_ref().and_then(|g| g.rocks.clone());
     terrain.lit = generated.as_ref().map(|g| g.standing.clone());
@@ -411,7 +429,47 @@ pub fn build(
         .collect();
     let colors = player_colors(&look.players, map);
     let mut sockets = socket_finder(pack);
-    let scene = statics::build(world, content, map, &scenery, &surface, &mut sockets);
+    let mut scene = statics::build(world, content, map, &scenery, &surface, &mut sockets);
+    // A heap kit's rocks (D189) are placed models like the scenery, in their own materials.
+    if let Some(rocks) = terrain.rocks.as_mut() {
+        use canopy_render::terrain::rocks::{RockPlace, entry};
+        rocks.kits.retain(|kit| {
+            let heap = !kit.pieces.is_empty()
+                && kit
+                    .pieces
+                    .iter()
+                    .all(|p| matches!(p.place, RockPlace::Free { .. }));
+            if heap {
+                for piece in &kit.pieces {
+                    if let RockPlace::Free { rows } = piece.place {
+                        let column =
+                            |c: usize| glam::Vec4::new(rows[0][c], rows[1][c], rows[2][c], 0.0);
+                        scene
+                            .instances
+                            .push(canopy_render::statics::StaticInstance {
+                                model: entry(&piece.model),
+                                transform: glam::Mat4::from_cols(
+                                    column(0),
+                                    column(1),
+                                    column(2),
+                                    glam::Vec4::new(rows[0][3], rows[1][3], rows[2][3], 1.0),
+                                ),
+                                owner_color: None,
+                                tint: None,
+                                baked: None,
+                                ground: kit.ground,
+                            });
+                    }
+                }
+            }
+            !heap
+        });
+        // Rock that takes the ground reads the ground's picture (D189 addendum).
+        terrain.picture = scene.instances.iter().any(|i| i.ground.is_some());
+        if rocks.kits.is_empty() {
+            terrain.rocks = None;
+        }
+    }
     let details = details::of_map(
         map,
         generated.as_ref().map(|g| g.standing.as_slice()),

@@ -11,7 +11,7 @@ import json, os, shutil, struct, zlib
 import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-OUT = os.path.join(ROOT, 'base', 'maps', 'showcase', 'ant-bench.utcm')
+OUT = os.path.join(ROOT, 'base', 'maps', 'test', 'test-ants.utcm')
 SIZE = 256
 SPAN = SIZE + 32
 SIDE = SPAN + 1
@@ -46,7 +46,7 @@ def main():
     if os.path.exists(OUT):
         shutil.rmtree(OUT)
     os.makedirs(os.path.join(OUT, 'terrain'))
-    package = {'format': 1, 'id': 'ant-bench', 'kind': 'map', 'name': 'Bench: Ants',
+    package = {'format': 1, 'id': 'test-ants', 'kind': 'map', 'name': 'Bench: Ants',
                'description': 'A sandbox for trying the ants: tunnels between two mounds, and an army.',
                'version': '1.0.0', 'dependencies': {'base': '>=0.3.5'}}
     with open(os.path.join(OUT, 'package.json'), 'w') as f:

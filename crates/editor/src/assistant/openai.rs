@@ -333,7 +333,7 @@ mod tests {
             json!({"type":"response.completed","response":{"model":"gpt-6-astra","output":[
                 {"type":"reasoning","id":"rs","encrypted_content":"e","summary":[{"type":"summary_text","text":"Looking at the map."}]},
                 {"type":"message","role":"assistant","content":[{"type":"output_text","text":"Let me look."}]},
-                {"type":"function_call","call_id":"call_7","name":"map_info","arguments":"{\"map\":\"frozen-dream\"}"}
+                {"type":"function_call","call_id":"call_7","name":"map_info","arguments":"{\"map\":\"test-match\"}"}
             ],"usage":{"input_tokens":1000,"output_tokens":50,"input_tokens_details":{"cached_tokens":800}}}}),
         ];
         let mut deltas = Vec::new();
@@ -349,7 +349,7 @@ mod tests {
         assert_eq!(message.usage, [200, 50, 800, 0]);
         let calls = message.tool_calls();
         assert_eq!(calls[0].0, "call_7");
-        assert_eq!(calls[0].2["map"], "frozen-dream");
+        assert_eq!(calls[0].2["map"], "test-match");
         let turn = message.turn();
         assert_eq!(turn["content"][0]["type"], "thinking");
         assert_eq!(turn["content"][1]["text"], "Let me look.");

@@ -1,4 +1,4 @@
-"""Dresses Mushroom Grove (`base/maps/skirmish/mushroom-grove.utcm`, D163) towards the
+"""Dresses Mushroom Grove (`base/maps/test/test-movement.utcm`, D163) towards the
 whole-map target (`art/styles/target-wood-grave.webp`, its groves take
 `target-wood-grave-groves.webp`), through the editor's MCP tools: the Scatter brush
 (`map_scatter`, D164) and scenery placements, so everything it lays is ordinary scenery the
@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'terrain'))
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-M = 'mushroom-grove'
+M = 'test-movement'
 PACKAGE = os.path.join(ROOT, 'base', 'maps', 'skirmish', f'{M}.utcm')
 SCENERY = f'maps/skirmish/{M}.utcm/scenery.json'
 HALO, BLOCK = 16, 4
@@ -149,7 +149,7 @@ def chains(points, gap):
 
 
 def smooth(x, z, scale, seed):
-    """Smooth value noise in 0..1 (as tools/terrain/paint_soils.py's)."""
+    """Smooth value noise in 0..1."""
     def hash2(i, j):
         h = (i * 374761393 + j * 668265263 + seed * 2147483647) & 0xFFFFFFFF
         h = ((h ^ (h >> 13)) * 1274126177) & 0xFFFFFFFF
@@ -1212,7 +1212,7 @@ PHASES = ['landmarks', 'shoreline', 'frame_level', 'bends', 'hills', 'moat', 'th
 def shot(argv):
     import argparse
     p = argparse.ArgumentParser()
-    p.add_argument('--out', default=os.path.join(ROOT, 'target', 'shots', 'mushroom-grove.png'))
+    p.add_argument('--out', default=os.path.join(ROOT, 'target', 'shots', 'test-movement.png'))
     p.add_argument('extra', nargs='*')
     a = p.parse_args(argv)
     os.makedirs(os.path.dirname(a.out), exist_ok=True)

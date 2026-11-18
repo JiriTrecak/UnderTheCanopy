@@ -428,8 +428,9 @@ fn shade_material(f: MaterialFragment) -> vec4f {
     var surface: Surface;
     surface.position = f.world;
     surface.normal = n;
-    surface.albedo = base.rgb;
-    surface.roughness = material.params.x * mr.g;
+    // into the ground under it where it takes it (a heap kit's rock turned up)
+    surface.albedo = mix(base.rgb, f.ground_colour.rgb, f.ground);
+    surface.roughness = mix(material.params.x * mr.g, f.ground_normal.w, f.ground);
     surface.metalness = material.params.y * mr.b;
     surface.occlusion = occlusion;
     surface.backside = material.light.x;

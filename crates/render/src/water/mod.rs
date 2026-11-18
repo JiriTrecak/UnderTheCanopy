@@ -28,6 +28,11 @@ pub trait WaterField {
 pub struct WaterDesc {
     /// Its material.
     pub unreal: UnrealWater,
+    /// How the water flows, per terrain cell (`span²`, row index z), 4 bytes each: x and z
+    /// (128 still, ±127 the fastest), foam (0–255), unused; empty where nothing flows. A
+    /// river's surface slopes and its ripples run with it; where it falls steeply
+    /// (a waterfall) or its foam is high the water turns white (D191).
+    pub flow: Vec<u8>,
 }
 
 /// Unreal's Single Layer Water (D182, `water.wgsl`): a water material's values in metres.
@@ -210,7 +215,7 @@ impl WaterField for TerrainDesc {
 #[cfg(test)]
 pub(crate) mod tests_support {
     use super::*;
-    use crate::terrain::{LayerKind, TerrainLayer, TextureGrid};
+    use crate::terrain::{LayerKind, PAINT_PER_CELL, TerrainLayer};
 
     /// A dry, flat terrain of `span` cells, vertex 0 at the origin.
     pub fn flat(span: u32) -> TerrainDesc {
@@ -224,18 +229,10 @@ pub(crate) mod tests_support {
                 kind: LayerKind::Base { tiling: 1.0 },
                 albedo: String::new(),
                 normal: String::new(),
-                occlusion: None,
                 tint: [1.0; 3],
-                painted: false,
-                mask: vec![255; w * w],
-                cells: Vec::new(),
-                edges: None,
+                frame: crate::terrain::IDENTITY_FRAME,
+                mask: vec![0; ((span * PAINT_PER_CELL + 1) as usize).pow(2)],
             }],
-            grid: TextureGrid {
-                start: [-16.5, -16.5],
-                cell_size: 4.0,
-                cells: [17, 17],
-            },
             shade: None,
             overlay: None,
             abyss: None,
@@ -243,6 +240,8 @@ pub(crate) mod tests_support {
             rocks: None,
             grass: None,
             lit: None,
+            walkable: None,
+            picture: false,
         }
     }
 }

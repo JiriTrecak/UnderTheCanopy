@@ -1,22 +1,24 @@
-//! Ramps of blocks (D140): a stamp of ramp columns. It falls one of eight ways (the axes
-//! and the diagonals) and is a chosen number of blocks wide and long; it fits where the
+//! Ramps of blocks (D140): a stamp of ramp blocks. It falls one of eight ways (the axes
+//! and the diagonals) and is a chosen number of cells wide and long; it fits where the
 //! ground beyond its top is one level higher than the ground beyond its foot, and placed
 //! there it joins the two levels. MCP's `map_blocks` `ramp` lays them (the authoring
 //! scripts); the editor's Ramp tool lays ramp objects (D160, `ramps`) and takes these
 //! away with Shift.
 //!
 //! A footprint is a rectangle in the lattice of its fall: `a` runs down the fall, `b`
-//! across it. Along an axis that is plain columns. Along a diagonal the columns form a
+//! across it. Along an axis that is plain blocks. Along a diagonal the blocks form a
 //! staircase whose teeth are cut (`teeth`), so its ends and sides run straight at 45°;
-//! a diagonal's size counts the blocks along its edges, each a block's diagonal, and its
-//! corners fall where no column stands, so no tooth is left over.
+//! a diagonal's size counts the blocks along its edges, each a cell's diagonal, and its
+//! corners fall where no block stands, so no tooth is left over.
 
 use super::{BlockOp, Symmetry};
 use canopy_content::map::MAP_HALO;
-use canopy_content::map::blocks::{BLOCK, BlockKind, Blocks, Cut, RAMP_DIRECTIONS, RampPlane};
+use canopy_content::map::blocks::{BlockKind, Blocks, Cut, RAMP_DIRECTIONS, RampPlane};
 
-/// The widest and longest stamp, in blocks.
-pub const MOST: u8 = 16;
+/// The narrowest and shortest stamp, in cells: a ramp falls its level over four at least.
+pub const LEAST: u8 = 4;
+/// The widest and longest stamp, in cells.
+pub const MOST: u8 = 64;
 
 /// The eight directions as the picker shows them, clockwise from north: the direction byte
 /// (`RAMP_DIRECTIONS` plus one), its short name and the way it falls.
@@ -53,7 +55,7 @@ pub fn falls(dir: u8) -> &'static str {
 pub struct Stamp {
     /// Which way it falls (1–8, `RAMP_DIRECTIONS` plus one).
     pub dir: u8,
-    /// Blocks across the fall, and along it.
+    /// Cells across the fall, and along it.
     pub width: u8,
     pub length: u8,
 }
@@ -62,8 +64,8 @@ impl Default for Stamp {
     fn default() -> Self {
         Self {
             dir: 1,
-            width: 4,
-            length: 3,
+            width: 16,
+            length: 12,
         }
     }
 }
@@ -100,17 +102,16 @@ impl Footprint {
     pub fn at(stamp: Stamp, at: [f32; 2]) -> Self {
         let dir = stamp.dir.clamp(1, 8);
         let (dx, dz) = vector(dir);
-        let b = BLOCK as f32;
         let halo = MAP_HALO as f32;
-        let (x, z) = ((at[0] + halo) / b, (at[1] + halo) / b);
+        let (x, z) = (at[0] + halo, at[1] + halo);
         let (along, across) = (
             x * dx as f32 + z * dz as f32,
             -x * dz as f32 + z * dx as f32,
         );
         let (oa, ob) = middle(dir);
         let (width, length) = (
-            i32::from(stamp.width.clamp(1, MOST)),
-            i32::from(stamp.length.clamp(1, MOST)),
+            i32::from(stamp.width.clamp(LEAST, MOST)),
+            i32::from(stamp.length.clamp(LEAST, MOST)),
         );
         if !diagonal(dir) {
             let a0 = (along - oa - (length - 1) as f32 / 2.0).round() as i32;
@@ -178,8 +179,8 @@ impl Footprint {
                 (a * dx as f32 - mid * dz as f32) * scale,
                 (a * dz as f32 + mid * dx as f32) * scale,
             );
-            let (b, halo) = (BLOCK as f32, MAP_HALO as f32);
-            [x * b - halo, z * b - halo]
+            let halo = MAP_HALO as f32;
+            [x - halo, z - halo]
         };
         (
             world(self.a.0 as f32 + oa - reach),
@@ -230,7 +231,7 @@ fn open(kind: BlockKind) -> bool {
 /// and the stamp on the map.
 pub fn check(blocks: &Blocks, stamp: &Footprint) -> Result<u8, Refusal> {
     let side = blocks.side as i32;
-    let halo = (MAP_HALO / BLOCK) as i32;
+    let halo = MAP_HALO as i32;
     let inside = halo..side - halo;
     let on_map = |&(x, z): &(i32, i32)| inside.contains(&x) && inside.contains(&z);
     if !stamp.columns().iter().all(on_map) {
@@ -318,14 +319,11 @@ pub fn remove(blocks: &mut Blocks, x: i32, z: i32) {
     let planes = blocks.ramp_planes();
     let side = blocks.side as i32;
     let plane: Option<RampPlane> = planes[(first.1 * side + first.0) as usize];
-    let b = BLOCK as f32;
     for (cx, cz) in columns {
         let Some(mut block) = blocks.get(cx, cz) else {
             continue;
         };
-        let fall = plane.map_or(0.0, |p| {
-            p.fall((cx as f32 + 0.5) * b, (cz as f32 + 0.5) * b)
-        });
+        let fall = plane.map_or(0.0, |p| p.fall(cx as f32 + 0.5, cz as f32 + 0.5));
         if fall > 0.5 {
             block.level = block.level.saturating_sub(1);
         }
@@ -387,7 +385,7 @@ pub fn preview(
 ) -> Option<Refusal> {
     use egui::{Color32, Shape, Stroke};
     use glam::Vec3;
-    let (b, halo) = (BLOCK as f32, MAP_HALO as f32);
+    let halo = MAP_HALO as f32;
     let gold = |alpha: u8| Color32::from_rgba_unmultiplied(255, 214, 120, alpha);
     let red = |alpha: u8| Color32::from_rgba_unmultiplied(240, 90, 80, alpha);
     // A column's top (its cut triangle left out) at the heights `height` gives its
@@ -405,9 +403,9 @@ pub fn preview(
             })
             .filter_map(|(u, v)| {
                 to_screen(Vec3::new(
-                    (x as f32 + u) * b - halo,
+                    x as f32 + u - halo,
                     height(u, v) + 0.08,
-                    (z as f32 + v) * b - halo,
+                    z as f32 + v - halo,
                 ))
             })
             .collect();
@@ -559,42 +557,42 @@ mod tests {
     }
 
     fn world(x: i32, z: i32) -> [f32; 2] {
-        let (b, halo) = (BLOCK as f32, MAP_HALO as f32);
-        [x as f32 * b - halo, z as f32 * b - halo]
+        let halo = MAP_HALO as f32;
+        [x as f32 - halo, z as f32 - halo]
     }
 
     #[test]
     fn an_axis_stamp_is_exactly_its_size_and_joins_the_two_levels() {
-        let mut blocks = cliff(30);
+        let mut blocks = cliff(120);
         let stamp = Stamp {
             dir: direction("east").unwrap(),
-            width: 4,
-            length: 6,
+            width: 16,
+            length: 24,
         };
-        // Centred on the cliff line, half a block off the lattice.
-        let at = world(30, 22);
-        let footprint = Footprint::at(stamp, [at[0] + 1.0, at[1] + 1.0]);
+        // Centred near the cliff line, off the lattice.
+        let at = world(120, 88);
+        let footprint = Footprint::at(stamp, [at[0] + 1.3, at[1] + 1.3]);
         let columns = footprint.columns();
-        assert_eq!(columns.len(), 24, "4 × 6 blocks");
+        assert_eq!(columns.len(), 16 * 24, "16 × 24 cells");
         let xs: Vec<i32> = columns.iter().map(|c| c.0).collect();
         assert_eq!(
             (*xs.iter().min().unwrap(), *xs.iter().max().unwrap()),
-            (27, 32)
+            (109, 132)
         );
         assert_eq!(check(&blocks, &footprint), Ok(2));
         place(&mut blocks, &footprint, 2);
         let planes = blocks.ramp_planes();
         // The top meets the plateau, the foot the plain, falling steadily between.
-        let top = blocks.ramp_height(&planes, 27, 22, 0.0, 0.5);
-        let foot = blocks.ramp_height(&planes, 32, 22, 1.0, 0.5);
+        let top = blocks.ramp_height(&planes, 109, 88, 0.0, 0.5);
+        let foot = blocks.ramp_height(&planes, 132, 88, 1.0, 0.5);
         assert!((top - 2.0 * LEVEL_HEIGHT).abs() < 1e-4, "{top}");
         assert!((foot - LEVEL_HEIGHT).abs() < 1e-4, "{foot}");
     }
 
     #[test]
     fn a_stamp_fits_only_with_the_upper_ground_at_its_top() {
-        let blocks = cliff(30);
-        let at = world(30, 22);
+        let blocks = cliff(120);
+        let at = world(120, 88);
         // Falling west, its top is on the plain and its foot on the plateau.
         let west = Footprint::at(
             Stamp {
@@ -605,42 +603,41 @@ mod tests {
         );
         assert!(check(&blocks, &west).is_err());
         // Far from any cliff, both ends are the plain.
-        let flat = Footprint::at(Stamp::default(), world(60, 60));
+        let flat = Footprint::at(Stamp::default(), world(240, 240));
         assert_eq!(
             check(&blocks, &flat),
             Err("Its foot must be one level below its top")
         );
         // Across the edge of the map.
-        let off = Footprint::at(Stamp::default(), world(1, 1));
+        let off = Footprint::at(Stamp::default(), world(4, 4));
         assert_eq!(check(&blocks, &off), Err("Off the map"));
     }
 
     #[test]
     fn a_diagonal_stamp_runs_straight_with_its_teeth_cut_and_no_corner_left() {
-        let mut blocks = diagonal_cliff(60);
+        let mut blocks = diagonal_cliff(240);
         let stamp = Stamp {
             dir: direction("se").unwrap(),
-            width: 3,
-            length: 2,
+            width: 12,
+            length: 8,
         };
-        let footprint = Footprint::at(stamp, world(30, 30));
+        let footprint = Footprint::at(stamp, world(120, 120));
         assert_eq!(check(&blocks, &footprint), Ok(2));
         let columns = footprint.columns();
-        // Rows alternate width and width + 1 columns, 2 × length + 1 rows.
-        assert_eq!(columns.len(), 3 * 3 + 2 * 4);
+        // Rows alternate width and width + 1 blocks, 2 × length + 1 rows.
+        assert_eq!(columns.len(), 9 * 12 + 8 * 13);
         place(&mut blocks, &footprint, 2);
-        // Every column on the rectangle's edge is cut once, those inside not at all.
+        // Every block on the rectangle's edge is cut once, those inside not at all.
         let cut = columns
             .iter()
             .filter(|&&(x, z)| blocks.at(x, z).cut != Cut::None)
             .count();
-        assert_eq!(cut, 2 * 3 + 2 * 2);
+        assert_eq!(cut, 2 * 12 + 2 * 8);
         // It falls one level from end to end.
         let planes = blocks.ramp_planes();
         let (x, z) = columns[0];
         let plane = planes[(z * blocks.side as i32 + x) as usize].unwrap();
-        let b = BLOCK as f32;
-        assert!((plane.s1 - plane.s0 - 2.0 * b * std::f32::consts::SQRT_2).abs() < 1e-3);
+        assert!((plane.s1 - plane.s0 - 8.0 * std::f32::consts::SQRT_2).abs() < 1e-3);
     }
 
     #[test]
@@ -651,8 +648,8 @@ mod tests {
             let first = Footprint::at(
                 Stamp {
                     dir,
-                    width: 3,
-                    length: 2,
+                    width: 12,
+                    length: 8,
                 },
                 [70.0, 50.0],
             );
@@ -674,15 +671,15 @@ mod tests {
 
     #[test]
     fn removing_a_ramp_across_a_cliff_leaves_the_cliff() {
-        let mut blocks = cliff(30);
+        let mut blocks = cliff(120);
         let before = blocks.clone();
         let footprint = Footprint::at(
             Stamp {
                 dir: 1,
-                width: 3,
-                length: 4,
+                width: 12,
+                length: 16,
             },
-            world(30, 20),
+            world(120, 80),
         );
         let top = check(&blocks, &footprint).unwrap();
         place(&mut blocks, &footprint, top);

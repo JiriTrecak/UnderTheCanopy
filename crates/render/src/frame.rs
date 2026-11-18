@@ -67,9 +67,14 @@ pub struct FrameUniform {
     pub cascade_bias: [f32; 4],
     /// The ground's picture's coarse level, as `ground_picture` the fine one.
     pub ground_picture_far: [f32; 4],
+    /// The ground's baked light ([`crate::bake::GroundLight`], D186): x and z of texel 0's
+    /// low corner, 1 / its texel in metres, 1 when there is one; its texels along x and z
+    /// and its first word in the volume buffer (as bits).
+    pub ground_light: [f32; 4],
+    pub ground_light_size: [f32; 4],
 }
 
-const _: () = assert!(std::mem::size_of::<FrameUniform>() == 800);
+const _: () = assert!(std::mem::size_of::<FrameUniform>() == 832);
 
 /// Most point lights the frame buffer holds: the scenery's in view
 /// ([`crate::scenery_lights`]), then the marks' and the effects'.
@@ -199,6 +204,8 @@ pub struct FrameParams<'a> {
     pub abyss: Option<crate::shade::AbyssPlacement>,
     /// The volume's baked light; `None` without.
     pub volume: Option<crate::landscape::VolumeFile>,
+    /// The ground's baked light and its first word in the volume buffer; `None` without.
+    pub ground_light: Option<(crate::shade::GroundLightPlacement, u32)>,
     /// The fog slab and its shape map's first word in the volume buffer; `None` without.
     pub fog_volume: Option<(crate::landscape::FogVolumeFile, u32)>,
     /// The screen occlusion in the volume buffer: its first word and its width in pixels;
@@ -318,6 +325,17 @@ impl FrameUniform {
             shadow_matrix_far: p.cascades.far.view_projection.to_cols_array_2d(),
             cascades: [p.cascades.fade[0], 1.0 / p.cascades.fade[1], 0.0, 0.0],
             cascade_bias: [p.cascades.bias[0], p.cascades.bias[1], 0.0, 0.0],
+            ground_light: p.ground_light.map_or([0.0; 4], |(g, _)| {
+                [g.origin[0], g.origin[1], 1.0 / g.texel, 1.0]
+            }),
+            ground_light_size: p.ground_light.map_or([0.0; 4], |(g, first)| {
+                [
+                    g.size[0] as f32,
+                    g.size[1] as f32,
+                    f32::from_bits(first),
+                    0.0,
+                ]
+            }),
         }
     }
 

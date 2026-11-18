@@ -33,6 +33,8 @@
 //!           what each adds; `canopy_render::audit::TERMS`, D121)
 //!           [--fov <degrees>] (the camera's vertical field of view at 16:9, framed like
 //!           the game's: the eye nearer for a wider lens; the game's is 34.3)
+//!           [--target-height <m>] (shot: the height the camera looks at, in place of the
+//!           ground's under its focus: the same camera over two maps of one place)
 //! ```
 //!
 //! `--map` plays a skirmish (you on the first start, computer players on the others, or
@@ -233,6 +235,9 @@ pub struct Options {
     /// The camera's vertical field of view at 16:9, degrees, framed like the game's
     /// (`canopy_render::camera::Lens::framed`); over the settings' lens in the game.
     pub fov: Option<f32>,
+    /// `--target-height`: the height a shot's camera looks at, in place of the ground's
+    /// under its focus.
+    pub target_height: Option<f32>,
     /// `--sequence <frames>,<step>`: after the shot, `frames − 1` more pictures, each `step`
     /// ticks later (`<out>-001.png`, …): effects and fights as animations.
     pub sequence: Option<(u32, u32)>,
@@ -253,6 +258,10 @@ pub struct Options {
     /// The noise at the edge of the fog of war (`--sight-noise`): a picture
     /// whose red and green are read.
     pub sight_noise: Option<PathBuf>,
+    /// A shot lit by our own light bake even where the map carries an imported one
+    /// (`--own-bake`, D186), and where it writes that bake (`--bake-out`, for measuring).
+    pub own_bake: bool,
+    pub bake_out: Option<PathBuf>,
     /// Standalone effects a shot plays at the camera's focus, in a row.
     pub effects: Vec<EffectSpec>,
     /// Watch as this player (0-based slot): their fog of war. Observers see everything.
@@ -339,6 +348,7 @@ impl Options {
             quality: canopy_render::Quality::default(),
             pitch: None,
             fov: None,
+            target_height: None,
             sequence: None,
             tour: None,
             biome: None,
@@ -347,6 +357,8 @@ impl Options {
             without: Vec::new(),
             sight: None,
             sight_noise: None,
+            own_bake: false,
+            bake_out: None,
             effects: Vec::new(),
             damage: Vec::new(),
             kill: None,
@@ -461,6 +473,12 @@ impl Options {
                     }
                     options.pitch = Some(pitch);
                 }
+                "--target-height" => {
+                    let height: f32 = value("--target-height")?
+                        .parse()
+                        .context("--target-height")?;
+                    options.target_height = Some(height);
+                }
                 "--fov" => {
                     let fov: f32 = value("--fov")?.parse().context("--fov")?;
                     if !(10.0..=75.0).contains(&fov) {
@@ -542,6 +560,8 @@ impl Options {
                 }
                 "--out" => out = Some(PathBuf::from(value("--out")?)),
                 "--sight" => options.sight = Some(PathBuf::from(value("--sight")?)),
+                "--own-bake" => options.own_bake = true,
+                "--bake-out" => options.bake_out = Some(PathBuf::from(value("--bake-out")?)),
                 "--sight-noise" => {
                     options.sight_noise = Some(PathBuf::from(value("--sight-noise")?));
                 }
@@ -551,7 +571,7 @@ impl Options {
                     size = [w.parse().context("--size")?, h.parse().context("--size")?];
                 }
                 other => bail!(
-                    "unknown option {other} (expected --data, --no-vsync, --map, --autoplay, --spectate, --players, --races, --tick, --crowd, --gallery, --only, --colors, --camera, --hour, --render-scale, --no-bloom, --preset, --lod-pixels, --biome, --atmosphere, --water, --weather, --fov; shot: --without, --out, --size, --time, --frames, --no-shadows, --pitch, --sequence, --effect, --flight, --viewer, --select, --health, --damage, --kill, --play, --observe, --input, --scene, --sheet, --compare, --set, --sight, --sight-noise)"
+                    "unknown option {other} (expected --data, --no-vsync, --map, --autoplay, --spectate, --players, --races, --tick, --crowd, --gallery, --only, --colors, --camera, --hour, --render-scale, --no-bloom, --preset, --lod-pixels, --biome, --atmosphere, --water, --weather, --fov; shot: --target-height, --without, --out, --size, --time, --frames, --no-shadows, --pitch, --sequence, --effect, --flight, --viewer, --select, --health, --damage, --kill, --play, --observe, --input, --scene, --sheet, --compare, --set, --sight, --sight-noise, --own-bake, --bake-out)"
                 ),
             }
             first = false;

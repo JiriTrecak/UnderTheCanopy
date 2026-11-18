@@ -102,14 +102,14 @@ mod tests {
             "Jiri",
             QueueMode::Ranked,
             RANDOM,
-            Some("frozen-dream"),
+            Some("test-match"),
         );
         assert_eq!(
             serde_json::to_value(&body).unwrap(),
-            json!({"protocol": 2, "playerId": "Jiri1", "name": "Jiri", "mode": "ranked", "race": "random", "veto": "frozen-dream"})
+            json!({"protocol": 2, "playerId": "Jiri1", "name": "Jiri", "mode": "ranked", "race": "random", "veto": "test-match"})
         );
         let info: QueueInfo = serde_json::from_value(json!({
-            "pool": [{"id": "frozen-dream", "name": "Frozen Dream"}],
+            "pool": [{"id": "test-match", "name": "Frozen Dream"}],
             "races": [{"id": "ants", "name": "Ants"}],
             "searching": {"ranked": 3, "unranked": 1},
         }))
@@ -127,7 +127,7 @@ mod tests {
         );
         let matched: TicketState = serde_json::from_value(json!({
             "state": "matched", "token": "t",
-            "room": {"id": "7", "state": "waiting", "name": "Ranked 1v1", "mapId": "frozen-dream", "host": "Ann",
+            "room": {"id": "7", "state": "waiting", "name": "Ranked 1v1", "mapId": "test-match", "host": "Ann",
                      "slots": [], "spectators": 0, "queue": "ranked"},
             "you": {"role": "player", "player": 1, "name": "Bo"},
         }))

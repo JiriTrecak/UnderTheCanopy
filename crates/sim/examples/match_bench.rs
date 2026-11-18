@@ -1,7 +1,7 @@
 //! Simulation cost of a real match, per tick and per tick step (`just bench-sim`).
 //!
 //! ```text
-//! cargo run --release -p canopy-sim --example match_bench -- --data . --map frozen-dream \
+//! cargo run --release -p canopy-sim --example match_bench -- --data . --map test-match \
 //!     [--crowd 50 | --ai 2] [--ticks 1600] [--warmup 0] [--repeat 1] [--no-spans] [--top 16] \
 //!     [--worst 1] [--races ants,beetles] [--save <file>]
 //! ```

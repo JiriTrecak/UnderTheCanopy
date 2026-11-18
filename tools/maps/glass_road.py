@@ -20,7 +20,7 @@ The map (x east, z south; playable 32–416):
 
 Run with your own server up (`CANOPY_MCP_PORT=7453 ./target/release/canopy mcp --data "$PWD"`,
 the same variable for this client): `CANOPY_MCP_PORT=7453 python3 tools/maps/glass_road.py`.
-It removes and recreates the map (authored in maps/showcase, the editor's reach, then moved
+It removes and recreates the map (authored in maps/test, the editor's reach, then moved
 into the campaign's missions/). Placement is seeded: a rebuild gives the same map.
 `--terrain` stops after the blocks and writes a picture to the scratch path in PICTURE."""
 import json, math, os, random, shutil, struct, sys, time, zlib
@@ -32,11 +32,11 @@ SIZE = 448
 BORDER = 32
 LO, HI = BORDER, SIZE - BORDER  # the playable square, 32–416
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-SHOWCASE = os.path.join(ROOT, 'base', 'maps', 'showcase', M + '.utcm')
+SHOWCASE = os.path.join(ROOT, 'base', 'maps', 'test', M + '.utcm')
 MISSION = os.path.join(ROOT, 'base', 'campaigns', 'vanguard.utcc', 'missions', M + '.utcm')
-D = f'maps/showcase/{M}.utcm/map.json'
-SC = f'maps/showcase/{M}.utcm/scenery.json'
-PK = f'maps/showcase/{M}.utcm/package.json'
+D = f'maps/test/{M}.utcm/map.json'
+SC = f'maps/test/{M}.utcm/scenery.json'
+PK = f'maps/test/{M}.utcm/package.json'
 TAU = math.tau
 MASONRY, ROOTS = 2, 1  # Underleaf's face styles
 
@@ -884,7 +884,7 @@ def create(c):
             shutil.rmtree(path)
     for attempt in range(60):  # a fresh server checks the package first
         try:
-            c.call('create_map', id=M, name='The Glass Road', size=SIZE, biome='wood-grave', folder='showcase')
+            c.call('create_map', id=M, name='The Glass Road', size=SIZE, biome='wood-grave', folder='test')
             return
         except RuntimeError as error:
             if 'check' not in str(error) and 'exists' not in str(error):
@@ -895,11 +895,12 @@ def create(c):
 if __name__ == '__main__':
     c = mcp.Client()
     # `--entities`: keep the terrain of the map the server has open (it must be in
-    # maps/showcase), only place everything again.
+    # maps/test), only place everything again.
     if '--entities' not in sys.argv:
         create(c)
         c.call('edit', label='The playable area; a clear, cool afternoon', commands=[
             {'op': 'set', 'document': D, 'pointer': '/playerStarts', 'value': []},
+            {'op': 'set', 'document': D, 'pointer': '/bases', 'value': []},
             {'op': 'set', 'document': D, 'pointer': '/entities', 'value': []},
             {'op': 'set', 'document': D, 'pointer': '/camps', 'value': []},
             {'op': 'set', 'document': D, 'pointer': '/playable',

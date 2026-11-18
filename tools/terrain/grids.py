@@ -27,3 +27,24 @@ def write(path, element, width, height, raw):
     body = bytes(raw[i * size + b] for b in range(size) for i in range(n)) if size > 1 else bytes(raw)
     header = b'UTCG' + bytes([1, element, 1, 1 if size > 1 else 0]) + struct.pack('<II', width, height)
     open(path, 'wb').write(header + zlib.compress(body, 9))
+
+
+def paint_from_cells(cells, span):
+    """A layer index per cell (`span`², 0 the base) as the painted ground's weights (D188,
+    `terrain/paint.grid`): 2 samples per cell, a cell's middle its own layer, an edge or a
+    corner the share of the cells it touches. Returns (width, height, raw u8 rows): one
+    slice of `width` rows per layer after the base, up to the highest one used."""
+    side = 2 * span + 1
+    top = max(cells) if cells else 0
+    out = bytearray(side * side * top)
+    at = lambda x, z: cells[min(max(z, 0), span - 1) * span + min(max(x, 0), span - 1)]
+    for j in range(side):
+        for i in range(side):
+            # the cells this sample touches: one (a middle), two (an edge) or four (a corner)
+            xs = [i // 2] if i % 2 else [i // 2 - 1, i // 2]
+            zs = [j // 2] if j % 2 else [j // 2 - 1, j // 2]
+            around = [at(x, z) for z in zs for x in xs]
+            for layer in set(around):
+                if layer:
+                    out[(layer - 1) * side * side + j * side + i] = round(255 * around.count(layer) / len(around))
+    return side, side * top, bytes(out)

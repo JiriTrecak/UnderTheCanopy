@@ -34,7 +34,13 @@
       "Units and buildings under attack blink red on the minimap.",
       "A hero levelling up now sounds it, with a deep boom.",
       "Combat sounds: blows, arrows, acid, spells and siege shells land with a sound, and units and buildings fall with one.",
-      "Spoken alerts: an announcer warns of attacks, missing resources and supply, and reports finished research."
+      "Spoken alerts: an announcer warns of attacks, missing resources and supply, and reports finished research.",
+      "Map editor: draw cliffs and plateaus as curves, at fixed levels, and reroll their rocks.",
+      "Map editor: a Layout mode to plan a map from above with curves, levels, cliffs, ramps and start positions.",
+      "Maps: lakes, rivers and waterfalls drawn as curves, the water at any height.",
+      "Maps: ramps at any angle on curved cliffs, and hills drawn as curves.",
+      "Map editor: draw lakes, rivers with waterfalls, hills and ramps as curves in Layout.",
+      "Maps: shallow river stretches are fords units wade across."
     ],
     "improved": [
       "Big battles run steadier: the simulation and falling bodies get priority, and settled bodies cost nothing",
@@ -85,7 +91,19 @@
       "Units and buildings are half their former size against the world, and the camera comes in to match.",
       "Every map uses the new lighting and water.",
       "The camera stays overhead: the unit cameras and the forest beyond the map's edge are gone.",
-      "Map editor: scenery snaps to 1 m or places freely, and can be raised or lowered (Alt + up/down, or the Height field)."
+      "Map editor: scenery snaps to 1 m or places freely, and can be raised or lowered (Alt + up/down, or the Height field).",
+      "Map editor: the Shape brushes sculpt the ground at twice the detail.",
+      "Map editor: the Ground brush paints soils smoothly, with a size, strength and soft edge, and soils blend into each other along their texture.",
+      "Map editor: cliffs, water and ground kinds are shaped cell by cell, at four times the detail.",
+      "Baked light: cliff feet and narrow canyons sit in soft shade, and sunlit ground warms what stands near it.",
+      "Map editor: rivers fall wherever they drop more than a metre within two, and the River panel points out steep stretches that do not.",
+      "Map editor: scatter sets can size each piece on its own and dress rock tops.",
+      "Map editor: new maps start with two main bases, and the map check names every place armies cannot reach.",
+      "Map editor: Measure shows the walking distance and time between selected places; Keep detail shows the finished world beside Layout and Terrain; levels pick from a dropdown.",
+      "Map editor: brush presets (Hard, Soft, Feather, Speckle, Fill) and a live preview of what a brush will lay.",
+      "Map editor: pickers show pictures for outline kinds, levels, ramp edges, atmospheres, detail kinds, fruit and decals.",
+      "Map editor: smoother editing and easier selection.",
+      "Editor: opens on the workbench you used last, or on Maps."
     ],
     "fixed": [
       "Changing a map's weather or time of day in the editor no longer resets its atmosphere.",
@@ -102,7 +120,10 @@
       "Hills end cleanly where they meet a cliff: the cliff runs on down to the hill, and the hill's sides fall gently.",
       "No flat dark slabs show beside cliffs where they meet hills, tilted ground or water.",
       "Dark gaps no longer show along the foot of cliffs.",
-      "Units ordered to an unreachable spot walk to the nearest point they can reach."
+      "Units ordered to an unreachable spot walk to the nearest point they can reach.",
+      "Riverbanks and cliff tops beside water no longer show a strip of riverbed.",
+      "Map editor: ramps can be selected again; the Ramps tool picks a ramp you click instead of laying another.",
+      "Ramps on rounded cliffs meet the cliff cleanly: no low gaps or stray wall stubs beside their top."
     ],
     "knownIssues": [
       "Maps no longer grow generated ground cover, rubble or scenery; hand-placed dressing comes next.",

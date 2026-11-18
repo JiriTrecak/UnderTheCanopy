@@ -5,15 +5,16 @@
 //! by rule. The simulation never sees any of it; it reads the heights, water and closed
 //! cells the blocks made (`Blocks::apply`).
 //!
-//! - **Ground**: each cell's ground (`terrain/ground.grid`) as the biome's layers' weights.
+//! - **Ground**: the painted layers' weights (`terrain/paint.grid`, D188), for the map preview
+//!   and the grass.
 //! - **Walls**: a mesh along every steep drop, from contours of the heights between
 //!   levels: a flat cap over the drop's steep cell, then straight down past its foot.
 //! - **Water**: shallow and deep water side by side at one level, the surface under the
 //!   banks.
 //! - **Voids** fall into the biome's abyss.
 
-use canopy_content::map::blocks::{BLOCK, BlockKind, Blocks, LEVEL_HEIGHT};
-use canopy_content::map::{MAP_HALO, PaintLayer, UtcMap, grid::Grid};
+use canopy_content::map::blocks::{BlockKind, Blocks, LEVEL_HEIGHT};
+use canopy_content::map::{MAP_HALO, PaintLayer, TerrainData, UtcMap, grid::Grid, paint};
 use canopy_render::dressing::{CliffMesh, CliffVertex, DressingDesc};
 use canopy_render::environment::{BiomeConfig, BlockLook, CliffLook};
 use canopy_render::terrain::rocks::{PLATE_TILT, RockLayout};
@@ -36,7 +37,7 @@ mod kit;
 const WALL_STEP: f32 = LEVEL_HEIGHT * 0.5;
 
 /// The least drop beside a ramp that makes a wall: steeper than a ramp ever falls (a
-/// level over two blocks at the most). Lower drops beside it slope instead.
+/// level over eight cells at the most). Lower drops beside it slope instead.
 const RAMP_STEP: f32 = LEVEL_HEIGHT * 0.14;
 
 /// The least drop across a cell edge on a hill (D128) that makes a wall: steeper than its
@@ -79,8 +80,8 @@ const _: () = {
     assert!(TAIL_END < RAMP_STEP);
     assert!(TAIL_FALL < SLOPE_STEP);
     // A placed ramp (D160) falls gentler than a wall along its middle.
-    use canopy_content::map::ramp::BLOCKS_PER_LEVEL;
-    assert!(LEVEL_HEIGHT / (BLOCK as f32 * BLOCKS_PER_LEVEL as f32) < RAMP_STEP);
+    use canopy_content::map::ramp::CELLS_PER_LEVEL;
+    assert!(LEVEL_HEIGHT / (CELLS_PER_LEVEL as f32) < RAMP_STEP);
 };
 
 /// What the generator made: the map with its ground and the walls the renderer draws.
@@ -110,6 +111,9 @@ fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {
 pub(crate) struct Cells {
     span: usize,
     pub(crate) kind: Vec<BlockKind>,
+    /// Where the map's outlines run (D191): the heap kit's rocks take the seed of the
+    /// stretch they stand along.
+    pub(crate) stretches: canopy_content::map::outline::Stretches,
 }
 
 impl Cells {
@@ -187,15 +191,7 @@ pub fn generate(map: &UtcMap, biome: &BiomeConfig) -> Option<Generated> {
     ground(&mut out.authoring.terrain, &cells);
     let shaped = shape(&mut out.authoring.terrain, &blocks, &cells, recipe);
     let terrain = &mut out.authoring.terrain;
-    let vertices = terrain.vertices() as usize;
-    // The ground painted cell by cell, the cells the walls cross left out.
-    let mut crossed = vec![false; span * span];
-    for &((x, z), _) in &shaped.steep {
-        if x < span && z < span {
-            crossed[z * span + x] = true;
-        }
-    }
-    terrain.paint = cell_paint(terrain.ground.as_ref(), biome, &crossed, span, vertices);
+    terrain.paint = painted_layers(terrain, biome);
     Some(Generated {
         map: out,
         dressing: DressingDesc {
@@ -213,7 +209,6 @@ pub fn generate(map: &UtcMap, biome: &BiomeConfig) -> Option<Generated> {
 struct Shaped {
     cliffs: Vec<CliffMesh>,
     caps: WallCaps,
-    steep: Vec<SteepCell>,
     rocks: Option<RockLayout>,
     lips: Vec<Lip>,
     surface: Option<Vec<i16>>,
@@ -314,7 +309,6 @@ fn shape(
     Shaped {
         cliffs,
         caps,
-        steep,
         rocks,
         lips,
         surface,
@@ -1029,19 +1023,20 @@ fn abyss(terrain: &mut canopy_content::map::TerrainData, blocks: &Blocks, recipe
 /// middle a ramp's, its spill a hill's, so its walls and ground follow the rules every
 /// ramp and hill does.
 pub(crate) fn classify(blocks: &Blocks, span: usize) -> Cells {
-    let b = BLOCK as usize;
     let ramps = blocks.ramp_ground();
     let mut kind = Vec::with_capacity(span * span);
     for cz in 0..span {
         for cx in 0..span {
-            let u = ((cx % b) as f32 + 0.5) / b as f32;
-            let v = ((cz % b) as f32 + 0.5) / b as f32;
-            let own = blocks.sample((cx / b) as i32, (cz / b) as i32, u, v).kind;
+            let own = blocks.kind(cx as i32, cz as i32);
             let laid = ramps.as_ref().and_then(|g| g.kind(cx as i32, cz as i32));
             kind.push(laid.unwrap_or(own));
         }
     }
-    Cells { span, kind }
+    Cells {
+        span,
+        kind,
+        stretches: canopy_content::map::outline::Stretches::new(&blocks.outlines),
+    }
 }
 
 fn floats(values: impl Iterator<Item = f32>) -> Grid {
@@ -1063,6 +1058,24 @@ fn ground(terrain: &mut canopy_content::map::TerrainData, cells: &Cells) {
         let ground: Vec<f32> = (0..n).map(|i| read(&terrain.heights.0, i)).collect();
         let mut water: Vec<f32> = (0..n).map(|i| read(&terrain.water_heights.0, i)).collect();
         let wet: Vec<bool> = (0..n).map(|i| water[i] > ground[i] + 0.05).collect();
+        // A river's surface slopes along it (D191): its vertices keep their own level.
+        let span = side - 1;
+        let flowing: Vec<bool> =
+            if terrain.curves.rivers.is_empty() || terrain.water_flow.0.len() != span * span * 4 {
+                vec![false; n]
+            } else {
+                let still = |cx: usize, cz: usize| {
+                    let k = (cz.min(span - 1) * span + cx.min(span - 1)) * 4;
+                    terrain.water_flow.0[k..k + 3] == [128, 128, 0]
+                };
+                (0..n)
+                    .map(|i| {
+                        let (x, z) = (i % side, i / side);
+                        let (x0, z0) = (x.saturating_sub(1), z.saturating_sub(1));
+                        !(still(x0, z0) && still(x, z0) && still(x0, z) && still(x, z))
+                    })
+                    .collect()
+            };
         let neighbours = |i: usize| {
             let (x, z) = ((i % side) as i32, (i / side) as i32);
             [
@@ -1084,7 +1097,7 @@ fn ground(terrain: &mut canopy_content::map::TerrainData, cells: &Cells) {
         };
         for _ in 0..4 {
             let prev = water.clone();
-            for i in (0..n).filter(|&i| wet[i]) {
+            for i in (0..n).filter(|&i| wet[i] && !flowing[i]) {
                 for j in neighbours(i).take(4) {
                     if wet[j] && prev[j] > water[i] && prev[j] - water[i] < 0.5 {
                         water[i] = prev[j];
@@ -1169,201 +1182,33 @@ fn ground(terrain: &mut canopy_content::map::TerrainData, cells: &Cells) {
     terrain.shade = None;
 }
 
-/// The ground painted cell by cell (`terrain/ground.grid`) as the layers' weights per
-/// vertex: each vertex takes the share of the four cells around it that hold a layer, and
-/// the layer's own sharpness shapes the blend between cells by its texture's height.
-/// Cells holding 0 (or nothing painted) show the biome's base ground. A cell a wall
-/// crosses (`crossed`) has no ground of its own (its plateau side lies under the wall's
-/// top, its low side behind the wall): it gives its paint to no vertex that touches other
-/// cells, so the wet soil of the water at a wall's foot never shows along its top.
-fn cell_paint(
-    ground: Option<&Grid>,
-    biome: &BiomeConfig,
-    crossed: &[bool],
-    span: usize,
-    side: usize,
-) -> Vec<PaintLayer> {
-    let Some(ground) = ground.filter(|g| g.0.len() == span * span) else {
+/// The painted ground (`terrain/paint.grid`, D188) as one weight layer per painted biome
+/// layer, by its albedo: `f32` weights 0–1 per paint sample ([`paint::side`]²). The map
+/// preview and the grass read these; the terrain reads the weights themselves.
+fn painted_layers(terrain: &TerrainData, biome: &BiomeConfig) -> Vec<PaintLayer> {
+    let Some(paint) = terrain
+        .weights
+        .as_ref()
+        .and_then(|g| paint::Paint::decode(g, terrain.size).ok())
+    else {
         return Vec::new();
     };
     let layers = biome.terrain.ordered();
-    let cell = |x: usize, z: usize| ground.0[z.min(span - 1) * span + x.min(span - 1)];
     let mut out = Vec::new();
-    // One weight layer per painted layer, once per material.
-    let mut seen: Vec<&str> = Vec::new();
-    for (index, layer) in layers.iter().enumerate().skip(1) {
-        if seen.contains(&layer.albedo.as_str()) || !ground.0.contains(&(index as u8)) {
+    for (k, weights) in paint.layers.iter().enumerate() {
+        let Some(layer) = layers.get(k + 1) else {
             continue;
-        }
-        seen.push(&layer.albedo);
-        let same = |v: u8| {
-            v as usize == index
-                || layers
-                    .get(v as usize)
-                    .is_some_and(|l| v != 0 && l.albedo == layer.albedo)
         };
-        let mut weights = Vec::with_capacity(side * side);
-        for vz in 0..side {
-            for vx in 0..side {
-                let (x0, z0) = (vx.saturating_sub(1), vz.saturating_sub(1));
-                let (x1, z1) = (vx.min(span - 1), vz.min(span - 1));
-                let around = [(x0, z0), (x1, z0), (x0, z1), (x1, z1)];
-                // The cells no wall crosses; all four where a wall crosses each.
-                let open = |x: usize, z: usize| !crossed[z * span + x];
-                let any = around.iter().any(|&(x, z)| open(x, z));
-                let (mut held, mut all) = (0.0f32, 0.0f32);
-                for &(x, z) in around.iter().filter(|&&(x, z)| !any || open(x, z)) {
-                    all += 1.0;
-                    if same(cell(x, z)) {
-                        held += 1.0;
-                    }
-                }
-                weights.push(held / all);
-            }
-        }
-        if layer.fade > 0.0 {
-            let painted: Vec<bool> = (0..span * span)
-                .map(|i| same(ground.0[i]) && !crossed[i])
-                .collect();
-            weights = faded(&painted, crossed, span, layer.fade, index as u32);
+        if weights.iter().all(|&w| w == 0) {
+            continue;
         }
         out.push(PaintLayer {
             material: layer.albedo.clone(),
-            weights: floats(weights.into_iter()),
+            weights: floats(weights.iter().map(|&w| f32::from(w) / 255.0)),
             variants: None,
         });
     }
     out
-}
-
-/// A painted layer's weights per vertex with a soft edge (the layer's `fade`, metres):
-/// full on every vertex touching a painted cell, falling off with the distance to the
-/// nearest one as a smoothstep of `1 − d / width`, the width wandering between half and one and a half
-/// times `fade` with large, gentle world noise (about 12 m across, seeded by the layer),
-/// so the edge fades over a few metres to a faint trace and never follows the cells.
-/// The fade keeps to the ground it was painted on (D147): walls (`crossed` cells) part the
-/// open cells into stretches of ground, and a vertex takes paint only from the stretches
-/// of the open cells around it, so a mesa's floor never spreads down its cliff onto the
-/// sand below, nor that sand up onto its rim (ramps and slopes join their levels' ground).
-/// Integer hashing and plain arithmetic only: the same weights on every machine.
-fn faded(painted: &[bool], crossed: &[bool], span: usize, fade: f32, seed: u32) -> Vec<f32> {
-    let side = span + 1;
-    let ground = stretches(crossed, span);
-    let reach = (fade * 1.5).ceil() as usize + 1;
-    // Painted cells counted over every rectangle (a summed-area table), so vertices with
-    // nothing painted within reach are skipped at once.
-    let mut sums = vec![0u32; side * side];
-    for z in 0..span {
-        for x in 0..span {
-            sums[(z + 1) * side + x + 1] = u32::from(painted[z * span + x])
-                + sums[z * side + x + 1]
-                + sums[(z + 1) * side + x]
-                - sums[z * side + x];
-        }
-    }
-    let count = |x0: usize, z0: usize, x1: usize, z1: usize| {
-        sums[z1 * side + x1] + sums[z0 * side + x0] - sums[z0 * side + x1] - sums[z1 * side + x0]
-    };
-    let mut out = vec![0.0f32; side * side];
-    for vz in 0..side {
-        for vx in 0..side {
-            // Cells within reach of the vertex (cell c spans vertices c to c + 1).
-            let (x0, z0) = (vx.saturating_sub(reach), vz.saturating_sub(reach));
-            let (x1, z1) = ((vx + reach).min(span), (vz + reach).min(span));
-            if count(x0, z0, x1, z1) == 0 {
-                continue;
-            }
-            // The stretches of ground this vertex lies on: those of the open cells around
-            // it (none under a wall, which then takes the paint of any).
-            let mut own = [u32::MAX; 4];
-            for (slot, (cx, cz)) in [(0, 0), (1, 0), (0, 1), (1, 1)]
-                .into_iter()
-                .map(|(dx, dz)| ((vx + dx).checked_sub(1), (vz + dz).checked_sub(1)))
-                .enumerate()
-            {
-                if let (Some(cx), Some(cz)) = (cx, cz)
-                    && cx < span
-                    && cz < span
-                {
-                    own[slot] = ground[cz * span + cx];
-                }
-            }
-            let anywhere = own.iter().all(|&g| g == u32::MAX);
-            let mut nearest = f32::MAX;
-            for cz in z0..z1 {
-                for cx in x0..x1 {
-                    if !painted[cz * span + cx]
-                        || !(anywhere || own.contains(&ground[cz * span + cx]))
-                    {
-                        continue;
-                    }
-                    let dx = (cx as f32 - vx as f32)
-                        .max(vx as f32 - (cx + 1) as f32)
-                        .max(0.0);
-                    let dz = (cz as f32 - vz as f32)
-                        .max(vz as f32 - (cz + 1) as f32)
-                        .max(0.0);
-                    nearest = nearest.min(dx * dx + dz * dz);
-                }
-            }
-            let d = nearest.sqrt();
-            let width = fade * (0.5 + value_noise(vx as f32 / 12.0, vz as f32 / 12.0, seed));
-            let t = (1.0 - d / width).clamp(0.0, 1.0);
-            out[vz * side + vx] = t * t * (3.0 - 2.0 * t);
-        }
-    }
-    out
-}
-
-/// The stretches of ground the walls part: each open cell's stretch (cells joined edge to
-/// edge without crossing a wall share one), `u32::MAX` for a cell a wall crosses. Labelled
-/// in scan order, so the same on every machine.
-fn stretches(crossed: &[bool], span: usize) -> Vec<u32> {
-    let mut out = vec![u32::MAX; span * span];
-    let mut next = 0u32;
-    let mut stack = Vec::new();
-    for start in 0..span * span {
-        if crossed[start] || out[start] != u32::MAX {
-            continue;
-        }
-        out[start] = next;
-        stack.push(start);
-        while let Some(i) = stack.pop() {
-            let (x, z) = (i % span, i / span);
-            let around = [
-                (x > 0).then(|| i - 1),
-                (x + 1 < span).then(|| i + 1),
-                (z > 0).then(|| i - span),
-                (z + 1 < span).then(|| i + span),
-            ];
-            for j in around.into_iter().flatten() {
-                if !crossed[j] && out[j] == u32::MAX {
-                    out[j] = next;
-                    stack.push(j);
-                }
-            }
-        }
-        next += 1;
-    }
-    out
-}
-
-/// Smooth value noise, 0–1, on a unit lattice (integer hash, smoothstep between).
-fn value_noise(x: f32, z: f32, seed: u32) -> f32 {
-    let hash = |ix: i32, iz: i32| {
-        let mut h = (ix as u32)
-            .wrapping_mul(374_761_393)
-            .wrapping_add((iz as u32).wrapping_mul(668_265_263))
-            .wrapping_add(seed.wrapping_mul(2_246_822_519));
-        h = (h ^ (h >> 13)).wrapping_mul(1_274_126_177);
-        ((h ^ (h >> 16)) & 0xffff) as f32 / 65535.0
-    };
-    let (ix, iz) = (x.floor() as i32, z.floor() as i32);
-    let (fx, fz) = (x - ix as f32, z - iz as f32);
-    let (sx, sz) = (fx * fx * (3.0 - 2.0 * fx), fz * fz * (3.0 - 2.0 * fz));
-    let top = hash(ix, iz) + (hash(ix + 1, iz) - hash(ix, iz)) * sx;
-    let bottom = hash(ix, iz + 1) + (hash(ix + 1, iz + 1) - hash(ix, iz + 1)) * sx;
-    top + (bottom - top) * sz
 }
 
 struct MeshBuilder {
@@ -1944,6 +1789,7 @@ fn cliffs(
             kit_of,
             kits,
             ground: Some(heights),
+            stretches: &cells.stretches,
         })
     });
     for (i, s) in segments.iter().enumerate() {
@@ -1964,7 +1810,12 @@ fn cliffs(
             // The top stops short of the plates of the pieces at each end (a metre
             // before their inner end), or just behind the lips of pieces with none
             // (corners), so it meets the rock there with no gap.
-            let reach = placed.plates[i].map(|p| (p - 1.0).max(LIP));
+            // A heap kit's top runs on to the edge, over its sunk rocks (D189).
+            let reach = if placed.flush[i] {
+                [0.0; 2]
+            } else {
+                placed.plates[i].map(|p| (p - 1.0).max(LIP))
+            };
             lips.push(Lip {
                 a: s.face_at(0.0),
                 b: s.face_at(1.0),
@@ -2031,12 +1882,13 @@ mod tests {
     use super::*;
 
     /// A rock kit's walls (D185) sink the ground behind them and give it back as their tops,
-    /// cell by cell: on a plateau with a diagonal corner, a bay a block wide and a ramp
+    /// cell by cell: on a plateau with a diagonal corner, a bay four cells wide and a ramp
     /// down its side, every cell whose ground sank or a wall falls through has its top, so
     /// no dent shows where the lip slabs are not drawn; and no top stands as a wall.
     #[test]
     fn a_rock_kits_tops_cover_all_the_ground_its_walls_sank() {
         use canopy_content::map::blocks::{Block, Cut};
+        use canopy_content::map::ramp::{Edges, Fall, Ramp};
         let rock = |model: &str, top: f32| serde_json::json!({"model": model, "min": [-0.5, 0.0, -0.5], "max": [0.5, top, 0.5]});
         let recipe: BlockLook = serde_json::from_value(serde_json::json!({
             "cliff": {"albedo": "a", "tile": 4, "roughness": 0.8},
@@ -2051,34 +1903,40 @@ mod tests {
                 blocks.set(x, z, Block::ground(2));
             }
         }
-        for z in 10..=20 {
-            for x in 10..=20 {
+        for z in 40..=83 {
+            for x in 40..=83 {
                 blocks.set(x, z, Block::ground(3));
             }
         }
-        // A diagonal corner, a bay a block wide, and a ramp two blocks long down the side.
-        blocks.set(
-            20,
-            20,
-            Block {
-                cut: Cut::SouthEast,
-                ..Block::ground(3)
-            },
-        );
-        blocks.set(15, 10, Block::ground(2));
-        for z in 21..=22 {
-            for x in 13..=14 {
-                blocks.set(
-                    x,
-                    z,
-                    Block {
-                        kind: BlockKind::Ramp,
-                        ramp: 3,
+        // A diagonal corner four cells across, a bay four cells wide, and a ramp down the
+        // south side.
+        for j in 0..4 {
+            for i in 0..4 {
+                let block = match (i + j).cmp(&3) {
+                    std::cmp::Ordering::Less => continue,
+                    std::cmp::Ordering::Equal => Block {
+                        cut: Cut::SouthEast,
                         ..Block::ground(3)
                     },
-                );
+                    std::cmp::Ordering::Greater => Block::ground(2),
+                };
+                blocks.set(80 + i, 80 + j, block);
             }
         }
+        for z in 40..44 {
+            for x in 60..64 {
+                blocks.set(x, z, Block::ground(2));
+            }
+        }
+        blocks.ramps.push(Ramp {
+            x: 56 - MAP_HALO as i32,
+            z: 84 - MAP_HALO as i32,
+            fall: Fall::S,
+            width: 8,
+            length: 8,
+            cut: 0,
+            edges: Edges::Straight,
+        });
         let mut terrain = blocks.terrain(128);
         let vertices = terrain.vertices() as usize;
         let span = vertices - 1;
@@ -2132,7 +1990,7 @@ mod tests {
     #[test]
     fn no_ground_stands_sheer_with_no_rock_before_it() {
         use canopy_content::map::blocks::Block;
-        let mut blocks = Blocks::flat(128);
+        let mut blocks = kit::tests::coarse();
         let side = blocks.side as i32;
         for z in 0..side {
             for x in 0..side {
@@ -2189,13 +2047,14 @@ mod tests {
         // Over the lake the plateau rises inland from its edge (sculpted, D122, as a tilted
         // mesa), its lip kept at its level by the water: the ground behind the rock stands
         // higher than the wall's top.
+        let mut blocks = blocks.refined(4);
         let n = blocks.corners();
         blocks.shape = Some(
             (0..n * n)
                 .map(|k| {
                     let (i, j) = ((k % n) as i32, (k / n) as i32);
-                    if (28..=36).contains(&j) && i >= 20 {
-                        ((i - 20).min(2) * 200) as i16
+                    if (112..=144).contains(&j) && i >= 80 {
+                        ((i - 80).min(8) * 50) as i16
                     } else {
                         0
                     }
@@ -2223,6 +2082,40 @@ mod tests {
         assert_ne!(before, terrain.heights, "the walls' drop moved behind them");
     }
 
+    /// A plateau whose edge curves round in steps of one block (D190: a stair of 1 m cells,
+    /// no cuts), laid with a cliff kit: rock stands along it and no triangle of the drawn
+    /// ground stands sheer with no rock before it.
+    #[test]
+    fn a_curved_cliff_of_one_metre_steps_stands_in_rock() {
+        use canopy_content::map::blocks::Block;
+        let mut blocks = Blocks::flat(128);
+        let side = blocks.side as i32;
+        // A quarter disc of 70 m round the map's corner, two levels up.
+        for z in 0..side {
+            for x in 0..side {
+                let (dx, dz) = (x - 16, z - 16);
+                if dx * dx + dz * dz < 70 * 70 {
+                    blocks.set(x, z, Block::ground(3));
+                }
+            }
+        }
+        let recipe = kit::tests::recipe();
+        let mut terrain = blocks.terrain(128);
+        let span = terrain.span() as usize;
+        let cells = classify(&blocks, span);
+        ground(&mut terrain, &cells);
+        let shaped = shape(&mut terrain, &blocks, &cells, &recipe);
+        let vertices = terrain.vertices() as usize;
+        let rocks = shaped
+            .rocks
+            .as_ref()
+            .expect("the kit stands along the walls");
+        assert!(rocks.kits.iter().map(|k| k.pieces.len()).sum::<usize>() > 20);
+        let void: Vec<bool> = cells.kind.iter().map(|&k| k == BlockKind::Void).collect();
+        let bare = bare_sheer(&terrain.heights, &shaped.rock, &void, vertices);
+        assert!(bare.is_empty(), "sheer with no rock before it: {bare:?}");
+    }
+
     /// Placed ramps (D160) go through the same one decision: glued to a plateau's face,
     /// cut into it, half and half, and a natural one spilling sand, each laid with a cliff
     /// kit, and no triangle of their ground stands sheer with no rock before it.
@@ -2230,13 +2123,14 @@ mod tests {
     fn placed_ramps_leave_no_sheer_ground_without_rock() {
         use canopy_content::map::blocks::Block;
         use canopy_content::map::ramp::{self, Edges, Fall, Ramp};
-        let mut blocks = Blocks::flat(128);
+        let mut blocks = kit::tests::coarse();
         let side = blocks.side as i32;
         for z in 0..side {
             for x in 20..side {
                 blocks.set(x, z, Block::ground(2));
             }
         }
+        let mut blocks = blocks.refined(4);
         // The plateau's edge at world x 64, every ramp falling west from it.
         let at = |z: i32, width: u8, length: u8, cut: u8, edges: Edges| Ramp {
             x: 64,
@@ -2248,10 +2142,10 @@ mod tests {
             edges,
         };
         for r in [
-            at(18, 3, 3, 0, Edges::Straight),
-            at(42, 3, 3, 3, Edges::Straight),
-            at(66, 3, 4, 2, Edges::Straight),
-            at(96, 2, 4, 1, Edges::Natural),
+            at(18, 12, 12, 0, Edges::Straight),
+            at(42, 12, 12, 12, Edges::Straight),
+            at(66, 12, 16, 8, Edges::Straight),
+            at(96, 8, 16, 4, Edges::Natural),
         ] {
             let fits = ramp::fit(&blocks, &r, &ramp::occupied(&blocks, None));
             assert_eq!(fits, Ok((2, 1)), "{r:?}");
@@ -2275,41 +2169,75 @@ mod tests {
         assert!(bare.is_empty(), "sheer with no rock before it: {bare:?}");
     }
 
-    /// A painted cell's weight is full at its corners and fades out with distance,
-    /// reaching nothing within one and a half times its fade.
+    /// Ramps on a round plateau's edge (D191): no wall stands across a ramp's top, where
+    /// its ground runs back to the curve, and beside a natural one only the cliff on the
+    /// curve itself, none in front of it.
     #[test]
-    fn faded_paint_falls_off_with_distance_from_its_cells() {
-        let span = 24;
-        let side = span + 1;
-        let painted: Vec<bool> = (0..span * span).map(|i| i == 12 * span + 12).collect();
-        let fade = 4.0;
-        let open = vec![false; span * span];
-        let w = faded(&painted, &open, span, fade, 1);
-        for corner in [(12, 12), (13, 12), (12, 13), (13, 13)] {
-            assert_eq!(w[corner.1 * side + corner.0], 1.0);
-        }
-        let along: Vec<f32> = (13..side).map(|x| w[12 * side + x]).collect();
-        assert!(along.windows(2).all(|p| p[1] <= p[0]), "{along:?}");
-        assert!(along[1] > 0.0 && along[1] < 1.0);
-        assert_eq!(w[12 * side + 13 + 7], 0.0);
-        assert_eq!(w, faded(&painted, &open, span, fade, 1));
-    }
-
-    /// Paint fades over the ground it was painted on, not across a wall onto the ground
-    /// on its other side.
-    #[test]
-    fn faded_paint_stops_at_walls() {
-        let span = 24;
-        let side = span + 1;
-        // A wall along column 10; paint on the cells just left of it.
-        let crossed: Vec<bool> = (0..span * span).map(|i| i % span == 10).collect();
-        let painted: Vec<bool> = (0..span * span).map(|i| i % span == 9).collect();
-        let w = faded(&painted, &crossed, span, 4.0, 1);
-        // Spreads left, over its own ground; nothing past the wall.
-        assert!(w[12 * side + 8] > 0.0);
-        assert!(w[12 * side + 7] > 0.0);
-        for x in 12..side {
-            assert_eq!(w[12 * side + x], 0.0, "vertex {x}");
+    fn ramps_on_a_round_outline_end_its_cliff_where_they_meet_it() {
+        use canopy_content::map::curves::{Direction, EdgeRamp};
+        use canopy_content::map::outline::{Outline, OutlineKind};
+        use canopy_content::map::ramp::Edges;
+        let mut blocks = Blocks::flat(128);
+        let prior = blocks.clone();
+        let points = (0..12)
+            .map(|i| {
+                let a = i as f32 / 12.0 * std::f32::consts::TAU;
+                [50.0 + 20.0 * a.cos(), 50.0 + 20.0 * a.sin()]
+            })
+            .collect();
+        blocks.outlines = vec![Outline {
+            id: "p".into(),
+            points,
+            sharp: Vec::new(),
+            level: 2,
+            kind: OutlineKind::Ground,
+            settings: Default::default(),
+        }];
+        let ramp = |along: f32, width: u8, edges| EdgeRamp {
+            outline: "p".into(),
+            along,
+            width,
+            length: 12,
+            cut: 0,
+            edges,
+            direction: Direction::Out,
+        };
+        blocks.curves.ramps = vec![ramp(3.0, 10, Edges::Natural), ramp(9.0, 8, Edges::Straight)];
+        blocks.settle_outlines(&prior);
+        let terrain = blocks.terrain(128);
+        let side = terrain.vertices() as usize;
+        let heights = Heights {
+            bytes: &terrain.heights.0,
+            side,
+        };
+        let cells = classify(&blocks, terrain.span() as usize);
+        let walls: Vec<Vec2> = contours(&heights, &heights, &cells, side)
+            .into_iter()
+            .map(|s| (s.a + s.b) * 0.5)
+            .collect();
+        let curve = blocks.outlines[0].curve();
+        let off_curve = |w: Vec2| {
+            curve
+                .iter()
+                .map(|c| Vec2::new(c.p[0] as f32, c.p[1] as f32).distance(w))
+                .fold(f32::MAX, f32::min)
+        };
+        for laid in blocks.laid_ramps() {
+            let f = laid.frame;
+            for &w in &walls {
+                let (s, t) = f.st(w.x, w.y);
+                assert!(
+                    !(t.abs() < f.half - 1.0 && s > -f.cut - 4.0 && s < 1.0),
+                    "a wall across the top of {:?} at {w} (s {s}, t {t})",
+                    laid.ramp.edges
+                );
+                if laid.spread > 0.0 && t.abs() < laid.span() && s > -6.0 && s < 2.0 {
+                    assert!(
+                        off_curve(w) < 1.2,
+                        "a wall before the curve beside the natural ramp at {w} (s {s}, t {t})"
+                    );
+                }
+            }
         }
     }
 
@@ -2322,7 +2250,7 @@ mod tests {
             "cliff": {"albedo": "a", "tile": 4, "roughness": 0.8}
         }))
         .unwrap();
-        let mut blocks = Blocks::flat(128);
+        let mut blocks = kit::tests::coarse();
         // Low ground (level 1), so the sunken floor lies under the dry water's height too.
         for b in &mut blocks.columns {
             *b = Block::ground(1);
@@ -2339,6 +2267,7 @@ mod tests {
                 );
             }
         }
+        let blocks = blocks.refined(4);
         let mut terrain = blocks.terrain(128);
         let side = terrain.vertices() as usize;
         let cells = classify(&blocks, terrain.span() as usize);
@@ -2380,12 +2309,13 @@ mod tests {
     #[test]
     fn sculpted_slopes_make_no_walls_and_cliffs_keep_their_place() {
         use canopy_content::map::blocks::Block;
-        let mut blocks = Blocks::flat(128);
+        let mut blocks = kit::tests::coarse();
         for z in 0..blocks.side as i32 {
             for x in 20..blocks.side as i32 {
                 blocks.set(x, z, Block::ground(2));
             }
         }
+        let mut blocks = blocks.refined(4);
         let walls = |blocks: &Blocks| {
             let terrain = blocks.terrain(128);
             let side = terrain.vertices() as usize;
@@ -2410,17 +2340,17 @@ mod tests {
                 .collect::<Vec<_>>()
         };
         let flat = walls(&blocks);
-        // The lower level falls 4 m over eight blocks towards the cliff (its lip at corner
-        // 20, shared by top and foot), and the upper one rises back from its lip.
+        // The lower level falls 4 m over 32 cells towards the cliff (its lip at corner 80,
+        // shared by top and foot), and the upper one rises back from its lip.
         let n = blocks.corners();
         blocks.shape = Some(
             (0..n * n)
                 .map(|k| {
                     let i = (k % n) as i32;
-                    if i <= 20 {
-                        -((i - 12).max(0) * 50) as i16
+                    if i <= 80 {
+                        -((i - 48).max(0) * 25 / 2) as i16
                     } else {
-                        (-400 + (i - 20).min(4) * 100) as i16
+                        (-400 + (i - 80).min(16) * 25) as i16
                     }
                 })
                 .collect(),
@@ -2440,7 +2370,7 @@ mod tests {
     #[test]
     fn a_slope_region_makes_no_walls_and_the_cliff_beside_it_stays() {
         use canopy_content::map::blocks::{Block, BlockKind};
-        let mut blocks = Blocks::flat(128);
+        let mut blocks = kit::tests::coarse();
         let side = blocks.side as i32;
         for z in 0..side {
             for x in 20..side {
@@ -2448,6 +2378,7 @@ mod tests {
             }
         }
         let walls = |blocks: &Blocks| {
+            let blocks = &blocks.refined(4);
             let terrain = blocks.terrain(128);
             let side = terrain.vertices() as usize;
             let heights = Heights {

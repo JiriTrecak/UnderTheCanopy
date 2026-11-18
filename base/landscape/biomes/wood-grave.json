@@ -27,7 +27,6 @@
       "blend": 0.3,
       "breakup": 0.6,
       "edge": 0,
-      "fade": 8,
       "tint": "#fde6d8"
     },
     "waterbed": {
@@ -57,7 +56,6 @@
         "tiling": 0.1667,
         "blend": 0.3,
         "breakup": 0.6,
-        "fade": 8,
         "tint": "#f6f2ff"
       },
       {
@@ -65,8 +63,7 @@
         "normal": "asset.terrain.forest-soil-37-moss-ground-normal",
         "tiling": 0.1667,
         "blend": 0.3,
-        "breakup": 0.6,
-        "fade": 8
+        "breakup": 0.6
       },
       {
         "albedo": "asset.terrain.forest-soil-33-paving",

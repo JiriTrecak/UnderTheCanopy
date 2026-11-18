@@ -26,7 +26,7 @@ fn ground(shape: Option<&dyn Fn(i32, i32) -> i16>) -> Value {
     serde_json::to_value(blocks.terrain(SIZE)).unwrap()
 }
 
-/// A round hill of `top` centimetres over corner (`ci`, `cj`), `r` blocks across.
+/// A round hill of `top` centimetres over corner (`ci`, `cj`), `r` corners across.
 fn hill(ci: i32, cj: i32, r: f32, top: f32) -> impl Fn(i32, i32) -> i16 {
     move |i, j| {
         let d = (((i - ci) * (i - ci) + (j - cj) * (j - cj)) as f32).sqrt() / r;
@@ -84,8 +84,8 @@ fn fingerprints(map: &canopy_content::map::UtcMap, orders: &[Value]) -> Vec<u32>
 
 #[test]
 fn a_battle_over_a_hill_plays_as_on_its_level() {
-    // A 5 m hill between the armies (corner 29, 29 is world 100, 100).
-    let shaped = ground(Some(&hill(29, 29, 6.0, 500.0)));
+    // A 5 m hill between the armies (corner 116, 116 is world 100, 100).
+    let shaped = ground(Some(&hill(116, 116, 24.0, 500.0)));
     let (map, orders) = battle(shaped);
     assert!(map.authoring.terrain.shape.is_some());
     let once = fingerprints(&map, &orders);
@@ -96,10 +96,10 @@ fn a_battle_over_a_hill_plays_as_on_its_level() {
 
 #[test]
 fn buildings_stand_where_the_sculpted_ground_varies_by_a_metre() {
-    // Gentle: 90 cm over two blocks; steep: 3 m over two blocks.
-    let gentle = |i: i32, _: i32| ((i - 20).clamp(0, 2) * 45) as i16;
-    let steep = |i: i32, _: i32| ((i - 20).clamp(0, 2) * 150) as i16;
-    // An 8-cell footprint over world x 64..72 (corners 20 to 22).
+    // Gentle: 88 cm over eight cells; steep: 3 m over eight cells.
+    let gentle = |i: i32, _: i32| ((i - 80).clamp(0, 8) * 11) as i16;
+    let steep = |i: i32, _: i32| ((i - 80).clamp(0, 8) * 37) as i16;
+    // An 8-cell footprint over world x 64..72 (corners 80 to 88).
     let bounds = CellBounds {
         min_x: 64,
         min_y: 64,

@@ -146,9 +146,18 @@ pub fn render(map: &UtcMap, trees: &dyn Fn(&str) -> bool) -> Result<image::RgbaI
                 / 16.0
                 - 0.5;
             let mut c = mix(soil, grass, terrain.grass[i]);
+            // The painted layers' weights lie at the paint's samples (D188).
+            let per = canopy_content::map::paint::PAINT_PER_CELL as f32;
+            let paint_side = (terrain.vertices as usize - 1) * per as usize + 1;
+            let at = |v: f32| {
+                ((v + halo) * per)
+                    .round()
+                    .clamp(0.0, paint_side as f32 - 1.0) as usize
+            };
+            let k = at(wz) * paint_side + at(wx);
             for (layer, colour) in terrain.paint.iter().zip(&colours) {
-                if let Some(colour) = colour {
-                    c = mix(c, *colour, layer.weights[i]);
+                if let (Some(colour), Some(&w)) = (colour, layer.weights.get(k)) {
+                    c = mix(c, *colour, w);
                 }
             }
             c = mix(c, forest, (woods[i] * 1.15).min(0.96));

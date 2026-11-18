@@ -33,10 +33,10 @@ struct Scene {
 const SCENES: &[Scene] = &[
     Scene {
         name: "default",
-        about: "frozen-dream mid-game, player 1's main at the default zoom",
+        about: "test-match mid-game, player 1's main at the default zoom",
         args: &[
             "--map",
-            "frozen-dream",
+            "test-match",
             "--tick",
             "2400",
             "--camera",
@@ -45,10 +45,10 @@ const SCENES: &[Scene] = &[
     },
     Scene {
         name: "spectator",
-        about: "frozen-dream mid-game, the map's centre zoomed out to 3× (spectator)",
+        about: "test-match mid-game, the map's centre zoomed out to 3× (spectator)",
         args: &[
             "--map",
-            "frozen-dream",
+            "test-match",
             "--tick",
             "2400",
             "--camera",
@@ -57,10 +57,10 @@ const SCENES: &[Scene] = &[
     },
     Scene {
         name: "crowd",
-        about: "frozen-dream crowd battle of 50 a player at zoom 1.6 with its effects",
+        about: "test-match crowd battle of 50 a player at zoom 1.6 with its effects",
         args: &[
             "--map",
-            "frozen-dream",
+            "test-match",
             "--crowd",
             "50",
             "--tick",
@@ -240,13 +240,7 @@ fn hud(
         .arg("shot")
         .arg("--data")
         .arg(&paths.data)
-        .args([
-            "--map",
-            "frozen-dream",
-            "--play",
-            "--input",
-            "select:worker",
-        ])
+        .args(["--map", "test-match", "--play", "--input", "select:worker"])
         .args(["--size", &format!("{}x{}", size[0], size[1])])
         .arg("--out")
         .arg(&png)
@@ -660,7 +654,7 @@ fn table(results: &[Result1], extra: &[String], frames: u32) -> String {
     let _ = writeln!(
         s,
         "- `menu`: the main menu (UI only), rendered in process: paced frames (GPU = to idle − CPU, with the GPU's wake-up), and the UI pass back to back minus the floor\n- `match` (not in the defaults): a skirmish on the first battlefield as the window plays it, after ten seconds; main-thread CPU (update + recording) and allocations a frame (build with `--features count-allocs`)
-- `hud`: the play capture's HUD on frozen-dream (`shot --play --input select:worker`), CPU only"
+- `hud`: the play capture's HUD on test-match (`shot --play --input select:worker`), CPU only"
     );
     s
 }

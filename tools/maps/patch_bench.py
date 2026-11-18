@@ -22,7 +22,7 @@ import os, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-M = 'patch-bench'
+M = 'test-patches'
 SIZE = 320
 BORDER = 16
 
@@ -69,10 +69,10 @@ def author():
             kw['from'] = kw.pop('from_')
         return c.call('map_blocks', map=M, op=op, **kw)
 
-    D = f'maps/showcase/{M}.utcm/map.json'
+    D = f'maps/test/{M}.utcm/map.json'
     for attempt in range(60):  # a fresh server checks the package first
         try:
-            c.call('create_map', id=M, name='Patch Bench', size=SIZE, biome='wood-grave', folder='showcase')
+            c.call('create_map', id=M, name='Patch Bench', size=SIZE, biome='wood-grave', folder='test')
             break
         except RuntimeError as error:
             if 'already exists' in str(error):
@@ -84,13 +84,14 @@ def author():
         c.call('map_patch', map=M, op='delete', id=p['id'])
     c.call('edit', label='Bare, the playable area, the hour held', commands=[
         {'op': 'set', 'document': D, 'pointer': '/playerStarts', 'value': []},
+        {'op': 'set', 'document': D, 'pointer': '/bases', 'value': []},
         {'op': 'set', 'document': D, 'pointer': '/entities', 'value': []},
         {'op': 'set', 'document': D, 'pointer': '/camps', 'value': []},
         {'op': 'set', 'document': D, 'pointer': '/playable',
          'value': {'x': BORDER, 'z': BORDER, 'width': SIZE - 2 * BORDER, 'height': SIZE - 2 * BORDER}},
         {'op': 'set', 'document': D, 'pointer': '/landscape',
          'value': {'environment': {'hour': 12, 'playing': False}}},
-        {'op': 'set', 'document': f'maps/showcase/{M}.utcm/scenery.json', 'pointer': '/objects', 'value': []},
+        {'op': 'set', 'document': f'maps/test/{M}.utcm/scenery.json', 'pointer': '/objects', 'value': []},
     ])
     for ramp in reversed(c.call('map_ramps', map=M, op='list')['ramps']):
         c.call('map_ramps', map=M, op='remove', index=ramp['index'])

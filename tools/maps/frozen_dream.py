@@ -16,7 +16,7 @@ import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mcp
 
-M = 'frozen-dream'
+M = 'test-match'
 SIZE = 256
 c = mcp.Client()
 
@@ -42,9 +42,10 @@ def mirror(p):
 
 
 c.call('create_map', id=M, name='Frozen Dream', size=SIZE, biome='wood-grave', folder='skirmish')
-D = 'maps/skirmish/frozen-dream.utcm/map.json'
+D = 'maps/test/test-match.utcm/map.json'
 c.call('edit', label='No starts yet', commands=[
     {'op': 'set', 'document': D, 'pointer': '/playerStarts', 'value': []},
+    {'op': 'set', 'document': D, 'pointer': '/bases', 'value': []},
     {'op': 'set', 'document': D, 'pointer': '/entities', 'value': []},
     {'op': 'set', 'document': D, 'pointer': '/camps', 'value': []},
 ])

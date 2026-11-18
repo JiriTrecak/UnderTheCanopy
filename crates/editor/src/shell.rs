@@ -229,6 +229,9 @@ pub struct Shell {
     /// whether the editor has shown Maps yet (it opens that map again then, if none is).
     last_map: Option<String>,
     map_restored: bool,
+    /// The editor shown last (the user folder's editor state): the one a start opens,
+    /// Maps when none is remembered.
+    last_editor: Kind,
     /// A short message in the header (saved, an error) and when it was set.
     notice: Option<(String, bool, Instant)>,
     /// The loader's check of the package with the unsaved edits, and the generation of
@@ -381,6 +384,7 @@ impl Shell {
         let token = serve::token(user.as_deref());
         let autostart = serve::autostart(user.as_deref());
         let last_map = prompts::last_map(user.as_deref());
+        let last_editor = prompts::last_editor(user.as_deref());
         Self {
             calls: std::sync::mpsc::channel(),
             queued_calls: Vec::new(),
@@ -446,7 +450,7 @@ impl Shell {
             confirm_save: false,
             package,
             store,
-            current: Kind::Abilities,
+            current: last_editor,
             workspaces: HashMap::new(),
             library: true,
             map_load: false,
@@ -458,6 +462,7 @@ impl Shell {
             closing: None,
             last_map,
             map_restored: false,
+            last_editor,
             notice: None,
             campaigns: Default::default(),
             close: None,
@@ -515,6 +520,7 @@ impl Shell {
         let derived = tracing::info_span!("shell_derived").entered();
         self.refresh_libraries(&package);
         self.follow_last_map();
+        self.follow_last_editor();
         let kind = self.current;
         // The content lags behind edits that do not pass the check.
         let stale = self.problem_count().is_some_and(|n| n > 0);
@@ -555,7 +561,12 @@ impl Shell {
                 .maps
                 .entry(root.clone())
                 .or_insert_with(|| crate::map::Session::new(root));
-            if session.blocks.set_view(crate::world::View::Generated) {
+            // The stage shows the detailed world: its Detail mode's.
+            crate::world::toolbar::enter_mode(
+                &mut session.blocks,
+                crate::world::toolbar::Mode::Detail,
+            );
+            if std::mem::take(&mut session.blocks.restage) {
                 session.stale = true;
             }
             self.prepare_map(root);
@@ -1784,10 +1795,14 @@ impl Shell {
 
     /// Every use of the id held by `document`, across the package (cached per change).
     fn uses_of(&mut self, document: &str) -> Vec<Use> {
-        let generation = self
-            .store
-            .as_ref()
-            .map_or(0, |s| s.latest_revision(|p| !crate::document::is_grid(p)));
+        // A map's edits of its own package (its placements, curves, scenery) never use its
+        // id elsewhere: looking again after each would cost a tenth of a second a stroke.
+        let own = crate::map::root_of(document).map(|root| format!("{root}/"));
+        let generation = self.store.as_ref().map_or(0, |s| {
+            s.latest_revision(|p| {
+                !crate::document::is_grid(p) && own.as_deref().is_none_or(|o| !p.starts_with(o))
+            })
+        });
         if let Some((cached, at, uses)) = &self.uses
             && cached == document
             && *at == generation
@@ -2323,7 +2338,7 @@ impl Shell {
                         None
                     };
                     ui.label(
-                        RichText::new(problem.clone().unwrap_or_else(|| format!("Creates {root}, flat and empty: add bases and camps with the map tools.")))
+                        RichText::new(problem.clone().unwrap_or_else(|| format!("Creates {root}, flat, with two main bases in opposite corners: move them and add camps with the map tools.")))
                             .color(FAINT)
                             .size(11.0),
                     );
@@ -3181,8 +3196,14 @@ impl Shell {
                 }
                 // A toolbar category by name (D142): `map`, `debug`, `terrain`…
                 None => {
-                    if let Some(category) = crate::world::toolbar::Category::named(tool) {
-                        crate::world::toolbar::enter(&mut session.blocks, category);
+                    use crate::world::toolbar;
+                    if let Some(mode) = toolbar::Mode::named(tool) {
+                        toolbar::enter_mode(&mut session.blocks, mode);
+                        if std::mem::take(&mut session.blocks.restage) {
+                            session.stale = true;
+                        }
+                    } else if let Some(category) = toolbar::Category::named(tool) {
+                        toolbar::enter(&mut session.blocks, category);
                     }
                 }
             }
@@ -3199,6 +3220,33 @@ impl Shell {
         }
     }
 
+    /// Holds curve `id` of `kind` (`outline`, `river`, `hill`) as a click on it would, its
+    /// tool picked (captures and the benchmark).
+    pub fn hold_curve(&mut self, kind: &str, id: &str) {
+        use crate::world::BlockTool;
+        if let Some(root) = self.active_map_root()
+            && let Some(session) = self.maps.get_mut(&root)
+        {
+            let state = &mut session.blocks;
+            let id = Some(id.to_string());
+            match kind {
+                "outline" => {
+                    state.tool = BlockTool::Outline;
+                    state.outline.select(id);
+                }
+                "river" => {
+                    state.tool = BlockTool::River;
+                    state.river.curve.select(id);
+                }
+                "hill" => {
+                    state.tool = BlockTool::Hill;
+                    state.hill.curve.select(id);
+                }
+                _ => {}
+            }
+        }
+    }
+
     /// The map view's camera (captures): where it looks, from how far, turned and tilted.
     pub fn set_map_camera(&mut self, focus: [f32; 2], distance: f32, yaw: f32, pitch: f32) {
         if let Some(root) = self.active_map_root()
@@ -3210,6 +3258,32 @@ impl Shell {
             session.camera.yaw = yaw;
             session.camera.pitch = pitch;
             session.stale = true;
+        }
+    }
+
+    /// Layout's narrow gaps on or off (captures).
+    pub fn set_layout_readouts(&mut self, on: bool) {
+        if let Some(root) = self.active_map_root()
+            && let Some(session) = self.maps.get_mut(&root)
+        {
+            session.blocks.layout.gaps = on;
+        }
+    }
+
+    /// The open map's size in cells (captures).
+    pub fn map_size(&mut self) -> Option<u32> {
+        let root = self.active_map_root()?;
+        self.maps.get(&root)?.map.as_ref().map(|m| m.size)
+    }
+
+    /// Layout's view (captures): the world point at its middle and its points a metre.
+    pub fn set_layout_view(&mut self, centre: [f32; 2], scale: f32) {
+        if let Some(root) = self.active_map_root()
+            && let Some(session) = self.maps.get_mut(&root)
+        {
+            let layout = &mut session.blocks.layout;
+            layout.plan = crate::world::layout::Plan { centre, scale };
+            layout.fitted = true;
         }
     }
 
@@ -3251,7 +3325,65 @@ impl Shell {
         }
     }
 
+    /// What the open map's view shows (captures).
+    pub fn map_view(&mut self) -> Option<&'static str> {
+        use crate::world::View;
+        let root = self.active_map_root()?;
+        Some(match self.maps.get(&root)?.blocks.view {
+            View::Blocks => "blocks",
+            View::Generated => "generated",
+            View::Split => "split",
+            View::Pathing => "pathing",
+            View::Tech => "tech",
+        })
+    }
+
     /// What the open map's Select holds: its placements' ids (captures).
+    pub fn map_brush(&mut self) -> Option<serde_json::Value> {
+        let root = self.active_map_root()?;
+        let b = &self.maps.get(&root)?.blocks;
+        Some(crate::world::presets::snapshot(b))
+    }
+
+    /// What a click of Select would pick where the pointer is, and how many things lie
+    /// there (captures).
+    pub fn map_hovered(&mut self) -> (Option<String>, usize) {
+        self.active_map_root()
+            .and_then(|root| self.maps.get(&root))
+            .map(|s| {
+                (
+                    s.blocks.hovered.as_ref().map(|(_, id)| id.clone()),
+                    s.blocks.hovered_count,
+                )
+            })
+            .unwrap_or_default()
+    }
+
+    /// What a press of the curve tool `kind` (`outline`, `river`, `hill`) would take where
+    /// the pointer is: the curve's id and the point under it, if any (captures).
+    pub fn curve_hover(&mut self, kind: &str) -> Option<(String, Option<usize>)> {
+        let root = self.active_map_root()?;
+        let state = &self.maps.get(&root)?.blocks;
+        match kind {
+            "outline" => state.outline.hover.clone(),
+            "river" => state.river.curve.hover.clone(),
+            "hill" => state.hill.curve.hover.clone(),
+            _ => None,
+        }
+    }
+
+    /// The curve of `kind` the tool holds, and its point (captures).
+    pub fn curve_held(&mut self, kind: &str) -> Option<(String, Option<usize>)> {
+        let root = self.active_map_root()?;
+        let state = &self.maps.get(&root)?.blocks;
+        match kind {
+            "outline" => Some((state.outline.selected.clone()?, state.outline.point)),
+            "river" => Some((state.river.curve.selected.clone()?, state.river.curve.point)),
+            "hill" => Some((state.hill.curve.selected.clone()?, state.hill.curve.point)),
+            _ => None,
+        }
+    }
+
     pub fn map_selection(&mut self) -> Vec<String> {
         self.active_map_root()
             .and_then(|root| self.maps.get(&root))
@@ -3345,13 +3477,30 @@ impl Shell {
         }
     }
 
-    /// The block editor's view: "blocks", "generated" or "pathing" (captures).
+    /// The block editor's view (captures), by the mode that shows it: "blocks" Terrain,
+    /// "generated" Detail, "split" Terrain with Keep detail; "pathing" and "tech" over the
+    /// mode's own.
     pub fn set_block_view(&mut self, view: &str) {
+        use crate::world::{View, toolbar};
         if let Some(root) = self.active_map_root()
             && let Some(session) = self.maps.get_mut(&root)
-            && let Some(view) = crate::world::View::named(view)
-            && session.blocks.set_view(view)
+            && let Some(view) = View::named(view)
         {
+            let state = &mut session.blocks;
+            match view {
+                View::Blocks | View::Split => {
+                    state.keep_detail = view == View::Split;
+                    if state.mode == toolbar::Mode::Detail {
+                        toolbar::enter_mode(state, toolbar::Mode::Terrain);
+                    }
+                    state.view = state.mode_view();
+                }
+                View::Generated => {
+                    toolbar::enter_mode(state, toolbar::Mode::Detail);
+                    state.view = state.mode_view();
+                }
+                View::Pathing | View::Tech => state.view = view,
+            }
             session.stale = true;
         }
     }

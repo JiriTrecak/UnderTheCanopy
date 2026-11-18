@@ -458,6 +458,16 @@ fn edit(document: &str, label: &str, pointer: &str, commands: Vec<Command>) -> E
     }
 }
 
+/// A slider moving by `step`. egui's default clamping snaps the shown value to the step
+/// every frame and reports that as a change, so a stored value off the step (a sun angle
+/// read back from its vector, a little float noise) would write itself again each frame:
+/// an edit nobody made, which undo never gets past. The callers clamp what they write.
+fn stepped(v: &mut f64, range: std::ops::RangeInclusive<f64>, step: f64) -> egui::Slider<'_> {
+    egui::Slider::new(v, range)
+        .step_by(step)
+        .clamping(egui::SliderClamping::Never)
+}
+
 fn round_to(v: f64, step: f64) -> f64 {
     let rounded = (v / step).round() * step;
     // Clean decimals: as many as the step has.
@@ -622,10 +632,10 @@ fn field(
             let mut v = value
                 .and_then(Value::as_f64)
                 .unwrap_or_else(|| unset_value(pointer, min));
-            let r = ui.add(egui::Slider::new(&mut v, min..=max).step_by(step));
+            let r = ui.add(stepped(&mut v, min..=max, step));
             named(&r, v);
             if r.changed() {
-                next = Some(json!(round_to(v, step)));
+                next = Some(json!(round_to(v.clamp(min, max), step)));
             }
             if value.is_none() {
                 r.on_hover_text("Not set");
@@ -654,24 +664,16 @@ fn field(
             let (bearing, height) = super::sun_angles(towards);
             let r = if matches!(kind, Bearing) {
                 let mut v = bearing;
-                let r = ui.add(
-                    egui::Slider::new(&mut v, 0.0..=359.9)
-                        .step_by(0.5)
-                        .suffix("°"),
-                );
+                let r = ui.add(stepped(&mut v, 0.0..=359.9, 0.5).suffix("°"));
                 if r.changed() {
-                    next = Some(json!(super::sun_vector(v, height)));
+                    next = Some(json!(super::sun_vector(v.clamp(0.0, 359.9), height)));
                 }
                 (r, v)
             } else {
                 let mut v = height;
-                let r = ui.add(
-                    egui::Slider::new(&mut v, 1.0..=90.0)
-                        .step_by(0.5)
-                        .suffix("°"),
-                );
+                let r = ui.add(stepped(&mut v, 1.0..=90.0, 0.5).suffix("°"));
                 if r.changed() {
-                    next = Some(json!(super::sun_vector(bearing, v)));
+                    next = Some(json!(super::sun_vector(bearing, v.clamp(1.0, 90.0))));
                 }
                 (r, v)
             };

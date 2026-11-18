@@ -86,6 +86,24 @@ pub fn validate(map: &UtcMap, content: &Content) -> Vec<Error> {
             v.fail("terrain/ramps.json", message);
         }
     }
+    // Outlines (D191): at a level, on the map, each a loop with an area.
+    for message in super::outline::check(&map.authoring.terrain.outlines, map.size) {
+        v.fail("terrain/outlines.json", message);
+    }
+    // Lakes, ramps on outlines, rivers and hills (D191): sane values on the map, each ramp
+    // standing where it can.
+    let terrain = &map.authoring.terrain;
+    if !terrain.curves.is_empty() {
+        let mut problems = super::curves::check(&terrain.curves, &terrain.outlines, map.size);
+        if !terrain.curves.ramps.is_empty()
+            && let Some(Ok(blocks)) = super::blocks::Blocks::of(terrain)
+        {
+            problems.extend(super::curves::ramp_problems(&blocks));
+        }
+        for message in problems {
+            v.fail("terrain/curves.json", message);
+        }
+    }
     if let Some(biome) = map.biome.as_deref()
         && !content.biomes.contains_key(biome)
     {

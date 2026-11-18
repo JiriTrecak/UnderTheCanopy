@@ -107,6 +107,9 @@ pub struct Overlay {
     /// The ghost of what Place would put down: where (model space to world), its owner's
     /// colour, and whether it may stand there.
     pub ghost: Option<(glam::Mat4, Option<[f32; 3]>, bool)>,
+    /// What a brush would lay where the pointer is (a Scatter click's pieces): pack models
+    /// and where they stand, drawn half seen.
+    pub ghosts: Vec<(String, glam::Mat4)>,
 }
 
 /// One picture of a scene in a light of its own (the atmosphere workbench, D124).
@@ -202,6 +205,9 @@ pub struct Stage {
     /// A map world uploading on another thread (its rock bake costs seconds on a large
     /// map), the one loaded drawn until it is in.
     uploading: Option<Upload>,
+    /// The world whose upload failed: not tried again every frame (a texture the terrain
+    /// cannot take fails the same way each time); a newer world is.
+    failed_upload: Option<Loaded>,
     /// The live models loaded for a map scene, in the order the renderer has them: a
     /// scene's own indices are mapped to these, so a new model only joins them.
     models: Vec<String>,
@@ -274,7 +280,10 @@ impl Stage {
         let mut environment = canopy_render::Environment::new(&look.biome);
         environment.lighting.background = STAGE;
         let size = [256, 256];
-        let renderer = Renderer::new(gpu, FORMAT, size, environment.clone());
+        let mut renderer = Renderer::new(gpu, FORMAT, size, environment.clone());
+        // A map's light bake after an edit follows over frames, the light it had shown
+        // meanwhile (D186).
+        renderer.sliced_bake = true;
         let (target, view, shown) = target(gpu, size);
         Ok(Self {
             renderer,
@@ -292,6 +301,7 @@ impl Stage {
             loaded: None,
             world: None,
             uploading: None,
+            failed_upload: None,
             models: Vec::new(),
             actors: Vec::new(),
             details_shown: None,
@@ -428,6 +438,23 @@ impl Stage {
                 }
             })
             .collect();
+        // A brush's ghosts by their models, a new one joining those loaded.
+        let ghosts: Vec<(u32, glam::Mat4)> = shot
+            .overlay
+            .ghosts
+            .iter()
+            .map(|(m, transform)| {
+                let i = match self.models.iter().position(|l| l == m) {
+                    Some(i) => i,
+                    None => {
+                        self.models.push(m.clone());
+                        joined = true;
+                        self.models.len() - 1
+                    }
+                };
+                (i as u32, *transform)
+            })
+            .collect();
         if joined {
             self.renderer
                 .sync_actor_models(gpu, &self.pack, &self.models);
@@ -455,6 +482,11 @@ impl Stage {
             if !fits {
                 ghost.tint = [1.0, 0.35, 0.3, 1.0];
             }
+            self.actors.push(ghost);
+        }
+        for (model, transform) in ghosts {
+            let mut ghost = canopy_render::actors::ActorInstance::rest(model, transform);
+            ghost.opacity = crate::world::brush_preview::OPACITY;
             self.actors.push(ghost);
         }
         self.renderer.set_actors(&self.actors);
@@ -518,6 +550,7 @@ impl Stage {
                             self.details_shown = None;
                         }
                         Ok(Err(error)) => {
+                            self.failed_upload = Some(upload.loaded);
                             tracing::warn!(%error, map = %shot.root, "editor: map scene")
                         }
                         Err(_) => {
@@ -531,6 +564,9 @@ impl Stage {
             return;
         }
         let same_map = matches!(&self.loaded, Some(Loaded::Scene(root, _)) if *root == shot.root);
+        if !same_map {
+            self.renderer.forget_bakes();
+        }
         if same_map
             && let Some(last) = &self.world
             && blockout_only(&last.world, &built.world)
@@ -539,7 +575,7 @@ impl Stage {
                 .set_blockout(gpu, built.world.blockout.as_ref());
         } else if built.world.terrain.is_some() {
             // One upload at a time: a newer world follows the one in flight.
-            if self.uploading.is_none() {
+            if self.uploading.is_none() && self.failed_upload.as_ref() != Some(&wanted) {
                 let uploader = self.renderer.uploader(gpu);
                 let environment = self.renderer.environment().clone();
                 let (pack, world) = (self.pack.clone(), built.clone());
@@ -651,6 +687,7 @@ impl Stage {
         if self.loaded.as_ref() != Some(&loaded) || !fits {
             let mut world = shot.scene.world.clone();
             world.actor_models = b.models.to_vec();
+            self.renderer.forget_bakes();
             if let Err(error) = self.renderer.load_world(gpu, &self.pack, &world) {
                 tracing::warn!(%error, "editor: encounter scene");
             }

@@ -28,7 +28,7 @@ Underleaf biome's moss at level 2; hollows sink to soil at level 1, ledges rise 
 
 Run with your own server up (`CANOPY_MCP_PORT=7452 ./target/release/canopy mcp --data
 <repo>`; the client reads the same variable): `CANOPY_MCP_PORT=7452 python3
-tools/maps/founding.py`. It builds the map in `maps/showcase/`, saves it, then moves the
+tools/maps/founding.py`. It builds the map in `maps/test/`, saves it, then moves the
 package into the campaign (`campaigns/vanguard.utcc/missions/founding.utcm`), adds the
 stream's flow and foam and the script, and so rebuilds from scratch each run (restart the
 server between runs: it still holds the moved map). Placement is seeded: a rebuild gives
@@ -46,10 +46,10 @@ SPAN = SIZE + 32          # the terrain covers a 16-cell halo
 LO, HI = BORDER, BORDER + PLAY
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-SHOWCASE = os.path.join(ROOT, 'base', 'maps', 'showcase', M + '.utcm')
+SHOWCASE = os.path.join(ROOT, 'base', 'maps', 'test', M + '.utcm')
 MISSION = os.path.join(ROOT, 'base', 'campaigns', 'vanguard.utcc', 'missions', M + '.utcm')
-D = f'maps/showcase/{M}.utcm/map.json'
-SC = f'maps/showcase/{M}.utcm/scenery.json'
+D = f'maps/test/{M}.utcm/map.json'
+SC = f'maps/test/{M}.utcm/scenery.json'
 rng = random.Random(1902)
 TERRAIN_ONLY = '--terrain' in sys.argv
 
@@ -113,7 +113,7 @@ def trail(points, rmin, rmax, step=9.0, seed=0):
 # ======================================================================== the terrain
 for attempt in range(60):  # a fresh server checks the package first
     try:
-        c.call('create_map', id=M, name='Founding', size=SIZE, biome='wood-grave', folder='showcase')
+        c.call('create_map', id=M, name='Founding', size=SIZE, biome='wood-grave', folder='test')
         break
     except RuntimeError as error:
         if 'check' not in str(error):
@@ -121,13 +121,14 @@ for attempt in range(60):  # a fresh server checks the package first
         time.sleep(2)
 c.call('edit', label='Founding: the playable area, a clear morning', commands=[
     {'op': 'set', 'document': D, 'pointer': '/playerStarts', 'value': []},
+    {'op': 'set', 'document': D, 'pointer': '/bases', 'value': []},
     {'op': 'set', 'document': D, 'pointer': '/entities', 'value': []},
     {'op': 'set', 'document': D, 'pointer': '/camps', 'value': []},
     {'op': 'set', 'document': D, 'pointer': '/playable',
      'value': {'x': BORDER, 'z': BORDER, 'width': PLAY, 'height': PLAY}},
     {'op': 'set', 'document': D, 'pointer': '/landscape',
      'value': {'environment': {'hour': 9.0, 'playing': False, 'weather': {'kind': 'clear'}}}},
-    {'op': 'set', 'document': f'maps/showcase/{M}.utcm/package.json', 'pointer': '/description',
+    {'op': 'set', 'document': f'maps/test/{M}.utcm/package.json', 'pointer': '/description',
      'value': 'Prologue, Mission Two. A new colony in a quiet morning glade, under attack from the feral brood.'},
 ])
 c.call('map_blocks', map=M, op='flat')

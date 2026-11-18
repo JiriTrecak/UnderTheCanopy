@@ -328,6 +328,7 @@ impl Lab {
                     edge: l.edge,
                     breakup: l.breakup,
                     tint: l.tint.linear().to_array(),
+                    frame: l.frame(),
                     tiles,
                 }
             })

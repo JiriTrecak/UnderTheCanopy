@@ -56,9 +56,8 @@ pub fn laid(blocks: &Blocks, ramp: Ramp, symmetry: Symmetry, size: u32) -> Vec<R
     ramps
 }
 
-/// The ramps after `index` takes `stamp`'s size, cut and edges, or why it cannot. A
-/// width of the other parity moves its middle half a block along the edge (either way,
-/// where it fits), so its ends stay on the block lattice.
+/// The ramps after `index` takes `stamp`'s size, cut and edges, or why it cannot. Its
+/// middle stays where it is (widths are even, so its ends stay on the cells' corners).
 pub fn changed(blocks: &Blocks, index: usize, stamp: Stamp) -> Result<Vec<Ramp>, Refusal> {
     let old = *blocks
         .ramps
@@ -66,34 +65,10 @@ pub fn changed(blocks: &Blocks, index: usize, stamp: Stamp) -> Result<Vec<Ramp>,
         .ok_or_else(|| "No such ramp".to_string())?;
     let new = old.with(stamp);
     let others = ramp::occupied(blocks, Some(index));
-    let shifted = |sign: f32| {
-        let f = new.frame();
-        let p = f.world(0.0, sign * f.block / 2.0);
-        Ramp {
-            x: p[0].round() as i32,
-            z: p[1].round() as i32,
-            ..new
-        }
-    };
-    let tries = if (stamp.width % 2) == (old.width % 2) {
-        vec![new]
-    } else {
-        vec![shifted(1.0), shifted(-1.0)]
-    };
-    let mut why = None;
-    for candidate in tries {
-        match ramp::fit(blocks, &candidate, &others) {
-            Ok(_) => {
-                let mut ramps = blocks.ramps.clone();
-                ramps[index] = candidate;
-                return Ok(ramps);
-            }
-            Err(e) => {
-                why.get_or_insert(e);
-            }
-        }
-    }
-    Err(why.unwrap_or_default())
+    ramp::fit(blocks, &new, &others)?;
+    let mut ramps = blocks.ramps.clone();
+    ramps[index] = new;
+    Ok(ramps)
 }
 
 const GOLD: (u8, u8, u8) = (255, 214, 120);
@@ -266,12 +241,13 @@ pub fn outline(
     }
 }
 
-/// A number stepped a whole block at a time: `−`, the value, `+`, its name. The new
+/// A number stepped `step` at a time: `−`, the value, `+`, its name. The new
 /// value when a button was pressed.
 fn stepper(
     ui: &mut egui::Ui,
     value: u8,
     range: std::ops::RangeInclusive<u8>,
+    step: u8,
     name: &str,
 ) -> Option<u8> {
     use crate::theme::*;
@@ -279,11 +255,11 @@ fn stepper(
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing = egui::vec2(6.0, 4.0);
         if ui
-            .add_enabled(value > *range.start(), egui::Button::new("−"))
-            .on_hover_text(format!("{name} −1"))
+            .add_enabled(value >= *range.start() + step, egui::Button::new("−"))
+            .on_hover_text(format!("{name} −{step}"))
             .clicked()
         {
-            out = Some(value - 1);
+            out = Some(value - step);
         }
         ui.label(
             egui::RichText::new(value.to_string())
@@ -292,11 +268,11 @@ fn stepper(
                 .color(TEXT),
         );
         if ui
-            .add_enabled(value < *range.end(), egui::Button::new("+"))
-            .on_hover_text(format!("{name} +1"))
+            .add_enabled(value + step <= *range.end(), egui::Button::new("+"))
+            .on_hover_text(format!("{name} +{step}"))
             .clicked()
         {
-            out = Some(value + 1);
+            out = Some(value + step);
         }
         ui.label(egui::RichText::new(name).size(11.5).color(MUTED));
     });
@@ -319,7 +295,8 @@ pub fn panel(
     let Some(r) = blocks.ramps.get(index).copied() else {
         return;
     };
-    super::strip::heading(ui, "Select", "Ramp");
+    let over = session.blocks.category.over(session.blocks.mode);
+    super::strip::heading(ui, over, "Ramp");
     let laid = r.laid(&blocks);
     let levels = laid.top.saturating_sub(laid.bottom);
     ui.label(
@@ -338,14 +315,14 @@ pub fn panel(
     };
     let mut stamp = r.stamp();
     section(ui, "Size");
-    if let Some(v) = stepper(ui, stamp.width, 1..=ramp::MOST, "blocks wide") {
+    if let Some(v) = stepper(ui, stamp.width, ramp::LEAST..=ramp::MOST, 2, "cells wide") {
         stamp.width = v;
     }
-    if let Some(v) = stepper(ui, stamp.length, 1..=ramp::MOST, "blocks long") {
+    if let Some(v) = stepper(ui, stamp.length, ramp::LEAST..=ramp::MOST, 1, "cells long") {
         stamp.length = v;
         stamp.cut = stamp.cut.min(v);
     }
-    if let Some(v) = stepper(ui, stamp.cut, 0..=stamp.length, "blocks cut in") {
+    if let Some(v) = stepper(ui, stamp.cut, 0..=stamp.length, 1, "cells cut in") {
         stamp.cut = v;
     }
     section(ui, "Edges");
@@ -389,7 +366,7 @@ mod tests {
         let mut blocks = Blocks::flat(256);
         let side = blocks.side as i32;
         for z in 0..side {
-            for x in 0..30 {
+            for x in 0..120 {
                 blocks.set(x, z, Block::ground(2));
             }
         }
@@ -400,9 +377,9 @@ mod tests {
     fn a_ramp_is_laid_changed_and_its_twin_mirrored() {
         let blocks = cliff();
         let stamp = Stamp {
-            width: 3,
-            length: 3,
-            cut: 1,
+            width: 12,
+            length: 12,
+            cut: 4,
             edges: Edges::Natural,
         };
         let (r, fits) = locate(&blocks, [108.0, 60.0], stamp).unwrap();
@@ -410,16 +387,19 @@ mod tests {
         let mut with = blocks.clone();
         with.ramps = laid(&blocks, r, Symmetry::None, 256);
         assert_eq!(with.ramps, vec![r]);
-        // One block wider: half a block along the edge, its ends on the lattice.
-        let wider = Stamp { width: 4, ..stamp };
+        // Wider, about the same middle; an odd width is refused.
+        let wider = Stamp { width: 16, ..stamp };
         let after = changed(&with, 0, wider).unwrap();
         assert_eq!(after.len(), 1);
-        assert_eq!(after[0].width, 4);
-        assert_eq!((after[0].z - r.z).abs(), 2);
-        let longer = Stamp { length: 4, ..stamp };
+        assert_eq!((after[0].width, after[0].z), (16, r.z));
+        assert!(changed(&with, 0, Stamp { width: 13, ..stamp }).is_err());
+        let longer = Stamp {
+            length: 16,
+            ..stamp
+        };
         let after = changed(&with, 0, longer).unwrap();
         assert_eq!(after.len(), 1);
-        assert_eq!(after[0].length, 4);
+        assert_eq!(after[0].length, 16);
         // Mirrored top to bottom, it falls the same way further down the cliff.
         let twin = mirrored(&r, Symmetry::MirrorZ, 256);
         assert_eq!((twin.x, twin.fall), (r.x, r.fall));

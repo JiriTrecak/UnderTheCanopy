@@ -176,7 +176,7 @@ pub struct TextureGrid {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct PaintLayer {
     pub material: String,
-    /// `f32` blend weight per vertex, 0 to 1.
+    /// `f32` blend weight per paint sample ([`super::paint::side`]²), 0 to 1.
     pub weights: Grid,
     /// `u8` atlas variant per texture cell.
     pub variants: Option<Grid>,
@@ -232,22 +232,16 @@ pub struct TerrainData {
     /// The map's painted ground, when it has one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub overlay: Option<TerrainOverlay>,
-    /// The blockout the heights, water and closed cells were made from (D80), 4 bytes per
-    /// 4 × 4-cell column, halo included ([`super::blocks`]). Optional
-    /// (`terrain/blocks.grid`); the simulation never reads it.
+    /// The blockout the heights, water and closed cells were made from (D80, D190), 4 bytes
+    /// per cell, halo included ([`super::blocks`]). Optional (`terrain/blocks.grid`); the
+    /// simulation never reads it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub blocks: Option<Grid>,
-    /// Kinds painted cell by cell over the blocks, `u8` per cell (halo included): 0 keeps
-    /// the column's kind, otherwise kind + 1 ([`super::blocks`]). Optional
-    /// (`terrain/block-paint.grid`).
+    /// The painted ground (D188): `u8` weights of the biome's ground layers after the base,
+    /// two samples per cell along each side, one slice of rows per layer
+    /// ([`super::paint`]). Optional (`terrain/paint.grid`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub block_paint: Option<Grid>,
-    /// The ground painted cell by cell, `u8` per cell (halo included): 0 is the biome's
-    /// base ground, n its ground layer n (its `terrain` layers in order: soil, grass, dirt,
-    /// waterbed, stones, rock, then the extras), blended between cells by each layer's
-    /// sharpness (D125). Optional (`terrain/ground.grid`).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub ground: Option<Grid>,
+    pub weights: Option<Grid>,
     /// The walls' texture painted cell by cell, `u8` per cell (halo included): 0 is the
     /// biome's wall, n its wall n (`blocks.walls`, from 1). A wall takes the cell at its top
     /// (D125). Optional (`terrain/walls.grid`).
@@ -258,8 +252,8 @@ pub struct TerrainData {
     /// by the simulation. Optional (`terrain/grass-cover.grid`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grass_cover: Option<Grid>,
-    /// The sculpted ground (D122): `i16` centimetres per block corner (`(columns + 1)²`,
-    /// halo included) over the column's level, so hills, slopes and hollows shape the
+    /// The sculpted ground (D122, D190): `i16` centimetres per cell corner (`(span + 1)²`,
+    /// halo included) over the level, so hills, slopes and hollows shape the
     /// ground within a level ([`super::shape`]). Optional (`terrain/shape.grid`); absent
     /// means flat levels.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -268,6 +262,19 @@ pub struct TerrainData {
     /// ground is made from. Optional (`terrain/ramps.json`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ramps: Vec<super::ramp::Ramp>,
+    /// The outlines laid over the blocks (D191, [`super::outline`]): curves at a level,
+    /// stacked, the last on top. Optional (`terrain/outlines.json`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub outlines: Vec<super::outline::Outline>,
+    /// The lakes, ramps on outlines, rivers and hills (D191, [`super::curves`]). Optional
+    /// (`terrain/curves.json`).
+    #[serde(default, skip_serializing_if = "super::curves::Curves::is_empty")]
+    pub curves: super::curves::Curves,
+    /// The base layer under the outlines: the blocks as the cell tools painted them, 4 bytes
+    /// per cell as `blocks`, which holds what the outlines made of it. Present while the map
+    /// has outlines or rivers (`terrain/blocks-base.grid`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blocks_base: Option<Grid>,
 }
 
 /// The saved scene: committed terrain plus placed objects. Procedural layers are editor-only
@@ -472,7 +479,8 @@ impl TerrainData {
     /// Paint layer `index` decoded.
     pub fn paint(&self, index: usize) -> Result<DecodedPaint, GridError> {
         let layer = &self.paint[index];
-        let weights = decode_floats(&layer.weights, self.vertex_count())
+        let samples = super::paint::side(self.size).pow(2);
+        let weights = decode_floats(&layer.weights, samples)
             .map_err(|m| grid_error(&format!("paint.{index}"), m))?;
         let variants = layer
             .variants
@@ -534,8 +542,11 @@ impl TerrainData {
         if let Some(shade) = &self.shade {
             floats("shade".into(), shade, 0.0, 1.0);
         }
+        let samples = super::paint::side(self.size).pow(2);
         for (i, layer) in self.paint.iter().enumerate() {
-            floats(format!("paint.{i}"), &layer.weights, 0.0, 1.0);
+            if let Err(message) = check_floats(&layer.weights, samples, 0.0, 1.0) {
+                errors.push(grid_error(&format!("paint.{i}"), message));
+            }
         }
         if let Some(Err(message)) = self.blocked.as_ref().map(|g| g.exactly(self.cell_count())) {
             errors.push(grid_error("blocked", message));
@@ -548,14 +559,11 @@ impl TerrainData {
             errors.push(grid_error("blocks", message));
         }
         if let Some(Err(message)) = self
-            .block_paint
+            .weights
             .as_ref()
-            .map(|g| g.exactly(self.cell_count()))
+            .map(|g| super::paint::Paint::decode(g, self.size))
         {
-            errors.push(grid_error("blockPaint", message));
-        }
-        if let Some(Err(message)) = self.ground.as_ref().map(|g| g.exactly(self.cell_count())) {
-            errors.push(grid_error("ground", message));
+            errors.push(grid_error("weights", message));
         }
         if let Some(Err(message)) = self.walls.as_ref().map(|g| g.exactly(self.cell_count())) {
             errors.push(grid_error("walls", message));

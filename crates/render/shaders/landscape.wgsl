@@ -309,6 +309,12 @@ fn vs_shadow(@builtin(vertex_index) vid: u32) -> @builtin(position) vec4f {
 // The ground's surface at a fragment: its layers and decals, its baked light.
 fn ground_surface(in: LandOut) -> Surface {
     var s = ground_cached(in);
+    // our own bake in place of the imported one (D186): the ground's baked light, where it
+    // has none the probes'
+    if ((frame.counts.y & 4096u) != 0u) {
+        s.model = LIGHT_STANDARD;
+        return with_ground_light(s);
+    }
     // its own baked light, lit as every lightmapped surface (lighting.wgsl LIGHT_LIGHTMAP)
     let baked = baked_light(in.world);
     s.lightmap = baked.light;

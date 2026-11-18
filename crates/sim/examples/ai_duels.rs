@@ -3,7 +3,7 @@
 //!
 //! ```text
 //! cargo run --release -p canopy-sim --example ai_duels -- --data . [--seeds 4] \
-//!     [--minutes 60] [--races ants,beetles] [--maps frozen-dream] [--log]
+//!     [--minutes 60] [--races ants,beetles] [--maps test-match] [--log]
 //! ```
 //!
 //! `--styles a,b` plays the two computer players in those styles (D75: standard, rush,
@@ -600,7 +600,7 @@ fn main() -> Result<(), String> {
         .map(|f| f.load().map_err(|e| format!("{}: {e}", f.file)))
         .collect::<Result<Vec<_>, _>>()?
         .into_iter()
-        // A duel needs two starts (the showcase benches have one).
+        // A duel needs two starts (the test benches have one).
         .filter(|m| m.player_starts.len() >= 2)
         .collect();
     let cap = args.minutes * 60 * 40;

@@ -26,6 +26,11 @@ pub fn infos(content: &canopy_content::Content) -> Vec<AtmosphereInfo> {
                 .and_then(Value::as_str)
                 .unwrap_or_default()
                 .to_string(),
+            colors: ["skyColor", "sunColor", "lowerColor"].map(|key| {
+                let c = document.get("light")?.get(key)?.as_array()?;
+                let v = |i: usize| c.get(i).and_then(Value::as_f64).map(|v| v as f32);
+                Some([v(0)?, v(1)?, v(2)?])
+            }),
         })
         .collect();
     out.sort_by_key(|a| a.name.to_lowercase());

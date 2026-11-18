@@ -58,6 +58,8 @@ pub struct Loaded {
     pub pack: Arc<Pack>,
     /// The data folder (the world UI's label font).
     pub data: std::path::PathBuf,
+    /// The user's cache folder (the map's light bake, [`crate::light_bake`]).
+    pub cache: std::path::PathBuf,
     /// The match's day cycle (`None` when the hour stays fixed).
     pub day: Option<DayCycle>,
     /// A sandbox map (no victory; the old game revealed it to a local player).
@@ -292,6 +294,7 @@ pub fn load(paths: &Paths, spec: &MatchSpec<'_>) -> Result<(Loaded, Match)> {
         spec.hour,
     )?;
     loaded.data = paths.data.clone();
+    loaded.cache = paths.cache.clone();
     tracing::info!(
         map = id,
         biome = map.biome(),
@@ -361,6 +364,7 @@ fn assemble(
             pack,
             // Set by the caller.
             data: std::path::PathBuf::new(),
+            cache: std::path::PathBuf::new(),
             upload: None,
             effects: Some(effects),
             day,
@@ -544,6 +548,7 @@ pub fn prepare(
         None,
     )?;
     loaded.data = paths.data.clone();
+    loaded.cache = paths.cache.clone();
     progress(Stage::Gpu, 0.85);
     tracing::info!(
         map = %request.map,

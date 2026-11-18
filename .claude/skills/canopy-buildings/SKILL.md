@@ -200,7 +200,7 @@ Up to 8 effect lights show at once, and looping state effects of buildings and u
 ```bash
 cargo run -q --release -p canopy-cook -- --data "$PWD" --out target/cooked
 cargo build -q --release -p canopy
-./target/release/canopy shot --data "$PWD" --map beetle-bench --play \
+./target/release/canopy shot --data "$PWD" --map test-beetles --play \
   --input "select:<definition id fragment>;cmd:research:<research id>;ticks:60" \
   --camera <x>,<z>,0.9 --hour 12 --out <scratchpad>/<name>.png
 ```
@@ -215,8 +215,8 @@ Capture:
 - other player colours: place the building with `owner: player.N`.
 
 The play camera clamps zoom, so crop full-resolution captures for detail. Benches:
-- `base/maps/showcase/beetle-bench.utcm` (`tools/maps/beetle_bench.py`): flat, sandbox, a hall stocked with 20k;
-- `ant-bench` (`tools/maps/ant_bench.py`), the same for the ants.
+- `base/maps/test/test-beetles.utcm` (`tools/maps/beetle_bench.py`): flat, sandbox, a hall stocked with 20k;
+- `test-ants` (`tools/maps/ant_bench.py`), the same for the ants.
 
 Sandbox maps spawn no start setup, so stock comes from the placed hall's `initialState.inventory`.
 

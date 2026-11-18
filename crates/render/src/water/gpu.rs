@@ -180,10 +180,50 @@ impl WaterGpu {
                 depth_or_array_layers: 1,
             },
         );
+        // The flow per cell (rivers, D191), or one still texel.
+        let flowing = water.flow.len() == (span * span * 4) as usize;
+        let (flow_side, flow_bytes) = if flowing {
+            (span, water.flow.clone())
+        } else {
+            (1, vec![128, 128, 0, 0])
+        };
+        let flow_texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("water flow"),
+            size: wgpu::Extent3d {
+                width: flow_side,
+                height: flow_side,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba8Unorm,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+        queue.write_texture(
+            flow_texture.as_image_copy(),
+            &flow_bytes,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(flow_side * 4),
+                rows_per_image: None,
+            },
+            wgpu::Extent3d {
+                width: flow_side,
+                height: flow_side,
+                depth_or_array_layers: 1,
+            },
+        );
         let info = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("water info"),
             contents: bytemuck::bytes_of(&WaterInfo {
-                grid: [terrain.origin, span as f32, (span + 1) as f32, 0.0],
+                grid: [
+                    terrain.origin,
+                    span as f32,
+                    (span + 1) as f32,
+                    if flowing { 1.0 } else { 0.0 },
+                ],
             }),
             usage: wgpu::BufferUsages::UNIFORM,
         });
@@ -192,7 +232,9 @@ impl WaterGpu {
             contents: bytemuck::cast_slice(&mesh.indices),
             usage: wgpu::BufferUsages::INDEX,
         });
-        let mut bytes = u64::from(n * n) * 4 + mesh.indices.len() as u64 * 4;
+        let mut bytes = u64::from(n * n) * 4
+            + mesh.indices.len() as u64 * 4
+            + u64::from(flow_side * flow_side) * 4;
         let clamp_linear = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("water clamp"),
             mag_filter: wgpu::FilterMode::Linear,
@@ -212,6 +254,7 @@ impl WaterGpu {
                 ),
                 entry(1, vf, uniform()),
                 entry(2, frag, SAMPLER),
+                entry(3, frag, tex(FILTERABLE)),
             ],
         });
         let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -231,6 +274,12 @@ impl WaterGpu {
                 wgpu::BindGroupEntry {
                     binding: 2,
                     resource: wgpu::BindingResource::Sampler(&clamp_linear),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: wgpu::BindingResource::TextureView(
+                        &flow_texture.create_view(&Default::default()),
+                    ),
                 },
             ],
         });

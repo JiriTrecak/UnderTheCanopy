@@ -71,6 +71,11 @@ struct Frame {
     cascade_bias: vec4f,
     // The ground's picture's coarse level, as `ground_picture` the fine one
     ground_picture_far: vec4f,
+    // The ground's baked light (bake.rs `GroundLight`, D186): x and z of texel 0's low corner,
+    // 1 / its texel in metres, 1 when there is one; its texels along x and z, its first word
+    // in `volume_light` (as bits)
+    ground_light: vec4f,
+    ground_light_size: vec4f,
 }
 
 // Where the ground's picture (landscape.rs `GroundPicture`, Unreal's virtual texture of the
@@ -239,6 +244,54 @@ fn screen_occlusion(frag: vec2f) -> f32 {
     let k = bitcast<u32>(frame.environment[2].w) + u32(frag.y) * width + u32(frag.x);
     let w = volume_light[k / 2u];
     return bitcast<f32>(select(w.x, w.y, (k & 1u) == 1u));
+}
+
+// The ground's baked light at a point (bake.rs `GroundLight`, D186): its bounce (as a
+// lightmap's light) and its sky (bent normal, share seen), bilinear between the texels baked
+// at the point's height; `found` is false off the ground (a wall, a cliff's foot), which the
+// probes light instead.
+struct GroundLight {
+    light: vec3f,
+    sky: vec4f,
+    found: bool,
+}
+
+fn ground_light_at(world: vec3f) -> GroundLight {
+    var out = GroundLight(vec3f(0.0), vec4f(0.0, 1.0, 0.0, 1.0), false);
+    let g = frame.ground_light;
+    if (g.w < 0.5) {
+        return out;
+    }
+    let size = vec2i(frame.ground_light_size.xy);
+    let first = bitcast<u32>(frame.ground_light_size.z);
+    let t = (world.xz - g.xy) * g.z - 0.5;
+    let i = vec2i(floor(t));
+    let f = t - floor(t);
+    var sum = vec4f(0.0);
+    var bent = vec3f(0.0);
+    var weight = 0.0;
+    for (var c = 0; c < 4; c++) {
+        let at = clamp(i + vec2i(c & 1, c >> 1), vec2i(0), size - 1);
+        // four words a texel, read as two pairs
+        let k = first + 4u * (u32(at.y) * u32(size.x) + u32(at.x));
+        let a = volume_light[k / 2u];
+        let b = volume_light[k / 2u + 1u];
+        let light = vec4f(unpack2x16float(a.x), unpack2x16float(a.y));
+        let sky = vec4f(unpack2x16float(b.x), unpack2x16float(b.y));
+        // the texel's own height: half a metre off it, a fragment is not this ground
+        let near = 1.0 - smoothstep(0.5, 1.0, abs(world.y - sky.w));
+        let w = select(1.0 - f.x, f.x, (c & 1) == 1) * select(1.0 - f.y, f.y, (c >> 1) == 1) * near;
+        sum += light * w;
+        bent += sky.xyz * w;
+        weight += w;
+    }
+    if (weight < 1e-3) {
+        return out;
+    }
+    out.light = sum.rgb / weight;
+    out.sky = vec4f(normalize(bent + vec3f(0.0, 1e-5, 0.0)), sum.a / weight);
+    out.found = true;
+    return out;
 }
 
 // One word of the fog slab's shape map (after the volume's light in `volume_light`).

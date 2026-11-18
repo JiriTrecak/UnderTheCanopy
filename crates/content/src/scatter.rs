@@ -27,9 +27,14 @@ pub struct ScatterSet {
     pub name: String,
     /// The scenery it lays, each as often as its weight against the others'.
     pub pieces: Vec<ScatterPiece>,
-    /// The scale each piece is laid at, picked between the two (default 0.7–1.3).
+    /// The scale each piece is laid at, picked between the two (default 0.7–1.3); a
+    /// piece with its own `scale` takes that instead.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scale: Option<[f64; 2]>,
+    /// Lays on closed ground too (rock, the frame's tops), never on water or the void:
+    /// a set for decorating what nobody walks on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub on_closed: Option<bool>,
 }
 
 /// One piece of a set.
@@ -45,11 +50,19 @@ pub struct ScatterPiece {
     /// the widest side of its largest blocker, or 1 m without any).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub radius: Option<f64>,
+    /// The scale this piece is laid at, picked between the two, in place of the set's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scale: Option<[f64; 2]>,
 }
 
 impl ScatterPiece {
     pub fn weight(&self) -> f64 {
         self.weight.unwrap_or(1.0)
+    }
+
+    /// The scale range it is laid at in `set`: its own, or the set's.
+    pub fn scale_in(&self, set: &ScatterSet) -> [f64; 2] {
+        self.scale.unwrap_or(set.scale())
     }
 }
 
@@ -57,6 +70,11 @@ impl ScatterSet {
     /// The scale range it lays its pieces at.
     pub fn scale(&self) -> [f64; 2] {
         self.scale.unwrap_or(SCALE)
+    }
+
+    /// Whether it lays on closed ground too.
+    pub fn on_closed(&self) -> bool {
+        self.on_closed.unwrap_or(false)
     }
 }
 
@@ -108,8 +126,9 @@ fn problems(
     if set.pieces.is_empty() {
         found.push(("pieces".into(), "a set needs at least one piece".into()));
     }
-    let [low, high] = set.scale();
-    if !(0.05..=100.0).contains(&low) || !(low..=100.0).contains(&high) {
+    let sane =
+        |[low, high]: [f64; 2]| (0.05..=100.0).contains(&low) && (low..=100.0).contains(&high);
+    if !sane(set.scale()) {
         found.push((
             "scale".into(),
             "two scales from 0.05 to 100, the smaller first".into(),
@@ -125,6 +144,12 @@ fn problems(
         }
         if piece.radius.is_some_and(|r| !(r > 0.0 && r <= 64.0)) {
             found.push((at("radius"), "a radius above 0, at most 64 m".into()));
+        }
+        if piece.scale.is_some_and(|s| !sane(s)) {
+            found.push((
+                at("scale"),
+                "two scales from 0.05 to 100, the smaller first".into(),
+            ));
         }
     }
     found
@@ -166,9 +191,17 @@ mod tests {
         assert!(problems(&good, &by_id).is_empty());
         let bad = set(serde_json::json!([
             {"scenery": "scenery.clover"}, {"scenery": "scenery.pebble", "weight": 0},
-            {"scenery": "scenery.nope"}
+            {"scenery": "scenery.nope"}, {"scenery": "scenery.clover", "scale": [2.0, 1.0]}
         ]));
         let found = problems(&bad, &by_id);
-        assert_eq!(found.len(), 2, "{found:?}");
+        assert_eq!(found.len(), 3, "{found:?}");
+        assert_eq!(found[2].0, "pieces[3].scale");
+        // A piece's own scale replaces the set's for it alone.
+        let own = set(serde_json::json!([
+            {"scenery": "scenery.clover", "scale": [2.0, 3.0]}, {"scenery": "scenery.pebble"}
+        ]));
+        assert!(problems(&own, &by_id).is_empty());
+        assert_eq!(own.pieces[0].scale_in(&own), [2.0, 3.0]);
+        assert_eq!(own.pieces[1].scale_in(&own), SCALE);
     }
 }

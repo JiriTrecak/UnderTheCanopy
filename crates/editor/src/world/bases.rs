@@ -39,7 +39,12 @@ pub struct Spec {
 
 /// The turn that puts a hall's fruit towards the middle of the map from (`x`, `z`).
 pub fn towards_middle(map: &UtcMap, x: f64, z: f64) -> Turn {
-    let middle = f64::from(map.size) / 2.0;
+    towards_middle_of(map.size, x, z)
+}
+
+/// [`towards_middle`] on a map of `size` cells.
+pub fn towards_middle_of(size: u32, x: f64, z: f64) -> Turn {
+    let middle = f64::from(size) / 2.0;
     let angle = (middle - x).atan2(-(middle - z)); // clockwise from north (z = 0)
     let eighth = (angle / std::f64::consts::FRAC_PI_4).round() as i64;
     Turn::from_index(eighth.rem_euclid(8) as usize)
@@ -393,6 +398,27 @@ pub fn place_settings(ui: &mut egui::Ui, session: &mut Session) {
     });
 }
 
+/// How far (`x`, `z`) lies from the playable area's nearer side across and its nearer
+/// side down, named ("Top 34.5 m · Right 29.5 m"), so mirrored bases can be matched.
+pub fn edges(area: canopy_content::map::Playable, x: f64, z: f64) -> String {
+    let (left, top) = (x - f64::from(area.x), z - f64::from(area.z));
+    let (right, bottom) = (
+        f64::from(area.x + area.width) - x,
+        f64::from(area.z + area.height) - z,
+    );
+    let (down, down_name) = if top <= bottom {
+        (top, "Top")
+    } else {
+        (bottom, "Bottom")
+    };
+    let (across, across_name) = if left <= right {
+        (left, "Left")
+    } else {
+        (right, "Right")
+    };
+    format!("{down_name} {down:.1} m · {across_name} {across:.1} m")
+}
+
 /// The selected base's panel: kind and player, fruit kind, Nectar, decal and turn; each
 /// change one undo step.
 pub fn panel(
@@ -456,18 +482,26 @@ pub fn panel(
             .definition(id)
             .map_or(id.to_string(), |d| d.name.clone())
     };
-    egui::ComboBox::from_id_salt(("base fruit", id))
-        .selected_text(name_of(base.fruit.as_str()))
-        .show_ui(ui, |ui| {
-            for d in &kinds {
-                if ui
-                    .selectable_label(d.id == base.fruit, d.name.as_str())
-                    .clicked()
-                {
-                    changed.fruit = d.id.clone();
-                }
+    let items: Vec<(String, String, Option<String>)> = kinds
+        .iter()
+        .map(|d| (d.id.to_string(), name_of(d.id.as_str()), None))
+        .collect();
+    let palette = &mut session.blocks.palette;
+    let fruit = base.fruit.to_string();
+    if let Some(chosen) =
+        super::gallery::picture_dropdown(ui, "Fruit", &fruit, &items, |ui, r, id| {
+            let icon = content
+                .definition(id.as_str())
+                .map(|d| format!("{}/image.png", d.icon.as_str()));
+            let texture = icon.and_then(|e| palette.icon(ui.ctx(), &e));
+            if !super::gallery::image(ui, r, texture) {
+                super::gallery::sign(ui, r, crate::icons::Icon::Place);
             }
-        });
+        })
+        && let Some(d) = kinds.iter().find(|d| d.id.as_str() == chosen)
+    {
+        changed.fruit = d.id.clone();
+    }
     // Nectar: the kind's yield unless set.
     let default = content
         .definition(base.fruit.as_str())
@@ -497,19 +531,29 @@ pub fn panel(
         Some(d) => format!("{} · {}", d.set, d.piece),
         None => "None".into(),
     };
-    egui::ComboBox::from_id_salt(("base decal", id))
-        .selected_text(shown(&base.decal))
-        .show_ui(ui, |ui| {
-            if ui.selectable_label(base.decal.is_none(), "None").clicked() {
-                changed.decal = None;
+    let mut items: Vec<(Option<BaseDecal>, String, Option<String>)> =
+        vec![(None, "None".into(), None)];
+    items.extend(decals(&sets).into_iter().map(|d| {
+        let name = d.piece.replace('-', " ");
+        let hover = shown(&Some(d.clone()));
+        (Some(d), name, Some(hover))
+    }));
+    let palette = &mut session.blocks.palette;
+    if let Some(chosen) =
+        super::gallery::picture_dropdown(ui, "Decal", &base.decal, &items, |ui, r, d| {
+            let piece = d.as_ref().and_then(|d| {
+                let s = sets.iter().position(|s| s.id == d.set)?;
+                let (i, _) = sets[s].piece(&d.piece)?;
+                Some(super::palette::Choice::Piece(s as u8, i as u16))
+            });
+            match piece {
+                Some(choice) => super::strip::picture(ui, palette, r, choice),
+                None => super::gallery::sign(ui, r, crate::icons::Icon::Eraser),
             }
-            for d in decals(&sets) {
-                let on = base.decal.as_ref() == Some(&d);
-                if ui.selectable_label(on, shown(&Some(d.clone()))).clicked() {
-                    changed.decal = Some(d);
-                }
-            }
-        });
+        })
+    {
+        changed.decal = chosen;
+    }
     // Which side the fruit sits on.
     label(ui, "Fruit side (Q, E turn it)");
     ui.horizontal_wrapped(|ui| {
@@ -523,6 +567,11 @@ pub fn panel(
     ui.add_space(6.0);
     ui.label(
         egui::RichText::new(format!("Hall spot {} , {}", base.x, base.z))
+            .size(11.5)
+            .color(MUTED),
+    );
+    ui.label(
+        egui::RichText::new(edges(map.playable_area(), base.x, base.z))
             .size(11.5)
             .color(MUTED),
     );

@@ -12,11 +12,15 @@ use crate::map::view::{Docs, step};
 use crate::tabs::Edit;
 use crate::theme::*;
 use crate::widgets::eyebrow;
-use canopy_content::map::blocks::{BLOCK, Block, BlockKind, Blocks};
+use canopy_content::map::blocks::{Block, BlockKind, Blocks};
 use canopy_content::map::{DAY_MINUTES, MAP_HALO, MAX_DAY_MINUTES, WeatherKind};
-use egui::{RichText, Sense, Ui, vec2};
+use egui::{Color32, RichText, Sense, Ui, vec2};
 use serde_json::{Value, json};
 use std::path::Path;
+
+/// Cells a map's playable size and its place in the map step by: four, so the building
+/// lattice and every grid keep their places when it grows or shrinks.
+const SIZE_STEP: u32 = 4;
 
 /// A biome the picker offers: id, name, what it is about, its picture (a pack entry).
 #[derive(Debug, Clone)]
@@ -127,7 +131,9 @@ pub fn show(
             match session.blocks.category {
                 Category::Map => map_settings(ui, session, content, docs, package, &mut edits),
                 Category::Debug => debug(ui, session),
-                Category::Select => select(ui, session, content, docs, &mut edits),
+                Category::Select | Category::Measure => {
+                    select(ui, session, content, docs, &mut edits)
+                }
                 _ => match super::toolbar::sub(&session.blocks) {
                     Some(Sub::Lights) => {
                         super::strip::heading(ui, "Doodads", "Lights");
@@ -140,6 +146,18 @@ pub fn show(
                     }
                     Some(Sub::Patch) => {
                         super::patch::panel(ui, session, content, docs, &mut edits);
+                    }
+                    Some(Sub::Outlines) => super::outlines::panel(ui, session, &mut edits),
+                    Some(Sub::Rivers) => super::rivers::panel(ui, session, &mut edits),
+                    Some(Sub::Hills) => super::hills::panel(ui, session, &mut edits),
+                    // The Ramp tool holding a ramp (a click on one): its panel.
+                    Some(Sub::Ramps | Sub::Edges)
+                        if session.blocks.tool == super::BlockTool::Ramp
+                            && session.blocks.ramp_selected.is_some() =>
+                    {
+                        if let Some(index) = session.blocks.ramp_selected {
+                            super::ramps::panel(ui, session, index, &mut edits);
+                        }
                     }
                     Some(sub) => super::strip::panel(ui, session, sub),
                     None => {}
@@ -256,7 +274,7 @@ fn map_settings(
                     );
                 });
             });
-            *value -= *value % BLOCK;
+            *value -= *value % SIZE_STEP;
         };
     number(
         ui,
@@ -532,8 +550,21 @@ fn select(
         super::ramps::panel(ui, session, index, edits);
         return;
     }
+    let measuring = super::layout::measuring(&session.blocks);
     if items.is_empty() {
-        super::strip::heading(ui, "Select", "Nothing selected");
+        if measuring {
+            super::strip::heading(ui, "Layout", "Measure");
+            ui.label(
+                RichText::new(
+                    "Select places to measure the walk between them; one alone, its walk to every start.",
+                )
+                .size(11.5)
+                .color(MUTED),
+            );
+            hero_speed(ui, content);
+        } else {
+            super::strip::heading(ui, "Select", "Nothing selected");
+        }
         ui.label(
             RichText::new(
                 "Click a start, unit, building, prop, camera or ramp; drag a box round several; Shift adds or removes.",
@@ -557,6 +588,9 @@ fn select(
         ui.add_space(8.0);
         super::strip::precision(ui, session);
         return;
+    }
+    if measuring {
+        measures(ui, session, content);
     }
     // What to do with it: turn, delete, how it snaps.
     ui.horizontal(|ui| {
@@ -592,12 +626,88 @@ fn select(
     }
 }
 
+/// The hero speed Measure's walk times are taken at.
+fn hero_speed(ui: &mut Ui, content: Option<&canopy_content::Content>) {
+    let text = match content.and_then(super::layout::hero_speed) {
+        Some(v) => format!("Walk times at a hero's speed, {v:.1} m/s."),
+        None => "No hero walks: no walk times.".to_string(),
+    };
+    ui.label(RichText::new(text).size(11.5).color(FAINT));
+}
+
+/// Measure's walks between what is selected: from, to, length and walk time.
+fn measures(ui: &mut Ui, session: &Session, content: Option<&canopy_content::Content>) {
+    super::strip::heading(ui, "Layout", "Measure");
+    let walks = session.blocks.layout.measured();
+    if walks.is_empty() {
+        ui.label(RichText::new("Measuring…").size(11.5).color(MUTED));
+    }
+    let speed = content.and_then(super::layout::hero_speed);
+    for (from, to, metres, _) in &walks {
+        ui.horizontal(|ui| {
+            ui.label(
+                RichText::new(format!("{from} → {to}"))
+                    .size(11.5)
+                    .color(SOFT),
+            );
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.label(
+                    RichText::new(super::layout::walk_label(*metres, speed))
+                        .size(11.5)
+                        .color(TEXT),
+                );
+            });
+        });
+    }
+    hero_speed(ui, content);
+    ui.add_space(10.0);
+}
+
 /// An atmosphere the picker offers: id, name, what it is about.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AtmosphereInfo {
     pub id: String,
     pub name: String,
     pub description: String,
+    /// Its sky, sun and lower hemisphere colours, linear (none where it takes its base's).
+    pub colors: [Option<[f32; 3]>; 3],
+}
+
+/// An atmosphere's swatch in `rect`: its sky fading into the light from below, its sun.
+fn atmosphere_swatch(ui: &Ui, rect: egui::Rect, atmosphere: Option<&AtmosphereInfo>) {
+    let display = |c: [f32; 3]| {
+        let s = |v: f32| {
+            (canopy_render::environment::linear_to_srgb(v.clamp(0.0, 1.0)) * 255.0).round() as u8
+        };
+        Color32::from_rgb(s(c[0]), s(c[1]), s(c[2]))
+    };
+    let [sky, sun, lower] = atmosphere.map_or([None; 3], |a| a.colors);
+    let (Some(sky), Some(lower)) = (sky, lower) else {
+        super::gallery::sign(ui, rect, crate::icons::Icon::Atmosphere);
+        return;
+    };
+    let mut mesh = egui::Mesh::default();
+    let (top, bottom) = (display(sky), display(lower));
+    mesh.colored_vertex(rect.left_top(), top);
+    mesh.colored_vertex(rect.right_top(), top);
+    mesh.colored_vertex(rect.right_bottom(), bottom);
+    mesh.colored_vertex(rect.left_bottom(), bottom);
+    mesh.add_triangle(0, 1, 2);
+    mesh.add_triangle(0, 2, 3);
+    ui.painter().add(egui::Shape::mesh(mesh));
+    if let Some(sun) = sun {
+        let at = rect.lerp_inside(vec2(0.68, 0.34));
+        let r = rect.width() * 0.16;
+        ui.painter()
+            .circle_filled(at, r * 1.8, display(sun).gamma_multiply(0.25));
+        ui.painter().circle_filled(at, r, display(sun));
+    }
+    ui.painter().rect_stroke(
+        rect,
+        4,
+        egui::Stroke::new(1.0, Color32::from_black_alpha(80)),
+        egui::StrokeKind::Inside,
+    );
 }
 
 /// One undo step setting (or, for `None`, removing) fields of the map's
@@ -696,6 +806,14 @@ fn atmosphere_picker(
 ) -> Option<Option<String>> {
     let atmospheres = session.blocks.atmospheres.clone();
     let shown = current.and_then(|c| atmospheres.iter().find(|a| a.id == c));
+    // The biome's own: the atmosphere named for it.
+    let biome = session
+        .map
+        .as_ref()
+        .map_or_else(|| "wood-grave".to_string(), |m| m.biome().to_string());
+    let own = atmospheres
+        .iter()
+        .find(|a| a.id == format!("atmosphere.{biome}"));
     let width = ui.available_width();
     let (rect, response) = ui.allocate_exact_size(vec2(width, 44.0), Sense::click());
     response
@@ -712,15 +830,18 @@ fn atmosphere_picker(
         (Some(_), Some(a)) => a.name.clone(),
         (Some(id), None) => id.to_string(),
     };
+    let swatch = egui::Rect::from_min_size(rect.min + vec2(6.0, 6.0), vec2(32.0, 32.0));
+    atmosphere_swatch(ui, swatch, shown.or(own));
+    let text = egui::Rect::from_min_max(egui::pos2(swatch.right() + 8.0, rect.top()), rect.max);
     ui.painter().text(
-        rect.left_top() + vec2(10.0, 7.0),
+        text.left_top() + vec2(0.0, 7.0),
         egui::Align2::LEFT_TOP,
         name,
         egui::FontId::proportional(13.0),
         TEXT,
     );
-    if let Some(a) = shown {
-        describe(ui, rect.shrink2(vec2(10.0, 0.0)), &a.description);
+    if let Some(a) = shown.or(own) {
+        describe(ui, text.shrink2(vec2(2.0, 0.0)), &a.description);
     }
     let mut chosen = None;
     egui::Popup::from_toggle_button_response(&response)
@@ -749,14 +870,21 @@ fn atmosphere_picker(
                             ui.painter()
                                 .rect_filled(rect, 6, if on { SELECTED } else { RAISED });
                         }
+                        let swatch =
+                            egui::Rect::from_min_size(rect.min + vec2(6.0, 7.0), vec2(32.0, 32.0));
+                        atmosphere_swatch(ui, swatch, Some(a));
+                        let text = egui::Rect::from_min_max(
+                            egui::pos2(swatch.right() + 8.0, rect.top()),
+                            rect.max,
+                        );
                         ui.painter().text(
-                            rect.left_top() + vec2(8.0, 5.0),
+                            text.left_top() + vec2(0.0, 5.0),
                             egui::Align2::LEFT_TOP,
                             &a.name,
                             egui::FontId::proportional(13.0),
                             TEXT,
                         );
-                        describe(ui, rect.shrink2(vec2(8.0, 0.0)), &a.description);
+                        describe(ui, text.shrink2(vec2(2.0, 0.0)), &a.description);
                         let row = if a.description.is_empty() {
                             row
                         } else {
@@ -983,34 +1111,35 @@ fn resize(session: &Session, docs: &Docs, size: [u32; 3]) -> Option<Edit> {
     let old = Blocks::of(&map.authoring.terrain)?.ok()?;
     let total = total_size(size)?;
     let [width, height, _] = size;
-    let snap = |v: u32| v - v % BLOCK;
+    let snap = |v: u32| v - v % SIZE_STEP;
     let (x, z) = (snap((total - width) / 2), snap((total - height) / 2));
     let area = map.playable_area();
-    // How far everything moves (whole blocks).
+    // How far everything moves (whole steps, so the building lattice holds).
     let (dx, dz) = (
         i64::from(x) - i64::from(area.x),
         i64::from(z) - i64::from(area.z),
     );
-    let (cx, cz) = (
-        (dx / i64::from(BLOCK)) as i32,
-        (dz / i64::from(BLOCK)) as i32,
-    );
+    let (cx, cz) = (dx as i32, dz as i32);
     let mut blocks = Blocks::flat(total);
     let side = blocks.side as i32;
-    let b = BLOCK as i32;
     let halo = MAP_HALO as i32;
+    // The base layer under the outlines (D191) moves; the outlines are laid on it again.
+    let mut under = old.clone();
+    if let Some(base) = old.base.clone().filter(|b| b.len() == old.columns.len()) {
+        under.columns = base;
+    }
     for column_z in 0..side {
         for column_x in 0..side {
             let (ox, oz) = (column_x - cx, column_z - cz);
-            let block = match old.get(ox, oz) {
+            let block = match under.get(ox, oz) {
                 Some(block) => block,
                 None => {
                     // New ground: open inside the playable area, forest in the border.
-                    let (wx, wz) = (column_x * b - halo, column_z * b - halo);
+                    let (wx, wz) = (column_x - halo, column_z - halo);
                     let inside = wx >= x as i32
                         && wz >= z as i32
-                        && wx + b <= (x + width) as i32
-                        && wz + b <= (z + height) as i32;
+                        && wx < (x + width) as i32
+                        && wz < (z + height) as i32;
                     let mut block = Block::ground(1);
                     if !inside {
                         block.kind = BlockKind::Wall;
@@ -1020,19 +1149,6 @@ fn resize(session: &Session, docs: &Docs, size: [u32; 3]) -> Option<Edit> {
             };
             blocks.set(column_x, column_z, block);
         }
-    }
-    if let Some(paint) = &old.paint {
-        let (old_cells, cells) = (old.cells() as i64, blocks.cells() as i64);
-        let mut moved = vec![0u8; (cells * cells) as usize];
-        for z in 0..cells {
-            for x in 0..cells {
-                let (ox, oz) = (x - dx, z - dz);
-                if (0..old_cells).contains(&ox) && (0..old_cells).contains(&oz) {
-                    moved[(z * cells + x) as usize] = paint[(oz * old_cells + ox) as usize];
-                }
-            }
-        }
-        blocks.paint = Some(moved);
     }
     // The ramps (D160) move with the ground; those left outside go.
     blocks.ramps = old
@@ -1045,6 +1161,73 @@ fn resize(session: &Session, docs: &Docs, size: [u32; 3]) -> Option<Edit> {
         })
         .filter(|r| r.x >= 0 && r.z >= 0 && r.x <= total as i32 && r.z <= total as i32)
         .collect();
+    // The outlines (D191) move with the ground; those left off the map go.
+    let reach = (-(MAP_HALO as f32))..=(total + MAP_HALO) as f32;
+    blocks.outlines = old
+        .outlines
+        .iter()
+        .map(|o| canopy_content::map::outline::Outline {
+            points: o
+                .points
+                .iter()
+                .map(|p| [p[0] + dx as f32, p[1] + dz as f32])
+                .collect(),
+            ..o.clone()
+        })
+        .filter(|o| o.points.iter().flatten().all(|v| reach.contains(v)))
+        .collect();
+    // Their lakes and ramps go with them (keyed by the outline, along its curve); rivers
+    // and hills move with the ground, those left off the map go.
+    let moved = |points: &[[f32; 2]]| -> Option<Vec<[f32; 2]>> {
+        let points: Vec<[f32; 2]> = points
+            .iter()
+            .map(|p| [p[0] + dx as f32, p[1] + dz as f32])
+            .collect();
+        points
+            .iter()
+            .flatten()
+            .all(|v| reach.contains(v))
+            .then_some(points)
+    };
+    blocks.curves = old.curves.clone();
+    blocks.curves.rivers = old
+        .curves
+        .rivers
+        .iter()
+        .filter_map(|r| {
+            Some(canopy_content::map::curves::River {
+                points: moved(&r.points)?,
+                ..r.clone()
+            })
+        })
+        .collect();
+    blocks.curves.hills = old
+        .curves
+        .hills
+        .iter()
+        .filter_map(|h| {
+            Some(canopy_content::map::curves::Hill {
+                points: moved(&h.points)?,
+                ..h.clone()
+            })
+        })
+        .collect();
+    blocks.curves.prune(&blocks.outlines);
+    // The sculpted ground (D122) moves with it, a corner a cell (the hills' part with it).
+    if let Some(shape) = &old.shape {
+        let (n_old, n_new) = (old.corners() as i64, blocks.corners() as i64);
+        let mut moved = vec![0i16; (n_new * n_new) as usize];
+        for j in 0..n_new {
+            for i in 0..n_new {
+                let (oi, oj) = (i - dx, j - dz);
+                if (0..n_old).contains(&oi) && (0..n_old).contains(&oj) {
+                    moved[(j * n_new + i) as usize] = shape[(oj * n_old + oi) as usize];
+                }
+            }
+        }
+        blocks.shape = moved.iter().any(|&v| v != 0).then_some(moved);
+    }
+    blocks.lay_outlines();
     let terrain = blocks.terrain(total);
     let (span, vertices) = (terrain.span(), terrain.vertices());
     let map_doc = session.path("map.json");
@@ -1153,13 +1336,38 @@ fn resize(session: &Session, docs: &Docs, size: [u32; 3]) -> Option<Edit> {
         grid("water-flow", Sample::Rgba8, span, &terrain.water_flow.0),
     ];
     if let Some(blocks) = &terrain.blocks {
-        commands.push(grid("blocks", Sample::Rgba8, span / BLOCK, &blocks.0));
+        commands.push(grid("blocks", Sample::Rgba8, span, &blocks.0));
     }
     if let Some(blocked) = &terrain.blocked {
         commands.push(grid("blocked", Sample::U8, span, &blocked.0));
     }
-    if let Some(paint) = &terrain.block_paint {
-        commands.push(grid("block-paint", Sample::U8, span, &paint.0));
+    if old.shape.is_some() {
+        let document = session.path("terrain/shape.grid");
+        commands.push(match &terrain.shape {
+            Some(shape) => {
+                let n = canopy_content::map::shape::corners(total) as u32;
+                Command::Grid {
+                    document,
+                    element: Sample::I16,
+                    width: n,
+                    height: n,
+                    bytes: shape.0.clone(),
+                }
+            }
+            None => Command::Delete { document },
+        });
+    }
+    if !old.curves.is_empty() {
+        let document = session.path(canopy_content::map::package::CURVES_FILE);
+        commands.push(if terrain.curves.is_empty() {
+            Command::Delete { document }
+        } else {
+            set(
+                &document,
+                "",
+                serde_json::to_value(&terrain.curves).unwrap_or_default(),
+            )
+        });
     }
     if !old.ramps.is_empty() {
         let document = session.path(canopy_content::map::package::RAMPS_FILE);
@@ -1167,6 +1375,28 @@ fn resize(session: &Session, docs: &Docs, size: [u32; 3]) -> Option<Edit> {
             Command::Delete { document }
         } else {
             set(&document, "/ramps", json!(terrain.ramps))
+        });
+    }
+    if !old.outlines.is_empty() {
+        let document = session.path(canopy_content::map::package::OUTLINES_FILE);
+        commands.push(if terrain.outlines.is_empty() {
+            Command::Delete { document }
+        } else {
+            set(&document, "/outlines", json!(terrain.outlines))
+        });
+    }
+    if old.has_layers() {
+        use canopy_content::map::package::BLOCKS_BASE_FILE;
+        let base = session.path(BLOCKS_BASE_FILE);
+        commands.push(match &terrain.blocks_base {
+            Some(grid) => Command::Grid {
+                document: base,
+                element: Sample::Rgba8,
+                width: span,
+                height: span,
+                bytes: grid.0.clone(),
+            },
+            None => Command::Delete { document: base },
         });
     }
     let mut edit = step(session, "Map size", commands);

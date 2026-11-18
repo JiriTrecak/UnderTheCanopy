@@ -43,8 +43,8 @@ profile *args: cook
 lab *args:
     cargo run -q --release -p canopy-sim --example lab -- --data "{{justfile_directory()}}" {{args}}
 
-# Simulation cost of a real match per tick and per step: `just bench-sim` (a crowd battle of 50 a player on frozen-dream), or e.g. `just bench-sim --map frozen-dream --ai 2 --ticks 4000`
-bench-sim *args="--map frozen-dream --crowd 50 --ticks 1600":
+# Simulation cost of a real match per tick and per step: `just bench-sim` (a crowd battle of 50 a player on test-match), or e.g. `just bench-sim --map test-match --ai 2 --ticks 4000`
+bench-sim *args="--map test-match --crowd 50 --ticks 1600":
     cargo run -q --release -p canopy-sim --example match_bench -- --data "{{justfile_directory()}}" {{args}}
 
 # Play a mission headless with its autoplay plan (docs/campaign.md, Autoplay): `just autoplay <mission id or .utcm path> [--seed n] [--talk] [--verify]`

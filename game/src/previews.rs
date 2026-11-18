@@ -460,11 +460,11 @@ fn build_stage(
         "create_map",
         json!({"id": STAGE, "name": "Preview stage", "size": size, "biome": BIOME, "folder": FOLDER}),
     )?;
-    // A new map's starts go: the stage's main base is its player's own.
+    // A new map's bases and starts go: the stage's main base is its player's own.
     let middle = f64::from(size) / 2.0;
     run(
         "map_remove",
-        json!({"map": STAGE, "x": middle, "z": middle, "radius": f64::from(size), "what": ["starts"]}),
+        json!({"map": STAGE, "x": middle, "z": middle, "radius": f64::from(size), "what": ["starts", "bases"]}),
     )?;
     for slot in slots {
         let [x, z] = slot.at;
@@ -597,6 +597,39 @@ fn paint(
     }
 }
 
+/// Paints biome layer `layer` whole over the square `half` metres round (`x`, `z`) (D188).
+fn paint_soil(
+    terrain: &mut canopy_content::map::TerrainData,
+    x: f32,
+    z: f32,
+    half: f32,
+    layer: u8,
+) {
+    use canopy_content::map::paint::Paint;
+    let mut paint = terrain
+        .weights
+        .as_ref()
+        .and_then(|g| Paint::decode(g, terrain.size).ok())
+        .unwrap_or_else(|| Paint::empty(terrain.size, 0));
+    let layer = usize::from(layer);
+    if layer == 0 {
+        return;
+    }
+    paint.ensure(layer);
+    let side = paint.side;
+    for j in 0..side {
+        for i in 0..side {
+            let [px, pz] = Paint::at(i, j);
+            if (px - x).abs() <= half && (pz - z).abs() <= half {
+                for (c, slice) in paint.layers.iter_mut().enumerate() {
+                    slice[j * side + i] = if c + 1 == layer { 255 } else { 0 };
+                }
+            }
+        }
+    }
+    terrain.weights = Some(paint.encode());
+}
+
 /// The stage's soils, grass, wall faces and single pieces, written into its package.
 fn finish_stage(dir: &Path, slots: &[Slot]) -> Result<()> {
     rewrite(dir, |map| {
@@ -605,7 +638,7 @@ fn finish_stage(dir: &Path, slots: &[Slot]) -> Result<()> {
             let [x, z] = slot.at;
             let terrain = &mut map.authoring.terrain;
             match &slot.what {
-                What::Soil(v) => paint(&mut terrain.ground, span, x, z, 12, *v),
+                What::Soil(v) => paint_soil(terrain, x, z, 12.0, *v),
                 What::Grass(v) => paint(&mut terrain.grass_cover, span, x, z, 9, *v),
                 What::Wall(v) => paint(&mut terrain.walls, span, x, z, 8, *v),
                 What::Scenery { id } => {

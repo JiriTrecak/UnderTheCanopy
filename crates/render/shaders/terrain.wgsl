@@ -1,38 +1,32 @@
-// Terrain: vertex-pulled chunks with stitched levels of detail, and the layered ground
-// (old `sourceTerrainShader`: base, tiled height-blended layers, atlas corner tiles,
-// biplanar cliffs), at most four layers per pixel. Building foundations (D44): the pad
-// and bank under each building, shaded as the ground they stand on.
+// Terrain: vertex-pulled chunks with stitched levels of detail, and the painted ground
+// (D188): the biome's layers by their painted weights, height blended and normalised as
+// Unreal's landscape layers, at most four layers per pixel. Building foundations (D44):
+// the pad and bank under each building, shaded as the ground they stand on.
 
 const CHUNK: u32 = 32u;
 const NO_LAYER: u32 = 255u;
 const KIND_BASE: u32 = 0u;
 const KIND_TILED: u32 = 1u;
-const KIND_ATLAS: u32 = 2u;
-const KIND_CLIFF: u32 = 3u;
 const NONE: u32 = 0xffffu;
 
 struct Layer {
-    // kind, albedo, normal, occlusion (array layers; NONE when absent)
+    // kind, albedo, normal (array layers; NONE when absent), 0
     kind: vec4u,
-    // tiled: tiling, blend, edge, breakup. atlas: columns, rows, atlas slot, 0.
-    // cliff: start slope, full slope, vertical size, 0
+    // tiling, height blend (Unreal's: 2 w - 1 + blend x height; 0 or less blends by
+    // weight alone), edge, breakup
     params: vec4f,
-    // rgb tint, a: painted
+    // rgb tint, a: 0
     tint: vec4f,
-    // tiled: fade (metres, the mask carries it), 1 with painted edges, 0, 0
-    soft: vec4f,
-    // atlas: the tile per corner mask. Tiled with painted edges: the first row holds the
-    // texture cells' slot, the sheet's albedo layer, and the lip's height and shadow as bits.
-    corners: array<vec4u, 4>,
+    // the texture's turn on the ground (cosine, sine) and its offset in repeats
+    frame: vec4f,
 }
 
 struct TerrainInfo {
     // origin, span, vertices, 1 / vertices
     grid: vec4f,
-    // texture cells: start x, start z, cell size; w: layer-list cell offset
-    cells: vec4f,
-    // texture cells x, z; layer count; the first cliff kit's rock albedo layer + 1 (0: no
-    // kit on the map)
+    // paint samples per side, samples per cell, 1 / samples per side, 0
+    paint: vec4f,
+    // 0, 0, layer count, the first cliff kit's rock albedo layer + 1 (0: no kit on the map)
     counts: vec4u,
     // painted ground: corner x, z, 1 / width, 1 / depth (zero width: none)
     overlay: vec4f,
@@ -52,8 +46,10 @@ struct Chunk {
 
 @group(1) @binding(0) var heights: texture_2d<f32>;
 @group(1) @binding(1) var normals: texture_2d<f32>;
+// the layers' painted weights, one slice each, at the paint's samples
 @group(1) @binding(2) var masks: texture_2d_array<f32>;
-@group(1) @binding(3) var atlas_cells: texture_2d_array<u32>;
+// the ground under the grass (grass.rs `under`), at the vertices
+@group(1) @binding(3) var under_grass: texture_2d_array<f32>;
 @group(1) @binding(4) var selection: texture_2d<u32>;
 @group(1) @binding(5) var albedo_tiles: texture_2d_array<f32>;
 @group(1) @binding(6) var normal_tiles: texture_2d_array<f32>;
@@ -193,84 +189,11 @@ fn edge_fray(p: vec2f) -> f32 {
     return value_noise(p * 2.1 + vec2f(11.3, 3.1)) * 0.6 + value_noise(p * 5.3 + vec2f(1.9, 23.7)) * 0.4 - 0.5;
 }
 
-fn density(w: f32, height: f32, blend: f32) -> f32 {
-    return smoothstep(0.0, 1.0, clamp((w + (height - 0.5) * 0.55 - 0.5) / max(blend, 0.00001) + 0.5, 0.0, 1.0));
-}
-
 // Tangent frame of the height-field normal: x → world x, y → world z, z → normal.
 fn ground_basis(n: vec3f) -> mat3x3f {
     let b = normalize(cross(vec3f(1.0, 0.0, 0.0), n));
     let t = normalize(cross(n, b));
     return mat3x3f(t, b, n);
-}
-
-// Painted edges (a tiled layer's `edges`, Warcraft III's corner tiles): how much of the
-// ground at `xz` the layer covers, from its sheet's tile for the texture cell's corner
-// mask (tile `m` at column m % 4, row m / 4). `soft` widens the read (in metres), for the
-// smooth shape of the lip; the read stays inside the tile, so neighbouring tiles of the
-// sheet never bleed in.
-fn edge_cover(layer: Layer, xz: vec2f, soft: f32) -> f32 {
-    let size = terrain.cells.z;
-    let grid = (xz - terrain.cells.xy) / size;
-    let cell = vec2i(floor(grid));
-    if (any(cell < vec2i(0)) || any(cell >= vec2i(terrain.counts.xy))) {
-        return 0.0;
-    }
-    let code = textureLoad(atlas_cells, vec2u(cell), layer.corners[0].x, 0).r;
-    let corners = code & 15u;
-    if (corners == 0u) {
-        return 0.0;
-    }
-    if (corners == 15u) {
-        return 1.0;
-    }
-    let reach = max(soft / size, 1.0 / 256.0);
-    let local = clamp(fract(grid), vec2f(reach * 0.5), vec2f(1.0 - reach * 0.5));
-    let uv = (vec2f(f32(corners % 4u), f32(corners / 4u)) + local) / 4.0;
-    let d = vec2f(reach / 4.0, 0.0);
-    return textureSampleGrad(albedo_tiles, tile_sampler, uv, layer.corners[0].y, d, d.yx).a;
-}
-
-// A layer's painted lip at `xz`: x its sharp coverage, yz the slope of the raised lip
-// (rise per metre along world x and z), w the shadow it throws on the ground beside it.
-// Only sharp reads, a few taps each: a softened read would have to stay clear of its
-// tile's border and leave the shape cut square there.
-fn edge_lip(layer: Layer, xz: vec2f, pixel: f32) -> vec4f {
-    let height = bitcast<f32>(layer.corners[0].z);
-    let shadow = bitcast<f32>(layer.corners[0].w);
-    let cover = edge_cover(layer, xz, pixel);
-    // The lip's shape: the coverage's change over a rounded bank about its height wide.
-    let e = clamp(height * 0.3, max(pixel, 0.05), 0.5);
-    var hx = 0.0;
-    var hz = 0.0;
-    for (var k = 1; k <= 2; k++) {
-        let d = e * f32(k);
-        hx += (edge_cover(layer, xz + vec2f(d, 0.0), pixel) - edge_cover(layer, xz - vec2f(d, 0.0), pixel)) / f32(k);
-        hz += (edge_cover(layer, xz + vec2f(0.0, d), pixel) - edge_cover(layer, xz - vec2f(0.0, d), pixel)) / f32(k);
-    }
-    let slope = vec2f(hx, hz) / (3.0 * e) * height;
-    // Its shadow: how much of the way towards the sun, as far as the lip's height reaches
-    // at the sun's angle, the layer covers (within EDGE_SHADOW_REACH, terrain/mod.rs).
-    let sun = frame.sun_direction.xyz;
-    let flat = length(sun.xz);
-    var shade = 0.0;
-    if (flat > 0.001 && shadow > 0.0 && cover < 1.0) {
-        let reach = min(height * flat / max(sun.y, 0.25), 1.4);
-        let towards = sun.xz / flat;
-        // Taps close enough together that the falloff shows no copies of the outline (only
-        // pixels by a painted edge run them).
-        var held = 0.0;
-        for (var k = 0; k < 14; k++) {
-            held += edge_cover(layer, xz + towards * reach * (f32(k) + 0.5) / 14.0, pixel);
-        }
-        shade = shadow * smoothstep(0.0, 0.8, held / 14.0) * (1.0 - cover);
-    }
-    return vec4f(cover, slope, shade);
-}
-
-fn corner_tile(layer: Layer, mask: u32) -> u32 {
-    let v = layer.corners[mask / 4u];
-    return v[mask % 4u];
 }
 
 struct Ground {
@@ -304,57 +227,13 @@ fn terrain_normal(xz: vec2f) -> vec3f {
     return normalize(textureSampleLevel(normals, clamp_sampler, mask_uv, 0.0).xyz);
 }
 
-// A cliff layer over `g` by `alpha`: its wall texture projected on the two vertical
-// planes that face `normal` most.
-fn cliff_over(
-    g0: Ground,
-    layer: Layer,
-    world: vec3f,
-    base_normal: vec3f,
-    dx: vec2f,
-    dy: vec2f,
-    height_dx: f32,
-    height_dy: f32,
-    alpha: f32,
-) -> Ground {
-    var g = g0;
-    let xz = world.xz;
-    let size = terrain.cells.z;
-    let vertical = layer.params.z;
-    let signs = select(vec2f(-1.0), vec2f(1.0), base_normal.xz >= vec2f(0.0));
-    let blend_x = abs(base_normal.x) / max(abs(base_normal.x) + abs(base_normal.z), 0.0001);
-    let uv_x = vec2f(-xz.y * signs.x / size, world.y / vertical);
-    let uv_z = vec2f(xz.x * signs.y / size, world.y / vertical);
-    let ddx_x = vec2f(-dx.y * signs.x / size, height_dx / vertical);
-    let ddy_x = vec2f(-dy.y * signs.x / size, height_dy / vertical);
-    let ddx_z = vec2f(dx.x * signs.y / size, height_dx / vertical);
-    let ddy_z = vec2f(dy.x * signs.y / size, height_dy / vertical);
-    let ax = sample_tile(layer.kind.y, 0u, uv_x, ddx_x, ddy_x);
-    let az = sample_tile(layer.kind.y, 0u, uv_z, ddx_z, ddy_z);
-    let nx = sample_tile(layer.kind.z, 1u, uv_x, ddx_x, ddy_x).rgb * 2.0 - 1.0;
-    let nz = sample_tile(layer.kind.z, 1u, uv_z, ddx_z, ddy_z).rgb * 2.0 - 1.0;
-    let ox = occlusion_of(layer, uv_x, ddx_x, ddy_x);
-    let oz = occlusion_of(layer, uv_z, ddx_z, ddy_z);
-    let wall_normal = normalize(mix(
-        vec3f(nz.x * signs.y, nz.y, nz.z * signs.y),
-        vec3f(nx.z * signs.x, nx.y, -nx.x * signs.x),
-        blend_x,
-    ));
-    let local_normal = transpose(ground_basis(base_normal)) * wall_normal;
-    var wall = mix(az, ax, blend_x);
-    wall = vec4f(wall.rgb * layer.tint.rgb, wall.a);
-    g.ar = mix(g.ar, wall, alpha);
-    g.nh = mix(g.nh, vec4f(local_normal * 0.5 + 0.5, 0.5), alpha);
-    g.om = mix(g.om, mix(oz, ox, blend_x), alpha);
-    g.painted = mix(g.painted, layer.tint.a, alpha);
-    return g;
-}
-
 // How much of the sky reaches the ground under a closed sward.
 const UNDER_GRASS_OCCLUSION: f32 = 0.4;
 
 // The composited ground at `world` (with the screen derivatives of its position) on a
-// surface facing `base_normal`: the cell's layers in order, cliffs gated by its slope.
+// surface facing `base_normal` (D188): the cell's layers by their painted weights (the base
+// takes what the others leave), each raised by its texture's height as Unreal's height
+// blend does (`2 w - 1 + blend x height`), then normalised.
 fn ground_at(
     world: vec3f,
     at: vec2f,
@@ -366,177 +245,91 @@ fn ground_at(
 ) -> Ground {
     let xz = world.xz;
     let origin = terrain.grid.x;
-    let vertices = terrain.grid.z;
     // Which layers and how much of each: read at `at` (the place itself, but for a wall's
     // top, which is the ground of the cell behind it); the textures at the place.
-    let mask_uv = (at - origin + 0.5) / vertices;
-    let slope = length(base_normal.xz) / max(base_normal.y, 0.0001);
+    let paint_uv = ((at - origin) * terrain.paint.y + 0.5) * terrain.paint.z;
     let span = u32(terrain.grid.y);
-    let cell = vec2u(clamp(floor(at - origin - terrain.cells.w), vec2f(0.0), vec2f(f32(span - 1u))));
+    let cell = vec2u(clamp(floor(at - origin), vec2f(0.0), vec2f(f32(span - 1u))));
     let slots = textureLoad(selection, cell, 0);
     // Where a layer with breakup reads its paint (computed once, on first need).
     var warp = vec2f(0.0);
     var fray = 0.0;
     var warped = false;
 
-    var g: Ground;
-    g.ar = vec4f(0.5, 0.5, 0.5, 1.0);
-    g.nh = vec4f(0.5, 0.5, 1.0, 0.5);
-    g.om = vec2f(1.0, 0.0);
-    g.painted = 0.0;
-    g.cover = 0.0;
-
-    for (var s = 0u; s < 4u; s++) {
+    // The painted weights of the cell's layers; the base (slot 0) takes the rest.
+    var weights = array<f32, 4>(0.0, 0.0, 0.0, 0.0);
+    var painted = 0.0;
+    for (var s = 1u; s < 4u; s++) {
         let id = slots[s];
         if (id == NO_LAYER) {
             break;
         }
         let layer = terrain.layers[id];
-        let kind = layer.kind.x;
-        let floor_slot = s == 0u;
-        // A tiled layer that covers the cell needs no weight; one with none here adds
-        // nothing, so its tiles are not read.
-        let covers = kind == KIND_BASE || (kind == KIND_TILED && floor_slot);
-        var weight0 = 1.0;
-        // The weight as painted (and faded), before the fray: a fading layer mixes in by it.
-        var plain = 1.0;
-        if (!covers) {
-            var uv = mask_uv;
-            if (kind == KIND_TILED && layer.params.w > 0.0) {
-                if (!warped) {
-                    warp = edge_warp(at);
-                    fray = edge_fray(at);
-                    warped = true;
-                }
-                let amount = min(layer.params.w, 1.0);
-                uv = mask_uv + warp * amount / vertices;
-                // Through the transition the paint thins out in specks, not as a gradient.
-                let w = textureSampleLevel(masks, clamp_sampler, uv, id, 0.0).r;
-                plain = w;
-                weight0 = clamp(w + fray * amount * w * (1.0 - w) * 4.0, 0.0, 1.0);
-            } else {
-                weight0 = textureSampleLevel(masks, clamp_sampler, uv, id, 0.0).r;
-                plain = weight0;
+        var uv = paint_uv;
+        var w: f32;
+        if (layer.params.w > 0.0) {
+            if (!warped) {
+                warp = edge_warp(at);
+                fray = edge_fray(at);
+                warped = true;
             }
+            let amount = min(layer.params.w, 1.0);
+            uv = paint_uv + warp * amount * terrain.paint.y * terrain.paint.z;
+            // Through the transition the paint thins out in specks, not as a gradient.
+            let raw = textureSampleLevel(masks, clamp_sampler, uv, id, 0.0).r;
+            w = clamp(raw + fray * amount * raw * (1.0 - raw) * 4.0, 0.0, 1.0);
+        } else {
+            w = textureSampleLevel(masks, clamp_sampler, uv, id, 0.0).r;
         }
+        weights[s] = w;
+        painted += w;
+    }
+    weights[0] = max(1.0 - painted, 0.0);
 
-        // Painted edges: the sheet's coverage is the layer's weight, its lip tilts the
-        // layer's normal, and its shadow darkens the ground beside it.
-        var lip = vec4f(0.0);
-        let edged = kind == KIND_TILED && layer.soft.y > 0.5 && !covers;
-        if (edged) {
-            let pixel = max(length(dx), length(dy));
-            lip = edge_lip(layer, xz, pixel);
-            weight0 = lip.x;
-            plain = lip.x;
-            g.ar = vec4f(g.ar.rgb * (1.0 - lip.w), g.ar.a);
+    var g: Ground;
+    var ar = vec4f(0.0);
+    var nh = vec4f(0.0);
+    var total = 0.0;
+    var base_share = 0.0;
+    for (var s = 0u; s < 4u; s++) {
+        let id = slots[s];
+        if (id == NO_LAYER) {
+            break;
         }
-        if (kind == KIND_BASE || kind == KIND_TILED) {
-            if (!covers && max(weight0, plain) <= 0.0) {
-                continue;
-            }
-            let scale = layer.params.x * 0.08;
-            let uv = xz * scale;
-            var lar = sample_tile(layer.kind.y, 0u, uv, dx * scale, dy * scale);
-            var lnh = sample_tile(layer.kind.z, 1u, uv, dx * scale, dy * scale);
-            lar = vec4f(lar.rgb * layer.tint.rgb, lar.a);
-            if (edged) {
-                // The lip's slope bends the layer's own normal (x along world x, y along z).
-                let n = normalize(vec3f((lnh.rgb * 2.0 - 1.0).xy - lip.yz, max(lnh.b * 2.0 - 1.0, 0.2)));
-                lnh = vec4f(n * 0.5 + 0.5, lnh.a);
-            }
-            if (covers) {
-                g.ar = lar;
-                g.nh = lnh;
-                g.om = vec2f(1.0, 0.0);
-                g.painted = 0.0;
-                g.cover = select(1.0, 0.0, kind == KIND_BASE);
-                continue;
-            }
-            let blend = layer.params.y;
-            let edge = layer.params.z;
-            let breakup = layer.params.w;
-            let weight = weight0;
-            lar = vec4f(lar.rgb * mix(1.0, clamp((weight - 0.25) / 0.75, 0.0, 1.0), edge), lar.a);
-            var k: f32;
-            if (blend >= 0.0) {
-                k = clamp(((lnh.a + 0.5) * weight - g.nh.a + 0.25) / max(blend, 0.00001), 0.0, 1.0);
-            } else {
-                k = clamp((1.0 - lnh.a) + (weight - (1.0 - lnh.a)) * (1.0 - blend), 0.0, 1.0);
-            }
-            if (breakup > 0.0) {
-                k = density(weight, lnh.a, blend);
-            }
-            if (layer.soft.x > 0.0) {
-                // A fading layer (D125 soft edges): where it is faint the whole layer, its
-                // texture and relief, lies over what is under it at its weight, so its
-                // pattern stays readable however faint; from about 40 % the height blend
-                // takes over, breaking the dense middle up along the texture's height.
-                k = mix(plain, k, smoothstep(0.4, 0.75, plain));
-            }
-            g.ar = mix(g.ar, lar, k);
-            g.nh = mix(g.nh, vec4f(lnh.rgb, select(0.5, lnh.a, blend >= 0.0)), k);
-            g.om = mix(g.om, vec2f(1.0, 0.0), k);
-            g.painted = mix(g.painted, 0.0, k);
-            g.cover = mix(g.cover, 1.0, k);
-        } else if (kind == KIND_ATLAS) {
-            let cols = layer.params.x;
-            let rows = layer.params.y;
-            let slot = u32(layer.params.z);
-            let size = terrain.cells.z;
-            let grid = (xz - terrain.cells.xy) / size;
-            let cell_index = vec2i(floor(grid));
-            let local = fract(grid);
-            let in_grid = all(cell_index >= vec2i(0)) && all(cell_index < vec2i(terrain.counts.xy));
-            var code = 0u;
-            var full_tile = 0u;
-            if (in_grid) {
-                let data = textureLoad(atlas_cells, vec2u(cell_index), slot, 0);
-                code = data.r;
-                full_tile = data.g;
-            }
-            let corners = code & 15u;
-            let full = (code & 16u) != 0u || corners == 15u || floor_slot;
-            if (corners == 0u && weight0 <= 0.0 && !full) {
-                continue;
-            }
-            var tile = full_tile;
-            if (!full && corners != 0u) {
-                tile = corner_tile(layer, corners);
-            }
-            let dims = vec2f(cols, rows);
-            let image_cell = vec2f(f32(tile % u32(cols)), floor(f32(tile) / cols));
-            let gdx = dx / size / dims;
-            let gdy = dy / size / dims;
-            let footprint = max(length(gdx * 1024.0), length(gdy * 1024.0));
-            let inset = min(vec2f(max(0.5, ceil(footprint))) / 1024.0, 0.4 / dims);
-            let uv = clamp((image_cell + local) / dims, image_cell / dims + inset, (image_cell + 1.0) / dims - inset);
-            var lar = sample_tile(layer.kind.y, 0u, uv, gdx, gdy);
-            lar = vec4f(lar.rgb * layer.tint.rgb, lar.a);
-            let lnh = sample_tile(layer.kind.z, 1u, uv, gdx, gdy);
-            let lom = occlusion_of(layer, uv, gdx, gdy);
-            var alpha = lnh.a;
-            if (full) {
-                alpha = 1.0;
-            } else if (corners == 0u) {
-                alpha = weight0;
-            }
-            g.ar = mix(g.ar, lar, alpha);
-            g.nh = mix(g.nh, vec4f(lnh.rgb, 0.5), alpha);
-            g.om = mix(g.om, lom, alpha);
-            g.painted = mix(g.painted, layer.tint.a, alpha);
-            g.cover = mix(g.cover, 1.0, alpha);
-        } else if (kind == KIND_CLIFF) {
-            if (weight0 <= 0.0) {
-                continue;
-            }
-            let alpha = weight0 * smoothstep(layer.params.x, layer.params.y, slope);
-            if (alpha <= 0.0) {
-                continue;
-            }
-            g = cliff_over(g, layer, world, base_normal, dx, dy, height_dx, height_dy, alpha);
+        let w = weights[s];
+        if (w <= 0.0) {
+            continue;
+        }
+        let layer = terrain.layers[id];
+        let scale = layer.params.x * 0.08;
+        // the texture turned and moved on the ground (Unreal's layer rotation), its
+        // normal's slopes turned back into the ground's frame
+        let turn = mat2x2f(layer.frame.xy, vec2f(-layer.frame.y, layer.frame.x));
+        let uv = turn * (xz * scale) + layer.frame.zw;
+        var lar = sample_tile(layer.kind.y, 0u, uv, turn * (dx * scale), turn * (dy * scale));
+        var lnh = sample_tile(layer.kind.z, 1u, uv, turn * (dx * scale), turn * (dy * scale));
+        lnh = vec4f(transpose(turn) * (lnh.xy - 0.50196) + 0.50196, lnh.zw);
+        // A thin fringe of paint darkens by its `edge`.
+        let edge = layer.params.z;
+        lar = vec4f(lar.rgb * layer.tint.rgb * mix(1.0, clamp((w - 0.25) / 0.75, 0.0, 1.0), edge), lar.a);
+        let blend = layer.params.y;
+        var k = w;
+        if (blend > 0.0) {
+            k = clamp(2.0 * w - 1.0 + blend * lnh.a, 0.0001, 1.0);
+        }
+        ar += lar * k;
+        nh += lnh * k;
+        total += k;
+        if (s == 0u) {
+            base_share = k;
         }
     }
+    total = max(total, 0.0001);
+    g.ar = ar / total;
+    g.nh = vec4f(normalize((nh.rgb / total) * 2.0 - 1.0) * 0.5 + 0.5, nh.a / total);
+    g.om = vec2f(1.0, 0.0);
+    g.painted = 0.0;
+    g.cover = 1.0 - base_share / total;
 
     // The map's painted ground over every layer (premultiplied alpha), before lighting.
     if (terrain.overlay.z > 0.0) {
@@ -552,12 +345,13 @@ fn ground_at(
     // sun, deep in the shade.
     if (terrain.under.x != 0u) {
         let first = terrain.under.x - 1u;
-        let share = textureSampleLevel(masks, clamp_sampler, mask_uv, first + 3u, 0.0).r;
+        let mask_uv = (at - origin + 0.5) / terrain.grid.z;
+        let share = textureSampleLevel(under_grass, clamp_sampler, mask_uv, first + 3u, 0.0).r;
         if (share > 0.0) {
             let c = vec3f(
-                textureSampleLevel(masks, clamp_sampler, mask_uv, first, 0.0).r,
-                textureSampleLevel(masks, clamp_sampler, mask_uv, first + 1u, 0.0).r,
-                textureSampleLevel(masks, clamp_sampler, mask_uv, first + 2u, 0.0).r,
+                textureSampleLevel(under_grass, clamp_sampler, mask_uv, first, 0.0).r,
+                textureSampleLevel(under_grass, clamp_sampler, mask_uv, first + 1u, 0.0).r,
+                textureSampleLevel(under_grass, clamp_sampler, mask_uv, first + 2u, 0.0).r,
             );
             g.ar = vec4f(mix(g.ar.rgb, c * c, share), g.ar.a);
             g.om.x = g.om.x * mix(1.0, UNDER_GRASS_OCCLUSION, share);
@@ -636,6 +430,10 @@ fn fs_main(in: VsOut) -> SceneOut {
     if (terrain.under.z != 0u) {
         surface.albedo = mix(vec3f(0.25, 0.3, 0.25), vec3f(1.0), mesh_lines(world));
         surface.metalness = 0.0;
+    }
+    // the ground's baked light (D186); the sheet behind a kit's rock keeps the probes'
+    if (backing <= 0.0) {
+        surface = with_ground_light(surface);
     }
     let view = normalize(frame.eye.xyz - world);
     // A void draws no ground: only its abyss.
@@ -918,6 +716,10 @@ fn fs_cap(in: CapOut) -> SceneOut {
         surface.albedo = mix(vec3f(0.6, 0.1, 0.6), vec3f(0.0), mesh_lines(world));
         surface.metalness = 0.0;
     }
+    // the ground's baked light behind the wall, where its ground is read (D186)
+    surface.position = vec3f(in.at.x, world.y, in.at.y);
+    surface = with_ground_light(surface);
+    surface.position = world;
     let view = normalize(frame.eye.xyz - world);
     let color = surface_light(surface, view, in.clip.xy);
     return scene_out(vec4f(color, 1.0), world);
@@ -1444,4 +1246,32 @@ fn fs_bake(in: BakeOut) -> @location(0) vec4f {
     let world = vec3f(xz.x, ground_height(xz), xz.y);
     let g = ground_at(world, xz, terrain_normal(xz), dpdx(xz), dpdy(xz), 0.0, 0.0);
     return vec4f(g.ar.rgb, 1.0);
+}
+
+// The ground's material as a picture from above (landscape.rs `GroundPicture::for_terrain`),
+// for rock that takes the ground under it: a texel's place is its world position modulo the
+// terrain's span, as the landscape's ring (`frame.wgsl ground_picture_at`). Its colour
+// (sRGB-encoded) and specular (Unreal's, 0.5 the usual); its normal's two level components,
+// its roughness, and 1: ground drawn.
+struct PictureOut {
+    @location(0) colour: vec4f,
+    @location(1) normal: vec4f,
+}
+
+@fragment
+fn fs_picture(in: BakeOut) -> PictureOut {
+    let span = terrain.grid.y;
+    let origin = terrain.grid.x;
+    let along = in.uv * span;
+    let q = along - origin;
+    let xz = origin + q - span * floor(q / span);
+    let world = vec3f(xz.x, ground_height(xz), xz.y);
+    let base_normal = terrain_normal(xz);
+    let g = ground_at(world, xz, base_normal, dpdx(along), dpdy(along), 0.0, 0.0);
+    let tangent = 2.0 * (g.nh.rgb - 0.50196) * vec3f(1.0, 1.0, 0.55);
+    let n = normalize(ground_basis(base_normal) * tangent);
+    var out: PictureOut;
+    out.colour = vec4f(srgb_encode(g.ar.rgb), 0.5 * (1.0 - g.painted));
+    out.normal = vec4f(n.xz * 0.5 + 0.5, g.ar.a, 1.0);
+    return out;
 }

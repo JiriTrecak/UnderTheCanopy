@@ -157,6 +157,68 @@ fn packages_round_trip() {
     assert!(canopy_content::map::package::load(&folder.join("missing.utcm")).is_err());
 }
 
+/// Lakes, ramps on outlines, rivers and hills (D191) are kept in `terrain/curves.json`
+/// with what they made; a map without any has no such file.
+#[test]
+fn curves_round_trip_in_their_own_file() {
+    use canopy_content::map::blocks::Blocks;
+    use canopy_content::map::curves::{Hill, Lake, River};
+    use canopy_content::map::outline::{Outline, OutlineKind};
+    use canopy_content::map::package::{self, CURVES_FILE};
+    let folder = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("map-curves");
+    let _ = std::fs::remove_dir_all(&folder);
+    let mut parsed = parse(map()).expect("parses");
+    let size = parsed.size;
+    let mut blocks = Blocks::flat(size);
+    parsed.authoring.terrain = blocks.terrain(size);
+    let path = folder.join("curves.utcm");
+    package::write(&parsed, "curves", "1.0.0", &path).expect("written");
+    assert!(!path.join(CURVES_FILE).exists());
+    let prior = blocks.clone();
+    blocks.outlines = vec![Outline {
+        id: "pond".into(),
+        points: vec![[20.0, 20.0], [30.0, 18.0], [32.0, 30.0], [21.0, 31.0]],
+        sharp: Vec::new(),
+        level: 1,
+        kind: OutlineKind::Water,
+        settings: Default::default(),
+    }];
+    blocks.curves.lakes = vec![Lake {
+        outline: "pond".into(),
+        surface: 2.1,
+        depth: 1.5,
+    }];
+    blocks.curves.rivers = vec![River {
+        id: "r".into(),
+        points: vec![[5.0, 40.0], [40.0, 45.0]],
+        sharp: Vec::new(),
+        surface: vec![2.4, 2.0],
+        width: vec![4.0],
+        depth: vec![1.0],
+    }];
+    blocks.curves.hills = vec![Hill {
+        id: "h".into(),
+        points: vec![[40.0, 5.0], [55.0, 8.0], [50.0, 20.0]],
+        sharp: vec![1],
+        height: 2.0,
+        falloff: 4.0,
+    }];
+    blocks.settle_outlines(&prior);
+    parsed.authoring.terrain = blocks.terrain(size);
+    package::write(&parsed, "curves", "1.0.0", &path).expect("written");
+    let text = std::fs::read_to_string(path.join(CURVES_FILE)).unwrap();
+    assert!(
+        text.contains("\"lakes\"") && !text.contains("\"ramps\""),
+        "{text}"
+    );
+    let loaded = package::load(&path).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(loaded, parsed);
+    let mut bad: Value = serde_json::from_str(&text).unwrap();
+    bad["rivers"][0]["wide"] = json!(3);
+    std::fs::write(path.join(CURVES_FILE), bad.to_string()).unwrap();
+    assert!(package::load(&path).is_err());
+}
+
 /// Ground details (D133) are kept in their own file, in the order they were placed; a
 /// map without any has no such file, and one out of range is refused.
 #[test]
@@ -299,7 +361,7 @@ fn accepts_what_the_old_parser_tolerates() {
             json!({"environment": {"hour": 18.5, "playing": true, "dayMinutes": 120}}),
         ),
         ("/initialExploration", json!("hidden")),
-        ("/biome", json!("frozen-dream")),
+        ("/biome", json!("test-match")),
         ("/v", json!(3.0)),
     ] {
         if let Err(errors) = parse(with(pointer, value.clone())) {

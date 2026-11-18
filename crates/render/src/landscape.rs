@@ -672,6 +672,38 @@ impl GroundPicture {
     pub fn new(device: &wgpu::Device, landscape: Option<&LandscapeDesc>) -> Self {
         let texel = landscape.and_then(|l| l.texel);
         let side = if texel.is_some() { Self::SIDE } else { 1 };
+        Self::with_side(device, side, texel.unwrap_or(1.0))
+    }
+
+    /// A block terrain's picture (`terrain.wgsl fs_picture` draws it once, whole): its fine
+    /// level spans the terrain's `span` metres, [`Self::TERRAIN_TEXELS`] a metre (at most
+    /// [`Self::TERRAIN_MAX`] a side); a point's place in it is its position modulo the span,
+    /// as the landscape's ring. None: the 1-texel stand-in.
+    pub fn for_terrain(device: &wgpu::Device, span: Option<u32>) -> Self {
+        match span {
+            Some(span) => {
+                let side = (span * Self::TERRAIN_TEXELS).clamp(1, Self::TERRAIN_MAX);
+                Self::with_side(device, side, span as f32 / side as f32)
+            }
+            None => Self::with_side(device, 1, 1.0),
+        }
+    }
+
+    /// Texels a metre of a block terrain's picture, and the most a side.
+    const TERRAIN_TEXELS: u32 = 4;
+    const TERRAIN_MAX: u32 = 2048;
+
+    /// Each level's colour and normal layer, to draw into.
+    pub(crate) fn layers(&self, level: usize) -> (&wgpu::TextureView, &wgpu::TextureView) {
+        (&self.colour_layers[level], &self.normal_layers[level])
+    }
+
+    /// Texels a side (1: no picture) and the fine level's texel, metres.
+    pub(crate) fn size(&self) -> (u32, f32) {
+        (self.side, self.texel)
+    }
+
+    fn with_side(device: &wgpu::Device, side: u32, texel: f32) -> Self {
         let texture = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("ground picture"),
             size: wgpu::Extent3d {
@@ -703,11 +735,11 @@ impl GroundPicture {
             colour_layers: (0..levels).map(layer).collect(),
             normal_layers: (levels..2 * levels).map(layer).collect(),
             side,
-            texel: texel.unwrap_or(1.0),
+            texel,
         }
     }
 
-    const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+    pub(crate) const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 }
 
 /// One rectangle of the picture drawn this frame: its level, its texels (scissor) and the

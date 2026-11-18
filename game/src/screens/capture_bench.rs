@@ -199,7 +199,7 @@ fn world_rows(b: &mut Bench, root: &str, name: &str) {
     b.idle(&format!("{name} generated idle"), 30);
     let view = egui::pos2(690.0, 560.0);
     b.begin(&format!("{name} tool clicks"));
-    for category in ["Terrain", "Ground", "Doodads", "Map", "Select"] {
+    for category in ["Levels", "Edges", "Kinds", "Map", "Select"] {
         b.ui.click(category);
         b.ui.frames(4);
     }
@@ -240,6 +240,287 @@ fn world_rows(b: &mut Bench, root: &str, name: &str) {
     b.end();
     b.ui.editor.undo_all();
     b.ui.settle();
+}
+
+/// A drag measured as a person makes one: pressed at `from`, moved to `to` over `steps`
+/// frames (about half a second), then let go. Two rows: `<name> drag` (the frames while
+/// it moves) and `<name> release` (from letting go until the world shows it, its wall time
+/// the release's settle).
+fn gesture(
+    b: &mut Bench,
+    name: &str,
+    from: egui::Pos2,
+    to: egui::Pos2,
+    button: egui::PointerButton,
+    modifiers: egui::Modifiers,
+    steps: usize,
+) {
+    let press = |pos, pressed| egui::Event::PointerButton {
+        pos,
+        button,
+        pressed,
+        modifiers,
+    };
+    b.ui.send(vec![
+        egui::Event::ModifiersChanged(modifiers),
+        egui::Event::PointerMoved(from),
+    ]);
+    b.begin(&format!("{name} drag"));
+    b.ui.send(vec![press(from, true)]);
+    for i in 1..=steps {
+        let t = i as f32 / steps as f32;
+        b.ui.send(vec![egui::Event::PointerMoved(from + (to - from) * t)]);
+    }
+    b.end();
+    b.begin(&format!("{name} release"));
+    b.ui.send(vec![press(to, false)]);
+    b.ui.send(vec![egui::Event::ModifiersChanged(egui::Modifiers::NONE)]);
+    until_built(b, Duration::from_secs(60));
+    b.end();
+}
+
+/// A key pressed and the world shown again after it, measured as `name`.
+fn keyed(b: &mut Bench, name: &str, key: egui::Key, modifiers: egui::Modifiers) {
+    b.begin(name);
+    b.ui.key(key, modifiers);
+    until_built(b, Duration::from_secs(60));
+    b.end();
+}
+
+/// A toolbar button clicked and the world shown again after it, measured as `name`.
+fn clicked(b: &mut Bench, name: &str, label: &str) {
+    b.begin(name);
+    b.ui.click(label);
+    until_built(b, Duration::from_secs(60));
+    b.end();
+}
+
+/// The curve of `tool`'s list (`map_outlines`, `map_rivers`, `map_hills`) with at least
+/// three points, not a lake, whose point lies nearest the map's middle (a frame round the
+/// map would be dragged off it): its id and that point.
+fn first_curve(ui: &mut Ui, map: &str, tool: &str, key: &str) -> Option<(String, [f32; 2])> {
+    let size = ui.editor.map_size().unwrap_or(256) as f32;
+    let list = ui
+        .editor
+        .run_tool(tool, json!({"map": map, "op": "list"}))
+        .ok()?;
+    list[key]
+        .as_array()?
+        .iter()
+        .filter(|c| c["kind"] != "water")
+        .filter_map(|c| {
+            let points = c["points"].as_array()?;
+            if points.len() < 3 {
+                return None;
+            }
+            let id = c["id"].as_str()?.to_string();
+            points
+                .iter()
+                .filter_map(|p| Some([p[0].as_f64()? as f32, p[1].as_f64()? as f32]))
+                .map(|p| (id.clone(), p))
+                .min_by(|a, b| {
+                    let d = |p: [f32; 2]| (p[0] - size / 2.0).hypot(p[1] - size / 2.0);
+                    d(a.1).total_cmp(&d(b.1))
+                })
+        })
+        .min_by(|a, b| {
+            let d = |p: [f32; 2]| (p[0] - size / 2.0).hypot(p[1] - size / 2.0);
+            d(a.1).total_cmp(&d(b.1))
+        })
+}
+
+/// Editing a real map (`CANOPY_BENCH=editing`, the maps in `CANOPY_BENCH_MAPS`, default
+/// `test-match`): a curve's point dragged in Layout (outline, river, hill), a base
+/// moved, undo and redo, the modes switched, Keep detail on, and in Terrain and Detail a
+/// sculpt, a ground paint and a scatter stroke; every drag and every release timed until
+/// the world shows it.
+fn editing_rows(b: &mut Bench, scratch: &Path, root: &str, name: &str) {
+    use egui::{Key, Modifiers, PointerButton};
+    let document = format!("{root}/map.json");
+    b.ui.editor.select(Kind::Maps);
+    b.ui.editor.open_document(&document);
+    b.ui.settle();
+    b.begin(&format!("{name} open"));
+    until_built(b, Duration::from_secs(120));
+    b.end();
+    let size = b.ui.editor.map_size().unwrap_or(256) as f32;
+    let middle = [size / 2.0, size / 2.0];
+    let cmd = Modifiers::COMMAND;
+    let redo = Modifiers {
+        shift: true,
+        ..Modifiers::COMMAND
+    };
+
+    // Layout: the whole map on the sheet.
+    b.ui.editor.set_block_tool("layout");
+    b.ui.settle();
+    until_built(b, Duration::from_secs(60));
+    b.ui.editor.set_layout_view(middle, 3.5);
+    b.ui.frames(6);
+    b.idle(&format!("{name} layout idle"), 30);
+    if let Some(p) = b.ui.editor.map_screen_point([middle[0], 0.0, middle[1]]) {
+        gesture(
+            b,
+            &format!("{name} layout pan"),
+            p,
+            p + egui::vec2(120.0, 60.0),
+            PointerButton::Middle,
+            Modifiers::NONE,
+            30,
+        );
+        b.ui.editor.set_layout_view(middle, 3.5);
+        b.ui.frames(4);
+    }
+    // A curve's point, dragged about 6 m.
+    for (kind, tool, key) in [
+        ("outline", "map_outlines", "outlines"),
+        ("river", "map_rivers", "rivers"),
+        ("hill", "map_hills", "hills"),
+    ] {
+        let Some((id, at)) = first_curve(&mut b.ui, name, tool, key) else {
+            println!("  {name}: no {kind}");
+            continue;
+        };
+        b.ui.editor.set_layout_view(at, 6.0);
+        b.ui.editor.hold_curve(kind, &id);
+        b.ui.frames(4);
+        let Some(p) = b.ui.editor.map_screen_point([at[0], 0.0, at[1]]) else {
+            continue;
+        };
+        let before =
+            b.ui.editor
+                .run_tool(tool, json!({"map": name, "op": "list"}));
+        gesture(
+            b,
+            &format!("{name} {kind} point"),
+            p,
+            p + egui::vec2(30.0, 20.0),
+            PointerButton::Primary,
+            Modifiers::NONE,
+            30,
+        );
+        let after =
+            b.ui.editor
+                .run_tool(tool, json!({"map": name, "op": "list"}));
+        println!("    {kind} {id} moved: {}", before.ok() != after.ok());
+        keyed(b, &format!("{name} {kind} undo"), Key::Z, cmd);
+        keyed(b, &format!("{name} {kind} redo"), Key::Z, redo);
+        b.ui.escape();
+        b.ui.escape();
+    }
+    // A base moved with Select.
+    let bases = std::fs::read_to_string(scratch.join(&document))
+        .ok()
+        .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+        .and_then(|m| m["bases"].as_array().cloned())
+        .unwrap_or_default();
+    let base = bases
+        .iter()
+        .find_map(|v| Some([v["x"].as_f64()? as f32, v["z"].as_f64()? as f32]));
+    if let Some(at) = base {
+        b.ui.editor.set_block_tool("select");
+        b.ui.editor.set_layout_view(at, 6.0);
+        b.ui.frames(4);
+        if let Some(p) = b.ui.editor.map_screen_point([at[0], 0.0, at[1]]) {
+            b.ui.click_at(p, PointerButton::Primary);
+            b.ui.settle();
+            gesture(
+                b,
+                &format!("{name} base move"),
+                p,
+                p + egui::vec2(48.0, 24.0),
+                PointerButton::Primary,
+                Modifiers::NONE,
+                30,
+            );
+            keyed(b, &format!("{name} base undo"), Key::Z, cmd);
+            b.ui.escape();
+        }
+    } else {
+        println!("  {name}: no base");
+    }
+    // The modes switched by their buttons.
+    b.ui.editor.set_layout_view(middle, 3.5);
+    clicked(b, &format!("{name} to Terrain"), "Terrain");
+    clicked(b, &format!("{name} to Detail"), "Detail");
+    b.idle(&format!("{name} detail idle"), 30);
+    clicked(b, &format!("{name} to Layout"), "Layout");
+    // Keep detail, and a curve's point dragged beside the generated world.
+    keyed(
+        b,
+        &format!("{name} keep detail on"),
+        Key::V,
+        Modifiers::NONE,
+    );
+    b.ui.frames(20);
+    until_built(b, Duration::from_secs(60));
+    b.idle(&format!("{name} keep detail idle"), 30);
+    if let Some((id, at)) = first_curve(&mut b.ui, name, "map_outlines", "outlines") {
+        b.ui.editor.hold_curve("outline", &id);
+        b.ui.editor.set_layout_view(at, 6.0);
+        b.ui.frames(6);
+        if let Some(p) = b.ui.editor.map_screen_point([at[0], 0.0, at[1]]) {
+            gesture(
+                b,
+                &format!("{name} keep detail outline point"),
+                p,
+                p + egui::vec2(30.0, 20.0),
+                PointerButton::Primary,
+                Modifiers::NONE,
+                30,
+            );
+            // The generated world follows a moment later.
+            b.begin(&format!("{name} keep detail follows"));
+            let started = Instant::now();
+            b.ui.frames(4);
+            while (b.ui.editor.map_building() || started.elapsed() < Duration::from_millis(2600))
+                && started.elapsed() < Duration::from_secs(60)
+            {
+                b.ui.frames(1);
+            }
+            b.end();
+            keyed(b, &format!("{name} keep detail undo"), Key::Z, cmd);
+        }
+        b.ui.escape();
+    }
+    keyed(
+        b,
+        &format!("{name} keep detail off"),
+        Key::V,
+        Modifiers::NONE,
+    );
+    // Terrain and Detail: strokes in the 3D view.
+    let (w, h) = (
+        b.ui.rig.size[0] as f32 / b.ui.rig.scale,
+        b.ui.rig.size[1] as f32 / b.ui.rig.scale,
+    );
+    let from = egui::pos2(w * 0.35, h * 0.55);
+    let to = egui::pos2(w * 0.5, h * 0.6);
+    for (tool, label) in [
+        ("shape:raise", "sculpt"),
+        ("ground", "ground paint"),
+        ("scatter", "scatter"),
+    ] {
+        b.ui.editor.set_block_tool(tool);
+        b.ui.settle();
+        until_built(b, Duration::from_secs(60));
+        b.ui.editor.set_map_camera(middle, 90.0, 0.0, 0.95);
+        b.ui.frames(4);
+        until_built(b, Duration::from_secs(60));
+        gesture(
+            b,
+            &format!("{name} {label} stroke"),
+            from,
+            to,
+            PointerButton::Primary,
+            Modifiers::NONE,
+            30,
+        );
+        keyed(b, &format!("{name} {label} undo"), Key::Z, cmd);
+    }
+    b.ui.editor.undo_all();
+    b.ui.settle();
+    until_built(b, Duration::from_secs(60));
 }
 
 pub(super) fn editor_bench(rig: &mut Rig, paths: &Paths) -> Result<()> {
@@ -484,7 +765,7 @@ pub(super) fn editor_bench(rig: &mut Rig, paths: &Paths) -> Result<()> {
     // stroke in the Generated view, the world regenerating after each.
     if on("world") {
         let maps = elements(&mut b.ui, "maps");
-        for search in ["mushroom-grove", "canyon-bench"] {
+        for search in ["test-movement", "test-details"] {
             let Some(map) = maps
                 .iter()
                 .find(|m| field(m, "document").contains(&format!("/{search}.utcm/")))
@@ -497,6 +778,29 @@ pub(super) fn editor_bench(rig: &mut Rig, paths: &Paths) -> Result<()> {
                 .map_or("", |(root, _)| root)
                 .to_string();
             world_rows(b, &root, search);
+        }
+    }
+
+    // Editing real maps (`editing`): only when asked, as its maps are the lab's.
+    if wanted
+        .as_deref()
+        .is_some_and(|w| w.split(',').any(|s| s.trim() == "editing"))
+    {
+        let names = std::env::var("CANOPY_BENCH_MAPS").unwrap_or_else(|_| "test-match".into());
+        let maps = elements(&mut b.ui, "maps");
+        for search in names.split(',').map(str::trim) {
+            let Some(map) = maps
+                .iter()
+                .find(|m| field(m, "document").contains(&format!("/{search}.utcm/")))
+            else {
+                println!("  no map {search}");
+                continue;
+            };
+            let root = field(map, "document")
+                .rsplit_once('/')
+                .map_or("", |(root, _)| root)
+                .to_string();
+            editing_rows(b, &scratch, &root, search);
         }
     }
 

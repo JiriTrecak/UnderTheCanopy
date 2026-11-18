@@ -4,7 +4,7 @@
 //! Render only. (Flat cut-outs on the ground are [`crate::details`].)
 //!
 //! A map's cliff meshes hold every cliff, rock and stone of the map (about 900,000
-//! triangles on frozen-dream). Their index lists are cut into runs of consecutive,
+//! triangles on test-match). Their index lists are cut into runs of consecutive,
 //! neighbouring triangles when they load, and the sun's map draws only the runs whose
 //! shadow can reach the camera's view ([`CasterCull`]): a depth map keeps the nearest
 //! depth whatever the order or grouping of its triangles, so it comes out the same. The

@@ -41,10 +41,8 @@ pub enum Icon {
     Shape,
     Slope,
     // The block editor's views.
-    Blocks,
     World,
     Pathing,
-    Split,
     // The map view's panels.
     Minimap,
     Symmetry,
@@ -67,6 +65,14 @@ pub enum Icon {
     Scatter,
     // The Patch tool (D169): a blob with big caps inside and small dots round its rim.
     Patch,
+    // The Outline tool (D191): a smooth closed curve with three of its points.
+    Outline,
+    // The River tool (D191): a river winding between its banks, a point on it.
+    River,
+    // The Hill tool (D191): a mound seen from above, its contours nested.
+    Hill,
+    // Layout's Measure: a ruler with its ticks.
+    Measure,
     // Campaign outlines (D110): the early access line, the tabletop's eraser and springs.
     Lock,
     Eraser,
@@ -393,19 +399,6 @@ fn parts(icon: Icon) -> Vec<Part> {
             [12.0, 14.0],
             [18.0, 14.0],
         ])],
-        // A block, seen from above a corner.
-        Icon::Blocks => vec![
-            Closed(vec![
-                [12.0, 3.0],
-                [20.0, 7.5],
-                [20.0, 16.5],
-                [12.0, 21.0],
-                [4.0, 16.5],
-                [4.0, 7.5],
-            ]),
-            Open(vec![[4.0, 7.5], [12.0, 12.0], [20.0, 7.5]]),
-            Open(vec![[12.0, 12.0], [12.0, 21.0]]),
-        ],
         // Hills under a sun: the world made of the blocks.
         Icon::World => vec![
             Open(vec![
@@ -423,11 +416,6 @@ fn parts(icon: Icon) -> Vec<Part> {
             Open(vec![[6.0, 17.5], [6.0, 12.0], [18.0, 12.0], [18.0, 6.5]]),
             circle([6.0, 19.5], 2.0),
             circle([18.0, 4.5], 2.0),
-        ],
-        // Two views side by side.
-        Icon::Split => vec![
-            Closed(vec![[2.5, 5.0], [11.0, 5.0], [11.0, 19.0], [2.5, 19.0]]),
-            Closed(vec![[13.0, 5.0], [21.5, 5.0], [21.5, 19.0], [13.0, 19.0]]),
         ],
         // A map's square with the camera's view in it.
         Icon::Minimap => vec![
@@ -580,6 +568,49 @@ fn parts(icon: Icon) -> Vec<Part> {
             circle([5.0, 19.5], 1.2),
             circle([19.5, 5.5], 1.2),
         ],
+        Icon::Outline => {
+            let mut curve = arc([12.0, 12.5], [8.5, 7.0], 0.0, 2.0 * PI);
+            curve.pop();
+            vec![
+                Part::Closed(curve),
+                circle([20.5, 12.5], 1.6),
+                circle([7.75, 6.4], 1.6),
+                circle([7.75, 18.6], 1.6),
+            ]
+        }
+        Icon::River => vec![
+            Open(vec![
+                [3.0, 4.0],
+                [7.0, 7.5],
+                [8.0, 11.5],
+                [12.0, 14.0],
+                [16.5, 15.0],
+                [19.0, 20.0],
+            ]),
+            Open(vec![
+                [8.0, 3.0],
+                [11.5, 6.0],
+                [12.5, 9.5],
+                [15.5, 11.0],
+                [20.0, 12.0],
+                [21.5, 15.0],
+            ]),
+            circle([12.0, 10.5], 1.5),
+        ],
+        Icon::Measure => vec![
+            Closed(vec![[2.5, 8.0], [21.5, 8.0], [21.5, 16.0], [2.5, 16.0]]),
+            Open(vec![[6.5, 8.0], [6.5, 11.0]]),
+            Open(vec![[10.5, 8.0], [10.5, 12.5]]),
+            Open(vec![[14.5, 8.0], [14.5, 11.0]]),
+            Open(vec![[18.5, 8.0], [18.5, 12.5]]),
+        ],
+        Icon::Hill => {
+            let mut outer = arc([12.0, 12.5], [9.0, 7.5], 0.0, 2.0 * PI);
+            outer.pop();
+            let mut inner = arc([12.5, 12.0], [5.0, 4.0], 0.0, 2.0 * PI);
+            inner.pop();
+            vec![Closed(outer), Closed(inner), circle([13.0, 11.5], 1.0)]
+        }
         Icon::Patch => vec![
             Closed(vec![
                 [5.0, 9.0],

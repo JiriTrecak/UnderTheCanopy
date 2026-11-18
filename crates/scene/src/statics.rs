@@ -325,6 +325,7 @@ pub fn build(
                     owner_color: None,
                     tint: object.and_then(tint),
                     baked: object.and_then(baked),
+                    ground: None,
                 });
             }
             None => scene.missing.push(format!("scenery {}", stamp.asset)),
@@ -389,6 +390,7 @@ pub fn build(
                     owner_color: None,
                     tint: object.and_then(tint),
                     baked: object.and_then(baked),
+                    ground: None,
                 });
             }
             None => scene.missing.push(format!("scenery {scenery_id}")),

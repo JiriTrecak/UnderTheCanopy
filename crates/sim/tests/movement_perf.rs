@@ -329,7 +329,7 @@ fn a_group_sent_deep_into_water_on_mushroom_grove() {
     let maps = map::library(data()).unwrap_or_else(|errors| panic!("{errors}"));
     let file = maps
         .iter()
-        .find(|m| m.id.contains("mushroom-grove"))
+        .find(|m| m.id.contains("test-movement"))
         .expect("Mushroom Grove");
     let map = file.load().unwrap_or_else(|errors| panic!("{errors}"));
     let setup = MatchSetup {

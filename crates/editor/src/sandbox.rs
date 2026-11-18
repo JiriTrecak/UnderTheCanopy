@@ -64,7 +64,6 @@ fn neutral(desc: &mut TerrainDesc, pack: &Pack) {
         let base = &mut desc.layers[0];
         base.albedo = layer.albedo;
         base.normal = layer.normal;
-        base.occlusion = layer.occlusion;
         if let LayerKind::Tiled { tiling, .. } = layer.kind {
             base.kind = LayerKind::Base { tiling };
         }
@@ -75,7 +74,6 @@ fn neutral(desc: &mut TerrainDesc, pack: &Pack) {
         // Plain zinc with faint lines every metre and every block.
         base.albedo = grid;
         base.normal = canopy_scene::terrain::tile_entry(&format!("{GRID}-normal"), 1);
-        base.occlusion = None;
         base.kind = LayerKind::Base {
             tiling: GRID_TILING,
         };
@@ -85,7 +83,6 @@ fn neutral(desc: &mut TerrainDesc, pack: &Pack) {
             [0, 1, 2].map(|c| GROUND / mean[c].max(0.005))
         });
     }
-    base.painted = true;
     desc.layers.truncate(1);
 }
 

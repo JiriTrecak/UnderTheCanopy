@@ -395,10 +395,30 @@ impl Editor {
         self.shell.set_block_tool(name);
     }
 
+    /// Holds curve `id` of `kind` (`outline`, `river`, `hill`), its tool picked (captures).
+    pub fn hold_curve(&mut self, kind: &str, id: &str) {
+        self.shell.hold_curve(kind, id);
+    }
+
     /// The map view's camera: focus (world x, z), distance, yaw and pitch in radians
     /// (captures).
     pub fn set_map_camera(&mut self, focus: [f32; 2], distance: f32, yaw: f32, pitch: f32) {
         self.shell.set_map_camera(focus, distance, yaw, pitch);
+    }
+
+    /// Layout's narrow gaps on or off (captures).
+    pub fn set_layout_readouts(&mut self, on: bool) {
+        self.shell.set_layout_readouts(on);
+    }
+
+    /// The open map's size in cells (captures).
+    pub fn map_size(&mut self) -> Option<u32> {
+        self.shell.map_size()
+    }
+
+    /// Layout's view (captures): the world point at its middle and its points a metre.
+    pub fn set_layout_view(&mut self, centre: [f32; 2], scale: f32) {
+        self.shell.set_layout_view(centre, scale);
     }
 
     /// Shows or hides the panels round the map view: the maps library and the map's panel
@@ -428,6 +448,35 @@ impl Editor {
     /// Selects a map placement by id, so the map's panel shows it (captures).
     pub fn select_placement(&mut self, id: &str) {
         self.shell.select_placement(id);
+    }
+
+    /// What the open map's view shows: "blocks", "generated", "split", "pathing" or
+    /// "tech" (captures).
+    pub fn map_view(&mut self) -> Option<&'static str> {
+        self.shell.map_view()
+    }
+
+    /// The open map's brushes (captures): each brush's values and the preset it holds,
+    /// what the hovered brush's preview shows, and where a Scatter click's pieces stand.
+    pub fn map_brush(&mut self) -> Option<serde_json::Value> {
+        self.shell.map_brush()
+    }
+
+    /// What a click of Select would pick where the pointer is, and how many things lie
+    /// there (captures).
+    pub fn map_hovered(&mut self) -> (Option<String>, usize) {
+        self.shell.map_hovered()
+    }
+
+    /// What a press of a curve tool (`outline`, `river`, `hill`) would take where the
+    /// pointer is: the curve and the point under it (captures).
+    pub fn curve_hover(&mut self, kind: &str) -> Option<(String, Option<usize>)> {
+        self.shell.curve_hover(kind)
+    }
+
+    /// The curve of `kind` its tool holds, and its point (captures).
+    pub fn curve_held(&mut self, kind: &str) -> Option<(String, Option<usize>)> {
+        self.shell.curve_held(kind)
     }
 
     /// What the open map's Select holds: its placements' ids (captures).
@@ -493,7 +542,7 @@ impl Editor {
     }
 
     /// Opens the document at `path` in its editor (captures), such as a map's
-    /// `maps/skirmish/frozen-dream.utcm/map.json`.
+    /// `maps/test/test-match.utcm/map.json`.
     pub fn open_document(&mut self, path: &str) {
         self.shell.reveal_document(path);
     }

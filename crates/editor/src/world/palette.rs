@@ -209,6 +209,29 @@ impl Palette {
         id
     }
 
+    /// Ground texture `asset`'s tile, large and repeating, for a brush's preview on the
+    /// ground (its albedo, opaque), if the pack has it.
+    pub fn ground_tile(&mut self, ctx: &egui::Context, asset: &str) -> Option<egui::TextureId> {
+        let key = format!("{asset}/data.bin#tile");
+        if let Some((_, t)) = self.icons.iter().find(|(e, _)| *e == key) {
+            return t.as_ref().map(TextureHandle::id);
+        }
+        let image = self
+            .pack
+            .as_ref()
+            .and_then(|pack| picture_of(pack, &format!("{asset}/data.bin"), true, TILE));
+        let handle = image.map(|image| {
+            ctx.load_texture(
+                format!("block-palette/tile/{asset}"),
+                image,
+                egui::TextureOptions::LINEAR_REPEAT,
+            )
+        });
+        let id = handle.as_ref().map(TextureHandle::id);
+        self.icons.push((key, handle));
+        id
+    }
+
     /// `choice`'s picture, if it has one.
     pub fn texture(&mut self, ctx: &egui::Context, choice: Choice) -> Option<egui::TextureId> {
         if let Some((_, t)) = self.textures.iter().find(|(c, _)| *c == choice) {
@@ -340,13 +363,21 @@ fn quarters(pictures: &[&ColorImage]) -> ColorImage {
 /// A pack texture's first mip of at least [`SIZE`], as an image; `opaque` drops its alpha
 /// (a ground texture's roughness).
 fn picture(pack: &Pack, entry: &str, opaque: bool) -> Option<ColorImage> {
+    picture_of(pack, entry, opaque, SIZE)
+}
+
+/// A ground tile's size in a brush's preview.
+const TILE: u32 = 512;
+
+/// A pack texture's first mip of at least `size`, as an image; `opaque` drops its alpha.
+fn picture_of(pack: &Pack, entry: &str, opaque: bool, size: u32) -> Option<ColorImage> {
     let texture = pack.texture(entry).ok()?;
     let levels = texture.meta.mips.len();
     let level = (0..levels)
         .rev()
         .find(|&l| {
             let (w, h, _) = texture.level_extent(l);
-            w.min(h) >= SIZE
+            w.min(h) >= size
         })
         .unwrap_or(0);
     let (w, h, _) = texture.level_extent(level);

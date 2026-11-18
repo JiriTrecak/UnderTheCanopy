@@ -40,6 +40,9 @@ pub struct StaticInstance {
     /// Its baked light (on a landscape with mesh lightmaps):
     /// `None` is lit from the volume's baked light as before.
     pub baked: Option<BakedLight>,
+    /// Where its rock's faces take the ground under them (a heap kit's,
+    /// [`crate::environment::HeapLook::ground`]): the up shares from and to.
+    pub ground: Option<[f32; 2]>,
 }
 
 /// A placed model's baked light: the entry of the landscape's mesh lightmaps
@@ -287,6 +290,8 @@ struct InstanceGpu {
     baked: [f32; 4],
     /// x: the baked light's entry; y: 1 with baked light.
     baked_entry: [f32; 4],
+    /// x, y: the up shares where its faces start and end taking the ground; z: 1 with them.
+    ground: [f32; 4],
 }
 
 #[repr(C)]
@@ -792,6 +797,7 @@ impl StaticsGpu {
                                 && baked.is_some_and(|m| b.entry < m.file.entries)
                         })
                         .map_or([0.0; 4], |b| [b.entry as f32, 1.0, 0.0, 0.0]),
+                    ground: instance.ground.map_or([0.0; 4], |g| [g[0], g[1], 1.0, 0.0]),
                 });
                 if let Some(base) = paint {
                     let entry = &mut gpu_instances.last_mut().expect("pushed").baked_entry;

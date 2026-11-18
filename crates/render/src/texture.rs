@@ -348,8 +348,28 @@ pub fn solid(
     texture
 }
 
-/// Uploads pack textures of one size and format as the layers of a 2D array. Returns the
-/// texture and its size in bytes.
+/// Whether texture `m` can be a layer of an array shaped like `array`: the same format,
+/// 2D, and either its size or a power of two larger with the array's size as one of its
+/// mips and the same chain below it. Returns how many top mips it skips.
+pub fn array_fit(
+    m: &canopy_assets::TextureMeta,
+    array: &canopy_assets::TextureMeta,
+) -> Option<usize> {
+    if m.format != array.format || m.dimension != canopy_assets::TextureDimension::D2 {
+        return None;
+    }
+    (0..m.mips.len()).find(|&skip| {
+        m.width >> skip == array.width
+            && m.height >> skip == array.height
+            && m.width == array.width << skip
+            && m.height == array.height << skip
+            && m.mips.len() - skip == array.mips.len()
+    })
+}
+
+/// Uploads pack textures of one size and format as the layers of a 2D array (a larger
+/// texture from its mip of that size, `array_fit`). Returns the texture and its size in
+/// bytes.
 pub fn upload_array(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
@@ -392,12 +412,7 @@ pub fn upload_array(
             .texture(name)
             .with_context(|| format!("{label}: {name}"))?;
         let m = &tex.meta;
-        if m.width != meta.width
-            || m.height != meta.height
-            || m.mips.len() != meta.mips.len()
-            || m.format != stored
-            || m.dimension != canopy_assets::TextureDimension::D2
-        {
+        let Some(skip) = array_fit(m, &meta) else {
             bail!(
                 "{label}: {name} is {:?} {}×{} with {} mips; the array holds {:?} {}×{} with {}",
                 m.format,
@@ -409,8 +424,9 @@ pub fn upload_array(
                 meta.height,
                 meta.mips.len()
             );
-        }
-        for level in 0..m.mips.len() {
+        };
+        // A larger texture joins from the mip that has the array's size.
+        for level in skip..m.mips.len() {
             let (w, h, _) = tex.level_extent(level);
             let decoded;
             let data = if format == stored {
@@ -424,7 +440,7 @@ pub fn upload_array(
                 queue,
                 &texture,
                 format,
-                level as u32,
+                (level - skip) as u32,
                 layer as u32,
                 (w, h, 1),
                 data,
@@ -554,5 +570,35 @@ mod tests {
             assert!(end <= size as usize, "{name}: the buffer holds every level");
         }
         let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn a_larger_texture_joins_an_array_from_its_mip_of_that_size() {
+        let meta = |size: u32, format| TextureMeta {
+            format,
+            dimension: TextureDimension::D2,
+            width: size,
+            height: size,
+            depth: 1,
+            source_width: size,
+            source_height: size,
+            alpha: TextureAlpha::Opaque,
+            mips: vec![canopy_assets::Span::default(); size.ilog2() as usize + 1],
+        };
+        let srgb = TextureFormat::Bc7RgbaUnormSrgb;
+        let array = meta(1024, srgb);
+        assert_eq!(array_fit(&meta(1024, srgb), &array), Some(0));
+        assert_eq!(array_fit(&meta(2048, srgb), &array), Some(1));
+        assert_eq!(array_fit(&meta(4096, srgb), &array), Some(2));
+        assert_eq!(
+            array_fit(&meta(512, srgb), &array),
+            None,
+            "smaller never fits"
+        );
+        assert_eq!(
+            array_fit(&meta(2048, TextureFormat::Bc7RgbaUnorm), &array),
+            None,
+            "another colour space never fits"
+        );
     }
 }
