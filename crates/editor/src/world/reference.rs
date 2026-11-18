@@ -494,7 +494,7 @@ mod tests {
             lens: Some(22.0),
         };
         let back = parse_preset(&format!(
-            "--map canyon-bench {} --hour 16.5",
+            "--map test-details {} --hour 16.5",
             preset(&camera)
         ))
         .unwrap();

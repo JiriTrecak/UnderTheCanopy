@@ -14,7 +14,7 @@ use canopy_render::{
     device::DeviceOptions,
     environment::BiomeConfig,
     statics::StaticInstance,
-    terrain::{LayerKind, TerrainDesc, TerrainLayer, TextureGrid},
+    terrain::{LayerKind, PAINT_PER_CELL, TerrainDesc, TerrainLayer},
     water::{UnrealWater, WaterDesc, WaterField},
 };
 use glam::{Mat4, Vec3};
@@ -232,24 +232,18 @@ fn terrain() -> TerrainDesc {
             kind: LayerKind::Base { tiling: 1.0 },
             albedo: "tile/albedo".into(),
             normal: "tile/normal".into(),
-            occlusion: None,
             tint: [1.0; 3],
-            painted: false,
-            mask: vec![255; n],
-            cells: Vec::new(),
-            edges: None,
+            frame: canopy_render::terrain::IDENTITY_FRAME,
+            mask: vec![0; ((span * PAINT_PER_CELL + 1) as usize).pow(2)],
         }],
-        grid: TextureGrid {
-            start: [-16.5, -16.5],
-            cell_size: 4.0,
-            cells: [9, 9],
-        },
         shade: None,
         overlay: None,
         abyss: None,
         caps: None,
         rocks: None,
         grass: None,
+        walkable: None,
+        picture: false,
     }
 }
 
@@ -278,6 +272,7 @@ fn a_tiny_world_renders_without_holes() {
             owner_color: None,
             tint: None,
             baked: None,
+            ground: None,
         }],
         ..Default::default()
     };
@@ -423,7 +418,10 @@ fn a_tiny_lake_renders_with_its_water_and_every_post_effect() {
         bend: 0.2,
     };
     let world = World {
-        water: Some(WaterDesc { unreal }),
+        water: Some(WaterDesc {
+            unreal,
+            flow: Vec::new(),
+        }),
         terrain: Some(terrain.clone()),
         ..Default::default()
     };

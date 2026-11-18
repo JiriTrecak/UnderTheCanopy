@@ -5,16 +5,16 @@
 mod combat_fixture;
 
 use canopy_content::map::MAP_HALO;
-use canopy_content::map::blocks::{BLOCK, Block, BlockKind, Blocks};
+use canopy_content::map::blocks::{Block, BlockKind, Blocks};
 use canopy_sim::World;
 use combat_fixture::*;
 use serde_json::{Value, json};
 
 /// The plateau's edge: block rows above it are level 2, the bank below level 1 (the edge
 /// at world z 112).
-const EDGE: i32 = 32;
+const EDGE: i32 = 128;
 
-/// The plateau over the bank, with a slope two blocks deep under the edge between world
+/// The plateau over the bank, with a slope eight cells deep under the edge between world
 /// x 96 and 160 when `slope`.
 fn ground(slope: bool) -> Value {
     let mut blocks = Blocks::flat(SIZE);
@@ -25,8 +25,8 @@ fn ground(slope: bool) -> Value {
         }
     }
     if slope {
-        let column = |w: i32| (w + MAP_HALO as i32) / BLOCK as i32;
-        for z in EDGE..EDGE + 2 {
+        let column = |w: i32| w + MAP_HALO as i32;
+        for z in EDGE..EDGE + 8 {
             for x in column(96)..column(160) {
                 blocks.set(
                     x,

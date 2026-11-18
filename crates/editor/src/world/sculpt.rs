@@ -1,13 +1,13 @@
 //! The block editor's Shape mode (D122): brushes that sculpt the tops of the blocks, one
-//! offset per block corner ([`canopy_content::map::shape`]). A stroke works once over all
+//! offset at every cell corner ([`canopy_content::map::shape`], D190). A stroke works once over all
 //! the ground it sweeps (each corner by the most its brush reached it), so a stroke raises
 //! by its amount however long it lingers, and a mirrored stroke changes a corner both
 //! halves reach only once.
 
 use super::Symmetry;
 use canopy_content::map::MAP_HALO;
-use canopy_content::map::blocks::{BLOCK, Blocks, LEVEL_HEIGHT};
-use canopy_content::map::shape::{MAX_SHAPE_SLOPE_CM, SHAPE_RANGE_CM};
+use canopy_content::map::blocks::{Blocks, LEVEL_HEIGHT};
+use canopy_content::map::shape::{MAX_SHAPE_SLOPE_CM, SHAPE_RANGE_CM, SHAPE_STEP};
 use glam::Vec2;
 
 /// What a Shape stroke does.
@@ -112,7 +112,7 @@ pub fn weight(d: f32, reach: f32, falloff: f32) -> f32 {
 
 /// The world position (x, z) of corner (`i`, `j`).
 pub fn corner_at(i: i32, j: i32) -> Vec2 {
-    let b = BLOCK as f32;
+    let b = SHAPE_STEP as f32;
     Vec2::new(
         i as f32 * b - MAP_HALO as f32,
         j as f32 * b - MAP_HALO as f32,
@@ -120,18 +120,18 @@ pub fn corner_at(i: i32, j: i32) -> Vec2 {
 }
 
 /// The surface height (metres) the blocks' shape gives at world (`x`, `z`): the column's
-/// level and its corners' offsets, bilinear (ramps, water and voids at their level).
+/// level and the shape corners' offsets round it, bilinear (ramps, water and voids at
+/// their level).
 pub fn surface_at(blocks: &Blocks, x: f32, z: f32) -> f32 {
     let (cx, cz) = blocks.column_at(x, z);
     let level = f32::from(blocks.at(cx, cz).level) * LEVEL_HEIGHT;
-    let b = BLOCK as f32;
-    let (u, v) = (
-        (x + MAP_HALO as f32) / b - cx as f32,
-        (z + MAP_HALO as f32) / b - cz as f32,
-    );
+    let b = SHAPE_STEP as f32;
+    let (fx, fz) = ((x + MAP_HALO as f32) / b, (z + MAP_HALO as f32) / b);
+    let (i, j) = (fx.floor() as i32, fz.floor() as i32);
+    let (u, v) = (fx - i as f32, fz - j as f32);
     let at = |i: i32, j: i32| f32::from(blocks.corner(i, j));
-    let cm = (at(cx, cz) * (1.0 - u) + at(cx + 1, cz) * u) * (1.0 - v)
-        + (at(cx, cz + 1) * (1.0 - u) + at(cx + 1, cz + 1) * u) * v;
+    let cm = (at(i, j) * (1.0 - u) + at(i + 1, j) * u) * (1.0 - v)
+        + (at(i, j + 1) * (1.0 - u) + at(i + 1, j + 1) * u) * v;
     level + cm / 100.0
 }
 
@@ -164,7 +164,7 @@ fn bump(i: i32, j: i32, seed: u64) -> f32 {
 }
 
 /// Sculpts `blocks` along `paths` (world cells; the stroke and its mirror's) with a brush
-/// `radius` blocks across; `symmetry` keeps Roughen's bumps symmetric. Locked corners stay
+/// `radius` metres across; `symmetry` keeps Roughen's bumps symmetric. Locked corners stay
 /// at their level, every corner within its range and the slope between neighbouring
 /// corners at most [`MAX_SHAPE_SLOPE_CM`]. Returns whether anything changed.
 pub fn stroke(
@@ -182,8 +182,8 @@ pub fn stroke(
         .as_ref()
         .map(|s| s.iter().map(|&v| f32::from(v)).collect())
         .unwrap_or_else(|| vec![0.0; (n * n) as usize]);
-    let reach = radius.max(0.25) * BLOCK as f32;
-    let b = BLOCK as f32;
+    let reach = radius.max(1.0);
+    let b = SHAPE_STEP as f32;
     let halo = MAP_HALO as f32;
     // The corners the brush reaches, in index order, with its weight there.
     let (mut lo, mut hi) = (Vec2::splat(f32::MAX), Vec2::splat(f32::MIN));
@@ -284,7 +284,9 @@ pub fn stroke(
         };
     }
     // Within range and under the highest ground, then no steeper than the cap towards
-    // any neighbour (a few passes over the touched corners, in order).
+    // any neighbour: the touched corners brought under every neighbour's upper cone, then
+    // over every neighbour's lower cone, each to its fixed point (so the order of the
+    // corners never matters and mirrored strokes stay mirrored).
     let top = (canopy_content::map::HEIGHT_MAX * 100.0) as f32;
     let range = SHAPE_RANGE_CM as f32;
     for &(k, _) in &touched {
@@ -294,16 +296,29 @@ pub fn stroke(
             .min(top - blocks.corner_top_cm(i, j) as f32);
     }
     let cap = MAX_SHAPE_SLOPE_CM as f32;
-    for _ in 0..4 {
-        for &(k, _) in &touched {
-            let (i, j) = ((k as i32) % n, (k as i32) / n);
-            for (di, dj) in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
-                let (a, c) = (i + di, j + dj);
-                if a < 0 || c < 0 || a >= n || c >= n {
-                    continue;
+    let neighbours = |k: usize| {
+        let (i, j) = ((k as i32) % n, (k as i32) / n);
+        [(-1, 0), (1, 0), (0, -1), (0, 1)]
+            .into_iter()
+            .map(move |(di, dj)| (i + di, j + dj))
+            .filter(move |&(a, c)| a >= 0 && c >= 0 && a < n && c < n)
+            .map(move |(a, c)| (c * n + a) as usize)
+    };
+    for lower in [false, true] {
+        // A run can be the brush's whole reach long; the fixed point comes far sooner.
+        for _ in 0..(4 * n) {
+            let mut changed = false;
+            for &(k, _) in &touched {
+                for u in neighbours(k) {
+                    let bound = if lower { cm[u] - cap } else { cm[u] + cap };
+                    if (lower && cm[k] < bound) || (!lower && cm[k] > bound) {
+                        cm[k] = bound;
+                        changed = true;
+                    }
                 }
-                let u = cm[(c * n + a) as usize];
-                cm[k] = cm[k].clamp(u - cap, u + cap);
+            }
+            if !changed {
+                break;
             }
         }
     }
@@ -325,38 +340,40 @@ mod tests {
             falloff: 1.0,
             ..Sculpt::default()
         };
-        assert!(stroke(&mut blocks, &[line], 3.0, &sculpt, Symmetry::None));
-        // Corner (19, 19) is world (60, 60): on the line.
-        assert_eq!(blocks.corner(19, 19), 200);
-        assert!(blocks.corner(19, 21) > 0 && blocks.corner(19, 21) < 200);
-        assert_eq!(blocks.corner(19, 23), 0);
+        assert!(stroke(&mut blocks, &[line], 12.0, &sculpt, Symmetry::None));
+        // Corner (76, 76) is world (60, 60): on the line.
+        assert_eq!(blocks.corner(76, 76), 200);
+        assert!(blocks.corner(76, 84) > 0 && blocks.corner(76, 84) < 200);
+        assert_eq!(blocks.corner(76, 92), 0);
         // Lowering it again by as much takes it back.
         let lower = Sculpt {
             brush: Brush::Lower,
             ..sculpt.clone()
         };
-        stroke(&mut blocks, &[line], 3.0, &lower, Symmetry::None);
+        stroke(&mut blocks, &[line], 12.0, &lower, Symmetry::None);
         assert!(blocks.shape.as_ref().unwrap().iter().all(|&v| v == 0));
     }
 
     #[test]
     fn brushes_keep_slopes_ranges_and_locked_corners() {
         let mut blocks = Blocks::flat(128);
-        blocks.set(
-            15,
-            15,
-            Block {
-                kind: BlockKind::Deep,
-                ..Block::default()
-            },
-        );
+        for (x, z) in [(60, 60), (61, 60), (60, 61), (61, 61)] {
+            blocks.set(
+                x,
+                z,
+                Block {
+                    kind: BlockKind::Deep,
+                    ..Block::default()
+                },
+            );
+        }
         let at: &[[f32; 2]] = &[[44.0, 44.0]];
         let sculpt = Sculpt {
             amount: 2000.0,
             falloff: 0.0,
             ..Sculpt::default()
         };
-        stroke(&mut blocks, &[at], 2.0, &sculpt, Symmetry::None);
+        stroke(&mut blocks, &[at], 8.0, &sculpt, Symmetry::None);
         let n = blocks.corners() as i32;
         for j in 0..n {
             for i in 0..n {
@@ -378,7 +395,7 @@ mod tests {
             height: Some(LEVEL_HEIGHT),
             ..Sculpt::default()
         };
-        stroke(&mut blocks, &[at], 6.0, &flatten, Symmetry::None);
+        stroke(&mut blocks, &[at], 24.0, &flatten, Symmetry::None);
         assert!(blocks.shape.as_ref().unwrap().iter().all(|&v| v == 0));
     }
 
@@ -392,7 +409,7 @@ mod tests {
             amount: 150.0,
             ..Sculpt::default()
         };
-        stroke(&mut blocks, &[a, &b], 3.0, &sculpt, Symmetry::Point);
+        stroke(&mut blocks, &[a, &b], 12.0, &sculpt, Symmetry::Point);
         let n = blocks.corners() as i32;
         let mut any = false;
         for j in 0..n {

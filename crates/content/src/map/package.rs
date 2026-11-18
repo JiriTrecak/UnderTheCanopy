@@ -1,15 +1,16 @@
 //! Map packages (`.utcm`, docs/packages.md): a map as a folder (or, later, a zip of one).
 //!
 //! ```text
-//! frozen-dream.utcm/
+//! test-match.utcm/
 //! ├─ package.json      id, name, description, version, dependencies (kind "map")
 //! ├─ map.json          size, biome, starts, placements, camps, environment, mission
 //! │                    (without its script)
 //! ├─ scenery.json      {"objects": […]}: placed scenery, in placement order
 //! ├─ details.json      {"details": […]}: ground details (D133), when the map has any
 //! ├─ patches.json      {"patches": […]}: the editor's patches (D169), when it has any
-//! ├─ terrain/          blocks, (block-paint), (shape) and (ramps.json), what the map is
-//! │                    made of (D80, D122, D160), and what they make: heights,
+//! ├─ terrain/          blocks, (shape), (ramps.json) and (outlines.json with
+//! │                    blocks-base), what the map is made of (D80, D122, D160,
+//! │                    D191), and what they make: heights,
 //! │                    water-heights, water-flow and (blocked)
 //! │                    (.grid, see [`super::grid`])
 //! ├─ mission.lua       the mission script, when there is a mission
@@ -46,6 +47,13 @@ pub const PREVIEW_FILE: &str = "preview.webp";
 pub const TERRAIN_DIR: &str = "terrain";
 /// The map's ramps (D160): `{"ramps": […]}`, absent without any.
 pub const RAMPS_FILE: &str = "terrain/ramps.json";
+/// The map's outlines (D191): `{"outlines": […]}`, absent without any.
+pub const OUTLINES_FILE: &str = "terrain/outlines.json";
+/// The base layer under the outlines (D191), present while the map has outlines or rivers.
+pub const BLOCKS_BASE_FILE: &str = "terrain/blocks-base.grid";
+/// The map's lakes, ramps on outlines, rivers and hills (D191): `{"lakes": […], "ramps":
+/// […], "rivers": […], "hills": […]}`, absent without any.
+pub const CURVES_FILE: &str = "terrain/curves.json";
 
 /// The grids the blocks make: (file stem, key in the terrain document, element, per
 /// vertex).
@@ -204,19 +212,17 @@ pub fn load_package(package: &Package) -> Result<UtcMap, Errors> {
             _ => terrain.water_flow = grid,
         }
     }
-    // The blocks (D80) are what the map is made of.
-    let columns = span / super::blocks::BLOCK;
-    terrain.blocks = Some(read_grid("blocks", Element::Rgba8, (columns, columns)));
-    // Kinds painted cell by cell, and the closed cells, when the map has them.
-    if package.read_bytes(&grid_path("block-paint")).is_ok() {
-        terrain.block_paint = Some(read_grid("block-paint", Element::U8, (span, span)));
-    }
+    // The blocks (D80, one per cell, D190) are what the map is made of.
+    terrain.blocks = Some(read_grid("blocks", Element::Rgba8, (span, span)));
+    // The closed cells, when the map has them.
     if package.read_bytes(&grid_path("blocked")).is_ok() {
         terrain.blocked = Some(read_grid("blocked", Element::U8, (span, span)));
     }
     // The ground painted cell by cell (D125), when the map has it.
-    if package.read_bytes(&grid_path("ground")).is_ok() {
-        terrain.ground = Some(read_grid("ground", Element::U8, (span, span)));
+    if let Ok(bytes) = package.read_bytes(&grid_path("paint")) {
+        let rows = Grid::header(&bytes).map_or(0, |(_, _, rows)| rows);
+        let side = span * super::paint::PAINT_PER_CELL + 1;
+        terrain.weights = Some(read_grid("paint", Element::U8, (side, rows)));
     }
     // The walls' texture painted cell by cell (D125), when the map has it.
     if package.read_bytes(&grid_path("walls")).is_ok() {
@@ -228,8 +234,12 @@ pub fn load_package(package: &Package) -> Result<UtcMap, Errors> {
     }
     // The sculpted ground (D122), when the map has one.
     if package.read_bytes(&grid_path("shape")).is_ok() {
-        let corners = columns + 1;
+        let corners = span / super::shape::SHAPE_STEP + 1;
         terrain.shape = Some(read_grid("shape", Element::I16, (corners, corners)));
+    }
+    // The base layer under the outlines (D191), while the map has outlines.
+    if package.read_bytes(BLOCKS_BASE_FILE).is_ok() {
+        terrain.blocks_base = Some(read_grid("blocks-base", Element::Rgba8, (span, span)));
     }
     // The ramps placed over the blocks (D160), when the map has any.
     if package.is_file(RAMPS_FILE) {
@@ -244,6 +254,31 @@ pub fn load_package(package: &Package) -> Result<UtcMap, Errors> {
             )
         }) {
             Ok(ramps) => terrain.ramps = ramps,
+            Err(error) => errors.push(error),
+        }
+    }
+    // The outlines laid over the blocks (D191) and the base layer under them.
+    if package.is_file(OUTLINES_FILE) {
+        match read_json(&package, OUTLINES_FILE).and_then(|value| {
+            parse::<Vec<super::outline::Outline>>(
+                value
+                    .get("outlines")
+                    .cloned()
+                    .unwrap_or(Value::Array(Vec::new())),
+                &package.label(OUTLINES_FILE),
+                "outlines",
+            )
+        }) {
+            Ok(outlines) => terrain.outlines = outlines,
+            Err(error) => errors.push(error),
+        }
+    }
+    // The lakes, ramps on outlines, rivers and hills (D191).
+    if package.is_file(CURVES_FILE) {
+        match read_json(&package, CURVES_FILE).and_then(|value| {
+            parse::<super::curves::Curves>(value, &package.label(CURVES_FILE), "curves")
+        }) {
+            Ok(curves) => terrain.curves = curves,
             Err(error) => errors.push(error),
         }
     }
@@ -376,13 +411,11 @@ pub fn write(map: &UtcMap, id: &str, version: &str, dir: &Path) -> std::io::Resu
     if let Some(blocked) = &terrain.blocked {
         write_grid("blocked", blocked, Element::U8, (span, span))?;
     }
-    let columns = span / super::blocks::BLOCK;
-    write_grid("blocks", blocks, Element::Rgba8, (columns, columns))?;
-    if let Some(paint) = &terrain.block_paint {
-        write_grid("block-paint", paint, Element::U8, (span, span))?;
-    }
-    if let Some(ground) = &terrain.ground {
-        write_grid("ground", ground, Element::U8, (span, span))?;
+    write_grid("blocks", blocks, Element::Rgba8, (span, span))?;
+    if let Some(weights) = &terrain.weights {
+        let side = super::paint::side(terrain.size) as u32;
+        let rows = super::paint::Paint::rows(weights, terrain.size);
+        write_grid("paint", weights, Element::U8, (side, rows))?;
     }
     if let Some(walls) = &terrain.walls {
         write_grid("walls", walls, Element::U8, (span, span))?;
@@ -391,7 +424,8 @@ pub fn write(map: &UtcMap, id: &str, version: &str, dir: &Path) -> std::io::Resu
         write_grid("grass-cover", grass, Element::U8, (span, span))?;
     }
     if let Some(shape) = &terrain.shape {
-        write_grid("shape", shape, Element::I16, (columns + 1, columns + 1))?;
+        let corners = super::shape::corners(terrain.size) as u32;
+        write_grid("shape", shape, Element::I16, (corners, corners))?;
     }
     if terrain.ramps.is_empty() {
         match std::fs::remove_file(dir.join(RAMPS_FILE)) {
@@ -403,6 +437,27 @@ pub fn write(map: &UtcMap, id: &str, version: &str, dir: &Path) -> std::io::Resu
             dir.join(RAMPS_FILE),
             pretty(&json!({"ramps": terrain.ramps})),
         )?;
+    }
+    let remove = |file: &str| match std::fs::remove_file(dir.join(file)) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+        _ => Ok(()),
+    };
+    if terrain.outlines.is_empty() {
+        remove(OUTLINES_FILE)?;
+    } else {
+        std::fs::write(
+            dir.join(OUTLINES_FILE),
+            pretty(&json!({"outlines": terrain.outlines})),
+        )?;
+    }
+    match &terrain.blocks_base {
+        Some(base) => write_grid("blocks-base", base, Element::Rgba8, (span, span))?,
+        None => remove(BLOCKS_BASE_FILE)?,
+    }
+    if terrain.curves.is_empty() {
+        remove(CURVES_FILE)?;
+    } else {
+        std::fs::write(dir.join(CURVES_FILE), pretty(&json!(terrain.curves)))?;
     }
     Ok(())
 }

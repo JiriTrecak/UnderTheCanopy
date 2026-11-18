@@ -36,6 +36,7 @@ fn byte_grids_need_canonical_dimensions() {
 #[test]
 fn terrain_decodes_to_typed_buffers() {
     let n = vertex_count(SIZE);
+    let samples = canopy_content::map::paint::side(SIZE).pow(2);
     let span = (SIZE + 2 * MAP_HALO) as usize;
     let heights: Vec<f32> = (0..n).map(|i| (i % 41) as f32 - 16.0).collect();
     let mut flow = vec![0u8; span * span * 4];
@@ -59,7 +60,7 @@ fn terrain_decodes_to_typed_buffers() {
     set(
         &mut document,
         "/authoring/terrain/paint",
-        json!([{"material": "ground.test", "weights": floats(std::iter::repeat_n(0.25, n)), "variants": base64(&vec![7; 72 * 72])}]),
+        json!([{"material": "ground.test", "weights": floats(std::iter::repeat_n(0.25, samples)), "variants": base64(&vec![7; 72 * 72])}]),
     );
     let parsed = parse(document).unwrap_or_else(|e| panic!("{e}"));
     let terrain = &parsed.authoring.terrain;
@@ -78,7 +79,7 @@ fn terrain_decodes_to_typed_buffers() {
             profile: 1
         }
     );
-    assert_eq!(decoded.paint[0].weights, vec![0.25; n]);
+    assert_eq!(decoded.paint[0].weights, vec![0.25; samples]);
     assert_eq!(
         decoded.paint[0].variants.as_deref(),
         Some(&vec![7; 72 * 72][..])

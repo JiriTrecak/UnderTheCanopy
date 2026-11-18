@@ -189,6 +189,7 @@ impl InMatch {
             Some(upload) => renderer.install_world(gpu, upload),
             None => renderer.load_world(gpu, &loaded.pack, &loaded.scene.world)?,
         }
+        crate::light_bake::light_world(renderer, gpu, &loaded.cache);
         renderer.set_actors(&[]);
         // No fog until the match's first view says otherwise (not the last match's).
         renderer.set_fog(gpu, None);

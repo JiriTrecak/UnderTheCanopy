@@ -183,7 +183,7 @@ mod tests {
 
     #[test]
     fn nested_packages_documents_have_schemas() {
-        let map = of_document("maps/skirmish/frozen-dream.utcm/map.json").expect("map.json");
+        let map = of_document("maps/test/test-match.utcm/map.json").expect("map.json");
         let properties = map["properties"].as_object().expect("properties");
         assert!(properties.contains_key("size") && properties.contains_key("playerStarts"));
         for filled in ["v", "name", "authoring"] {
@@ -198,7 +198,7 @@ mod tests {
             assert!(of_document(campaign).expect("campaign")["properties"]["steps"].is_object());
         }
         assert!(of_document("campaigns/vanguard.utcc/missions/founding.utcm/map.json").is_some());
-        assert!(of_document("maps/skirmish/frozen-dream.utcm/scenery.json").is_none());
+        assert!(of_document("maps/test/test-match.utcm/scenery.json").is_none());
     }
 
     #[test]

@@ -7,6 +7,7 @@ use crate::map::view::{self as map_view, Docs};
 use crate::mcp::{MapCreateArgs, MapPlaceArgs, Tool};
 use serde_json::json;
 
+mod curves;
 mod patch;
 
 impl Shell {
@@ -24,7 +25,11 @@ impl Shell {
             }
             Tool::MapBlocks(args) => self.map_blocks(args),
             Tool::MapRamps(args) => self.map_ramps(args),
+            Tool::MapOutlines(args) => self.map_outlines(args),
+            Tool::MapRivers(args) => self.map_rivers(args),
+            Tool::MapHills(args) => self.map_hills(args),
             Tool::MapShape(args) => self.map_shape(args),
+            Tool::MapPaint(args) => self.map_paint(args),
             Tool::MapDetails(args) => self.map_details(args),
             Tool::MapScatter(args) => self.map_scatter(args),
             Tool::MapPatch(args) => self.map_patch(args),
@@ -252,6 +257,22 @@ impl Shell {
         }
         if !own && let Some(session) = self.maps.get_mut(root) {
             session.own = false;
+            // An edit after which the map no longer loads is not done: it is taken back
+            // and the reason given, never answered as a success.
+            let loaded_before = session.error.is_none() && session.map.is_some();
+            self.load_map(root);
+            if let Some(error) = self
+                .maps
+                .get(root)
+                .and_then(|s| s.error.clone())
+                .filter(|_| loaded_before)
+            {
+                self.undo();
+                self.load_map(root);
+                return Err(format!(
+                    "{label} was taken back: the map would no longer load ({error})"
+                ));
+            }
         }
         Ok(json!({ "done": label, "commands": commands }))
     }
@@ -331,8 +352,14 @@ impl Shell {
             } else if !reverse {
                 return Err("ramp needs direction: n, ne, e, se, s, sw, w or nw".into());
             }
-            stamp.width = args.width.unwrap_or(stamp.width).clamp(1, ramp::MOST);
-            stamp.length = args.length.unwrap_or(stamp.length).clamp(1, ramp::MOST);
+            stamp.width = args
+                .width
+                .unwrap_or(stamp.width)
+                .clamp(ramp::LEAST, ramp::MOST);
+            stamp.length = args
+                .length
+                .unwrap_or(stamp.length)
+                .clamp(ramp::LEAST, ramp::MOST);
             let (x, z) = blocks.column_at(at[0], at[1]);
             if reverse && ramp::region(&blocks, x, z).is_empty() {
                 return Err(format!("No ramp at {}, {}", at[0], at[1]));
@@ -362,12 +389,14 @@ impl Shell {
             let blocks = crate::world::blocks_of(session).ok_or("The map has no blocks")?;
             let column = |p: [f32; 2]| Blocks::column_at(&blocks, p[0], p[1]);
             let mut points = args.points.clone().unwrap_or_default();
-            // unslope may name one point on the hill as `at`.
+            // unslope may name one point on the hill as `at`: the middle of the cell it
+            // lies in, which the footprint (cells whose middles are within half a cell)
+            // always takes, even for a point on a cell corner.
             if op == "unslope"
                 && points.is_empty()
                 && let Some(at) = args.at
             {
-                points.push(at);
+                points.push([at[0].floor() + 0.5, at[1].floor() + 0.5]);
             }
             // A single block (cut, uncut) may be given as `to` alone.
             let from = args
@@ -430,10 +459,12 @@ impl Shell {
                 point: args.corner,
                 brush: !points.is_empty(),
                 path,
-                // unslope levels the hills its points touch, whole.
-                radius: args
-                    .radius
-                    .unwrap_or(if op == "unslope" { 0.0 } else { 1.0 }),
+                // unslope levels the hills its points touch, whole; cells brush finely.
+                radius: args.radius.unwrap_or(match tool {
+                    _ if op == "unslope" => 0.0,
+                    BlockTool::Cells => 1.0,
+                    _ => 6.0,
+                }),
                 fill: op == "fill" || args.fill.unwrap_or(false),
                 slope: mode,
                 ..BlockOp::new(tool, column(from), column(to))
@@ -556,6 +587,136 @@ impl Shell {
         Ok(result)
     }
 
+    /// The map's outlines (D191): list, create, change, remove, reorder, reroll, each as
+    /// the editor's Outline tool does.
+    fn map_outlines(&mut self, args: crate::mcp::MapOutlinesArgs) -> Result<Value, String> {
+        use crate::world::outlines::{self, Change};
+        use canopy_content::map::outline::OutlineKind;
+        let root = self.map_root(&args.map)?;
+        self.loaded_map(&root)?;
+        let session = self.maps.get_mut(&root).expect("loaded");
+        if let Some(symmetry) = &args.symmetry {
+            use crate::world::Symmetry;
+            session.blocks.symmetry = match symmetry.as_str() {
+                "off" | "none" => Symmetry::None,
+                "point" => Symmetry::Point,
+                "x" => Symmetry::MirrorX,
+                "z" => Symmetry::MirrorZ,
+                other => return Err(format!("No symmetry {other}: off, point, x or z")),
+            };
+        }
+        let kind = match args.kind.as_deref() {
+            None => None,
+            Some(name) => Some(
+                OutlineKind::named(name)
+                    .ok_or_else(|| format!("No kind {name}: ground, closed, void or water"))?,
+            ),
+        };
+        let list = |session: &crate::map::Session| -> Value {
+            let Some(blocks) = crate::world::blocks_of(session) else {
+                return json!([]);
+            };
+            blocks
+                .outlines
+                .iter()
+                .enumerate()
+                .map(|(i, o)| {
+                    let mut value = serde_json::to_value(o).unwrap_or_default();
+                    value["index"] = json!(i);
+                    curves::outline_extras(&blocks, o, &mut value);
+                    value
+                })
+                .collect()
+        };
+        // Lakes and ramps on outlines (D191): their own commits.
+        if let Some((edit, made)) = self.map_outline_curves(&root, &args)? {
+            let mut result = match edit {
+                Some(edit) => self.run_map_edit(&root, edit, true)?,
+                None => json!({ "done": "nothing changed" }),
+            };
+            let session = self.maps.get(&root).expect("loaded");
+            result["outlines"] = list(session);
+            if let Some(id) = made {
+                result["id"] = json!(id);
+            }
+            return Ok(result);
+        }
+        let session = self.maps.get_mut(&root).expect("loaded");
+        let id = || {
+            args.id
+                .clone()
+                .ok_or_else(|| "id is needed: the outline's, from list".to_string())
+        };
+        let op = args.op.to_lowercase();
+        let mut made = None;
+        let edit = match op.as_str() {
+            "list" => return Ok(json!({ "outlines": list(session) })),
+            "create" => {
+                let points = args
+                    .points
+                    .as_ref()
+                    .ok_or("create needs points: at least 3 [x, z] in world metres")?;
+                let sharp = args.sharp.clone().unwrap_or_default();
+                let (edit, id) = outlines::create(
+                    session,
+                    points,
+                    args.level.unwrap_or(2),
+                    kind.unwrap_or_default(),
+                    &sharp,
+                )?;
+                made = Some(id);
+                edit
+            }
+            "change" => {
+                let id = id()?;
+                let mut changes = Vec::new();
+                if let Some(points) = &args.points {
+                    changes.push(Change::Points(points.clone()));
+                }
+                if let Some(sharp) = &args.sharp {
+                    changes.push(Change::Corners(sharp.clone()));
+                }
+                if let Some(level) = args.level {
+                    changes.push(Change::Level(level));
+                }
+                if let Some(kind) = kind {
+                    changes.push(Change::Kind(kind));
+                }
+                if changes.is_empty() {
+                    return Err("change needs points, sharp, level or kind".into());
+                }
+                outlines::change_all(session, &id, changes)?
+            }
+            "remove" => outlines::remove(session, &id()?)?,
+            "reorder" => {
+                let to = args.to.ok_or("reorder needs to: the place in the stack")?;
+                outlines::reorder(session, &id()?, to)?
+            }
+            "reroll" => {
+                let point = args
+                    .point
+                    .ok_or("reroll needs point: the control point its stretch runs from")?;
+                outlines::change(session, &id()?, Change::Reroll(point))?
+            }
+            other => {
+                return Err(format!(
+                    "No op {other}: list, create, change, remove, reorder, reroll, add_ramp, \
+                     change_ramp or remove_ramp"
+                ));
+            }
+        };
+        let mut result = match edit {
+            Some(edit) => self.run_map_edit(&root, edit, true)?,
+            None => json!({ "done": "nothing changed" }),
+        };
+        let session = self.maps.get(&root).expect("loaded");
+        result["outlines"] = list(session);
+        if let Some(id) = made {
+            result["id"] = json!(id);
+        }
+        Ok(result)
+    }
+
     fn map_shape(&mut self, args: crate::mcp::MapShapeArgs) -> Result<Value, String> {
         use crate::world::sculpt::{Brush, Sculpt};
         use crate::world::{BlockOp, BlockTool, Symmetry};
@@ -602,13 +763,117 @@ impl Shell {
                 &BlockOp {
                     path: points,
                     brush: true,
-                    radius: args.radius.unwrap_or(3.0),
+                    radius: args.radius.unwrap_or(12.0),
                     sculpt: Some(sculpt),
                     ..BlockOp::new(BlockTool::Shape, column, column)
                 },
             )
         };
         match edit {
+            Some(edit) => self.run_map_edit(&root, edit, true),
+            None => Ok(json!({ "done": "nothing changed" })),
+        }
+    }
+
+    /// The soils the Ground brush paints on the map at `root` (value painted, name,
+    /// texture): the panel's, or read as a scene would read the biome.
+    fn ground_layers(&mut self, root: &str) -> Result<Vec<(u8, String, String)>, String> {
+        let content = self.content()?;
+        let data = self.data.clone();
+        let session = self.maps.get(root).ok_or("The map has no session")?;
+        if !session.blocks.grounds.is_empty() {
+            return Ok(session.blocks.grounds.clone());
+        }
+        let map = session.map.as_ref().ok_or("The map does not load")?;
+        let data = data.ok_or("No data folder")?;
+        let look = canopy_scene::Look::for_map(&data, &content, map, None, None)
+            .map_err(|e| e.to_string())?;
+        Ok(crate::previews::Layers::of(&look.biome).grounds)
+    }
+
+    /// The Ground brush's tool (D188): the biome's soils, or a soil painted along a stroke
+    /// or inside a polygon (or everything taken back towards the base), as the brush does;
+    /// one undo step.
+    fn map_paint(&mut self, args: crate::mcp::MapPaintArgs) -> Result<Value, String> {
+        use crate::world::sculpt::Sculpt;
+        use crate::world::{BlockOp, BlockTool, Symmetry};
+        let root = self.map_root(&args.map)?;
+        self.loaded_map(&root)?;
+        let layers = self.ground_layers(&root)?;
+        if args
+            .op
+            .as_deref()
+            .is_some_and(|o| o.eq_ignore_ascii_case("list"))
+        {
+            let soils: Vec<Value> = layers
+                .iter()
+                .map(|(v, name, texture)| json!({ "layer": v, "name": name, "texture": texture }))
+                .collect();
+            return Ok(json!({
+                "soils": soils,
+                "note": "layer 0 is the base: it takes whatever the painted soils leave",
+            }));
+        }
+        let erase = args.erase.unwrap_or(false);
+        let layer: u8 = match &args.layer {
+            None if erase => 0,
+            None => return Err("layer is needed (op list names the soils)".into()),
+            Some(v) => {
+                let named = |n: &str| {
+                    layers.iter().find(|(_, name, texture)| {
+                        texture == n
+                            || name.eq_ignore_ascii_case(n)
+                            || texture
+                                .trim_start_matches("asset.terrain.")
+                                .eq_ignore_ascii_case(n)
+                    })
+                };
+                match v {
+                    Value::Number(n) => {
+                        let i = n.as_u64().ok_or("layer: a whole number")?;
+                        if i != 0 && !layers.iter().any(|(v, ..)| u64::from(*v) == i) {
+                            return Err(format!("No soil layer {i}; op list names them"));
+                        }
+                        i as u8
+                    }
+                    Value::String(n) => named(n)
+                        .map(|(v, ..)| *v)
+                        .ok_or_else(|| format!("No soil {n}; op list names them"))?,
+                    _ => return Err("layer: an index or a texture id or name".into()),
+                }
+            }
+        };
+        let (path, fill) = match (&args.fill, &args.points) {
+            (Some(polygon), _) if polygon.len() >= 3 => (polygon.clone(), true),
+            (Some(_), _) => return Err("fill needs at least 3 points".into()),
+            (None, Some(points)) if !points.is_empty() => (points.clone(), false),
+            _ => return Err("points (the stroke) or fill (a polygon) are needed".into()),
+        };
+        let session = self.maps.get_mut(&root).expect("loaded");
+        if let Some(symmetry) = &args.symmetry {
+            session.blocks.symmetry = match symmetry.as_str() {
+                "off" | "none" => Symmetry::None,
+                "point" => Symmetry::Point,
+                "x" => Symmetry::MirrorX,
+                "z" => Symmetry::MirrorZ,
+                other => return Err(format!("No symmetry {other}: off, point, x or z")),
+            };
+        }
+        let op = BlockOp {
+            path,
+            brush: !fill,
+            fill,
+            radius: args.radius.unwrap_or(3.0).clamp(0.25, 64.0),
+            reverse: erase,
+            ground: layer,
+            sculpt: Some(Sculpt {
+                strength: args.strength.unwrap_or(0.5).clamp(0.0, 1.0),
+                falloff: args.falloff.unwrap_or(0.6).clamp(0.0, 1.0),
+                ..Sculpt::default()
+            }),
+            ..BlockOp::new(BlockTool::Ground, (0, 0), (0, 0))
+        };
+        match crate::world::apply(session, &op) {
             Some(edit) => self.run_map_edit(&root, edit, true),
             None => Ok(json!({ "done": "nothing changed" })),
         }
@@ -794,9 +1059,11 @@ impl Shell {
                         "id": s.id,
                         "name": s.name,
                         "scale": set.scale(),
+                        "onClosed": set.on_closed(),
                         "pieces": set.pieces.iter().map(|p| json!({
                             "scenery": p.scenery,
                             "weight": p.weight(),
+                            "scale": p.scale_in(set),
                         })).collect::<Vec<_>>(),
                     })
                 })
@@ -1142,10 +1409,36 @@ impl Shell {
         let sets = self.biome_sets(&root)?;
         let docs = self.map_docs(&root)?;
         let session = self.maps.get_mut(&root).expect("loaded");
-        let map = session.map.as_ref().ok_or("The map does not load")?;
+        let loaded = session.map.as_ref().ok_or("The map does not load")?;
+        // An older map's start of the same player (`playerStarts`) gives way to its main
+        // base: a main base and a start of one player may not stand together.
+        let player = match (kind, args.player) {
+            (BaseKind::Main, Some(p)) => Some(p),
+            (BaseKind::Main, None) => crate::world::bases::next_player(loaded),
+            (BaseKind::Expansion, _) => None,
+        };
+        let raw_starts = docs.map["playerStarts"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        let replaced: Vec<usize> = raw_starts
+            .iter()
+            .enumerate()
+            .filter(|(_, s)| player.is_some_and(|p| s["player"].as_u64() == Some(u64::from(p))))
+            .map(|(i, _)| i)
+            .collect();
+        let without;
+        let map = if replaced.is_empty() {
+            loaded
+        } else {
+            let mut m = loaded.clone();
+            m.player_starts.retain(|s| Some(s.player) != player);
+            without = m;
+            &without
+        };
         let spec = crate::world::bases::Spec {
             kind,
-            player: args.player,
+            player,
             x: args.x,
             z: args.z,
             turn,
@@ -1163,9 +1456,30 @@ impl Shell {
             Some(p) => format!("Place main base P{p}"),
             None => "Place an expansion".into(),
         };
-        let edit = crate::world::bases::put(session, &docs, &base, &label);
+        let mut edit = crate::world::bases::put(session, &docs, &base, &label);
+        for &i in replaced.iter().rev() {
+            edit.commands.push(Command::Remove {
+                document: session.path("map.json"),
+                pointer: format!("/playerStarts/{i}"),
+            });
+        }
         let mut answer = self.run_map_edit(&root, edit, false)?;
+        // Never a success for a base that is not there.
+        let placed = self
+            .loaded_map(&root)?
+            .bases
+            .iter()
+            .any(|b| b.id == base.id && b.x == base.x && b.z == base.z);
+        if !placed {
+            self.undo();
+            return Err(
+                "The base was not placed: the map no longer took it; nothing changed".into(),
+            );
+        }
         answer["base"] = crate::world::bases::json_of(&base);
+        if !replaced.is_empty() {
+            answer["replacedStart"] = json!(player);
+        }
         Ok(answer)
     }
 
@@ -1305,24 +1619,18 @@ impl Shell {
                     .collect::<String>()
             })
             .collect();
-        // What ground units of player 1 cannot walk to.
+        // What armies of player 1 cannot walk to (the map check's own rule and clearance),
+        // and Layout's readouts: narrow passages, the walks between the starts.
         let mut unreachable = Vec::new();
-        if let (Some(content), Some(first)) = (&content, map.player_starts.first())
+        let mut readouts = Value::Null;
+        if let Some(content) = &content
             && let Ok(terrain) = canopy_sim::terrain::Terrain::compile(map, content)
         {
-            let closed = canopy_sim::spawn::tree_cells(&terrain);
-            let reached = canopy_sim::spawn::reachable_from(&terrain, &closed, first.x, first.z);
-            let near = |x: f64, z: f64| canopy_sim::spawn::near(&terrain, &reached, x, z, 7);
-            for s in &map.player_starts {
-                if !near(s.x, s.z) {
-                    unreachable.push(format!("start {}", s.player));
-                }
-            }
-            for e in &map.entities {
-                if !near(e.position.x, e.position.y) {
-                    unreachable.push(e.id.clone());
-                }
-            }
+            unreachable = canopy_sim::spawn::unreachable(map, &terrain)
+                .into_iter()
+                .map(|u| json!({ "name": u.name, "x": u.x, "z": u.z }))
+                .collect();
+            readouts = crate::world::layout::readouts_json(&terrain, map, content);
         }
         // The sculpted ground (D122): its range and how much of the map it shapes.
         let shape = canopy_content::map::blocks::Blocks::of(&map.authoring.terrain)
@@ -1374,6 +1682,8 @@ impl Shell {
             },
             "shape": shape,
             "unreachableFromPlayer1": unreachable,
+            "armyClearance": canopy_sim::spawn::clearance_note(),
+            "readouts": readouts,
             "problems": problems,
         }))
     }

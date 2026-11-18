@@ -1,6 +1,9 @@
-//! A map seen from straight above as a picture, one or more pixels per cell: ground and
-//! paint shaded by height and slope, water by depth, cliffs dark, trees, amber, camps and
-//! starts marked. What MCP's `map_picture` shows an agent laying out a map.
+//! A map seen from straight above as a picture, one or more pixels per cell: the Layout
+//! view's map sheet (levels, cliffs' faces, contours over sculpted ground and hills, ramps,
+//! water by depth, lakes and rivers among it, rock and void), hills and hollows tinted
+//! with their edge as Layout draws them, waterfalls white, then trees, amber, camps and
+//! starts marked. A map without blocks is drawn from its heights instead. What MCP's
+//! `map_picture` shows an agent laying out a map.
 
 use canopy_content::map::{MAP_HALO, UtcMap};
 use canopy_content::placement::Owner;
@@ -44,6 +47,120 @@ fn material(id: &str) -> [f32; 3] {
 
 /// The map as an RGB picture, `scale` pixels per cell.
 pub fn picture(map: &UtcMap, scale: u32) -> Result<image::RgbImage, String> {
+    let scale = scale.max(1);
+    let mut out = match crate::world::layout::sheet(map, scale as usize) {
+        Some(sheet) => {
+            // The sheet holds the halo round the map: the map's own part.
+            let edge = MAP_HALO * scale;
+            let n = sheet.size[0];
+            let side = map.size * scale;
+            image::RgbImage::from_fn(side, side, |x, y| {
+                let c = sheet.pixels[(y + edge) as usize * n + (x + edge) as usize];
+                image::Rgb([c.r(), c.g(), c.b()])
+            })
+        }
+        None => heights(map, scale)?,
+    };
+    curves(&mut out, map, scale);
+    marks(&mut out, map, scale);
+    Ok(out)
+}
+
+/// Hills and hollows (D191) tinted inside their curve with their edge marked, and
+/// rivers' waterfalls white, as the Layout view draws them.
+fn curves(out: &mut image::RgbImage, map: &UtcMap, scale: u32) {
+    use canopy_content::map::outline;
+    let Some(Ok(blocks)) = canopy_content::map::blocks::Blocks::of(&map.authoring.terrain) else {
+        return;
+    };
+    let s = f64::from(scale);
+    let (w, h) = (out.width() as i64, out.height() as i64);
+    for hill in &blocks.curves.hills {
+        let curve: Vec<[f64; 2]> = outline::sample(&hill.points, &hill.sharp, true)
+            .iter()
+            .map(|c| c.p)
+            .collect();
+        if curve.len() < 3 {
+            continue;
+        }
+        let tint = crate::world::layout::HILL_TINTS[usize::from(hill.height < 0.0)];
+        let share = 0.32 * (f64::from(hill.height.abs()) / 6.0).clamp(0.5, 1.0);
+        let (mut lo, mut hi) = ([f64::MAX; 2], [f64::MIN; 2]);
+        for p in &curve {
+            lo = [lo[0].min(p[0]), lo[1].min(p[1])];
+            hi = [hi[0].max(p[0]), hi[1].max(p[1])];
+        }
+        let (x0, x1) = (
+            ((lo[0] * s).floor() as i64).max(0),
+            ((hi[0] * s).ceil() as i64).min(w),
+        );
+        let (y0, y1) = (
+            ((lo[1] * s).floor() as i64).max(0),
+            ((hi[1] * s).ceil() as i64).min(h),
+        );
+        for py in y0..y1 {
+            for px in x0..x1 {
+                let at = [(px as f64 + 0.5) / s, (py as f64 + 0.5) / s];
+                if inside(at, &curve) {
+                    let c = out.get_pixel_mut(px as u32, py as u32);
+                    for (v, t) in c.0.iter_mut().zip(tint) {
+                        *v = (f64::from(*v) * (1.0 - share) + f64::from(t) * share).round() as u8;
+                    }
+                }
+            }
+        }
+        // Its edge, dashed: every other metre of the curve.
+        let mut run = 0.0;
+        for pair in curve.windows(2) {
+            let (a, b) = (pair[0], pair[1]);
+            run += ((b[0] - a[0]).powi(2) + (b[1] - a[1]).powi(2)).sqrt();
+            if (run / 1.5) as i64 % 2 == 0 {
+                put(out, a[0] * s, a[1] * s, tint);
+            }
+        }
+    }
+    for river in &blocks.curves.rivers {
+        for r in river.course().iter().filter(|r| r.falls) {
+            let (nx, nz) = (-r.dir[1], r.dir[0]);
+            let steps = (r.half * 2.0 * s).ceil() as i64;
+            for k in 0..=steps {
+                let off = -r.half + r.half * 2.0 * k as f64 / steps.max(1) as f64;
+                put(
+                    out,
+                    (r.p[0] + nx * off) * s,
+                    (r.p[1] + nz * off) * s,
+                    [244, 248, 252],
+                );
+            }
+        }
+    }
+}
+
+/// Whether `p` lies inside the closed polygon `ring` (even-odd).
+fn inside(p: [f64; 2], ring: &[[f64; 2]]) -> bool {
+    let mut odd = false;
+    let mut j = ring.len() - 1;
+    for i in 0..ring.len() {
+        let (a, b) = (ring[i], ring[j]);
+        if (a[1] > p[1]) != (b[1] > p[1])
+            && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]
+        {
+            odd = !odd;
+        }
+        j = i;
+    }
+    odd
+}
+
+fn put(out: &mut image::RgbImage, x: f64, y: f64, colour: [u8; 3]) {
+    if x >= 0.0 && y >= 0.0 && (x as u32) < out.width() && (y as u32) < out.height() {
+        out.put_pixel(x as u32, y as u32, image::Rgb(colour));
+    }
+}
+
+/// A map without blocks from its heights: ground and paint shaded by height and slope,
+/// water by depth, cliffs dark.
+fn heights(map: &UtcMap, scale: u32) -> Result<image::RgbImage, String> {
     let terrain = map.authoring.terrain.decode().map_err(|e| e.to_string())?;
     let size = map.size;
     let side = terrain.vertices as usize;
@@ -103,6 +220,12 @@ pub fn picture(map: &UtcMap, scale: u32) -> Result<image::RgbImage, String> {
             );
         }
     }
+    Ok(out)
+}
+
+/// Trees and props, placements, camps' reach and starts marked over the ground.
+fn marks(out: &mut image::RgbImage, map: &UtcMap, scale: u32) {
+    let out = &mut *out;
     for o in &map.authoring.objects {
         let colour =
             if o.asset.contains("pine") || o.asset.contains("tree") || o.asset.contains("oak") {
@@ -111,7 +234,7 @@ pub fn picture(map: &UtcMap, scale: u32) -> Result<image::RgbImage, String> {
                 [70, 70, 60]
             };
         fill(
-            &mut out,
+            out,
             scale,
             o.x.floor() as i64,
             o.z.floor() as i64,
@@ -135,11 +258,11 @@ pub fn picture(map: &UtcMap, scale: u32) -> Result<image::RgbImage, String> {
         } else {
             [200, 200, 255]
         };
-        fill(&mut out, scale, x - 1, z - 1, 3, colour);
+        fill(out, scale, x - 1, z - 1, 3, colour);
     }
     for camp in &map.camps {
         ring(
-            &mut out,
+            out,
             scale,
             camp.home.x,
             camp.home.y,
@@ -150,10 +273,9 @@ pub fn picture(map: &UtcMap, scale: u32) -> Result<image::RgbImage, String> {
     for s in &map.player_starts {
         let colour = PLAYERS[(s.player as usize).saturating_sub(1) % 8];
         let (x, z) = (s.x.floor() as i64, s.z.floor() as i64);
-        fill(&mut out, scale, x - 4, z - 4, 9, colour);
-        ring(&mut out, scale, s.x, s.z, 14.0, colour);
+        fill(out, scale, x - 4, z - 4, 9, colour);
+        ring(out, scale, s.x, s.z, 14.0, colour);
     }
-    Ok(out)
 }
 
 /// The picture as PNG bytes.
@@ -188,5 +310,55 @@ fn ring(out: &mut image::RgbImage, scale: u32, x: f64, z: f64, radius: f64, colo
         if px >= 0.0 && py >= 0.0 && (px as u32) < out.width() && (py as u32) < out.height() {
             out.put_pixel(px as u32, py as u32, image::Rgb(colour));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use canopy_content::map::blocks::Blocks;
+    use canopy_content::map::curves::{Hill, River};
+
+    /// Hills and rivers (D191) show on the picture: a hill tints the ground inside its
+    /// curve, a river is water, as the Layout view draws them.
+    #[test]
+    fn hills_and_rivers_show_from_above() {
+        let root = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../base/maps/test/test-match.utcm"
+        );
+        let package = canopy_content::package::Package::open(std::path::Path::new(root)).unwrap();
+        let mut map = canopy_content::map::package::load_package(&package).unwrap();
+        let bare = picture(&map, 1).unwrap();
+        let mut blocks = Blocks::of(&map.authoring.terrain).unwrap().unwrap();
+        let prior = blocks.clone();
+        blocks.curves.hills = vec![Hill {
+            id: "hill".into(),
+            points: vec![[150.0, 30.0], [180.0, 30.0], [180.0, 60.0], [150.0, 60.0]],
+            sharp: vec![0, 1, 2, 3],
+            height: 4.0,
+            falloff: 6.0,
+        }];
+        blocks.curves.rivers = vec![River {
+            id: "river".into(),
+            points: vec![[150.0, 90.0], [200.0, 92.0]],
+            sharp: Vec::new(),
+            surface: vec![2.2],
+            width: vec![6.0],
+            depth: vec![1.5],
+        }];
+        blocks.settle_outlines(&prior);
+        blocks.apply(&mut map.authoring.terrain);
+        let shown = picture(&map, 1).unwrap();
+        if let Ok(path) = std::env::var("CANOPY_PICTURE_OUT") {
+            shown.save(path).unwrap();
+        }
+        let (hill, river) = (*shown.get_pixel(165, 45), *shown.get_pixel(175, 91));
+        assert_ne!(hill, *bare.get_pixel(165, 45), "the hill is tinted");
+        assert!(hill.0[0] > hill.0[2], "warm: {hill:?}");
+        assert!(
+            river.0[2] > river.0[0] + 30,
+            "the river is water: {river:?}"
+        );
     }
 }

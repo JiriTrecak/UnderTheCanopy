@@ -1,4 +1,4 @@
-"""The ranged bench (base/maps/showcase/ranged-bench.utcm), for reviewing every ranged attack:
+"""The ranged bench (base/maps/test/test-effects.utcm), for reviewing every ranged attack:
 
     python3 tools/content/ranged_bench.py
 
@@ -11,9 +11,9 @@ import os
 import shutil
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-SHOWCASE = os.path.join(ROOT, 'base', 'maps', 'showcase')
-SOURCE = os.path.join(SHOWCASE, 'beetle-bench.utcm')
-OUT = os.path.join(SHOWCASE, 'ranged-bench.utcm')
+SHOWCASE = os.path.join(ROOT, 'base', 'maps', 'test')
+SOURCE = os.path.join(SHOWCASE, 'test-beetles.utcm')
+OUT = os.path.join(SHOWCASE, 'test-effects.utcm')
 
 SHOOTERS = ['unit.ants.archer', 'unit.ants.nectarist', 'unit.ants.banneret', 'unit.ants.bombardier',
             'unit.beetles.bolter', 'unit.beetles.arcwright', 'unit.beetles.mender', 'unit.beetles.steamwing',
@@ -66,7 +66,7 @@ def main():
     shutil.copy(os.path.join(SOURCE, 'scenery.json'), os.path.join(OUT, 'scenery.json'))
     with open(os.path.join(OUT, 'map.json'), 'w') as f:
         f.write(json.dumps(doc, indent=2, ensure_ascii=False) + '\n')
-    package = {'format': 1, 'id': 'ranged-bench', 'kind': 'map', 'name': 'Bench: Ranged attacks',
+    package = {'format': 1, 'id': 'test-effects', 'kind': 'map', 'name': 'Bench: Ranged attacks',
                'description': 'Every ranged unit and tower facing every ranged forest creature, for reviewing '
                               'projectiles, trails and impacts.',
                'version': '1.0.0', 'dependencies': {'base': '>=0.4.0'}}

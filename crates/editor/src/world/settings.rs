@@ -12,11 +12,15 @@ use crate::map::view::{Docs, step};
 use crate::tabs::Edit;
 use crate::theme::*;
 use crate::widgets::eyebrow;
-use canopy_content::map::blocks::{BLOCK, Block, BlockKind, Blocks};
+use canopy_content::map::blocks::{Block, BlockKind, Blocks};
 use canopy_content::map::{DAY_MINUTES, MAP_HALO, MAX_DAY_MINUTES, WeatherKind};
 use egui::{RichText, Sense, Ui, vec2};
 use serde_json::{Value, json};
 use std::path::Path;
+
+/// Cells a map's playable size and its place in the map step by: four, so the building
+/// lattice and every grid keep their places when it grows or shrinks.
+const SIZE_STEP: u32 = 4;
 
 /// A biome the picker offers: id, name, what it is about, its picture (a pack entry).
 #[derive(Debug, Clone)]
@@ -141,6 +145,9 @@ pub fn show(
                     Some(Sub::Patch) => {
                         super::patch::panel(ui, session, content, docs, &mut edits);
                     }
+                    Some(Sub::Outlines) => super::outlines::panel(ui, session, &mut edits),
+                    Some(Sub::Rivers) => super::rivers::panel(ui, session, &mut edits),
+                    Some(Sub::Hills) => super::hills::panel(ui, session, &mut edits),
                     Some(sub) => super::strip::panel(ui, session, sub),
                     None => {}
                 },
@@ -256,7 +263,7 @@ fn map_settings(
                     );
                 });
             });
-            *value -= *value % BLOCK;
+            *value -= *value % SIZE_STEP;
         };
     number(
         ui,
@@ -983,34 +990,35 @@ fn resize(session: &Session, docs: &Docs, size: [u32; 3]) -> Option<Edit> {
     let old = Blocks::of(&map.authoring.terrain)?.ok()?;
     let total = total_size(size)?;
     let [width, height, _] = size;
-    let snap = |v: u32| v - v % BLOCK;
+    let snap = |v: u32| v - v % SIZE_STEP;
     let (x, z) = (snap((total - width) / 2), snap((total - height) / 2));
     let area = map.playable_area();
-    // How far everything moves (whole blocks).
+    // How far everything moves (whole steps, so the building lattice holds).
     let (dx, dz) = (
         i64::from(x) - i64::from(area.x),
         i64::from(z) - i64::from(area.z),
     );
-    let (cx, cz) = (
-        (dx / i64::from(BLOCK)) as i32,
-        (dz / i64::from(BLOCK)) as i32,
-    );
+    let (cx, cz) = (dx as i32, dz as i32);
     let mut blocks = Blocks::flat(total);
     let side = blocks.side as i32;
-    let b = BLOCK as i32;
     let halo = MAP_HALO as i32;
+    // The base layer under the outlines (D191) moves; the outlines are laid on it again.
+    let mut under = old.clone();
+    if let Some(base) = old.base.clone().filter(|b| b.len() == old.columns.len()) {
+        under.columns = base;
+    }
     for column_z in 0..side {
         for column_x in 0..side {
             let (ox, oz) = (column_x - cx, column_z - cz);
-            let block = match old.get(ox, oz) {
+            let block = match under.get(ox, oz) {
                 Some(block) => block,
                 None => {
                     // New ground: open inside the playable area, forest in the border.
-                    let (wx, wz) = (column_x * b - halo, column_z * b - halo);
+                    let (wx, wz) = (column_x - halo, column_z - halo);
                     let inside = wx >= x as i32
                         && wz >= z as i32
-                        && wx + b <= (x + width) as i32
-                        && wz + b <= (z + height) as i32;
+                        && wx < (x + width) as i32
+                        && wz < (z + height) as i32;
                     let mut block = Block::ground(1);
                     if !inside {
                         block.kind = BlockKind::Wall;
@@ -1020,19 +1028,6 @@ fn resize(session: &Session, docs: &Docs, size: [u32; 3]) -> Option<Edit> {
             };
             blocks.set(column_x, column_z, block);
         }
-    }
-    if let Some(paint) = &old.paint {
-        let (old_cells, cells) = (old.cells() as i64, blocks.cells() as i64);
-        let mut moved = vec![0u8; (cells * cells) as usize];
-        for z in 0..cells {
-            for x in 0..cells {
-                let (ox, oz) = (x - dx, z - dz);
-                if (0..old_cells).contains(&ox) && (0..old_cells).contains(&oz) {
-                    moved[(z * cells + x) as usize] = paint[(oz * old_cells + ox) as usize];
-                }
-            }
-        }
-        blocks.paint = Some(moved);
     }
     // The ramps (D160) move with the ground; those left outside go.
     blocks.ramps = old
@@ -1045,6 +1040,73 @@ fn resize(session: &Session, docs: &Docs, size: [u32; 3]) -> Option<Edit> {
         })
         .filter(|r| r.x >= 0 && r.z >= 0 && r.x <= total as i32 && r.z <= total as i32)
         .collect();
+    // The outlines (D191) move with the ground; those left off the map go.
+    let reach = (-(MAP_HALO as f32))..=(total + MAP_HALO) as f32;
+    blocks.outlines = old
+        .outlines
+        .iter()
+        .map(|o| canopy_content::map::outline::Outline {
+            points: o
+                .points
+                .iter()
+                .map(|p| [p[0] + dx as f32, p[1] + dz as f32])
+                .collect(),
+            ..o.clone()
+        })
+        .filter(|o| o.points.iter().flatten().all(|v| reach.contains(v)))
+        .collect();
+    // Their lakes and ramps go with them (keyed by the outline, along its curve); rivers
+    // and hills move with the ground, those left off the map go.
+    let moved = |points: &[[f32; 2]]| -> Option<Vec<[f32; 2]>> {
+        let points: Vec<[f32; 2]> = points
+            .iter()
+            .map(|p| [p[0] + dx as f32, p[1] + dz as f32])
+            .collect();
+        points
+            .iter()
+            .flatten()
+            .all(|v| reach.contains(v))
+            .then_some(points)
+    };
+    blocks.curves = old.curves.clone();
+    blocks.curves.rivers = old
+        .curves
+        .rivers
+        .iter()
+        .filter_map(|r| {
+            Some(canopy_content::map::curves::River {
+                points: moved(&r.points)?,
+                ..r.clone()
+            })
+        })
+        .collect();
+    blocks.curves.hills = old
+        .curves
+        .hills
+        .iter()
+        .filter_map(|h| {
+            Some(canopy_content::map::curves::Hill {
+                points: moved(&h.points)?,
+                ..h.clone()
+            })
+        })
+        .collect();
+    blocks.curves.prune(&blocks.outlines);
+    // The sculpted ground (D122) moves with it, a corner a cell (the hills' part with it).
+    if let Some(shape) = &old.shape {
+        let (n_old, n_new) = (old.corners() as i64, blocks.corners() as i64);
+        let mut moved = vec![0i16; (n_new * n_new) as usize];
+        for j in 0..n_new {
+            for i in 0..n_new {
+                let (oi, oj) = (i - dx, j - dz);
+                if (0..n_old).contains(&oi) && (0..n_old).contains(&oj) {
+                    moved[(j * n_new + i) as usize] = shape[(oj * n_old + oi) as usize];
+                }
+            }
+        }
+        blocks.shape = moved.iter().any(|&v| v != 0).then_some(moved);
+    }
+    blocks.lay_outlines();
     let terrain = blocks.terrain(total);
     let (span, vertices) = (terrain.span(), terrain.vertices());
     let map_doc = session.path("map.json");
@@ -1153,13 +1215,38 @@ fn resize(session: &Session, docs: &Docs, size: [u32; 3]) -> Option<Edit> {
         grid("water-flow", Sample::Rgba8, span, &terrain.water_flow.0),
     ];
     if let Some(blocks) = &terrain.blocks {
-        commands.push(grid("blocks", Sample::Rgba8, span / BLOCK, &blocks.0));
+        commands.push(grid("blocks", Sample::Rgba8, span, &blocks.0));
     }
     if let Some(blocked) = &terrain.blocked {
         commands.push(grid("blocked", Sample::U8, span, &blocked.0));
     }
-    if let Some(paint) = &terrain.block_paint {
-        commands.push(grid("block-paint", Sample::U8, span, &paint.0));
+    if old.shape.is_some() {
+        let document = session.path("terrain/shape.grid");
+        commands.push(match &terrain.shape {
+            Some(shape) => {
+                let n = canopy_content::map::shape::corners(total) as u32;
+                Command::Grid {
+                    document,
+                    element: Sample::I16,
+                    width: n,
+                    height: n,
+                    bytes: shape.0.clone(),
+                }
+            }
+            None => Command::Delete { document },
+        });
+    }
+    if !old.curves.is_empty() {
+        let document = session.path(canopy_content::map::package::CURVES_FILE);
+        commands.push(if terrain.curves.is_empty() {
+            Command::Delete { document }
+        } else {
+            set(
+                &document,
+                "",
+                serde_json::to_value(&terrain.curves).unwrap_or_default(),
+            )
+        });
     }
     if !old.ramps.is_empty() {
         let document = session.path(canopy_content::map::package::RAMPS_FILE);
@@ -1167,6 +1254,28 @@ fn resize(session: &Session, docs: &Docs, size: [u32; 3]) -> Option<Edit> {
             Command::Delete { document }
         } else {
             set(&document, "/ramps", json!(terrain.ramps))
+        });
+    }
+    if !old.outlines.is_empty() {
+        let document = session.path(canopy_content::map::package::OUTLINES_FILE);
+        commands.push(if terrain.outlines.is_empty() {
+            Command::Delete { document }
+        } else {
+            set(&document, "/outlines", json!(terrain.outlines))
+        });
+    }
+    if old.has_layers() {
+        use canopy_content::map::package::BLOCKS_BASE_FILE;
+        let base = session.path(BLOCKS_BASE_FILE);
+        commands.push(match &terrain.blocks_base {
+            Some(grid) => Command::Grid {
+                document: base,
+                element: Sample::Rgba8,
+                width: span,
+                height: span,
+                bytes: grid.0.clone(),
+            },
+            None => Command::Delete { document: base },
         });
     }
     let mut edit = step(session, "Map size", commands);

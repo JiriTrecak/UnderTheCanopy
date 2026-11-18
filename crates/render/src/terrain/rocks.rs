@@ -61,6 +61,8 @@ pub enum RockPlace {
         top: f32,
         drop: f32,
     },
+    /// Its own model-to-world transform (rows), as a heap kit lays it (D189).
+    Free { rows: [[f32; 4]; 3] },
 }
 
 /// One placed piece.
@@ -118,6 +120,9 @@ pub struct RockKit {
     pub rock: RockLook,
     pub paths: Vec<RockPath>,
     pub pieces: Vec<RockPiece>,
+    /// A heap kit's rocks' faces that take the ground under them
+    /// ([`crate::environment::HeapLook::ground`]).
+    pub ground: Option<[f32; 2]>,
 }
 
 /// Every kit's pieces on a map ([`super::TerrainDesc::rocks`]).
@@ -325,7 +330,8 @@ fn linear(c: u8) -> f32 {
 }
 
 /// A kit's model reference as a pack entry: an asset id names its first geometry.
-fn entry(model: &str) -> String {
+/// The pack entry of a piece's model (an asset id names its `geometry.glb`).
+pub fn entry(model: &str) -> String {
     if model.contains('/') {
         model.to_owned()
     } else {
@@ -438,6 +444,9 @@ const FOOT_SINK: f32 = 0.5;
 /// its stretch of path (or its corner's first arm), z out over the drop, y down the drop
 /// scaled to it from the wall's top. None for a path that does not exist.
 pub fn transform(piece: &RockPiece, walks_of: &[RockPath]) -> Option<[[f32; 4]; 3]> {
+    if let RockPlace::Free { rows } = &piece.place {
+        return Some(*rows);
+    }
     let v = &piece.vary;
     let nominal = piece.nominal.max(0.5);
     let length = piece.length.max(0.1);
@@ -500,6 +509,7 @@ pub fn transform(piece: &RockPiece, walks_of: &[RockPath]) -> Option<[[f32; 4]; 
             0.0,
             *drop,
         ),
+        RockPlace::Free { .. } => unreachable!("returned above"),
     };
     // Scaled to the deeper end's drop (its foot follows its top, and a piece cannot bend
     // to both ends' feet), never squashed much: where the drop gives out (a ramp's side)
@@ -1211,6 +1221,7 @@ mod tests {
             rock: rock(),
             paths: vec![path],
             pieces,
+            ground: None,
         };
         let models = BTreeMap::from([("slab".to_owned(), slab())]);
         let laid = lay(&kit, &models);

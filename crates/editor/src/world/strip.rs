@@ -311,7 +311,7 @@ fn shape(ui: &mut Ui, session: &mut Session, cells: bool) {
         state.cell_radius = r;
     } else if state.brush && !state.lasso {
         let mut r = state.radius;
-        ui.add(egui::Slider::new(&mut r, 0..=8).text("blocks"));
+        ui.add(egui::Slider::new(&mut r, 0..=32).text("metres"));
         state.radius = r;
     }
 }
@@ -570,7 +570,11 @@ pub(super) fn panel(ui: &mut Ui, session: &mut Session, sub: Sub) {
     let tool = session.blocks.tool;
     // A capture asks to see the kinds (they always show here).
     session.blocks.open_picker = false;
-    heading(ui, sub.category().name(), sub.name());
+    heading(
+        ui,
+        session.blocks.category.over(session.blocks.mode),
+        sub.name(),
+    );
     match sub {
         Sub::Levels => {
             section(ui, "Tool");
@@ -595,6 +599,7 @@ pub(super) fn panel(ui: &mut Ui, session: &mut Session, sub: Sub) {
             );
             shape(ui, session, false);
         }
+        Sub::Ramps => ramp(ui, session),
         Sub::Edges => {
             section(ui, "Tool");
             if let Some(t) = tools_row(
@@ -647,7 +652,7 @@ pub(super) fn panel(ui: &mut Ui, session: &mut Session, sub: Sub) {
             note(
                 ui,
                 if cells {
-                    "Cell by cell, for shores and edges at any angle; Shift clears.   C"
+                    "Brush the kind cell by cell, levels kept; Shift lays ground.   C"
                 } else {
                     "Drag over blocks to make them the chosen kind.   Shift C"
                 },
@@ -671,8 +676,22 @@ pub(super) fn panel(ui: &mut Ui, session: &mut Session, sub: Sub) {
             }
         }
         Sub::Soil => {
-            shape(ui, session, true);
             let state = &mut session.blocks;
+            section(ui, "Brush");
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
+                for (name, lasso) in [("Brush", false), ("Lasso", true)] {
+                    if segment(ui, state.lasso == lasso, name) {
+                        state.lasso = lasso;
+                        state.brush = !lasso;
+                    }
+                }
+            });
+            if !state.lasso {
+                ui.add(egui::Slider::new(&mut state.paint_radius, 0.5..=24.0).text("metres"));
+                ui.add(egui::Slider::new(&mut state.paint_falloff, 0.0..=1.0).text("falloff"));
+            }
+            ui.add(egui::Slider::new(&mut state.paint_strength, 0.05..=1.0).text("strength"));
             section(ui, "Soil");
             if state.grounds.is_empty() {
                 note(ui, "This biome paints no soils.");
@@ -756,8 +775,8 @@ pub(super) fn panel(ui: &mut Ui, session: &mut Session, sub: Sub) {
         Sub::Details => detail_settings(ui, session),
         Sub::Scatter => scatter_settings(ui, session),
         // Its panel makes edits (`super::patch::panel`, from the map panel).
-        Sub::Patch => {}
-        Sub::Plants | Sub::Gameplay | Sub::Scenery | Sub::Cameras => {
+        Sub::Patch | Sub::Outlines | Sub::Rivers | Sub::Hills => {}
+        Sub::Plants | Sub::Gameplay | Sub::Places | Sub::Scenery | Sub::Cameras => {
             let section_of = sub.section().unwrap_or(Section::Gameplay);
             place_settings(ui, session, section_of);
         }
@@ -838,12 +857,19 @@ fn cameras(ui: &mut Ui, session: &mut Session) {
 fn ramp(ui: &mut Ui, session: &mut Session) {
     let state = &mut session.blocks;
     section(ui, "Size   [ ]");
-    let most = canopy_content::map::ramp::MOST;
+    let (least, most) = (
+        canopy_content::map::ramp::LEAST,
+        canopy_content::map::ramp::MOST,
+    );
     let stamp = &mut state.ramp;
-    ui.add(egui::Slider::new(&mut stamp.width, 1..=most).text("blocks wide"));
-    ui.add(egui::Slider::new(&mut stamp.length, 1..=most).text("blocks long"));
+    ui.add(
+        egui::Slider::new(&mut stamp.width, least..=most)
+            .step_by(2.0)
+            .text("cells wide"),
+    );
+    ui.add(egui::Slider::new(&mut stamp.length, least..=most).text("cells long"));
     let length = stamp.length;
-    ui.add(egui::Slider::new(&mut stamp.cut, 0..=length).text("blocks cut in"));
+    ui.add(egui::Slider::new(&mut stamp.cut, 0..=length).text("cells cut in"));
     stamp.cut = stamp.cut.min(stamp.length);
     section(ui, "Edges   R");
     if let Some(edges) = edges_choice(ui, stamp.edges) {
@@ -878,7 +904,7 @@ fn slope(ui: &mut Ui, session: &mut Session) {
     note(ui, "New hills: Ramp, natural edges.");
 }
 
-/// Shape's brush (D122): what it does, its size in blocks, its strength and falloff, and
+/// Shape's brush (D122): what it does, its size in metres, its strength and falloff, and
 /// whether the view draws contours and where houses cannot stand.
 fn sculpt_settings(ui: &mut Ui, session: &mut Session) {
     use super::sculpt::Brush;
@@ -893,9 +919,9 @@ fn sculpt_settings(ui: &mut Ui, session: &mut Session) {
     }
     section(ui, "Size   [ ]");
     ui.add(
-        egui::Slider::new(&mut state.shape_radius, 0.5..=16.0)
-            .step_by(0.5)
-            .text("blocks"),
+        egui::Slider::new(&mut state.shape_radius, 2.0..=64.0)
+            .step_by(1.0)
+            .text("metres"),
     );
     let s = &mut state.sculpt;
     if s.brush.amounts() {
@@ -1169,9 +1195,11 @@ fn key_chip(ui: &mut Ui, key: &str) {
     );
 }
 
-/// The view switch, floating at the top of the view: the blocks, the world the biome
-/// makes of them (G), or both side by side (V).
+/// The bar floating at the top of the view: the modes (Layout, Terrain, Detail); then
+/// Terrain's and Detail's views (the blocks, the world the biome makes of them (G), or
+/// both side by side (V)), or Layout's readouts, mirror and Fit.
 pub(super) fn view_bar(ctx: &egui::Context, session: &mut Session, view: Rect) {
+    use super::toolbar::{self, Mode};
     egui::Area::new(Id::new(("block-view", &session.root)))
         .order(Order::Foreground)
         .pivot(Align2::CENTER_TOP)
@@ -1183,6 +1211,20 @@ pub(super) fn view_bar(ctx: &egui::Context, session: &mut Session, view: Rect) {
                 .show(ui, |ui| {
                     ui.spacing_mut().item_spacing = vec2(3.0, 0.0);
                     ui.horizontal(|ui| {
+                        for mode in Mode::ALL {
+                            let on = session.blocks.mode == mode;
+                            if view_button(ui, mode.icon(), mode.name(), mode.hint(), on) && !on {
+                                toolbar::enter_mode(&mut session.blocks, mode);
+                                if std::mem::take(&mut session.blocks.restage) {
+                                    session.stale = true;
+                                }
+                            }
+                        }
+                        divider(ui);
+                        if session.blocks.mode == Mode::Layout {
+                            super::layout::bar(ui, session);
+                            return;
+                        }
                         let views = [
                             (View::Blocks, Icon::Blocks, "Blocks", "The blocks themselves   G"),
                             (
@@ -1216,6 +1258,16 @@ pub(super) fn view_bar(ctx: &egui::Context, session: &mut Session, view: Rect) {
                     });
                 });
         });
+}
+
+/// A thin upright line between the bar's groups.
+fn divider(ui: &mut Ui) {
+    let (rect, _) = ui.allocate_exact_size(vec2(9.0, 30.0), Sense::hover());
+    ui.painter().vline(
+        rect.center().x,
+        rect.y_range().shrink(5.0),
+        Stroke::new(1.0, BORDER),
+    );
 }
 
 /// One side of the view switch: its icon and name, highlighted when shown.

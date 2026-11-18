@@ -62,7 +62,7 @@ pub struct WorldKey {
 }
 
 /// `biome` without its ground layers' numbers and tiles (tiling, blend, edge, breakup,
-/// tint, albedo and normal): the terrain takes those without being made again (the
+/// tint, rotation, offset, albedo and normal): the terrain takes those without being made again (the
 /// Ground textures window, D171), so a world made in one serves the other.
 pub fn world_biome(
     biome: &canopy_render::environment::BiomeConfig,
@@ -85,6 +85,8 @@ pub fn world_biome(
         layer.edge = 0.0;
         layer.breakup = 0.0;
         layer.tint = canopy_render::environment::Hex([255; 3]);
+        layer.rotation = 0.0;
+        layer.offset = [0.0; 2];
         layer.albedo.clear();
         layer.normal.clear();
     }
@@ -243,8 +245,12 @@ pub fn build_world(
     let (terrain, water) = if blockout.is_some() {
         (None, None)
     } else {
-        let (mut terrain, water) =
-            canopy_scene::terrain::build(ground_map, &content.landscape, &look.biome)?;
+        let (mut terrain, water) = canopy_scene::terrain::build(
+            ground_map,
+            &content.landscape,
+            &look.biome,
+            generated.as_ref().map(|g| g.standing.as_slice()),
+        )?;
         terrain.caps = generated.as_ref().map(|g| g.caps.clone());
         terrain.rocks = generated.as_ref().and_then(|g| g.rocks.clone());
         terrain.grass = canopy_scene::terrain::grass(
@@ -363,6 +369,7 @@ pub fn build_world(
                 lightmap: b.lightmap,
                 shadow: b.shadow,
             }),
+            ground: None,
         });
     }
     // The ground's details lie on the dressed world, not on the blocks.
@@ -603,7 +610,7 @@ impl Camera {
 
 /// One open map.
 pub struct Session {
-    /// The map package's folder in the base package (`maps/skirmish/frozen-dream.utcm`).
+    /// The map package's folder in the base package (`maps/test/test-match.utcm`).
     pub root: String,
     /// The map as last loaded from the store, and the store generation it matches.
     pub map: Option<UtcMap>,
@@ -775,8 +782,8 @@ pub fn map_document_of(document: &str) -> Option<String> {
 }
 
 /// The commands that create a new map package `maps/<group>/<id>.utcm`: its manifest, a
-/// map of `size` in `biome` with players 1 and 2 in opposite corners (a map has two
-/// starts at least; the Start tool places them properly), made of flat blocks (D80).
+/// map of `size` in `biome` with players 1 and 2's main bases (D167) in opposite corners
+/// (a map has two at least; Place moves them), made of flat blocks (D80).
 pub fn new_map(
     content: &Content,
     base_version: &str,
@@ -807,15 +814,13 @@ pub fn new_map_at(
             canopy_content::map::MAX_MAP_SIZE
         ));
     }
-    new_map_of(
-        &setup_of(content),
-        base_version,
-        root,
-        id,
-        name,
-        size,
-        biome,
-    )
+    // Two main bases (D167) in opposite corners, as `map_place` lays them; content
+    // without a fruit kind (tests) takes bare starts.
+    let starts = match canopy_content::map::bases::fruit_kinds(content).first() {
+        Some(fruit) => NewStarts::Bases(fruit.id.to_string()),
+        None => NewStarts::Setup(setup_of(content)),
+    };
+    new_map_of(&starts, base_version, root, id, name, size, biome)
 }
 
 /// The starting setup new maps' starts take: the first race's, else the rules' own.
@@ -831,9 +836,17 @@ fn setup_of(content: &Content) -> String {
         })
 }
 
-/// [`new_map`] with its starting setup given.
+/// What a new map's two players start from.
+enum NewStarts {
+    /// Main bases of this fruit kind (D167).
+    Bases(String),
+    /// Starts without a base, of this starting setup.
+    Setup(String),
+}
+
+/// [`new_map`] with its starts given.
 fn new_map_of(
-    setup: &str,
+    starts: &NewStarts,
     base_version: &str,
     root: &str,
     id: &str,
@@ -842,14 +855,48 @@ fn new_map_of(
     biome: &str,
 ) -> Result<Vec<crate::document::Command>, String> {
     use crate::document::{Command, Sample};
-    use canopy_content::map::blocks::{BLOCK, Blocks};
+    use canopy_content::map::blocks::Blocks;
     use serde_json::json;
     canopy_content::Id::new(id)?;
-    let corner = |player: u32, x: f64| {
-        let (x, z) = tools::start_position(x, x);
-        json!({"mainFort": format!("start.player.{player}/main-fort"), "player": player, "setup": setup, "x": x, "z": z})
-    };
-    let starts = vec![corner(1, 48.0), corner(2, f64::from(size) - 48.0)];
+    let corners = [(1u8, 48.0), (2, f64::from(size) - 48.0)];
+    let mut document = json!({
+        "biome": biome,
+        "camps": [],
+        "entities": [],
+        "size": size,
+    });
+    match starts {
+        NewStarts::Bases(fruit) => {
+            let mut bases = Vec::new();
+            for (player, at) in corners {
+                let (x, z) = canopy_content::map::bases::snap(at, at);
+                let base = canopy_content::map::bases::Base {
+                    id: format!("base.{player}"),
+                    kind: canopy_content::map::bases::BaseKind::Main,
+                    player: Some(player),
+                    x,
+                    z,
+                    turn: crate::world::bases::towards_middle_of(size, x, z),
+                    fruit: canopy_content::Id::new(fruit)?,
+                    nectar: None,
+                    decal: None,
+                    locked: None,
+                };
+                bases.push(crate::world::bases::json_of(&base));
+            }
+            document["bases"] = json!(bases);
+        }
+        NewStarts::Setup(setup) => {
+            let starts: Vec<serde_json::Value> = corners
+                .iter()
+                .map(|&(player, at)| {
+                    let (x, z) = tools::start_position(at, at);
+                    json!({"mainFort": format!("start.player.{player}/main-fort"), "player": player, "setup": setup, "x": x, "z": z})
+                })
+                .collect();
+            document["playerStarts"] = json!(starts);
+        }
+    }
     let terrain = Blocks::flat(size).terrain(size);
     let (span, vertices) = (terrain.span(), terrain.vertices());
     let grid = |file: &str, element: Sample, side: u32, bytes: &[u8]| Command::Grid {
@@ -873,13 +920,7 @@ fn new_map_of(
         },
         Command::Create {
             document: format!("{root}/map.json"),
-            value: json!({
-                "biome": biome,
-                "camps": [],
-                "entities": [],
-                "playerStarts": starts,
-                "size": size,
-            }),
+            value: document,
         },
         Command::Create {
             document: format!("{root}/scenery.json"),
@@ -895,7 +936,7 @@ fn new_map_of(
         grid("water-flow", Sample::Rgba8, span, &terrain.water_flow.0),
     ];
     if let Some(blocks) = &terrain.blocks {
-        commands.push(grid("blocks", Sample::Rgba8, span / BLOCK, &blocks.0));
+        commands.push(grid("blocks", Sample::Rgba8, span, &blocks.0));
     }
     if let Some(blocked) = &terrain.blocked {
         commands.push(grid("blocked", Sample::U8, span, &blocked.0));
@@ -972,13 +1013,13 @@ mod tests {
         .unwrap();
         let mut store = Store::new(&root);
         let commands = new_map_of(
-            "setup.test",
+            &NewStarts::Setup("setup.test".into()),
             "1.0.0",
             "maps/skirmish/flat.utcm",
             "flat",
             "Flat",
             256,
-            "frozen-dream",
+            "test-match",
         )
         .unwrap();
         let map_root = "maps/skirmish/flat.utcm";
@@ -1013,6 +1054,61 @@ mod tests {
             std::fs::read_to_string(root.join(map_root).join(plan)).unwrap(),
             "wait(1)\n"
         );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// A new map's players start from main bases (D167), as `map_place` lays them: each
+    /// may stand where it does as the game checks it, and armies walk between them.
+    #[test]
+    fn a_new_map_has_two_playable_main_bases() {
+        let data = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+        let content = Content::load(data).unwrap_or_else(|e| panic!("{e}"));
+        let root = std::env::temp_dir().join(format!("canopy-new-bases-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(
+            root.join("package.json"),
+            r#"{"format": 1, "id": "base", "kind": "base", "name": "Test", "version": "1.0.0"}"#,
+        )
+        .unwrap();
+        let mut store = Store::new(&root);
+        let map_root = "maps/test/fresh.utcm";
+        let commands = new_map_at(
+            &content,
+            "1.0.0",
+            map_root,
+            "fresh",
+            "Fresh",
+            256,
+            "wood-grave",
+        )
+        .unwrap();
+        let context = Context {
+            editor: Kind::Maps,
+            document: format!("{map_root}/map.json"),
+            pointer: None,
+        };
+        store.run("Create map", context, commands).unwrap();
+        let overlay = Arc::new(store.overlay().below(map_root));
+        let package = Package::open_overlaid(&root.join(map_root), Some(overlay)).unwrap();
+        let map = canopy_content::map::package::load_package(&package).unwrap();
+        assert_eq!(map.bases.len(), 2);
+        assert_eq!(
+            map.player_starts
+                .iter()
+                .map(|s| s.player)
+                .collect::<Vec<_>>(),
+            [1, 2]
+        );
+        let terrain = canopy_sim::terrain::Terrain::compile(&map, &content).unwrap();
+        for base in &map.bases {
+            assert_eq!(
+                crate::world::bases::problem(&map, &content, &terrain, base),
+                None,
+                "{base:?}"
+            );
+        }
+        canopy_sim::spawn::connected(&map, &terrain).unwrap();
         let _ = std::fs::remove_dir_all(&root);
     }
 }

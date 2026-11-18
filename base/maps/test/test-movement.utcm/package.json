@@ -1,0 +1,10 @@
+{
+  "format": 1,
+  "id": "test-movement",
+  "kind": "map",
+  "name": "Test Movement",
+  "version": "1.0.0",
+  "dependencies": {
+    "base": ">=0.4.1"
+  }
+}

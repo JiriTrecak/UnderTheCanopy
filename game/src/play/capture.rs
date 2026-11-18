@@ -195,6 +195,7 @@ impl Rig {
         let mut renderer = Renderer::new(&gpu, CAPTURE_FORMAT, size, loaded.environment.clone());
         renderer.set_quality(&gpu, options.quality);
         renderer.load_world(&gpu, &loaded.pack, &loaded.scene.world)?;
+        crate::light_bake::light_world(&mut renderer, &gpu, &loaded.cache);
         let mut live = LiveScene::default();
         // The match's effects as the game loads them: what it can reach, the rest on
         // first use.

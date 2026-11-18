@@ -415,7 +415,7 @@ What the scene uses for it:
 
 *History: Underleaf is deleted (D170). Wood Grave took over the pieces it still uses (its preview, floor, falling leaves, stone and streambed, the giants' frame and its ambience); the campaign's maps stand on Wood Grave.*
 
-Claude's design while Jiri delegated the look of the first ant campaign; review the captures. `underleaf` (`base/landscape/biomes/underleaf.json`, in `BIOMES` beside `frozen-dream`) is a late-summer forest floor at low sun, generated from a map's blocks like Frozen Dream. Its target frames, one per mood of the first three missions, are `art/styles/target-underleaf-hollow.jpg`, `-glade.jpg` and `-road.jpg` (gpt-image concepts). The look-dev map is `base/maps/showcase/underleaf-lookdev.utcm` ("Underleaf"), authored with block operations and the Place catalog's pieces through MCP by `tools/maps/underleaf_lookdev.py`: the Hollow in the west, the Glade in the middle, the Glass Road in the east.
+Claude's design while Jiri delegated the look of the first ant campaign; review the captures. `underleaf` (`base/landscape/biomes/underleaf.json`, in `BIOMES` beside `test-match`) is a late-summer forest floor at low sun, generated from a map's blocks like Frozen Dream. Its target frames, one per mood of the first three missions, are `art/styles/target-underleaf-hollow.jpg`, `-glade.jpg` and `-road.jpg` (gpt-image concepts). The look-dev map is `base/maps/showcase/underleaf-lookdev.utcm` ("Underleaf"), authored with block operations and the Place catalog's pieces through MCP by `tools/maps/underleaf_lookdev.py`: the Hollow in the west, the Glade in the middle, the Glass Road in the east.
 
 **One biome, three moods.** The ground, cliffs, water and frame are shared; each mission's mood comes from its map's hour and weather (D83) and from the scenery its author places:
 
@@ -460,7 +460,7 @@ The camera sees only the frame's first 30–60 m inside the playable rect, so th
 
 **Editor**: the Generated view showed the world far too dark because egui samples native textures as gamma-encoded and the stage handed it the sRGB view (decoded on sampling); it now gets a plain `Rgba8Unorm` view of the same texels and matches the game (every editor preview, the zinc stage included, is now as authored).
 
-**Missions** (docs/story.md): the mission blockout scripts (`tools/maps/hollow_brood.py`, `founding.py`, `glass_road.py`) still create their maps in `frozen-dream`; switching them to `biome='underleaf'`, setting each map's hour and weather as in the table and placing the pieces is the missions' authoring. The Hollow wants dusk going to night (try 18:00–19:30), Founding morning, the Glass Road a clear cool afternoon (14:00–15:00).
+**Missions** (docs/story.md): the mission blockout scripts (`tools/maps/hollow_brood.py`, `founding.py`, `glass_road.py`) still create their maps in `test-match`; switching them to `biome='underleaf'`, setting each map's hour and weather as in the table and placing the pieces is the missions' authoring. The Hollow wants dusk going to night (try 18:00–19:30), Founding morning, the Glass Road a clear cool afternoon (14:00–15:00).
 
 **Review captures** (2026-10-22 polish pass, before and after at normal game zoom in each mood): `target/review/underleaf-polish/` of the polishing worktree, `before-*` against `after-*`.
 

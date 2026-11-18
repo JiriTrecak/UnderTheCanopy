@@ -171,6 +171,7 @@ pub fn all() -> Vec<(&'static str, &'static [Module], &'static str)> {
         ("details", LIT, include_str!("../shaders/details.wgsl")),
         ("landscape", LIT, include_str!("../shaders/landscape.wgsl")),
         ("occlusion", &[], include_str!("../shaders/occlusion.wgsl")),
+        ("bake", &[], include_str!("../shaders/bake.wgsl")),
     ]
 }
 

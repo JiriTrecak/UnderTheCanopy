@@ -882,15 +882,31 @@ fn atmosphere_flows(ui: &mut Ui) {
         ui.settle();
         ui.check(unsaved(ui) > before, "raising the sun is an edit");
     }
-    let before = unsaved(ui);
+    // The sun's edit already marks the atmosphere unsaved: the switch shows in its file.
+    let bloom_in_file = |ui: &mut Ui| {
+        ui.editor
+            .run_tool(
+                "read_document",
+                serde_json::json!({"document": "landscape/atmospheres/wood-grave.json"}),
+            )
+            .ok()
+            .map(|d| !d["value"]["bloom"].is_null())
+    };
     let bloom = ui.field(|w| w.role == "CheckBox" && w.label == "Bloom on");
     if ui.check(bloom.is_some(), "bloom switches on and off") {
-        ui.click_at(
-            bloom.expect("checked").rect.center(),
-            PointerButton::Primary,
-        );
+        let bloom = bloom.expect("checked");
+        let was = bloom_in_file(ui);
+        ui.click_at(bloom.rect.center(), PointerButton::Primary);
         ui.settle();
-        ui.check(unsaved(ui) > before, "switching bloom is an edit");
+        let shown = ui
+            .field(|w| w.role == "CheckBox" && w.label == "Bloom on")
+            .map(|w| w.on);
+        let flipped = was.map(|on| !on);
+        let now = bloom_in_file(ui);
+        ui.check(
+            flipped.is_some() && now == flipped && shown == flipped,
+            "switching bloom is an edit",
+        );
     }
     if ui.click("Derive") {
         ui.settle();
@@ -962,15 +978,15 @@ fn map_flows(ui: &mut Ui) {
         "the dialog holds the library's New map and import",
     );
     let _ = ui.shoot("editor-ui-load-dialog");
-    ui.click("skirmish");
+    ui.click("test");
     ui.settle();
-    ui.type_into("Search maps", "Frozen");
+    ui.type_into("Search maps", "Test Match");
     ui.settle();
-    ui.click("Frozen Dream");
+    ui.click("Test Match");
     ui.settle();
     ui.frames(20);
     ui.check(!ui.shows("Load a map"), "picking a map closes the dialog");
-    ui.check(ui.shows("Frozen Dream"), "the map opens");
+    ui.check(ui.shows("Test Match"), "the map opens");
     let view = pos2(690.0, 560.0);
 
     ui.flow("rename in the header");
@@ -981,27 +997,27 @@ fn map_flows(ui: &mut Ui) {
             .map(|w| w.value.clone())
     };
     ui.check(
-        name(ui).as_deref() == Some("Frozen Dream"),
+        name(ui).as_deref() == Some("Test Match"),
         "the header holds the map's name",
     );
     let _ = ui.shoot("editor-ui-header");
     if ui.type_into("Map name", "") {
         ui.select_all();
-        ui.type_text("Frozen Dreams");
+        ui.type_text("Test Matches");
         ui.key(Key::Escape, Modifiers::NONE);
         ui.settle();
         ui.check(
-            name(ui).as_deref() == Some("Frozen Dream") && unsaved(ui) == 0,
+            name(ui).as_deref() == Some("Test Match") && unsaved(ui) == 0,
             "Esc gives a typed name up",
         );
     }
     if ui.type_into("Map name", "") {
         ui.select_all();
-        ui.type_text("Frozen Dreams");
+        ui.type_text("Test Matches");
         ui.key(Key::Enter, Modifiers::NONE);
         ui.settle();
         ui.check(
-            name(ui).as_deref() == Some("Frozen Dreams") && unsaved(ui) == 1,
+            name(ui).as_deref() == Some("Test Matches") && unsaved(ui) == 1,
             "Enter renames the map, as an edit",
         );
         ui.check(
@@ -1011,27 +1027,35 @@ fn map_flows(ui: &mut Ui) {
         ui.click("Undo");
         ui.settle();
         ui.check(
-            name(ui).as_deref() == Some("Frozen Dream") && unsaved(ui) == 0,
+            name(ui).as_deref() == Some("Test Match") && unsaved(ui) == 0,
             "undo gives the old name back",
         );
     }
 
     ui.flow("toolbar");
+    for mode in ["Layout", "Terrain", "Detail"] {
+        ui.check(
+            ui.find(mode).is_some(),
+            &format!("the view's bar has {mode}"),
+        );
+    }
+    ui.check(on(ui, "Terrain"), "a map opens in Terrain");
     for category in [
-        "Select", "Terrain", "Ground", "Foliage", "Doodads", "Map", "Debug",
+        "Select", "Levels", "Edges", "Sculpt", "Kinds", "Water", "Map", "Debug",
     ] {
         ui.check(
             ui.find(category).is_some(),
-            &format!("the toolbar has {category}"),
+            &format!("Terrain's toolbar has {category}"),
         );
     }
+    ui.check(
+        ui.find("Doodads").is_none() && ui.find("Outlines").is_none(),
+        "Terrain's toolbar holds its own tools only",
+    );
     ui.check(on(ui, "Select"), "Select is the first tool");
     let shots = [
         ("Select", "editor-ui-category-select"),
-        ("Terrain", "editor-ui-category-terrain"),
-        ("Ground", "editor-ui-category-ground"),
-        ("Foliage", "editor-ui-category-foliage"),
-        ("Doodads", "editor-ui-category-doodads"),
+        ("Levels", "editor-ui-category-terrain"),
         ("Map", "editor-ui-category-map"),
         ("Debug", "editor-ui-category-debug"),
     ];
@@ -1041,13 +1065,29 @@ fn map_flows(ui: &mut Ui) {
         ui.check(on(ui, category), &format!("a click picks {category}"));
         let _ = ui.shoot(shot);
     }
-    ui.click("Terrain");
-    for sub in ["Levels", "Edges", "Sculpt", "Kinds", "Water"] {
-        ui.check(
-            ui.find(sub).is_some(),
-            &format!("Terrain's flyout has {sub}"),
-        );
+    ui.click("Detail");
+    ui.settle();
+    ui.check(
+        on(ui, "Detail") && on(ui, "Generated") && ui.find("Levels").is_none(),
+        "Detail shows the generated world with its own tools",
+    );
+    let shots = [
+        ("Ground", "editor-ui-category-ground"),
+        ("Foliage", "editor-ui-category-foliage"),
+        ("Doodads", "editor-ui-category-doodads"),
+    ];
+    for (category, shot) in shots {
+        ui.click(category);
+        ui.settle();
+        ui.check(on(ui, category), &format!("a click picks {category}"));
+        let _ = ui.shoot(shot);
     }
+    ui.click("Terrain");
+    ui.settle();
+    ui.check(
+        on(ui, "Terrain") && on(ui, "Blocks"),
+        "Terrain shows the blocks again",
+    );
     ui.click("Levels");
     ui.click("Raise");
     ui.check(on(ui, "Raise"), "the panel picks Raise");
@@ -1071,9 +1111,12 @@ fn map_flows(ui: &mut Ui) {
         (Key::F, Modifiers::NONE, "Cliff face"),
         (Key::A, Modifiers::NONE, "Grass"),
         (Key::P, Modifiers::NONE, "Gameplay"),
-        (Key::Num6, Modifiers::NONE, "Map"),
-        (Key::Num7, Modifiers::NONE, "Debug"),
-        (Key::Num2, Modifiers::NONE, "Terrain"),
+        (Key::Num5, Modifiers::NONE, "Map"),
+        (Key::Num6, Modifiers::NONE, "Debug"),
+        (Key::F1, Modifiers::NONE, "Layout"),
+        (Key::Num3, Modifiers::NONE, "Ramps"),
+        (Key::F2, Modifiers::NONE, "Terrain"),
+        (Key::Num2, Modifiers::NONE, "Levels"),
         (Key::Z, Modifiers::NONE, "Raise"),
         (Key::S, Modifiers::NONE, "Select"),
     ] {
@@ -1111,7 +1154,8 @@ fn map_flows(ui: &mut Ui) {
     ui.send(vec![egui::Event::PointerMoved(view)]);
     ui.key(Key::D, Modifiers::NONE);
     ui.settle();
-    let brush = ui.find("cells").map(|w| w.rect.top());
+    // The brush's radius in metres (D188) heads the panel, the soils below it.
+    let brush = ui.find("metres").map(|w| w.rect.top());
     let soil = ui
         .widgets()
         .iter()
@@ -1163,6 +1207,10 @@ fn map_flows(ui: &mut Ui) {
     );
     hill_removal_flows(ui);
     ramp_flows(ui);
+    curve_outline_flows(ui);
+    layout_flows(ui);
+    curve_tool_flows(ui);
+    mcp_map_flows(ui);
 
     ui.flow("views");
     for (view_name, key) in [
@@ -1191,9 +1239,14 @@ fn map_flows(ui: &mut Ui) {
     );
 
     ui.flow("place");
-    ui.click("Doodads");
-    ui.click("Gameplay");
+    // P: Gameplay's placing, in Detail (the view kept).
+    ui.send(vec![egui::Event::PointerMoved(view)]);
+    ui.key(Key::P, Modifiers::NONE);
     ui.settle();
+    ui.check(
+        on(ui, "Detail") && on(ui, "Gameplay") && on(ui, "Blocks"),
+        "P picks Gameplay in Detail, the view kept",
+    );
     if open_dropdown(ui, "Category") {
         ui.check(
             ui.shows("Starts") && ui.shows("Breakables") && ui.shows("Camps"),
@@ -1383,13 +1436,121 @@ fn map_flows(ui: &mut Ui) {
     }
 }
 
-/// Slope's Remove hill on Frozen Dream (D157; hills are ramps with natural edges now,
+/// MCP's map tools on a new map, as an agent authoring one uses them: create_map lays two
+/// main bases (D167); map_place over an older map's start of the same player replaces it;
+/// map_paint lists and paints the soils (D188); map_info gives Layout's readouts; and
+/// map_picture draws the map. Every step is undone again.
+fn mcp_map_flows(ui: &mut Ui) {
+    use serde_json::json;
+    const MAP: &str = "mcp-test-map";
+    ui.flow("mcp: a new map's bases, paint and readouts");
+    let mut steps = 0;
+    let made = ui.editor.run_tool(
+        "create_map",
+        json!({"id": MAP, "size": 128, "folder": "test"}),
+    );
+    ui.check(made.is_ok(), "create_map makes a map");
+    if made.is_err() {
+        return;
+    }
+    steps += 1;
+    // Shown, as an agent's map is, so its world is built after each change.
+    let was = ui.editor.active_document();
+    ui.editor
+        .open_document(&format!("maps/test/{MAP}.utcm/map.json"));
+    ui.settle();
+    let info = |ui: &mut Ui| {
+        ui.editor
+            .run_tool("map_info", json!({"map": MAP}))
+            .unwrap_or_default()
+    };
+    let count = |v: &serde_json::Value| v.as_array().map_or(0, Vec::len);
+    let first = info(ui);
+    ui.check(
+        count(&first["bases"]) == 2 && count(&first["starts"]) == 2,
+        "a new map has two main bases, as map_place lays them",
+    );
+    ui.check(
+        count(&first["readouts"]["walks"]) == 1
+            && first["readouts"]["walks"][0]["metres"].is_number()
+            && first["readouts"]["narrowCells"].is_number(),
+        "map_info gives Layout's readouts: narrow passages and the walk between the starts",
+    );
+    // An older map: starts without bases.
+    let document = format!("maps/test/{MAP}.utcm/map.json");
+    let start = |player: u8, at: f64| json!({"player": player, "x": at, "z": at, "setup": "", "mainFort": format!("start.player.{player}/main-fort")});
+    let older = ui.editor.run_tool(
+        "edit",
+        json!({"label": "Older starts", "commands": [
+            {"op": "remove", "document": document, "pointer": "/bases"},
+            {"op": "set", "document": document, "pointer": "/playerStarts",
+             "value": [start(1, 48.5), start(2, 79.5)]},
+        ]}),
+    );
+    ui.check(older.is_ok(), "the map is made an older one, with starts");
+    steps += usize::from(older.is_ok());
+    let placed = ui.editor.run_tool(
+        "map_place",
+        json!({"map": MAP, "kind": "main-base", "player": 1, "x": 44, "z": 44}),
+    );
+    steps += usize::from(placed.is_ok());
+    let after = info(ui);
+    ui.check(
+        placed.is_ok_and(|a| a["replacedStart"] == json!(1))
+            && count(&after["bases"]) == 1
+            && count(&after["starts"]) == 2,
+        "map_place's main base takes the place of the player's older start",
+    );
+    let soils = ui
+        .editor
+        .run_tool("map_paint", json!({"map": MAP, "op": "list"}))
+        .unwrap_or_default();
+    let layer = soils["soils"]
+        .as_array()
+        .and_then(|s| s.get(1))
+        .map(|s| s["layer"].clone());
+    ui.check(layer.is_some(), "map_paint lists the biome's soils");
+    let painted = ui.editor.run_tool(
+        "map_paint",
+        json!({"map": MAP, "layer": layer, "points": [[60, 60], [70, 64]], "radius": 4}),
+    );
+    ui.check(
+        painted
+            .as_ref()
+            .is_ok_and(|a| a["done"] == json!("Paint the ground")),
+        "map_paint paints a soil as one step",
+    );
+    steps += usize::from(painted.is_ok());
+    let picture = ui
+        .editor
+        .run_tool("map_picture", json!({"map": MAP}))
+        .unwrap_or_default();
+    ui.check(
+        picture["png"].as_str().is_some_and(|p| p.len() > 100),
+        "map_picture draws the map",
+    );
+    ui.settle();
+    for _ in 0..steps {
+        let _ = ui.editor.run_tool("undo", json!({}));
+        ui.settle();
+    }
+    if let Some(document) = was {
+        ui.editor.open_document(&document);
+        ui.settle();
+    }
+    ui.check(
+        !ui.editor.map_building(),
+        "undone, the new map leaves nothing building",
+    );
+}
+
+/// Slope's Remove hill on Test Match (D157; hills are ramps with natural edges now,
 /// D160): an old hill made through MCP, the whole of it highlighted under the pointer, a
 /// click levelling it flat as one step, undo bringing it back.
 fn hill_removal_flows(ui: &mut Ui) {
     use egui::{Key, Modifiers, PointerButton};
     use serde_json::json;
-    const MAP: &str = "frozen-dream";
+    const MAP: &str = "test-match";
     ui.flow("slope: a hill to remove");
     let blocks = |ui: &mut Ui, args: serde_json::Value| {
         let mut args = args;
@@ -1474,7 +1635,7 @@ fn hill_removal_flows(ui: &mut Ui) {
     ui.check(unsaved(ui) == 0, "undo takes the hill and the plateau back");
 }
 
-/// The Ramp tool (D160) on Frozen Dream: a cliff and a diagonal cliff of cut blocks made
+/// The Ramp tool (D160) on Test Match: a cliff and a diagonal cliff of cut blocks made
 /// through the tools; the tool's size, cut and edges (R switching the edges); a ramp
 /// locked onto each edge and laid by a click where it shows; a spot with no cliff refused
 /// with its reason; Select picking a ramp by its ground, its panel widening it and making
@@ -1482,7 +1643,7 @@ fn hill_removal_flows(ui: &mut Ui) {
 fn ramp_flows(ui: &mut Ui) {
     use egui::{Key, Modifiers, PointerButton};
     use serde_json::json;
-    const MAP: &str = "frozen-dream";
+    const MAP: &str = "test-match";
     ui.flow("ramp: cliffs to lay ramps on");
     let blocks = |ui: &mut Ui, args: serde_json::Value| {
         let mut args = args;
@@ -1531,9 +1692,9 @@ fn ramp_flows(ui: &mut Ui) {
     ui.click("Ramp");
     ui.settle();
     ui.check(
-        ui.find("blocks wide").is_some()
-            && ui.find("blocks long").is_some()
-            && ui.find("blocks cut in").is_some(),
+        ui.find("cells wide").is_some()
+            && ui.find("cells long").is_some()
+            && ui.find("cells cut in").is_some(),
         "Ramp's width, length and cut are labelled sliders",
     );
     ui.check(on(ui, "Straight"), "a ramp's edges start straight");
@@ -1628,8 +1789,10 @@ fn ramp_flows(ui: &mut Ui) {
                 ui.shows("climbs 1 level"),
                 "Select picks the ramp by its ground and shows it",
             );
-            // The width's "+": the one on the row of "blocks wide".
-            let row = ui.find("blocks wide").map(|w| w.rect.center().y);
+            // The width's "+": the one on the row of "cells wide", 2 cells a step (D190:
+            // its ends on cell corners).
+            let width = ramps(ui).first().and_then(|r| r["width"].as_u64());
+            let row = ui.find("cells wide").map(|w| w.rect.center().y);
             let plus = row.and_then(|y| {
                 ui.widgets()
                     .iter()
@@ -1651,9 +1814,10 @@ fn ramp_flows(ui: &mut Ui) {
                 }
             }
             let after = ramps(ui);
+            let wider = width.map(|w| w + 2);
             ui.check(
-                after.first().is_some_and(|r| r["width"] == 4),
-                "a block wider through the panel",
+                wider.is_some() && after.first().and_then(|r| r["width"].as_u64()) == wider,
+                "two cells wider through the panel",
             );
             ui.click("Natural");
             ui.settle();
@@ -1669,7 +1833,7 @@ fn ramp_flows(ui: &mut Ui) {
             let back = ramps(ui);
             ui.check(
                 back.first()
-                    .is_some_and(|r| r["edges"] == "straight" && r["width"] == 4),
+                    .is_some_and(|r| r["edges"] == "straight" && r["width"].as_u64() == wider),
                 "one undo takes the edges back",
             );
 
@@ -1693,13 +1857,544 @@ fn ramp_flows(ui: &mut Ui) {
     let _ = hover(ui, [180.0, 70.0], 3.0);
 }
 
-/// The reference overlay on Frozen Dream: its panel, a picture from a path, I hiding and
+/// The Outline tool (D191) on Test Match: a closed outline drawn by clicks on the plain
+/// (the first point clicked again closes it), its level set by its button, each one undo
+/// step.
+fn curve_outline_flows(ui: &mut Ui) {
+    use egui::{Key, Modifiers, PointerButton};
+    use serde_json::json;
+    const MAP: &str = "test-match";
+    ui.flow("outline: open ground to draw on");
+    let made = ui.editor.run_tool(
+        "map_blocks",
+        json!({"map": MAP, "op": "level", "from": [140, 40], "to": [215, 110], "level": 1}),
+    );
+    ui.check(made.is_ok(), "the plain is made through the tools");
+    let outlines = |ui: &mut Ui| -> Vec<serde_json::Value> {
+        ui.editor
+            .run_tool("map_outlines", json!({"map": MAP, "op": "list"}))
+            .ok()
+            .and_then(|r| r["outlines"].as_array().cloned())
+            .unwrap_or_default()
+    };
+
+    ui.flow("outline: the tool");
+    ui.click("Layout");
+    ui.click("Outlines");
+    ui.settle();
+    ui.check(
+        ui.find("Level 2 · 6 m").is_some_and(|w| w.on) && ui.find("Level 15 · 45 m").is_some(),
+        "levels are buttons named with their heights, a new outline at level 2",
+    );
+    ui.check(
+        ui.find("Rock").is_some_and(|w| !w.on) && ui.find("Void").is_some_and(|w| !w.on),
+        "a new outline is ground, not rock or void",
+    );
+
+    ui.flow("outline: drawn by clicks");
+    let centre = [178.0f32, 75.0f32];
+    ui.editor.set_layout_view(centre, 8.0);
+    ui.frames(10);
+    let points: Vec<[f32; 2]> = (0..5)
+        .map(|i| {
+            let a = i as f32 / 5.0 * std::f32::consts::TAU;
+            [centre[0] + 12.0 * a.cos(), centre[1] + 9.0 * a.sin()]
+        })
+        .collect();
+    let screen: Vec<Option<egui::Pos2>> = points
+        .iter()
+        .map(|p| ui.editor.map_screen_point([p[0], 3.0, p[1]]))
+        .collect();
+    let inside = |p: &Option<egui::Pos2>| {
+        p.is_some_and(|p| (300.0..1600.0).contains(&p.x) && (150.0..700.0).contains(&p.y))
+    };
+    if screen.iter().all(inside) {
+        for p in screen.iter().flatten() {
+            ui.click_at(*p, PointerButton::Primary);
+            ui.settle();
+        }
+        let open = outlines(ui).is_empty() && ui.shows("the first point or Enter closes");
+        ui.check(open, "clicks add points to an outline being drawn");
+        let _ = ui.shoot("editor-ui-outline-drawing");
+        if let Some(first) = screen[0] {
+            ui.click_at(first, PointerButton::Primary);
+            ui.settle();
+        }
+        let drawn = outlines(ui);
+        ui.check(
+            drawn.len() == 1
+                && drawn[0]["points"].as_array().map(Vec::len) == Some(5)
+                && drawn[0]["level"] == 2
+                && drawn[0]["kind"] == "ground"
+                && drawn[0].get("sharp").is_none(),
+            "clicking the first point closes a smooth outline at level 2",
+        );
+
+        ui.flow("outline: its level by its button");
+        ui.click("Level 3 · 9 m");
+        ui.settle();
+        let raised = outlines(ui);
+        ui.check(
+            raised.first().is_some_and(|o| o["level"] == 3),
+            "the held outline takes the level clicked",
+        );
+        ui.send(vec![egui::Event::PointerMoved(egui::pos2(900.0, 160.0))]);
+        ui.frames(4);
+        let _ = ui.shoot("editor-ui-outline");
+
+        ui.flow("outline: one undo a step");
+        ui.key(Key::Z, Modifiers::COMMAND);
+        ui.settle();
+        let back = outlines(ui);
+        ui.check(
+            back.len() == 1 && back[0]["level"] == 2,
+            "one undo takes the level back",
+        );
+        ui.key(Key::Z, Modifiers::COMMAND);
+        ui.settle();
+        let gone = outlines(ui).is_empty();
+        ui.check(gone, "and the next the outline");
+    } else {
+        ui.check(false, "the plain is in view");
+    }
+    undo_all(ui, 6);
+    ui.check(
+        unsaved(ui) == 0,
+        "undo takes the outline and the plain back",
+    );
+    ui.click("Select");
+    ui.click("Terrain");
+    ui.settle();
+    // The view where the flows after it expect it, as Ramp's left it: over the plain.
+    ui.editor.set_map_camera([180.0, 70.0], 60.0, 0.0, 0.8);
+    ui.frames(10);
+    if let Some(p) = ui.editor.map_screen_point([180.0, 3.0, 70.0]) {
+        ui.send(vec![egui::Event::PointerMoved(p)]);
+        ui.frames(4);
+    }
+}
+
+/// The map editor's modes and Layout (D191) on Test Match: Layout's own toolbar and map
+/// sheet fitted, an outline drawn from above by clicks, a start (a main base) placed with
+/// Place, the readouts, and undo taking it all back; then Terrain again, as it was.
+fn layout_flows(ui: &mut Ui) {
+    use egui::{Key, Modifiers, PointerButton};
+    use serde_json::json;
+    const MAP: &str = "test-match";
+    let outlines = |ui: &mut Ui| -> Vec<serde_json::Value> {
+        ui.editor
+            .run_tool("map_outlines", json!({"map": MAP, "op": "list"}))
+            .ok()
+            .and_then(|r| r["outlines"].as_array().cloned())
+            .unwrap_or_default()
+    };
+    let base_at = |ui: &mut Ui| -> Option<(f64, f64)> {
+        let info = ui.editor.run_tool("map_info", json!({"map": MAP})).ok()?;
+        let bases = info["bases"].as_array()?.clone();
+        let p1 = bases.iter().find(|b| b["player"] == 1)?;
+        Some((p1["x"].as_f64()?, p1["z"].as_f64()?))
+    };
+
+    ui.flow("layout: the mode");
+    ui.click("Layout");
+    ui.settle();
+    ui.check(
+        on(ui, "Layout")
+            && ui.find("Outlines").is_some()
+            && ui.find("Ramps").is_some()
+            && ui.find("Place").is_some()
+            && ui.find("Levels").is_none()
+            && ui.find("Doodads").is_none(),
+        "Layout's toolbar holds outlines, ramps and placements",
+    );
+    ui.check(
+        ui.find("Narrow gaps").is_some() && ui.find("Walks").is_some() && ui.find("Fit").is_some(),
+        "Layout's bar holds its readouts and Fit",
+    );
+    ui.click("Select");
+    ui.click("Fit");
+    ui.settle();
+    let _ = ui.shoot("editor-ui-layout");
+
+    ui.flow("layout: an outline drawn from above");
+    ui.click("Outlines");
+    ui.settle();
+    let centre = [178.0f32, 75.0f32];
+    ui.editor.set_layout_view(centre, 7.0);
+    ui.frames(6);
+    let points: Vec<[f32; 2]> = (0..6)
+        .map(|i| {
+            let a = i as f32 / 6.0 * std::f32::consts::TAU;
+            [centre[0] + 16.0 * a.cos(), centre[1] + 11.0 * a.sin()]
+        })
+        .collect();
+    let screen: Vec<Option<egui::Pos2>> = points
+        .iter()
+        .map(|p| ui.editor.map_screen_point([p[0], 0.0, p[1]]))
+        .collect();
+    if screen.iter().all(Option::is_some) {
+        for p in screen.iter().flatten() {
+            ui.click_at(*p, PointerButton::Primary);
+            ui.settle();
+        }
+        let _ = ui.shoot("editor-ui-layout-drawing");
+        if let Some(first) = screen[0] {
+            ui.click_at(first, PointerButton::Primary);
+            ui.settle();
+        }
+    }
+    let drawn = outlines(ui);
+    ui.check(
+        drawn.len() == 1 && drawn[0]["points"].as_array().map(Vec::len) == Some(6),
+        "clicks in Layout draw an outline, the first point closing it",
+    );
+    ui.click("Level 3 · 9 m");
+    ui.settle();
+    ui.send(vec![egui::Event::PointerMoved(egui::pos2(900.0, 160.0))]);
+    ui.frames(4);
+    let _ = ui.shoot("editor-ui-layout-outline");
+
+    ui.flow("layout: a start placed");
+    ui.click("Place");
+    ui.settle();
+    ui.check(
+        on(ui, "Place") && ui.find("Main base P1").is_some(),
+        "Place offers the starts",
+    );
+    ui.click("Main base P1");
+    ui.settle();
+    let before = base_at(ui);
+    ui.editor.set_layout_view([128.0, 128.0], 3.0);
+    ui.frames(4);
+    let spot = [150.0f32, 180.0f32];
+    if let Some(p) = ui.editor.map_screen_point([spot[0], 0.0, spot[1]]) {
+        ui.send(vec![egui::Event::PointerMoved(p)]);
+        ui.frames(4);
+        let _ = ui.shoot("editor-ui-layout-place");
+        ui.click_at(p, PointerButton::Primary);
+        ui.settle();
+    }
+    let after = base_at(ui);
+    ui.check(
+        after.is_some() && after != before,
+        "a click in Layout moves the first player's start there",
+    );
+
+    ui.flow("layout: readouts");
+    ui.click("Fit");
+    ui.click("Narrow gaps");
+    ui.click("Walks");
+    ui.settle();
+    ui.check(
+        on(ui, "Narrow gaps") && on(ui, "Walks"),
+        "the readouts switch on",
+    );
+    let _ = ui.shoot("editor-ui-layout-readouts");
+    ui.click("Narrow gaps");
+    ui.click("Walks");
+
+    ui.flow("layout: undo");
+    ui.send(vec![egui::Event::PointerMoved(egui::pos2(900.0, 500.0))]);
+    ui.key(Key::Z, Modifiers::COMMAND);
+    ui.settle();
+    let back = base_at(ui) == before;
+    ui.check(back, "one undo takes the start back");
+    ui.key(Key::Z, Modifiers::COMMAND);
+    ui.settle();
+    ui.key(Key::Z, Modifiers::COMMAND);
+    ui.settle();
+    let gone = outlines(ui).is_empty();
+    ui.check(gone, "and the next the outline");
+    undo_all(ui, 4);
+    ui.check(unsaved(ui) == 0, "undo takes everything back");
+    ui.click("Select");
+    ui.click("Terrain");
+    ui.settle();
+    ui.check(
+        on(ui, "Terrain") && on(ui, "Blocks") && ui.find("Levels").is_some(),
+        "Terrain again, as it was",
+    );
+    ui.editor.set_map_camera([180.0, 70.0], 60.0, 0.0, 0.8);
+    ui.frames(10);
+    if let Some(p) = ui.editor.map_screen_point([180.0, 3.0, 70.0]) {
+        ui.send(vec![egui::Event::PointerMoved(p)]);
+        ui.frames(4);
+    }
+}
+
+/// Layout's curve tools (D191) on Test Match, on a plain made through the tools: a lake
+/// drawn with the Outlines tool as water, a plateau with a ramp laid on its curve, a
+/// river drawn with the River tool and given a waterfall by its points' surfaces, a hill
+/// drawn with the Hill tool; the Layout view and Terrain shot with them, and undo taking
+/// everything back.
+fn curve_tool_flows(ui: &mut Ui) {
+    use egui::{Key, Modifiers, PointerButton};
+    use serde_json::json;
+    const MAP: &str = "test-match";
+    let list = |ui: &mut Ui, tool: &str, key: &str| -> Vec<serde_json::Value> {
+        ui.editor
+            .run_tool(tool, json!({"map": MAP, "op": "list"}))
+            .ok()
+            .and_then(|r| r[key].as_array().cloned())
+            .unwrap_or_default()
+    };
+    let outlines = |ui: &mut Ui| list(ui, "map_outlines", "outlines");
+    // Clicks at world points `points` in the Layout view, then on `end` (or Enter).
+    let draw = |ui: &mut Ui, points: &[[f32; 2]], end: Option<[f32; 2]>| -> bool {
+        let screen: Vec<Option<egui::Pos2>> = points
+            .iter()
+            .map(|p| ui.editor.map_screen_point([p[0], 0.0, p[1]]))
+            .collect();
+        if !screen.iter().all(Option::is_some) {
+            return false;
+        }
+        for p in screen.iter().flatten() {
+            ui.click_at(*p, PointerButton::Primary);
+            ui.settle();
+        }
+        match end.and_then(|e| ui.editor.map_screen_point([e[0], 0.0, e[1]])) {
+            Some(e) => ui.click_at(e, PointerButton::Primary),
+            None => ui.key(Key::Enter, Modifiers::NONE),
+        }
+        ui.settle();
+        true
+    };
+    let ring = |centre: [f32; 2], radius: [f32; 2], n: usize| -> Vec<[f32; 2]> {
+        (0..n)
+            .map(|i| {
+                let a = i as f32 / n as f32 * std::f32::consts::TAU;
+                [
+                    centre[0] + radius[0] * a.cos(),
+                    centre[1] + radius[1] * a.sin(),
+                ]
+            })
+            .collect()
+    };
+    // Over the view, away from what is drawn: keys go to the view.
+    let rest = |ui: &mut Ui| {
+        if let Some(p) = ui.editor.map_screen_point([212.0, 0.0, 44.0]) {
+            ui.send(vec![egui::Event::PointerMoved(p)]);
+            ui.frames(3);
+        }
+    };
+    // Types `value` into the number of the panel's slider `name`.
+    let set_slider = |ui: &mut Ui, name: &str, value: &str| -> bool {
+        let Some(slider) = ui.field(|w| w.role == "Slider" && w.label == name) else {
+            return false;
+        };
+        let y = slider.rect.center().y;
+        let Some(number) = ui.field(|w| {
+            w.role == "SpinButton"
+                && (w.rect.center().y - y).abs() < 6.0
+                && w.rect.left() >= slider.rect.left()
+        }) else {
+            return false;
+        };
+        ui.click_at(number.rect.center(), PointerButton::Primary);
+        ui.select_all();
+        ui.type_text(value);
+        ui.key(Key::Enter, Modifiers::NONE);
+        ui.settle();
+        true
+    };
+
+    ui.flow("curves: a plain to draw on");
+    let made = ui.editor.run_tool(
+        "map_blocks",
+        json!({"map": MAP, "op": "level", "from": [140, 40], "to": [215, 110], "level": 1}),
+    );
+    ui.check(made.is_ok(), "the plain is made through the tools");
+    ui.click("Layout");
+    ui.click("Outlines");
+    ui.settle();
+    ui.editor.set_layout_view([178.0, 76.0], 7.0);
+    ui.frames(6);
+
+    ui.flow("curves: a lake");
+    ui.click("Water");
+    ui.settle();
+    let lake_fields = ui.find("Water").is_some_and(|w| w.on)
+        && ui
+            .field(|w| w.role == "Slider" && w.label == "Surface")
+            .is_some()
+        && ui
+            .field(|w| w.role == "Slider" && w.label == "Depth")
+            .is_some()
+        && ui.find("Level 2 · 6 m").is_none();
+    ui.check(
+        lake_fields,
+        "a water outline takes a surface and a depth instead of a level",
+    );
+    let lake = ring([153.0, 54.0], [7.0, 5.0], 5);
+    let drawn = draw(ui, &lake, Some(lake[0]));
+    let lakes = outlines(ui);
+    ui.check(
+        drawn
+            && lakes.len() == 1
+            && lakes[0]["kind"] == "water"
+            && lakes[0]["surface"].as_f64() == Some(2.25)
+            && lakes[0]["depth"].as_f64() == Some(2.0),
+        "clicks draw a lake at level 1's water, 2 m deep",
+    );
+    if set_slider(ui, "Depth", "0.4") {
+        let shallow = outlines(ui)
+            .first()
+            .and_then(|o| o["depth"].as_f64())
+            .is_some_and(|d| (d - 0.4).abs() < 1e-3);
+        ui.check(shallow, "a typed depth makes the held lake shallow");
+    } else {
+        ui.check(false, "the held lake shows its depth");
+    }
+    rest(ui);
+    let _ = ui.shoot("editor-ui-layout-lake");
+    ui.escape();
+    ui.settle();
+
+    ui.flow("curves: a ramp on an outline");
+    ui.click("Ground");
+    ui.click("Level 2 · 6 m");
+    ui.settle();
+    let plateau = ring([196.0, 62.0], [13.0, 10.0], 6);
+    let drawn = draw(ui, &plateau, Some(plateau[0]));
+    let two = outlines(ui).len() == 2;
+    ui.check(drawn && two, "a plateau is drawn beside the lake");
+    ui.check(
+        ui.find("Add ramp").is_some() && ui.shows("No ramps"),
+        "a held outline offers a ramp",
+    );
+    ui.click("Add ramp");
+    ui.settle();
+    // The plateau's west point: plain below it.
+    if let Some(p) = ui.editor.map_screen_point([183.0, 0.0, 62.0]) {
+        ui.send(vec![egui::Event::PointerMoved(p)]);
+        ui.frames(4);
+        let _ = ui.shoot("editor-ui-layout-ramp-placing");
+        ui.click_at(p, PointerButton::Primary);
+        ui.settle();
+    }
+    let ramps = outlines(ui)
+        .iter()
+        .find_map(|o| o["ramps"].as_array().cloned())
+        .unwrap_or_default();
+    ui.check(
+        ramps.len() == 1 && ramps[0]["levels"] == json!([2, 1]),
+        "a click on the curve lays a ramp from the plateau down to the plain",
+    );
+    ui.check(
+        ui.find("Remove ramp").is_some() && ui.shows("Falls from level 2 to 1"),
+        "the new ramp is held, with where it falls",
+    );
+    rest(ui);
+    let _ = ui.shoot("editor-ui-layout-ramp");
+    ui.escape();
+    ui.escape();
+    ui.settle();
+
+    ui.flow("curves: a river with a waterfall");
+    ui.click("Rivers");
+    ui.settle();
+    ui.check(
+        on(ui, "Rivers") && ui.find("New river").is_some(),
+        "Layout has the River tool",
+    );
+    let course = [
+        [145.0, 96.0],
+        [161.0, 100.0],
+        [174.0, 97.0],
+        [176.5, 97.0],
+        [200.0, 100.0],
+    ];
+    let drawn = draw(ui, &course, None);
+    let rivers = list(ui, "map_rivers", "rivers");
+    ui.check(
+        drawn && rivers.len() == 1 && rivers[0]["points"].as_array().map(Vec::len) == Some(5),
+        "clicks draw a river, Enter ends it",
+    );
+    for i in [3usize, 4] {
+        let p = course[i];
+        if let Some(q) = ui.editor.map_screen_point([p[0], 0.0, p[1]]) {
+            ui.click_at(q, PointerButton::Primary);
+            ui.settle();
+        }
+        ui.check(
+            ui.shows(&format!("Point {}", i + 1)),
+            &format!("a click on point {} holds it", i + 1),
+        );
+        let typed = set_slider(ui, "Surface", "-0.75");
+        ui.check(typed, "the held point's surface is typed");
+    }
+    let rivers = list(ui, "map_rivers", "rivers");
+    let falls = rivers
+        .first()
+        .and_then(|r| r["waterfalls"].as_array().map(Vec::len))
+        .unwrap_or(0);
+    ui.check(
+        falls == 1 && ui.shows("1 waterfall"),
+        "a surface dropping a level between close points makes a waterfall",
+    );
+    rest(ui);
+    let _ = ui.shoot("editor-ui-layout-river");
+    ui.escape();
+    ui.settle();
+
+    ui.flow("curves: a hill");
+    ui.click("Hills");
+    ui.settle();
+    let hill = ring([172.0, 80.0], [9.0, 6.0], 6);
+    let drawn = draw(ui, &hill, Some(hill[0]));
+    let hills = list(ui, "map_hills", "hills");
+    ui.check(
+        drawn
+            && hills.len() == 1
+            && hills[0]["height"].as_f64() == Some(2.0)
+            && hills[0]["falloff"].as_f64() == Some(8.0),
+        "clicks draw a hill 2 m high",
+    );
+    rest(ui);
+    let _ = ui.shoot("editor-ui-layout-hill");
+    ui.escape();
+    ui.settle();
+    ui.click("Select");
+    ui.settle();
+    let _ = ui.shoot("editor-ui-layout-curves");
+
+    ui.flow("curves: Terrain shows them");
+    ui.click("Terrain");
+    ui.settle();
+    ui.editor.set_map_camera([178.0, 76.0], 70.0, 0.0, 0.9);
+    ui.frames(20);
+    let _ = ui.shoot("editor-ui-curves-terrain");
+
+    ui.flow("curves: undo");
+    rest(ui);
+    ui.key(Key::Z, Modifiers::COMMAND);
+    ui.settle();
+    let hill_gone = list(ui, "map_hills", "hills").is_empty();
+    let river_kept = list(ui, "map_rivers", "rivers").len() == 1;
+    ui.check(hill_gone && river_kept, "one undo takes the hill back");
+    undo_all(ui, 14);
+    let none = outlines(ui).is_empty();
+    ui.check(
+        unsaved(ui) == 0 && none,
+        "undo takes the curves and the plain back",
+    );
+    ui.click("Select");
+    ui.settle();
+    ui.editor.set_map_camera([180.0, 70.0], 60.0, 0.0, 0.8);
+    ui.frames(10);
+    if let Some(p) = ui.editor.map_screen_point([180.0, 3.0, 70.0]) {
+        ui.send(vec![egui::Event::PointerMoved(p)]);
+        ui.frames(4);
+    }
+}
+
+/// The reference overlay on Test Match: its panel, a picture from a path, I hiding and
 /// showing it, the opacity, the blends, a pasted view preset and the editor's lens back,
 /// and the overlay remembered in the user folder.
 fn reference_flows(ui: &mut Ui, scratch: &Path) {
     use egui::{Key, Modifiers, PointerButton, pos2};
-    ui.flow("reference: open Frozen Dream");
-    load_map(ui, "Frozen", "Frozen Dream");
+    ui.flow("reference: open Test Match");
+    load_map(ui, "Test Match", "Test Match");
     ui.frames(10);
     let view = pos2(690.0, 560.0);
 
@@ -1710,7 +2405,7 @@ fn reference_flows(ui: &mut Ui, scratch: &Path) {
         ui.shows("Picture file"),
         "Debug's panel holds the reference picture",
     );
-    let picture = scratch.join("maps/skirmish/frozen-dream.utcm/preview.webp");
+    let picture = scratch.join("maps/test/test-match.utcm/preview.webp");
     ui.type_into("Picture file", &picture.display().to_string());
     ui.key(Key::Enter, Modifiers::NONE);
     ui.frames(4);
@@ -1768,7 +2463,7 @@ fn reference_flows(ui: &mut Ui, scratch: &Path) {
         ui.shows("--camera 100.00,120.00,0.3000,15.00 --pitch 60.00 --fov 30.00"),
         "a pasted view moves the camera there, closer than a player's zoom too",
     );
-    // The same view as `canopy shot --map frozen-dream --camera 100,120,0.3,15 --pitch 60
+    // The same view as `canopy shot --map test-match --camera 100,120,0.3,15 --pitch 60
     // --fov 30 --size 512x512`, under the picture's outlines.
     ui.click("Outlines");
     ui.frames(10);
@@ -1800,14 +2495,14 @@ fn reference_flows(ui: &mut Ui, scratch: &Path) {
     ui.frames(6);
 }
 
-/// Select on Frozen Dream's generated world: a rock mass raised far over the ground,
+/// Select on Test Match's generated world: a rock mass raised far over the ground,
 /// picked by a click on it (the ground the click's ray reaches lies far behind it), then
-/// nudged by the arrows (a block) and Shift and an arrow (a cell) with the camera kept
-/// still, the presses one undo step; then turned and scaled by the panel's numbers.
+/// nudged by the arrows (4 cells) and Shift and an arrow (a cell) with the camera
+/// kept still, the presses one undo step; then turned and scaled by the panel's numbers.
 fn select_flows(ui: &mut Ui) {
     use egui::{Key, Modifiers, PointerButton};
     use serde_json::json;
-    const SCENERY: &str = "maps/skirmish/frozen-dream.utcm/scenery.json";
+    const SCENERY: &str = "maps/test/test-match.utcm/scenery.json";
     ui.flow("select: a raised mass");
     let placed = ui.editor.run_tool(
         "edit",
@@ -1857,7 +2552,7 @@ fn select_flows(ui: &mut Ui) {
     let at = mass(ui);
     ui.check(
         at == Some((134.0, 126.0)),
-        "an arrow nudges the selection a block across the view",
+        "an arrow nudges the selection 4 cells across the view",
     );
     ui.key(Key::ArrowUp, Modifiers::SHIFT);
     ui.settle();
@@ -1972,11 +2667,11 @@ fn select_flows(ui: &mut Ui) {
 fn detail_flows(ui: &mut Ui) {
     use egui::{Key, Modifiers, PointerButton, pos2};
     use serde_json::json;
-    const DETAILS: &str = "maps/showcase/canyon-bench.utcm/details.json";
+    const DETAILS: &str = "maps/test/test-details.utcm/details.json";
     ui.flow("details: open the canyon bench");
-    load_map(ui, "Canyon", "Canyon Bench");
+    load_map(ui, "Test Details", "Test Details");
     ui.frames(30);
-    ui.check(ui.shows("Canyon Bench"), "the canyon bench opens");
+    ui.check(ui.shows("Test Details"), "the canyon bench opens");
     let laid = |ui: &mut Ui| -> Vec<serde_json::Value> {
         ui.editor
             .run_tool("read_document", json!({"document": DETAILS}))
@@ -2008,7 +2703,7 @@ fn detail_flows(ui: &mut Ui) {
     // tool (an undo step of its own), so the stroke has room to lay.
     let cleared = ui.editor.run_tool(
         "map_details",
-        json!({"map": "canyon-bench", "op": "erase", "points": [[28.0, 20.0], [76.0, 44.0]], "radius": 16.0}),
+        json!({"map": "test-details", "op": "erase", "points": [[28.0, 20.0], [76.0, 44.0]], "radius": 16.0}),
     );
     ui.settle();
     ui.check(
@@ -2025,7 +2720,7 @@ fn detail_flows(ui: &mut Ui) {
     let _ = ui.shoot("editor-ui-details");
     let listed = ui
         .editor
-        .run_tool("map_details", json!({"map": "canyon-bench", "op": "list"}));
+        .run_tool("map_details", json!({"map": "test-details", "op": "list"}));
     let groups: Vec<String> = listed
         .as_ref()
         .ok()
@@ -2069,7 +2764,7 @@ fn detail_flows(ui: &mut Ui) {
 
     ui.flow("details: by tool");
     let scatter = json!({
-        "map": "canyon-bench", "op": "scatter", "pick": groups.first(),
+        "map": "test-details", "op": "scatter", "pick": groups.first(),
         "points": [[76.0, 94.0], [82.0, 96.0]], "radius": 3.0, "density": 0.3, "seed": 7,
     });
     let first = ui.editor.run_tool("map_details", scatter.clone());
@@ -2098,16 +2793,16 @@ fn detail_flows(ui: &mut Ui) {
 fn scatter_flows(ui: &mut Ui) {
     use egui::{Key, Modifiers, PointerButton, pos2, vec2};
     use serde_json::{Value, json};
-    const SCENERY: &str = "maps/skirmish/mushroom-grove.utcm/scenery.json";
+    const SCENERY: &str = "maps/test/test-movement.utcm/scenery.json";
     // The south-west start plateau.s rim (level 3 over level 2), and a pond in the middle.
     const RIM: [f32; 2] = [304.0, 634.0];
     const POND: [f32; 2] = [434.0, 502.0];
     ui.flow("scatter: open mushroom grove");
     ui.editor.select(canopy_editor::Kind::Maps);
     ui.settle();
-    load_map(ui, "Mushroom", "Mushroom Grove");
+    load_map(ui, "Test Movement", "Test Movement");
     ui.frames(30);
-    ui.check(ui.shows("Mushroom Grove"), "mushroom grove opens");
+    ui.check(ui.shows("Test Movement"), "mushroom grove opens");
     let objects = |ui: &mut Ui| -> Vec<Value> {
         ui.editor
             .run_tool("read_document", json!({"document": SCENERY}))
@@ -2201,7 +2896,7 @@ fn scatter_flows(ui: &mut Ui) {
 
     ui.flow("scatter: a pond's bank");
     let bank = json!({
-        "map": "mushroom-grove", "op": "scatter", "set": "scatter.clover", "mode": "bank",
+        "map": "test-movement", "op": "scatter", "set": "scatter.clover", "mode": "bank",
         "points": [POND, [POND[0] + 4.0, POND[1] + 2.0]], "radius": 24.0, "density": 0.55, "seed": 3,
     });
     let first = ui.editor.run_tool("map_scatter", bank.clone());
@@ -2225,17 +2920,22 @@ fn scatter_flows(ui: &mut Ui) {
     ui.check(again == with_bank, "the same call lays the same pieces");
     let on_water = ui.editor.run_tool(
         "map_scatter",
-        json!({"map": "mushroom-grove", "op": "scatter", "set": "scatter.clover", "points": [POND], "radius": 3.0}),
+        json!({"map": "test-movement", "op": "scatter", "set": "scatter.clover", "points": [POND], "radius": 3.0}),
     );
+    // A stroke that lays nothing says so, and the scenery stays as it was.
+    let unchanged = objects(ui) == again;
     ui.check(
-        on_water.is_ok_and(|r| r["laid"].as_u64() == Some(0)),
+        unchanged
+            && on_water.is_ok_and(|r| {
+                r["laid"].as_u64().unwrap_or(0) == 0 && r["done"] == "nothing changed"
+            }),
         "nothing lays on the pond's water",
     );
 
     ui.flow("scatter: erase and undo");
     let erased = ui.editor.run_tool(
         "map_scatter",
-        json!({"map": "mushroom-grove", "op": "erase", "set": "scatter.clover", "points": [POND], "radius": 30.0}),
+        json!({"map": "test-movement", "op": "erase", "set": "scatter.clover", "points": [POND], "radius": 30.0}),
     );
     ui.settle();
     let left = objects(ui).len();
@@ -2257,13 +2957,13 @@ fn scatter_flows(ui: &mut Ui) {
 fn patch_flows(ui: &mut Ui) {
     use egui::{Key, Modifiers, PointerButton, pos2, vec2};
     use serde_json::{Value, json};
-    const ROOT: &str = "maps/showcase/patch-bench.utcm";
+    const ROOT: &str = "maps/test/test-patches.utcm";
     // Open low ground between the pond and the forest-floor frame.
     const AT: [f32; 2] = [204.0, 208.0];
     ui.flow("patch: open patch bench");
     ui.editor.select(canopy_editor::Kind::Maps);
     ui.settle();
-    load_map(ui, "Patch", "Patch Bench");
+    load_map(ui, "Test Patches", "Test Patches");
     ui.frames(30);
     let read = |ui: &mut Ui, file: &str, list: &str| -> Vec<Value> {
         ui.editor
@@ -2277,7 +2977,7 @@ fn patch_flows(ui: &mut Ui) {
     };
     let ids = |ui: &mut Ui| -> Vec<String> {
         ui.editor
-            .run_tool("map_patch", json!({"map": "patch-bench", "op": "list"}))
+            .run_tool("map_patch", json!({"map": "test-patches", "op": "list"}))
             .ok()
             .and_then(|l| l["patches"].as_array().cloned())
             .unwrap_or_default()
@@ -2363,7 +3063,7 @@ fn patch_flows(ui: &mut Ui) {
     );
     let fuller = ui.editor.run_tool(
         "map_patch",
-        json!({"map": "patch-bench", "op": "edit", "id": id, "density": 2.0}),
+        json!({"map": "test-patches", "op": "edit", "id": id, "density": 2.0}),
     );
     ui.settle();
     let now = of(&read(ui, "scenery.json", "objects"), &id).len();
@@ -2452,7 +3152,7 @@ fn ground_flows(ui: &mut Ui, scratch: &Path) {
     ui.flow("ground textures: open Mushroom Grove");
     ui.editor.select(canopy_editor::Kind::Maps);
     ui.settle();
-    load_map(ui, "Mushroom Grove", "Mushroom Grove");
+    load_map(ui, "Test Movement", "Test Movement");
     ui.frames(10);
     let soil = |ui: &mut Ui, field: &str| -> Value {
         ui.editor
@@ -2478,7 +3178,7 @@ fn ground_flows(ui: &mut Ui, scratch: &Path) {
         "the window lists the biome's layers with their scales",
     );
     ui.check(
-        ["Soil tint", "Dirt fade", "Extra 1 breakup"]
+        ["Soil tint", "Dirt blend", "Extra 1 breakup"]
             .iter()
             .all(|l| ui.find(l).is_some()),
         "and their tints and blend settings, labelled",
@@ -2636,11 +3336,11 @@ fn ground_flows(ui: &mut Ui, scratch: &Path) {
 fn light_flows(ui: &mut Ui) {
     use egui::{Key, Modifiers, PointerButton, pos2};
     use serde_json::json;
-    const SCENERY: &str = "maps/showcase/depth-bench.utcm/scenery.json";
+    const SCENERY: &str = "maps/test/test-editor.utcm/scenery.json";
     ui.flow("lights: the depth bench, lit");
-    load_map(ui, "Depth", "Depth Bench");
+    load_map(ui, "Test Editor", "Test Editor");
     ui.frames(30);
-    ui.check(ui.shows("Depth Bench"), "the depth bench opens");
+    ui.check(ui.shows("Test Editor"), "the depth bench opens");
     let spots: Vec<[f64; 2]> = (0..4)
         .flat_map(|i| (0..4).map(move |j| [84.0 + 8.0 * f64::from(i), 36.0 + 8.0 * f64::from(j)]))
         .collect();
@@ -3059,7 +3759,7 @@ fn workbench_flows(ui: &mut Ui) {
 fn lock_flows(ui: &mut Ui) {
     use egui::{Key, Modifiers, PointerButton};
     use serde_json::json;
-    const SCENERY: &str = "maps/showcase/depth-bench.utcm/scenery.json";
+    const SCENERY: &str = "maps/test/test-editor.utcm/scenery.json";
     ui.flow("lock: a piece of scenery");
     let placed = ui.editor.run_tool(
         "edit",
@@ -3179,7 +3879,7 @@ fn lock_flows(ui: &mut Ui) {
 fn decal_flows(ui: &mut Ui) {
     use egui::{Key, Modifiers, PointerButton};
     use serde_json::json;
-    const MAP: &str = "maps/showcase/depth-bench.utcm/map.json";
+    const MAP: &str = "maps/test/test-editor.utcm/map.json";
     ui.flow("decal: the base's pad follows it");
     ui.editor.set_block_view("generated");
     ui.editor.set_block_tool("select");
@@ -3209,6 +3909,8 @@ fn decal_flows(ui: &mut Ui) {
         ui.check(false, "the base is in view");
         return;
     };
+    // Where it stands on the building lattice before it moves.
+    let start = base(ui);
     ui.escape();
     ui.click_at(at, PointerButton::Primary);
     ui.frames(4);
@@ -3217,7 +3919,9 @@ fn decal_flows(ui: &mut Ui) {
     ui.key(Key::ArrowRight, Modifiers::NONE);
     ui.settle();
     ui.frames(6);
-    let ok = base(ui).is_some_and(|b| b.0 > 61.5);
+    let ok = start
+        .as_ref()
+        .is_some_and(|s| base(ui).is_some_and(|b| b.0 > s.0));
     ui.check(ok, "an arrow moves the base");
     let ok = ui.editor.map_details_current() == Some(true);
     ui.check(ok, "its decal moves with it at once");
@@ -3231,7 +3935,7 @@ fn decal_flows(ui: &mut Ui) {
     ui.check(ok, "its decal turns with it");
     undo_all(ui, 4);
     ui.frames(6);
-    let ok = base(ui).is_some_and(|b| b.0 == 61.5 && b.2 == "ne");
+    let ok = start.is_some() && base(ui) == start;
     ui.check(ok, "undo puts the base back");
     let ok = ui.editor.map_details_current() == Some(true);
     ui.check(ok, "and its decal");
@@ -3243,7 +3947,7 @@ fn decal_flows(ui: &mut Ui) {
 /// editor, straight out of the match; Save writes the map, then plays it.
 fn test_flows(ui: &mut Ui) {
     use serde_json::json;
-    const PACKAGE: &str = "maps/showcase/depth-bench.utcm/package.json";
+    const PACKAGE: &str = "maps/test/test-editor.utcm/package.json";
     ui.flow("test: asks to save first");
     let renamed = ui.editor.run_tool(
         "edit",
@@ -3330,7 +4034,7 @@ fn test_flows(ui: &mut Ui) {
     let renamed = ui.editor.run_tool(
         "edit",
         json!({"label": "Rename", "commands": [
-            {"op": "set", "document": PACKAGE, "pointer": "/name", "value": "Depth Bench"}
+            {"op": "set", "document": PACKAGE, "pointer": "/name", "value": "Test Editor"}
         ]}),
     );
     ui.check(renamed.is_ok(), "the name goes back");
@@ -3350,8 +4054,7 @@ fn last_map_flows(ui: &mut Ui, paths: &Paths, scratch: &Path) {
     ui.editor.record_widgets();
     ui.editor.select(canopy_editor::Kind::Maps);
     ui.settle();
-    let ok =
-        ui.editor.active_document().as_deref() == Some("maps/showcase/depth-bench.utcm/map.json");
+    let ok = ui.editor.active_document().as_deref() == Some("maps/test/test-editor.utcm/map.json");
     ui.check(ok, "the Maps editor opens the map last open");
     let _ = ui.shoot("editor-ui-last-map");
     ui.editor = editor;
@@ -3740,7 +4443,7 @@ pub(super) fn assistant_live(rig: &mut Rig, paths: &Paths) -> Result<()> {
     ui.flow("a map, looked at");
     let new = turn(
         &mut ui,
-        "Look at the map frozen-dream from above (use the picture) and tell me how many player starts it has and roughly where they are.",
+        "Look at the map test-match from above (use the picture) and tell me how many player starts it has and roughly where they are.",
         false,
     );
     let used = tools(&new);

@@ -43,6 +43,23 @@ struct Surface {
     subsurface: vec3f,
 }
 
+// A ground surface lit by the ground's baked light where it has some (D186): as a
+// lightmapped surface, its bounce without directionality and its baked sky; where none fits
+// (a wall, a cliff's foot) as it was, from the probes.
+fn with_ground_light(s: Surface) -> Surface {
+    let g = ground_light_at(s.position);
+    if (!g.found) {
+        return s;
+    }
+    var out = s;
+    out.model = LIGHT_LIGHTMAP;
+    out.lightmap = g.light;
+    out.lightmap_sh = vec4f(0.0, 0.0, 0.0, 1.0);
+    out.sky_bent = g.sky;
+    out.static_shadow = -1.0;
+    return out;
+}
+
 // Unreal's default lit specular for a light of unit irradiance, its cosine in (its deferred
 // light shader): GGX with a2 = roughness^4, the joint Smith approximation,
 // Schlick's Fresnel with its 2 % floor; the specular colour 8 % times the specular level (our
@@ -273,6 +290,10 @@ fn volume_sample(p: vec3f) -> VolumeLight {
 // has the sky's radiance and lower its own colour, its reflections, the baked light, and the
 // local lights.
 fn surface_light(s: Surface, view: vec3f, frag: vec2f) -> vec3f {
+    // (Captures may look at the base colour alone: audit.rs.)
+    if ((frame.counts.y & 8192u) != 0u) {
+        return s.albedo;
+    }
     let n = s.normal;
     let to_sun = frame.sun_direction.xyz;
     // Lambert's cosine, wrapped for foliage: surfaces facing away from the sun receive no
@@ -340,6 +361,16 @@ fn surface_light(s: Surface, view: vec3f, frag: vec2f) -> vec3f {
         let bent = normalize(v.bent + vec3f(0.0, 1e-4, 0.0));
         sky_normal = normalize(mix(bent, n, seen));
         sky_seen = seen * mix(clamp(dot(bent, n), 0.0, 1.0), 1.0, seen);
+    }
+    // (Captures may measure without the baked light or the sky's occlusion: audit.rs.)
+    if ((frame.counts.y & 512u) != 0u) {
+        baked_light = vec3f(0.0);
+        baked_behind = vec3f(0.0);
+    }
+    if ((frame.counts.y & 1024u) != 0u) {
+        sky_normal = n;
+        sky_seen = 1.0;
+        sky_open = 1.0;
     }
     // Unreal's diffuse takes the sky light whole: no share is held back for the reflection
     // (Captures may measure without the sky light, leaving the baked light: audit.rs.)

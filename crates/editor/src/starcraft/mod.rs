@@ -6,9 +6,11 @@
 //! 20 × 20, their barracks 3 × 3 and ours 12 × 12, their supply depot and turret 2 × 2
 //! and our house and tower 8 × 8, their marine and worker 0.375 cells in radius and ours
 //! 1.5: everything is four times as large here. So one of their cells is [`SCALE`] × 4
-//! cells, one block: their cliff levels become block levels cell for cell, their ramps
+//! cells, 4 × 4 blocks: their cliff levels become block levels cell for cell, their ramps
 //! ramp blocks falling the way their cliffs fall (as wide for our units as theirs are
-//! for theirs), their chasms (cliff level 0) deep water. Mineral fields become amber
+//! for theirs), their chasms (cliff level 0) deep water. The map is blocked out a block
+//! per cell of theirs, its corners and ramps' teeth cut there, then refined to ours
+//! (`Blocks::refined`). Mineral fields become amber
 //! nodes on the building lattice, geysers substance deposits, start locations starts;
 //! rocks, towers and decoration are left out.
 
@@ -16,12 +18,12 @@ mod explode;
 pub mod mpq;
 
 use canopy_content::Content;
-use canopy_content::map::blocks::{BLOCK, Block, BlockKind, Blocks};
+use canopy_content::map::blocks::{Block, BlockKind, Blocks};
 use canopy_content::map::{MAP_HALO, UtcMap};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
-/// Cells here per StarCraft II cell: one block (see the module's note).
+/// Cells here per StarCraft II cell (see the module's note).
 pub const SCALE: f64 = 4.0;
 
 /// What a StarCraft II map holds that the importer uses.
@@ -368,8 +370,7 @@ pub fn convert(
             canopy_content::map::MAX_MAP_SIZE
         ));
     }
-    let block = f64::from(BLOCK);
-    let centre = |extent: f64| ((f64::from(size) - extent * SCALE) / 2.0 / block).floor() * block;
+    let centre = |extent: f64| ((f64::from(size) - extent * SCALE) / 2.0 / SCALE).floor() * SCALE;
     let (ox, oz) = (centre(w), centre(h));
     // Our cell (x, z) ↔ their cell: x keeps its way, north (their +y) is up (our −z).
     let theirs = |x: f64, z: f64| ((x - ox) / SCALE, h - (z - oz) / SCALE);
@@ -377,16 +378,24 @@ pub fn convert(
     let (px, pz) = ours([left, top]);
     let playable_w = ((right - left) * SCALE) as u32;
     let playable_h = ((top - bottom) * SCALE) as u32;
-    let mut blocks = Blocks::flat(size);
+    // Blocked out a block per cell of theirs, refined to ours at the end.
+    let flat = Blocks::flat(size);
+    let mut blocks = Blocks {
+        side: flat.side / SCALE as u32,
+        columns: vec![Block::ground(1); (flat.side / SCALE as u32).pow(2) as usize],
+        shape: None,
+        ramps: Vec::new(),
+        outlines: Vec::new(),
+        curves: Default::default(),
+        base: None,
+    };
     let side = blocks.side as i32;
     let halo = MAP_HALO as f64;
-    let b = f64::from(BLOCK);
+    let b = SCALE;
     let level_of = |v: u16| (f64::from(v) / 64.0).round() as u8;
     // Their ramps, and which ramp each of their cells is on.
     let (ramps, ramp_of) = ramps(source, &ours);
     let mut ramp_columns: Vec<Vec<(i32, i32)>> = vec![Vec::new(); ramps.len()];
-    // Their cells line up with our blocks.
-    debug_assert!((SCALE - b).abs() < f64::EPSILON);
     for cz in 0..side {
         for cx in 0..side {
             // The one cell of theirs this block is.
@@ -436,7 +445,7 @@ pub fn convert(
     for (ramp, columns) in ramps.iter().zip(&ramp_columns) {
         crate::world::ramp::teeth(&mut blocks, columns, ramp.high, ramp.dir);
     }
-    let terrain = blocks.terrain(size);
+    let terrain = blocks.refined(SCALE as u32).terrain(size);
     let mut map: UtcMap = serde_json::from_value(json!({
         "v": canopy_content::map::UTCMAP_VERSION,
         "name": source.name,

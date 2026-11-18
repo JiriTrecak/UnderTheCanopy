@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 
 /// The plateau's edge: block rows above it are level 2, the bank below level 1 (the edge
 /// at world z 112).
-const EDGE: i32 = 32;
+const EDGE: i32 = 128;
 
 /// The plateau over the bank.
 fn cliff() -> Blocks {
@@ -27,15 +27,16 @@ fn cliff() -> Blocks {
     blocks
 }
 
-/// The ramp: three blocks wide, four long, two of them cut into the plateau, natural.
+/// The ramp: twelve cells wide, sixteen long, eight of them cut into the plateau,
+/// natural.
 fn the_ramp() -> Ramp {
     Ramp {
         x: 130,
         z: 112,
         fall: Fall::S,
-        width: 3,
-        length: 4,
-        cut: 2,
+        width: 12,
+        length: 16,
+        cut: 8,
         edges: Edges::Natural,
     }
 }
@@ -105,10 +106,9 @@ fn a_ramp_is_laid_widened_and_taken_away() {
     laid.ramps.push(found);
     walks_up(&laid);
 
-    // A block wider: its middle moves half a block along the edge, its ends on the
-    // lattice, and it still fits and walks.
+    // Four cells wider and moved along the edge, it still fits and walks.
     let wider = Ramp {
-        width: 4,
+        width: 16,
         x: 132,
         ..found
     };

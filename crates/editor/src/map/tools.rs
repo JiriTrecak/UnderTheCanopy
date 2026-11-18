@@ -106,13 +106,13 @@ fn read(bytes: &[u8], i: usize) -> f32 {
 }
 
 /// The ground height at world (`x`, `z`), bilinear between vertices, with the map's
-/// sculpted shape (D122) bilinear between its block corners, as the block view draws it.
+/// sculpted shape (D122) bilinear between its shape corners, as the block view draws it.
 pub fn ground_at(map: &UtcMap, x: f32, z: f32) -> f32 {
     level_ground_at(map, x, z) + shape_at(map, x, z)
 }
 
 /// How far the map's sculpted shape lifts the ground at world (`x`, `z`), metres:
-/// bilinear between its block corners (0 without a shape).
+/// bilinear between its shape corners (0 without a shape).
 pub fn shape_at(map: &UtcMap, x: f32, z: f32) -> f32 {
     let terrain = &map.authoring.terrain;
     let Some(shape) = &terrain.shape else {
@@ -123,7 +123,7 @@ pub fn shape_at(map: &UtcMap, x: f32, z: f32) -> f32 {
     if bytes.len() != (n * n * 2) as usize {
         return 0.0;
     }
-    let b = canopy_content::map::blocks::BLOCK as f32;
+    let b = canopy_content::map::shape::SHAPE_STEP as f32;
     let (fx, fz) = ((x + MAP_HALO as f32) / b, (z + MAP_HALO as f32) / b);
     let (i, j) = (fx.floor() as i64, fz.floor() as i64);
     let (u, v) = (fx - i as f32, fz - j as f32);

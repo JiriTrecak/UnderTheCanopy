@@ -109,6 +109,6 @@ The opening (the scene `on_start` plays) plays as a new mission starts. Any othe
 
 The tool prints what it staged. Mid-mission state the trigger reaches through earlier blocks is not staged (e.g. the webs' spiders in the patrol scene stay alive), and neither are helper conditions like `all_dead`. Read frames with that in mind.
 
-`just shot --play --map … --tick <t> --out <png>` still renders one tick of a mission played from its start. `lines.txt` gives an opening's line ticks. `base/maps/showcase/cinematic-bench.utcm` is a bench of the Hollow Brood opening.
+`just shot --play --map … --tick <t> --out <png>` still renders one tick of a mission played from its start. `lines.txt` gives an opening's line ticks.
 
 Review each line's frame yourself before showing Jiri.

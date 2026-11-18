@@ -15,7 +15,7 @@ import math, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mcp
 
-M = 'depth-bench'
+M = 'test-editor'
 SIZE = 192
 BORDER = 12
 c = mcp.Client()
@@ -39,15 +39,16 @@ def circle(cx, cz, r, n=28, squash=1.0, wobble=0.0, seed=0):
 
 for attempt in range(60):  # a fresh server checks the package first
     try:
-        c.call('create_map', id=M, name='Depth Bench', size=SIZE, biome='wood-grave', folder='showcase')
+        c.call('create_map', id=M, name='Depth Bench', size=SIZE, biome='wood-grave', folder='test')
         break
     except RuntimeError as error:
         if 'check' not in str(error):
             raise
         time.sleep(2)
-D = f'maps/showcase/{M}.utcm/map.json'
+D = f'maps/test/{M}.utcm/map.json'
 c.call('edit', label='No starts yet; the playable area; evening', commands=[
     {'op': 'set', 'document': D, 'pointer': '/playerStarts', 'value': []},
+    {'op': 'set', 'document': D, 'pointer': '/bases', 'value': []},
     {'op': 'set', 'document': D, 'pointer': '/entities', 'value': []},
     {'op': 'set', 'document': D, 'pointer': '/camps', 'value': []},
     {'op': 'set', 'document': D, 'pointer': '/playable',

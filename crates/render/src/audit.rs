@@ -28,6 +28,19 @@ pub const NO_OCCLUSION: u32 = 64;
 pub const SHOW_OCCLUSION: u32 = 128;
 /// The sun's baked shadows give way to the live shadow map (`Surface.static_shadow`).
 pub const NO_BAKED_SHADOW: u32 = 256;
+/// Shader switch: no baked light (the bounce a lightmap or the probe volume holds).
+pub const NO_BAKED_LIGHT: u32 = 512;
+/// Shader switch: the sky seen whole everywhere (no baked sky occlusion or bent normal).
+pub const NO_SKY_OCCLUSION: u32 = 1024;
+/// Shader switch: placed models ignore their own lightmaps and take the probe volume's
+/// light, as units do (D186: what per-mesh lightmaps add).
+pub const NO_MESH_LIGHTMAPS: u32 = 2048;
+/// Not a capture switch: the renderer's own light bake (D186) lights the world in place of
+/// an imported one (the landscape's lightmaps and the placed models' are passed by).
+pub const OWN_BAKE: u32 = 4096;
+/// Shader switch: every surface's base colour as the picture, unlit and untoned (a
+/// measuring view: the sRGB of the albedo itself, to compare two maps' materials).
+pub const SHOW_ALBEDO: u32 = 8192;
 
 /// A term of the light and the finish.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -44,9 +57,17 @@ pub enum Term {
     Occlusion,
     /// Not a term: shows the screen-space ambient occlusion in place of the lit surfaces.
     ShowOcclusion,
+    /// Not a term: shows the surfaces' base colour, unlit and untoned.
+    ShowAlbedo,
     /// The sun's baked shadows on lightmapped surfaces: without them the live shadow map
     /// shades those too (as Unreal does inside a stationary light's dynamic shadow distance).
     BakedShadow,
+    /// The baked light (bounce) of lightmaps and the probe volume.
+    BakedLight,
+    /// The baked sky occlusion: without it every surface sees the whole sky.
+    SkyOcclusion,
+    /// Placed models' own lightmaps: without them they take the probe volume's light.
+    MeshLightmaps,
     /// Scenery, spell, effect and mark lights.
     PointLights,
     /// The map frame's painted shade.
@@ -69,7 +90,11 @@ pub const TERMS: &[(&str, Term)] = &[
     ("specular", Term::Specular),
     ("occlusion", Term::Occlusion),
     ("all-but-occlusion", Term::ShowOcclusion),
+    ("all-but-albedo", Term::ShowAlbedo),
     ("baked-shadow", Term::BakedShadow),
+    ("baked-light", Term::BakedLight),
+    ("sky-occlusion", Term::SkyOcclusion),
+    ("mesh-lightmaps", Term::MeshLightmaps),
     ("point-lights", Term::PointLights),
     ("frame-shade", Term::FrameShade),
     ("fog", Term::Fog),
@@ -108,7 +133,11 @@ impl Term {
             Term::Specular => return NO_SPECULAR,
             Term::Occlusion => return NO_OCCLUSION,
             Term::ShowOcclusion => return SHOW_OCCLUSION,
+            Term::ShowAlbedo => return SHOW_ALBEDO,
             Term::BakedShadow => return NO_BAKED_SHADOW,
+            Term::BakedLight => return NO_BAKED_LIGHT,
+            Term::SkyOcclusion => return NO_SKY_OCCLUSION,
+            Term::MeshLightmaps => return NO_MESH_LIGHTMAPS,
             Term::PointLights => return NO_POINT_LIGHTS,
             Term::FrameShade => return NO_FRAME_SHADE,
             Term::Fog => l.fog = Default::default(),

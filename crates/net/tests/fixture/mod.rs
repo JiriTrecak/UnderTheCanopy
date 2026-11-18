@@ -287,7 +287,7 @@ impl Drop for MatchServer {
 fn seed_ladder(folder: &Path, ladder: &Path) -> bool {
     Command::new("node")
         .args(["--import", "tsx", "src/ladder/seed.ts"])
-        .args(["--players", "0", "--matches", "0", "--maps", "frozen-dream"])
+        .args(["--players", "0", "--matches", "0", "--maps", "test-match"])
         .current_dir(folder)
         .env("LADDER_DATA", ladder)
         .stdout(Stdio::null())

@@ -1,12 +1,12 @@
 //! Slopes (D128): a natural hill joining two block levels with no wall. A slope is a
 //! region of blocks of kind [`BlockKind::Slope`] (4-connected); the levels it joins are
-//! its neighbours' (the lowest and the highest of the columns round it), and its surface
+//! its neighbours' (the lowest and the highest of the blocks round it), and its surface
 //! rises between them by distance to each side, a smoothstep across the region, so its
 //! edges meet both levels without a step.
 //!
-//! - **Data**: nothing beyond the blocks: a slope column's own level is kept (it is the
+//! - **Data**: nothing beyond the blocks: a slope block's own level is kept (it is the
 //!   side it was made from) but its surface comes from the region. A region with no two
-//!   levels round it lies flat at its columns' levels.
+//!   levels round it lies flat at its blocks' levels.
 //! - **Surface** ([`Blocks::slopes`]): per terrain vertex of the region, chamfer distances
 //!   (5 along an axis, 7 along a diagonal, integers, in index order) to the vertices it
 //!   shares with low and with high neighbours; `t = low / (low + high)`, the height the
@@ -18,21 +18,21 @@
 //!   them as it reads a ramp's.
 //! - **Steepness**: units climb at most [`MAX_GROUND_STEP_CM`] a cell; a smoothstep is
 //!   half again as steep as its average in the middle, so a slope wants at least
-//!   [`SLOPE_BLOCKS_PER_LEVEL`] blocks across per level it climbs (the editor widens to
+//!   [`SLOPE_CELLS_PER_LEVEL`] cells across per level it climbs (the editor widens to
 //!   that); the map check refuses a region that cannot be climbed anywhere
 //!   ([`MIN_CROSSING_CELLS_PER_LEVEL`]).
 
-use super::blocks::{BASE_HEIGHT, BLOCK, BlockKind, Blocks, LEVEL_HEIGHT};
+use super::blocks::{BASE_HEIGHT, BlockKind, Blocks, LEVEL_HEIGHT};
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 
 /// The largest step between neighbouring cells a ground unit climbs, centimetres (the
 /// simulation's `MAX_GROUND_STEP_CM`, which the content crate cannot name).
 pub const MAX_GROUND_STEP_CM: i32 = 90;
-/// Blocks across a slope needs per level it climbs, so its steepest cell (a smoothstep's
+/// Cells across a slope needs per level it climbs, so its steepest cell (a smoothstep's
 /// middle, 1.5 × its average) stays under a ramp's: 3 m over 8 cells is 37.5 cm a cell on
 /// average and 56 cm at the steepest.
-pub const SLOPE_BLOCKS_PER_LEVEL: u32 = 2;
+pub const SLOPE_CELLS_PER_LEVEL: u32 = 8;
 /// The shortest crossing per level the map check accepts: 6 cells keeps the steepest
 /// cell at 75 cm, under [`MAX_GROUND_STEP_CM`].
 pub const MIN_CROSSING_CELLS_PER_LEVEL: u32 = 6;
@@ -209,9 +209,12 @@ impl Blocks {
         let n = self.corners() as i32;
         if let Some(cm) = self.shape.as_mut() {
             for &(x, z) in &region {
-                for (i, j) in [(x, z), (x + 1, z), (x, z + 1), (x + 1, z + 1)] {
-                    if i >= 0 && j >= 0 && i < n && j < n {
-                        cm[(j * n + i) as usize] = 0;
+                // Every shape corner of the block.
+                for j in z..=z + 1 {
+                    for i in x..=x + 1 {
+                        if i >= 0 && j >= 0 && i < n && j < n {
+                            cm[(j * n + i) as usize] = 0;
+                        }
                     }
                 }
             }
@@ -226,8 +229,7 @@ impl Blocks {
         }
         let _span = tracing::info_span!("blocks_slopes").entered();
         let side = self.side as i32;
-        let b = BLOCK as i32;
-        let vertices = (side * b + 1) as usize;
+        let vertices = (side + 1) as usize;
         let mut heights = vec![f32::NEG_INFINITY; vertices * vertices];
         let mut regions = Vec::new();
         let mut region_of = vec![u32::MAX; self.columns.len()];
@@ -290,28 +292,18 @@ impl Blocks {
             info.high = high;
             // The region's vertices in a box, which are in it, and which it shares with a
             // low or a high neighbour.
-            let (vx0, vz0) = (x0 * b, z0 * b);
-            let w = ((x1 - x0 + 1) * b + 1) as usize;
-            let h = ((z1 - z0 + 1) * b + 1) as usize;
+            let (vx0, vz0) = (x0, z0);
+            let w = (x1 - x0 + 2) as usize;
+            let h = (z1 - z0 + 2) as usize;
             let mut inside = vec![false; w * h];
             let mut low_seed = vec![false; w * h];
             let mut high_seed = vec![false; w * h];
             for lz in 0..h {
                 for lx in 0..w {
                     let (vx, vz) = (vx0 + lx as i32, vz0 + lz as i32);
-                    let xs: &[i32] = if vx % b == 0 {
-                        &[vx / b - 1, vx / b]
-                    } else {
-                        &[vx / b]
-                    };
-                    let zs: &[i32] = if vz % b == 0 {
-                        &[vz / b - 1, vz / b]
-                    } else {
-                        &[vz / b]
-                    };
                     let l = lz * w + lx;
-                    for &cz in zs {
-                        for &cx in xs {
+                    for cz in [vz - 1, vz] {
+                        for cx in [vx - 1, vx] {
                             if cx < 0 || cz < 0 || cx >= side || cz >= side {
                                 continue;
                             }
@@ -451,13 +443,13 @@ pub fn check(blocks: &Blocks) -> Vec<String> {
                 );
             }
             format!(
-                "The slope at block {}, {} climbs {} level(s) over {:.0} cells: units climb at most a level over {} cells ({} blocks per level)",
+                "The slope at block {}, {} climbs {} level(s) over {:.0} cells: units climb at most a level over {} cells ({} cells per level to build)",
                 r.first.0,
                 r.first.1,
                 r.high - r.low,
                 r.crossing,
                 MIN_CROSSING_CELLS_PER_LEVEL,
-                SLOPE_BLOCKS_PER_LEVEL
+                SLOPE_CELLS_PER_LEVEL
             )
         })
         .collect()
@@ -474,8 +466,8 @@ mod tests {
         f32::from_le_bytes(t.heights.0[i..i + 4].try_into().unwrap())
     }
 
-    /// A plateau (level 2) north of x's row `edge`, the bank (level 1) south; `depth` slope
-    /// rows below the edge between columns `a`..`b`.
+    /// A plateau (level 2) north of row `edge`, the bank (level 1) south; `depth` slope
+    /// rows below the edge between blocks `a`..`b`.
     fn bank(edge: i32, depth: i32, a: i32, b: i32) -> Blocks {
         let mut blocks = Blocks::flat(256);
         let side = blocks.side as i32;
@@ -501,10 +493,10 @@ mod tests {
 
     #[test]
     fn a_slope_rises_from_the_bank_to_the_plateau_without_a_step() {
-        let blocks = bank(30, 2, 20, 30);
+        let blocks = bank(120, 8, 80, 120);
         let t = blocks.terrain(256);
-        // Column 25 spans world x 84..88 (halo 16); rows 30 and 31 are world z 104..112.
-        let x = 25 * BLOCK - MAP_HALO + 2;
+        // Block 102 is world x 86 (halo 16); rows 120 to 127 are world z 104..112.
+        let x = 102 - MAP_HALO;
         let top = BASE_HEIGHT + 2.0 * LEVEL_HEIGHT;
         let foot = BASE_HEIGHT + LEVEL_HEIGHT;
         assert_eq!(height(&t, x, 104), top, "it meets the plateau");
@@ -529,33 +521,35 @@ mod tests {
     }
 
     #[test]
-    fn a_slope_one_block_across_is_too_steep_and_one_joining_nothing_is_flat() {
-        let steep = bank(30, 1, 20, 30);
+    fn a_slope_four_cells_across_is_too_steep_and_one_joining_nothing_is_flat() {
+        let steep = bank(120, 4, 80, 120);
         assert_eq!(check(&steep).len(), 1);
-        // A block wide along the cliff, its flanks cannot reach the top.
-        let narrow = bank(30, 2, 20, 21);
+        // Four cells wide along the cliff, its flanks cannot reach the top.
+        let narrow = bank(120, 8, 80, 84);
         assert!(check(&narrow).first().is_some_and(|m| m.contains("narrow")));
-        // Slope columns in the middle of the bank join one level only: flat ground.
+        // Slope blocks in the middle of the bank join one level only: flat ground.
         let mut lone = Blocks::flat(256);
-        lone.set(
-            40,
-            40,
-            Block {
-                kind: BlockKind::Slope,
-                ..Block::ground(1)
-            },
-        );
+        for (x, z) in [(160, 160), (161, 160), (160, 161), (161, 161)] {
+            lone.set(
+                x,
+                z,
+                Block {
+                    kind: BlockKind::Slope,
+                    ..Block::ground(1)
+                },
+            );
+        }
         let t = lone.terrain(256);
-        let x = 40 * BLOCK - MAP_HALO + 2;
+        let x = 161 - MAP_HALO;
         assert_eq!(height(&t, x, x), BASE_HEIGHT + LEVEL_HEIGHT);
         assert!(!lone.slopes().unwrap().regions[0].joins());
     }
 
     #[test]
     fn a_hill_ends_against_its_cliff_as_a_wall_and_its_flanks_stay_walkable() {
-        // Columns 20..30, rows 30 and 31: world x 64..104, z 104..112, the plateau's
+        // Blocks 80..120, rows 120..128: world x 64..104, z 104..112, the plateau's
         // cliff along z 104 to either side.
-        let blocks = bank(30, 2, 20, 30);
+        let blocks = bank(120, 8, 80, 120);
         let t = blocks.terrain(256);
         let top = BASE_HEIGHT + 2.0 * LEVEL_HEIGHT;
         // Below its upper side no cell of the hill falls steeper than its flanks.
@@ -591,7 +585,7 @@ mod tests {
 
     #[test]
     fn the_same_blocks_always_make_the_same_surface() {
-        let blocks = bank(30, 3, 10, 40);
+        let blocks = bank(120, 12, 40, 160);
         assert_eq!(blocks.slopes(), blocks.slopes());
         assert_eq!(blocks.terrain(256).heights, blocks.terrain(256).heights);
     }

@@ -199,7 +199,7 @@ fn world_rows(b: &mut Bench, root: &str, name: &str) {
     b.idle(&format!("{name} generated idle"), 30);
     let view = egui::pos2(690.0, 560.0);
     b.begin(&format!("{name} tool clicks"));
-    for category in ["Terrain", "Ground", "Doodads", "Map", "Select"] {
+    for category in ["Levels", "Edges", "Kinds", "Map", "Select"] {
         b.ui.click(category);
         b.ui.frames(4);
     }
@@ -484,7 +484,7 @@ pub(super) fn editor_bench(rig: &mut Rig, paths: &Paths) -> Result<()> {
     // stroke in the Generated view, the world regenerating after each.
     if on("world") {
         let maps = elements(&mut b.ui, "maps");
-        for search in ["mushroom-grove", "canyon-bench"] {
+        for search in ["test-movement", "test-details"] {
             let Some(map) = maps
                 .iter()
                 .find(|m| field(m, "document").contains(&format!("/{search}.utcm/")))

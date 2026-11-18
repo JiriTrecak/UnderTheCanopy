@@ -285,8 +285,14 @@ impl GameData {
         self.maps.iter().find(|m| m.id() == id)
     }
 
-    /// Skirmish and multiplayer maps (no missions), playable ones.
+    /// Skirmish and multiplayer maps (no missions), playable ones; the test maps
+    /// (`base/maps/test/`) are left out of the menus.
     pub fn skirmish_maps(&self) -> impl Iterator<Item = &MapEntry> {
+        self.playable_maps().filter(|m| m.file.group != "test")
+    }
+
+    /// Every playable map that is not a mission, the test maps included.
+    pub fn playable_maps(&self) -> impl Iterator<Item = &MapEntry> {
         self.maps.iter().filter(|m| !m.mission && m.playable)
     }
 

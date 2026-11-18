@@ -319,12 +319,10 @@ pub fn run(
             "multiplayer" => multiplayer(&mut rig)?,
             "editor" => editor(&mut rig, &paths)?,
             "blocks" => blocks(&mut rig, &paths)?,
-            "shape" => shape(&mut rig, &paths)?,
+            "editor-layout" => editor_layout(&mut rig, &paths)?,
             "slope" => slope(&mut rig, &paths)?,
             "wood-grave-kit" => wood_grave_kit(&mut rig, &paths)?,
             "lab" => lab(&mut rig, &paths)?,
-            "neutrals" => neutrals(&mut rig, &paths)?,
-            "cameras" => cameras(&mut rig, &paths)?,
             "editor-campaigns" => editor_campaigns(&mut rig, &paths)?,
             "atmospheres" => atmospheres(&mut rig, &paths)?,
             "editor-ui" => ui::editor_ui(&mut rig, &paths)?,
@@ -533,112 +531,6 @@ fn campaigns(rig: &mut Rig, paths: &Paths) -> Result<()> {
     Ok(())
 }
 
-/// The map editor on the neutral bench (D87): Place's catalog, and the panel of a shop, a
-/// crate, turned rubble and a spring.
-fn neutrals(rig: &mut Rig, paths: &Paths) -> Result<()> {
-    use canopy_editor::{Editor, Kind};
-    let format = CAPTURE_FORMAT.remove_srgb_suffix();
-    let mut editor = Editor::headless(&rig.gpu, format, crate::app::editor_setup(paths));
-    let settle = |editor: &mut Editor, rig: &mut Rig, n: usize| {
-        for _ in 0..n {
-            editor.run_headless(rig.size, rig.scale, &rig.gpu);
-            std::thread::sleep(Duration::from_millis(25));
-        }
-    };
-    let shoot = |editor: &mut Editor, rig: &mut Rig, name: &str| -> Result<()> {
-        let mut encoder = rig
-            .gpu
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-        editor.paint(&mut encoder, &rig.target.ui_view);
-        rig.gpu.queue.submit([encoder.finish()]);
-        rig.save(name)
-    };
-    editor.select(Kind::Maps);
-    editor.open_document("maps/showcase/neutral-bench.utcm/map.json");
-    settle(&mut editor, rig, 60);
-    editor.set_block_view("generated");
-    editor.set_block_tool("place");
-    settle(&mut editor, rig, 10);
-    let escape = |pressed| egui::Event::Key {
-        key: egui::Key::Escape,
-        physical_key: None,
-        pressed,
-        repeat: false,
-        modifiers: egui::Modifiers::NONE,
-    };
-    for (category, group, name) in [
-        ("Buildings", "Neutral", "editor-neutrals-place-buildings"),
-        (
-            "Breakables",
-            "Breakables",
-            "editor-neutrals-place-breakables",
-        ),
-        ("Items", "Tier 1", "editor-neutrals-place-items"),
-    ] {
-        editor.set_place_group(category, group);
-        editor.open_block_picker();
-        settle(&mut editor, rig, 12);
-        shoot(&mut editor, rig, name)?;
-        editor.run_headless_with(
-            rig.size,
-            rig.scale,
-            &rig.gpu,
-            vec![escape(true), escape(false)],
-        );
-    }
-    for id in [
-        "bench.merchant",
-        "bench.amber-cache",
-        "bench.rubble-turned",
-        "bench.sap-spring",
-        "bench.item.0",
-    ] {
-        editor.select_placement(id);
-        settle(&mut editor, rig, 8);
-        shoot(&mut editor, rig, &format!("editor-neutrals-{}", &id[6..]))?;
-    }
-    Ok(())
-}
-
-/// The editor offscreen: an empty editor, documents open, the assistant open, and a
-/// library of several collections.
-/// The block editor (D80) on Frozen Dream: a raised area, a ramp and a diagonal cut; then
-/// Frozen Dream in every view.
-/// A mission's saved cameras in the block editor: the cinematic bench's cameras with
-/// their frustums, one selected with its panel, and the view through it.
-fn cameras(rig: &mut Rig, paths: &Paths) -> Result<()> {
-    use canopy_editor::{Editor, Kind};
-    let format = CAPTURE_FORMAT.remove_srgb_suffix();
-    let mut editor = Editor::headless(&rig.gpu, format, crate::app::editor_setup(paths));
-    let settle = |editor: &mut Editor, rig: &mut Rig, n: usize| {
-        for _ in 0..n {
-            editor.run_headless(rig.size, rig.scale, &rig.gpu);
-            std::thread::sleep(Duration::from_millis(25));
-        }
-    };
-    let shoot = |editor: &mut Editor, rig: &mut Rig, name: &str| -> Result<()> {
-        let mut encoder = rig
-            .gpu
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-        editor.paint(&mut encoder, &rig.target.ui_view);
-        rig.gpu.queue.submit([encoder.finish()]);
-        rig.save(name)
-    };
-    editor.select(Kind::Maps);
-    editor.open_document("maps/showcase/cinematic-bench.utcm/map.json");
-    settle(&mut editor, rig, 60);
-    editor.set_block_view("generated");
-    editor.show_camera("over-tiv", false, [86.0, 112.0], 120.0);
-    settle(&mut editor, rig, 40);
-    shoot(&mut editor, rig, "editor-cameras")?;
-    editor.show_camera("over-tiv", true, [86.0, 112.0], 120.0);
-    settle(&mut editor, rig, 40);
-    shoot(&mut editor, rig, "editor-cameras-look-through")?;
-    Ok(())
-}
-
 /// The combat lab (docs/editor.md): prepared scenarios at their start, mid-run with the
 /// debug layers, and the unit held up longest inspected.
 fn lab(rig: &mut Rig, paths: &Paths) -> Result<()> {
@@ -811,10 +703,10 @@ fn slope(rig: &mut Rig, paths: &Paths) -> Result<()> {
     editor
         .run_tool(
             "create_map",
-            json!({"id": MAP, "name": "Ramp Bench", "size": 256, "folder": "showcase"}),
+            json!({"id": MAP, "name": "Ramp Bench", "size": 256, "folder": "test"}),
         )
         .map_err(|e| anyhow::anyhow!("create_map: {e}"))?;
-    editor.open_document(&format!("maps/showcase/{MAP}.utcm/map.json"));
+    editor.open_document(&format!("maps/test/{MAP}.utcm/map.json"));
     settle(&mut editor, rig, 30);
     // The plain at level 1, the plateau at level 3 east of x = 128.
     tool(
@@ -919,7 +811,7 @@ fn wood_grave_kit(rig: &mut Rig, paths: &Paths) -> Result<()> {
         rig.save(name)
     };
     const MAP: &str = "wood-grave-kit-bench";
-    let document = format!("maps/showcase/{MAP}.utcm/map.json");
+    let document = format!("maps/test/{MAP}.utcm/map.json");
     editor.select(Kind::Maps);
     settle(&mut editor, rig, 10);
     let tool = |editor: &mut Editor, name: &str, mut args: serde_json::Value| {
@@ -934,7 +826,7 @@ fn wood_grave_kit(rig: &mut Rig, paths: &Paths) -> Result<()> {
         .run_tool(
             "create_map",
             json!({"id": MAP, "name": "Wood Grave Kit Bench", "size": 128, "biome": "wood-grave",
-                "folder": "showcase"}),
+                "folder": "test"}),
         )
         .map_err(|e| anyhow::anyhow!("create_map: {e}"))?;
     editor.open_document(&document);
@@ -944,47 +836,12 @@ fn wood_grave_kit(rig: &mut Rig, paths: &Paths) -> Result<()> {
         "edit",
         json!({"label": "No players; noon", "commands": [
             {"op": "set", "document": document, "pointer": "/playerStarts", "value": []},
+            {"op": "set", "document": document, "pointer": "/bases", "value": []},
             {"op": "set", "document": document, "pointer": "/entities", "value": []},
             {"op": "set", "document": document, "pointer": "/camps", "value": []},
             {"op": "set", "document": document, "pointer": "/landscape",
                 "value": {"environment": {"hour": 12.0, "playing": false}}}]}),
     )?;
-    // The ground as tools/terrain/paint_soils.py lays Wood Grave's (D163): the tops' moss
-    // carpet (layer 20) on the plateau, damp soil (19) two cells out from its foot, the
-    // waterbed (3) under the water, the open soil elsewhere.
-    {
-        use base64::Engine;
-        const HALO: i32 = canopy_content::map::MAP_HALO as i32;
-        let span = 128 + 2 * HALO;
-        let plateau = |x: i32, z: i32| {
-            ((16..96).contains(&x) && (16..56).contains(&z))
-                || ((16..40).contains(&x) && (56..80).contains(&z))
-        };
-        let water = |x: i32, z: i32| (96..120).contains(&x) && (8..72).contains(&z);
-        let mut ground = vec![0u8; (span * span) as usize];
-        for z in -HALO..128 + HALO {
-            for x in -HALO..128 + HALO {
-                let near = (-2..=2).any(|dz| (-2..=2).any(|dx| plateau(x + dx, z + dz)));
-                ground[((z + HALO) * span + x + HALO) as usize] = if plateau(x, z) {
-                    20
-                } else if water(x, z) {
-                    3
-                } else if near {
-                    19
-                } else {
-                    0
-                };
-            }
-        }
-        tool(
-            &mut editor,
-            "edit",
-            json!({"label": "Soils", "commands": [{"op": "grid",
-                "document": format!("maps/showcase/{MAP}.utcm/terrain/ground.grid"),
-                "element": "u8", "width": span, "height": span,
-                "bytes": base64::engine::general_purpose::STANDARD.encode(ground)}]}),
-        )?;
-    }
     // Every loose rock in a row on the plain, a few metres apart.
     let rocks = [
         "boulder-a",
@@ -1023,7 +880,7 @@ fn wood_grave_kit(rig: &mut Rig, paths: &Paths) -> Result<()> {
         &mut editor,
         "edit",
         json!({"label": "Rocks", "commands": [{"op": "set",
-            "document": format!("maps/showcase/{MAP}.utcm/scenery.json"),
+            "document": format!("maps/test/{MAP}.utcm/scenery.json"),
             "pointer": "/objects", "value": objects}]}),
     )?;
     settle(&mut editor, rig, 10);
@@ -1056,7 +913,7 @@ fn wood_grave_kit(rig: &mut Rig, paths: &Paths) -> Result<()> {
     let placed = tool(
         &mut editor,
         "read_document",
-        json!({"document": format!("maps/showcase/{MAP}.utcm/scenery.json")}),
+        json!({"document": format!("maps/test/{MAP}.utcm/scenery.json")}),
     )?;
     println!(
         "  rocks placed: {}",
@@ -1084,18 +941,14 @@ fn wood_grave_kit(rig: &mut Rig, paths: &Paths) -> Result<()> {
     Ok(())
 }
 
-/// The block editor's Shape mode (D122) on the Shape Bench: its brushes and settings, the
-/// brush on the surface with the contours and where houses cannot stand, a few strokes
-/// before and after, and the world generated from them.
-fn shape(rig: &mut Rig, paths: &Paths) -> Result<()> {
+/// The map editor's Layout mode (D191) on maps of the data's base package: each map whole
+/// (`layout-<map>`), near its middle (`-near`) and with its readouts (`-readouts`).
+/// `CANOPY_LAYOUT_MAPS` names the maps (`<group>/<id>`, comma-separated; Test Match when
+/// unset), so `--data` can point at another checkout or the local lab.
+fn editor_layout(rig: &mut Rig, paths: &Paths) -> Result<()> {
     use canopy_editor::{Editor, Kind};
     let format = CAPTURE_FORMAT.remove_srgb_suffix();
     let mut editor = Editor::headless(&rig.gpu, format, crate::app::editor_setup(paths));
-    let ui_scale = rig.scale;
-    let frame = |editor: &mut Editor, rig: &mut Rig, events: Vec<egui::Event>| {
-        editor.run_headless_with(rig.size, rig.scale, &rig.gpu, events);
-        std::thread::sleep(Duration::from_millis(20));
-    };
     let settle = |editor: &mut Editor, rig: &mut Rig, n: usize| {
         for _ in 0..n {
             editor.run_headless(rig.size, rig.scale, &rig.gpu);
@@ -1111,136 +964,29 @@ fn shape(rig: &mut Rig, paths: &Paths) -> Result<()> {
         rig.gpu.queue.submit([encoder.finish()]);
         rig.save(name)
     };
-    let point = move |x: f32, y: f32| egui::pos2(x / ui_scale, y / ui_scale);
-    let press = |p: egui::Pos2, pressed: bool| egui::Event::PointerButton {
-        pos: p,
-        button: egui::PointerButton::Primary,
-        pressed,
-        modifiers: egui::Modifiers::NONE,
-    };
-    let drag = |editor: &mut Editor, rig: &mut Rig, path: &[(f32, f32)]| {
-        let a = point(path[0].0, path[0].1);
-        frame(editor, rig, vec![egui::Event::PointerMoved(a)]);
-        frame(editor, rig, vec![press(a, true)]);
-        for w in path.windows(2) {
-            for i in 1..=8 {
-                let t = i as f32 / 8.0;
-                let p = point(
-                    w[0].0 + (w[1].0 - w[0].0) * t,
-                    w[0].1 + (w[1].1 - w[0].1) * t,
-                );
-                frame(editor, rig, vec![egui::Event::PointerMoved(p)]);
-            }
-        }
-        let last = path[path.len() - 1];
-        frame(editor, rig, vec![press(point(last.0, last.1), false)]);
-        frame(editor, rig, vec![]);
-    };
-    let (w, h) = (rig.size[0] as f32, rig.size[1] as f32);
+    let maps = std::env::var("CANOPY_LAYOUT_MAPS").unwrap_or_else(|_| "test/test-match".into());
     editor.select(Kind::Maps);
-    editor.open_document("maps/showcase/shape-bench.utcm/map.json");
-    settle(&mut editor, rig, 60);
-    // No minimap (M), so the strip's settings show whole.
-    let key = |pressed| egui::Event::Key {
-        key: egui::Key::M,
-        physical_key: None,
-        pressed,
-        repeat: false,
-        modifiers: egui::Modifiers::NONE,
-    };
-    frame(&mut editor, rig, vec![key(true), key(false)]);
-    // The hill, the brush over its flank: the ring of its reach and where it fades, the
-    // contours and the houses' red squares, Shape's settings in the strip.
-    editor.set_map_camera([60.0, 56.0], 90.0, 0.5, 0.8);
-    editor.set_block_tool("shape:raise");
-    settle(&mut editor, rig, 20);
-    frame(
-        &mut editor,
-        rig,
-        vec![egui::Event::PointerMoved(point(w * 0.47, h * 0.45))],
-    );
-    settle(&mut editor, rig, 6);
-    shoot(&mut editor, rig, "editor-shape-brush")?;
-    for (brush, name) in [
-        ("shape:smooth", "editor-shape-smooth"),
-        ("shape:flatten", "editor-shape-flatten"),
-        ("shape:roughen", "editor-shape-roughen"),
-    ] {
-        editor.set_block_tool(brush);
-        frame(
-            &mut editor,
-            rig,
-            vec![egui::Event::PointerMoved(point(w * 0.47, h * 0.45))],
-        );
+    for map in maps.split(',').map(str::trim).filter(|m| !m.is_empty()) {
+        let name = map.rsplit('/').next().unwrap_or(map);
+        editor.open_document(&format!("maps/{map}.utcm/map.json"));
+        settle(&mut editor, rig, 40);
+        editor.set_block_tool("layout");
+        editor.set_block_tool("select");
+        settle(&mut editor, rig, 10);
+        shoot(&mut editor, rig, &format!("layout-{name}"))?;
+        editor.set_layout_readouts(true);
+        settle(&mut editor, rig, 10);
+        shoot(&mut editor, rig, &format!("layout-{name}-readouts"))?;
+        editor.set_layout_readouts(false);
+        if let Some(size) = editor.map_size() {
+            let middle = size as f32 / 2.0;
+            editor.set_layout_view([middle, middle], 9.0);
+            settle(&mut editor, rig, 6);
+            shoot(&mut editor, rig, &format!("layout-{name}-near"))?;
+        }
+        editor.set_block_tool("terrain");
         settle(&mut editor, rig, 4);
-        shoot(&mut editor, rig, name)?;
     }
-    // A few strokes on the open plain north of the hollow: before and after.
-    editor.set_map_camera([60.0, 120.0], 110.0, 0.0, 0.85);
-    editor.set_block_tool("shape:raise:300");
-    settle(&mut editor, rig, 20);
-    frame(
-        &mut editor,
-        rig,
-        vec![egui::Event::PointerMoved(point(20.0, h * 0.5))],
-    );
-    settle(&mut editor, rig, 4);
-    shoot(&mut editor, rig, "editor-shape-strokes-before")?;
-    drag(
-        &mut editor,
-        rig,
-        &[
-            (w * 0.30, h * 0.40),
-            (w * 0.45, h * 0.35),
-            (w * 0.60, h * 0.42),
-        ],
-    );
-    drag(
-        &mut editor,
-        rig,
-        &[(w * 0.35, h * 0.55), (w * 0.37, h * 0.56)],
-    );
-    editor.set_block_tool("shape:smooth");
-    drag(
-        &mut editor,
-        rig,
-        &[(w * 0.30, h * 0.45), (w * 0.60, h * 0.45)],
-    );
-    editor.set_block_tool("shape:roughen:200");
-    drag(
-        &mut editor,
-        rig,
-        &[(w * 0.55, h * 0.60), (w * 0.65, h * 0.62)],
-    );
-    settle(&mut editor, rig, 20);
-    frame(
-        &mut editor,
-        rig,
-        vec![egui::Event::PointerMoved(point(w * 0.5, h * 0.45))],
-    );
-    settle(&mut editor, rig, 4);
-    shoot(&mut editor, rig, "editor-shape-strokes-after")?;
-    editor.set_block_view("split");
-    settle(&mut editor, rig, 80);
-    shoot(&mut editor, rig, "editor-shape-strokes-split")?;
-    editor.set_block_view("generated");
-    settle(&mut editor, rig, 60);
-    shoot(&mut editor, rig, "editor-shape-strokes-generated")?;
-    editor.undo_all();
-    editor.set_block_view("blocks");
-    // The Long Slope and its cliff in the block view, and the world generated from them.
-    editor.set_map_camera([140.0, 70.0], 100.0, 0.9, 0.7);
-    editor.set_block_tool("shape:raise");
-    frame(
-        &mut editor,
-        rig,
-        vec![egui::Event::PointerMoved(point(w * 0.5, h * 0.42))],
-    );
-    settle(&mut editor, rig, 30);
-    shoot(&mut editor, rig, "editor-shape-slope-blocks")?;
-    editor.set_block_view("generated");
-    settle(&mut editor, rig, 60);
-    shoot(&mut editor, rig, "editor-shape-slope-generated")?;
     Ok(())
 }
 
@@ -1295,7 +1041,7 @@ fn blocks(rig: &mut Rig, paths: &Paths) -> Result<()> {
         frame(editor, rig, vec![]);
     };
     editor.select(Kind::Maps);
-    editor.open_document("maps/skirmish/frozen-dream.utcm/map.json");
+    editor.open_document("maps/test/test-match.utcm/map.json");
     settle(&mut editor, rig, 60);
     // Frame time in the block view (the editor draws every frame it is shown).
     let started = Instant::now();
@@ -1318,7 +1064,7 @@ fn blocks(rig: &mut Rig, paths: &Paths) -> Result<()> {
     editor.undo_all();
 
     // The blocks, a ramp being dragged, the cell brush, and the world generated from them.
-    editor.open_document("maps/skirmish/frozen-dream.utcm/map.json");
+    editor.open_document("maps/test/test-match.utcm/map.json");
     settle(&mut editor, rig, 60);
     editor.set_block_view("blocks");
     settle(&mut editor, rig, 30);
@@ -1442,7 +1188,7 @@ fn blocks(rig: &mut Rig, paths: &Paths) -> Result<()> {
     editor.undo_all();
 
     // Frozen Dream with point symmetry: a brush stroke and its mirrored twin.
-    editor.open_document("maps/skirmish/frozen-dream.utcm/map.json");
+    editor.open_document("maps/test/test-match.utcm/map.json");
     settle(&mut editor, rig, 60);
     editor.set_block_view("blocks");
     editor.set_block_tool("raise");
@@ -1926,7 +1672,7 @@ fn editor(rig: &mut Rig, paths: &Paths) -> Result<()> {
     // base package's maps carry no lights), in the generated world: every light with its
     // reach, a box of them selected, made blue as one step (as map_lights does it), the
     // budget overlay, the sun picked.
-    editor.open_document("maps/showcase/depth-bench.utcm/map.json");
+    editor.open_document("maps/test/test-editor.utcm/map.json");
     for _ in 0..60 {
         frame(&mut editor, rig, vec![]);
     }
@@ -1935,7 +1681,7 @@ fn editor(rig: &mut Rig, paths: &Paths) -> Result<()> {
             let (x, z) = (84 + 8 * (k / 4), 36 + 8 * (k % 4));
             serde_json::json!({
                 "op": "insert",
-                "document": "maps/showcase/depth-bench.utcm/scenery.json",
+                "document": "maps/test/test-editor.utcm/scenery.json",
                 "pointer": "/objects",
                 "index": k,
                 "value": {"id": format!("lantern.{k}"), "asset": "scenery.glass-road-lantern",
@@ -1964,7 +1710,7 @@ fn editor(rig: &mut Rig, paths: &Paths) -> Result<()> {
         .run_tool(
             "map_lights",
             serde_json::json!({
-                "map": "depth-bench",
+                "map": "test-editor",
                 "ids": path,
                 "set": { "color": "#58a6ff", "intensity": 1.8 },
             }),

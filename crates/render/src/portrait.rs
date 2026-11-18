@@ -289,6 +289,7 @@ impl PortraitGpu {
             world_fog: Default::default(),
             abyss: None,
             volume: None,
+            ground_light: None,
             fog_volume: None,
             occlusion: None,
             ground_picture: [[0.0; 4]; 2],

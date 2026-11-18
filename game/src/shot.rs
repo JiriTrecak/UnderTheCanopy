@@ -226,6 +226,22 @@ pub fn run(options: &Options, paths: &Paths, out: &Path, size: [u32; 2]) -> Resu
     renderer.set_quality(&gpu, options.quality);
     let started = std::time::Instant::now();
     renderer.load_world(&gpu, &loaded.pack, &loaded.scene.world)?;
+    // The map's light bake (D186): our own over an imported one when asked, and kept where
+    // asked (measuring), else as a match takes it.
+    if options.own_bake || options.bake_out.is_some() {
+        let baked = std::time::Instant::now();
+        let bake = renderer.bake_light(&gpu);
+        println!(
+            "light bake {:.0} ms",
+            baked.elapsed().as_secs_f32() * 1000.0
+        );
+        if let (Some(path), Some(bake)) = (&options.bake_out, &bake) {
+            std::fs::write(path, bake.to_bytes())
+                .with_context(|| format!("--bake-out {}", path.display()))?;
+        }
+    } else {
+        crate::light_bake::light_world(&mut renderer, &gpu, &loaded.cache);
+    }
     // The HUD's images, written next to the shot (`<out>-minimap.png`, `-portrait.png`).
     let hud_images = std::env::var_os("CANOPY_SHOT_HUD").is_some();
     if hud_images {
@@ -271,6 +287,21 @@ pub fn run(options: &Options, paths: &Paths, out: &Path, size: [u32; 2]) -> Resu
             camera.view(aspect, loaded.scene.terrain())
         }
         None => view::frame(&mut camera, aspect, &loaded.scene),
+    };
+    // `--target-height`: the same camera whatever ground lies under its focus.
+    let camera_view = match options.target_height {
+        Some(height) => {
+            let lift = glam::Vec3::Y * (height - camera_view.target.y);
+            canopy_render::camera::CameraView::look_at(
+                camera_view.eye + lift,
+                camera_view.target + lift,
+                camera_view.fov_y,
+                camera_view.aspect,
+                camera_view.near,
+                camera_view.far,
+            )
+        }
+        None => camera_view,
     };
     let mut live = LiveScene::default();
     live.eye = Some(camera_view.eye);
@@ -564,6 +595,7 @@ pub fn run(options: &Options, paths: &Paths, out: &Path, size: [u32; 2]) -> Resu
         camera_view.eye.to_array(),
         camera_view.view_projection.to_cols_array()
     );
+    println!("  camera target {:?}", camera_view.target.to_array());
     if !costs.is_empty() {
         let n = costs.len() as f32;
         let mean = |f: fn(&sim::TickCost) -> f32| costs.iter().map(f).sum::<f32>() / n;

@@ -864,34 +864,79 @@ pub fn narrowed(terrain: &Terrain, closed: &[bool], radius: i64) -> Vec<bool> {
     out
 }
 
+/// The most unreachable places [`connected`] names; the rest are counted.
+pub const UNREACHABLE_SHOWN: usize = 10;
+
 /// Whether armies, their largest bodies included, can walk from the first start to every
 /// other start, every camp and every resource placement (amber), around cliffs, deep water
-/// and trees. Computer players march at what they cannot reach and stay stuck there.
+/// and trees. Computer players march at what they cannot reach and stay stuck there. The
+/// error names every place that cannot be reached (the first [`UNREACHABLE_SHOWN`]).
 pub fn connected(map: &UtcMap, terrain: &Terrain) -> Result<(), String> {
-    let Some(first) = map.player_starts.first() else {
+    let all = unreachable(map, terrain);
+    if all.is_empty() {
         return Ok(());
+    }
+    let first = map.player_starts.first().map_or(1, |s| s.player);
+    let mut named: Vec<String> = all
+        .iter()
+        .take(UNREACHABLE_SHOWN)
+        .map(|u| format!("{} ({:.0}, {:.0})", u.name, u.x, u.z))
+        .collect();
+    if all.len() > UNREACHABLE_SHOWN {
+        named.push(format!("{} more", all.len() - UNREACHABLE_SHOWN));
+    }
+    Err(format!(
+        "{} cannot be reached on foot from Player {first}'s start: {}.",
+        named.join(", "),
+        clearance_note()
+    ))
+}
+
+/// Why armies cannot pass, with the clearance [`connected`] checks.
+pub fn clearance_note() -> String {
+    format!(
+        "cliffs, deep water or trees close the way, or leave it narrower than {} cells (armies keep {} cells clear of them either side, for their largest bodies)",
+        2 * ARMY_RADIUS + 1,
+        ARMY_RADIUS
+    )
+}
+
+/// A place armies cannot reach from the first start.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Unreachable {
+    /// What it is: "Player 2's start", a camp's or placement's id.
+    pub name: String,
+    /// Where it stands (world cells).
+    pub x: f64,
+    pub z: f64,
+}
+
+/// Every start, camp and resource placement armies cannot walk to from the first start
+/// (see [`connected`]), in the map's order: starts, camps, placements.
+pub fn unreachable(map: &UtcMap, terrain: &Terrain) -> Vec<Unreachable> {
+    let mut out = Vec::new();
+    let Some(first) = map.player_starts.first() else {
+        return out;
     };
     // Buildings are left out, so the fort's own cells count as ground.
     let closed = narrowed(terrain, &tree_cells(terrain), ARMY_RADIUS);
     let reached = reachable_from(terrain, &closed, first.x, first.z);
     for s in &map.player_starts[1..] {
         if !near(terrain, &reached, s.x, s.z, 6) {
-            return Err(format!(
-                "Player {}'s start cannot be reached on foot from Player {}'s: cliffs, deep water or trees close the way, or leave it narrower than {} cells.",
-                s.player,
-                first.player,
-                2 * ARMY_RADIUS + 1
-            ));
+            out.push(Unreachable {
+                name: format!("Player {}'s start", s.player),
+                x: s.x,
+                z: s.z,
+            });
         }
     }
     for camp in &map.camps {
         if !near(terrain, &reached, camp.home.x, camp.home.y, 5) {
-            return Err(format!(
-                "{} cannot be reached on foot from Player {}'s start: cliffs, deep water or trees close the way, or leave it narrower than {} cells.",
-                camp.id,
-                first.player,
-                2 * ARMY_RADIUS + 1
-            ));
+            out.push(Unreachable {
+                name: camp.id.to_string(),
+                x: camp.home.x,
+                z: camp.home.y,
+            });
         }
     }
     let members: std::collections::BTreeSet<&str> = map
@@ -909,15 +954,14 @@ pub fn connected(map: &UtcMap, terrain: &Terrain) -> Result<(), String> {
             5
         };
         if !near(terrain, &reached, e.position.x, e.position.y, reach) {
-            return Err(format!(
-                "{} cannot be reached on foot from Player {}'s start: cliffs, deep water or trees close the way, or leave it narrower than {} cells.",
-                e.id,
-                first.player,
-                2 * ARMY_RADIUS + 1
-            ));
+            out.push(Unreachable {
+                name: e.id.to_string(),
+                x: e.position.x,
+                z: e.position.y,
+            });
         }
     }
-    Ok(())
+    out
 }
 
 /// Whether any cell within `radius` of world (`x`, `z`) is reached.

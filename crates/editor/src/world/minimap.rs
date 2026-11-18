@@ -6,10 +6,7 @@
 //! sees. A click or drag on it moves the camera there.
 
 use super::{Session, mesh};
-use canopy_content::map::{
-    MAP_HALO, Playable,
-    blocks::{BLOCK, Blocks},
-};
+use canopy_content::map::{MAP_HALO, Playable, blocks::Blocks};
 use egui::{Align2, Color32, Id, Order, Pos2, Rect, Sense, Shape, Stroke, pos2, vec2};
 use glam::{Mat4, Vec3, Vec4};
 
@@ -21,14 +18,9 @@ const MARGIN: i8 = 4;
 /// Its picture's pixels per side at most (a map is sampled at its cells up to this).
 const RESOLUTION: u32 = 512;
 
-/// What a minimap picture is drawn from: the blocks and their paint, the map's size and
-/// its playable area.
-type Source = (
-    Option<canopy_content::map::grid::Grid>,
-    Option<canopy_content::map::grid::Grid>,
-    u32,
-    Playable,
-);
+/// What a minimap picture is drawn from: the blocks, the map's size and its playable
+/// area.
+type Source = (Option<canopy_content::map::grid::Grid>, u32, Playable);
 
 /// The minimap's picture, when it was looked at last (the map's load and scene) and what
 /// it was drawn from: a new scene of the same blocks keeps it, and an edit draws again
@@ -67,7 +59,7 @@ fn paint(
 ) {
     let n = image.size[0];
     let cells = size as f32 / n as f32;
-    let (halo, block) = (MAP_HALO as f32, BLOCK as f32);
+    let halo = MAP_HALO as f32;
     // The samples under these pixels and their neighbours.
     let (si0, sj0) = (i0.saturating_sub(1), j0.saturating_sub(1));
     let (si1, sj1) = ((i1 + 1).min(n - 1), (j1 + 1).min(n - 1));
@@ -75,8 +67,8 @@ fn paint(
     let samples: Vec<_> = (sj0..=sj1)
         .flat_map(|j| (si0..=si1).map(move |i| (i, j)))
         .map(|(i, j)| {
-            let cx = ((i as f32 + 0.5) * cells + halo) / block;
-            let cz = ((j as f32 + 0.5) * cells + halo) / block;
+            let cx = (i as f32 + 0.5) * cells + halo;
+            let cz = (j as f32 + 0.5) * cells + halo;
             blocks.sample(cx.floor() as i32, cz.floor() as i32, cx.fract(), cz.fract())
         })
         .collect();
@@ -126,7 +118,7 @@ fn paint(
 }
 
 /// The pixels whose picture `blocks` changes from `before`'s (`None`: none), for a map of
-/// `size` cells drawn `n` pixels across: those over the columns that differ and their
+/// `size` cells drawn `n` pixels across: those over the blocks that differ and their
 /// neighbours (a cut takes its fill from them), and one more around (an edge looks at the
 /// next pixel).
 fn changed_pixels(
@@ -136,20 +128,11 @@ fn changed_pixels(
     before: &Blocks,
 ) -> Option<(usize, usize, usize, usize)> {
     let side = blocks.side as i32;
-    let b = BLOCK as usize;
-    let cells = (blocks.side as usize) * b;
     let mut changed: Option<(i32, i32, i32, i32)> = None;
     for z in 0..side {
         for x in 0..side {
             let i = (z * side + x) as usize;
-            let painted = match (&blocks.paint, &before.paint) {
-                (Some(new), Some(old)) => (0..b).any(|r| {
-                    let at = (z as usize * b + r) * cells + x as usize * b;
-                    new[at..at + b] != old[at..at + b]
-                }),
-                _ => false,
-            };
-            if blocks.columns[i] != before.columns[i] || painted {
+            if blocks.columns[i] != before.columns[i] {
                 changed = Some(match changed {
                     Some((x0, z0, x1, z1)) => (x0.min(x), z0.min(z), x1.max(x), z1.max(z)),
                     None => (x, z, x, z),
@@ -160,10 +143,10 @@ fn changed_pixels(
     let (x0, z0, x1, z1) = changed?;
     let (x0, z0, x1, z1) = (x0 - 1, z0 - 1, x1 + 1, z1 + 1);
     let cells = size as f32 / n as f32;
-    let (halo, block) = (MAP_HALO as f32, BLOCK as f32);
-    // The column each pixel samples (clamped as `Blocks::sample` clamps).
+    let halo = MAP_HALO as f32;
+    // The block each pixel samples (clamped as `Blocks::sample` clamps).
     let column = |i: usize| {
-        let c = (((i as f32 + 0.5) * cells + halo) / block).floor() as i32;
+        let c = ((i as f32 + 0.5) * cells + halo).floor() as i32;
         c.clamp(0, side - 1)
     };
     let span = |lo: i32, hi: i32| {
@@ -230,12 +213,8 @@ pub(super) fn show(
         && cache.key != key
     {
         let terrain = &map.authoring.terrain;
-        let (blocks, paint, size, area) = &*cache.source;
-        if *blocks == terrain.blocks
-            && *paint == terrain.block_paint
-            && *size == map.size
-            && *area == map.playable_area()
-        {
+        let (blocks, size, area) = &*cache.source;
+        if *blocks == terrain.blocks && *size == map.size && *area == map.playable_area() {
             cache.key = key;
         }
     }
@@ -247,11 +226,10 @@ pub(super) fn show(
         let n = RESOLUTION.min(size).max(1) as usize;
         // The same map shape: the picture as it was, drawn again where the blocks differ.
         let kept = session.blocks.minimap.as_ref().filter(|c| {
-            let (_, _, was_size, was_area) = &*c.source;
+            let (_, was_size, was_area) = &*c.source;
             *was_size == size
                 && *was_area == area
                 && c.blocks.side == blocks.side
-                && c.blocks.paint.is_some() == blocks.paint.is_some()
                 && c.image.size == [n, n]
         });
         let (image, texture) = match kept {
@@ -275,12 +253,7 @@ pub(super) fn show(
             }
         };
         let terrain = &map.authoring.terrain;
-        let source = std::sync::Arc::new((
-            terrain.blocks.clone(),
-            terrain.block_paint.clone(),
-            map.size,
-            map.playable_area(),
-        ));
+        let source = std::sync::Arc::new((terrain.blocks.clone(), map.size, map.playable_area()));
         session.blocks.minimap = Some(Cache {
             key,
             source,
@@ -409,9 +382,9 @@ mod tests {
     fn a_raised_plateau_is_outlined_where_it_falls() {
         let size = 128;
         let mut blocks = Blocks::flat(size);
-        let halo = (MAP_HALO / BLOCK) as i32;
-        for z in 10..20 {
-            for x in 10..20 {
+        let halo = MAP_HALO as i32;
+        for z in 40..80 {
+            for x in 40..80 {
                 blocks.set(
                     x + halo,
                     z + halo,
@@ -433,7 +406,7 @@ mod tests {
         assert!(edge.r() < inside.r() && edge.g() < inside.g());
     }
 
-    /// Strokes of every kind, cut, ramp and painted cell: drawing again only the pixels
+    /// Strokes of every kind, cut and ramp: drawing again only the pixels
     /// over what changed makes the same picture as drawing it whole.
     #[test]
     fn drawing_what_changed_matches_the_whole_picture() {
@@ -455,14 +428,13 @@ mod tests {
                 height: size - 16,
             };
             let mut blocks = Blocks::flat(size);
-            blocks.paint_cell(0, 0, None);
             let mut image = picture(size, area, &blocks);
             let n = image.size[0];
             for _ in 0..40 {
                 let before = blocks.clone();
                 let (x, z) = (next(blocks.side) as i32, next(blocks.side) as i32);
-                for dz in 0..1 + next(3) as i32 {
-                    for dx in 0..1 + next(3) as i32 {
+                for dz in 0..1 + next(12) as i32 {
+                    for dx in 0..1 + next(12) as i32 {
                         let block = Block {
                             level: next(16) as u8,
                             kind: kinds[next(9) as usize],
@@ -473,9 +445,6 @@ mod tests {
                         blocks.set(x + dx, z + dz, block);
                     }
                 }
-                let cells = blocks.cells();
-                let (cx, cz) = (next(cells) as i32, next(cells) as i32);
-                blocks.paint_cell(cx, cz, Some(kinds[next(9) as usize]));
                 if let Some(rect) = changed_pixels(size, n, &blocks, &before) {
                     paint(size, area, &blocks, &mut image, rect);
                 }

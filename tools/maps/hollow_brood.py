@@ -16,12 +16,12 @@ in the terrace's north tree line. A tree frog sits on a lily pad by the start.
 Run with your own server up (`CANOPY_MCP_PORT=7451 ./target/release/canopy mcp --data
 "$PWD"`), from the repository root:
 
-    CANOPY_MCP_PORT=7451 python3 tools/maps/hollow_brood.py create   # a new map in showcase/
+    CANOPY_MCP_PORT=7451 python3 tools/maps/hollow_brood.py create   # a new map in test/
     CANOPY_MCP_PORT=7451 python3 tools/maps/hollow_brood.py terrain  # the blocks again
     CANOPY_MCP_PORT=7451 python3 tools/maps/hollow_brood.py dress    # the scenery again
     CANOPY_MCP_PORT=7451 python3 tools/maps/hollow_brood.py units    # entities, camps, mission
 
-`create` makes the package in `maps/showcase/` (create_map's folders); move it into
+`create` makes the package in `maps/test/` (create_map's folders); move it into
 `campaigns/vanguard.utcc/missions/` afterwards (the editor finds it there by its id).
 Every run ends by writing the mission section into map.json beside the saved map (the
 editor does not edit missions), and warns of saved cameras whose eye stands in the forest.
@@ -171,7 +171,7 @@ def terrain(c):
 
 def package():
     """Where the package is now: the editor's folder for it, and its directory."""
-    for folder in ('maps/showcase', 'campaigns/vanguard.utcc/missions'):
+    for folder in ('maps/test', 'campaigns/vanguard.utcc/missions'):
         path = os.path.join(ROOT, 'base', folder, M + '.utcm')
         if os.path.exists(os.path.join(path, 'map.json')):
             return folder, path
@@ -200,6 +200,7 @@ def units(c):
     D = f'{folder}/{M}.utcm/map.json'
     c.call('edit', label='Units, camps and features', commands=[
         {'op': 'set', 'document': D, 'pointer': '/playerStarts', 'value': []},
+        {'op': 'set', 'document': D, 'pointer': '/bases', 'value': []},
         {'op': 'set', 'document': D, 'pointer': '/entities', 'value': hu.ENTITIES},
         {'op': 'set', 'document': D, 'pointer': '/camps', 'value': hu.CAMPS},
         # Dusk deepening into night over the mission, and the Hollow's withered frame.
@@ -240,21 +241,22 @@ def create(c):
     import time
     for _ in range(60):  # a fresh server checks the package first
         try:
-            c.call('create_map', id=M, name='The Hollow Brood', size=SIZE, biome='wood-grave', folder='showcase')
+            c.call('create_map', id=M, name='The Hollow Brood', size=SIZE, biome='wood-grave', folder='test')
             break
         except RuntimeError as error:
             if 'check' not in str(error):
                 raise
             time.sleep(2)
-    D = f'maps/showcase/{M}.utcm/map.json'
+    D = f'maps/test/{M}.utcm/map.json'
     c.call('edit', label='The playable area; no starts; dusk', commands=[
         {'op': 'set', 'document': D, 'pointer': '/playable',
          'value': {'x': BORDER, 'z': BORDER, 'width': PLAY, 'height': PLAY}},
         {'op': 'set', 'document': D, 'pointer': '/entities', 'value': []},
         {'op': 'set', 'document': D, 'pointer': '/camps', 'value': []},
         {'op': 'set', 'document': D, 'pointer': '/playerStarts', 'value': []},
+        {'op': 'set', 'document': D, 'pointer': '/bases', 'value': []},
         {'op': 'set', 'document': D, 'pointer': '/landscape', 'value': LANDSCAPE},
-        {'op': 'set', 'document': f'maps/showcase/{M}.utcm/package.json', 'pointer': '/description',
+        {'op': 'set', 'document': f'maps/test/{M}.utcm/package.json', 'pointer': '/description',
          'value': 'Prologue, Mission One. The Hollow has gone silent; Queen Aurelith goes to ask it why.'},
     ])
     terrain(c)

@@ -304,9 +304,45 @@ fn row(
         let text = format!("#{:02x}{:02x}{:02x}", rgb[0], rgb[1], rgb[2]);
         push(edits, session, "tint", "tint", json!(text));
     }
+    // How the texture lies on the ground: its turn and where its repeat starts.
+    let rotation = number("rotation", 0.0);
+    let mut turned = rotation;
+    let response = ui
+        .add(
+            egui::Slider::new(&mut turned, -180.0..=180.0)
+                .max_decimals(1)
+                .suffix("°")
+                .text(format!("{} rotation", layer.name)),
+        )
+        .on_hover_text("Turns the texture on the ground");
+    if response.changed() && (turned - rotation).abs() > 1e-9 {
+        push(
+            edits,
+            session,
+            "rotation",
+            "rotation",
+            json!((turned * 10.0).round() / 10.0),
+        );
+    }
+    let offset = [0, 1].map(|k| value["offset"][k].as_f64().unwrap_or(0.0));
+    for (k, axis) in ["u", "v"].into_iter().enumerate() {
+        let mut v = offset[k];
+        let response = ui
+            .add(
+                egui::Slider::new(&mut v, 0.0..=1.0)
+                    .max_decimals(3)
+                    .text(format!("{} offset {axis}", layer.name)),
+            )
+            .on_hover_text("Moves the texture's repeat along its own axis");
+        if response.changed() && (v - offset[k]).abs() > 1e-9 {
+            let mut both = offset;
+            both[k] = (v * 1000.0).round() / 1000.0;
+            push(edits, session, "offset", "offset", json!(both));
+        }
+    }
     // The base (soil) is everywhere under the rest: it blends with nothing.
     if i > 0 {
-        let fields: [(&str, &str, std::ops::RangeInclusive<f64>, f64, &str); 4] = [
+        let fields: [(&str, &str, std::ops::RangeInclusive<f64>, f64, &str); 3] = [
             (
                 "blend",
                 "blend",
@@ -327,13 +363,6 @@ fn row(
                 0.0..=1.0,
                 0.0,
                 "Darkens the layer towards its fringe",
-            ),
-            (
-                "fade",
-                "fade",
-                0.0..=8.0,
-                0.0,
-                "Metres the paint fades out past its cells (remakes the world)",
             ),
         ];
         for (key, label, range, default, hint) in fields {

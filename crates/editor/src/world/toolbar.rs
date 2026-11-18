@@ -1,25 +1,140 @@
-//! The map editor's toolbar (D142): the tools' categories on a vertical bar at the left
-//! of the view (Select | Terrain, Ground, Foliage, Doodads | Map, Debug), the chosen
-//! category's subtools beside it, and which block tool each subtool works with. The
-//! chosen tool's settings are the map panel's (`settings.rs`, `strip.rs`).
+//! The map editor's modes and toolbar (D142, D191): three modes along the top of the view
+//! (Layout, Terrain, Detail), each with its own tools on a vertical bar at the left of the
+//! view (Select | the mode's tools | Map, Debug), a category's subtools beside it when it
+//! has several, and which block tool each subtool works with. The chosen tool's settings
+//! are the map panel's (`settings.rs`, `strip.rs`).
 //!
-//! The category and subtool follow the block tool: a tool picked by its key, by a
-//! capture or by the panel takes its category and subtool with it ([`reconcile`]); Map
-//! and Debug keep Select working in the view while their panel shows.
+//! The mode, category and subtool follow the block tool: a tool picked by its key, by a
+//! capture or by the panel takes its category and subtool with it, and its mode when the
+//! mode shown has no place for it ([`reconcile`]); Map and Debug keep Select working in
+//! the view while their panel shows.
 
 use super::catalog::Section;
-use super::{BlockTool, Placing, State};
+use super::{BlockTool, Placing, State, View};
 use crate::icons::{self, Icon};
 use crate::theme::*;
 use canopy_content::map::blocks::BlockKind;
 use egui::{Align2, FontId, Id, Order, Rect, Sense, Stroke, Ui, pos2, vec2};
 
-/// The toolbar's categories, top to bottom.
+/// The map editor's modes, along the top of the view.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Mode {
+    /// The map planned from above (`layout`): outlines, ramps and placements over a
+    /// picture of its heights.
+    Layout,
+    /// The blocks in 3D: levels, edges, sculpting, kinds and water.
+    #[default]
+    Terrain,
+    /// The generated world: soils, cliff faces, details, grass, scatter, patches, scenery,
+    /// lights and cameras.
+    Detail,
+}
+
+impl Mode {
+    pub const ALL: [Mode; 3] = [Mode::Layout, Mode::Terrain, Mode::Detail];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Mode::Layout => "Layout",
+            Mode::Terrain => "Terrain",
+            Mode::Detail => "Detail",
+        }
+    }
+
+    pub fn named(name: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|m| m.name().eq_ignore_ascii_case(name))
+    }
+
+    pub fn icon(self) -> Icon {
+        match self {
+            Mode::Layout => Icon::Map,
+            Mode::Terrain => Icon::Terrain,
+            Mode::Detail => Icon::World,
+        }
+    }
+
+    pub fn hint(self) -> &'static str {
+        match self {
+            Mode::Layout => {
+                "Plan the map from above: outlines, ramps, rivers, hills, starts and resources   F1"
+            }
+            Mode::Terrain => "The blocks: levels, edges, sculpting, kinds and water   F2",
+            Mode::Detail => "The world: soils, faces, details, grass, scenery and lights   F3",
+        }
+    }
+
+    /// Its key.
+    pub fn key(self) -> egui::Key {
+        match self {
+            Mode::Layout => egui::Key::F1,
+            Mode::Terrain => egui::Key::F2,
+            Mode::Detail => egui::Key::F3,
+        }
+    }
+
+    fn index(self) -> usize {
+        match self {
+            Mode::Layout => 0,
+            Mode::Terrain => 1,
+            Mode::Detail => 2,
+        }
+    }
+
+    /// Its toolbar, top to bottom; the number keys pick them in this order.
+    pub fn categories(self) -> &'static [Category] {
+        match self {
+            Mode::Layout => &[
+                Category::Select,
+                Category::Outlines,
+                Category::Ramps,
+                Category::Rivers,
+                Category::Hills,
+                Category::Places,
+                Category::Map,
+            ],
+            Mode::Terrain => &[
+                Category::Select,
+                Category::Levels,
+                Category::Edges,
+                Category::Sculpt,
+                Category::Kinds,
+                Category::Water,
+                Category::Map,
+                Category::Debug,
+            ],
+            Mode::Detail => &[
+                Category::Select,
+                Category::Ground,
+                Category::Foliage,
+                Category::Doodads,
+                Category::Map,
+                Category::Debug,
+            ],
+        }
+    }
+}
+
+/// The toolbar's categories.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Category {
     #[default]
     Select,
-    Terrain,
+    /// Layout's curves (D191).
+    Outlines,
+    /// Layout's ramps (D160).
+    Ramps,
+    /// Layout's rivers and hills (D191).
+    Rivers,
+    Hills,
+    /// Layout's placements: starts, bases, resources, camps.
+    Places,
+    Levels,
+    Edges,
+    Sculpt,
+    Kinds,
+    Water,
     Ground,
     Foliage,
     Doodads,
@@ -30,9 +145,18 @@ pub enum Category {
 }
 
 impl Category {
-    pub const ALL: [Category; 7] = [
+    pub const ALL: [Category; 16] = [
         Category::Select,
-        Category::Terrain,
+        Category::Outlines,
+        Category::Ramps,
+        Category::Rivers,
+        Category::Hills,
+        Category::Places,
+        Category::Levels,
+        Category::Edges,
+        Category::Sculpt,
+        Category::Kinds,
+        Category::Water,
         Category::Ground,
         Category::Foliage,
         Category::Doodads,
@@ -43,7 +167,16 @@ impl Category {
     pub fn name(self) -> &'static str {
         match self {
             Category::Select => "Select",
-            Category::Terrain => "Terrain",
+            Category::Outlines => "Outlines",
+            Category::Ramps => "Ramps",
+            Category::Rivers => "Rivers",
+            Category::Hills => "Hills",
+            Category::Places => "Place",
+            Category::Levels => "Levels",
+            Category::Edges => "Edges",
+            Category::Sculpt => "Sculpt",
+            Category::Kinds => "Kinds",
+            Category::Water => "Water",
             Category::Ground => "Ground",
             Category::Foliage => "Foliage",
             Category::Doodads => "Doodads",
@@ -61,12 +194,12 @@ impl Category {
     fn icon(self) -> Icon {
         match self {
             Category::Select => Icon::Select,
-            Category::Terrain => Icon::Terrain,
             Category::Ground => Icon::Ground,
             Category::Foliage => Icon::Foliage,
             Category::Doodads => Icon::Doodads,
             Category::Map => Icon::Settings,
             Category::Debug => Icon::Debug,
+            other => other.subs()[0].icon(),
         }
     }
 
@@ -75,35 +208,47 @@ impl Category {
             Category::Select => {
                 "Click, Shift-click or drag a box to select; drag to move, Q and E turn, Delete removes"
             }
-            Category::Terrain => "Levels, edges, sculpting, kinds of ground and water",
             Category::Ground => "The ground's soils, the cliffs' faces and ground details",
             Category::Foliage => "Grass, plants and scattered ground cover",
             Category::Doodads => "Starts, resources, camps, units, scenery, lights and cameras",
             Category::Map => "The map's name, size, look, sun, players, symmetry and script",
             Category::Debug => "Pathing, a reference picture, the lights and the minimap",
+            other => other.subs()[0].hint(),
         }
     }
 
-    /// Its number key.
-    pub fn key(self) -> egui::Key {
+    /// The modes whose toolbar holds it; a tool of it picked in another mode shows the
+    /// first.
+    pub fn modes(self) -> &'static [Mode] {
         match self {
-            Category::Select => egui::Key::Num1,
-            Category::Terrain => egui::Key::Num2,
-            Category::Ground => egui::Key::Num3,
-            Category::Foliage => egui::Key::Num4,
-            Category::Doodads => egui::Key::Num5,
-            Category::Map => egui::Key::Num6,
-            Category::Debug => egui::Key::Num7,
+            Category::Select | Category::Map => &Mode::ALL,
+            Category::Debug => &[Mode::Terrain, Mode::Detail],
+            Category::Outlines
+            | Category::Ramps
+            | Category::Rivers
+            | Category::Hills
+            | Category::Places => &[Mode::Layout],
+            Category::Levels
+            | Category::Edges
+            | Category::Sculpt
+            | Category::Kinds
+            | Category::Water => &[Mode::Terrain],
+            Category::Ground | Category::Foliage | Category::Doodads => &[Mode::Detail],
         }
-    }
-
-    fn number(self) -> usize {
-        Self::ALL.iter().position(|c| *c == self).unwrap_or(0) + 1
     }
 
     pub fn subs(self) -> &'static [Sub] {
         match self {
-            Category::Terrain => &[Sub::Levels, Sub::Edges, Sub::Sculpt, Sub::Kinds, Sub::Water],
+            Category::Outlines => &[Sub::Outlines],
+            Category::Ramps => &[Sub::Ramps],
+            Category::Rivers => &[Sub::Rivers],
+            Category::Hills => &[Sub::Hills],
+            Category::Places => &[Sub::Places],
+            Category::Levels => &[Sub::Levels],
+            Category::Edges => &[Sub::Edges],
+            Category::Sculpt => &[Sub::Sculpt],
+            Category::Kinds => &[Sub::Kinds],
+            Category::Water => &[Sub::Water],
             Category::Ground => &[Sub::Soil, Sub::CliffFace, Sub::Details],
             Category::Foliage => &[Sub::Grass, Sub::Plants, Sub::Scatter, Sub::Patch],
             Category::Doodads => &[Sub::Gameplay, Sub::Scenery, Sub::Lights, Sub::Cameras],
@@ -111,14 +256,24 @@ impl Category {
         }
     }
 
-    /// Where its remembered subtool is kept ([`Memory::subs`]).
+    /// Where its remembered subtool is kept ([`Memory::subs`]): the categories with a
+    /// flyout of several.
     fn slot(self) -> Option<usize> {
         match self {
-            Category::Terrain => Some(0),
-            Category::Ground => Some(1),
-            Category::Foliage => Some(2),
-            Category::Doodads => Some(3),
+            Category::Ground => Some(0),
+            Category::Foliage => Some(1),
+            Category::Doodads => Some(2),
             _ => None,
+        }
+    }
+
+    /// The title over its subtool's name in the panel: the category, or the mode for a
+    /// category that is one tool.
+    pub fn over(self, mode: Mode) -> &'static str {
+        if self.subs().len() == 1 {
+            mode.name()
+        } else {
+            self.name()
         }
     }
 }
@@ -128,13 +283,23 @@ impl Category {
 pub enum Sub {
     /// Raise and lower (Shift), Level.
     Levels,
+    /// Cliffs and plateaus as curves (D191), in Layout.
+    Outlines,
+    /// Ramp objects (D160), in Layout.
+    Ramps,
+    /// Rivers as open curves (D191), in Layout.
+    Rivers,
+    /// Hills as closed curves (D191), in Layout.
+    Hills,
+    /// Place with what plays (starts, bases, resources, camps), in Layout.
+    Places,
     /// Ramp, Slope, Cut, Round.
     Edges,
     /// Shape's brushes.
     Sculpt,
-    /// Ground, forest floor, rock and the void, by whole blocks or cell by cell.
+    /// Ground, forest floor, rock and the void, over an area or with the fine brush.
     Kinds,
-    /// Shallow and deep water and ice, by whole blocks or cell by cell.
+    /// Shallow and deep water and ice, over an area or with the fine brush.
     Water,
     Soil,
     CliffFace,
@@ -159,6 +324,11 @@ impl Sub {
     pub fn name(self) -> &'static str {
         match self {
             Sub::Levels => "Levels",
+            Sub::Outlines => "Outlines",
+            Sub::Ramps => "Ramps",
+            Sub::Rivers => "Rivers",
+            Sub::Hills => "Hills",
+            Sub::Places => "Place",
             Sub::Edges => "Edges",
             Sub::Sculpt => "Sculpt",
             Sub::Kinds => "Kinds",
@@ -180,6 +350,11 @@ impl Sub {
     fn icon(self) -> Icon {
         match self {
             Sub::Levels => Icon::Raise,
+            Sub::Outlines => Icon::Outline,
+            Sub::Ramps => Icon::Ramp,
+            Sub::Rivers => Icon::River,
+            Sub::Hills => Icon::Hill,
+            Sub::Places => Icon::Place,
             Sub::Edges => Icon::Ramp,
             Sub::Sculpt => Icon::Shape,
             Sub::Kinds => Icon::Paint,
@@ -202,6 +377,11 @@ impl Sub {
     fn keys(self) -> &'static str {
         match self {
             Sub::Levels => "Z W",
+            Sub::Outlines => "⇧O",
+            Sub::Ramps => "R",
+            Sub::Rivers => "⇧W",
+            Sub::Hills => "⇧K",
+            Sub::Places => "P",
             Sub::Edges => "R J T O",
             Sub::Sculpt => "K",
             Sub::Kinds => "⇧C C",
@@ -220,12 +400,17 @@ impl Sub {
     fn hint(self) -> &'static str {
         match self {
             Sub::Levels => "Raise or lower blocks a level (Z, Shift lowers); Level them (W)",
+            Sub::Outlines => "Cliffs and plateaus drawn as curves, at a level (Shift O)",
+            Sub::Ramps => "A ramp laid on a cliff's edge, falling straight out from it (R)",
+            Sub::Rivers => "Rivers drawn as curves: surface, width and depth per point (Shift W)",
+            Sub::Hills => "Hills drawn as closed curves: height and falloff (Shift K)",
+            Sub::Places => "Starts, bases, resources and camps (P)",
             Sub::Edges => "Ramps (R), slopes (J), diagonal cuts (T) and rounded corners (O)",
             Sub::Sculpt => "Hills, slopes and hollows within a level (K)",
             Sub::Kinds => {
-                "Ground, forest floor, rock or void: whole blocks (Shift C) or cell by cell (C)"
+                "Ground, forest floor, rock or void: over an area (Shift C) or brushed (C)"
             }
-            Sub::Water => "Shallow and deep water and ice: whole blocks or cell by cell",
+            Sub::Water => "Shallow and deep water and ice: over an area or brushed",
             Sub::Soil => "The ground's soils, cell by cell (D)",
             Sub::CliffFace => "The cliffs' wall texture, cell by cell (F)",
             Sub::Details => "Stones, pebbles, stains and leaves on the ground (N)",
@@ -253,6 +438,10 @@ impl Sub {
     pub fn tools(self) -> &'static [BlockTool] {
         match self {
             Sub::Levels => &[BlockTool::Raise, BlockTool::Level],
+            Sub::Outlines => &[BlockTool::Outline],
+            Sub::Ramps => &[BlockTool::Ramp],
+            Sub::Rivers => &[BlockTool::River],
+            Sub::Hills => &[BlockTool::Hill],
             Sub::Edges => &[
                 BlockTool::Ramp,
                 BlockTool::Slope,
@@ -267,7 +456,9 @@ impl Sub {
             Sub::Grass => &[BlockTool::Grass],
             Sub::Scatter => &[BlockTool::Scatter],
             Sub::Patch => &[BlockTool::Patch],
-            Sub::Plants | Sub::Gameplay | Sub::Scenery | Sub::Cameras => &[BlockTool::Place],
+            Sub::Plants | Sub::Gameplay | Sub::Places | Sub::Scenery | Sub::Cameras => {
+                &[BlockTool::Place]
+            }
             Sub::Lights => &[BlockTool::Lights],
         }
     }
@@ -276,7 +467,7 @@ impl Sub {
     pub fn section(self) -> Option<Section> {
         match self {
             Sub::Plants => Some(Section::Plants),
-            Sub::Gameplay => Some(Section::Gameplay),
+            Sub::Gameplay | Sub::Places => Some(Section::Gameplay),
             Sub::Scenery => Some(Section::Scenery),
             Sub::Cameras => Some(Section::Cameras),
             _ => None,
@@ -289,17 +480,19 @@ pub fn watery(kind: BlockKind) -> bool {
     matches!(kind, BlockKind::Shallow | BlockKind::Deep | BlockKind::Ice)
 }
 
-/// What each category and subtool last held, to come back to.
+/// What each mode, category and subtool last held, to come back to.
 #[derive(Debug, Clone)]
 pub struct Memory {
-    /// The subtool of Terrain, Ground, Foliage and Doodads.
-    pub subs: [Sub; 4],
+    /// The category each mode last showed.
+    pub modes: [Category; 3],
+    /// The subtool of Ground, Foliage and Doodads.
+    pub subs: [Sub; 3],
     pub levels: BlockTool,
     pub edges: BlockTool,
-    /// Kinds and Water work cell by cell (Cells) rather than by whole blocks (Paint).
+    /// Kinds and Water work with the fine brush (Cells) rather than over an area (Paint).
     pub kinds_cells: bool,
     pub water_cells: bool,
-    /// The kinds Kinds and Water lay: (whole blocks, cells).
+    /// The kinds Kinds and Water lay: (over an area, brushed).
     pub land: (BlockKind, BlockKind),
     pub water: (BlockKind, BlockKind),
     /// What Place last put down in each section.
@@ -309,7 +502,8 @@ pub struct Memory {
 impl Default for Memory {
     fn default() -> Self {
         Self {
-            subs: [Sub::Levels, Sub::Soil, Sub::Grass, Sub::Gameplay],
+            modes: [Category::Outlines, Category::Select, Category::Select],
+            subs: [Sub::Soil, Sub::Grass, Sub::Gameplay],
             levels: BlockTool::Raise,
             edges: BlockTool::Ramp,
             kinds_cells: false,
@@ -321,11 +515,17 @@ impl Default for Memory {
     }
 }
 
-/// The category and subtool the current tool belongs to.
+/// The category and subtool the current tool belongs to, in the mode shown where it has
+/// a place there.
 pub fn home(state: &State) -> (Category, Option<Sub>) {
+    let layout = state.mode == Mode::Layout;
     let sub = match state.tool {
         BlockTool::Select => return (Category::Select, None),
         BlockTool::Raise | BlockTool::Level => Sub::Levels,
+        BlockTool::Outline => Sub::Outlines,
+        BlockTool::River => Sub::Rivers,
+        BlockTool::Hill => Sub::Hills,
+        BlockTool::Ramp if layout => Sub::Ramps,
         BlockTool::Ramp | BlockTool::Slope | BlockTool::Cut | BlockTool::Round => Sub::Edges,
         BlockTool::Shape => Sub::Sculpt,
         BlockTool::Paint if watery(state.kind) => Sub::Water,
@@ -342,6 +542,7 @@ pub fn home(state: &State) -> (Category, Option<Sub>) {
             Some(Section::Plants) => Sub::Plants,
             Some(Section::Scenery) => Sub::Scenery,
             Some(Section::Cameras) => Sub::Cameras,
+            _ if layout => Sub::Places,
             _ => Sub::Gameplay,
         },
     };
@@ -350,21 +551,30 @@ pub fn home(state: &State) -> (Category, Option<Sub>) {
 
 /// The subtool shown for the current category.
 pub fn sub(state: &State) -> Option<Sub> {
-    state.category.slot().map(|s| state.memory.subs[s])
+    match state.category.subs() {
+        [] => None,
+        [one] => Some(*one),
+        _ => state.category.slot().map(|s| state.memory.subs[s]),
+    }
 }
 
-/// Keeps the category and subtool with the tool (Map and Debug keep Select working),
-/// and remembers what the subtool holds.
+/// Keeps the category, subtool and mode with the tool (Map and Debug keep Select
+/// working), and remembers what the subtool holds.
 pub fn reconcile(state: &mut State) {
     let (category, sub) = home(state);
     let passive = matches!(state.category, Category::Map | Category::Debug)
         && state.tool == BlockTool::Select;
     if !passive {
+        // A tool the mode shown has no place for shows its own mode (its view kept).
+        if !category.modes().contains(&state.mode) {
+            state.mode = category.modes()[0];
+        }
         state.category = category;
         if let (Some(sub), Some(slot)) = (sub, category.slot()) {
             state.memory.subs[slot] = sub;
         }
     }
+    state.memory.modes[state.mode.index()] = state.category;
     let memory = &mut state.memory;
     match (sub, state.tool) {
         (Some(Sub::Levels), tool) => memory.levels = tool,
@@ -400,21 +610,55 @@ pub fn reconcile(state: &mut State) {
     }
 }
 
+/// Shows `mode` with the tool it last held; Terrain shows the blocks and Detail the
+/// generated world (the split view and pathing stay as they are).
+pub fn enter_mode(state: &mut State, mode: Mode) {
+    if state.mode == mode {
+        return;
+    }
+    state.memory.modes[state.mode.index()] = state.category;
+    state.mode = mode;
+    let category = state.memory.modes[mode.index()];
+    enter(state, category);
+    let view = match (mode, state.view) {
+        (Mode::Terrain, View::Generated) => Some(View::Blocks),
+        (Mode::Detail, View::Blocks) => Some(View::Generated),
+        _ => None,
+    };
+    if let Some(view) = view
+        && state.set_view(view)
+    {
+        state.restage = true;
+    }
+}
+
 /// Picks `category`: its last subtool, or Select for Select, Map and Debug.
 pub fn enter(state: &mut State, category: Category) {
+    if !category.modes().contains(&state.mode) {
+        state.mode = category.modes()[0];
+    }
     state.category = category;
-    match category.slot() {
-        Some(slot) => {
-            let sub = state.memory.subs[slot];
-            enter_sub(state, sub);
-        }
+    match sub_of(state, category) {
+        Some(sub) => enter_sub(state, sub),
         None => state.tool = BlockTool::Select,
+    }
+}
+
+/// The subtool `category` shows: its one, or the one it last held.
+fn sub_of(state: &State, category: Category) -> Option<Sub> {
+    match category.subs() {
+        [] => None,
+        [one] => Some(*one),
+        _ => category.slot().map(|s| state.memory.subs[s]),
     }
 }
 
 /// Picks `sub` with the tool and kinds or placement it last held.
 pub fn enter_sub(state: &mut State, sub: Sub) {
     let category = sub.category();
+    if !category.modes().contains(&state.mode) {
+        state.mode = category.modes()[0];
+    }
     state.category = category;
     if let Some(slot) = category.slot() {
         state.memory.subs[slot] = sub;
@@ -447,7 +691,7 @@ pub fn enter_sub(state: &mut State, sub: Sub) {
             };
             (state.kind, state.cell_kind) = memory.water;
         }
-        Sub::Plants | Sub::Gameplay | Sub::Scenery | Sub::Cameras => {
+        Sub::Plants | Sub::Gameplay | Sub::Places | Sub::Scenery | Sub::Cameras => {
             state.tool = BlockTool::Place;
             let section = sub.section().unwrap_or(Section::Gameplay);
             if state.catalog.section_of(&state.placing) != Some(section) {
@@ -466,7 +710,7 @@ pub fn enter_sub(state: &mut State, sub: Sub) {
 }
 
 /// One of the bar's buttons: its icon over its name, the chosen one in the accent.
-fn category_button(ui: &mut Ui, category: Category, on: bool) -> egui::Response {
+fn category_button(ui: &mut Ui, category: Category, number: usize, on: bool) -> egui::Response {
     let (rect, response) = ui.allocate_exact_size(vec2(52.0, 46.0), Sense::click());
     response.widget_info(|| {
         egui::WidgetInfo::selected(egui::WidgetType::Button, true, on, category.name())
@@ -507,7 +751,7 @@ fn category_button(ui: &mut Ui, category: Category, on: bool) -> egui::Response 
     response.on_hover_text(format!(
         "{}   {}\n{}",
         category.name(),
-        category.number(),
+        number,
         category.hint()
     ))
 }
@@ -571,11 +815,25 @@ fn separator(ui: &mut Ui) {
     );
 }
 
+/// The number keys: the mode's categories in the bar's order.
+pub const NUMBERS: [egui::Key; 9] = [
+    egui::Key::Num1,
+    egui::Key::Num2,
+    egui::Key::Num3,
+    egui::Key::Num4,
+    egui::Key::Num5,
+    egui::Key::Num6,
+    egui::Key::Num7,
+    egui::Key::Num8,
+    egui::Key::Num9,
+];
+
 /// The bar at the left of `view`, centred on its height, and the chosen category's
-/// subtools beside it.
+/// subtools beside it when it has several.
 pub(super) fn show(ctx: &egui::Context, state: &mut State, root: &str, view: Rect) {
     let mut chosen = None;
     let mut at = None;
+    let categories = state.mode.categories();
     let bar = egui::Area::new(Id::new(("map-toolbar", root)))
         .order(Order::Foreground)
         .pivot(Align2::LEFT_CENTER)
@@ -587,12 +845,12 @@ pub(super) fn show(ctx: &egui::Context, state: &mut State, root: &str, view: Rec
                 .show(ui, |ui| {
                     ui.spacing_mut().item_spacing = vec2(0.0, 3.0);
                     ui.vertical(|ui| {
-                        for category in Category::ALL {
-                            if matches!(category, Category::Terrain | Category::Map) {
+                        for (i, &category) in categories.iter().enumerate() {
+                            if i == 1 || category == Category::Map {
                                 separator(ui);
                             }
                             let on = state.category == category;
-                            let response = category_button(ui, category, on);
+                            let response = category_button(ui, category, i + 1, on);
                             if on {
                                 at = Some(response.rect);
                             }
@@ -608,7 +866,7 @@ pub(super) fn show(ctx: &egui::Context, state: &mut State, root: &str, view: Rec
         enter(state, category);
     }
     let subs = state.category.subs();
-    let (Some(button), false) = (at, subs.is_empty()) else {
+    let (Some(button), true) = (at, subs.len() > 1) else {
         return;
     };
     let current = sub(state);
@@ -634,5 +892,57 @@ pub(super) fn show(ctx: &egui::Context, state: &mut State, root: &str, view: Rec
         });
     if let Some(sub) = picked {
         enter_sub(state, sub);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every tool has a home in some mode's toolbar, and picking it there keeps it.
+    #[test]
+    fn every_tool_lives_in_a_mode() {
+        for tool in BlockTool::ALL {
+            let mut state = State {
+                tool,
+                ..State::default()
+            };
+            reconcile(&mut state);
+            assert_eq!(state.tool, tool);
+            assert!(
+                state.mode.categories().contains(&state.category),
+                "{tool:?} in {:?}",
+                state.mode
+            );
+        }
+        // Ramp stays in Layout there, and in Terrain from Detail.
+        let mut state = State {
+            tool: BlockTool::Ramp,
+            mode: Mode::Layout,
+            ..State::default()
+        };
+        reconcile(&mut state);
+        assert_eq!(
+            (state.mode, state.category),
+            (Mode::Layout, Category::Ramps)
+        );
+        state.mode = Mode::Detail;
+        reconcile(&mut state);
+        assert_eq!(
+            (state.mode, state.category),
+            (Mode::Terrain, Category::Edges)
+        );
+        // A mode comes back with the tool it held.
+        let mut state = State::default();
+        enter_mode(&mut state, Mode::Layout);
+        assert_eq!(state.tool, BlockTool::Outline);
+        enter_mode(&mut state, Mode::Terrain);
+        enter(&mut state, Category::Levels);
+        reconcile(&mut state);
+        assert_eq!(state.tool, BlockTool::Raise);
+        enter_mode(&mut state, Mode::Detail);
+        assert_eq!(state.tool, BlockTool::Select);
+        enter_mode(&mut state, Mode::Terrain);
+        assert_eq!(state.tool, BlockTool::Raise);
     }
 }

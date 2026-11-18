@@ -39,7 +39,12 @@ pub struct Spec {
 
 /// The turn that puts a hall's fruit towards the middle of the map from (`x`, `z`).
 pub fn towards_middle(map: &UtcMap, x: f64, z: f64) -> Turn {
-    let middle = f64::from(map.size) / 2.0;
+    towards_middle_of(map.size, x, z)
+}
+
+/// [`towards_middle`] on a map of `size` cells.
+pub fn towards_middle_of(size: u32, x: f64, z: f64) -> Turn {
+    let middle = f64::from(size) / 2.0;
     let angle = (middle - x).atan2(-(middle - z)); // clockwise from north (z = 0)
     let eighth = (angle / std::f64::consts::FRAC_PI_4).round() as i64;
     Turn::from_index(eighth.rem_euclid(8) as usize)

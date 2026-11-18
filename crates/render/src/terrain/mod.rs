@@ -28,37 +28,23 @@ pub const MAX_CELL_LAYERS: usize = 4;
 pub const NO_LAYER: u8 = 255;
 /// Most layers a terrain may have.
 pub const MAX_LAYERS: usize = 64;
-/// Metres beyond its texture cells a painted edge's shadow may fall (`edge_lip` in
-/// `terrain.wgsl` keeps within it).
-pub const EDGE_SHADOW_REACH: f32 = 1.5;
+/// Paint samples per cell along each side (`canopy_content::map::paint`, D188).
+pub const PAINT_PER_CELL: u32 = 2;
+/// A ground texture laid as it is: not turned, not moved.
+pub const IDENTITY_FRAME: [f32; 4] = [1.0, 0.0, 0.0, 0.0];
 
 /// How a layer covers the ground.
 #[derive(Debug, Clone, PartialEq)]
 pub enum LayerKind {
     /// The base: everywhere, under everything.
     Base { tiling: f32 },
-    /// A tiled texture blended by its vertex weight and height.
+    /// A tiled texture by its painted weight, raised by its height (`blend`, Unreal's
+    /// height blend; 0 or less: by weight alone).
     Tiled {
         tiling: f32,
         blend: f32,
         edge: f32,
         breakup: f32,
-        /// Metres the paint fades out past its cells (its mask carries the fade); the
-        /// shader mixes such a layer linearly where it is faint.
-        fade: f32,
-    },
-    /// Corner tiles of an atlas per texture cell; `corners[mask]` is the tile for a
-    /// corner mask (NW 1, NE 2, SW 4, SE 8).
-    Atlas {
-        columns: u32,
-        rows: u32,
-        corners: [u8; 16],
-    },
-    /// A wall texture projected on two vertical planes where the slope is steep.
-    Cliff {
-        start_slope: f32,
-        full_slope: f32,
-        vertical_size: f32,
     },
 }
 
@@ -66,46 +52,17 @@ pub enum LayerKind {
 #[derive(Debug, Clone, PartialEq)]
 pub struct TerrainLayer {
     pub kind: LayerKind,
-    /// Pack entries: albedo + roughness, normal + height (or opacity), occlusion + metal.
+    /// Pack entries: albedo + roughness, normal + height.
     pub albedo: String,
     pub normal: String,
-    pub occlusion: Option<String>,
-    /// Linear tint (× reflectance).
+    /// Linear tint.
     pub tint: [f32; 3],
-    /// Hand-painted: no specular.
-    pub painted: bool,
-    /// Vertex weights, 0–255, `vertices²`.
+    /// The texture's frame on the ground: cosine and sine of its turn, its offset in
+    /// repeats (`GroundLayer::frame`; [`IDENTITY_FRAME`] lays it as it is).
+    pub frame: [f32; 4],
+    /// Painted weights, 0–255, [`TerrainDesc::paint_side`]² (the base's are not read: it
+    /// takes what the others leave).
     pub mask: Vec<u8>,
-    /// Atlas layers and tiled layers with edges: per texture cell, the corner code (`| 16`
-    /// when the cell is full) and the full tile.
-    pub cells: Vec<[u8; 2]>,
-    /// A tiled layer's painted edges: its outline at its borders from a sheet of corner
-    /// tiles on the texture cells, by [`Self::cells`].
-    pub edges: Option<EdgeSheet>,
-}
-
-/// A tiled layer's painted edges (Warcraft III's corner tiles, `GroundEdges`).
-#[derive(Debug, Clone, PartialEq)]
-pub struct EdgeSheet {
-    /// Pack entry of the sheet: 4 × 4 tiles, tile `m` for the corner mask `m`, coverage
-    /// in alpha.
-    pub sheet: String,
-    /// Metres the lip stands.
-    pub height: f32,
-    /// How dark its shadow is, 0–1.
-    pub shadow: f32,
-}
-
-impl TerrainLayer {
-    /// Whether the layer covers texture cell `cell` completely.
-    fn atlas_full(&self, cell: usize) -> bool {
-        let code = self.cells.get(cell).map_or(0, |c| c[0]);
-        code & 16 != 0 || code & 15 == 15
-    }
-
-    fn atlas_corners(&self, cell: usize) -> u8 {
-        self.cells.get(cell).map_or(0, |c| c[0] & 15)
-    }
 }
 
 /// A biome ground layer drawn otherwise than its terrain was made with, without making
@@ -121,6 +78,8 @@ pub struct GroundLayerLook {
     pub breakup: f32,
     /// Linear.
     pub tint: [f32; 3],
+    /// [`TerrainLayer::frame`].
+    pub frame: [f32; 4],
     /// Tiles in place of the layer's own; none keeps them.
     pub tiles: Option<GroundTiles>,
 }
@@ -151,25 +110,6 @@ pub struct TileImage {
     pub levels: Vec<Vec<u8>>,
 }
 
-/// The texture-cell lattice atlas layers use.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct TextureGrid {
-    /// World position of the first cell's corner (x, z).
-    pub start: [f32; 2],
-    pub cell_size: f32,
-    pub cells: [u32; 2],
-}
-
-impl TextureGrid {
-    /// The cell containing world `(x, z)`, if any.
-    pub fn cell(&self, x: f32, z: f32) -> Option<usize> {
-        let cx = ((x - self.start[0]) / self.cell_size).floor();
-        let cz = ((z - self.start[1]) / self.cell_size).floor();
-        (cx >= 0.0 && cz >= 0.0 && cx < self.cells[0] as f32 && cz < self.cells[1] as f32)
-            .then(|| cz as usize * self.cells[0] as usize + cx as usize)
-    }
-}
-
 /// A terrain to draw.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TerrainDesc {
@@ -181,9 +121,8 @@ pub struct TerrainDesc {
     pub heights: Vec<f32>,
     /// Water surface per vertex; below the ground where dry.
     pub water: Vec<f32>,
-    /// In compositing order; the first is the base.
+    /// The biome's ground layers in order; the first is the base.
     pub layers: Vec<TerrainLayer>,
-    pub grid: TextureGrid,
     /// The map's frame shade per vertex, `(span + 1)²`, 0 to 1 ([`crate::shade`]).
     pub shade: Option<Vec<f32>>,
     /// The map's painted ground: a pack image over a world rectangle.
@@ -196,6 +135,13 @@ pub struct TerrainDesc {
     pub rocks: Option<rocks::RockLayout>,
     /// The map's grass, when it paints any.
     pub grass: Option<grass::GrassDesc>,
+    /// Per vertex, the ground units stand on where the drawn ground differs from it (it
+    /// drops behind a cliff kit's rock and under lip plates, D189): the camera never
+    /// follows the drawn ground below it. `None`: the drawn ground.
+    pub walkable: Option<Vec<f32>>,
+    /// Keep the ground's material as a picture from above for rock that takes the ground
+    /// under it (a heap kit's `ground`): [`crate::landscape::GroundPicture::for_terrain`].
+    pub picture: bool,
 }
 
 /// One vertex of the walls' tops (D125).
@@ -272,6 +218,11 @@ impl TerrainDesc {
         self.span + 1
     }
 
+    /// Paint samples per side: [`PAINT_PER_CELL`] per cell, corners included.
+    pub fn paint_side(&self) -> u32 {
+        self.span * PAINT_PER_CELL + 1
+    }
+
     /// Ground height at vertex `(x, z)` (clamped to the grid).
     pub fn height_at(&self, x: i64, z: i64) -> f32 {
         let last = i64::from(self.span);
@@ -281,15 +232,30 @@ impl TerrainDesc {
 
     /// Bilinear ground height at a world position.
     pub fn sample(&self, x: f32, z: f32) -> f32 {
+        self.bilinear(&self.heights, x, z)
+    }
+
+    /// Bilinear height of the ground units stand on ([`TerrainDesc::walkable`]).
+    pub fn sample_walkable(&self, x: f32, z: f32) -> f32 {
+        match &self.walkable {
+            Some(walkable) if walkable.len() == self.heights.len() => self.bilinear(walkable, x, z),
+            _ => self.sample(x, z),
+        }
+    }
+
+    fn bilinear(&self, grid: &[f32], x: f32, z: f32) -> f32 {
         let fx = (x - self.origin).clamp(0.0, self.span as f32);
         let fz = (z - self.origin).clamp(0.0, self.span as f32);
         let (x0, z0) = (fx.floor(), fz.floor());
         let (tx, tz) = (fx - x0, fz - z0);
-        let (x0, z0) = (x0 as i64, z0 as i64);
-        let a = self.height_at(x0, z0);
-        let b = self.height_at(x0 + 1, z0);
-        let c = self.height_at(x0, z0 + 1);
-        let d = self.height_at(x0 + 1, z0 + 1);
+        let last = self.span as usize;
+        let w = self.vertices() as usize;
+        let (x0, z0) = (x0 as usize, z0 as usize);
+        let at = |x: usize, z: usize| grid[z.min(last) * w + x.min(last)];
+        let a = at(x0, z0);
+        let b = at(x0 + 1, z0);
+        let c = at(x0, z0 + 1);
+        let d = at(x0 + 1, z0 + 1);
         (a + (b - a) * tx) + ((c + (d - c) * tx) - (a + (b - a) * tx)) * tz
     }
 
@@ -319,13 +285,10 @@ impl TerrainDesc {
         if self.layers.len() > MAX_LAYERS {
             return Err(format!("more than {MAX_LAYERS} terrain layers"));
         }
-        let cells = (self.grid.cells[0] * self.grid.cells[1]) as usize;
+        let samples = (self.paint_side() as usize).pow(2);
         for (i, layer) in self.layers.iter().enumerate() {
-            if layer.mask.len() != n {
-                return Err(format!("layer {i}: mask has the wrong size"));
-            }
-            if matches!(layer.kind, LayerKind::Atlas { .. }) && layer.cells.len() != cells {
-                return Err(format!("layer {i}: atlas cells have the wrong size"));
+            if layer.mask.len() != samples {
+                return Err(format!("layer {i}: weights have the wrong size"));
             }
         }
         Ok(())
@@ -333,9 +296,11 @@ impl TerrainDesc {
 }
 
 impl crate::camera::Ground for TerrainDesc {
-    /// The ground, or over a void the rim of its ledge: the camera never sinks into one.
+    /// The ground, or over a void the rim of its ledge: the camera never sinks into one,
+    /// nor drops where the drawn ground falls behind a cliff's rock (it keeps to the ground
+    /// units stand on there).
     fn height(&self, x: f32, z: f32) -> f32 {
-        let ground = self.sample(x, z);
+        let ground = self.sample(x, z).max(self.sample_walkable(x, z));
         match &self.abyss {
             Some(abyss) => {
                 let (rim, void) =
@@ -357,118 +322,53 @@ impl crate::camera::Ground for TerrainDesc {
     }
 }
 
-/// Offset of the layer-list cells from whole units: the texture grid's fraction, so a
-/// list cell never straddles a texture cell (the shipped grids start at −0.5).
-pub fn selection_offset(desc: &TerrainDesc) -> f32 {
-    desc.grid.start[0].rem_euclid(1.0)
-}
-
-/// For every one-unit cell (`span²`, row index z, starting at `origin` +
-/// [`selection_offset`]), the layers a pixel there blends, in compositing order, padded
-/// with [`NO_LAYER`]. The first slot is drawn opaque: it is the base or an atlas layer
-/// that covers the cell completely. With more candidates than slots, the first is kept
-/// and then those that weigh most. Returns the lists and how many cells had to drop a
-/// layer.
+/// For every one-unit cell (`span²`, row index z, starting at `origin`), the layers a pixel
+/// there blends, padded with [`NO_LAYER`]: the base first, then those painted within reach
+/// of the cell in order. With more than fit, those that weigh most. Returns the lists and
+/// how many cells had to drop a layer.
 pub fn select_layers(desc: &TerrainDesc) -> (Vec<[u8; MAX_CELL_LAYERS]>, usize) {
     let span = desc.span as usize;
-    let w = span + 1;
-    let offset = selection_offset(desc);
+    let side = desc.paint_side() as usize;
+    let per = PAINT_PER_CELL as usize;
     let mut out = Vec::with_capacity(span * span);
     let mut dropped = 0;
     let mut candidates: Vec<(usize, u8)> = Vec::with_capacity(desc.layers.len());
     for z in 0..span {
         for x in 0..span {
-            // The cell's corner, and the texture cells it overlaps.
-            let (wx, wz) = (
-                desc.origin + offset + x as f32,
-                desc.origin + offset + z as f32,
-            );
-            let mut texture_cells = [usize::MAX; 4];
-            for (i, (dx, dz)) in [(0.01, 0.01), (0.99, 0.01), (0.01, 0.99), (0.99, 0.99)]
-                .into_iter()
-                .enumerate()
-            {
-                texture_cells[i] = desc.grid.cell(wx + dx, wz + dz).unwrap_or(usize::MAX);
-            }
-            // Painted edges throw their lip's shadow up to [`EDGE_SHADOW_REACH`] beyond
-            // their texture cells: the cells around within that reach.
-            let mut shadow_cells = [usize::MAX; 4];
-            let r = EDGE_SHADOW_REACH;
-            for (i, (dx, dz)) in [(-r, -r), (1.0 + r, -r), (-r, 1.0 + r), (1.0 + r, 1.0 + r)]
-                .into_iter()
-                .enumerate()
-            {
-                shadow_cells[i] = desc.grid.cell(wx + dx, wz + dz).unwrap_or(usize::MAX);
-            }
-            // Vertices whose weights reach into the cell.
-            let reach = |v: usize| (v, (v + 1 + usize::from(offset > 0.0)).min(w - 1));
-            let (x0, x1) = reach(x);
-            let (z0, z1) = reach(z);
             candidates.clear();
-            for (index, layer) in desc.layers.iter().enumerate().rev() {
-                // A layer whose edge wanders (`breakup`) reads its paint up to a cell
-                // away (the shader's `EDGE_REACH`), so its weights reach a vertex further.
+            for (index, layer) in desc.layers.iter().enumerate().skip(1) {
+                // The samples whose weights reach into the cell; a layer whose edge wanders
+                // (`breakup`) reads its paint up to a cell away (the shader's `EDGE_REACH`).
                 let wanders =
                     matches!(layer.kind, LayerKind::Tiled { breakup, .. } if breakup > 0.0);
-                let (x0, x1, z0, z1) = if wanders {
-                    (
-                        x0.saturating_sub(1),
-                        (x1 + 1).min(w - 1),
-                        z0.saturating_sub(1),
-                        (z1 + 1).min(w - 1),
-                    )
-                } else {
-                    (x0, x1, z0, z1)
-                };
+                let reach = if wanders { per } else { 0 };
+                let (x0, z0) = (
+                    (x * per).saturating_sub(reach),
+                    (z * per).saturating_sub(reach),
+                );
+                let (x1, z1) = (
+                    ((x + 1) * per + reach).min(side - 1),
+                    ((z + 1) * per + reach).min(side - 1),
+                );
                 let mut weight = 0u8;
-                for vz in z0..=z1 {
-                    for vx in x0..=x1 {
-                        weight = weight.max(layer.mask[vz * w + vx]);
+                for sz in z0..=z1 {
+                    for sx in x0..=x1 {
+                        weight = weight.max(layer.mask[sz * side + sx]);
                     }
                 }
-                let (relevant, opaque) = match layer.kind {
-                    LayerKind::Base { .. } => (true, true),
-                    LayerKind::Atlas { .. } => {
-                        let touched = texture_cells
-                            .iter()
-                            .any(|&c| c != usize::MAX && layer.atlas_corners(c) != 0);
-                        let full = texture_cells
-                            .iter()
-                            .all(|&c| c != usize::MAX && layer.atlas_full(c));
-                        (weight > 0 || touched, full)
-                    }
-                    // Painted edges reach as far as the texture cells their corners touch.
-                    LayerKind::Tiled { .. } if layer.edges.is_some() => {
-                        let touched = texture_cells
-                            .iter()
-                            .chain(&shadow_cells)
-                            .any(|&c| c != usize::MAX && layer.atlas_corners(c) != 0);
-                        (weight > 0 || touched, false)
-                    }
-                    LayerKind::Tiled { .. } | LayerKind::Cliff { .. } => (weight > 0, false),
-                };
-                if relevant {
-                    candidates.push((index, weight.max(if opaque { 255 } else { 0 })));
-                    if opaque {
-                        break;
-                    }
+                if weight > 0 {
+                    candidates.push((index, weight));
                 }
             }
-            // `candidates` runs top-down and ends with the opaque floor.
-            candidates.reverse();
-            if candidates.len() > MAX_CELL_LAYERS {
+            if candidates.len() > MAX_CELL_LAYERS - 1 {
                 dropped += 1;
-                let floor = candidates[0];
-                let mut rest: Vec<(usize, u8)> = candidates[1..].to_vec();
-                rest.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
-                rest.truncate(MAX_CELL_LAYERS - 1);
-                rest.sort_by_key(|c| c.0);
-                candidates.clear();
-                candidates.push(floor);
-                candidates.extend(rest);
+                candidates.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+                candidates.truncate(MAX_CELL_LAYERS - 1);
+                candidates.sort_by_key(|c| c.0);
             }
             let mut slots = [NO_LAYER; MAX_CELL_LAYERS];
-            for (slot, (index, _)) in slots.iter_mut().zip(&candidates) {
+            slots[0] = 0;
+            for (slot, (index, _)) in slots.iter_mut().skip(1).zip(&candidates) {
                 *slot = *index as u8;
             }
             out.push(slots);
@@ -740,6 +640,7 @@ mod tests {
 
     fn flat(span: u32) -> TerrainDesc {
         let n = ((span + 1) * (span + 1)) as usize;
+        let samples = ((span * PAINT_PER_CELL + 1) as usize).pow(2);
         TerrainDesc {
             span,
             origin: -16.0,
@@ -749,24 +650,18 @@ mod tests {
                 kind: LayerKind::Base { tiling: 1.0 },
                 albedo: "a".into(),
                 normal: "n".into(),
-                occlusion: None,
                 tint: [1.0; 3],
-                painted: false,
-                mask: vec![255; n],
-                cells: Vec::new(),
-                edges: None,
+                frame: IDENTITY_FRAME,
+                mask: vec![0; samples],
             }],
-            grid: TextureGrid {
-                start: [-20.5, -20.5],
-                cell_size: 5.0,
-                cells: [(span + 8) / 5, (span + 8) / 5],
-            },
             shade: None,
             overlay: None,
             abyss: None,
             caps: None,
             rocks: None,
             grass: None,
+            walkable: None,
+            picture: false,
         }
     }
 
@@ -777,7 +672,6 @@ mod tests {
                 blend: 0.5,
                 edge: 0.0,
                 breakup: 0.0,
-                fade: 0.0,
             },
             mask: (0..n).map(weight).collect(),
             ..flat(32).layers[0].clone()
@@ -862,13 +756,14 @@ mod tests {
     }
 
     #[test]
-    fn cells_list_layers_from_the_opaque_floor_up() {
+    fn cells_list_the_base_then_the_layers_painted_within_reach() {
         let mut desc = flat(32);
-        let n = 33 * 33;
-        // Two tiled layers: one everywhere, one only at vertex (5, 5).
+        let side = 65;
+        let n = side * side;
+        // Two tiled layers: one everywhere, one only at sample (10, 10), cell (5, 5)'s corner.
         desc.layers.push(tiled(n, |_| 255));
         desc.layers
-            .push(tiled(n, |i| if i == 5 * 33 + 5 { 128 } else { 0 }));
+            .push(tiled(n, |i| if i == 10 * side + 10 { 128 } else { 0 }));
         let (cells, dropped) = select_layers(&desc);
         assert_eq!(dropped, 0);
         assert_eq!(cells[0], [0, 1, NO_LAYER, NO_LAYER]);
@@ -878,56 +773,9 @@ mod tests {
     }
 
     #[test]
-    fn a_full_atlas_cell_hides_what_lies_below() {
+    fn crowded_cells_keep_the_base_and_the_heaviest() {
         let mut desc = flat(32);
-        let n = 33 * 33;
-        let cells = (desc.grid.cells[0] * desc.grid.cells[1]) as usize;
-        desc.layers.push(tiled(n, |_| 255));
-        desc.layers.push(TerrainLayer {
-            kind: LayerKind::Atlas {
-                columns: 8,
-                rows: 4,
-                corners: [0; 16],
-            },
-            cells: vec![[16, 3]; cells],
-            edges: None,
-            ..tiled(n, |_| 255)
-        });
-        desc.layers.push(tiled(n, |_| 40));
-        let (lists, _) = select_layers(&desc);
-        assert!(lists.iter().all(|l| *l == [2, 3, NO_LAYER, NO_LAYER]));
-    }
-
-    #[test]
-    fn painted_edges_reach_as_far_as_their_shadow() {
-        let mut desc = flat(32);
-        let n = 33 * 33;
-        let cells = (desc.grid.cells[0] * desc.grid.cells[1]) as usize;
-        // No paint of its own: only texture cell (4, 4), world -0.5..4.5, has corners.
-        let mut codes = vec![[0u8, 0]; cells];
-        codes[4 * desc.grid.cells[0] as usize + 4] = [3, 0];
-        desc.layers.push(TerrainLayer {
-            cells: codes,
-            edges: Some(EdgeSheet {
-                sheet: "s".into(),
-                height: 0.5,
-                shadow: 0.5,
-            }),
-            ..tiled(n, |_| 0)
-        });
-        let (lists, _) = select_layers(&desc);
-        // List cells start at world -15.5: x 16 lies inside the texture cell, x 20 within
-        // the shadow's reach past it, x 23 beyond.
-        let at = |x: usize| lists[16 * 32 + x].contains(&1);
-        assert!(at(16));
-        assert!(at(20));
-        assert!(!at(23));
-    }
-
-    #[test]
-    fn crowded_cells_keep_the_floor_and_the_heaviest() {
-        let mut desc = flat(32);
-        let n = 33 * 33;
+        let n = 65 * 65;
         for w in [10u8, 200, 30, 220, 250] {
             desc.layers.push(tiled(n, move |_| w));
         }

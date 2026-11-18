@@ -314,6 +314,33 @@ fn starts_must_reach_each_other_on_foot() {
     walled(true).unwrap();
 }
 
+/// Every place cut off is named, not only the first, with the clearance armies need.
+#[test]
+fn every_unreachable_place_is_named() {
+    let mut document = map();
+    document["authoring"]["terrain"] = terrain_fixture::terrain(
+        |x, _| if (120..=130).contains(&x) { 5.0 } else { 0.0 },
+        |_, _| -1.0,
+    );
+    let post = |id: &str, x: f64, y: f64| {
+        json!({"id": id, "definition": "building.hall", "position": {"x": x, "y": y},
+            "owner": "none", "initialState": {"construction": "complete"}})
+    };
+    document["entities"] = json!([post("post.a", 181.5, 61.5), post("post.b", 171.5, 121.5)]);
+    let map = parse(document);
+    let world = World::new(content(), &map, setup(2))
+        .map_err(|e| e.0)
+        .unwrap();
+    let all = canopy_sim::spawn::unreachable(&map, world.terrain());
+    let names: Vec<&str> = all.iter().map(|u| u.name.as_str()).collect();
+    assert_eq!(names, ["Player 2's start", "post.a", "post.b"]);
+    let error = canopy_sim::spawn::connected(&map, world.terrain()).unwrap_err();
+    for name in names {
+        assert!(error.contains(name), "{error}");
+    }
+    assert!(error.contains("narrower than 5 cells"), "{error}");
+}
+
 #[test]
 fn a_maps_closed_cells_are_neither_walked_nor_built_on() {
     // A closed band across the map (its painted frame) with one opening.

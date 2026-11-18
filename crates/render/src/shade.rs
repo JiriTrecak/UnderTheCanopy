@@ -35,6 +35,15 @@ pub struct AbyssPlacement {
     pub fade: f32,
 }
 
+/// Where a world's ground light lies ([`crate::bake::GroundLight`]), for the frame uniform.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GroundLightPlacement {
+    /// World x and z of texel 0's low corner, metres a texel, texels along x and z.
+    pub origin: [f32; 2],
+    pub texel: f32,
+    pub size: [u32; 2],
+}
+
 /// The shade and abyss textures on the GPU.
 pub struct ShadeGpu {
     pub view: wgpu::TextureView,
@@ -51,8 +60,15 @@ pub struct ShadeGpu {
     /// The fog slab and where its shape map starts in `volume_buffer` (in 4-byte words);
     /// `None` without.
     pub fog: Option<(crate::landscape::FogVolumeFile, u32)>,
-    /// The volume's light and the fog's shape map as uploaded (the buffer is rebuilt around
-    /// them when the screen occlusion's size changes).
+    /// The ground's baked light ([`crate::bake::GroundLight`]) and where its texels start in
+    /// `volume_buffer` (in 4-byte words); `None` without.
+    pub ground: Option<(GroundLightPlacement, u32)>,
+    /// What `volume_buffer` holds, each part as uploaded: the volume's light, the ground's
+    /// light and the fog's shape map (the buffer is rebuilt round them when one changes or
+    /// the screen occlusion's size does).
+    volume_part: Vec<u8>,
+    ground_part: Vec<u8>,
+    fog_part: Vec<u8>,
     volume_bytes: Vec<u8>,
     /// The screen occlusion's place at the end of `volume_buffer` ([`crate::occlusion`]): its
     /// first word and its size in pixels, a word (an f32) a pixel; `None` without.
@@ -166,6 +182,10 @@ impl ShadeGpu {
             volume_buffer: upload_volume(device, &[0u8; 4 * 4 * 2]),
             volume: None,
             fog: None,
+            ground: None,
+            volume_part: Vec::new(),
+            ground_part: Vec::new(),
+            fog_part: Vec::new(),
             volume_bytes: Vec::new(),
             occlusion: None,
         }
@@ -179,27 +199,76 @@ impl ShadeGpu {
         volume: Option<(&crate::landscape::VolumeFile, &[u8])>,
         fog: Option<(&crate::landscape::FogVolumeFile, &[f32])>,
     ) {
-        let mut bytes = Vec::new();
+        self.volume = None;
+        self.volume_part.clear();
         if let Some((file, data)) = volume {
             let [nx, ny, nz] = file.size;
             if data.len() == (nx * ny * nz) as usize * 4 * 4 * 2 {
-                bytes.extend_from_slice(data);
+                self.volume_part = data.to_vec();
                 self.volume = Some(*file);
             } else {
                 tracing::warn!(len = data.len(), "volume light: wrong size, skipped");
             }
         }
-        if let Some((file, map)) = fog {
-            // the shader reads the buffer as pairs of words
+        self.fog = fog.map(|(file, _)| (*file, 0));
+        self.fog_part = fog.map_or_else(Vec::new, |(_, map)| {
+            map.iter().flat_map(|v| v.to_le_bytes()).collect()
+        });
+        self.pack_volume(device);
+    }
+
+    /// The light bake's (D186): its probe volume in place of the volume's light, and the
+    /// ground's light; none takes both away. The fog's shape map stays.
+    pub fn set_baked(&mut self, device: &wgpu::Device, bake: Option<&crate::bake::LightBake>) {
+        self.volume = None;
+        self.volume_part.clear();
+        self.ground = None;
+        self.ground_part.clear();
+        if let Some(bake) = bake {
+            let [nx, ny, nz] = bake.volume.size;
+            if bake.volume_data.len() == (nx * ny * nz) as usize * 4 * 4 * 2 {
+                self.volume_part = bake.volume_data.clone();
+                self.volume = Some(bake.volume);
+            }
+            let g = &bake.ground;
+            if !g.texels.is_empty() && g.texels.len() == g.size[0] as usize * g.size[1] as usize {
+                self.ground_part = g
+                    .texels
+                    .iter()
+                    .flatten()
+                    .flat_map(|h| h.to_le_bytes())
+                    .collect();
+                let placement = GroundLightPlacement {
+                    origin: g.origin,
+                    texel: g.texel,
+                    size: g.size,
+                };
+                self.ground = Some((placement, 0));
+            }
+        }
+        self.pack_volume(device);
+    }
+
+    /// Lays the volume's light, the ground's light and the fog's shape map one after the
+    /// other (each from a pair of words: the shader reads the buffer as pairs) and uploads
+    /// them.
+    fn pack_volume(&mut self, device: &wgpu::Device) {
+        let mut bytes = self.volume_part.clone();
+        if let Some((_, first)) = &mut self.ground {
             bytes.resize(bytes.len().next_multiple_of(8), 0);
-            self.fog = Some((*file, (bytes.len() / 4) as u32));
-            bytes.extend(map.iter().flat_map(|v| v.to_le_bytes()));
+            *first = (bytes.len() / 4) as u32;
+            bytes.extend_from_slice(&self.ground_part);
+        }
+        if let Some((_, first)) = &mut self.fog {
+            bytes.resize(bytes.len().next_multiple_of(8), 0);
+            *first = (bytes.len() / 4) as u32;
+            bytes.extend_from_slice(&self.fog_part);
         }
         if !bytes.is_empty() {
             bytes.resize(bytes.len().next_multiple_of(8).max(32), 0);
-            self.volume_bytes = bytes;
-            self.upload_volume(device);
         }
+        self.volume_bytes = bytes;
+        self.upload_volume(device);
     }
 
     /// Makes room for the screen occlusion of a `size` picture after the volume's data (or

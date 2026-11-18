@@ -406,7 +406,7 @@ impl Game {
         let map = map
             .filter(|m| testing.map(m).is_some_and(|e| e.playable))
             .or_else(|| self.last_match.as_ref().map(|r| r.map.clone()))
-            .or_else(|| data.skirmish_maps().next().map(|m| m.id().to_string()))
+            .or_else(|| data.playable_maps().next().map(|m| m.id().to_string()))
             .ok_or("no playable map")?;
         self.testing = Some(data.clone());
         self.data = Some(Arc::new(testing));

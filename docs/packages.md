@@ -18,7 +18,7 @@ Everything is a package: a folder for authoring and git, or (with map transfer, 
 ```json
 {
   "format": 1,
-  "id": "frozen-dream",
+  "id": "test-match",
   "kind": "map",
   "name": "Frozen Dream",
   "version": "2.2.0",
@@ -132,7 +132,7 @@ echo-isles.utcm/
 
 The terrain data stays what it is today; only the container changes. Map data will change often as maps gain features: a new feature is a new file, and maps without it get a default.
 
-**Since D82 (2026-10-21)** a map is made of blocks: its `terrain/` holds `blocks.grid` (and `block-paint.grid`) and the grids they make (heights, water heights, water flow, closed cells); map.json has no terrain section, and no painted ground is stored (the biome generates it). The layout above is the M0 plan, kept for its history.
+**Since D82 (2026-10-21)** a map is made of blocks: its `terrain/` holds `blocks.grid` (one block per cell since D190) and the grids they make (heights, water heights, water flow, closed cells); map.json has no terrain section, and no painted ground is stored (the biome generates it). The layout above is the M0 plan, kept for its history.
 
 ## Where packages live
 

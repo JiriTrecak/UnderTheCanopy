@@ -79,7 +79,7 @@ ls <scratch>/req/*.json | xargs -P 4 -n 1 sh tools/buildings/concept.sh
 ## Check
 
 - `cargo test -q -p canopy-content --test shipped_data`.
-- In the game at real size: `just shot --play --map ant-bench --input "focus:<unit>;key:K;ticks:2" --size 1920x1080 --out <png>` (or `beetle-bench`) (K opens a hero's skills; `select:unit.ants` shows the group's unit cards). Crop the command card and look at it at 1:1.
+- In the game at real size: `just shot --play --map test-ants --input "focus:<unit>;key:K;ticks:2" --size 1920x1080 --out <png>` (or `test-beetles`) (K opens a hero's skills; `select:unit.ants` shows the group's unit cards). Crop the command card and look at it at 1:1.
 - Scratch (request folders, sheets, captures) stays in the scratchpad and is deleted when the icons are in. Note player-visible icon changes with `just release-note --kind improved`.
 
 ## Review with Jiri

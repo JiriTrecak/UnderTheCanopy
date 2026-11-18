@@ -401,6 +401,21 @@ impl Editor {
         self.shell.set_map_camera(focus, distance, yaw, pitch);
     }
 
+    /// Layout's readouts on or off: narrow gaps and walks (captures).
+    pub fn set_layout_readouts(&mut self, on: bool) {
+        self.shell.set_layout_readouts(on);
+    }
+
+    /// The open map's size in cells (captures).
+    pub fn map_size(&mut self) -> Option<u32> {
+        self.shell.map_size()
+    }
+
+    /// Layout's view (captures): the world point at its middle and its points a metre.
+    pub fn set_layout_view(&mut self, centre: [f32; 2], scale: f32) {
+        self.shell.set_layout_view(centre, scale);
+    }
+
     /// Shows or hides the panels round the map view: the maps library and the map's panel
     /// (captures).
     pub fn set_map_panels(&mut self, library: bool, properties: bool) {
@@ -493,7 +508,7 @@ impl Editor {
     }
 
     /// Opens the document at `path` in its editor (captures), such as a map's
-    /// `maps/skirmish/frozen-dream.utcm/map.json`.
+    /// `maps/test/test-match.utcm/map.json`.
     pub fn open_document(&mut self, path: &str) {
         self.shell.reveal_document(path);
     }

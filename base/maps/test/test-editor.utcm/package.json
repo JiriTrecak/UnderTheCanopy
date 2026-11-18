@@ -1,0 +1,10 @@
+{
+  "format": 1,
+  "id": "test-editor",
+  "kind": "map",
+  "name": "Test Editor",
+  "version": "1.0.0",
+  "dependencies": {
+    "base": ">=0.5.2"
+  }
+}

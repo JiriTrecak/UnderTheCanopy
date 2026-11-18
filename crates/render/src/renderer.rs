@@ -138,6 +138,12 @@ pub struct WorldUpload {
     /// Buffers and textures other than the model textures.
     bytes: u64,
     map_lights: Vec<MapLight>,
+    /// The ground the light bake lights (D186), and whether the world carries an imported
+    /// bake (a landscape's lightmaps or volume) that lights it instead.
+    bake_source: Option<std::sync::Arc<crate::bake::GroundSource>>,
+    imported_bake: bool,
+    /// What its bake depends on ([`crate::bake::bake_key`]).
+    bake_key: u64,
 }
 
 /// Builds worlds' GPU resources on any thread (see [`Renderer::uploader`]).
@@ -225,14 +231,22 @@ impl WorldUploader {
             Option<WaterGpu>,
             Option<crate::motes::MotesGpu>,
         );
-        // The ground's material picture: the landscape draws it, the scenery's rock reads it.
-        let ground_picture = crate::landscape::GroundPicture::new(device, world.landscape.as_ref());
+        // The ground's material picture: the landscape draws it, or a block terrain whose rock
+        // takes the ground; the scenery's rock reads it.
+        let ground_picture = match (&world.landscape, &world.terrain) {
+            (None, Some(t)) => {
+                crate::landscape::GroundPicture::for_terrain(device, t.picture.then_some(t.span))
+            }
+            (landscape, _) => crate::landscape::GroundPicture::new(device, landscape.as_ref()),
+        };
         let (ground, dressing, statics, actors) = std::thread::scope(|scope| {
             let ground = scope.spawn(|| -> Result<Ground> {
                 let Some(desc) = &world.terrain else {
                     return Ok((None, None, None));
                 };
-                let terrain = TerrainGpu::new(device, queue, features, pack, desc, layout)?;
+                let picture = world.landscape.is_none().then_some(&ground_picture);
+                let terrain =
+                    TerrainGpu::new(device, queue, features, pack, desc, layout, picture)?;
                 let water = match &world.water {
                     Some(water) => {
                         WaterGpu::new(device, queue, features, pack, desc, water, layout)?
@@ -328,6 +342,26 @@ impl WorldUploader {
             texture_mib = textures.bytes() as f64 / f64::from(1 << 20),
             "world model textures resident"
         );
+        // The ground the light bake lights: the landscape where there is one (the terrain is
+        // not drawn then), else the terrain.
+        let bake_source = match (&world.landscape, &world.terrain) {
+            (Some(l), _) => Some(crate::bake::GroundSource::Landscape {
+                origin: l.origin,
+                spacing: l.spacing,
+                size: l.size,
+                heights: l.heights.clone(),
+            }),
+            (None, Some(t)) => Some(crate::bake::GroundSource::Terrain {
+                origin: t.origin,
+                span: t.span,
+                heights: t.heights.clone(),
+            }),
+            (None, None) => None,
+        };
+        let imported_bake = world
+            .landscape
+            .as_ref()
+            .is_some_and(|l| l.lightmap.is_some() || l.volume.is_some());
         Ok(WorldUpload {
             shade,
             terrain,
@@ -342,6 +376,13 @@ impl WorldUploader {
             textures,
             bytes,
             map_lights: world.point_lights.clone(),
+            bake_key: if bake_source.is_some() {
+                crate::bake::bake_key(world, environment.lighting.shadow_ceiling)
+            } else {
+                0
+            },
+            bake_source: bake_source.map(std::sync::Arc::new),
+            imported_bake,
         })
     }
 }
@@ -647,7 +688,23 @@ pub struct Renderer {
     pub without: u32,
     /// Bytes of GPU memory the world uses.
     pub world_bytes: u64,
+    /// The light bake (D186): the installed world's ground, whether its bake is still to
+    /// be made, and whether ours lights the world (in place of an imported one).
+    bake_source: Option<std::sync::Arc<crate::bake::GroundSource>>,
+    bake_key: u64,
+    bake_pending: bool,
+    own_bake: bool,
+    /// The sun the installed bake was made under (its bounce follows the sun), and when a
+    /// sun that changed has rested long enough to bake again.
+    baked_sun: Option<[Vec3; 2]>,
+    bake_after: Option<Instant>,
+    /// Bake a world that needs one before its first frame ([`Self::bake_light`]); callers
+    /// that keep bakes (the game's cache) install theirs first with [`Self::set_light_bake`].
+    pub auto_bake: bool,
 }
+
+/// How long a changed sun rests before our bake follows it (D186).
+const SUN_REST: std::time::Duration = std::time::Duration::from_millis(400);
 
 /// The passes a frame's encoders begin with after the first ([`crate::encode`]).
 const FRAME_SPLITS: [&str; 4] = [
@@ -825,6 +882,13 @@ impl Renderer {
             shadows: true,
             without: 0,
             world_bytes: 0,
+            bake_source: None,
+            bake_key: 0,
+            bake_pending: false,
+            own_bake: false,
+            baked_sun: None,
+            bake_after: None,
+            auto_bake: true,
         };
         renderer.rebuild(gpu);
         renderer
@@ -904,6 +968,13 @@ impl Renderer {
         self.post
             .set_grade(&gpu.device, &gpu.queue, &environment.grade);
         self.environment = environment;
+        // Our bake's bounce follows the sun: a moved or changed sun bakes again once it has
+        // rested a moment (an atmosphere's sun dragged in the editor bakes once, at the end).
+        let l = &self.environment.lighting;
+        if self.own_bake && self.baked_sun != Some([l.sun_direction, l.sun]) {
+            self.bake_pending = true;
+            self.bake_after = Some(Instant::now() + SUN_REST);
+        }
         self.fit_shadow_map(gpu);
         self.rebuild(gpu);
     }
@@ -977,6 +1048,11 @@ impl Renderer {
         self.details = None;
         self.actors = None;
         self.model_textures = None;
+        self.bake_source = None;
+        self.bake_pending = false;
+        self.own_bake = false;
+        self.baked_sun = None;
+        self.bake_after = None;
     }
 
     /// Shows a world built by [`WorldUploader::build`], replacing the previous one; the
@@ -1001,7 +1077,222 @@ impl Renderer {
         self.map_lights = upload.map_lights;
         self.lights_dirty = true;
         self.effect_frame.clear();
+        // A world without an imported bake is baked before its first frame (D186).
+        self.bake_pending = upload.bake_source.is_some() && !upload.imported_bake;
+        self.bake_source = upload.bake_source;
+        self.bake_key = upload.bake_key;
         self.rebuild(gpu);
+    }
+
+    /// Whether the installed world still needs its light bake (D186).
+    pub fn light_bake_pending(&self) -> bool {
+        self.bake_pending
+    }
+
+    /// What the installed world's bake depends on ([`crate::bake::bake_key`]): a cache's key
+    /// for it, with the sun it was made under (its bounce follows the sun). `None` without a
+    /// ground to bake.
+    pub fn light_bake_key(&self) -> Option<u64> {
+        self.bake_source.as_ref()?;
+        let l = &self.environment.lighting;
+        let sun = [l.sun_direction.to_array(), l.sun.to_array()];
+        let mut key = self.bake_key;
+        for v in sun.iter().flatten() {
+            key = (key ^ u64::from(v.to_bits())).wrapping_mul(0x0100_0000_01b3);
+        }
+        Some(key)
+    }
+
+    /// Lights the installed world with `bake` (one made for it, from a cache): its ground
+    /// light and probe volume, in place of any imported bake.
+    pub fn set_light_bake(&mut self, gpu: &Gpu, bake: &crate::bake::LightBake) {
+        self.bindings.shade.set_baked(&gpu.device, Some(bake));
+        self.own_bake = true;
+        self.bake_after = None;
+        self.bake_pending = false;
+        self.baked_sun = Some([
+            self.environment.lighting.sun_direction,
+            self.environment.lighting.sun,
+        ]);
+        self.rebind_frame(gpu);
+    }
+
+    /// Bakes the installed world's light now (D186) and lights it with it, in place of any
+    /// imported bake; the bake for a cache. `None` without a ground to bake.
+    pub fn bake_light(&mut self, gpu: &Gpu) -> Option<crate::bake::LightBake> {
+        let source = self.bake_source.clone()?;
+        let started = Instant::now();
+        let bake = match self.draw_bake(gpu, &source) {
+            Ok(bake) => bake,
+            Err(error) => {
+                tracing::warn!(%error, "light bake failed");
+                self.bake_pending = false;
+                return None;
+            }
+        };
+        tracing::info!(
+            ms = started.elapsed().as_secs_f32() * 1000.0,
+            ground = ?bake.ground.size,
+            probes = ?bake.volume.size,
+            "light baked"
+        );
+        self.set_light_bake(gpu, &bake);
+        Some(bake)
+    }
+
+    /// The light bake's drawing (D186): the static scene's depth from every sky direction,
+    /// a batch of maps at a time, each read by every ground texel and probe.
+    fn draw_bake(
+        &mut self,
+        gpu: &Gpu,
+        source: &crate::bake::GroundSource,
+    ) -> Result<crate::bake::LightBake> {
+        let _span = tracing::info_span!("light_bake").entered();
+        let device = &gpu.device;
+        let queue = &gpu.queue;
+        let lighting = &self.environment.lighting;
+        let clock = Instant::now();
+        let plan = crate::bake::Plan::new(source, lighting.sun_direction, lighting.sun);
+        // the ground's albedo for the bounce: the terrain's own (a landscape takes a plain one)
+        let picture = self.landscape.is_none() && self.terrain.is_some();
+        let baker = crate::bake::BakeGpu::new(device, queue, &plan, picture);
+        // Everything static casts, whole: no culling; the ground at full detail, placed models
+        // at their coarsest level (measured on the study's Canyon: the sky seen differs by
+        // 0.0006 on average from their full detail, at a ninth of the drawing).
+        let all = crate::bake::ALL_PLANES;
+        let casters = crate::bake::all_casters();
+        let overhead = plan.overhead();
+        if let Some(terrain) = &mut self.terrain {
+            terrain.prepare_bake(queue);
+        }
+        if let Some(landscape) = &mut self.landscape {
+            landscape.prepare(&all, Some(&casters));
+        }
+        if let Some(dressing) = &mut self.dressing {
+            dressing.prepare(Some((&all, &casters)));
+        }
+        if let Some(statics) = &mut self.statics {
+            statics.prepare(
+                queue, overhead, overhead, &casters, None, false, plan.lo, 0.0, None,
+            );
+        }
+        // What a cascade's frame holds, each direction's view in it.
+        let base = FrameUniform {
+            shadow: [0.0, self.environment.lighting.shadow_ceiling, 0.0, 0.0],
+            ..bytemuck::Zeroable::zeroed()
+        };
+        let frames: Vec<(wgpu::Buffer, wgpu::BindGroup)> = baker
+            .layers
+            .iter()
+            .map(|_| {
+                let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("light bake frame"),
+                    size: std::mem::size_of::<FrameUniform>() as u64,
+                    usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                });
+                let group = self.bindings.group(
+                    device,
+                    &self.frame_layout,
+                    "light bake frame",
+                    &buffer,
+                    &self.light_buffer,
+                    &self.bindings.dummy_shadow,
+                    &self.fog.view,
+                );
+                (buffer, group)
+            })
+            .collect();
+        let ceiling = self.environment.lighting.shadow_ceiling;
+        // The static scene's depth into `view` from the frame `group` holds.
+        let draw = |encoder: &mut wgpu::CommandEncoder,
+                    view: &wgpu::TextureView,
+                    group: &wgpu::BindGroup| {
+            let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("light bake depth"),
+                color_attachments: &[],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view,
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(1.0),
+                        store: wgpu::StoreOp::Store,
+                    }),
+                    stencil_ops: None,
+                }),
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            if let Some(dressing) = &self.dressing {
+                dressing.draw_shadow(&mut rp, group);
+            }
+            if let Some(landscape) = &self.landscape {
+                landscape.draw_shadow(&mut rp, group);
+            }
+            if let Some(terrain) = self.terrain.as_ref().filter(|_| self.landscape.is_none()) {
+                terrain.draw_shadow(&mut rp, group);
+            }
+            if let Some(statics) = &self.statics {
+                statics.draw_shadow(&mut rp, group, ceiling, false);
+            }
+        };
+        for (index, (first, count)) in plan.batches().enumerate() {
+            let _span = tracing::trace_span!("light_bake_batch").entered();
+            for (i, view) in plan.views[first..first + count].iter().enumerate() {
+                queue.write_buffer(&frames[i].0, 0, bytemuck::bytes_of(&base.for_shadow(*view)));
+            }
+            baker.set_batch(queue, &plan, first, count);
+            let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("light bake"),
+            });
+            if index == 0
+                && let Some(statics) = &self.statics
+            {
+                statics.clear(&mut encoder);
+                let mut compute = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
+                    label: Some("light bake cull"),
+                    timestamp_writes: None,
+                });
+                statics.cull(&mut compute);
+            }
+            for (layer, (_, group)) in baker.layers.iter().zip(&frames).take(count) {
+                draw(&mut encoder, layer, group);
+            }
+            baker.read_maps(&mut encoder);
+            queue.submit([encoder.finish()]);
+        }
+        let encoded_ms = clock.elapsed().as_secs_f32() * 1000.0;
+        // (the sky's part measured apart: the GPU's work waited for)
+        let started = Instant::now();
+        device.poll(wgpu::PollType::wait_indefinitely())?;
+        let sky_ms = started.elapsed().as_secs_f32() * 1000.0;
+        let started = Instant::now();
+        // The bounce: the scene from straight above and along the sun, the ground's albedo.
+        {
+            let _span = tracing::trace_span!("light_bake_bounce").entered();
+            for (i, view) in [plan.zenith, plan.sun_view].iter().enumerate() {
+                queue.write_buffer(&frames[i].0, 0, bytemuck::bytes_of(&base.for_shadow(*view)));
+            }
+            let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("light bake bounce"),
+            });
+            draw(&mut encoder, &baker.zenith, &frames[0].1);
+            draw(&mut encoder, &baker.sun, &frames[1].1);
+            if picture && let Some(terrain) = &self.terrain {
+                terrain.draw_albedo(&mut encoder, &baker.albedo);
+            }
+            baker.bounce(&mut encoder);
+            queue.submit([encoder.finish()]);
+        }
+        device.poll(wgpu::PollType::wait_indefinitely())?;
+        tracing::info!(
+            plan_and_encode_ms = encoded_ms,
+            sky_wait_ms = sky_ms,
+            bounce_ms = started.elapsed().as_secs_f32() * 1000.0,
+            "light bake parts"
+        );
+        let [ground, probes, ground_bounce, probe_bounce] = baker.read(device, queue)?;
+        Ok(plan.finish(&ground, &probes, &ground_bounce, &probe_bounce))
     }
 
     /// Replaces the blockout alone, the rest of the world staying as loaded: the editor's
@@ -1467,6 +1758,14 @@ impl Renderer {
         report: &mut FrameReport,
     ) {
         let _span = tracing::trace_span!("render").entered();
+        // A world that needs its light bake (D186) gets it before its first frame.
+        if self.bake_pending
+            && self.auto_bake
+            && !self.baking
+            && self.bake_after.is_none_or(|after| Instant::now() >= after)
+        {
+            self.bake_light(gpu);
+        }
         let start = Instant::now();
         let device = &gpu.device;
         // Buffer writes go through the reused staging belt (upload.rs).
@@ -1666,7 +1965,13 @@ impl Renderer {
         // landscape's blocks each pass draws.
         let ground_picture = match &mut self.landscape {
             Some(landscape) if !self.baking => landscape.plan_picture(queue, camera.target),
-            _ => [[0.0; 4]; 2],
+            Some(_) => [[0.0; 4]; 2],
+            // a block terrain's is drawn whole, its fine level only
+            None => self
+                .terrain
+                .as_ref()
+                .and_then(TerrainGpu::picture_square)
+                .map_or([[0.0; 4]; 2], |square| [square, [0.0; 4]]),
         };
         if let Some(landscape) = &mut self.landscape {
             landscape.prepare(
@@ -1683,7 +1988,12 @@ impl Renderer {
             cascades,
             shadow_texel: 1.0 / self.shadow_resolution as f32,
             shadows: self.shadows,
-            without: self.without,
+            without: self.without
+                | if self.own_bake {
+                    crate::audit::OWN_BAKE
+                } else {
+                    0
+                },
             seconds,
             viewport: self.targets.size,
             point_lights: self.point_lights,
@@ -1697,6 +2007,7 @@ impl Renderer {
             },
             abyss: self.bindings.shade.abyss,
             volume: self.bindings.shade.volume,
+            ground_light: self.bindings.shade.ground,
             fog_volume: self.bindings.shade.fog,
             occlusion: self
                 .occlusion

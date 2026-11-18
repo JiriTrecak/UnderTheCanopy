@@ -23,7 +23,7 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 BASE = os.path.join(ROOT, 'base')
 GAME = os.path.join(ROOT, 'target', 'release', 'canopy')
-STAGE = ('ranged-bench', 128.0, 182.0)
+STAGE = ('test-effects', 128.0, 182.0)
 # The order a spell's moments happen in.
 EVENTS = ['accepted', 'released', 'projectile', 'impact', 'summoned', 'statusApplied', 'healed', 'damaged',
           'enhancedHit', 'interval', 'finished']

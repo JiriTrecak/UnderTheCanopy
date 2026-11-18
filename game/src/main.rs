@@ -12,6 +12,7 @@ mod data;
 mod feedback;
 mod files;
 mod gpu;
+mod light_bake;
 mod live;
 mod options;
 mod paths;

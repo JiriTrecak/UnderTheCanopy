@@ -10,7 +10,6 @@ import numpy as np
 import OpenImageIO as oiio
 
 HALO = 16
-BLOCK = 4
 
 
 def grid(path):
@@ -34,21 +33,16 @@ def main():
     a = p.parse_args()
     t = os.path.join(a.map, 'terrain')
     side, _, blocks = grid(os.path.join(t, 'blocks.grid'))
+    # One block per cell (D190).
     blocks = blocks.reshape(side, side, 4)
-    span = side * BLOCK
-    paint = None
-    if os.path.exists(os.path.join(t, 'block-paint.grid')):
-        paint = grid(os.path.join(t, 'block-paint.grid'))[2].reshape(span, span)
+    span = side
     blocked = grid(os.path.join(t, 'blocked.grid'))[2].reshape(span, span)
     vs, _, heights = grid(os.path.join(t, 'heights.grid'))
     heights = heights.reshape(vs, vs)
     img = np.zeros((span, span, 3), np.float32)
     for cz in range(span):
         for cx in range(span):
-            b = blocks[cz // BLOCK, cx // BLOCK]
-            kind = b[1]
-            if paint is not None and paint[cz, cx] and kind != 1:
-                kind = paint[cz, cx] - 1
+            kind = blocks[cz, cx][1]
             h = heights[cz:cz + 2, cx:cx + 2].mean() / 3.0
             ground = 0.18 + 0.2 * h
             colour = {

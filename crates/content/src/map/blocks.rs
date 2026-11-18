@@ -1,23 +1,19 @@
-//! A map's blockout (D80): the map authored as columns of blocks, 4 × 4 cells each,
-//! stacked in whole cliff levels, from which its heights, water and closed cells are made.
-//! The simulation never reads the blocks, only what they make, so a map plays the same
-//! however the look generated from them changes.
+//! A map's blockout (D80, D190): the map authored as blocks, one per cell, stacked in whole
+//! cliff levels, from which its heights, water and closed cells are made. The simulation
+//! never reads the blocks, only what they make, so a map plays the same however the look
+//! generated from them changes.
 //!
-//! `terrain/blocks.grid` holds one 4-byte sample per column (halo included): level, kind,
+//! `terrain/blocks.grid` holds one 4-byte sample per cell (halo included): level, kind,
 //! diagonal cut with a ramp's direction in its high half, and the face style its cliffs
-//! take. Columns run from world −[`MAP_HALO`], `BLOCK` cells apart; a 480-cell map is
-//! 128 × 128 columns.
+//! take. Blocks run from world −[`MAP_HALO`], a cell apart; a 480-cell map is 512 × 512
+//! blocks. A block's cut runs a diagonal across its cell, so outlines step at 45° a metre
+//! at a time.
 //!
-//! `terrain/block-paint.grid`, optional, paints kinds cell by cell over the columns (one
-//! byte per cell: 0 keeps the column's kind, otherwise kind + 1), so an outline that is
-//! only a change of kind, such as a shore or a frame's edge, can run at any angle; levels
-//! stay whole columns.
-//!
-//! A ramp is a region: connected ramp columns of one level and one direction slope as one
+//! A ramp is a region: connected ramp blocks of one level and one direction slope as one
 //! plane, falling one level along their direction across the whole region, so ramps can be
 //! wide, long and diagonal.
 //!
-//! A slope (D128, [`super::slope`]) is a region too: connected slope columns rise as a
+//! A slope (D128, [`super::slope`]) is a region too: connected slope blocks rise as a
 //! smooth hill from the lowest level round them to the highest, with no wall.
 //!
 //! Ramps placed as objects (D160, [`super::ramp`]) lie over the blocks: their ground is
@@ -25,8 +21,6 @@
 
 use super::{DRY_WATER_HEIGHT, MAP_HALO, TerrainData, grid::Grid};
 
-/// Cells per block side (two steps of the building lattice).
-pub const BLOCK: u32 = 4;
 /// Height of one level in metres (one cliff level).
 pub const LEVEL_HEIGHT: f32 = 3.0;
 /// The highest level: sixteen in all, as Warcraft III's cliffs (heights stay within the
@@ -34,28 +28,28 @@ pub const LEVEL_HEIGHT: f32 = 3.0;
 pub const MAX_LEVEL: u8 = 15;
 /// Ground at level 0 stands at this height, so water can lie below it.
 pub const BASE_HEIGHT: f32 = 0.0;
-/// Where the simulation finds the ground of a void, whatever its column's level: a level
+/// Where the simulation finds the ground of a void, whatever its block's level: a level
 /// under the lowest ground, so sight passes over it as over low ground and a void never
 /// lifts the ledges round it.
 pub const VOID_HEIGHT: f32 = BASE_HEIGHT - LEVEL_HEIGHT;
-/// How far every water surface lies under its column's level: a quarter of a level,
+/// How far every water surface lies under its block's level: a quarter of a level,
 /// shallow and deep alike, on every level (D141). The ground meets it the same way
 /// everywhere; nothing about a water body depends on its level.
 pub const WATER_BELOW: f32 = LEVEL_HEIGHT * 0.25;
 /// How deep shallow water stands over its bed (wading depth).
 pub const SHALLOW_DEPTH: f32 = 0.5;
-/// How far a deep water's bed lies under its column's level: one level, so a shore into
+/// How deep a deep water's bed lies under its block's level: one level, so a shore into
 /// deep water is an ordinary one-level wall with the water over its lower part (D141).
 pub const DEEP_BED: f32 = LEVEL_HEIGHT;
 
-/// What a column is for play.
+/// What a block is for play.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[repr(u8)]
 pub enum BlockKind {
-    /// Walkable ground at the column's level.
+    /// Walkable ground at the block's level.
     #[default]
     Ground = 0,
-    /// A slope from the column's level down one level, towards its lower neighbour.
+    /// A slope from the block's level down one level, towards its lower neighbour.
     Ramp = 1,
     /// Impassable forest floor (the dark frame).
     Wall = 2,
@@ -65,7 +59,7 @@ pub enum BlockKind {
     Shallow = 4,
     /// Deep water nothing walks through.
     Deep = 5,
-    /// Frozen water: walkable ice just under the column's level.
+    /// Frozen water: walkable ice just under the block's level.
     Ice = 6,
     /// A bottomless chasm: impassable and unbuildable, with no ground drawn; the ledges
     /// round it fall into the biome's abyss. Its level does not matter.
@@ -128,7 +122,7 @@ impl BlockKind {
     }
 }
 
-/// Which corner of a column a diagonal cut removes: that triangle takes the level and kind
+/// Which corner of a block a diagonal cut removes: that triangle takes the level and kind
 /// of the neighbours beside it, so outlines can run at 45°.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[repr(u8)]
@@ -167,7 +161,7 @@ impl Cut {
         }
     }
 
-    /// Whether a point at (`u`, `v`) within the column (0 to 1 each) lies in the cut triangle.
+    /// Whether a point at (`u`, `v`) within the block (0 to 1 each) lies in the cut triangle.
     pub fn removes(self, u: f32, v: f32) -> bool {
         let Some((cx, cz)) = self.corner() else {
             return false;
@@ -199,8 +193,7 @@ pub fn ramp_direction(dx: f32, dz: f32) -> u8 {
     let a = dz.atan2(dx).rem_euclid(std::f32::consts::TAU);
     ((a / std::f32::consts::FRAC_PI_4).round() as u8 % 8) + 1
 }
-
-/// One column.
+/// One block: a column of ground one cell across.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Block {
     pub level: u8,
@@ -208,7 +201,7 @@ pub struct Block {
     pub cut: Cut,
     /// For a ramp: which way it falls (1–8, [`RAMP_DIRECTIONS`]), or 0 to find its own.
     pub ramp: u8,
-    /// The face style of the cliffs below this column (0: the biome's cliff; otherwise one
+    /// The face style of the cliffs below this block (0: the biome's cliff; otherwise one
     /// of the biome's faces, from 1).
     pub style: u8,
 }
@@ -221,8 +214,8 @@ impl Block {
         }
     }
 
-    /// How high the column stands, for comparing columns: its level, and a void under
-    /// every level.
+    /// How high the block stands, for comparing blocks: its level, and a void under every
+    /// level.
     pub fn depth(self) -> i32 {
         match self.kind {
             BlockKind::Void => -1,
@@ -231,28 +224,36 @@ impl Block {
     }
 }
 
-/// A map's blocks.
+/// A map's blocks: one per cell.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Blocks {
-    /// Columns per side (halo included).
+    /// Blocks (cells) per side, halo included.
     pub side: u32,
+    /// Row by row from the halo's corner.
     pub columns: Vec<Block>,
-    /// Kinds painted per cell over the columns (`side × BLOCK` per side; 0 keeps the
-    /// column's kind, otherwise kind + 1), when the map has any.
-    pub paint: Option<Vec<u8>>,
-    /// The sculpted ground (D122, [`super::shape`]): centimetres per block corner
-    /// (`(side + 1)²`), when the map has a shape.
+    /// The sculpted ground (D122, [`super::shape`]): centimetres at every cell corner
+    /// (D190) (`(side + 1)²`), when the map has a shape.
     pub shape: Option<Vec<i16>>,
     /// The ramps placed on them (D160, [`super::ramp`]), in the order they were laid.
     pub ramps: Vec<super::ramp::Ramp>,
+    /// The outlines laid over them (D191, [`super::outline`]), the last on top: `columns`
+    /// holds what they made of `base`.
+    pub outlines: Vec<super::outline::Outline>,
+    /// The lakes, ramps on outlines, rivers and hills over them (D191,
+    /// [`super::curves`]).
+    pub curves: super::curves::Curves,
+    /// The base layer under the outlines and rivers (what the cell tools painted), while
+    /// the map has any.
+    pub base: Option<Vec<Block>>,
 }
 
 /// What the blocks' regions make before their vertices are: the ramps' planes, the
-/// slopes' surface and the placed ramps' ground.
+/// slopes' surface, the placed ramps' ground and the lakes' and rivers' own water.
 struct Made {
     planes: Vec<Option<RampPlane>>,
     slopes: Option<super::slope::Slopes>,
     ramps: Option<super::ramp::Ground>,
+    water: Option<super::curves::FreeWater>,
 }
 
 /// One ramp region's plane: heights fall one level from `s0` to `s1` along `dir` (in
@@ -272,64 +273,100 @@ impl RampPlane {
     }
 }
 
+/// Where a vertex lies in each of the four blocks round it: (block x, block z, u, v), the
+/// block's corner (0 or 1 each).
+fn round_vertex(vx: i32, vz: i32) -> [(i32, i32, f32, f32); 4] {
+    [
+        (vx - 1, vz - 1, 1.0, 1.0),
+        (vx, vz - 1, 0.0, 1.0),
+        (vx - 1, vz, 1.0, 0.0),
+        (vx, vz, 0.0, 0.0),
+    ]
+}
+
+/// A block's corner `c` (0 or 1) nudged just inside it, so a cut's diagonal edge is exact.
+fn inside(c: f32) -> f32 {
+    c.clamp(0.02, 0.98)
+}
+
 impl Blocks {
     /// Flat ground at level 1 for a map of `size` cells (level 0 stays free for water and
     /// hollows below the plain).
     pub fn flat(size: u32) -> Self {
-        let side = (size + 2 * MAP_HALO) / BLOCK;
+        let side = size + 2 * MAP_HALO;
         Self {
             side,
             columns: vec![Block::ground(1); (side * side) as usize],
-            paint: None,
             shape: None,
             ramps: Vec::new(),
+            outlines: Vec::new(),
+            curves: Default::default(),
+            base: None,
         }
     }
 
-    /// The blocks of a map's terrain, with its painted cells, when it has blocks.
+    /// These blocks made finer, each `factor` × `factor` blocks of a grid `factor` times
+    /// as fine (its shape and ramps left out): a cut block's diagonal runs through the
+    /// blocks on it, which keep its cut, and the blocks on its cut side take what the cut
+    /// gave. How importers lay out coarse blocks (and how maps of 4 m blocks became maps of
+    /// 1 m blocks, D190).
+    pub fn refined(&self, factor: u32) -> Self {
+        let f = factor.max(1) as i32;
+        let side = self.side as i32 * f;
+        let mut columns = Vec::with_capacity((side * side) as usize);
+        for z in 0..side {
+            for x in 0..side {
+                let (cx, cz, i, j) = (x / f, z / f, x % f, z % f);
+                let block = self.at(cx, cz);
+                let (u, v) = ((i as f32 + 0.5) / f as f32, (j as f32 + 0.5) / f as f32);
+                columns.push(match block.cut.corner() {
+                    // How far from the cut corner's opposite the fine block lies.
+                    Some((kx, kz)) => {
+                        let a = if kx < 0 { f - 1 - i } else { i };
+                        let b = if kz < 0 { f - 1 - j } else { j };
+                        match (a + b).cmp(&(f - 1)) {
+                            std::cmp::Ordering::Less => Block {
+                                cut: Cut::None,
+                                ..block
+                            },
+                            std::cmp::Ordering::Equal => block,
+                            std::cmp::Ordering::Greater => self.sample(cx, cz, u, v),
+                        }
+                    }
+                    None => block,
+                });
+            }
+        }
+        Self {
+            side: side as u32,
+            columns,
+            shape: None,
+            ramps: Vec::new(),
+            outlines: Vec::new(),
+            curves: Default::default(),
+            base: None,
+        }
+    }
+
+    /// The blocks of a map's terrain, when it has blocks.
     pub fn of(terrain: &TerrainData) -> Option<Result<Self, String>> {
         let grid = terrain.blocks.as_ref()?;
         Some(Self::decode(grid, terrain.size).and_then(|mut blocks| {
-            if let Some(paint) = &terrain.block_paint {
-                let cells = (blocks.side * BLOCK) as usize;
-                blocks.paint = Some(paint.exactly(cells * cells)?.to_vec());
-            }
             if let Some(shape) = &terrain.shape {
                 blocks.shape = Some(super::shape::decode(shape, terrain.size)?);
             }
             blocks.ramps = terrain.ramps.clone();
+            blocks.outlines = terrain.outlines.clone();
+            blocks.curves = terrain.curves.clone();
+            if let Some(base) = &terrain.blocks_base {
+                blocks.base = Some(Self::decode(base, terrain.size)?.columns);
+            }
             Ok(blocks)
         }))
     }
 
-    /// Cells per side of the paint layer.
-    pub fn cells(&self) -> u32 {
-        self.side * BLOCK
-    }
-
-    /// The kind painted on cell (`cx`, `cz`), if any.
-    pub fn painted(&self, cx: i32, cz: i32) -> Option<BlockKind> {
-        let paint = self.paint.as_ref()?;
-        let n = self.cells() as i32;
-        let (x, z) = (cx.clamp(0, n - 1), cz.clamp(0, n - 1));
-        match paint[(z * n + x) as usize] {
-            0 => None,
-            k => Some(BlockKind::from_u8(k - 1)),
-        }
-    }
-
-    /// Paints cell (`cx`, `cz`) a kind, or clears it back to its column's (`None`).
-    pub fn paint_cell(&mut self, cx: i32, cz: i32, kind: Option<BlockKind>) {
-        let n = self.cells() as i32;
-        if cx < 0 || cz < 0 || cx >= n || cz >= n {
-            return;
-        }
-        let paint = self.paint.get_or_insert_with(|| vec![0; (n * n) as usize]);
-        paint[(cz * n + cx) as usize] = kind.map_or(0, |k| k as u8 + 1);
-    }
-
     pub fn decode(grid: &Grid, size: u32) -> Result<Self, String> {
-        let side = (size + 2 * MAP_HALO) / BLOCK;
+        let side = size + 2 * MAP_HALO;
         let bytes = grid.exactly((side * side * 4) as usize)?;
         Ok(Self {
             side,
@@ -343,19 +380,96 @@ impl Blocks {
                     style: b[3],
                 })
                 .collect(),
-            paint: None,
             shape: None,
             ramps: Vec::new(),
+            outlines: Vec::new(),
+            curves: Default::default(),
+            base: None,
         })
     }
 
     pub fn encode(&self) -> Grid {
-        Grid(
-            self.columns
-                .iter()
-                .flat_map(|b| [b.level, b.kind as u8, b.cut as u8 | (b.ramp << 4), b.style])
-                .collect(),
-        )
+        encode_columns(&self.columns)
+    }
+
+    /// Whether curves are laid over a base layer: outlines or rivers (D191).
+    pub fn has_layers(&self) -> bool {
+        !self.outlines.is_empty() || !self.curves.rivers.is_empty()
+    }
+
+    /// Lays the outlines (with their lakes) and the rivers over the base layer (or, the
+    /// first time, over the blocks as they are) into the blocks (D191); without any the
+    /// base layer becomes the blocks again.
+    pub fn lay_outlines(&mut self) {
+        let fits = |b: &Vec<Block>| b.len() == self.columns.len();
+        let base = self
+            .base
+            .take()
+            .filter(fits)
+            .unwrap_or_else(|| self.columns.clone());
+        if self.has_layers() {
+            self.columns = super::curves::lay(&self.outlines, &self.curves, &base, self.side);
+            self.base = Some(base);
+        } else {
+            self.columns = base;
+        }
+    }
+
+    /// After an edit of blocks that held `prior` (the same map): the cells the edit
+    /// changed go into the base layer, unless an outline or river holds them (an edit
+    /// there stays under it), and the outlines and rivers are laid over the base again;
+    /// ramps on an outline that gained or lost points keep their place, and the hills'
+    /// part of the shape follows the hills (D191). Blocks without any before or after are
+    /// left as they are.
+    pub fn settle_outlines(&mut self, prior: &Blocks) {
+        super::curves::follow(&prior.outlines, &self.outlines, &mut self.curves.ramps);
+        self.curves.prune(&self.outlines);
+        self.settle_layers(prior);
+        if !self.curves.hills.is_empty() || !prior.curves.hills.is_empty() {
+            self.settle_hills(prior);
+        }
+    }
+
+    fn settle_layers(&mut self, prior: &Blocks) {
+        if !self.has_layers() && self.base.is_none() && prior.base.is_none() {
+            return;
+        }
+        let same = prior.side == self.side && prior.columns.len() == self.columns.len();
+        if !same {
+            return self.lay_outlines();
+        }
+        let under = prior
+            .base
+            .as_ref()
+            .filter(|b| b.len() == prior.columns.len())
+            .unwrap_or(&prior.columns);
+        let mut base = under.clone();
+        for (i, (&was, &now)) in prior.columns.iter().zip(&self.columns).enumerate() {
+            if was == now {
+                continue;
+            }
+            let below = under[i];
+            if was == below {
+                base[i] = now;
+            } else if (Block {
+                cut: below.cut,
+                ..was
+            }) == below
+            {
+                // A base cell an outline's curve cut: the edit keeps the base's own cut
+                // unless it changed the cut itself.
+                base[i] = if now.cut == was.cut {
+                    Block {
+                        cut: below.cut,
+                        ..now
+                    }
+                } else {
+                    now
+                };
+            }
+        }
+        self.base = Some(base);
+        self.lay_outlines();
     }
 
     pub fn get(&self, x: i32, z: i32) -> Option<Block> {
@@ -363,7 +477,7 @@ impl Blocks {
         (x >= 0 && z >= 0 && x < side && z < side).then(|| self.columns[(z * side + x) as usize])
     }
 
-    /// The column at (`x`, `z`), clamped to the edge.
+    /// The block at (`x`, `z`), clamped to the edge.
     pub fn at(&self, x: i32, z: i32) -> Block {
         let side = self.side as i32 - 1;
         self.columns[(z.clamp(0, side) * self.side as i32 + x.clamp(0, side)) as usize]
@@ -376,18 +490,14 @@ impl Blocks {
         }
     }
 
-    /// The column under world (`wx`, `wz`).
+    /// The block under world (`wx`, `wz`).
     pub fn column_at(&self, wx: f32, wz: f32) -> (i32, i32) {
         let halo = MAP_HALO as f32;
-        (
-            ((wx + halo) / BLOCK as f32).floor() as i32,
-            ((wz + halo) / BLOCK as f32).floor() as i32,
-        )
+        ((wx + halo).floor() as i32, (wz + halo).floor() as i32)
     }
 
-    /// The level and kind the cut triangle of column (`x`, `z`) takes: its two neighbours
-    /// across the cut corner, the lower of them (or the lower of the three around the
-    /// corner when they disagree).
+    /// The level and kind the cut triangle of block (`x`, `z`) takes: its two neighbours
+    /// across the cut corner, the lower of them (the one along x when they are as low).
     fn cut_fill(&self, x: i32, z: i32, cut: Cut) -> Block {
         let (cx, cz) = cut.corner().unwrap_or((0, 0));
         let a = self.at(x + cx, z);
@@ -399,27 +509,15 @@ impl Blocks {
         }
     }
 
-    /// The effective column at a point (`u`, `v`) within column (`x`, `z`): itself, or
-    /// what its cut triangle takes, with the kind painted on the cell there.
+    /// The effective block at a point (`u`, `v`) within block (`x`, `z`): itself, or what
+    /// its cut triangle takes.
     pub fn sample(&self, x: i32, z: i32, u: f32, v: f32) -> Block {
         let block = self.at(x, z);
-        let mut block = if block.cut.removes(u, v) {
+        if block.cut.removes(u, v) {
             self.cut_fill(x, z, block.cut)
         } else {
             block
-        };
-        if !block.kind.sloped() && self.paint.is_some() {
-            let b = BLOCK as i32;
-            let side = self.side as i32 - 1;
-            let cell =
-                |c: i32, f: f32| c.clamp(0, side) * b + ((f * b as f32) as i32).clamp(0, b - 1);
-            if let Some(kind) = self.painted(cell(x, u), cell(z, v))
-                && !kind.sloped()
-            {
-                block.kind = kind;
-            }
         }
-        block
     }
 
     fn made(&self) -> Made {
@@ -427,15 +525,55 @@ impl Blocks {
             planes: self.ramp_planes(),
             slopes: self.slopes(),
             ramps: self.ramp_ground(),
+            water: self.free_water(),
         }
     }
 
-    /// Every column's ramp plane (`None` off ramps): connected ramp columns of one level and
+    /// The cell whose block the point (`u`, `v`) within block (`x`, `z`) takes: itself, or
+    /// the neighbour its cut triangle takes (as [`Blocks::sample`]), clamped to the grid.
+    fn source(&self, x: i32, z: i32, u: f32, v: f32) -> (i32, i32) {
+        let last = self.side as i32 - 1;
+        let (x, z) = (x.clamp(0, last), z.clamp(0, last));
+        let block = self.at(x, z);
+        if !block.cut.removes(u, v) {
+            return (x, z);
+        }
+        let (cx, cz) = block.cut.corner().unwrap_or((0, 0));
+        let a = self.at(x + cx, z);
+        let b = self.at(x, z + cz);
+        if a.depth() <= b.depth() {
+            ((x + cx).clamp(0, last), z)
+        } else {
+            (x, (z + cz).clamp(0, last))
+        }
+    }
+
+    /// A lake's or a river's own surface and bed at vertex (`vx`, `vz`) for the water the
+    /// point (`u`, `v`) of block (`x`, `z`) holds (D191), if it holds such water.
+    #[allow(clippy::too_many_arguments)]
+    fn free(
+        &self,
+        made: &Made,
+        x: i32,
+        z: i32,
+        u: f32,
+        v: f32,
+        vx: i32,
+        vz: i32,
+    ) -> Option<(f32, f32)> {
+        let free = made.water.as_ref()?;
+        let (sx, sz) = self.source(x, z, u, v);
+        let cell = (sz as u32) * self.side + sx as u32;
+        let n = self.side as i32 + 1;
+        let (vx, vz) = (vx.clamp(0, n - 1), vz.clamp(0, n - 1));
+        free.at(cell, (vz * n + vx) as u32)
+    }
+
+    /// Every block's ramp plane (`None` off ramps): connected ramp blocks of one level and
     /// one direction share a plane that falls one level across them. A ramp left to find
-    /// its own way down falls towards its lowest side, one column at a time.
+    /// its own way down falls towards its lowest side, alone.
     pub fn ramp_planes(&self) -> Vec<Option<RampPlane>> {
         let side = self.side as i32;
-        let b = BLOCK as f32;
         let mut planes = vec![None; self.columns.len()];
         let mut seen = vec![false; self.columns.len()];
         for start in 0..self.columns.len() {
@@ -443,8 +581,8 @@ impl Blocks {
             if first.kind != BlockKind::Ramp || seen[start] {
                 continue;
             }
-            // The region: this column alone when it finds its own way, otherwise every
-            // ramp column joined to it at its level and direction.
+            // The region: this block alone when it finds its own way, otherwise every
+            // ramp block joined to it at its level and direction.
             let mut region = vec![start];
             seen[start] = true;
             if first.ramp != 0 {
@@ -480,7 +618,7 @@ impl Blocks {
                 let (dx, dz) = self.ramp_down(i % side, i / side);
                 [dx as f32, dz as f32]
             };
-            // The plane spans the region's ramp ground along its direction: every column's
+            // The plane spans the region's ramp ground along its direction: every block's
             // corners but a cut one.
             let (mut s0, mut s1) = (f32::MAX, f32::MIN);
             for &i in &region {
@@ -490,7 +628,7 @@ impl Blocks {
                     if cut.is_some_and(|(cx, cz)| (cx > 0) == (u > 0.5) && (cz > 0) == (v > 0.5)) {
                         continue;
                     }
-                    let s = (x + u) * b * dir[0] + (z + v) * b * dir[1];
+                    let s = (x + u) * dir[0] + (z + v) * dir[1];
                     s0 = s0.min(s);
                     s1 = s1.max(s);
                 }
@@ -503,7 +641,7 @@ impl Blocks {
         planes
     }
 
-    /// A ramp column's height at (`u`, `v`) within it, on its plane.
+    /// A ramp block's height at (`u`, `v`) within it, on its plane.
     pub fn ramp_height(&self, planes: &[Option<RampPlane>], x: i32, z: i32, u: f32, v: f32) -> f32 {
         let block = self.at(x, z);
         let top = BASE_HEIGHT + block.level as f32 * LEVEL_HEIGHT;
@@ -512,11 +650,10 @@ impl Blocks {
         let Some(plane) = planes[(cz * self.side as i32 + cx) as usize] else {
             return top;
         };
-        let b = BLOCK as f32;
-        top - plane.fall((cx as f32 + u) * b, (cz as f32 + v) * b) * LEVEL_HEIGHT
+        top - plane.fall(cx as f32 + u, cz as f32 + v) * LEVEL_HEIGHT
     }
 
-    /// For a ramp column: the direction (dx, dz) towards its lower side, the lowest
+    /// For a ramp block: the direction (dx, dz) towards its lower side, the lowest
     /// neighbour among the four, preferring the one opposite a neighbour at its own level.
     pub fn ramp_down(&self, x: i32, z: i32) -> (i32, i32) {
         let level = self.at(x, z).level;
@@ -541,26 +678,25 @@ impl Blocks {
         best
     }
 
-    /// The surface height a column makes at (`u`, `v`) within it (ground, bed under water).
-    /// (`su`, `sv`) is the same point nudged inside the column, which decides the cut; `u`
-    /// and `v` fall on the column's vertices, so a slope reads its vertex there.
+    /// The surface height block (`x`, `z`) makes at its corner (`u`, `v`) (ground, bed
+    /// under water). (`su`, `sv`) is the same point nudged inside the block, which decides
+    /// the cut.
     #[allow(clippy::too_many_arguments)]
     fn surface(&self, made: &Made, x: i32, z: i32, su: f32, sv: f32, u: f32, v: f32) -> f32 {
         let block = self.sample(x, z, su, sv);
         let top = BASE_HEIGHT + block.level as f32 * LEVEL_HEIGHT;
+        if block.kind.water()
+            && let Some((_, bed)) = self.free(made, x, z, su, sv, x + u as i32, z + v as i32)
+        {
+            return bed;
+        }
         match block.kind {
             BlockKind::Ramp => self.ramp_height(&made.planes, x, z, u, v),
-            BlockKind::Slope => {
-                let b = BLOCK as f32;
-                let (vx, vz) = (
-                    x * BLOCK as i32 + (u * b).round() as i32,
-                    z * BLOCK as i32 + (v * b).round() as i32,
-                );
-                made.slopes
-                    .as_ref()
-                    .and_then(|s| s.at(vx, vz))
-                    .unwrap_or(top)
-            }
+            BlockKind::Slope => made
+                .slopes
+                .as_ref()
+                .and_then(|s| s.at(x + u.round() as i32, z + v.round() as i32))
+                .unwrap_or(top),
             BlockKind::Shallow => top - WATER_BELOW - SHALLOW_DEPTH,
             BlockKind::Deep => top - DEEP_BED,
             BlockKind::Ice => top - 0.15,
@@ -569,20 +705,21 @@ impl Blocks {
         }
     }
 
-    /// The water surface over a water column, if it is one.
-    fn water(&self, x: i32, z: i32, u: f32, v: f32) -> Option<f32> {
+    /// The water surface over a water block at its corner (`vx`, `vz`), if it is one: a
+    /// lake's or a river's own (D191), else a quarter level under its level (D141).
+    #[allow(clippy::too_many_arguments)]
+    fn water(&self, made: &Made, x: i32, z: i32, u: f32, v: f32, vx: i32, vz: i32) -> Option<f32> {
         let block = self.sample(x, z, u, v);
         let top = BASE_HEIGHT + block.level as f32 * LEVEL_HEIGHT;
         match block.kind {
-            BlockKind::Shallow | BlockKind::Deep => Some(top - WATER_BELOW),
+            BlockKind::Shallow | BlockKind::Deep => Some(
+                self.free(made, x, z, u, v, vx, vz)
+                    .map_or(top - WATER_BELOW, |(surface, _)| surface),
+            ),
             _ => None,
         }
     }
 
-    /// Writes the heights, water surfaces and closed cells the blocks make into `terrain`.
-    /// A vertex on a column boundary takes the highest surface around it, so a raised
-    /// column keeps its whole top and its cliff falls within the lower neighbour's first
-    /// cell; inside a column the vertex samples its own column.
     /// A map's terrain made of these blocks (`size` cells per side): its heights, water and
     /// closed cells, still water, and no painted ground (its biome generates that).
     pub fn terrain(&self, size: u32) -> TerrainData {
@@ -604,17 +741,22 @@ impl Blocks {
             blocked: None,
             overlay: None,
             blocks: None,
-            block_paint: None,
-            ground: None,
+            weights: None,
             walls: None,
             grass_cover: None,
             shape: None,
             ramps: Vec::new(),
+            outlines: Vec::new(),
+            curves: Default::default(),
+            blocks_base: None,
         };
         self.apply(&mut terrain);
         terrain
     }
 
+    /// Writes the heights, water surfaces and closed cells the blocks make into `terrain`.
+    /// A vertex takes the highest surface of the four blocks round it, so a raised block
+    /// keeps its whole top and its cliff falls within the lower neighbour's first cell.
     pub fn apply(&self, terrain: &mut TerrainData) {
         let vertices = terrain.vertices();
         let span = terrain.span();
@@ -640,22 +782,42 @@ impl Blocks {
         terrain.water_heights = Grid(water);
         terrain.blocked = Some(Grid(blocked));
         terrain.blocks = Some(self.encode());
-        terrain.block_paint = self.paint.as_ref().map(|p| Grid(p.clone()));
         terrain.shape = self.shape_normalised().map(|s| super::shape::encode(&s));
         terrain.ramps = self.ramps.clone();
+        // The rivers' flow (D191); a map without rivers keeps the flow it has.
+        if let Some(rivers) = made.water.as_ref().map(|w| &w.rivers)
+            && !self.curves.rivers.is_empty()
+        {
+            terrain.water_flow = Grid(super::curves::flow_grid(
+                rivers,
+                self.side,
+                &terrain.water_flow.0,
+            ));
+        }
+        self.store_outlines(terrain);
+    }
+
+    /// The outlines, the curves and the base layer under them, as the terrain keeps them.
+    fn store_outlines(&self, terrain: &mut TerrainData) {
+        terrain.outlines = self.outlines.clone();
+        terrain.curves = self.curves.clone();
+        terrain.blocks_base = self
+            .base
+            .as_ref()
+            .filter(|_| self.has_layers())
+            .map(|b| encode_columns(b));
     }
 
     /// Like [`Blocks::apply`] on `terrain` that holds what `before` applied, writing only
-    /// around the columns that differ (a brush stroke on a large map): the same bytes as
+    /// around the blocks that differ (a brush stroke on a large map): the same bytes as
     /// the whole apply. A `terrain` that does not match `before`'s shape is applied whole.
     pub fn apply_changed(&self, before: &Blocks, terrain: &mut TerrainData) {
         let vertices = terrain.vertices();
         let span = terrain.span();
         let samples = (vertices * vertices * 4) as usize;
         let fits = before.side == self.side
-            && self.side * BLOCK == span
+            && self.side == span
             && before.columns.len() == self.columns.len()
-            && before.paint.is_some() == self.paint.is_some()
             && terrain.heights.0.len() == samples
             && terrain.water_heights.0.len() == samples
             && terrain
@@ -669,56 +831,45 @@ impl Blocks {
         let old = before.made();
         let (planes, old_planes) = (&made.planes, &old.planes);
         let side = self.side as i32;
-        let b = BLOCK as usize;
-        let cells = self.side as usize * b;
-        let painted_differs = |x: i32, z: i32| match (&self.paint, &before.paint) {
-            (Some(new), Some(old)) => (0..b).any(|r| {
-                let at = (z as usize * b + r) * cells + x as usize * b;
-                new[at..at + b] != old[at..at + b]
-            }),
-            _ => false,
-        };
-        // The columns that differ: their block, ramp plane or painted cells.
         let mut changed: Option<(i32, i32, i32, i32)> = None;
+        let mut grow = |x: i32, z: i32| {
+            changed = Some(match changed {
+                Some((x0, z0, x1, z1)) => (x0.min(x), z0.min(z), x1.max(x), z1.max(z)),
+                None => (x, z, x, z),
+            });
+        };
+        // The blocks that differ: their block or ramp plane.
         for z in 0..side {
             for x in 0..side {
                 let i = (z * side + x) as usize;
-                if self.columns[i] != before.columns[i]
-                    || planes[i] != old_planes[i]
-                    || painted_differs(x, z)
-                {
-                    changed = Some(match changed {
-                        Some((x0, z0, x1, z1)) => (x0.min(x), z0.min(z), x1.max(x), z1.max(z)),
-                        None => (x, z, x, z),
-                    });
+                if self.columns[i] != before.columns[i] || planes[i] != old_planes[i] {
+                    grow(x, z);
                 }
             }
         }
-        // The columns whose slope surface differs (a slope's whole region follows a stroke
+        let n = vertices as usize;
+        // The vertex `i` stands at a corner of the blocks up to it.
+        let block_of = |i: usize| {
+            (
+                ((i % n) as i32).min(side - 1),
+                ((i / n) as i32).min(side - 1),
+            )
+        };
+        // The blocks whose slope surface differs (a slope's whole region follows a stroke
         // at its edge).
         if made.slopes.is_some() || old.slopes.is_some() {
-            let b = BLOCK as i32;
-            let n = vertices as usize;
             let at = |s: &Option<super::slope::Slopes>, i: usize| {
                 s.as_ref().map_or(f32::NEG_INFINITY, |s| s.heights[i])
             };
             for i in 0..n * n {
                 if at(&made.slopes, i) != at(&old.slopes, i) {
-                    let (x, z) = (
-                        ((i % n) as i32 / b).min(side - 1),
-                        ((i / n) as i32 / b).min(side - 1),
-                    );
-                    changed = Some(match changed {
-                        Some((x0, z0, x1, z1)) => (x0.min(x), z0.min(z), x1.max(x), z1.max(z)),
-                        None => (x, z, x, z),
-                    });
+                    let (x, z) = block_of(i);
+                    grow(x, z);
                 }
             }
         }
-        // The columns whose placed ramps' ground differs (D160).
+        // The blocks whose placed ramps' ground differs (D160).
         if made.ramps.is_some() || old.ramps.is_some() {
-            let b = BLOCK as i32;
-            let n = vertices as usize;
             let at = |g: &Option<super::ramp::Ground>, i: usize| {
                 g.as_ref()
                     .map_or((f32::NEG_INFINITY, false), |g| (g.heights[i], g.replace[i]))
@@ -732,27 +883,32 @@ impl Blocks {
                     cells(&made.ramps, c) != cells(&old.ramps, c)
                 };
                 if cell || at(&made.ramps, i) != at(&old.ramps, i) {
-                    let (x, z) = (
-                        ((i % n) as i32 / b).min(side - 1),
-                        ((i / n) as i32 / b).min(side - 1),
-                    );
-                    changed = Some(match changed {
-                        Some((x0, z0, x1, z1)) => (x0.min(x), z0.min(z), x1.max(x), z1.max(z)),
-                        None => (x, z, x, z),
-                    });
+                    let (x, z) = block_of(i);
+                    grow(x, z);
+                }
+            }
+        }
+        // The cells and vertices whose lakes' or rivers' own water differs (D191).
+        if made.water != old.water {
+            let s = side as u32;
+            for w in [&made.water, &old.water].into_iter().flatten() {
+                for &c in w.lake_cells.keys().chain(w.rivers.cells.keys()) {
+                    grow((c % s) as i32, (c / s) as i32);
+                }
+                for &v in w.rivers.vertices.keys() {
+                    let (x, z) = block_of(v as usize);
+                    grow(x, z);
                 }
             }
         }
         if let Some((x0, z0, x1, z1)) = changed {
-            // A cut column takes its fill from its neighbours: theirs follow too.
+            // A cut block takes its fill from its neighbours: theirs follow too.
             let (x0, z0) = ((x0 - 1).max(0), (z0 - 1).max(0));
             let (x1, z1) = ((x1 + 1).min(side - 1), (z1 + 1).min(side - 1));
-            let b = BLOCK as i32;
-            // Every vertex touching those columns (a column's last row of vertices is its
-            // neighbour's first), and every cell in them.
+            // Every vertex touching those blocks, and every cell they are.
             let last = vertices as i32 - 1;
-            for vz in z0 * b..=((z1 + 1) * b).min(last) {
-                for vx in x0 * b..=((x1 + 1) * b).min(last) {
+            for vz in z0..=(z1 + 1).min(last) {
+                for vx in x0..=(x1 + 1).min(last) {
                     let (h, surface) = self.vertex(&made, vx, vz);
                     let at = (vz as usize * vertices as usize + vx as usize) * 4;
                     terrain.heights.0[at..at + 4].copy_from_slice(&h.to_le_bytes());
@@ -760,8 +916,8 @@ impl Blocks {
                 }
             }
             if let Some(blocked) = &mut terrain.blocked {
-                for cz in z0 * b..(z1 + 1) * b {
-                    for cx in x0 * b..(x1 + 1) * b {
+                for cz in z0..=z1 {
+                    for cx in x0..=x1 {
                         blocked.0[(cz as u32 * span + cx as u32) as usize] =
                             u8::from(self.closed(cx, cz));
                     }
@@ -769,63 +925,42 @@ impl Blocks {
             }
         }
         terrain.blocks = Some(self.encode());
-        terrain.block_paint = self.paint.as_ref().map(|p| Grid(p.clone()));
         terrain.shape = self.shape_normalised().map(|s| super::shape::encode(&s));
         terrain.ramps = self.ramps.clone();
+        // The rivers' flow (D191): made again while there are rivers or were.
+        if !self.curves.rivers.is_empty() || !before.curves.rivers.is_empty() {
+            let carved = made.water.map(|w| w.rivers).unwrap_or_default();
+            terrain.water_flow = Grid(super::curves::flow_grid(
+                &carved,
+                self.side,
+                &terrain.water_flow.0,
+            ));
+        }
+        self.store_outlines(terrain);
     }
 
     /// The height and water surface of vertex (`vx`, `vz`): the highest surface of the
-    /// columns it touches, and the highest water over them.
+    /// blocks round it, and the highest water over them.
     fn vertex(&self, made: &Made, vx: i32, vz: i32) -> (f32, f32) {
-        let b = BLOCK as i32;
-        // The columns this vertex touches, and where it lies in each.
+        let round = round_vertex(vx, vz);
         let mut h = f32::MIN;
         let mut w: Option<f32> = None;
-        let xs: &[i32] = if vx % b == 0 {
-            &[vx / b - 1, vx / b]
-        } else {
-            &[vx / b]
-        };
-        let zs: &[i32] = if vz % b == 0 {
-            &[vz / b - 1, vz / b]
-        } else {
-            &[vz / b]
-        };
-        for &cz in zs {
-            for &cx in xs {
-                let u = (vx - cx * b) as f32 / b as f32;
-                let v = (vz - cz * b) as f32 / b as f32;
-                let (u, v) = (u.clamp(0.0, 1.0), v.clamp(0.0, 1.0));
-                // Sample just inside the column so a cut's diagonal edge is exact.
-                let (su, sv) = (u.clamp(0.02, 0.98), v.clamp(0.02, 0.98));
-                h = h.max(self.surface(made, cx, cz, su, sv, u, v));
-                if let Some(level) = self.water(cx, cz, su, sv) {
-                    w = Some(w.map_or(level, |o: f32| o.max(level)));
-                }
+        for &(x, z, u, v) in &round {
+            let (su, sv) = (inside(u), inside(v));
+            h = h.max(self.surface(made, x, z, su, sv, u, v));
+            if let Some(level) = self.water(made, x, z, su, sv, vx, vz) {
+                w = Some(w.map_or(level, |o: f32| o.max(level)));
             }
         }
         // A vertex shared with dry ground keeps the dry bank's height under water
-        // only where every column around it is water.
-        let all_water = zs.iter().all(|&cz| {
-            xs.iter().all(|&cx| {
-                let u = ((vx - cx * b) as f32 / b as f32).clamp(0.02, 0.98);
-                let v = ((vz - cz * b) as f32 / b as f32).clamp(0.02, 0.98);
-                self.sample(cx, cz, u, v).kind.water()
-            })
-        });
+        // only where every block round it is water.
+        let all_water = round
+            .iter()
+            .all(|&(x, z, u, v)| self.sample(x, z, inside(u), inside(v)).kind.water());
         if all_water {
-            h = zs
+            h = round
                 .iter()
-                .flat_map(|&cz| {
-                    xs.iter().map(move |&cx| {
-                        let u = ((vx - cx * b) as f32 / b as f32).clamp(0.0, 1.0);
-                        let v = ((vz - cz * b) as f32 / b as f32).clamp(0.0, 1.0);
-                        (cx, cz, u, v)
-                    })
-                })
-                .map(|(cx, cz, u, v)| {
-                    self.surface(made, cx, cz, u.clamp(0.02, 0.98), v.clamp(0.02, 0.98), u, v)
-                })
+                .map(|&(x, z, u, v)| self.surface(made, x, z, inside(u), inside(v), u, v))
                 .fold(f32::MAX, f32::min);
         } else if let Some(ground) = &made.ramps {
             // A placed ramp's ground (D160): its middle in place of the blocks', its spill
@@ -835,22 +970,19 @@ impl Blocks {
         (h, w.unwrap_or(DRY_WATER_HEIGHT as f32))
     }
 
-    /// Whether cell (`cx`, `cz`) is closed.
-    fn closed(&self, cx: i32, cz: i32) -> bool {
-        let b = BLOCK as i32;
-        let (x, z) = (cx / b, cz / b);
-        let u = ((cx % b) as f32 + 0.5) / b as f32;
-        let v = ((cz % b) as f32 + 0.5) / b as f32;
-        self.sample(x, z, u, v).kind.closed()
+    /// The kind of block (`x`, `z`) for play: its own (its middle never lies in its cut).
+    pub fn kind(&self, x: i32, z: i32) -> BlockKind {
+        self.at(x, z).kind
     }
 
-    /// Whether any column or painted cell is a void.
+    /// Whether cell (`cx`, `cz`) is closed.
+    fn closed(&self, cx: i32, cz: i32) -> bool {
+        self.kind(cx, cz).closed()
+    }
+
+    /// Whether any block is a void.
     pub fn has_void(&self) -> bool {
         self.columns.iter().any(|b| b.kind == BlockKind::Void)
-            || self
-                .paint
-                .as_ref()
-                .is_some_and(|p| p.contains(&(BlockKind::Void as u8 + 1)))
     }
 
     /// Where the voids lie among the terrain's vertices and the ledges they fall from,
@@ -861,45 +993,29 @@ impl Blocks {
             return None;
         }
         let _span = tracing::info_span!("blocks_abyss").entered();
-        let side = (self.side * BLOCK + 1) as usize;
+        let side = (self.side + 1) as usize;
         if heights.len() != side * side {
             return None;
         }
-        let b = BLOCK as i32;
         let mut state = vec![0u8; side * side];
         for vz in 0..side as i32 {
             for vx in 0..side as i32 {
-                let xs: &[i32] = if vx % b == 0 {
-                    &[vx / b - 1, vx / b]
-                } else {
-                    &[vx / b]
-                };
-                let zs: &[i32] = if vz % b == 0 {
-                    &[vz / b - 1, vz / b]
-                } else {
-                    &[vz / b]
-                };
-                let (mut void, mut all) = (0, 0);
-                for &cz in zs {
-                    for &cx in xs {
-                        let u = ((vx - cx * b) as f32 / b as f32).clamp(0.02, 0.98);
-                        let v = ((vz - cz * b) as f32 / b as f32).clamp(0.02, 0.98);
-                        all += 1;
-                        if self.sample(cx, cz, u, v).kind == BlockKind::Void {
-                            void += 1;
-                        }
-                    }
-                }
+                let void = round_vertex(vx, vz)
+                    .iter()
+                    .filter(|&&(x, z, u, v)| {
+                        self.sample(x, z, inside(u), inside(v)).kind == BlockKind::Void
+                    })
+                    .count();
                 state[vz as usize * side + vx as usize] = match void {
                     0 => Abyss::OUTSIDE,
-                    n if n == all => Abyss::INSIDE,
+                    4 => Abyss::INSIDE,
                     _ => Abyss::EDGE,
                 };
             }
         }
-        // A diagonal cut leaves ground vertices next to inside ones with no column boundary
+        // A diagonal cut leaves ground vertices next to inside ones with no block boundary
         // between them: they are the ledge's edge too.
-        let inside = state.clone();
+        let inside_state = state.clone();
         for z in 0..side {
             for x in 0..side {
                 let i = z * side + x;
@@ -908,7 +1024,7 @@ impl Blocks {
                 }
                 let near = (z.saturating_sub(1)..=(z + 1).min(side - 1)).any(|nz| {
                     (x.saturating_sub(1)..=(x + 1).min(side - 1))
-                        .any(|nx| inside[nz * side + nx] == Abyss::INSIDE)
+                        .any(|nx| inside_state[nz * side + nx] == Abyss::INSIDE)
                 });
                 if near {
                     state[i] = Abyss::EDGE;
@@ -975,6 +1091,16 @@ impl Blocks {
     }
 }
 
+/// Blocks as `blocks.grid` stores them: 4 bytes each.
+pub fn encode_columns(columns: &[Block]) -> Grid {
+    Grid(
+        columns
+            .iter()
+            .flat_map(|b| [b.level, b.kind as u8, b.cut as u8 | (b.ramp << 4), b.style])
+            .collect(),
+    )
+}
+
 /// How far (vertices, metres) a ledge's rim reaches over a void past the nearest one: about
 /// as far as a face falling into it reaches out.
 pub const ABYSS_REACH: usize = 4;
@@ -997,7 +1123,7 @@ impl Abyss {
     pub const OUTSIDE: u8 = 0;
     /// Between a void and the ground beside it: the ledge's last vertex.
     pub const EDGE: u8 = 1;
-    /// Every column round it is void.
+    /// Every block round it is void.
     pub const INSIDE: u8 = 2;
 
     /// Whether vertex `i` touches a void.
@@ -1055,12 +1181,14 @@ mod tests {
             blocked: None,
             overlay: None,
             blocks: None,
-            block_paint: None,
-            ground: None,
+            weights: None,
             walls: None,
             grass_cover: None,
             shape: None,
             ramps: Vec::new(),
+            outlines: Vec::new(),
+            curves: Default::default(),
+            blocks_base: None,
         }
     }
 
@@ -1069,14 +1197,23 @@ mod tests {
         f32::from_le_bytes(t.heights.0[i..i + 4].try_into().unwrap())
     }
 
+    /// Sets the blocks of world cells `x0..x1` × `z0..z1` (`MAP_HALO` added).
+    fn fill(blocks: &mut Blocks, (x0, x1): (i32, i32), (z0, z1): (i32, i32), block: Block) {
+        let h = MAP_HALO as i32;
+        for z in z0..z1 {
+            for x in x0..x1 {
+                blocks.set(x + h, z + h, block);
+            }
+        }
+    }
+
     #[test]
-    fn a_raised_column_keeps_its_top_and_falls_as_a_cliff() {
+    fn a_raised_block_keeps_its_top_and_falls_as_a_cliff() {
         let mut t = terrain(256);
         let mut blocks = Blocks::flat(256);
-        let (x, z) = blocks.column_at(100.0, 100.0);
-        blocks.set(x, z, Block::ground(2));
+        fill(&mut blocks, (100, 104), (100, 104), Block::ground(2));
         blocks.apply(&mut t);
-        // The column spans cells 100–104 (its vertices included) at level 2.
+        // The blocks span cells 100–104 (their vertices included) at level 2.
         let top = BASE_HEIGHT + 2.0 * LEVEL_HEIGHT;
         let below = BASE_HEIGHT + LEVEL_HEIGHT;
         assert_eq!(height(&t, 100, 100), top);
@@ -1086,27 +1223,18 @@ mod tests {
     }
 
     #[test]
-    fn a_ramp_climbs_one_level_across_its_column_gently_enough_to_walk() {
+    fn a_ramp_climbs_one_level_across_its_blocks_gently_enough_to_walk() {
         let mut t = terrain(256);
         let mut blocks = Blocks::flat(256);
-        let (x, z) = blocks.column_at(100.0, 100.0);
-        // A plateau at level 2 to the west, a ramp column, the plain (level 1) to the east.
-        for dz in -2..=2 {
-            for dx in -3..=-1 {
-                blocks.set(x + dx, z + dz, Block::ground(2));
-            }
-        }
-        blocks.set(
-            x,
-            z,
-            Block {
-                level: 2,
-                kind: BlockKind::Ramp,
-                cut: Cut::None,
-                ..Block::default()
-            },
-        );
-        assert_eq!(blocks.ramp_down(x, z), (1, 0));
+        // A plateau at level 2 to the west, four cells of ramp, the plain (level 1) east.
+        fill(&mut blocks, (88, 100), (92, 112), Block::ground(2));
+        let ramp = Block {
+            level: 2,
+            kind: BlockKind::Ramp,
+            ramp: ramp_direction(1.0, 0.0),
+            ..Block::default()
+        };
+        fill(&mut blocks, (100, 104), (92, 112), ramp);
         blocks.apply(&mut t);
         let mut previous = height(&t, 100, 102);
         for cx in 101..=104 {
@@ -1122,15 +1250,15 @@ mod tests {
     }
 
     #[test]
-    fn closed_kinds_close_their_cells_and_a_cut_opens_its_triangle() {
+    fn closed_kinds_close_their_cells_and_a_cut_gives_its_corner_away() {
         let mut t = terrain(256);
         let mut blocks = Blocks::flat(256);
-        let (x, z) = blocks.column_at(100.0, 100.0);
+        let h = MAP_HALO as i32;
         blocks.set(
-            x,
-            z,
+            100 + h,
+            100 + h,
             Block {
-                level: 1,
+                level: 2,
                 kind: BlockKind::Wall,
                 cut: Cut::SouthEast,
                 ..Block::default()
@@ -1141,11 +1269,14 @@ mod tests {
         let closed = |cx: u32, cz: u32| {
             t.blocked.as_ref().unwrap().0[((cz + MAP_HALO) * span + cx + MAP_HALO) as usize] != 0
         };
-        assert!(closed(100, 100), "the column's north-west corner is closed");
-        assert!(
-            !closed(103, 103),
-            "its cut south-east corner is open ground"
-        );
+        assert!(closed(100, 100), "the cut block is closed");
+        assert!(!closed(101, 100) && !closed(100, 101));
+        let (top, below) = (BASE_HEIGHT + 2.0 * LEVEL_HEIGHT, BASE_HEIGHT + LEVEL_HEIGHT);
+        assert_eq!(height(&t, 100, 100), top);
+        // Its diagonal keeps the block's top, the cut corner the ground beside it.
+        assert_eq!(height(&t, 101, 100), top);
+        assert_eq!(height(&t, 100, 101), top);
+        assert_eq!(height(&t, 101, 101), below);
     }
 
     #[test]
@@ -1154,12 +1285,12 @@ mod tests {
         let mut blocks = Blocks::flat(256);
         // A plateau (level 2) north-west of a band of ramps running south-west to
         // north-east, falling south-east to the plain.
-        for z in 10..50 {
-            for x in 10..50 {
+        for z in 40..200 {
+            for x in 40..200 {
                 let d = x + z;
-                if d < 58 {
+                if d < 232 {
                     blocks.set(x, z, Block::ground(2));
-                } else if d < 62 {
+                } else if d < 248 {
                     blocks.set(
                         x,
                         z,
@@ -1185,28 +1316,6 @@ mod tests {
         }
         // Across the band the plane is level: the same fall at two points on one line.
         assert_eq!(height(&t, 110, 130), height(&t, 130, 110));
-    }
-
-    #[test]
-    fn painted_cells_take_their_kind_and_keep_the_level() {
-        let mut t = terrain(256);
-        let mut blocks = Blocks::flat(256);
-        let (x, z) = blocks.column_at(100.0, 100.0);
-        blocks.set(x, z, Block::ground(2));
-        let (cx, cz) = ((100 + MAP_HALO) as i32, (100 + MAP_HALO) as i32);
-        blocks.paint_cell(cx, cz, Some(BlockKind::Wall));
-        assert_eq!(blocks.sample(x, z, 0.1, 0.1).kind, BlockKind::Wall);
-        assert_eq!(blocks.sample(x, z, 0.1, 0.1).level, 2);
-        assert_eq!(blocks.sample(x, z, 0.6, 0.1).kind, BlockKind::Ground);
-        blocks.apply(&mut t);
-        let span = t.span();
-        let closed = |cx: u32, cz: u32| {
-            t.blocked.as_ref().unwrap().0[((cz + MAP_HALO) * span + cx + MAP_HALO) as usize] != 0
-        };
-        assert!(closed(100, 100));
-        assert!(!closed(101, 100));
-        let back = Blocks::of(&t).unwrap().unwrap();
-        assert_eq!(back.painted(cx, cz), Some(BlockKind::Wall));
     }
 
     #[test]
@@ -1243,26 +1352,20 @@ mod tests {
     fn a_void_is_closed_low_ground_whose_ledges_keep_their_tops() {
         let mut t = terrain(256);
         let mut blocks = Blocks::flat(256);
-        let (x, z) = blocks.column_at(100.0, 100.0);
-        // Level 15 to the west, level 2 to the east, three void columns between.
-        for dz in -4..=4 {
-            for dx in -6..=6 {
-                let block = match dx {
-                    ..-1 => Block::ground(MAX_LEVEL),
-                    -1..=1 => Block {
-                        level: 9,
-                        kind: BlockKind::Void,
-                        ..Block::default()
-                    },
-                    _ => Block::ground(2),
-                };
-                blocks.set(x + dx, z + dz, block);
-            }
-        }
+        // Level 15 to the west, level 2 to the east, twelve cells of void between.
+        let void = Block {
+            level: 9,
+            kind: BlockKind::Void,
+            ..Block::default()
+        };
+        fill(&mut blocks, (76, 96), (84, 120), Block::ground(MAX_LEVEL));
+        fill(&mut blocks, (96, 108), (84, 120), void);
+        fill(&mut blocks, (108, 128), (84, 120), Block::ground(2));
         // A ledge corner cut at 45° into the void.
+        let h = MAP_HALO as i32;
         blocks.set(
-            x + 2,
-            z + 5,
+            108 + h,
+            120 + h,
             Block {
                 level: 2,
                 cut: Cut::NorthWest,
@@ -1270,8 +1373,8 @@ mod tests {
             },
         );
         blocks.set(
-            x + 1,
-            z + 5,
+            107 + h,
+            120 + h,
             Block {
                 kind: BlockKind::Void,
                 ..Block::default()
@@ -1279,7 +1382,6 @@ mod tests {
         );
         blocks.apply(&mut t);
         let top = BASE_HEIGHT + f32::from(MAX_LEVEL) * LEVEL_HEIGHT;
-        // The void spans cells 96–108 (column x−1 starts at cell 96).
         assert_eq!(height(&t, 96, 100), top, "the high ledge keeps its edge");
         assert_eq!(height(&t, 102, 100), VOID_HEIGHT);
         assert_eq!(height(&t, 108, 100), BASE_HEIGHT + 2.0 * LEVEL_HEIGHT);
@@ -1317,8 +1419,8 @@ mod tests {
         assert!(Blocks::flat(256).abyss(&heights).is_none());
     }
 
-    /// Strokes of every kind, cut, ramp and painted cell, one after another: applying only
-    /// what changed gives the same bytes as applying the whole map.
+    /// Strokes of every kind, cut and ramp, one after another: applying only what changed
+    /// gives the same bytes as applying the whole map.
     #[test]
     fn applying_what_changed_matches_the_whole_apply() {
         let mut seed = 0x9e37_79b9_u32;
@@ -1337,28 +1439,22 @@ mod tests {
         for stroke in 0..120 {
             let before = blocks.clone();
             let (x, z) = (next(side) as i32, next(side) as i32);
-            let (w, h) = (1 + next(4) as i32, 1 + next(4) as i32);
-            if stroke % 5 == 4 {
-                // Painted cells.
-                let n = blocks.cells();
-                let (cx, cz) = (next(n) as i32, next(n) as i32);
-                for dz in 0..h * 3 {
-                    for dx in 0..w * 3 {
-                        let kind = (next(3) > 0).then(|| kinds[next(9) as usize]);
-                        blocks.paint_cell(cx + dx, cz + dz, kind);
-                    }
-                }
-            } else {
-                for dz in 0..h {
-                    for dx in 0..w {
-                        let block = Block {
-                            level: next(16) as u8,
-                            kind: kinds[next(9) as usize],
-                            cut: Cut::from_u8(next(5) as u8),
-                            ramp: next(9) as u8,
-                            style: next(3) as u8,
-                        };
+            let (w, h) = (1 + next(12) as i32, 1 + next(12) as i32);
+            for dz in 0..h {
+                for dx in 0..w {
+                    // Whole areas of one block, and some cells of their own.
+                    let block = Block {
+                        level: next(16) as u8,
+                        kind: kinds[next(9) as usize],
+                        cut: Cut::from_u8(next(5) as u8),
+                        ramp: next(9) as u8,
+                        style: next(3) as u8,
+                    };
+                    if stroke % 3 == 0 || (dx == 0 && dz == 0) {
                         blocks.set(x + dx, z + dz, block);
+                    } else {
+                        let first = blocks.at(x, z);
+                        blocks.set(x + dx, z + dz, first);
                     }
                 }
             }
@@ -1376,7 +1472,7 @@ mod tests {
                 changed.blocked == whole.blocked,
                 "closed cells after {stroke}"
             );
-            assert!(changed.blocks == whole.blocks && changed.block_paint == whole.block_paint);
+            assert!(changed.blocks == whole.blocks);
         }
     }
 }

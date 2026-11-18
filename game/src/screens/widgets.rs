@@ -122,9 +122,10 @@ pub fn options(ui: &mut Ui, path: &str, options: &[String], selected: usize) {
 }
 
 /// `"{w} × {h} C · {n} players"` (old map meta).
-/// A map's side in terrain blocks, as the menus show sizes (`160 × 160 C`).
+/// A map's side in squares of 4 m (Warcraft's cells), as the menus show sizes
+/// (`160 × 160 C`).
 pub fn cells(map: &MapEntry) -> u32 {
-    map.size / canopy_content::map::blocks::BLOCK
+    map.size / 4
 }
 
 /// `"{n} players · {w} × {h} C"` (old map list line).

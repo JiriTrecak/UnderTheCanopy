@@ -605,7 +605,7 @@ fn two_players_are_matched_in_the_ranked_queue_and_the_result_is_rated() {
     let info = net.queue_info().wait().expect("the queues");
     assert_eq!(
         info.pool.iter().map(|m| m.id.as_str()).collect::<Vec<_>>(),
-        ["frozen-dream"]
+        ["test-match"]
     );
     let race = info.races.first().expect("a race").id.clone();
     // Bo vetoes the whole pool: the match is on it anyway.
@@ -617,7 +617,7 @@ fn two_players_are_matched_in_the_ranked_queue_and_the_result_is_rated() {
             canopy_net::queue::RANDOM,
             None,
         ),
-        EnterQueue::new("Bo1", "Bo", QueueMode::Ranked, &race, Some("frozen-dream")),
+        EnterQueue::new("Bo1", "Bo", QueueMode::Ranked, &race, Some("test-match")),
     ]
     .map(|body| net.enter_queue(&body).wait().expect("searching").ticket);
     let deadline = Instant::now() + Duration::from_secs(20);
@@ -638,7 +638,7 @@ fn two_players_are_matched_in_the_ranked_queue_and_the_result_is_rated() {
     };
     assert_eq!(ann.room.id, bo.room.id);
     assert_eq!(ann.room.queue, Some(QueueMode::Ranked));
-    assert_eq!(ann.room.map_id, "frozen-dream");
+    assert_eq!(ann.room.map_id, "test-match");
     assert_eq!(ann.room.observer_delay, 120);
     // The room starts by itself once both are connected.
     let mut a = Peer::new("Ann", &net, &ann);

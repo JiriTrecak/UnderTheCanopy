@@ -4,9 +4,11 @@
 //! What it lays is ordinary scenery (`scenery.json` objects), each turned any way and
 //! scaled within the set's range, so Select picks, moves and deletes them like any other.
 //! A piece keeps its distance from the set's other pieces (by its footprint), stays out
-//! of other scenery's blockers, off ramps, hills, cliff faces, rock, water and ice, and
-//! never across the edge between play and the forest-floor frame (which it dresses), and
-//! clear of starts, buildings, units and camps. **Edge modes** keep it within a
+//! of other scenery's blockers, off ramps, hills, cliff faces, rock, water and ice (a set
+//! that says `onClosed` dresses rock and ice too, never water or the void), and never
+//! across the edge between play and the forest-floor frame (which it dresses), and clear
+//! of starts, buildings, units and camps. A piece with its own `scale` range is laid
+//! within it, the others within the set's (a brush's own range overrides both). **Edge modes** keep it within a
 //! few cells of a cliff's rim, a cliff's foot or a bank, so a stroke dresses an edge.
 //!
 //! One function lays for the view and for MCP (`map_scatter`), from the stroke and a
@@ -19,7 +21,7 @@ use crate::tabs::Edit;
 use canopy_content::Content;
 use canopy_content::assets::package::SceneryDefinition;
 use canopy_content::assets::{Blocker, BlockerShape};
-use canopy_content::map::blocks::{BLOCK, BlockKind, Blocks};
+use canopy_content::map::blocks::{BlockKind, Blocks};
 use canopy_content::map::{MAP_HALO, UtcMap};
 use canopy_content::scatter::ScatterSet;
 use serde_json::{Value, json};
@@ -170,6 +172,9 @@ pub struct Piece {
     pub weight: f32,
     /// How far others keep from its middle at scale 1, metres.
     pub radius: f32,
+    /// The scale range it is laid at: the brush's when it sets one, else the piece's own,
+    /// else the set's.
+    pub scale: [f32; 2],
 }
 
 /// What a stroke lays, resolved against the content.
@@ -182,11 +187,17 @@ pub struct Lay {
     pub mode: Mode,
     pub reach: f32,
     pub seed: u64,
+    /// The set lays on closed ground (rock, the frame) too (`onClosed`).
+    pub on_closed: bool,
 }
 
 impl Lay {
     /// What `brush` lays of `set`; an error names what the content lacks.
     pub fn of(brush: &Brush, set: &ScatterSet, content: &Content) -> Result<Self, String> {
+        let ordered = |s: [f32; 2]| {
+            let s = s.map(|v| v.clamp(0.05, 100.0));
+            [s[0].min(s[1]), s[0].max(s[1])]
+        };
         let mut pieces = Vec::new();
         for p in &set.pieces {
             let scenery = content
@@ -195,25 +206,24 @@ impl Lay {
                 .find(|s| s.id.as_str() == p.scenery)
                 .ok_or_else(|| format!("{}: no scenery {}", set.id, p.scenery))?;
             let reach = canopy_content::scatter::reach(scenery);
+            let [low, high] = p.scale_in(set);
             pieces.push(Piece {
                 scenery: p.scenery.clone(),
                 weight: p.weight() as f32,
                 radius: p.radius.unwrap_or(reach) as f32,
+                scale: ordered(brush.scale.unwrap_or([low as f32, high as f32])),
             });
         }
         let [low, high] = set.scale();
-        let scale = brush
-            .scale
-            .unwrap_or([low as f32, high as f32])
-            .map(|s| s.clamp(0.05, 100.0));
         Ok(Self {
             pieces,
-            scale: [scale[0].min(scale[1]), scale[0].max(scale[1])],
+            scale: ordered(brush.scale.unwrap_or([low as f32, high as f32])),
             radius: brush.radius.clamp(0.5, WIDEST),
             density: brush.density.clamp(0.0, 1.0),
             mode: brush.mode,
             reach: brush.reach.clamp(1.0, REACH_MOST),
             seed: brush.seed,
+            on_closed: set.on_closed(),
         })
     }
 
@@ -400,7 +410,8 @@ impl Ground {
         standing: Vec<Standing>,
         pieces: Vec<(String, f32, f32, f32)>,
     ) -> Self {
-        let ramps = blocks.ramps.iter().map(|r| r.laid(&blocks)).collect();
+        // Every ramp, placed or on an outline (D191).
+        let ramps = blocks.laid_ramps();
         Self {
             size,
             blocks,
@@ -417,9 +428,8 @@ impl Ground {
         if !(x >= 0.0 && z >= 0.0 && x < size && z < size) {
             return Cell::Off;
         }
-        let b = BLOCK as f32;
         let halo = MAP_HALO as f32;
-        let (fx, fz) = ((x + halo) / b, (z + halo) / b);
+        let (fx, fz) = (x + halo, z + halo);
         let block =
             self.blocks
                 .sample(fx.floor() as i32, fz.floor() as i32, fx.fract(), fz.fract());
@@ -444,7 +454,7 @@ impl Ground {
     /// it: one kind of ground and level under its footprint, out of starts, buildings and
     /// other scenery's blockers.
     pub(crate) fn takes(&self, x: f32, z: f32, r: f32) -> bool {
-        self.fits_in(Mode::Area, 1.0, x, z, r).is_some()
+        self.fits_in(Mode::Area, 1.0, false, x, z, r).is_some()
     }
 
     /// Whether something flat reaching `r` (a ground detail) lies at (`x`, `z`) on one
@@ -465,18 +475,32 @@ impl Ground {
     /// Whether a piece reaching `r` may lie at (`x`, `z`) for `lay`, and how likely it is
     /// kept there; none where it may not.
     fn fits(&self, lay: &Lay, x: f32, z: f32, r: f32) -> Option<f32> {
-        self.fits_in(lay.mode, lay.reach, x, z, r)
+        self.fits_in(lay.mode, lay.reach, lay.on_closed, x, z, r)
     }
 
-    fn fits_in(&self, mode: Mode, reach_cells: f32, x: f32, z: f32, r: f32) -> Option<f32> {
-        let here = self.cell(x, z);
+    /// Whether a piece reaching `r` may lie at (`x`, `z`) in `mode` (`on_closed`: rock
+    /// takes it as open ground does), and how likely it is kept there.
+    fn fits_in(
+        &self,
+        mode: Mode,
+        reach_cells: f32,
+        on_closed: bool,
+        x: f32,
+        z: f32,
+        r: f32,
+    ) -> Option<f32> {
+        let here = match self.cell(x, z) {
+            Cell::Closed(level) if on_closed => Cell::Frame(level),
+            cell => cell,
+        };
+        let cell = |x: f32, z: f32| match self.cell(x, z) {
+            Cell::Closed(level) if on_closed => Cell::Frame(level),
+            cell => cell,
+        };
         // Its footprint lies on the same ground: never over an edge, a ramp or a bank.
         let reach = r * 0.6;
         let around = [(reach, 0.0), (-reach, 0.0), (0.0, reach), (0.0, -reach)];
-        if around
-            .iter()
-            .any(|(dx, dz)| self.cell(x + dx, z + dz) != here)
-        {
+        if around.iter().any(|(dx, dz)| cell(x + dx, z + dz) != here) {
             return None;
         }
         if self
@@ -619,13 +643,16 @@ fn scatter_beside(ground: &Ground, lay: &Lay, path: &[[f32; 2]], beside: &[Laid]
     if lay.pieces.is_empty() || path.is_empty() || total <= 0.0 {
         return out;
     }
-    let middle = (lay.scale[0] + lay.scale[1]) * 0.5;
-    let widest = lay.pieces.iter().map(|p| p.radius).fold(0.0f32, f32::max) * lay.scale[1];
+    let widest = lay
+        .pieces
+        .iter()
+        .map(|p| p.radius * p.scale[1])
+        .fold(0.0f32, f32::max);
     // The ground a piece covers on average, by weight.
     let area = lay
         .pieces
         .iter()
-        .map(|p| p.weight * PI * (p.radius * middle).powi(2))
+        .map(|p| p.weight * PI * (p.radius * (p.scale[0] + p.scale[1]) * 0.5).powi(2))
         .sum::<f32>()
         / total;
     let mut field = Field::new(widest);
@@ -683,7 +710,7 @@ fn scatter_beside(ground: &Ground, lay: &Lay, path: &[[f32; 2]], beside: &[Laid]
                     pick < 0.0
                 })
                 .unwrap_or(&lay.pieces[lay.pieces.len() - 1]);
-            let scale = lay.scale[0] + (lay.scale[1] - lay.scale[0]) * size;
+            let scale = piece.scale[0] + (piece.scale[1] - piece.scale[0]) * size;
             let r = piece.radius * scale;
             if !field.free(px, pz, r) {
                 continue;
@@ -1010,7 +1037,7 @@ mod tests {
     /// (deep water) on z 64–96 west of it, and a ramp column.
     fn blocks() -> Blocks {
         let mut blocks = Blocks::flat(128);
-        let column = |w: i32| (w + MAP_HALO as i32) / BLOCK as i32;
+        let column = |w: i32| w + MAP_HALO as i32;
         for cz in column(0)..column(128) {
             for cx in column(64)..column(96) {
                 blocks.set(cx, cz, Block::ground(2));
@@ -1056,11 +1083,13 @@ mod tests {
                     scenery: "scenery.a".into(),
                     weight: 3.0,
                     radius: 0.8,
+                    scale: [0.7, 1.3],
                 },
                 Piece {
                     scenery: "scenery.b".into(),
                     weight: 1.0,
                     radius: 1.6,
+                    scale: [0.7, 1.3],
                 },
             ],
             scale: [0.7, 1.3],
@@ -1069,6 +1098,7 @@ mod tests {
             mode,
             reach: 3.0,
             seed: 7,
+            on_closed: false,
         }
     }
 
@@ -1108,7 +1138,7 @@ mod tests {
     #[test]
     fn the_forest_floor_frame_takes_pieces_but_none_reach_into_play() {
         let mut blocks = blocks();
-        let column = |w: i32| (w + MAP_HALO as i32) / BLOCK as i32;
+        let column = |w: i32| w + MAP_HALO as i32;
         for cz in column(0)..column(32) {
             for cx in column(0)..column(64) {
                 blocks.set(
@@ -1137,6 +1167,57 @@ mod tests {
                 assert_eq!(ground.cell(l.x + dx, l.z + dz), here, "{l:?}");
             }
         }
+    }
+
+    /// A set that says `onClosed` dresses rock (the frame's tops) and never water; any
+    /// other keeps off rock. A piece's own scale range holds for it alone.
+    #[test]
+    fn closed_ground_takes_only_sets_made_for_it_and_pieces_keep_their_scale() {
+        let mut blocks = blocks();
+        let column = |w: i32| w + MAP_HALO as i32;
+        for cz in column(0)..column(40) {
+            for cx in column(0)..column(60) {
+                blocks.set(
+                    cx,
+                    cz,
+                    Block {
+                        kind: BlockKind::Rock,
+                        ..Block::ground(1)
+                    },
+                );
+            }
+        }
+        let ground = Ground::new(128, blocks, Vec::new(), Vec::new(), Vec::new());
+        let mut lay = Lay {
+            density: 1.0,
+            radius: 12.0,
+            ..lay(Mode::Area)
+        };
+        lay.pieces[1].scale = [2.0, 2.5];
+        let rock = [[30.0, 20.0]];
+        assert!(scatter(&ground, &lay, &rock).is_empty(), "rock is closed");
+        let on_closed = Lay {
+            on_closed: true,
+            ..lay.clone()
+        };
+        let laid = scatter(&ground, &on_closed, &rock);
+        assert!(!laid.is_empty());
+        for l in &laid {
+            assert_eq!(ground.cell(l.x, l.z), Cell::Closed(1), "{l:?}");
+            let range = if l.scenery == "scenery.b" {
+                2.0..=2.5
+            } else {
+                0.7..=1.3
+            };
+            assert!(range.contains(&l.scale), "{l:?}");
+        }
+        // Never on water: the pond west of the plateau.
+        let pond = scatter(&ground, &on_closed, &[[32.0, 80.0]]);
+        assert!(
+            pond.iter()
+                .all(|l| !matches!(ground.cell(l.x, l.z), Cell::Water(_))),
+            "{pond:?}"
+        );
     }
 
     #[test]

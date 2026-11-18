@@ -103,6 +103,8 @@ fn fs_main(in: DetailOut) -> SceneOut {
     surface.backside = 0.0;
     surface.specular = 1.0;
     surface.model = LIGHT_STANDARD;
+    // lit as the ground under it is: its baked light too (D186), where the ground has one
+    surface = with_ground_light(surface);
     let lit = surface_light(surface, normalize(frame.eye.xyz - in.world), in.clip.xy);
 
     // The piece under its own shadow, and the shadow alone on the ground beside it.

@@ -1,8 +1,8 @@
-//! The block editor (D80): a map is shaped as columns of blocks, 4 × 4 cells each, and
-//! its heights, water and closed cells are made from them: raise and lower, set a level,
-//! paint a kind, ramps laid on a cliff's edge as objects (`ramps`, D160), diagonal cuts,
-//! kinds painted cell by cell, and the face each cliff takes. Block tools work on a dragged box or along a
-//! brush stroke. The Generated view (G) shows the world the biome makes of the blocks.
+//! The block editor (D80): a map is shaped as blocks, one per cell (D190), and its
+//! heights, water and closed cells are made from them: raise and lower, set a level, paint
+//! a kind, ramps laid on a cliff's edge as objects (`ramps`, D160), diagonal cuts, and the
+//! face each cliff takes. Block tools work on a dragged box or along a brush stroke. The
+//! Generated view (G) shows the world the biome makes of the blocks.
 //!
 //! Every edit changes the blocks, makes the map's grids from them (`Blocks::apply`) and
 //! becomes one undo step: the blocks and closed cells whole, heights and water as patches
@@ -11,19 +11,24 @@
 pub mod bases;
 pub mod cameras;
 pub mod catalog;
+pub mod curve;
 pub mod detail;
 mod features;
 pub mod gallery;
+pub mod hills;
+pub mod layout;
 pub mod lights;
 pub mod lock;
 pub mod mesh;
 mod minimap;
+pub mod outlines;
 pub mod palette;
 pub mod patch;
 pub mod picking;
 pub mod ramp;
 pub mod ramps;
 pub mod reference;
+pub mod rivers;
 pub mod scatter;
 pub mod script;
 pub mod sculpt;
@@ -38,7 +43,7 @@ use crate::map::tools::Picked;
 use crate::map::view::{Out, matrices, navigate, pick, project, step};
 use crate::theme::*;
 use canopy_content::map::MAP_HALO;
-use canopy_content::map::blocks::{BLOCK, Block, BlockKind, Blocks, Cut, MAX_LEVEL};
+use canopy_content::map::blocks::{Block, BlockKind, Blocks, Cut, MAX_LEVEL};
 use egui::{Color32, Rect, RichText, Sense, Stroke as Line, Ui, pos2};
 use glam::{Vec2, Vec3};
 
@@ -56,7 +61,7 @@ pub enum BlockTool {
     Ramp,
     /// A diagonal cut at the clicked corner (again or Shift: removed).
     Cut,
-    /// Kinds painted cell by cell (Shift: back to the block's own).
+    /// Kinds brushed cell by cell, levels kept (Shift: ground).
     Cells,
     /// Starts, amber sites and creep camps, clicked where they go.
     Place,
@@ -89,10 +94,18 @@ pub enum BlockTool {
     /// A procedural patch painted as one object (D169): its outline brushed on (Shift
     /// cuts), its recipe laying scenery and soft ground by distance from its edge.
     Patch,
+    /// Cliffs and plateaus drawn as curves (D191): an outline's points clicked down, its
+    /// level and kind in the panel (`outlines`).
+    Outline,
+    /// Rivers drawn as open curves (D191): a surface, width and depth at each point
+    /// (`rivers`).
+    River,
+    /// Hills drawn as closed curves (D191): a height and a falloff (`hills`).
+    Hill,
 }
 
 impl BlockTool {
-    const ALL: [BlockTool; 18] = [
+    const ALL: [BlockTool; 21] = [
         BlockTool::Shape,
         BlockTool::Raise,
         BlockTool::Level,
@@ -111,6 +124,9 @@ impl BlockTool {
         BlockTool::Detail,
         BlockTool::Scatter,
         BlockTool::Patch,
+        BlockTool::Outline,
+        BlockTool::River,
+        BlockTool::Hill,
     ];
 
     pub fn named(name: &str) -> Option<Self> {
@@ -139,31 +155,34 @@ impl BlockTool {
             BlockTool::Detail => "Detail",
             BlockTool::Scatter => "Scatter",
             BlockTool::Patch => "Patch",
+            BlockTool::Outline => "Outline",
+            BlockTool::River => "River",
+            BlockTool::Hill => "Hill",
         }
     }
 
     /// Whether it paints cell by cell (a radius in cells, outlines filled cell by cell).
     pub fn cellwise(self) -> bool {
-        matches!(
-            self,
-            BlockTool::Cells | BlockTool::Ground | BlockTool::Walls | BlockTool::Grass
-        )
+        matches!(self, BlockTool::Cells | BlockTool::Walls | BlockTool::Grass)
     }
 
     fn key(self) -> egui::Key {
         match self {
             // Q and E turn Select's selection (D142).
             BlockTool::Raise => egui::Key::Z,
-            BlockTool::Level => egui::Key::W,
+            // Shift W: River.
+            BlockTool::Level | BlockTool::River => egui::Key::W,
             // Shift C: Cells' kinds by whole blocks.
             BlockTool::Paint => egui::Key::C,
             BlockTool::Ramp => egui::Key::R,
             BlockTool::Cut => egui::Key::T,
             BlockTool::Cells => egui::Key::C,
             BlockTool::Place => egui::Key::P,
-            BlockTool::Round => egui::Key::O,
+            // Shift O: Outline.
+            BlockTool::Round | BlockTool::Outline => egui::Key::O,
             BlockTool::Select => egui::Key::S,
-            BlockTool::Shape => egui::Key::K,
+            // Shift K: Hill.
+            BlockTool::Shape | BlockTool::Hill => egui::Key::K,
             BlockTool::Lights => egui::Key::L,
             BlockTool::Ground => egui::Key::D,
             BlockTool::Walls => egui::Key::F,
@@ -191,7 +210,10 @@ impl BlockTool {
             | BlockTool::Cut
             | BlockTool::Place
             | BlockTool::Select
-            | BlockTool::Lights => false,
+            | BlockTool::Lights
+            | BlockTool::Outline
+            | BlockTool::River
+            | BlockTool::Hill => false,
             _ => brush,
         }
     }
@@ -379,6 +401,12 @@ pub struct RampHover {
 #[derive(Debug, Clone)]
 pub struct State {
     pub tool: BlockTool,
+    /// The map editor's mode (Layout, Terrain, Detail), kept with the map's session.
+    pub mode: toolbar::Mode,
+    /// A mode change showed another view: the scene is placed again.
+    pub restage: bool,
+    /// The Layout mode's view and readouts.
+    pub layout: layout::Layout,
     /// The toolbar's category (D142), and what its categories and subtools last held.
     pub category: toolbar::Category,
     pub memory: toolbar::Memory,
@@ -403,12 +431,18 @@ pub struct State {
     pub brush: bool,
     /// Block tools and Cells fill the loop a drag draws (B again).
     pub lasso: bool,
-    /// The brush's radius: blocks for block tools (0: one block), cells for Cells.
+    /// The brush's radius in metres: for block tools (0: the blocks the stroke crosses),
+    /// and for Cells.
     pub radius: u8,
     pub cell_radius: u8,
-    /// Shape's brush and its radius in blocks.
+    /// Shape's brush and its radius in metres.
     pub sculpt: sculpt::Sculpt,
     pub shape_radius: f32,
+    /// Ground's brush (D188): its radius in metres, how much a stroke paints (0–1) and
+    /// the outer share of the radius over which it fades.
+    pub paint_radius: f32,
+    pub paint_strength: f32,
+    pub paint_falloff: f32,
     /// Shape draws the ground's contours and where a house cannot stand.
     pub contours: bool,
     /// What Slope's last click would say (the level it levels a hill at).
@@ -430,6 +464,14 @@ pub struct State {
     pub scatter: scatter::Brush,
     /// The Patch tool (D169).
     pub patch: patch::Tool,
+    /// The Outline tool (D191).
+    pub outline: outlines::Tool,
+    /// The River and Hill tools (D191).
+    pub river: rivers::Tool,
+    pub hill: hills::Tool,
+    /// The map's blocks as last decoded, and the load they came from (for what the view
+    /// draws and hovers; edits decode them afresh).
+    decoded: Option<(Option<u64>, std::sync::Arc<Blocks>)>,
     pub drag: Option<Drag>,
     /// What the view shows: the blocks, the world generated from them (G), or where
     /// ground units can walk (H).
@@ -522,6 +564,9 @@ impl Default for State {
     fn default() -> Self {
         Self {
             tool: BlockTool::default(),
+            mode: toolbar::Mode::default(),
+            restage: false,
+            layout: layout::Layout::default(),
             category: toolbar::Category::default(),
             memory: toolbar::Memory::default(),
             script_open: false,
@@ -536,10 +581,13 @@ impl Default for State {
             cell_kind: BlockKind::Ice,
             brush: false,
             lasso: false,
-            radius: 1,
+            radius: 6,
             cell_radius: 2,
             sculpt: sculpt::Sculpt::default(),
-            shape_radius: 3.0,
+            shape_radius: 12.0,
+            paint_radius: 3.0,
+            paint_strength: 0.5,
+            paint_falloff: 0.6,
             contours: true,
             slope: slope::SlopeMode::default(),
             slope_note: None,
@@ -551,6 +599,10 @@ impl Default for State {
             detail: detail::Brush::default(),
             scatter: scatter::Brush::default(),
             patch: patch::Tool::default(),
+            outline: outlines::Tool::default(),
+            river: rivers::Tool::default(),
+            hill: hills::Tool::default(),
+            decoded: None,
             drag: None,
             view: View::Blocks,
             before: View::Blocks,
@@ -599,6 +651,45 @@ pub fn blocks_of(session: &Session) -> Option<Blocks> {
     Blocks::of(&map.authoring.terrain)?.ok()
 }
 
+/// The map's blocks as the view shows them, decoded once a load of the map (what the
+/// tools draw and hover over; an edit takes [`blocks_of`]).
+pub fn blocks_seen(session: &mut Session) -> Option<std::sync::Arc<Blocks>> {
+    if let Some((loaded, blocks)) = &session.blocks.decoded
+        && *loaded == session.loaded_at
+        && loaded.is_some()
+    {
+        return Some(blocks.clone());
+    }
+    let blocks = std::sync::Arc::new(blocks_of(session)?);
+    session.blocks.decoded = Some((session.loaded_at, blocks.clone()));
+    Some(blocks)
+}
+
+/// The map's blocks changed by `change` and checked as the map check does (outlines and
+/// curves, D191), laid again and made into its grids: one undo step, or why not.
+pub fn commit_curves(
+    session: &mut Session,
+    label: &str,
+    change: impl FnOnce(&mut Blocks) -> Result<(), String>,
+) -> Result<Option<crate::tabs::Edit>, String> {
+    let blocks = blocks_of(session).ok_or("The map has no blocks")?;
+    let mut after = blocks.clone();
+    change(&mut after)?;
+    let size = session.map.as_ref().map_or(0, |m| m.size);
+    if let Some(problem) = canopy_content::map::outline::check(&after.outlines, size)
+        .into_iter()
+        .chain(canopy_content::map::curves::check(
+            &after.curves,
+            &after.outlines,
+            size,
+        ))
+        .next()
+    {
+        return Err(problem);
+    }
+    Ok(commit(session, label, blocks, |b| *b = after))
+}
+
 /// Changes the map's blocks with `change`, makes its grids from them and returns the undo
 /// step; `blocks` is what the map holds now (or the blocks to start from).
 fn commit(
@@ -628,11 +719,17 @@ fn commit_grids(
         terrain.heights.0.clone(),
         terrain.water_heights.0.clone(),
         terrain.blocks.clone(),
-        terrain.block_paint.clone(),
         terrain.shape.clone(),
         terrain.ramps.clone(),
+        terrain.outlines.clone(),
+        terrain.blocks_base.clone(),
+        terrain.curves.clone(),
+        terrain.water_flow.0.clone(),
     );
+    let prior = blocks.clone();
     change(&mut blocks);
+    // The outlines (D191) laid over the base layer again, the edit's cells in it.
+    blocks.settle_outlines(&prior);
     match shown {
         // The drag's preview showed nearly this: only what differs is applied to it (the
         // same grids as applying the whole map).
@@ -645,64 +742,65 @@ fn commit_grids(
     let grids_same =
         !remade || (terrain.heights.0 == before.0 && terrain.water_heights.0 == before.1);
     if terrain.blocks == before.2
-        && terrain.block_paint == before.3
-        && terrain.shape == before.4
-        && terrain.ramps == before.5
+        && terrain.shape == before.3
+        && terrain.ramps == before.4
+        && terrain.outlines == before.5
+        && terrain.blocks_base == before.6
+        && terrain.curves == before.7
+        && terrain.water_flow.0 == before.8
         && grids_same
     {
         return None;
     }
     let vertices = terrain.vertices();
     let span = terrain.span();
-    let columns = span / BLOCK;
-    let mut commands = vec![
-        Command::Grid {
+    // The blocks as a patch over what changed (a block a cell, a few megabytes whole on
+    // the largest map), or whole when the map had none.
+    let blocks = terrain.blocks.clone().unwrap_or_default().0;
+    let mut commands = match &before.2 {
+        Some(old) if old.0.len() == blocks.len() => {
+            patch(&root, "terrain/blocks.grid", &old.0, &blocks, span)
+                .into_iter()
+                .collect()
+        }
+        _ => vec![Command::Grid {
             document: format!("{root}/terrain/blocks.grid"),
             element: Sample::Rgba8,
-            width: columns,
-            height: columns,
-            bytes: terrain.blocks.clone().unwrap_or_default().0,
-        },
-        Command::Grid {
-            document: format!("{root}/terrain/blocked.grid"),
-            element: Sample::U8,
             width: span,
             height: span,
-            bytes: terrain.blocked.clone().unwrap_or_default().0,
-        },
-    ];
-    if let Some(paint) = &terrain.block_paint {
-        commands.push(Command::Grid {
-            document: format!("{root}/terrain/block-paint.grid"),
-            element: Sample::U8,
-            width: span,
-            height: span,
-            bytes: paint.0.clone(),
-        });
-    }
-    // The sculpted ground (D122), whole: a few hundred kilobytes at the largest.
+            bytes: blocks,
+        }],
+    };
+    commands.push(Command::Grid {
+        document: format!("{root}/terrain/blocked.grid"),
+        element: Sample::U8,
+        width: span,
+        height: span,
+        bytes: terrain.blocked.clone().unwrap_or_default().0,
+    });
+    // The sculpted ground (D122), whole: a few megabytes at the largest.
     if let Some(shape) = &terrain.shape
-        && terrain.shape != before.4
+        && terrain.shape != before.3
     {
         commands.push(Command::Grid {
             document: format!("{root}/terrain/shape.grid"),
             element: Sample::I16,
-            width: columns + 1,
-            height: columns + 1,
+            width: canopy_content::map::shape::corners(terrain.size) as u32,
+            height: canopy_content::map::shape::corners(terrain.size) as u32,
             bytes: shape.0.clone(),
         });
-    } else if terrain.shape.is_none() && before.4.is_some() {
+    } else if terrain.shape.is_none() && before.3.is_some() {
         commands.push(Command::Delete {
             document: format!("{root}/terrain/shape.grid"),
         });
     }
     // The ramps (D160), whole: a few lines of JSON.
-    if terrain.ramps != before.5 {
+    if terrain.ramps != before.4 {
         let document = format!("{root}/{}", canopy_content::map::package::RAMPS_FILE);
         let value = serde_json::to_value(&terrain.ramps).unwrap_or_default();
         commands.push(if terrain.ramps.is_empty() {
             Command::Delete { document }
-        } else if before.5.is_empty() {
+        } else if before.4.is_empty() {
             Command::Create {
                 document,
                 value: serde_json::json!({ "ramps": value }),
@@ -715,6 +813,74 @@ fn commit_grids(
                 at: None,
             }
         });
+    }
+    // The outlines (D191), whole: a few lines of JSON.
+    if terrain.outlines != before.5 {
+        let document = format!("{root}/{}", canopy_content::map::package::OUTLINES_FILE);
+        let value = serde_json::to_value(&terrain.outlines).unwrap_or_default();
+        commands.push(if terrain.outlines.is_empty() {
+            Command::Delete { document }
+        } else if before.5.is_empty() {
+            Command::Create {
+                document,
+                value: serde_json::json!({ "outlines": value }),
+            }
+        } else {
+            Command::Set {
+                document,
+                pointer: "/outlines".into(),
+                value,
+                at: None,
+            }
+        });
+    }
+    // The lakes, ramps on outlines, rivers and hills (D191), whole: a few lines of JSON.
+    if terrain.curves != before.7 {
+        let document = format!("{root}/{}", canopy_content::map::package::CURVES_FILE);
+        let value = serde_json::to_value(&terrain.curves).unwrap_or_default();
+        commands.push(if terrain.curves.is_empty() {
+            Command::Delete { document }
+        } else if before.7.is_empty() {
+            Command::Create { document, value }
+        } else {
+            Command::Set {
+                document,
+                pointer: String::new(),
+                value,
+                at: None,
+            }
+        });
+    }
+    // The rivers' flow (D191), whole when it changed.
+    if terrain.water_flow.0 != before.8 {
+        commands.push(Command::Grid {
+            document: format!("{root}/terrain/water-flow.grid"),
+            element: Sample::Rgba8,
+            width: span,
+            height: span,
+            bytes: terrain.water_flow.0.clone(),
+        });
+    }
+    // The base layer under them, as a patch over what changed (whole when it is new).
+    if terrain.blocks_base != before.6 {
+        let document = format!("{root}/{}", canopy_content::map::package::BLOCKS_BASE_FILE);
+        match (&before.6, &terrain.blocks_base) {
+            (_, None) => commands.push(Command::Delete { document }),
+            (Some(old), Some(new)) if old.0.len() == new.0.len() => commands.extend(patch(
+                &root,
+                canopy_content::map::package::BLOCKS_BASE_FILE,
+                &old.0,
+                &new.0,
+                span,
+            )),
+            (_, Some(new)) => commands.push(Command::Grid {
+                document,
+                element: Sample::Rgba8,
+                width: span,
+                height: span,
+                bytes: new.0.clone(),
+            }),
+        }
     }
     for (file, old, new) in [
         ("terrain/heights.grid", &before.0, &terrain.heights.0),
@@ -796,7 +962,7 @@ pub fn set_shape(
     let blocks = blocks_of(session)?;
     commit(session, "Set ground shape", blocks, |blocks| {
         let n = blocks.corners() as i32;
-        let b = BLOCK as f32;
+        let b = canopy_content::map::shape::SHAPE_STEP as f32;
         let halo = MAP_HALO as f32;
         let i0 = ((from[0] + halo) / b).round() as i32;
         let j0 = ((from[1] + halo) / b).round() as i32;
@@ -904,14 +1070,13 @@ fn inside(p: Vec2, path: &[[f32; 2]]) -> bool {
     odd
 }
 
-/// The centre of column (`x`, `z`) in world cells.
+/// The centre of block (`x`, `z`) in world cells.
 fn centre(x: i32, z: i32) -> Vec2 {
-    let b = BLOCK as f32;
     let halo = MAP_HALO as f32;
-    Vec2::new((x as f32 + 0.5) * b - halo, (z as f32 + 0.5) * b - halo)
+    Vec2::new(x as f32 + 0.5 - halo, z as f32 + 0.5 - halo)
 }
 
-/// The columns an op works on: its box, or those within its brush of its stroke.
+/// The blocks an op works on: its box, or those within its brush of its stroke.
 pub fn footprint(blocks: &Blocks, op: &BlockOp) -> Vec<(i32, i32)> {
     // An outline filled: every column whose centre is inside it.
     if op.fill && op.path.len() >= 3 && !op.tool.cellwise() {
@@ -928,7 +1093,7 @@ pub fn footprint(blocks: &Blocks, op: &BlockOp) -> Vec<(i32, i32)> {
     if !op.tool.strokes(op.brush) || op.path.is_empty() {
         return area(op.from, op.to).collect();
     }
-    let reach = op.radius.max(0.0) * BLOCK as f32 + BLOCK as f32 * 0.5;
+    let reach = op.radius.max(0.0) + 0.5;
     let path = &op.path;
     let (lo, hi) = path.iter().fold(
         (Vec2::splat(f32::MAX), Vec2::splat(f32::MIN)),
@@ -944,7 +1109,7 @@ pub fn footprint(blocks: &Blocks, op: &BlockOp) -> Vec<(i32, i32)> {
 /// The cells Cells paints: within its radius of the stroke, or inside the filled outline.
 fn cell_footprint(blocks: &Blocks, op: &BlockOp) -> Vec<(i32, i32)> {
     let halo = MAP_HALO as i32;
-    let n = blocks.cells() as i32;
+    let n = blocks.side as i32;
     let reach = op.radius.max(0.5);
     let (lo, hi) = op.path.iter().fold(
         (Vec2::splat(f32::MAX), Vec2::splat(f32::MIN)),
@@ -979,10 +1144,10 @@ fn cell_footprint(blocks: &Blocks, op: &BlockOp) -> Vec<(i32, i32)> {
 
 /// The step `op` makes of the session's blocks (none when nothing changes).
 pub fn apply(session: &mut Session, op: &BlockOp) -> Option<crate::tabs::Edit> {
-    if matches!(
-        op.tool,
-        BlockTool::Ground | BlockTool::Walls | BlockTool::Grass
-    ) {
+    if op.tool == BlockTool::Ground {
+        return paint_ground(session, op);
+    }
+    if matches!(op.tool, BlockTool::Walls | BlockTool::Grass) {
         return paint_cells(session, op);
     }
     let blocks = blocks_of(session)?;
@@ -996,7 +1161,7 @@ pub fn apply(session: &mut Session, op: &BlockOp) -> Option<crate::tabs::Edit> {
         BlockTool::Ramp if reverse => "Remove a ramp",
         BlockTool::Ramp => "Ramp",
         BlockTool::Cut => "Cut a block",
-        BlockTool::Cells if reverse => "Clear painted cells",
+        BlockTool::Cells if reverse => "Paint cells ground",
         BlockTool::Cells => "Paint cells",
         BlockTool::Place
         | BlockTool::Select
@@ -1006,7 +1171,10 @@ pub fn apply(session: &mut Session, op: &BlockOp) -> Option<crate::tabs::Edit> {
         | BlockTool::Grass
         | BlockTool::Detail
         | BlockTool::Scatter
-        | BlockTool::Patch => {
+        | BlockTool::Patch
+        | BlockTool::Outline
+        | BlockTool::River
+        | BlockTool::Hill => {
             return None;
         }
         BlockTool::Round if reverse => "Uncut corners",
@@ -1033,7 +1201,7 @@ pub fn apply(session: &mut Session, op: &BlockOp) -> Option<crate::tabs::Edit> {
 
 /// The ground (Ground), the walls' texture (Walls, D125) or the grass (Grass, D127)
 /// painted cell by cell along `op`'s stroke (and its mirror's), as one undo step writing
-/// `terrain/ground.grid`, `terrain/walls.grid` or `terrain/grass-cover.grid`.
+/// `terrain/walls.grid` or `terrain/grass-cover.grid`.
 fn paint_cells(session: &mut Session, op: &BlockOp) -> Option<crate::tabs::Edit> {
     let blocks = blocks_of(session)?;
     let size = session.map.as_ref().map_or(0, |m| m.size);
@@ -1052,8 +1220,7 @@ fn paint_cells(session: &mut Session, op: &BlockOp) -> Option<crate::tabs::Edit>
     let value = if op.reverse { 0 } else { op.ground };
     let (grid, file) = match op.tool {
         BlockTool::Walls => (&mut terrain.walls, "walls"),
-        BlockTool::Grass => (&mut terrain.grass_cover, "grass-cover"),
-        _ => (&mut terrain.ground, "ground"),
+        _ => (&mut terrain.grass_cover, "grass-cover"),
     };
     let ground = grid.get_or_insert_with(|| canopy_content::map::grid::Grid(vec![0; span * span]));
     if ground.0.len() != span * span {
@@ -1078,10 +1245,8 @@ fn paint_cells(session: &mut Session, op: &BlockOp) -> Option<crate::tabs::Edit>
     let label = match (op.tool, op.reverse) {
         (BlockTool::Walls, true) => "Walls back to the biome's",
         (BlockTool::Walls, false) => "Paint walls",
-        (BlockTool::Grass, true) => "Clear grass",
-        (BlockTool::Grass, false) => "Paint grass",
-        (_, true) => "Ground back to the base",
-        (_, false) => "Paint the ground",
+        (_, true) => "Clear grass",
+        (_, false) => "Paint grass",
     };
     Some(step(
         session,
@@ -1094,6 +1259,114 @@ fn paint_cells(session: &mut Session, op: &BlockOp) -> Option<crate::tabs::Edit>
             bytes,
         }],
     ))
+}
+
+/// The Ground brush (D188): paints the chosen layer's weight (`op.ground`, the biome's
+/// layer index) over the paint's samples within the stroke's radius (or inside its filled
+/// outline), by the brush's strength and falloff (`op.sculpt`); the other layers give way
+/// by as much. Shift (`op.reverse`), or the base layer, takes every layer back towards the
+/// base. Writes `terrain/paint.grid`.
+fn paint_ground(session: &mut Session, op: &BlockOp) -> Option<crate::tabs::Edit> {
+    use canopy_content::map::paint::{PAINT_PER_CELL, Paint};
+    let blocks = blocks_of(session)?;
+    let size = session.map.as_ref().map_or(0, |m| m.size);
+    let symmetry = session.blocks.symmetry;
+    let mut ops = vec![op.clone()];
+    if symmetry != Symmetry::None {
+        ops.push(symmetry.op(op, size, blocks.side as i32));
+    }
+    let brush = op.sculpt.clone().unwrap_or_default();
+    let (strength, falloff) = (brush.strength.clamp(0.0, 1.0), brush.falloff);
+    let reach = op.radius.max(0.25);
+    let root = session.root.clone();
+    let map = session.map.as_mut()?;
+    let terrain = &mut map.authoring.terrain;
+    let mut paint = terrain
+        .weights
+        .as_ref()
+        .and_then(|g| Paint::decode(g, terrain.size).ok())
+        .unwrap_or_else(|| Paint::empty(terrain.size, 0));
+    let side = paint.side;
+    let layer = usize::from(op.ground);
+    let erase = op.reverse || layer == 0;
+    if !erase {
+        paint.ensure(layer);
+    }
+    // The samples within reach of any stroke, each with the brush's strongest weight there.
+    let per = PAINT_PER_CELL as f32;
+    let halo = MAP_HALO as f32;
+    let mut touched: std::collections::BTreeMap<usize, f32> = std::collections::BTreeMap::new();
+    for o in &ops {
+        if o.path.is_empty() {
+            continue;
+        }
+        let (lo, hi) = o.path.iter().fold(
+            (Vec2::splat(f32::MAX), Vec2::splat(f32::MIN)),
+            |(lo, hi), p| (lo.min(Vec2::from_array(*p)), hi.max(Vec2::from_array(*p))),
+        );
+        let pad = if o.fill { 0.0 } else { reach };
+        let index = |v: f32| ((v + halo) * per).floor() as i64;
+        let (i0, i1) = (
+            index(lo.x - pad).max(0),
+            (index(hi.x + pad) + 1).min(side as i64 - 1),
+        );
+        let (j0, j1) = (
+            index(lo.y - pad).max(0),
+            (index(hi.y + pad) + 1).min(side as i64 - 1),
+        );
+        for j in j0..=j1 {
+            for i in i0..=i1 {
+                let at = Vec2::from_array(Paint::at(i as usize, j as usize));
+                let w = if o.fill {
+                    if inside(at, &o.path) { 1.0 } else { 0.0 }
+                } else {
+                    sculpt::weight(to_path(at, &o.path), reach, falloff)
+                } * strength;
+                if w > 0.0 {
+                    let k = j as usize * side + i as usize;
+                    let e = touched.entry(k).or_insert(0.0);
+                    *e = e.max(w);
+                }
+            }
+        }
+    }
+    let before = paint.layers.clone();
+    for (&k, &t) in &touched {
+        for (c, slice) in paint.layers.iter_mut().enumerate() {
+            let v = f32::from(slice[k]);
+            slice[k] = if !erase && c + 1 == layer {
+                (v + (255.0 - v) * t).round() as u8
+            } else {
+                (v * (1.0 - t)).round() as u8
+            };
+        }
+    }
+    if paint.layers == before {
+        return None;
+    }
+    let grid = paint.encode();
+    let rows = Paint::rows(&grid, terrain.size);
+    terrain.weights = (!grid.0.is_empty()).then(|| grid.clone());
+    session.own = true;
+    session.stale = true;
+    let label = if erase {
+        "Ground back to the base"
+    } else {
+        "Paint the ground"
+    };
+    let document = format!("{root}/terrain/paint.grid");
+    let command = if grid.0.is_empty() {
+        Command::Delete { document }
+    } else {
+        Command::Grid {
+            document,
+            element: Sample::U8,
+            width: side as u32,
+            height: rows,
+            bytes: grid.0,
+        }
+    };
+    Some(step(session, label, vec![command]))
 }
 
 /// `op`, then its mirror `twin`: a column both reach is raised or lowered once (a plateau
@@ -1109,7 +1382,7 @@ fn change_mirrored(
     // A ramp and its twin are checked together, then laid.
     if op.tool == BlockTool::Ramp {
         let side = blocks.side as i32;
-        let size = (side as u32 * BLOCK).saturating_sub(2 * MAP_HALO);
+        let size = (side as u32).saturating_sub(2 * MAP_HALO);
         let symmetry = if twin.is_some() {
             symmetry
         } else {
@@ -1204,8 +1477,8 @@ fn change(blocks: &mut Blocks, op: &BlockOp, start: Block) {
             let (x, z) = op.to;
             if let (Some(mut b), Some(p)) = (blocks.get(x, z), op.point) {
                 let halo = MAP_HALO as f32;
-                let u = (p[0] + halo) / BLOCK as f32 - x as f32;
-                let v = (p[1] + halo) / BLOCK as f32 - z as f32;
+                let u = p[0] + halo - x as f32;
+                let v = p[1] + halo - z as f32;
                 let corner = match (u > 0.5, v > 0.5) {
                     (false, false) => Cut::NorthWest,
                     (true, false) => Cut::NorthEast,
@@ -1221,17 +1494,20 @@ fn change(blocks: &mut Blocks, op: &BlockOp, start: Block) {
             }
         }
         BlockTool::Cells => {
-            let b = BLOCK as i32;
-            for (cx, cz) in cell_footprint(blocks, op) {
-                // A cell painted its own block's kind keeps no paint of its own.
-                let own = blocks.at(cx / b, cz / b).kind;
-                let kind = (!reverse && op.kind != own).then_some(op.kind);
-                blocks.paint_cell(cx, cz, kind);
+            let kind = if reverse { BlockKind::Ground } else { op.kind };
+            for (x, z) in cell_footprint(blocks, op) {
+                if let Some(mut b) = blocks.get(x, z) {
+                    b.kind = kind;
+                    blocks.set(x, z, b);
+                }
             }
         }
         BlockTool::Place
         | BlockTool::Select
         | BlockTool::Shape
+        | BlockTool::Outline
+        | BlockTool::River
+        | BlockTool::Hill
         | BlockTool::Lights
         | BlockTool::Ground
         | BlockTool::Walls
@@ -1672,17 +1948,20 @@ fn placed(map: &canopy_content::map::UtcMap) -> Vec<(Picked, String, f64, f64)> 
     out
 }
 
-/// A drag of the selection by `delta`, snapped: whole blocks when a building, a start or
-/// a node moves, so they stay on the building lattice; otherwise as fine as Place is set.
+/// A drag of the selection by `delta`, snapped: by the building lattice (2 cells) when a
+/// building, a start or a node moves, so they stay on it; otherwise as Place is set (4
+/// cells, or a cell).
 fn snapped_delta(
     session: &Session,
     content: Option<&canopy_content::Content>,
     delta: (f64, f64),
 ) -> (f64, f64) {
-    let step = if lattice(session, content) || !session.blocks.fine {
+    let step = if lattice(session, content) {
         2.0
-    } else {
+    } else if session.blocks.fine {
         1.0
+    } else {
+        4.0
     };
     (
         (delta.0 / step).round() * step,
@@ -2226,8 +2505,9 @@ fn place(
 
 /// The block view of `session`; `texture` is the scene's last picture.
 /// The arrow keys nudge Select's selection as seen on screen (Left and Right across the
-/// view, Up away from the viewer, each along the world axis nearest that way): a block
-/// per press, a cell with Shift (buildings, starts and nodes always a block), by the
+/// view, Up away from the viewer, each along the world axis nearest that way): 4 cells a
+/// press, a cell with Shift (buildings, starts and nodes always 2 cells, the building
+/// lattice), by the
 /// drag's rules: refused, with the reason, where something may not stand. Presses in a
 /// row on one selection fold into one undo step.
 #[allow(clippy::too_many_arguments)]
@@ -2269,10 +2549,12 @@ fn nudge(
             matches!(e, egui::Event::Key { key: k, pressed: true, modifiers, .. }
                 if *k == key && modifiers.shift)
         });
-    let cells = if shift && !lattice(session, content) {
+    let cells = if lattice(session, content) {
+        2.0
+    } else if shift {
         1.0
     } else {
-        2.0
+        4.0
     };
     let (dx, dz) = if way.x.abs() >= way.y.abs() {
         (way.x.signum(), 0.0)
@@ -2542,16 +2824,22 @@ pub fn show(
         _ => None,
     };
     let full = ui.available_rect_before_wrap();
-    let response = ui.allocate_rect(full, Sense::click_and_drag());
+    let mut response = ui.allocate_rect(full, Sense::click_and_drag());
     ui.painter_at(full).rect_filled(full, 0, RAISED);
     session.blocks.reference.restore(&session.root);
+    // Layout (D191) draws the map from above itself: no scene, no reference, no split.
+    let plan_mode = session.blocks.mode == toolbar::Mode::Layout;
     // With a reference picture shown, the view takes the picture's shape (each pane of
     // the split view does), so the picture covers exactly what is rendered.
-    let aspect = session.blocks.reference.aspect();
+    let aspect = if plan_mode {
+        None
+    } else {
+        session.blocks.reference.aspect()
+    };
     let letterbox = |r: Rect| reference::letterbox(r, aspect);
     // The split view: the blocks on the left, the generated world on the right; the pane
     // under the pointer is the one worked in (kept through a drag).
-    let split = session.blocks.view == View::Split;
+    let split = !plan_mode && session.blocks.view == View::Split;
     let panes = split.then(|| {
         let middle = full.center().x;
         (
@@ -2622,6 +2910,7 @@ pub fn show(
                     .graphics(|g| g.get(ui.layer_id()).map_or(0, |l| l.next_idx().0)),
             );
         }
+        None if plan_mode => {}
         None => {
             if let Some(texture) = texture {
                 painter.image(texture, rect, uv, Color32::WHITE);
@@ -2642,24 +2931,60 @@ pub fn show(
         }
     }
     let input = ui.input(|i| i.clone());
+    // With a selection, the arrows nudge it (below) instead of moving the camera.
+    let nudging = session.blocks.tool == BlockTool::Select && !session.blocks.selection.is_empty();
+    // Layout's map sheet, under everything the tools draw; Space and a left drag pan it,
+    // and the tools leave that drag alone.
+    if plan_mode {
+        let panning = layout::navigate(
+            &input,
+            &response,
+            rect,
+            &mut session.blocks.layout,
+            map_size,
+            !nudging,
+        );
+        if panning {
+            use egui::response::Flags;
+            response.flags.remove(
+                Flags::CLICKED | Flags::DRAG_STARTED | Flags::DRAGGED | Flags::DRAG_STOPPED,
+            );
+        }
+        layout::draw(ui.ctx(), &painter, session, content, rect);
+    }
     let Some(map) = session.map.as_ref() else {
         return out;
     };
     let ground =
         crate::map::tools::ground_at(map, session.camera.focus[0], session.camera.focus[1]);
-    let (eye, _, view_projection) = matrices(
-        &session.camera,
-        ground,
-        rect.width() / rect.height().max(1.0),
-    );
+    let plan = plan_mode.then_some(session.blocks.layout.plan);
+    let (eye, view_projection) = match plan {
+        Some(plan) => plan.matrices(rect),
+        None => {
+            let (eye, _, view_projection) = matrices(
+                &session.camera,
+                ground,
+                rect.width() / rect.height().max(1.0),
+            );
+            (eye, view_projection)
+        }
+    };
+    // The ground and the pointer's ray under a screen point: down through the plan in
+    // Layout, from the eye in 3D.
+    let pick_at = move |session: &Session, o: egui::Pos2| match plan {
+        Some(plan) => session.map.as_ref().map(|m| plan.ground(m, rect, o)),
+        None => pick(session, view_projection, eye, rect, o),
+    };
+    let ray_at = move |o: egui::Pos2| match plan {
+        Some(plan) => plan.ray(rect, o),
+        None => picking::Ray::through(view_projection, eye, rect, o),
+    };
     // A mission map's Tech view (U) stands in for the map while it shows.
     let tech = session.mission.as_ref().is_some_and(|m| m.step.is_some());
     if !tech && session.blocks.view == View::Tech {
         session.blocks.view = session.blocks.before;
     }
-    // With a selection, the arrows nudge it (below) instead of moving the camera.
-    let nudging = session.blocks.tool == BlockTool::Select && !session.blocks.selection.is_empty();
-    if session.blocks.view != View::Tech {
+    if !plan_mode && session.blocks.view != View::Tech {
         navigate(
             &input,
             &response,
@@ -2674,7 +2999,12 @@ pub fn show(
     // the pointer is, unless a field is being typed in.
     if !input.modifiers.command && !ui.ctx().egui_wants_keyboard_input() {
         let view = session.blocks.view;
-        let next = if input.key_pressed(egui::Key::G) {
+        let next = if plan_mode {
+            if input.key_pressed(egui::Key::X) {
+                session.blocks.fine = !session.blocks.fine;
+            }
+            None
+        } else if input.key_pressed(egui::Key::G) {
             Some(match view {
                 View::Generated => View::Blocks,
                 _ => View::Generated,
@@ -2728,8 +3058,17 @@ pub fn show(
     let mut turn = None;
     if response.hovered() && !input.modifiers.command && !typing {
         for tool in BlockTool::ALL {
-            // Paint shares C with Cells (Shift C), Patch U with Scatter (Shift U).
-            if tool != BlockTool::Paint && tool != BlockTool::Patch && input.key_pressed(tool.key())
+            // Paint shares C with Cells (Shift C), Patch U with Scatter (Shift U), Outline
+            // O with Round (Shift O), River W with Level (Shift W), Hill K with Shape
+            // (Shift K).
+            if !matches!(
+                tool,
+                BlockTool::Paint
+                    | BlockTool::Patch
+                    | BlockTool::Outline
+                    | BlockTool::River
+                    | BlockTool::Hill
+            ) && input.key_pressed(tool.key())
             {
                 // The key's own modifiers: held Shift as the key went down.
                 let shifted = input.modifiers.shift
@@ -2754,6 +3093,12 @@ pub fn show(
                     };
                 } else if tool == BlockTool::Scatter && shifted {
                     toolbar::enter_sub(&mut session.blocks, toolbar::Sub::Patch);
+                } else if tool == BlockTool::Round && shifted {
+                    toolbar::enter_sub(&mut session.blocks, toolbar::Sub::Outlines);
+                } else if tool == BlockTool::Level && shifted {
+                    toolbar::enter_sub(&mut session.blocks, toolbar::Sub::Rivers);
+                } else if tool == BlockTool::Shape && shifted {
+                    toolbar::enter_sub(&mut session.blocks, toolbar::Sub::Hills);
                 } else if tool == BlockTool::Place {
                     // P: Gameplay's placing.
                     toolbar::enter_sub(&mut session.blocks, toolbar::Sub::Gameplay);
@@ -2820,7 +3165,7 @@ pub fn show(
             if state.tool.cellwise() {
                 state.cell_radius = (state.cell_radius as i32 + grow).clamp(1, 16) as u8;
             } else if state.tool == BlockTool::Shape {
-                state.shape_radius = (state.shape_radius + grow as f32 * 0.5).clamp(0.5, 16.0);
+                state.shape_radius = (state.shape_radius + grow as f32 * 2.0).clamp(2.0, 64.0);
             } else if state.tool == BlockTool::Detail {
                 state.detail.radius =
                     (state.detail.radius + grow as f32 * 0.5).clamp(0.0, detail::WIDEST);
@@ -2830,16 +3175,23 @@ pub fn show(
             } else if state.tool == BlockTool::Patch {
                 state.patch.radius = (state.patch.radius + grow as f32).clamp(1.0, patch::WIDEST);
             } else if state.tool == BlockTool::Ramp {
-                use canopy_content::map::ramp::MOST;
-                state.ramp.width = (state.ramp.width as i32 + grow).clamp(1, MOST as i32) as u8;
+                use canopy_content::map::ramp::{LEAST, MOST};
+                state.ramp.width =
+                    (state.ramp.width as i32 + 2 * grow).clamp(LEAST as i32, MOST as i32) as u8;
             } else {
-                state.radius = (state.radius as i32 + grow).clamp(0, 8) as u8;
+                state.radius = (state.radius as i32 + grow * 2).clamp(0, 32) as u8;
             }
         }
-        // 1–7: the toolbar's categories (D142).
-        for category in toolbar::Category::ALL {
-            if input.key_pressed(category.key()) {
-                toolbar::enter(&mut session.blocks, category);
+        // 1–9: the mode's toolbar, top to bottom (D142); F1–F3 the modes.
+        let categories = session.blocks.mode.categories();
+        for (key, category) in toolbar::NUMBERS.iter().zip(categories) {
+            if input.key_pressed(*key) && !input.modifiers.shift {
+                toolbar::enter(&mut session.blocks, *category);
+            }
+        }
+        for mode in toolbar::Mode::ALL {
+            if input.key_pressed(mode.key()) {
+                toolbar::enter_mode(&mut session.blocks, mode);
             }
         }
         toolbar::reconcile(&mut session.blocks);
@@ -2870,16 +3222,17 @@ pub fn show(
     let pointer = response.hover_pos().or(response.interact_pointer_pos());
     // Picking: the ground under the pointer, nudged a little back towards the camera so a
     // block's top is chosen rather than the foot of the cliff below it.
-    let hit = pointer
-        .and_then(|p| pick(session, view_projection, eye, rect, p))
-        .map(|p| {
+    let hit = pointer.and_then(|p| match plan {
+        Some(_) => pick_at(session, p),
+        None => pick(session, view_projection, eye, rect, p).map(|p| {
             let back = (eye - p).normalize_or_zero();
             p + back * 0.15
-        });
+        }),
+    });
     let column = hit.map(|p| (blocks.column_at(p.x, p.z), p));
     let shift = input.modifiers.shift;
     // Select picks by the pointer's ray (`picking`): what is seen there, raised or not.
-    let ray = pointer.map(|p| picking::Ray::through(view_projection, eye, rect, p));
+    let ray = pointer.map(ray_at);
     session.blocks.last_view = Some((view_projection, rect));
     // A model box's edges, projected.
     let wire = |b: &picking::Bounds, color: Color32| {
@@ -2905,9 +3258,8 @@ pub fn show(
         }
     };
 
-    // A block's top outline, projected.
+    // A box of blocks' top outline, projected.
     let outline = |(x, z): (i32, i32), (x2, z2): (i32, i32), color: Color32| {
-        let b = BLOCK as f32;
         let halo = MAP_HALO as f32;
         let (x0, x1) = (x.min(x2), x.max(x2) + 1);
         let (z0, z1) = (z.min(z2), z.max(z2) + 1);
@@ -2922,7 +3274,7 @@ pub fn show(
                 project(
                     view_projection,
                     rect,
-                    Vec3::new(cx as f32 * b - halo, y, cz as f32 * b - halo),
+                    Vec3::new(cx as f32 - halo, y, cz as f32 - halo),
                 )
             })
             .collect();
@@ -2934,9 +3286,8 @@ pub fn show(
     let state = &session.blocks;
     let strokes = state.tool.strokes(state.brush || state.lasso);
     let radius = match state.tool {
-        BlockTool::Cells | BlockTool::Ground | BlockTool::Walls | BlockTool::Grass => {
-            state.cell_radius as f32
-        }
+        BlockTool::Cells | BlockTool::Walls | BlockTool::Grass => state.cell_radius as f32,
+        BlockTool::Ground => state.paint_radius,
         BlockTool::Shape => state.shape_radius,
         BlockTool::Detail => state.detail.radius,
         BlockTool::Scatter => state.scatter.radius,
@@ -2975,12 +3326,16 @@ pub fn show(
         painter.add(egui::Shape::line(points, Line::new(2.0, color)));
     };
     let preview = |op: &BlockOp, color: Color32| {
-        if op.tool == BlockTool::Shape {
+        if matches!(op.tool, BlockTool::Shape | BlockTool::Ground) && !op.fill {
             // The brush on the surface, in gold: its reach, and where it starts to fade.
             let color = Color32::from_rgba_unmultiplied(255, 214, 120, color.a());
             if let Some(q) = op.path.last() {
                 let at = Vec3::new(q[0], 0.0, q[1]);
-                let reach = op.radius.max(0.25) * BLOCK as f32;
+                let reach = if op.tool == BlockTool::Ground {
+                    op.radius.max(0.25)
+                } else {
+                    op.radius.max(1.0)
+                };
                 ring(at, reach, color);
                 let falloff = op.sculpt.as_ref().map_or(0.0, |s| s.falloff);
                 if falloff > 0.05 && falloff < 0.95 {
@@ -3009,8 +3364,36 @@ pub fn show(
             );
             return;
         }
-        for (x, z) in footprint(&blocks, op) {
-            outline((x, z), (x, z), color);
+        // A box's outline; a brush's or lasso's blocks by the edges round them.
+        if !op.tool.strokes(op.brush) || op.path.is_empty() {
+            outline(op.from, op.to, color);
+            return;
+        }
+        let cells: std::collections::BTreeSet<(i32, i32)> =
+            footprint(&blocks, op).into_iter().collect();
+        let halo = MAP_HALO as f32;
+        for &(x, z) in &cells {
+            let y = mesh::top(blocks.at(x, z)) + 0.05;
+            let at = |cx: i32, cz: i32| {
+                project(
+                    view_projection,
+                    rect,
+                    Vec3::new(cx as f32 - halo, y, cz as f32 - halo),
+                )
+            };
+            for ((dx, dz), a, c) in [
+                ((0, -1), (x, z), (x + 1, z)),
+                ((1, 0), (x + 1, z), (x + 1, z + 1)),
+                ((0, 1), (x, z + 1), (x + 1, z + 1)),
+                ((-1, 0), (x, z), (x, z + 1)),
+            ] {
+                if cells.contains(&(x + dx, z + dz)) {
+                    continue;
+                }
+                if let (Some(p), Some(q)) = (at(a.0, a.1), at(c.0, c.1)) {
+                    painter.line_segment([p, q], Line::new(2.0, color));
+                }
+            }
         }
     };
     let symmetry = state.symmetry;
@@ -3043,13 +3426,21 @@ pub fn show(
             ),
         radius,
         slope: state.slope,
-        sculpt: (state.tool == BlockTool::Shape).then(|| {
-            let mut s = state.sculpt.clone();
-            if shift && s.brush == sculpt::Brush::Raise {
-                s.brush = sculpt::Brush::Lower;
+        sculpt: match state.tool {
+            BlockTool::Shape => {
+                let mut s = state.sculpt.clone();
+                if shift && s.brush == sculpt::Brush::Raise {
+                    s.brush = sculpt::Brush::Lower;
+                }
+                Some(s)
             }
-            s
-        }),
+            BlockTool::Ground => Some(sculpt::Sculpt {
+                strength: state.paint_strength,
+                falloff: state.paint_falloff,
+                ..sculpt::Sculpt::default()
+            }),
+            _ => None,
+        },
         ..BlockOp::new(state.tool, (0, 0), (0, 0))
     };
     // Slope clears old hills: whatever hill the pointer is on, whole (no width, no lasso).
@@ -3206,7 +3597,7 @@ pub fn show(
             }
         }
         (None, Some((c, p))) => match state.tool {
-            BlockTool::Lights => {}
+            BlockTool::Lights | BlockTool::Outline | BlockTool::River | BlockTool::Hill => {}
             BlockTool::Cells | BlockTool::Ground | BlockTool::Walls | BlockTool::Grass => {
                 ring(p, radius.max(0.5), Color32::from_white_alpha(200))
             }
@@ -3425,9 +3816,9 @@ pub fn show(
         && let Some((_, p)) = column
         && let Some(cm) = blocks.shape.as_ref()
     {
-        let reach = session.blocks.shape_radius.max(0.25) * BLOCK as f32 + 24.0;
+        let reach = session.blocks.shape_radius.max(1.0) + 24.0;
         let halo = MAP_HALO as f32;
-        let last = blocks.cells() as i32;
+        let last = blocks.side as i32;
         let (x0, z0) = (
             ((p.x - reach + halo).floor() as i32).clamp(0, last),
             ((p.z - reach + halo).floor() as i32).clamp(0, last),
@@ -3597,8 +3988,15 @@ pub fn show(
 
     // Ramp is a stamp: no drag, a click (or a press let go) lays it where it shows.
     let stamping = session.blocks.tool == BlockTool::Ramp;
+    // The Outline, River and Hill tools take their own clicks and drags (`outlines::show`,
+    // `curve::show`).
+    let outlining = matches!(
+        session.blocks.tool,
+        BlockTool::Outline | BlockTool::River | BlockTool::Hill
+    );
     if response.drag_started_by(egui::PointerButton::Primary)
         && !stamping
+        && !outlining
         && !session.blocks.dismissing
         && let Some((c, p)) = column
     {
@@ -3606,14 +4004,14 @@ pub fn show(
         // time it counts as a drag: what was pressed on is what moves.
         let origin = input.pointer.press_origin();
         let (c, p) = origin
-            .and_then(|o| pick(session, view_projection, eye, rect, o))
+            .and_then(|o| pick_at(session, o))
             .map_or((c, p), |o| (blocks.column_at(o.x, o.z), o));
         // Select: a drag that begins on the selection (by the ray) takes hold of it where
         // the ray meets it.
         let grab = origin
             .filter(|_| session.blocks.tool == BlockTool::Select)
             .and_then(|o| {
-                let ray = picking::Ray::through(view_projection, eye, rect, o);
+                let ray = ray_at(o);
                 let item = picking::under(session, &ray, Some(p))?;
                 if !session.blocks.selection.contains(&item) {
                     return None;
@@ -3625,7 +4023,7 @@ pub fn show(
             });
         let start = grab
             .zip(origin)
-            .and_then(|(y, o)| picking::Ray::through(view_projection, eye, rect, o).on_plane(y))
+            .and_then(|(y, o)| ray_at(o).on_plane(y))
             .map_or([p.x, p.z], |q| [q.x, q.z]);
         // Patch: a drag from the held patch's handle moves it.
         if session.blocks.tool == BlockTool::Patch {
@@ -3639,10 +4037,11 @@ pub fn show(
         });
     }
     let mut finished = None;
-    if response.drag_stopped_by(egui::PointerButton::Primary) && !stamping {
+    if response.drag_stopped_by(egui::PointerButton::Primary) && !stamping && !outlining {
         finished = session.blocks.drag.take();
     } else if (response.clicked_by(egui::PointerButton::Primary)
         || (stamping && response.drag_stopped_by(egui::PointerButton::Primary)))
+        && !outlining
         && !session.blocks.dismissing
         && let Some((c, p)) = column
     {
@@ -3743,11 +4142,9 @@ pub fn show(
                         let picked =
                             body.map(|id| (Picked::Camera, id))
                                 .or_else(|| match clicked {
-                                    Some(o) => picking::under(
-                                        session,
-                                        &picking::Ray::through(view_projection, eye, rect, o),
-                                        pick(session, view_projection, eye, rect, o),
-                                    ),
+                                    Some(o) => {
+                                        picking::under(session, &ray_at(o), pick_at(session, o))
+                                    }
                                     None => crate::map::view::nearest_where(
                                         session,
                                         at[0],
@@ -3894,6 +4291,26 @@ pub fn show(
         }
         session.blocks.shown = None;
     }
+    if outlining && let Some(map) = session.map.as_ref() {
+        let map = map.clone();
+        let to_screen = |q: Vec3| project(view_projection, rect, q);
+        let ground = |x: f32, z: f32| crate::map::tools::ground_at(&map, x, z);
+        let view = outlines::View {
+            painter: &painter,
+            to_screen: &to_screen,
+            ground: &ground,
+            response: &response,
+            input: &input,
+            at: column.map(|(_, p)| [p.x, p.z]),
+            keys: response.hovered() && !ui.ctx().egui_wants_keyboard_input(),
+            dismissing: session.blocks.dismissing,
+        };
+        out.edits.extend(match session.blocks.tool {
+            BlockTool::River => curve::show::<canopy_content::map::curves::River>(session, &view),
+            BlockTool::Hill => curve::show::<canopy_content::map::curves::Hill>(session, &view),
+            _ => outlines::show(session, &view),
+        });
+    }
     // A placement's twin, once the map has taken the first.
     if let Some(twin) = session.blocks.twin.clone()
         && let (Some(content), Some(docs)) = (content, docs)
@@ -3923,8 +4340,8 @@ pub fn show(
     if response.secondary_clicked() && session.blocks.drag.is_none() {
         let at = input.pointer.interact_pos().or(pointer);
         session.blocks.context = at.and_then(|o| {
-            let ray = picking::Ray::through(view_projection, eye, rect, o);
-            picking::under_any(session, &ray, pick(session, view_projection, eye, rect, o))
+            let ray = ray_at(o);
+            picking::under_any(session, &ray, pick_at(session, o))
         });
     }
     if let Some((kind, id)) = session.blocks.context.clone() {
@@ -3982,12 +4399,7 @@ pub fn show(
     if let Some((c, p)) = column
         && let Some(b) = blocks.get(c.0, c.1)
     {
-        let halo = MAP_HALO as f32;
-        let cell = ((p.x + halo).floor() as i32, (p.z + halo).floor() as i32);
         let mut text = format!("level {}  ·  {}", b.level, b.kind.name());
-        if let Some(kind) = blocks.painted(cell.0, cell.1) {
-            text += &format!("  ·  cell {}", kind.name());
-        }
         if b.kind == BlockKind::Ramp && b.ramp > 0 {
             text += &format!("  ·  falls {}", ramp::falls(b.ramp));
         }
@@ -4280,7 +4692,13 @@ pub fn show(
     {
         session.blocks.category = toolbar::Category::Select;
     }
-    minimap::show(ui.ctx(), session, full, rect, view_projection, eye);
+    if !plan_mode {
+        minimap::show(ui.ctx(), session, full, rect, view_projection, eye);
+    }
+    // A mode that showed another view places the scene again.
+    if std::mem::take(&mut session.blocks.restage) {
+        session.stale = true;
+    }
     if let Some(op) = live
         && session.blocks.drag.is_some()
     {
@@ -4302,25 +4720,174 @@ mod tests {
         BlockOp::new(tool, from, to)
     }
 
+    /// A session on flat ground at level 1, 128 cells a side.
+    fn flat_session() -> Session {
+        let mut map: canopy_content::map::UtcMap = serde_json::from_value(serde_json::json!({
+            "v": canopy_content::map::UTCMAP_VERSION,
+            "name": "Test",
+            "size": 128,
+            "playerStarts": [],
+            "entities": [],
+            "camps": [],
+            "authoring": {"version": 1, "objects": [], "terrain": {
+                "version": 1, "size": 128, "heights": "", "waterHeights": "", "waterFlow": "",
+                "waterProfiles": [], "grass": "", "rock": "", "paint": []
+            }}
+        }))
+        .expect("a test map");
+        map.authoring.terrain = Blocks::flat(128).terrain(128);
+        let mut session = Session::new("maps/test/flat.utcm");
+        session.map = Some(map);
+        session
+    }
+
+    fn documents(edit: &crate::tabs::Edit) -> Vec<String> {
+        edit.commands
+            .iter()
+            .map(|c| match c {
+                Command::Set { document, .. }
+                | Command::Insert { document, .. }
+                | Command::Remove { document, .. }
+                | Command::Create { document, .. }
+                | Command::Delete { document }
+                | Command::Grid { document, .. }
+                | Command::Patch { document, .. } => document.clone(),
+                #[allow(unreachable_patterns)]
+                _ => String::new(),
+            })
+            .collect()
+    }
+
+    /// The editor's own commit writes the curves and the rivers' flow with the grids, as
+    /// MCP's does: a river drawn by the River tool lands in curves.json and
+    /// water-flow.grid, a hill in curves.json and shape.grid, a lake's depth in
+    /// curves.json, and a cell edit afterwards keeps all of them.
+    #[test]
+    fn the_curve_tools_commit_curves_and_flow() {
+        use canopy_content::map::curves::{Hill, River};
+        let mut session = flat_session();
+        let (edit, id) = curve::create::<River>(
+            &mut session,
+            &[[20.0, 60.0], [60.0, 62.0], [62.0, 62.0], [100.0, 64.0]],
+        )
+        .expect("a river");
+        let edit = edit.expect("a step");
+        let written = documents(&edit);
+        let has = |list: &[String], name: &str| list.iter().any(|d| d.ends_with(name));
+        assert!(has(&written, "terrain/curves.json"), "{written:?}");
+        assert!(has(&written, "terrain/water-flow.grid"), "{written:?}");
+        assert_eq!(id, "river-1");
+        let terrain = &session.map.as_ref().unwrap().authoring.terrain;
+        assert_eq!(terrain.curves.rivers.len(), 1);
+        // A point's surface dropping a level makes a waterfall.
+        let edit = curve::edit::<River>(&mut session, &id, "River surface", |r, _| {
+            r.surface = vec![2.25, 2.25, -0.75, -0.75]
+        })
+        .expect("a change")
+        .expect("a step");
+        assert!(has(&documents(&edit), "terrain/water-flow.grid"));
+        let river = session
+            .map
+            .as_ref()
+            .unwrap()
+            .authoring
+            .terrain
+            .curves
+            .rivers[0]
+            .clone();
+        assert_eq!(rivers::waterfalls(&river), 1);
+
+        let (edit, _) = curve::create::<Hill>(
+            &mut session,
+            &[[30.0, 20.0], [50.0, 20.0], [50.0, 40.0], [30.0, 40.0]],
+        )
+        .expect("a hill");
+        let written = documents(&edit.expect("a step"));
+        assert!(has(&written, "terrain/curves.json"), "{written:?}");
+        assert!(has(&written, "terrain/shape.grid"), "{written:?}");
+
+        // A cell edit elsewhere keeps the curves as they are.
+        let before = session
+            .map
+            .as_ref()
+            .unwrap()
+            .authoring
+            .terrain
+            .curves
+            .clone();
+        apply(&mut session, &op(BlockTool::Raise, (110, 110), (115, 115))).expect("a raise");
+        let after = &session.map.as_ref().unwrap().authoring.terrain.curves;
+        assert_eq!(&before, after);
+    }
+
+    /// A lake drawn by the Outline tool keeps its depth, and a ramp laid on a plateau's
+    /// curve stands from the plateau down to the plain, each one step writing curves.json.
+    #[test]
+    fn a_lake_and_a_ramp_on_an_outline() {
+        use canopy_content::map::outline::OutlineKind;
+        let mut session = flat_session();
+        let (edit, lake) = outlines::create(
+            &mut session,
+            &[[20.0, 20.0], [40.0, 20.0], [40.0, 34.0], [20.0, 34.0]],
+            1,
+            OutlineKind::Ground,
+            &[],
+        )
+        .expect("an outline");
+        assert!(edit.is_some());
+        let edit = outlines::set_water(&mut session, &lake, 2.25, 0.4)
+            .expect("a lake")
+            .expect("a step");
+        let terrain = &session.map.as_ref().unwrap().authoring.terrain;
+        assert_eq!(terrain.curves.lakes.len(), 1);
+        assert_eq!(terrain.outlines[0].kind, OutlineKind::Water);
+        assert!(documents(&edit).iter().any(|d| d.ends_with("curves.json")));
+        let (_, plateau) = outlines::create(
+            &mut session,
+            &[[70.0, 50.0], [100.0, 50.0], [100.0, 80.0], [70.0, 80.0]],
+            2,
+            OutlineKind::Ground,
+            &[0, 1, 2, 3],
+        )
+        .expect("a plateau");
+        // Halfway along its west side (from point 3 back to point 0), falling west.
+        let edit = outlines::add_ramp(&mut session, &plateau, 3.5)
+            .expect("a ramp")
+            .expect("a step");
+        assert!(documents(&edit).iter().any(|d| d.ends_with("curves.json")));
+        let blocks = blocks_of(&session).unwrap();
+        assert_eq!(blocks.curves.ramps.len(), 1);
+        let r = &blocks.curves.ramps[0];
+        assert_eq!(outlines::ramp_fits(&blocks, r, Some(0)), Ok((2, 1)));
+        // Too short for its drop is refused with the reason.
+        let refused =
+            outlines::change_ramp(&mut session, &plateau, 0, "Ramp length", |r| r.length = 6);
+        assert_eq!(refused.err().as_deref(), Some("Too short: needs 8 m"));
+        outlines::remove_ramp(&mut session, &plateau, 0)
+            .expect("removed")
+            .expect("a step");
+        assert!(blocks_of(&session).unwrap().curves.ramps.is_empty());
+    }
+
     #[test]
     fn a_point_mirrored_edit_leaves_the_blocks_symmetric() {
         let mut blocks = Blocks::flat(256);
         let side = blocks.side as i32;
-        let raise = op(BlockTool::Raise, (10, 12), (14, 15));
-        // A ramp down the plateau's east edge (columns 14 and 15, rows 13 and 14).
+        let raise = op(BlockTool::Raise, (40, 48), (59, 63));
+        // A ramp down the plateau's east edge (blocks 56 to 63, rows 52 to 59).
         let mut ramp = op(BlockTool::Ramp, (0, 0), (0, 0));
         ramp.point = Some([44.0, 40.0]);
         ramp.ramp = ramp::Stamp {
             dir: 1,
-            width: 2,
-            length: 2,
+            width: 8,
+            length: 8,
         };
         for edit in [raise, ramp] {
             let start = blocks.at(edit.from.0, edit.from.1);
             let twin = Symmetry::Point.op(&edit, 256, side);
             change_mirrored(&mut blocks, &edit, start, Some(&twin), Symmetry::Point);
         }
-        assert_eq!(blocks.at(15, 14).kind, BlockKind::Ramp, "the ramp is laid");
+        assert_eq!(blocks.at(61, 57).kind, BlockKind::Ramp, "the ramp is laid");
         for z in 0..side {
             for x in 0..side {
                 let (a, b) = (blocks.at(x, z), blocks.at(side - 1 - x, side - 1 - z));

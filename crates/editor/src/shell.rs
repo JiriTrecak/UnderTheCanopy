@@ -2323,7 +2323,7 @@ impl Shell {
                         None
                     };
                     ui.label(
-                        RichText::new(problem.clone().unwrap_or_else(|| format!("Creates {root}, flat and empty: add bases and camps with the map tools.")))
+                        RichText::new(problem.clone().unwrap_or_else(|| format!("Creates {root}, flat, with two main bases in opposite corners: move them and add camps with the map tools.")))
                             .color(FAINT)
                             .size(11.0),
                     );
@@ -3181,8 +3181,14 @@ impl Shell {
                 }
                 // A toolbar category by name (D142): `map`, `debug`, `terrain`…
                 None => {
-                    if let Some(category) = crate::world::toolbar::Category::named(tool) {
-                        crate::world::toolbar::enter(&mut session.blocks, category);
+                    use crate::world::toolbar;
+                    if let Some(mode) = toolbar::Mode::named(tool) {
+                        toolbar::enter_mode(&mut session.blocks, mode);
+                        if std::mem::take(&mut session.blocks.restage) {
+                            session.stale = true;
+                        }
+                    } else if let Some(category) = toolbar::Category::named(tool) {
+                        toolbar::enter(&mut session.blocks, category);
                     }
                 }
             }
@@ -3210,6 +3216,33 @@ impl Shell {
             session.camera.yaw = yaw;
             session.camera.pitch = pitch;
             session.stale = true;
+        }
+    }
+
+    /// Layout's readouts on or off (captures).
+    pub fn set_layout_readouts(&mut self, on: bool) {
+        if let Some(root) = self.active_map_root()
+            && let Some(session) = self.maps.get_mut(&root)
+        {
+            session.blocks.layout.gaps = on;
+            session.blocks.layout.walks = on;
+        }
+    }
+
+    /// The open map's size in cells (captures).
+    pub fn map_size(&mut self) -> Option<u32> {
+        let root = self.active_map_root()?;
+        self.maps.get(&root)?.map.as_ref().map(|m| m.size)
+    }
+
+    /// Layout's view (captures): the world point at its middle and its points a metre.
+    pub fn set_layout_view(&mut self, centre: [f32; 2], scale: f32) {
+        if let Some(root) = self.active_map_root()
+            && let Some(session) = self.maps.get_mut(&root)
+        {
+            let layout = &mut session.blocks.layout;
+            layout.plan = crate::world::layout::Plan { centre, scale };
+            layout.fitted = true;
         }
     }
 

@@ -225,7 +225,7 @@ mod tests {
         let base = canopy_content::map::library(&root)
             .unwrap()
             .into_iter()
-            .find(|m| m.id == "frozen-dream")
+            .find(|m| m.id == "test-match")
             .unwrap()
             .load()
             .unwrap();

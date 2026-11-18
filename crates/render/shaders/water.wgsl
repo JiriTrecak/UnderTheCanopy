@@ -6,7 +6,7 @@
 // these are metres. Unreal's world (x, y, z up) is ours as (-z, x, y).
 
 struct WaterInfo {
-    // origin (world x/z of vertex 0), cells per side, vertices per side, 0
+    // origin (world x/z of vertex 0), cells per side, vertices per side, 1 where rivers flow
     grid: vec4f,
 }
 
@@ -14,6 +14,8 @@ struct WaterInfo {
 @group(1) @binding(0) var levels: texture_2d<f32>;
 @group(1) @binding(1) var<uniform> water: WaterInfo;
 @group(1) @binding(2) var clamp_linear: sampler;
+// Per cell (D191): rg the flow (0.5 still), b the foam; one still texel where nothing flows.
+@group(1) @binding(3) var flow_map: texture_2d<f32>;
 
 struct WaterLook {
     // rgb: absorption per metre; w: the phase's anisotropy
@@ -42,6 +44,15 @@ struct WaterLook {
 struct VsOut {
     @builtin(position) clip: vec4f,
     @location(0) world: vec3f,
+    // the surface's own normal where rivers slope and fall (up on still water)
+    @location(1) slope: vec3f,
+}
+
+// The level of vertex `c` (clamped to the grid), or `own` where no water reaches it.
+fn level_or(c: vec2i, own: f32) -> f32 {
+    let last = i32(water.grid.z) - 1;
+    let l = textureLoad(levels, vec2u(clamp(c, vec2i(0), vec2i(last))), 0).r;
+    return select(own, l, l > -1000.0);
 }
 
 @vertex
@@ -53,6 +64,15 @@ fn vs_main(@builtin(vertex_index) vid: u32) -> VsOut {
     var out: VsOut;
     out.world = vec3f(xz.x, level, xz.y);
     out.clip = frame.view_proj * vec4f(out.world, 1.0);
+    out.slope = vec3f(0.0, 1.0, 0.0);
+    // Rivers (D191): the surface's slope from its neighbours, so a waterfall's sheet
+    // faces down its fall.
+    if (water.grid.w > 0.5) {
+        let c = vec2i(cell);
+        let gx = (level_or(c + vec2i(1, 0), level) - level_or(c - vec2i(1, 0), level)) * 0.5;
+        let gz = (level_or(c + vec2i(0, 1), level) - level_or(c - vec2i(0, 1), level)) * 0.5;
+        out.slope = normalize(vec3f(-gx, 1.0, -gz));
+    }
     return out;
 }
 
@@ -74,6 +94,14 @@ fn env_brdf(f0: f32, f90: f32, roughness: f32, nv: f32) -> f32 {
     return f0 * ab.x + ab.y * f90;
 }
 
+// A fall's streaks: across it per metre, down it per metre, how fast they run down (m/s).
+const FALL_ACROSS: f32 = 0.9;
+const FALL_ALONG: f32 = 0.11;
+const FALL_SPEED: f32 = 3.5;
+// The foam's patches: their scale per metre and the ripples' level they come from.
+const FOAM_SCALE: f32 = 0.15;
+const FOAM_LEVEL: f32 = 3.0;
+
 @fragment
 fn fs_main(in: VsOut) -> SceneOut {
     let uw = look;
@@ -89,7 +117,14 @@ fn fs_main(in: VsOut) -> SceneOut {
     let pan = frame.eye.w * uw.surface.w;
     let far = clamp((depth - uw.ripples.z) / uw.ripples.w, 0.0, 1.0);
     let scale = mix(uw.ripples.x, uw.ripples.y, ceil(far));
-    let u = vec2f(-world.z, world.x) / scale;
+    // -- a river's flow (D191): its ripples run downstream, faster down a fall
+    let fl = textureSampleLevel(flow_map, clamp_linear, (world.xz - water.grid.x) / water.grid.y, 0.0);
+    let flow = (fl.rg * 255.0 - 128.0) / 127.0;
+    let foam = fl.b;
+    let up_n = normalize(in.slope);
+    let steep = clamp((1.0 - up_n.y) * 4.0, 0.0, 1.0);
+    let drift = vec2f(-flow.y, flow.x) * frame.eye.w * (1.2 + 6.0 * steep);
+    let u = (vec2f(-world.z, world.x) - drift) / scale;
     let a = textureSample(ripples, ripples_sampler, u + pan * 0.1);
     let b = textureSample(ripples, ripples_sampler, (u + vec2f(0.4181, 0.3548)) * 0.618047 + pan * vec2f(-0.1, -0.1));
     let c = textureSample(ripples, ripples_sampler, (u + vec2f(0.864861, 0.148384)) * 0.809 + pan * vec2f(-0.1, 0.1));
@@ -118,7 +153,8 @@ fn fs_main(in: VsOut) -> SceneOut {
     let rotated = n7.zxy * cos_a + cross_part * sin_a;
     let along = ax.y * n7.x + ax.x * n7.z;
     let t7 = normalize(along * ax * (1.0 - cos_a) + rotated);
-    let normal = normalize(t7.x * t_axis + t7.y * b_axis + t7.z * n_axis);
+    // (tilted by a river's own slope; up on still water)
+    let normal = normalize(t7.x * t_axis + t7.y * b_axis + t7.z * n_axis + up_n - n_axis);
     // -- the surface: mirror-like, its roughness rising towards grazing (at least 0.1)
     let nv = dot(normal, view);
     let grazing = pow(max(abs(1.0 - max(nv, 0.0)), 1e-4), 5.0);
@@ -179,5 +215,32 @@ fn fs_main(in: VsOut) -> SceneOut {
     let scattered = sun * scatter;
     let env = env_brdf(f0, clamp(50.0 * f0, 0.0, 1.0), roughness, max(nv, 0.0));
     let column = (scattered - scattered * through) / extinction * (1.0 - env) + seen * through;
-    return scene_out(vec4f(surface + column, 1.0), world);
+    // -- white water (D191): a waterfall's sheet streaked down its fall (the ripples laid
+    //    across the fall and stretched down it, by height, running down), and the foam below
+    //    it broken up by the ripples; lit as a rough white surface facing the fall
+    var color = surface + column;
+    if (water.grid.w > 0.5) {
+        let downhill = up_n.xz * inverseSqrt(max(dot(up_n.xz, up_n.xz), 1e-8));
+        let across = dot(world.xz, vec2f(-downhill.y, downhill.x));
+        let t_fall = frame.eye.w;
+        let s1 = textureSample(ripples, ripples_sampler, vec2f(across * FALL_ACROSS, (world.y + t_fall * FALL_SPEED) * FALL_ALONG)).r;
+        let s2 = textureSample(ripples, ripples_sampler, vec2f(across * FALL_ACROSS * 2.1 + 0.37, (world.y + t_fall * FALL_SPEED * 1.4) * FALL_ALONG * 1.7)).g;
+        let streak = clamp((s1 + s2 - 1.0) * 3.0 + 0.5, 0.0, 1.0);
+        // the foam in soft patches drifting downstream (a coarse level of the ripples: their
+        // fine rings would draw as contour lines)
+        let fu = (vec2f(-world.z, world.x) - drift * 0.5) * FOAM_SCALE;
+        let f1 = textureSampleLevel(ripples, ripples_sampler, fu, FOAM_LEVEL).r;
+        let f2 = textureSampleLevel(ripples, ripples_sampler, fu * 2.3 + vec2f(0.31, 0.77), FOAM_LEVEL).g;
+        let patches = smoothstep(0.35, 0.65, 0.5 + (f1 + f2 - 1.0) * 6.0);
+        let fall_white = steep * (0.55 + 0.45 * streak);
+        let foam_white = foam * mix(0.6, 1.0, patches);
+        let white = clamp(max(fall_white, foam_white), 0.0, 1.0);
+        var froth = sf;
+        froth.normal = normalize(up_n + vec3f(nx, 0.0, nz) * mix(0.5, 0.15, steep));
+        froth.albedo = vec3f(0.82, 0.86, 0.86);
+        froth.roughness = 0.75;
+        froth.specular = 0.5;
+        color = mix(color, surface_light(froth, view, in.clip.xy), white);
+    }
+    return scene_out(vec4f(color, 1.0), world);
 }

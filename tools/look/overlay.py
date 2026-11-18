@@ -16,7 +16,7 @@ Runs on Blender's bundled Python (numpy and OpenImageIO):
 or renders the view first (from the repository root, the release build and the cook ready):
 
     "$PY" tools/look/overlay.py --ref <reference> --out <sheet> \\
-        --shot "--map canyon-bench --camera 116,124,0.515,0 --pitch 76 --fov 22 --hour 16.5"
+        --shot "--map test-details --camera 116,124,0.515,0 --pitch 76 --fov 22 --hour 16.5"
 
 The render is scaled and centre-cropped to the reference's aspect, so only the camera's
 framing decides what lines up."""

@@ -3,7 +3,7 @@ base whose fruit takes the place of the amber nearest it, every other amber site
 expansion with a hall spot worked out beside it (`map_convert_bases`), then saves.
 
     CANOPY_MCP_PORT=7433 just mcp            # in one shell (or the editor's MCP chip)
-    python3 tools/maps/convert_bases.py maps/skirmish/frozen-dream.utcm …
+    python3 tools/maps/convert_bases.py maps/test/test-match.utcm …
     python3 tools/maps/convert_bases.py --all  # every map of the base package with starts or amber
 
 Prints each map's bases and anything it could not convert. A map with problems after the
