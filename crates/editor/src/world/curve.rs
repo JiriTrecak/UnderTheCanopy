@@ -35,6 +35,9 @@ pub struct Tool {
     pub dragging: Option<(String, usize, [f32; 2])>,
     /// Why the last change was refused.
     pub refused: Option<String>,
+    /// What a press where the pointer is takes: a curve (by id) and, when on one of its
+    /// handles, that point (the hover shows it).
+    pub hover: Option<(String, Option<usize>)>,
 }
 
 impl Tool {
@@ -478,8 +481,8 @@ pub(super) fn value(
 
 const GOLD: Color32 = Color32::from_rgb(255, 214, 120);
 /// How near on screen a handle or the curve takes a click, pixels.
-const HANDLE: f32 = 9.0;
-const CURVE: f32 = 7.0;
+const HANDLE: f32 = 12.0;
+const CURVE: f32 = 9.0;
 
 fn distance_to_segment(p: Pos2, a: Pos2, b: Pos2) -> f32 {
     let ab = b - a;
@@ -533,31 +536,55 @@ pub fn show<T: Course>(session: &mut Session, view: &View) -> Vec<Edit> {
             .map(|(i, _)| i)
     };
     let stretch_at = |q: Pos2| -> Option<usize> { stretch_of(&list[held?], q).map(|s| s.0) };
-    // The curve a click picks: a hill by its area (the last drawn on top), a river by its
-    // curve.
-    let under = |at: [f32; 2], q: Pos2| -> Option<String> {
-        if T::CLOSED {
-            list.iter()
-                .rev()
-                .find(|c| inside(&curve_of(*c), f64::from(at[0]), f64::from(at[1])))
-                .map(|c| c.id().to_string())
-        } else {
-            list.iter()
-                .filter_map(|c| stretch_of(c, q).map(|(_, d)| (c, d)))
-                .min_by(|a, b| a.1.total_cmp(&b.1))
-                .map(|(c, _)| c.id().to_string())
+    // A handle under a screen point: the held curve's first, else the nearest of any
+    // other's (a press there takes that curve and its point): (curve, point).
+    let any_handle_at = |q: Pos2| -> Option<(usize, usize)> {
+        if let (Some(h), Some(i)) = (held, handle_at(q)) {
+            return Some((h, i));
         }
+        list.iter()
+            .enumerate()
+            .flat_map(|(k, c)| {
+                c.points()
+                    .iter()
+                    .enumerate()
+                    .filter_map(move |(i, p)| on_screen(*p).map(|s| (k, i, s.distance(q))))
+            })
+            .filter(|(_, _, d)| *d < HANDLE)
+            .min_by(|a, b| a.2.total_cmp(&b.2))
+            .map(|(k, i, _)| (k, i))
+    };
+    // The curve a click picks: the nearest by its line, else a hill by its area (the last
+    // drawn on top): a thin line over a wide area.
+    let under = |at: [f32; 2], q: Pos2| -> Option<usize> {
+        let by_line = list
+            .iter()
+            .enumerate()
+            .filter_map(|(k, c)| stretch_of(c, q).map(|(_, d)| (k, d)))
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(k, _)| k);
+        by_line.or_else(|| {
+            T::CLOSED
+                .then(|| {
+                    list.iter()
+                        .rposition(|c| inside(&curve_of(c), f64::from(at[0]), f64::from(at[1])))
+                })
+                .flatten()
+        })
     };
 
-    // Dragging a handle.
+    // Dragging a handle: the held curve's, or any curve's, which it then holds.
     if view.response.drag_started_by(egui::PointerButton::Primary)
         && tool.drawing.is_empty()
         && !view.dismissing
         && let Some(origin) = view.input.pointer.press_origin()
-        && let (Some(i), Some(h)) = (handle_at(origin), held)
+        && let Some((h, i)) = any_handle_at(origin)
     {
         let id = list[h].id().to_string();
         let t = T::tool_mut(&mut session.blocks);
+        if held != Some(h) {
+            t.select(Some(id.clone()));
+        }
         t.dragging = Some((id, i, list[h].points()[i]));
         t.point = Some(i);
     }
@@ -622,15 +649,34 @@ pub fn show<T: Course>(session: &mut Session, view: &View) -> Vec<Edit> {
             T::tool_mut(&mut session.blocks).point = Some(i);
         } else if held.is_some() && stretch_at(q).is_some() {
             T::tool_mut(&mut session.blocks).point = None;
+        } else if let Some((k, i)) = any_handle_at(q) {
+            // Another curve's point: that curve, held at that point.
+            let tool = T::tool_mut(&mut session.blocks);
+            tool.select(Some(list[k].id().to_string()));
+            tool.point = Some(i);
         } else {
             let tool = T::tool_mut(&mut session.blocks);
             match (under(at, q), held) {
-                (Some(id), _) => tool.select(Some(id)),
+                (Some(k), _) => tool.select(Some(list[k].id().to_string())),
                 (None, Some(_)) => tool.select(None),
                 (None, None) => tool.drawing = vec![at],
             }
         }
     }
+    // What a press where the pointer is would take, shown before it is pressed.
+    let hover = match (pointer, view.at) {
+        (Some(q), Some(at))
+            if T::tool(&session.blocks).dragging.is_none()
+                && T::tool(&session.blocks).drawing.is_empty() =>
+        {
+            any_handle_at(q)
+                .map(|(k, i)| (k, Some(i)))
+                .or_else(|| held.filter(|_| stretch_at(q).is_some()).map(|h| (h, None)))
+                .or_else(|| under(at, q).map(|k| (k, None)))
+        }
+        _ => None,
+    };
+    T::tool_mut(&mut session.blocks).hover = hover.map(|(k, i)| (list[k].id().to_string(), i));
 
     // Keys.
     if view.keys {
@@ -682,22 +728,39 @@ pub fn show<T: Course>(session: &mut Session, view: &View) -> Vec<Edit> {
         if T::CLOSED {
             points.push(points[0]);
         }
+        // The curve under the pointer brighter, with its points: what a click takes.
+        let hovered = tool.hover.as_ref().filter(|(id, _)| id == c.id());
         let (width, color) = if selected {
             (2.5, GOLD)
+        } else if hovered.is_some() {
+            (2.5, Color32::from_white_alpha(235))
         } else {
             (1.5, Color32::from_white_alpha(170))
         };
         view.painter
             .add(Shape::line(points, Stroke::new(width, color)));
-        if !selected {
+        if let Some((_, Some(i))) = hovered
+            && let Some(q) = c.points().get(*i).and_then(|p| on_screen(*p))
+        {
+            view.painter.circle_stroke(
+                q,
+                8.0,
+                Stroke::new(1.5, if selected { GOLD } else { color }),
+            );
+        }
+        if !selected && hovered.is_none() {
             continue;
         }
         for (i, p) in c.points().iter().enumerate() {
             let Some(q) = on_screen(*p) else {
                 continue;
             };
-            let fill = if tool.point == Some(i) { GOLD } else { PANEL };
-            let stroke = Stroke::new(1.5, GOLD);
+            let fill = if selected && tool.point == Some(i) {
+                GOLD
+            } else {
+                PANEL
+            };
+            let stroke = Stroke::new(1.5, if selected { GOLD } else { color });
             if c.sharp().contains(&i) {
                 let r = egui::Rect::from_center_size(q, egui::vec2(9.0, 9.0));
                 view.painter

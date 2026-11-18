@@ -35,7 +35,7 @@ const PROBES_MAX: f32 = 192.0;
 const PROBES_BELOW: f32 = 2.0;
 const PROBES_ABOVE: f32 = 12.0;
 /// Directions drawn before their maps are read (one depth layer each).
-const BATCH: usize = 8;
+pub(crate) const BATCH: usize = 8;
 /// The depth maps' texel on the ground at most (metres), and their largest side.
 const MAP_TEXEL: f32 = 0.3;
 const MAP_MAX: u32 = 2048;

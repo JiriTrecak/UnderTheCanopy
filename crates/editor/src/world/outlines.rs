@@ -81,6 +81,9 @@ pub struct Tool {
     pub ramp_drag: Option<(usize, f32)>,
     /// Why the last change was refused.
     pub refused: Option<String>,
+    /// What a press where the pointer is takes: an outline (by id) and, when on one of
+    /// its handles, that point (the hover shows it).
+    pub hover: Option<(String, Option<usize>)>,
 }
 
 impl Default for Tool {
@@ -101,12 +104,13 @@ impl Default for Tool {
             stamp: Stamp::default(),
             ramp_drag: None,
             refused: None,
+            hover: None,
         }
     }
 }
 
 impl Tool {
-    fn select(&mut self, id: Option<String>) {
+    pub fn select(&mut self, id: Option<String>) {
         if self.selected != id {
             self.ramping = false;
         }
@@ -585,18 +589,28 @@ pub fn level_picker(ui: &mut egui::Ui, level: u8) -> Option<u8> {
     let names: Vec<(u8, String)> = (0..=MAX_LEVEL).map(|l| (l, level_name(l))).collect();
     let mut chosen = None;
     let width = ui.available_width();
-    let response = egui::ComboBox::from_id_salt("outline level")
-        .selected_text(egui::RichText::new(level_name(level)).size(12.5))
-        .width(width)
-        .height(420.0)
-        .show_ui(ui, |ui| {
-            for (value, name) in &names {
-                if ui.selectable_label(*value == level, name).clicked() {
-                    chosen = Some(*value);
-                }
-            }
+    let response = ui
+        .horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 6.0;
+            level_chip(ui, level);
+            egui::ComboBox::from_id_salt("outline level")
+                .selected_text(egui::RichText::new(level_name(level)).size(12.5))
+                .width(width - 30.0)
+                .height(420.0)
+                .show_ui(ui, |ui| {
+                    for (value, name) in &names {
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 6.0;
+                            level_chip(ui, *value);
+                            if ui.selectable_label(*value == level, name).clicked() {
+                                chosen = Some(*value);
+                            }
+                        });
+                    }
+                })
+                .response
         })
-        .response;
+        .inner;
     response.widget_info(|| {
         let mut info = egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, true, "Level");
         info.current_text_value = Some(level_name(level));
@@ -624,6 +638,58 @@ pub fn level_picker(ui: &mut egui::Ui, level: u8) -> Option<u8> {
     chosen.filter(|c| *c != level)
 }
 
+/// A level's colour as Layout draws its ground, in a small square.
+fn level_chip(ui: &mut egui::Ui, level: u8) {
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(18.0, 18.0), egui::Sense::hover());
+    let [r, g, b] = super::layout::level_color(f32::from(level));
+    ui.painter().rect(
+        rect,
+        4,
+        Color32::from_rgb(r as u8, g as u8, b as u8),
+        egui::Stroke::new(1.0, Color32::from_black_alpha(90)),
+        egui::StrokeKind::Inside,
+    );
+}
+
+/// The outline's kinds as tiles with their pictures (ground, rock, the void, a lake);
+/// the one clicked when it changed.
+fn kind_tiles(
+    ui: &mut egui::Ui,
+    palette: &mut super::palette::Palette,
+    current: OutlineKind,
+) -> Option<OutlineKind> {
+    let kinds = OutlineKind::ALL;
+    let width = super::gallery::tile_width(ui, kinds.len());
+    let mut chosen = None;
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing = egui::vec2(4.0, 4.0);
+        for kind in kinds {
+            let block = kind.block();
+            let hint = match kind {
+                OutlineKind::Ground => "Walkable ground at its level",
+                OutlineKind::Closed => "Solid rock: nothing walks or builds",
+                OutlineKind::Void => "A bottomless chasm",
+                OutlineKind::Water => "A lake with its own surface and depth",
+            };
+            let clicked = super::gallery::tile(
+                ui,
+                width,
+                kind.name(),
+                Some(hint),
+                None,
+                kind == current,
+                true,
+                |ui, r| super::strip::picture(ui, palette, r, super::palette::Choice::Kind(block)),
+            )
+            .clicked();
+            if clicked {
+                chosen = Some(kind);
+            }
+        }
+    });
+    chosen.filter(|k| *k != current)
+}
+
 /// Records a change's outcome: its step, or why it was refused.
 fn done(session: &mut Session, result: Result<Option<Edit>, String>, edits: &mut Vec<Edit>) {
     match result {
@@ -638,7 +704,7 @@ fn done(session: &mut Session, result: Result<Option<Edit>, String>, edits: &mut
 /// The panel: the level and kind (of the outline held, or of the next one), a lake's
 /// surface and depth, its order, its ramps, its point's corner and its stretch's reroll.
 pub fn panel(ui: &mut egui::Ui, session: &mut Session, edits: &mut Vec<Edit>) {
-    use super::strip::{heading, note, section, segments};
+    use super::strip::{heading, note, section};
     heading(ui, "Layout", "Outlines");
     let blocks = super::blocks_of(session);
     let outlines = blocks
@@ -673,8 +739,7 @@ pub fn panel(ui: &mut egui::Ui, session: &mut Session, edits: &mut Vec<Edit>) {
         .as_ref()
         .map_or((tool.level, tool.kind), |o| (o.level, o.kind));
     section(ui, "Kind");
-    let kinds: Vec<(OutlineKind, &str)> = OutlineKind::ALL.iter().map(|k| (*k, k.name())).collect();
-    if let Some(chosen) = segments(ui, kind, &kinds) {
+    if let Some(chosen) = kind_tiles(ui, &mut session.blocks.palette, kind) {
         match &held {
             // Water makes the outline a lake at its level's water.
             Some(o) if chosen == OutlineKind::Water && o.kind != OutlineKind::Water => {
@@ -930,8 +995,8 @@ pub struct View<'a> {
 const GOLD: Color32 = Color32::from_rgb(255, 214, 120);
 const RED: Color32 = Color32::from_rgb(240, 90, 80);
 /// How near on screen a handle or the curve takes a click, pixels.
-const HANDLE: f32 = 9.0;
-const CURVE: f32 = 7.0;
+const HANDLE: f32 = 12.0;
+const CURVE: f32 = 9.0;
 /// How near on screen to the curve Add ramp shows and lays a ramp, pixels.
 const RAMP_REACH: f32 = 28.0;
 
@@ -999,6 +1064,43 @@ pub fn show(session: &mut Session, view: &View) -> Vec<Edit> {
             .min_by(|a, b| a.1.total_cmp(&b.1))
             .map(|(i, _)| i)
     };
+    // A handle under a screen point: the held outline's first, else the nearest of any
+    // other's (a press there takes that outline and its point): (outline, point).
+    let any_handle_at = |q: Pos2| -> Option<(usize, usize)> {
+        if let (Some(h), Some(i)) = (held, handle_at(q)) {
+            return Some((h, i));
+        }
+        outlines
+            .iter()
+            .enumerate()
+            .flat_map(|(k, o)| {
+                o.points
+                    .iter()
+                    .enumerate()
+                    .filter_map(move |(i, p)| on_level(o, *p).map(|s| (k, i, s.distance(q))))
+            })
+            .filter(|(_, _, d)| *d < HANDLE)
+            .min_by(|a, b| a.2.total_cmp(&b.2))
+            .map(|(k, i, _)| (k, i))
+    };
+    // The outline whose curve runs nearest a screen point, within reach: a thin line is
+    // taken before the wide area round it.
+    let line_at = |q: Pos2| -> Option<usize> {
+        outlines
+            .iter()
+            .enumerate()
+            .filter_map(|(k, o)| {
+                let curve = screen_curve(o);
+                let n = curve.len();
+                (0..n)
+                    .map(|j| distance_to_segment(q, curve[j].0, curve[(j + 1) % n].0))
+                    .filter(|d| *d < CURVE)
+                    .min_by(f32::total_cmp)
+                    .map(|d| (k, d))
+            })
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(k, _)| k)
+    };
     // The held outline's ramps, as indices among all ramps on outlines.
     let mine = held.map_or_else(Vec::new, |h| ramps_of(&blocks, &outlines[h].id));
     // The held outline's ramp whose ground lies under world point `at` (its index among
@@ -1025,16 +1127,19 @@ pub fn show(session: &mut Session, view: &View) -> Vec<Edit> {
         && tool.drawing.is_empty()
         && !view.dismissing
         && let Some(origin) = view.input.pointer.press_origin()
-        && let Some(h) = held
     {
-        if let Some(i) = handle_at(origin) {
+        if let Some((h, i)) = any_handle_at(origin) {
             let id = outlines[h].id.clone();
             let state = &mut session.blocks.outline;
+            if held != Some(h) {
+                state.select(Some(id.clone()));
+            }
             state.dragging = Some((id, i, outlines[h].points[i]));
             state.point = Some(i);
             state.segment = None;
             state.ramp = None;
         } else if let Some(at) = view.at
+            && held.is_some()
             && let Some(k) = ramp_at(at)
         {
             let state = &mut session.blocks.outline;
@@ -1110,10 +1215,24 @@ pub fn show(session: &mut Session, view: &View) -> Vec<Edit> {
                 view.input.modifiers,
                 &handle_at,
                 &stretch_at,
+                &any_handle_at,
+                &line_at,
                 &mut edits,
             );
         }
     }
+    // What a press where the pointer is would take, shown before it is pressed.
+    let state = &session.blocks.outline;
+    let hover = match (pointer, view.at) {
+        (Some(q), Some(_)) if state.dragging.is_none() && state.drawing.is_empty() => {
+            any_handle_at(q)
+                .map(|(k, i)| (k, Some(i)))
+                .or_else(|| held.filter(|_| stretch_at(q).is_some()).map(|h| (h, None)))
+                .or_else(|| line_at(q).map(|k| (k, None)))
+        }
+        _ => None,
+    };
+    session.blocks.outline.hover = hover.map(|(k, i)| (outlines[k].id.clone(), i));
 
     // Keys.
     if view.keys {
@@ -1169,14 +1288,30 @@ pub fn show(session: &mut Session, view: &View) -> Vec<Edit> {
         }
         let mut points: Vec<Pos2> = curve.iter().map(|c| c.0).collect();
         points.push(points[0]);
+        // The outline under the pointer brighter, with its points: what a click takes.
+        let hovered = tool.hover.as_ref().filter(|(id, _)| *id == o.id);
         let (width, color) = if selected {
             (2.5, GOLD)
+        } else if hovered.is_some() {
+            (2.5, Color32::from_white_alpha(235))
         } else {
             (1.5, Color32::from_white_alpha(170))
         };
         view.painter
             .add(Shape::line(points, Stroke::new(width, color)));
+        if let Some((_, Some(i))) = hovered
+            && let Some(q) = o.points.get(*i).and_then(|p| on_level(&o, *p))
+        {
+            view.painter.circle_stroke(q, 8.0, Stroke::new(1.5, color));
+        }
         if !selected {
+            if hovered.is_some() {
+                for p in &o.points {
+                    if let Some(q) = on_level(&o, *p) {
+                        view.painter.circle(q, 3.5, PANEL, Stroke::new(1.5, color));
+                    }
+                }
+            }
             continue;
         }
         if let Some(s) = tool.segment {
@@ -1284,6 +1419,8 @@ fn click(
     modifiers: egui::Modifiers,
     handle_at: &dyn Fn(Pos2) -> Option<usize>,
     stretch_at: &dyn Fn(Pos2) -> Option<usize>,
+    any_handle_at: &dyn Fn(Pos2) -> Option<(usize, usize)>,
+    line_at: &dyn Fn(Pos2) -> Option<usize>,
     edits: &mut Vec<Edit>,
 ) {
     let size = size(session) as f32;
@@ -1341,11 +1478,19 @@ fn click(
             return;
         }
     }
-    // An outline by its area, the topmost first.
-    let under = outlines
-        .iter()
-        .rev()
-        .find(|o| o.contains(f64::from(at[0]), f64::from(at[1])));
+    // Another outline's point: that outline, held at that point.
+    if let Some((k, i)) = any_handle_at(q) {
+        state.select(Some(outlines[k].id.clone()));
+        state.point = Some(i);
+        return;
+    }
+    // An outline by its curve, else by its area, the topmost first.
+    let under = line_at(q).map(|k| &outlines[k]).or_else(|| {
+        outlines
+            .iter()
+            .rev()
+            .find(|o| o.contains(f64::from(at[0]), f64::from(at[1])))
+    });
     match (under, held) {
         (Some(o), _) => state.select(Some(o.id.clone())),
         (None, Some(_)) => state.select(None),

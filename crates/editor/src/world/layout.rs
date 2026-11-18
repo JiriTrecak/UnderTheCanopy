@@ -324,7 +324,7 @@ const LEVELS: [[f32; 3]; 9] = [
 ];
 
 /// The colour of ground at level `t` (fractional on ramps).
-fn level_color(t: f32) -> [f32; 3] {
+pub(super) fn level_color(t: f32) -> [f32; 3] {
     let t = t.clamp(0.0, (LEVELS.len() - 1) as f32);
     let i = (t.floor() as usize).min(LEVELS.len() - 2);
     let f = t - i as f32;

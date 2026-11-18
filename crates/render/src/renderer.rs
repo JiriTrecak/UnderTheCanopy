@@ -701,7 +701,34 @@ pub struct Renderer {
     /// Bake a world that needs one before its first frame ([`Self::bake_light`]); callers
     /// that keep bakes (the game's cache) install theirs first with [`Self::set_light_bake`].
     pub auto_bake: bool,
+    /// The editor's bakes: a world made again after an edit shows at once with the light
+    /// it had (or the light kept for its key), and its own bake follows a moment after the
+    /// last edit, a batch of directions a frame, so no frame waits for the whole of it.
+    pub sliced_bake: bool,
+    /// The bake under way over frames ([`Self::sliced_bake`]).
+    bake_job: Option<BakeJob>,
+    /// The latest bakes by their key ([`Self::light_bake_key`], [`Self::sliced_bake`]).
+    bakes: Vec<(u64, std::sync::Arc<crate::bake::LightBake>)>,
 }
+
+/// A light bake spread over frames: its plan, its GPU half, the frames its directions are
+/// drawn with, how many batches it has and how far it is.
+struct BakeJob {
+    plan: crate::bake::Plan,
+    baker: crate::bake::BakeGpu,
+    frames: Vec<(wgpu::Buffer, wgpu::BindGroup)>,
+    picture: bool,
+    batches: usize,
+    next: usize,
+    bounced: bool,
+}
+
+/// How many bakes the editor keeps by their key (each a few megabytes).
+const KEPT_BAKES: usize = 3;
+
+/// How long an edited world keeps the light it had before its own bake starts: the edits
+/// of a stroke or a quick series bake once, after the last.
+const EDIT_REST: std::time::Duration = std::time::Duration::from_millis(350);
 
 /// How long a changed sun rests before our bake follows it (D186).
 const SUN_REST: std::time::Duration = std::time::Duration::from_millis(400);
@@ -889,6 +916,9 @@ impl Renderer {
             baked_sun: None,
             bake_after: None,
             auto_bake: true,
+            sliced_bake: false,
+            bake_job: None,
+            bakes: Vec::new(),
         };
         renderer.rebuild(gpu);
         renderer
@@ -1053,12 +1083,19 @@ impl Renderer {
         self.own_bake = false;
         self.baked_sun = None;
         self.bake_after = None;
+        self.bake_job = None;
     }
 
     /// Shows a world built by [`WorldUploader::build`], replacing the previous one; the
     /// renderer's environment should be the one it was built with.
     pub fn install_world(&mut self, gpu: &Gpu, upload: WorldUpload) {
         let _span = tracing::info_span!("install_world").entered();
+        // The editor's world made again: the light the last one had, while its own follows.
+        let last_bake = self
+            .bakes
+            .last()
+            .map(|(_, b)| b.clone())
+            .filter(|_| self.sliced_bake);
         self.drop_world();
         self.bindings.shade = upload.shade;
         self.rebind_frame(gpu);
@@ -1081,6 +1118,28 @@ impl Renderer {
         self.bake_pending = upload.bake_source.is_some() && !upload.imported_bake;
         self.bake_source = upload.bake_source;
         self.bake_key = upload.bake_key;
+        // The editor: the bake kept for this world, else the light the last one had while
+        // its own follows.
+        if self.sliced_bake && self.bake_pending {
+            let key = self.light_bake_key();
+            let kept = self.bakes.iter().position(|(k, _)| Some(*k) == key);
+            match (kept, last_bake) {
+                (Some(i), _) => {
+                    let entry = self.bakes.remove(i);
+                    self.set_light_bake(gpu, &entry.1);
+                    self.bakes.push(entry);
+                }
+                (None, Some(bake)) => {
+                    self.bindings.shade.set_baked(&gpu.device, Some(&bake));
+                    self.own_bake = true;
+                    let l = &self.environment.lighting;
+                    self.baked_sun = Some([l.sun_direction, l.sun]);
+                    self.bake_after = Some(Instant::now() + EDIT_REST);
+                    self.rebind_frame(gpu);
+                }
+                (None, None) => {}
+            }
+        }
         self.rebuild(gpu);
     }
 
@@ -1148,39 +1207,40 @@ impl Renderer {
         source: &crate::bake::GroundSource,
     ) -> Result<crate::bake::LightBake> {
         let _span = tracing::info_span!("light_bake").entered();
-        let device = &gpu.device;
-        let queue = &gpu.queue;
-        let lighting = &self.environment.lighting;
         let clock = Instant::now();
+        let job = self.bake_begin(gpu, source);
+        for index in 0..job.batches {
+            self.bake_batch(gpu, &job, index, index == 0);
+        }
+        let encoded_ms = clock.elapsed().as_secs_f32() * 1000.0;
+        // (the sky's part measured apart: the GPU's work waited for)
+        let started = Instant::now();
+        gpu.device.poll(wgpu::PollType::wait_indefinitely())?;
+        let sky_ms = started.elapsed().as_secs_f32() * 1000.0;
+        let started = Instant::now();
+        self.bake_bounce(gpu, &job, false);
+        gpu.device.poll(wgpu::PollType::wait_indefinitely())?;
+        tracing::info!(
+            plan_and_encode_ms = encoded_ms,
+            sky_wait_ms = sky_ms,
+            bounce_ms = started.elapsed().as_secs_f32() * 1000.0,
+            "light bake parts"
+        );
+        let [ground, probes, ground_bounce, probe_bounce] =
+            job.baker.read(&gpu.device, &gpu.queue)?;
+        Ok(job
+            .plan
+            .finish(&ground, &probes, &ground_bounce, &probe_bounce))
+    }
+
+    /// A bake's plan, its GPU half and the frames its directions are drawn with.
+    fn bake_begin(&mut self, gpu: &Gpu, source: &crate::bake::GroundSource) -> BakeJob {
+        let device = &gpu.device;
+        let lighting = &self.environment.lighting;
         let plan = crate::bake::Plan::new(source, lighting.sun_direction, lighting.sun);
         // the ground's albedo for the bounce: the terrain's own (a landscape takes a plain one)
         let picture = self.landscape.is_none() && self.terrain.is_some();
-        let baker = crate::bake::BakeGpu::new(device, queue, &plan, picture);
-        // Everything static casts, whole: no culling; the ground at full detail, placed models
-        // at their coarsest level (measured on the study's Canyon: the sky seen differs by
-        // 0.0006 on average from their full detail, at a ninth of the drawing).
-        let all = crate::bake::ALL_PLANES;
-        let casters = crate::bake::all_casters();
-        let overhead = plan.overhead();
-        if let Some(terrain) = &mut self.terrain {
-            terrain.prepare_bake(queue);
-        }
-        if let Some(landscape) = &mut self.landscape {
-            landscape.prepare(&all, Some(&casters));
-        }
-        if let Some(dressing) = &mut self.dressing {
-            dressing.prepare(Some((&all, &casters)));
-        }
-        if let Some(statics) = &mut self.statics {
-            statics.prepare(
-                queue, overhead, overhead, &casters, None, false, plan.lo, 0.0, None,
-            );
-        }
-        // What a cascade's frame holds, each direction's view in it.
-        let base = FrameUniform {
-            shadow: [0.0, self.environment.lighting.shadow_ceiling, 0.0, 0.0],
-            ..bytemuck::Zeroable::zeroed()
-        };
+        let baker = crate::bake::BakeGpu::new(device, &gpu.queue, &plan, picture);
         let frames: Vec<(wgpu::Buffer, wgpu::BindGroup)> = baker
             .layers
             .iter()
@@ -1203,96 +1263,230 @@ impl Renderer {
                 (buffer, group)
             })
             .collect();
+        BakeJob {
+            batches: plan.batches().count(),
+            plan,
+            baker,
+            frames,
+            picture,
+            next: 0,
+            bounced: false,
+        }
+    }
+
+    /// The static scene made ready to be drawn whole for a bake: no culling; the ground at
+    /// full detail, placed models at their coarsest level (measured on the study's Canyon:
+    /// the sky seen differs by 0.0006 on average from their full detail, at a ninth of the
+    /// drawing).
+    fn bake_prepare(&mut self, gpu: &Gpu, plan: &crate::bake::Plan) {
+        let queue = &gpu.queue;
+        let all = crate::bake::ALL_PLANES;
+        let casters = crate::bake::all_casters();
+        let overhead = plan.overhead();
+        if let Some(terrain) = &mut self.terrain {
+            terrain.prepare_bake(queue);
+        }
+        if let Some(landscape) = &mut self.landscape {
+            landscape.prepare(&all, Some(&casters));
+        }
+        if let Some(dressing) = &mut self.dressing {
+            dressing.prepare(Some((&all, &casters)));
+        }
+        if let Some(statics) = &mut self.statics {
+            statics.prepare(
+                queue, overhead, overhead, &casters, None, false, plan.lo, 0.0, None,
+            );
+        }
+    }
+
+    /// The static scene's depth into `view` from the frame `group` holds.
+    fn bake_draw(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        view: &wgpu::TextureView,
+        group: &wgpu::BindGroup,
+    ) {
         let ceiling = self.environment.lighting.shadow_ceiling;
-        // The static scene's depth into `view` from the frame `group` holds.
-        let draw = |encoder: &mut wgpu::CommandEncoder,
-                    view: &wgpu::TextureView,
-                    group: &wgpu::BindGroup| {
-            let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("light bake depth"),
-                color_attachments: &[],
-                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                    view,
-                    depth_ops: Some(wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(1.0),
-                        store: wgpu::StoreOp::Store,
-                    }),
-                    stencil_ops: None,
+        let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("light bake depth"),
+            color_attachments: &[],
+            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                view,
+                depth_ops: Some(wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(1.0),
+                    store: wgpu::StoreOp::Store,
                 }),
+                stencil_ops: None,
+            }),
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        if let Some(dressing) = &self.dressing {
+            dressing.draw_shadow(&mut rp, group);
+        }
+        if let Some(landscape) = &self.landscape {
+            landscape.draw_shadow(&mut rp, group);
+        }
+        if let Some(terrain) = self.terrain.as_ref().filter(|_| self.landscape.is_none()) {
+            terrain.draw_shadow(&mut rp, group);
+        }
+        if let Some(statics) = &self.statics {
+            statics.draw_shadow(&mut rp, group, ceiling, false);
+        }
+    }
+
+    /// The placed models culled for a bake as prepared: all of them.
+    fn bake_cull(&self, encoder: &mut wgpu::CommandEncoder) {
+        if let Some(statics) = &self.statics {
+            statics.clear(encoder);
+            let mut compute = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
+                label: Some("light bake cull"),
                 timestamp_writes: None,
-                occlusion_query_set: None,
-                multiview_mask: None,
             });
-            if let Some(dressing) = &self.dressing {
-                dressing.draw_shadow(&mut rp, group);
-            }
-            if let Some(landscape) = &self.landscape {
-                landscape.draw_shadow(&mut rp, group);
-            }
-            if let Some(terrain) = self.terrain.as_ref().filter(|_| self.landscape.is_none()) {
-                terrain.draw_shadow(&mut rp, group);
-            }
-            if let Some(statics) = &self.statics {
-                statics.draw_shadow(&mut rp, group, ceiling, false);
-            }
-        };
-        for (index, (first, count)) in plan.batches().enumerate() {
-            let _span = tracing::trace_span!("light_bake_batch").entered();
-            for (i, view) in plan.views[first..first + count].iter().enumerate() {
-                queue.write_buffer(&frames[i].0, 0, bytemuck::bytes_of(&base.for_shadow(*view)));
-            }
-            baker.set_batch(queue, &plan, first, count);
-            let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            statics.cull(&mut compute);
+        }
+    }
+
+    /// What a bake frame holds: a cascade's frame with the shadow ceiling.
+    fn bake_frame(&self) -> FrameUniform {
+        FrameUniform {
+            shadow: [0.0, self.environment.lighting.shadow_ceiling, 0.0, 0.0],
+            ..bytemuck::Zeroable::zeroed()
+        }
+    }
+
+    /// Batch `index` of the bake's directions drawn and counted, submitted (not waited
+    /// for). `prepare`: the scene is made ready for the bake first (the first batch; every
+    /// batch of a bake spread over frames, as the frames between prepare it for their own
+    /// views).
+    fn bake_batch(&mut self, gpu: &Gpu, job: &BakeJob, index: usize, prepare: bool) {
+        let _span = tracing::trace_span!("light_bake_batch").entered();
+        let queue = &gpu.queue;
+        if prepare {
+            self.bake_prepare(gpu, &job.plan);
+        }
+        let first = index * crate::bake::BATCH;
+        let count = crate::bake::BATCH.min(job.plan.directions.len() - first);
+        let base = self.bake_frame();
+        for (i, view) in job.plan.views[first..first + count].iter().enumerate() {
+            queue.write_buffer(
+                &job.frames[i].0,
+                0,
+                bytemuck::bytes_of(&base.for_shadow(*view)),
+            );
+        }
+        job.baker.set_batch(queue, &job.plan, first, count);
+        let mut encoder = gpu
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("light bake"),
             });
-            if index == 0
-                && let Some(statics) = &self.statics
-            {
-                statics.clear(&mut encoder);
-                let mut compute = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
-                    label: Some("light bake cull"),
-                    timestamp_writes: None,
-                });
-                statics.cull(&mut compute);
-            }
-            for (layer, (_, group)) in baker.layers.iter().zip(&frames).take(count) {
-                draw(&mut encoder, layer, group);
-            }
-            baker.read_maps(&mut encoder);
-            queue.submit([encoder.finish()]);
+        if prepare {
+            self.bake_cull(&mut encoder);
         }
-        let encoded_ms = clock.elapsed().as_secs_f32() * 1000.0;
-        // (the sky's part measured apart: the GPU's work waited for)
-        let started = Instant::now();
-        device.poll(wgpu::PollType::wait_indefinitely())?;
-        let sky_ms = started.elapsed().as_secs_f32() * 1000.0;
-        let started = Instant::now();
-        // The bounce: the scene from straight above and along the sun, the ground's albedo.
-        {
-            let _span = tracing::trace_span!("light_bake_bounce").entered();
-            for (i, view) in [plan.zenith, plan.sun_view].iter().enumerate() {
-                queue.write_buffer(&frames[i].0, 0, bytemuck::bytes_of(&base.for_shadow(*view)));
-            }
-            let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+        for (layer, (_, group)) in job.baker.layers.iter().zip(&job.frames).take(count) {
+            self.bake_draw(&mut encoder, layer, group);
+        }
+        job.baker.read_maps(&mut encoder);
+        queue.submit([encoder.finish()]);
+    }
+
+    /// The bake's bounce: the scene from straight above and along the sun, the ground's
+    /// albedo; submitted (not waited for).
+    fn bake_bounce(&mut self, gpu: &Gpu, job: &BakeJob, prepare: bool) {
+        let _span = tracing::trace_span!("light_bake_bounce").entered();
+        if prepare {
+            self.bake_prepare(gpu, &job.plan);
+        }
+        let queue = &gpu.queue;
+        let base = self.bake_frame();
+        for (i, view) in [job.plan.zenith, job.plan.sun_view].iter().enumerate() {
+            queue.write_buffer(
+                &job.frames[i].0,
+                0,
+                bytemuck::bytes_of(&base.for_shadow(*view)),
+            );
+        }
+        let mut encoder = gpu
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("light bake bounce"),
             });
-            draw(&mut encoder, &baker.zenith, &frames[0].1);
-            draw(&mut encoder, &baker.sun, &frames[1].1);
-            if picture && let Some(terrain) = &self.terrain {
-                terrain.draw_albedo(&mut encoder, &baker.albedo);
-            }
-            baker.bounce(&mut encoder);
-            queue.submit([encoder.finish()]);
+        if prepare {
+            self.bake_cull(&mut encoder);
         }
-        device.poll(wgpu::PollType::wait_indefinitely())?;
-        tracing::info!(
-            plan_and_encode_ms = encoded_ms,
-            sky_wait_ms = sky_ms,
-            bounce_ms = started.elapsed().as_secs_f32() * 1000.0,
-            "light bake parts"
-        );
-        let [ground, probes, ground_bounce, probe_bounce] = baker.read(device, queue)?;
-        Ok(plan.finish(&ground, &probes, &ground_bounce, &probe_bounce))
+        self.bake_draw(&mut encoder, &job.baker.zenith, &job.frames[0].1);
+        self.bake_draw(&mut encoder, &job.baker.sun, &job.frames[1].1);
+        if job.picture
+            && let Some(terrain) = &self.terrain
+        {
+            terrain.draw_albedo(&mut encoder, &job.baker.albedo);
+        }
+        job.baker.bounce(&mut encoder);
+        queue.submit([encoder.finish()]);
+    }
+
+    /// One step of a bake spread over frames (the editor's, [`Self::sliced_bake`]): the
+    /// plan, then a batch of directions a frame, the bounce, and the reading back, which
+    /// lights the world with it. While it runs the world keeps the light it has.
+    fn bake_slice(&mut self, gpu: &Gpu) {
+        let _span = tracing::info_span!("light_bake_slice").entered();
+        let Some(source) = self.bake_source.clone() else {
+            self.bake_pending = false;
+            return;
+        };
+        let Some(mut job) = self.bake_job.take() else {
+            self.bake_job = Some(self.bake_begin(gpu, &source));
+            return;
+        };
+        if job.next < job.batches {
+            self.bake_batch(gpu, &job, job.next, true);
+            job.next += 1;
+            self.bake_job = Some(job);
+            return;
+        }
+        if !job.bounced {
+            self.bake_bounce(gpu, &job, true);
+            job.bounced = true;
+            self.bake_job = Some(job);
+            return;
+        }
+        match job.baker.read(&gpu.device, &gpu.queue) {
+            Ok([ground, probes, ground_bounce, probe_bounce]) => {
+                let bake = job
+                    .plan
+                    .finish(&ground, &probes, &ground_bounce, &probe_bounce);
+                self.set_light_bake(gpu, &bake);
+                self.keep_bake(bake);
+            }
+            Err(error) => {
+                tracing::warn!(%error, "light bake failed");
+                self.bake_pending = false;
+            }
+        }
+    }
+
+    /// Keeps `bake` for the installed world's key ([`Self::sliced_bake`]): a world made
+    /// again the same (an undo, a mode switched back) takes it at once.
+    fn keep_bake(&mut self, bake: crate::bake::LightBake) {
+        if !self.sliced_bake {
+            return;
+        }
+        let Some(key) = self.light_bake_key() else {
+            return;
+        };
+        self.bakes.retain(|(k, _)| *k != key);
+        self.bakes.push((key, std::sync::Arc::new(bake)));
+        if self.bakes.len() > KEPT_BAKES {
+            self.bakes.remove(0);
+        }
+    }
+
+    /// Forgets the bakes kept for worlds made again ([`Self::sliced_bake`]): another map
+    /// follows.
+    pub fn forget_bakes(&mut self) {
+        self.bakes.clear();
     }
 
     /// Replaces the blockout alone, the rest of the world staying as loaded: the editor's
@@ -1764,7 +1958,16 @@ impl Renderer {
             && !self.baking
             && self.bake_after.is_none_or(|after| Instant::now() >= after)
         {
-            self.bake_light(gpu);
+            // The editor's (after an edit, with a light shown meanwhile) a batch a frame;
+            // a world's first bake before its first frame.
+            if self.sliced_bake && (self.own_bake || self.bake_job.is_some()) {
+                self.bake_slice(gpu);
+            } else {
+                let bake = self.bake_light(gpu);
+                if let Some(bake) = bake {
+                    self.keep_bake(bake);
+                }
+            }
         }
         let start = Instant::now();
         let device = &gpu.device;

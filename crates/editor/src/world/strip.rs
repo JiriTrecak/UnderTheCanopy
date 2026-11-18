@@ -9,7 +9,7 @@ use super::catalog::{Entry, Section};
 use super::gallery;
 use super::palette::{Choice, Palette};
 use super::toolbar::Sub;
-use super::{BlockTool, Placing, mesh};
+use super::{BlockTool, Placing, mesh, presets};
 use crate::icons::{self, Icon};
 use crate::map::Session;
 use crate::previews;
@@ -133,6 +133,42 @@ pub(super) fn note(ui: &mut Ui, text: &str) {
     ui.label(RichText::new(text).size(11.5).color(MUTED));
 }
 
+/// A slider of a share 0–1 shown in percent, labelled `label`, with `hint` on hover.
+pub(super) fn percent(
+    ui: &mut Ui,
+    value: &mut f32,
+    range: std::ops::RangeInclusive<f32>,
+    label: &str,
+    hint: &str,
+) -> egui::Response {
+    ui.add(
+        egui::Slider::new(value, range)
+            .step_by(0.01)
+            .custom_formatter(|v, _| format!("{:.0} %", v * 100.0))
+            .custom_parser(|s| {
+                s.trim()
+                    .trim_end_matches('%')
+                    .trim()
+                    .parse::<f64>()
+                    .ok()
+                    .map(|v| v / 100.0)
+            })
+            .text(label),
+    )
+    .on_hover_text(hint)
+}
+
+/// A brush's size slider in metres, labelled Size, `[ ]` on hover.
+pub(super) fn size(ui: &mut Ui, value: &mut f32, range: std::ops::RangeInclusive<f32>, step: f64) {
+    ui.add(
+        egui::Slider::new(value, range)
+            .step_by(step)
+            .suffix(" m")
+            .text("Size"),
+    )
+    .on_hover_text("The brush's radius   [ ]");
+}
+
 /// The panel's title: the category over the subtool's name.
 pub(super) fn heading(ui: &mut Ui, over: &str, title: &str) {
     ui.label(
@@ -175,7 +211,7 @@ fn kind_picks(water: bool) -> Vec<Pick> {
 
 /// `choice`'s picture in `rect`: its generated preview, its texture or portrait, else its
 /// colour in the block view (water, or a biome without the texture).
-fn picture(ui: &Ui, palette: &mut Palette, rect: Rect, choice: Choice) {
+pub(super) fn picture(ui: &Ui, palette: &mut Palette, rect: Rect, choice: Choice) {
     let radius = gallery::corner(rect);
     if let Choice::Kind(kind) = choice
         && gallery::image(
@@ -307,11 +343,17 @@ fn shape(ui: &mut Ui, session: &mut Session, cells: bool) {
     });
     if cells && !state.lasso {
         let mut r = state.cell_radius;
-        ui.add(egui::Slider::new(&mut r, 1..=16).text("cells"));
+        ui.add(
+            egui::Slider::new(&mut r, 1..=16)
+                .suffix(" cells")
+                .text("Size"),
+        )
+        .on_hover_text("The brush's radius   [ ]");
         state.cell_radius = r;
     } else if state.brush && !state.lasso {
         let mut r = state.radius;
-        ui.add(egui::Slider::new(&mut r, 0..=32).text("metres"));
+        ui.add(egui::Slider::new(&mut r, 0..=32).suffix(" m").text("Size"))
+            .on_hover_text("The brush's radius; 0 takes the blocks the stroke crosses   [ ]");
         state.radius = r;
     }
 }
@@ -677,7 +719,7 @@ pub(super) fn panel(ui: &mut Ui, session: &mut Session, sub: Sub) {
         }
         Sub::Soil => {
             let state = &mut session.blocks;
-            section(ui, "Brush");
+            section(ui, "Brush   [ ]");
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
                 for (name, lasso) in [("Brush", false), ("Lasso", true)] {
@@ -688,10 +730,36 @@ pub(super) fn panel(ui: &mut Ui, session: &mut Session, sub: Sub) {
                 }
             });
             if !state.lasso {
-                ui.add(egui::Slider::new(&mut state.paint_radius, 0.5..=24.0).text("metres"));
-                ui.add(egui::Slider::new(&mut state.paint_falloff, 0.0..=1.0).text("falloff"));
+                size(ui, &mut state.paint_radius, 0.5..=24.0, 0.5);
             }
-            ui.add(egui::Slider::new(&mut state.paint_strength, 0.05..=1.0).text("strength"));
+            presets::row(ui, state, presets::Brush::Ground);
+            let lit = presets::held(state, presets::Brush::Ground).is_none();
+            let lasso = state.lasso;
+            presets::custom(ui, lit, presets::Brush::Ground, |ui| {
+                percent(
+                    ui,
+                    &mut state.paint_strength,
+                    0.05..=1.0,
+                    "Strength",
+                    "How much of the soil one pass lays",
+                );
+                if !lasso {
+                    percent(
+                        ui,
+                        &mut state.paint_falloff,
+                        0.0..=1.0,
+                        "Falloff",
+                        "How much of the radius fades out",
+                    );
+                }
+                percent(
+                    ui,
+                    &mut state.paint_noise,
+                    0.0..=1.0,
+                    "Noise",
+                    "Breaks the paint into flecks",
+                );
+            });
             section(ui, "Soil");
             if state.grounds.is_empty() {
                 note(ui, "This biome paints no soils.");
@@ -881,17 +949,129 @@ fn ramp(ui: &mut Ui, session: &mut Session) {
     }
 }
 
-/// Straight or natural edges; the one clicked.
+/// Straight or natural edges, each a chip with a ramp seen from above; the one clicked.
 pub(super) fn edges_choice(
     ui: &mut Ui,
     current: canopy_content::map::ramp::Edges,
 ) -> Option<canopy_content::map::ramp::Edges> {
     use canopy_content::map::ramp::Edges;
-    segments(
-        ui,
-        current,
-        &[(Edges::Straight, "Straight"), (Edges::Natural, "Natural")],
-    )
+    let mut chosen = None;
+    let width = ((ui.available_width() - 4.0) / 2.0).floor().min(120.0);
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
+        for (edges, name, hint) in [
+            (Edges::Straight, "Straight", "Straight sides, a crisp cut"),
+            (
+                Edges::Natural,
+                "Natural",
+                "A hill: sand spilling past its middle",
+            ),
+        ] {
+            let on = current == edges;
+            let (rect, response) = ui.allocate_exact_size(vec2(width, 58.0), Sense::click());
+            response.widget_info(|| {
+                egui::WidgetInfo::selected(egui::WidgetType::Button, true, on, name)
+            });
+            let (fill, stroke) = if on {
+                (ACCENT_FILL, ACCENT)
+            } else if response.hovered() {
+                (SELECTED, CONTROL)
+            } else {
+                (RAISED, BORDER)
+            };
+            let painter = ui.painter();
+            painter.rect(
+                rect,
+                6,
+                fill,
+                Stroke::new(1.0, stroke),
+                egui::StrokeKind::Inside,
+            );
+            let art = Rect::from_min_max(
+                rect.min + vec2(8.0, 6.0),
+                pos2(rect.max.x - 8.0, rect.min.y + 38.0),
+            );
+            ramp_picture(
+                painter,
+                art,
+                edges == Edges::Natural,
+                if on { ACCENT_TEXT } else { SOFT },
+            );
+            painter.text(
+                pos2(rect.center().x, rect.max.y - 10.0),
+                Align2::CENTER_CENTER,
+                name,
+                FontId::proportional(11.0),
+                if on { ACCENT_TEXT } else { SOFT },
+            );
+            if response.on_hover_text(hint).clicked() {
+                chosen = Some(edges);
+            }
+        }
+    });
+    chosen.filter(|c| *c != current)
+}
+
+/// A ramp seen from above in `rect`: the plateau's edge across the top, the ramp falling
+/// from it, straight-sided or (`natural`) flaring into a hill's rounded foot.
+fn ramp_picture(painter: &egui::Painter, rect: Rect, natural: bool, ink: Color32) {
+    let edge = rect.min.y + rect.height() * 0.3;
+    // The plateau.
+    painter.rect_filled(
+        Rect::from_min_max(rect.min, pos2(rect.max.x, edge)),
+        2,
+        ink.gamma_multiply(0.18),
+    );
+    painter.line_segment(
+        [pos2(rect.min.x, edge), pos2(rect.max.x, edge)],
+        Stroke::new(1.5, ink.gamma_multiply(0.7)),
+    );
+    let (cx, half) = (rect.center().x, rect.width() * 0.18);
+    let bottom = rect.max.y;
+    let outline: Vec<egui::Pos2> = if natural {
+        // Sides that bow out into a wide, rounded foot.
+        let n = 12;
+        let side = |k: usize, sign: f32| {
+            let t = k as f32 / n as f32;
+            let flare = half + rect.width() * 0.22 * t * t;
+            pos2(cx + sign * flare, edge + (bottom - edge) * t)
+        };
+        let mut points: Vec<egui::Pos2> = (0..=n).map(|k| side(k, -1.0)).collect();
+        points.extend((0..=n).rev().map(|k| side(k, 1.0)));
+        points
+    } else {
+        vec![
+            pos2(cx - half, edge),
+            pos2(cx - half, bottom),
+            pos2(cx + half, bottom),
+            pos2(cx + half, edge),
+        ]
+    };
+    // Filled as a strip between its two sides (a hill's sides bow inwards).
+    let mut mesh = egui::Mesh::default();
+    let n = outline.len();
+    let fill = ink.gamma_multiply(0.3);
+    for k in 0..n / 2 {
+        let (l0, r0) = (outline[k], outline[n - 1 - k]);
+        mesh.colored_vertex(l0, fill);
+        mesh.colored_vertex(r0, fill);
+        if k > 0 {
+            let i = (2 * k) as u32;
+            mesh.add_triangle(i - 2, i - 1, i);
+            mesh.add_triangle(i - 1, i + 1, i);
+        }
+    }
+    painter.add(egui::Shape::mesh(mesh));
+    let mut line = outline;
+    if let Some(first) = line.first().copied() {
+        line.push(first);
+    }
+    painter.add(egui::Shape::line(line, Stroke::new(1.2, ink)));
+    // Its fall, downhill.
+    let (a, b) = (pos2(cx, edge + 5.0), pos2(cx, bottom - 4.0));
+    painter.line_segment([a, b], Stroke::new(1.2, ink));
+    painter.line_segment([b, b + vec2(-3.0, -4.0)], Stroke::new(1.2, ink));
+    painter.line_segment([b, b + vec2(3.0, -4.0)], Stroke::new(1.2, ink));
 }
 
 /// Slope: old hills cleared, whole (D157). New hills are ramps with natural edges (D160).
@@ -918,25 +1098,42 @@ fn sculpt_settings(ui: &mut Ui, session: &mut Session) {
         note(ui, "To the height where the stroke begins.");
     }
     section(ui, "Size   [ ]");
-    ui.add(
-        egui::Slider::new(&mut state.shape_radius, 2.0..=64.0)
-            .step_by(1.0)
-            .text("metres"),
-    );
-    let s = &mut state.sculpt;
-    if s.brush.amounts() {
-        ui.add(
-            egui::Slider::new(&mut s.amount, 10.0..=300.0)
-                .step_by(10.0)
-                .suffix(" cm")
-                .text("strength"),
+    size(ui, &mut state.shape_radius, 2.0..=64.0, 1.0);
+    presets::row(ui, state, presets::Brush::Sculpt);
+    let lit = presets::held(state, presets::Brush::Sculpt).is_none();
+    presets::custom(ui, lit, presets::Brush::Sculpt, |ui| {
+        let s = &mut state.sculpt;
+        if s.brush.amounts() {
+            ui.add(
+                egui::Slider::new(&mut s.amount, 10.0..=300.0)
+                    .step_by(10.0)
+                    .suffix(" cm")
+                    .text("Strength"),
+            )
+            .on_hover_text("How far one stroke moves the ground at its middle");
+        } else {
+            percent(
+                ui,
+                &mut s.strength,
+                0.05..=1.0,
+                "Strength",
+                "How far towards its target one stroke goes",
+            );
+        }
+        percent(
+            ui,
+            &mut s.falloff,
+            0.0..=1.0,
+            "Falloff",
+            "How much of the radius fades out",
         );
-    } else {
-        ui.add(egui::Slider::new(&mut s.strength, 0.05..=1.0).text("strength"));
-    }
-    ui.add(egui::Slider::new(&mut s.falloff, 0.0..=1.0).text("falloff"));
+    });
     section(ui, "Show");
-    if segment(ui, state.contours, "Contours") {
+    if ui
+        .selectable_label(state.contours, RichText::new("Contours").size(12.0))
+        .on_hover_text("Half-metre contours, and red where a house cannot stand")
+        .clicked()
+    {
         state.contours = !state.contours;
     }
 }
@@ -958,39 +1155,48 @@ fn detail_settings(ui: &mut Ui, session: &mut Session) {
     let sets = &scene.light.biome.details;
     let state = &mut session.blocks;
     section(ui, "Brush   [ ]");
-    let brush = &mut state.detail;
-    ui.add(
-        egui::Slider::new(&mut brush.radius, 0.0..=WIDEST)
-            .step_by(0.25)
-            .suffix(" m")
-            .text("radius"),
-    );
-    let scatters = brush.radius >= SCATTER_FROM;
-    if brush.pick != Laid::Eraser {
+    size(ui, &mut state.detail.radius, 0.0..=WIDEST, 0.25);
+    let scatters = state.detail.radius >= SCATTER_FROM;
+    if state.detail.pick != Laid::Eraser {
         if scatters {
-            ui.add(
-                egui::Slider::new(&mut brush.density, 0.02..=0.8)
-                    .step_by(0.02)
-                    .text("density"),
-            );
+            presets::row(ui, state, presets::Brush::Detail);
         }
-        ui.add(
-            egui::Slider::new(&mut brush.size, 0.4..=2.5)
-                .step_by(0.05)
-                .text("size"),
-        );
-        ui.add(
-            egui::Slider::new(&mut brush.vary, 0.0..=1.0)
-                .step_by(0.05)
-                .text("vary"),
-        );
-        ui.add(
-            egui::Slider::new(&mut brush.turn, 0.0..=180.0)
-                .step_by(5.0)
-                .suffix("°")
-                .text("turn"),
-        );
+        let lit = presets::held(state, presets::Brush::Detail).is_none();
+        let brush = &mut state.detail;
+        presets::custom(ui, lit, presets::Brush::Detail, |ui| {
+            if scatters {
+                percent(
+                    ui,
+                    &mut brush.density,
+                    0.02..=0.8,
+                    "Density",
+                    "How much of the ground the pieces cover",
+                );
+            }
+            ui.add(
+                egui::Slider::new(&mut brush.size, 0.4..=2.5)
+                    .step_by(0.05)
+                    .suffix("×")
+                    .text("Piece size"),
+            )
+            .on_hover_text("The pieces' size against their own");
+            percent(
+                ui,
+                &mut brush.vary,
+                0.0..=1.0,
+                "Vary",
+                "How much of each piece's range of sizes is used",
+            );
+            ui.add(
+                egui::Slider::new(&mut brush.turn, 0.0..=180.0)
+                    .step_by(5.0)
+                    .suffix("°")
+                    .text("Turn"),
+            )
+            .on_hover_text("How far a piece turns from the stroke; 180° is any way");
+        });
     }
+    let brush = &state.detail;
     if !dressed {
         note(ui, "Details show in the Generated view.");
     } else if brush.pick == Laid::Eraser {
@@ -1003,11 +1209,20 @@ fn detail_settings(ui: &mut Ui, session: &mut Session) {
     section(ui, "Lays");
     if sets.len() > 1 {
         let chosen = state.detail.set(sets).map(|s| s.id.clone());
-        let options: Vec<(Option<String>, String)> = sets
+        let items: Vec<(Option<String>, String, Option<String>)> = sets
             .iter()
-            .map(|s| (Some(s.id.clone()), s.name.clone()))
+            .map(|s| (Some(s.id.clone()), s.name.clone(), None))
             .collect();
-        if let Some(Some(id)) = gallery::dropdown(ui, "Set", &chosen, &options) {
+        let palette = &mut state.palette;
+        // A set's picture: its first kind's pieces.
+        let shown = gallery::picture_dropdown(ui, "Set", &chosen, &items, |ui, r, id| {
+            let at = sets.iter().position(|x| Some(&x.id) == id.as_ref());
+            match at {
+                Some(i) => picture(ui, palette, r, Choice::Mix(i as u8, 0)),
+                None => gallery::sign(ui, r, Icon::Detail),
+            }
+        });
+        if let Some(Some(id)) = shown {
             state.detail.set = id;
         }
     }
@@ -1023,15 +1238,27 @@ fn detail_settings(ui: &mut Ui, session: &mut Session) {
         choice,
         name: name.replace('-', " "),
     };
-    // The kind: the eraser, or one of the set's groups.
-    let mut kinds: Vec<(Option<String>, String)> = vec![(None, "Eraser".into())];
+    // The kind: the eraser, or one of the set's groups, each with its pieces' picture.
+    let mut kinds: Vec<(Option<String>, String, Option<String>)> = vec![(
+        None,
+        "Eraser".into(),
+        Some("Takes away what lies under it".into()),
+    )];
     kinds.extend(
         set.groups()
             .into_iter()
-            .map(|g| (Some(g.to_string()), g.replace('-', " "))),
+            .map(|g| (Some(g.to_string()), g.replace('-', " "), None)),
     );
     let group = state.detail.group(set).map(str::to_string);
-    if let Some(kind) = gallery::dropdown(ui, "Kind", &group, &kinds) {
+    let palette = &mut state.palette;
+    let shown = gallery::picture_dropdown(ui, "Kind", &group, &kinds, |ui, r, kind| {
+        let choice = match kind {
+            Some(g) => first(g),
+            None => Choice::Eraser,
+        };
+        picture(ui, palette, r, choice);
+    });
+    if let Some(kind) = shown {
         state.detail.pick = match kind {
             Some(g) => Laid::Group(g),
             None => Laid::Eraser,
@@ -1097,36 +1324,43 @@ fn scatter_settings(ui: &mut Ui, session: &mut Session) {
         return;
     };
     section(ui, "Brush   [ ]");
-    ui.add(
-        egui::Slider::new(&mut brush.radius, 1.0..=WIDEST)
-            .step_by(0.5)
-            .suffix(" m")
-            .text("radius"),
-    );
-    ui.add(
-        egui::Slider::new(&mut brush.density, 0.02..=1.0)
-            .step_by(0.02)
-            .text("density"),
-    );
-    let mut scale = brush.scale.unwrap_or([0.7, 1.3]);
-    let before = scale;
-    ui.add(
-        egui::Slider::new(&mut scale[0], 0.2..=3.0)
-            .step_by(0.05)
-            .text("smallest"),
-    );
-    ui.add(
-        egui::Slider::new(&mut scale[1], 0.2..=3.0)
-            .step_by(0.05)
-            .text("largest"),
-    );
-    if scale != before {
-        scale[1] = scale[1].max(scale[0]);
-        brush.scale = Some(scale);
-    }
-    if brush.scale.is_some() && segment(ui, false, "Set's own scale") {
-        brush.scale = None;
-    }
+    size(ui, &mut brush.radius, 1.0..=WIDEST, 0.5);
+    presets::row(ui, state, presets::Brush::Scatter);
+    let lit = presets::held(state, presets::Brush::Scatter).is_none();
+    let brush = &mut state.scatter;
+    presets::custom(ui, lit, presets::Brush::Scatter, |ui| {
+        percent(
+            ui,
+            &mut brush.density,
+            0.02..=1.0,
+            "Density",
+            "How much of the ground the pieces' footprints cover",
+        );
+        let mut scale = brush.scale.unwrap_or([0.7, 1.3]);
+        let before = scale;
+        ui.add(
+            egui::Slider::new(&mut scale[0], 0.2..=3.0)
+                .step_by(0.05)
+                .suffix("×")
+                .text("Smallest"),
+        )
+        .on_hover_text("The smallest scale a piece is laid at");
+        ui.add(
+            egui::Slider::new(&mut scale[1], 0.2..=3.0)
+                .step_by(0.05)
+                .suffix("×")
+                .text("Largest"),
+        )
+        .on_hover_text("The largest scale a piece is laid at");
+        if scale != before {
+            scale[1] = scale[1].max(scale[0]);
+            brush.scale = Some(scale);
+        }
+        if brush.scale.is_some() && segment(ui, false, "Set's own scale") {
+            brush.scale = None;
+        }
+    });
+    section(ui, "Lays on");
     let modes: Vec<(Mode, &str)> = Mode::ALL.iter().map(|m| (*m, m.name())).collect();
     if let Some(mode) = segments(ui, brush.mode, &modes) {
         brush.mode = mode;
@@ -1136,8 +1370,9 @@ fn scatter_settings(ui: &mut Ui, session: &mut Session) {
             egui::Slider::new(&mut brush.reach, 1.0..=REACH_MOST)
                 .step_by(1.0)
                 .suffix(" cells")
-                .text("from the edge"),
-        );
+                .text("From the edge"),
+        )
+        .on_hover_text("How far from the edge it lays");
     }
     if let Some(said) = &brush.note {
         note(ui, said);

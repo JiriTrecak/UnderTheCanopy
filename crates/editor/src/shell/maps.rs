@@ -757,6 +757,7 @@ impl Shell {
                 falloff: args.falloff.unwrap_or(0.6),
                 height: args.height,
                 seed: args.seed.unwrap_or(1),
+                noise: 0.0,
             };
             crate::world::apply(
                 session,
@@ -869,6 +870,7 @@ impl Shell {
             sculpt: Some(Sculpt {
                 strength: args.strength.unwrap_or(0.5).clamp(0.0, 1.0),
                 falloff: args.falloff.unwrap_or(0.6).clamp(0.0, 1.0),
+                noise: args.noise.unwrap_or(0.0).clamp(0.0, 1.0),
                 ..Sculpt::default()
             }),
             ..BlockOp::new(BlockTool::Ground, (0, 0), (0, 0))

@@ -448,6 +448,7 @@ pub(super) fn editor_ui(rig: &mut Rig, paths: &Paths) -> Result<()> {
     map_flows(&mut ui);
     reference_flows(&mut ui, &scratch);
     select_flows(&mut ui);
+    selection_rules_flows(&mut ui);
     light_flows(&mut ui);
     lock_flows(&mut ui);
     decal_flows(&mut ui);
@@ -455,6 +456,7 @@ pub(super) fn editor_ui(rig: &mut Rig, paths: &Paths) -> Result<()> {
     last_map_flows(&mut ui, paths, &scratch);
     detail_flows(&mut ui);
     scatter_flows(&mut ui);
+    brush_flows(&mut ui);
     patch_flows(&mut ui);
     ground_flows(&mut ui, &scratch);
     workbench_flows(&mut ui);
@@ -1171,12 +1173,12 @@ fn map_flows(ui: &mut Ui) {
     ui.send(vec![egui::Event::PointerMoved(view)]);
     ui.key(Key::D, Modifiers::NONE);
     ui.settle();
-    // The brush's radius in metres (D188) heads the panel, the soils below it.
-    let brush = ui.find("metres").map(|w| w.rect.top());
+    // The brush's size in metres (D188) heads the panel, the soils below it.
+    let brush = ui.find("Size").map(|w| w.rect.top());
     let soil = ui
         .widgets()
         .iter()
-        .find(|w| w.role == "Button" && w.label.starts_with("Forest soil"))
+        .find(|w| w.role == "Button" && w.label == "Reference earth")
         .map(|w| w.rect.top());
     ui.check(
         matches!((brush, soil), (Some(b), Some(s)) if b < s),
@@ -2964,6 +2966,206 @@ fn select_flows(ui: &mut Ui) {
     ui.frames(6);
 }
 
+/// The selection rules (editor performance and control pass): where things overlap, a
+/// unit before the scenery under it; a click again on the same spot takes the next; the
+/// hover shows what a click takes and how many lie there; Escape lets go. The curve tools:
+/// a press on any outline's point takes it without a click first, the hover showing it;
+/// a click on a curve's line holds that curve before the area round it.
+fn selection_rules_flows(ui: &mut Ui) {
+    use egui::PointerButton;
+    use serde_json::json;
+    const MAP: &str = "test-match";
+    const SCENERY: &str = "maps/test/test-match.utcm/scenery.json";
+    const STAG: &str = "camp.0/1";
+    ui.flow("selection: what overlaps");
+    let placed = ui.editor.run_tool(
+        "edit",
+        json!({"label": "Scenery under a unit", "commands": [{
+            "op": "insert", "document": SCENERY, "pointer": "/objects", "index": 0,
+            "value": {"id": "ui-under", "asset": "scenery.charred-mass-shelf",
+                      "x": 134.0, "z": 128.5}
+        }]}),
+    );
+    ui.check(
+        placed.is_ok(),
+        "scenery is placed under the stag through the tools",
+    );
+    ui.click("Layout");
+    ui.click("Select");
+    ui.settle();
+    ui.editor.set_layout_view([134.0, 128.0], 6.0);
+    ui.frames(6);
+    let Some(at) = ui.editor.map_screen_point([134.0, 0.0, 128.0]) else {
+        ui.check(false, "the stag is in view");
+        return;
+    };
+    ui.escape();
+    ui.send(vec![egui::Event::PointerMoved(at)]);
+    ui.frames(3);
+    let (hovered, count) = ui.editor.map_hovered();
+    ui.check(
+        hovered.as_deref() == Some(STAG) && count >= 2,
+        "the hover shows the unit, not the scenery under it, and that more lies there",
+    );
+    let _ = ui.shoot("editor-ui-select-hover-stack");
+    ui.click_at(at, PointerButton::Primary);
+    ui.frames(3);
+    let ok = ui.editor.map_selection() == [STAG];
+    ui.check(ok, "a click picks the unit over the scenery it stands on");
+    ui.click_at(at, PointerButton::Primary);
+    ui.frames(3);
+    let second = ui.editor.map_selection();
+    ui.check(
+        second.len() == 1 && second[0] != STAG,
+        "a click again on the same spot takes the next thing there",
+    );
+    let mut seen = vec![
+        STAG.to_string(),
+        second.first().cloned().unwrap_or_default(),
+    ];
+    for _ in 0..count.saturating_sub(2) {
+        ui.click_at(at, PointerButton::Primary);
+        ui.frames(3);
+        seen.extend(ui.editor.map_selection());
+    }
+    ui.check(
+        seen.iter().any(|s| s == "ui-under"),
+        "clicking on cycles through to the scenery under the unit",
+    );
+    ui.frames(2);
+    let (next, _) = ui.editor.map_hovered();
+    ui.click_at(at, PointerButton::Primary);
+    ui.frames(3);
+    let ok = next.is_some() && ui.editor.map_selection() == [next.clone().unwrap_or_default()];
+    ui.check(ok, "the hover shows what the next click takes");
+    let ok = ui.editor.map_selection() == [STAG];
+    ui.check(ok, "after the last, the cycle comes round to the first");
+    ui.escape();
+    ui.frames(2);
+    let ok = ui.editor.map_selection().is_empty();
+    ui.check(ok, "Escape lets the selection go");
+    // Far out, a unit is a few points across: a click beside it still takes it.
+    ui.editor.set_layout_view([134.0, 128.0], 1.5);
+    ui.frames(6);
+    if let Some(at) = ui.editor.map_screen_point([134.0, 0.0, 128.0]) {
+        ui.click_at(at + egui::vec2(5.0, 4.0), PointerButton::Primary);
+        ui.frames(3);
+        let ok = ui.editor.map_selection() == [STAG];
+        ui.check(ok, "far out, a click a few points beside a unit takes it");
+        ui.escape();
+    }
+
+    ui.flow("selection: curves");
+    let ring = |centre: [f32; 2], radius: f32, n: usize| -> Vec<[f32; 2]> {
+        (0..n)
+            .map(|i| {
+                let a = i as f32 / n as f32 * std::f32::consts::TAU;
+                [centre[0] + radius * a.cos(), centre[1] + radius * a.sin()]
+            })
+            .collect()
+    };
+    let centre = [60.0, 110.0];
+    let made: Vec<Option<String>> = [(20.0, 2), (6.0, 3)]
+        .iter()
+        .map(|(radius, level)| {
+            ui.editor
+                .run_tool(
+                    "map_outlines",
+                    json!({"map": MAP, "op": "create", "points": ring(centre, *radius, 8),
+                           "level": level}),
+                )
+                .ok()
+                .and_then(|r| r["id"].as_str().map(str::to_string))
+        })
+        .collect();
+    let (Some(outer), Some(inner)) = (made[0].clone(), made[1].clone()) else {
+        ui.check(
+            false,
+            "two outlines, one inside the other, are made through the tools",
+        );
+        return;
+    };
+    let points = |ui: &mut Ui, id: &str| -> Vec<serde_json::Value> {
+        ui.editor
+            .run_tool("map_outlines", json!({"map": MAP, "op": "list"}))
+            .ok()
+            .and_then(|r| r["outlines"].as_array().cloned())
+            .and_then(|list| list.into_iter().find(|o| o["id"] == id))
+            .and_then(|o| o["points"].as_array().cloned())
+            .unwrap_or_default()
+    };
+    ui.click("Outlines");
+    ui.settle();
+    ui.editor.set_layout_view(centre, 6.0);
+    ui.frames(6);
+    ui.escape();
+    let first = ring(centre, 6.0, 8)[0];
+    let screen = |ui: &mut Ui, p: [f32; 2]| ui.editor.map_screen_point([p[0], 0.0, p[1]]);
+    let Some(handle) = screen(ui, first) else {
+        ui.check(false, "the inner outline is in view");
+        return;
+    };
+    ui.send(vec![egui::Event::PointerMoved(
+        handle + egui::vec2(6.0, 0.0),
+    )]);
+    ui.frames(3);
+    let ok = ui.editor.curve_hover("outline") == Some((inner.clone(), Some(0)));
+    ui.check(
+        ok,
+        "the hover shows the point a press takes, on an outline not held",
+    );
+    let _ = ui.shoot("editor-ui-outline-hover-point");
+    let before = points(ui, &inner);
+    ui.drag(
+        handle,
+        handle + egui::vec2(24.0, 0.0),
+        PointerButton::Primary,
+    );
+    ui.settle();
+    let after = points(ui, &inner);
+    ui.check(
+        before != after && after.len() == before.len(),
+        "a press on any outline's point drags it, without a click first",
+    );
+    let ok = ui.editor.curve_held("outline") == Some((inner.clone(), Some(0)));
+    ui.check(ok, "the outline dragged is held at that point");
+    ui.key(egui::Key::Z, egui::Modifiers::COMMAND);
+    ui.settle();
+    ui.escape();
+    ui.frames(2);
+    // Just outside the inner outline's line, inside the outer's area.
+    let beside = [centre[0] + 6.6 * 0.38, centre[1] + 6.6 * 0.92];
+    if let Some(q) = screen(ui, beside) {
+        ui.click_at(q, PointerButton::Primary);
+        ui.frames(3);
+        let ok = ui.editor.curve_held("outline").map(|h| h.0) == Some(inner.clone());
+        ui.check(
+            ok,
+            "a click on an outline's line holds it before the area round it",
+        );
+    }
+    ui.escape();
+    ui.frames(2);
+    if let Some(q) = screen(ui, [centre[0] + 13.0, centre[1]]) {
+        ui.click_at(q, PointerButton::Primary);
+        ui.frames(3);
+        let ok = ui.editor.curve_held("outline").map(|h| h.0) == Some(outer.clone());
+        ui.check(
+            ok,
+            "a click in an outline's area away from any line holds it",
+        );
+    }
+    ui.escape();
+    undo_all(ui, 3);
+    ui.check(
+        unsaved(ui) == 0,
+        "undo takes the outlines and the scenery away",
+    );
+    ui.click("Select");
+    ui.click("Terrain");
+    ui.frames(6);
+}
+
 /// The Detail brush (D133) on the canyon bench: the tool by key and the dressed world it
 /// turns to, a stroke that lays details, the Eraser taking them away, undo, and the same
 /// brush through its tool, where the same call lays the same details.
@@ -2992,8 +3194,11 @@ fn detail_flows(ui: &mut Ui) {
     ui.check(on(ui, "Details"), "N picks Details");
     let shown = on(ui, "Detail") && ui.editor.map_view() == Some("generated");
     ui.check(shown, "the Detail brush shows its mode's dressed world");
+    // The numbers under the presets, behind Custom.
+    ui.click("Custom");
+    ui.frames(4);
     ui.check(
-        ["radius", "density", "size", "vary", "turn"]
+        ["Size", "Density", "Piece size", "Vary", "Turn"]
             .iter()
             .all(|label| ui.find(label).is_some()),
         "the brush's five sliders are labelled",
@@ -3121,8 +3326,10 @@ fn scatter_flows(ui: &mut Ui) {
     ui.check(on(ui, "Scatter"), "U picks Scatter");
     let shown = on(ui, "Detail") && ui.editor.map_view() == Some("generated");
     ui.check(shown, "the Scatter brush shows its mode's dressed world");
+    ui.click("Custom");
+    ui.frames(4);
     ui.check(
-        ["radius", "density", "smallest", "largest"]
+        ["Size", "Density", "Smallest", "Largest"]
             .iter()
             .all(|label| ui.find(label).is_some()),
         "the brush's sliders are labelled",
@@ -3144,7 +3351,7 @@ fn scatter_flows(ui: &mut Ui) {
     ui.click("Rim");
     ui.settle();
     ui.check(
-        on(ui, "Rim") && ui.find("from the edge").is_some(),
+        on(ui, "Rim") && ui.find("From the edge").is_some(),
         "Rim keeps to an edge, its reach labelled",
     );
     ui.editor.set_map_camera(RIM, 46.0, 0.0, 0.9);
@@ -3249,6 +3456,220 @@ fn scatter_flows(ui: &mut Ui) {
     ui.frames(6);
 }
 
+/// Brush presets and previews on Test Movement: each brush's presets set its numbers
+/// and leave its size, the numbers stay under Custom; hovering shows what a brush would lay
+/// (Soil's texture, Shape's ground, Details' pieces, Scatter's models), and a Scatter click
+/// lays exactly the pieces its preview showed. The pickers show pictures (outline kinds,
+/// ramp edges, the atmosphere).
+fn brush_flows(ui: &mut Ui) {
+    use egui::{Key, Modifiers, PointerButton, pos2};
+    use serde_json::{Value, json};
+    const SCENERY: &str = "maps/test/test-movement.utcm/scenery.json";
+    // Open level ground south of the start plateau.
+    const OPEN: [f32; 2] = [330.0, 560.0];
+    let view = pos2(900.0, 520.0);
+    let brush = |ui: &mut Ui| ui.editor.map_brush().unwrap_or(Value::Null);
+    let hover = |ui: &mut Ui| {
+        ui.send(vec![egui::Event::PointerMoved(view + egui::vec2(1.0, 0.0))]);
+        ui.send(vec![egui::Event::PointerMoved(view)]);
+        ui.frames(4);
+    };
+    let near = |v: &Value, x: f64| v.as_f64().is_some_and(|v| (v - x).abs() < 1e-3);
+
+    ui.flow("brushes: soil presets");
+    ui.editor.set_map_camera(OPEN, 40.0, 0.0, 0.9);
+    ui.settle();
+    ui.send(vec![egui::Event::PointerMoved(view)]);
+    ui.key(Key::D, Modifiers::NONE);
+    ui.frames(10);
+    let was = brush(ui);
+    ui.check(
+        was["paint"]["preset"] == "Soft",
+        "Soil starts on its Soft preset",
+    );
+    let shown = ["Hard", "Soft", "Feather", "Speckle", "Fill"]
+        .iter()
+        .all(|p| ui.find(p).is_some_and(|w| w.role == "Button"));
+    ui.check(shown, "Soil offers Hard, Soft, Feather, Speckle and Fill");
+    ui.click("Hard");
+    ui.settle();
+    let now = brush(ui);
+    ui.check(
+        near(&now["paint"]["strength"], 1.0)
+            && near(&now["paint"]["falloff"], 0.1)
+            && now["paint"]["radius"] == was["paint"]["radius"]
+            && on(ui, "Hard"),
+        "Hard sets the strength and falloff and keeps the size",
+    );
+    ui.send(vec![egui::Event::PointerMoved(view)]);
+    ui.key(Key::CloseBracket, Modifiers::NONE);
+    let grown = brush(ui);
+    ui.check(
+        grown["paint"]["radius"].as_f64() > was["paint"]["radius"].as_f64()
+            && grown["paint"]["preset"] == "Hard",
+        "] grows the brush and keeps its preset",
+    );
+    ui.click("Speckle");
+    ui.settle();
+    let noise = brush(ui)["paint"]["noise"].clone();
+    ui.check(near(&noise, 0.65), "Speckle breaks the paint into flecks");
+    ui.click("Custom");
+    ui.frames(4);
+    ui.check(
+        ["Strength", "Falloff", "Noise"]
+            .iter()
+            .all(|l| ui.find(l).is_some()),
+        "Custom holds the numbers",
+    );
+    let _ = ui.shoot("editor-ui-brush-presets-soil");
+    // A soil that differs from the ground there, speckled and then hard.
+    ui.click("Clover carpet");
+    hover(ui);
+    let shown = brush(ui)["shown"].clone();
+    ui.check(
+        shown["kind"] == "ground" && shown["count"].as_u64() >= Some(1),
+        "hovering shows the soil the brush would paint",
+    );
+    let _ = ui.shoot("editor-ui-brush-preview-ground-speckle");
+    ui.click("Hard");
+    hover(ui);
+    let _ = ui.shoot("editor-ui-brush-preview-ground");
+    ui.click("Speckle");
+    hover(ui);
+    // Painted, it is an edit; the paint goes back.
+    let before = unsaved(ui);
+    ui.click_at(view, PointerButton::Primary);
+    ui.settle();
+    ui.check(unsaved(ui) > before, "a speckled dab paints");
+    undo_all(ui, 3);
+    ui.click("Damp brown");
+    ui.click("Soft");
+    ui.send(vec![egui::Event::PointerMoved(view)]);
+    ui.key(Key::OpenBracket, Modifiers::NONE);
+
+    ui.flow("brushes: shape presets and preview");
+    ui.send(vec![egui::Event::PointerMoved(view)]);
+    ui.key(Key::K, Modifiers::NONE);
+    ui.frames(10);
+    ui.check(
+        ["Hard", "Soft", "Feather", "Bold"]
+            .iter()
+            .all(|p| ui.find(p).is_some()),
+        "Shape offers its presets",
+    );
+    let was = brush(ui);
+    ui.click("Bold");
+    ui.settle();
+    let now = brush(ui);
+    ui.check(
+        near(&now["sculpt"]["amount"], 250.0) && now["sculpt"]["radius"] == was["sculpt"]["radius"],
+        "Bold pushes 2.5 m and keeps the size",
+    );
+    hover(ui);
+    let shown = brush(ui)["shown"].clone();
+    ui.check(
+        shown["kind"] == "shape" && shown["count"].as_u64() > Some(10),
+        "hovering shows the ground the stroke would make",
+    );
+    let _ = ui.shoot("editor-ui-brush-preview-shape");
+    ui.click("Soft");
+
+    ui.flow("brushes: detail preview");
+    ui.send(vec![egui::Event::PointerMoved(view)]);
+    ui.key(Key::N, Modifiers::NONE);
+    ui.frames(30);
+    ui.settle();
+    ui.click("Fill");
+    ui.settle();
+    let density = brush(ui)["detail"]["density"].clone();
+    ui.check(near(&density, 0.55), "Fill lays details densely");
+    // Close enough to see pebbles.
+    ui.editor.set_map_camera(OPEN, 12.0, 0.0, 0.9);
+    ui.settle();
+    hover(ui);
+    let shown = brush(ui)["shown"].clone();
+    ui.check(
+        shown["kind"] == "detail" && shown["count"].as_u64() > Some(0),
+        "hovering shows the pieces a click would lay",
+    );
+    let _ = ui.shoot("editor-ui-brush-preview-detail");
+    ui.click("Even");
+    ui.editor.set_map_camera(OPEN, 40.0, 0.0, 0.9);
+    ui.settle();
+
+    ui.flow("brushes: scatter preview is the click");
+    ui.send(vec![egui::Event::PointerMoved(view)]);
+    ui.key(Key::U, Modifiers::NONE);
+    ui.frames(10);
+    ui.click("Area");
+    ui.click("Fill");
+    ui.settle();
+    let objects = |ui: &mut Ui| -> Vec<Value> {
+        ui.editor
+            .run_tool("read_document", json!({"document": SCENERY}))
+            .ok()
+            .and_then(|d| d["value"]["objects"].as_array().cloned())
+            .unwrap_or_default()
+    };
+    let had = objects(ui);
+    hover(ui);
+    ui.frames(10);
+    let ghosts: Vec<[f64; 2]> = brush(ui)["scatterPieces"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|p| Some([p[0].as_f64()?, p[1].as_f64()?]))
+        .collect();
+    ui.check(
+        !ghosts.is_empty(),
+        "hovering shows the pieces a click would lay",
+    );
+    let _ = ui.shoot("editor-ui-brush-preview-scatter");
+    ui.click_at(view, PointerButton::Primary);
+    ui.settle();
+    let laid: Vec<[f64; 2]> = objects(ui)
+        .iter()
+        .skip(had.len())
+        .filter_map(|o| Some([o["x"].as_f64()?, o["z"].as_f64()?]))
+        .collect();
+    let same = laid.len() == ghosts.len()
+        && laid
+            .iter()
+            .zip(&ghosts)
+            .all(|(a, b)| (a[0] - b[0]).abs() < 1e-3 && (a[1] - b[1]).abs() < 1e-3);
+    ui.check(same, "the click lays exactly the pieces its preview showed");
+    undo_all(ui, 3);
+    ui.click("Even");
+
+    ui.flow("brushes: pictures in the pickers");
+    ui.click("Map");
+    ui.settle();
+    let atmosphere = ui.field(|w| w.role == "ComboBox" && w.label == "Atmosphere");
+    ui.check(atmosphere.is_some(), "the atmosphere picker shows");
+    let _ = ui.shoot("editor-ui-panel-map");
+    ui.click("Layout");
+    ui.settle();
+    ui.click("Outlines");
+    ui.settle();
+    ui.check(
+        ["Ground", "Rock", "Void", "Water"]
+            .iter()
+            .all(|k| ui.find(k).is_some_and(|w| w.role == "Button")),
+        "an outline's kinds are tiles",
+    );
+    let _ = ui.shoot("editor-ui-panel-outlines");
+    ui.click("Ramps");
+    ui.settle();
+    ui.check(
+        ui.find("Straight").is_some() && ui.find("Natural").is_some(),
+        "a ramp's edges are pictures",
+    );
+    let _ = ui.shoot("editor-ui-panel-ramps");
+    ui.click("Terrain");
+    ui.frames(6);
+}
+
 /// The Patch tool (D169) on Patch Bench: the tool by Shift U and its labelled controls, a
 /// stroke that makes one patch of tagged scenery, ground details and soil, Reroll making
 /// it again, a density through `map_patch` making it fuller, Delete taking everything it
@@ -3303,7 +3724,7 @@ fn patch_flows(ui: &mut Ui) {
     let shown = on(ui, "Detail") && ui.editor.map_view() == Some("generated");
     ui.check(shown, "the Patch tool shows its mode's dressed world");
     ui.check(
-        ["radius", "density"].iter().all(|l| ui.find(l).is_some()),
+        ["Size", "Density"].iter().all(|l| ui.find(l).is_some()),
         "its sliders are labelled",
     );
     ui.check(

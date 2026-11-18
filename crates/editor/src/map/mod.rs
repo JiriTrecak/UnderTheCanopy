@@ -668,6 +668,9 @@ pub struct Session {
     pub worlds: u64,
     /// The last world made on another thread failed: made again with the next change.
     pub failed: bool,
+    /// The map's documents as the view last read them, and the revisions they were read
+    /// at (cloned again only when one changes).
+    pub docs: Option<(Vec<u64>, Option<Arc<view::Docs>>)>,
 }
 
 /// A world being made on another thread.
@@ -738,6 +741,7 @@ impl Session {
             biome_seen: 0,
             worlds: 0,
             failed: false,
+            docs: None,
         }
     }
 

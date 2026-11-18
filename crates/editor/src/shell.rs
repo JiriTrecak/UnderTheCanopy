@@ -1789,10 +1789,14 @@ impl Shell {
 
     /// Every use of the id held by `document`, across the package (cached per change).
     fn uses_of(&mut self, document: &str) -> Vec<Use> {
-        let generation = self
-            .store
-            .as_ref()
-            .map_or(0, |s| s.latest_revision(|p| !crate::document::is_grid(p)));
+        // A map's edits of its own package (its placements, curves, scenery) never use its
+        // id elsewhere: looking again after each would cost a tenth of a second a stroke.
+        let own = crate::map::root_of(document).map(|root| format!("{root}/"));
+        let generation = self.store.as_ref().map_or(0, |s| {
+            s.latest_revision(|p| {
+                !crate::document::is_grid(p) && own.as_deref().is_none_or(|o| !p.starts_with(o))
+            })
+        });
         if let Some((cached, at, uses)) = &self.uses
             && cached == document
             && *at == generation
@@ -3210,6 +3214,33 @@ impl Shell {
         }
     }
 
+    /// Holds curve `id` of `kind` (`outline`, `river`, `hill`) as a click on it would, its
+    /// tool picked (captures and the benchmark).
+    pub fn hold_curve(&mut self, kind: &str, id: &str) {
+        use crate::world::BlockTool;
+        if let Some(root) = self.active_map_root()
+            && let Some(session) = self.maps.get_mut(&root)
+        {
+            let state = &mut session.blocks;
+            let id = Some(id.to_string());
+            match kind {
+                "outline" => {
+                    state.tool = BlockTool::Outline;
+                    state.outline.select(id);
+                }
+                "river" => {
+                    state.tool = BlockTool::River;
+                    state.river.curve.select(id);
+                }
+                "hill" => {
+                    state.tool = BlockTool::Hill;
+                    state.hill.curve.select(id);
+                }
+                _ => {}
+            }
+        }
+    }
+
     /// The map view's camera (captures): where it looks, from how far, turned and tilted.
     pub fn set_map_camera(&mut self, focus: [f32; 2], distance: f32, yaw: f32, pitch: f32) {
         if let Some(root) = self.active_map_root()
@@ -3302,6 +3333,51 @@ impl Shell {
     }
 
     /// What the open map's Select holds: its placements' ids (captures).
+    pub fn map_brush(&mut self) -> Option<serde_json::Value> {
+        let root = self.active_map_root()?;
+        let b = &self.maps.get(&root)?.blocks;
+        Some(crate::world::presets::snapshot(b))
+    }
+
+    /// What a click of Select would pick where the pointer is, and how many things lie
+    /// there (captures).
+    pub fn map_hovered(&mut self) -> (Option<String>, usize) {
+        self.active_map_root()
+            .and_then(|root| self.maps.get(&root))
+            .map(|s| {
+                (
+                    s.blocks.hovered.as_ref().map(|(_, id)| id.clone()),
+                    s.blocks.hovered_count,
+                )
+            })
+            .unwrap_or_default()
+    }
+
+    /// What a press of the curve tool `kind` (`outline`, `river`, `hill`) would take where
+    /// the pointer is: the curve's id and the point under it, if any (captures).
+    pub fn curve_hover(&mut self, kind: &str) -> Option<(String, Option<usize>)> {
+        let root = self.active_map_root()?;
+        let state = &self.maps.get(&root)?.blocks;
+        match kind {
+            "outline" => state.outline.hover.clone(),
+            "river" => state.river.curve.hover.clone(),
+            "hill" => state.hill.curve.hover.clone(),
+            _ => None,
+        }
+    }
+
+    /// The curve of `kind` the tool holds, and its point (captures).
+    pub fn curve_held(&mut self, kind: &str) -> Option<(String, Option<usize>)> {
+        let root = self.active_map_root()?;
+        let state = &self.maps.get(&root)?.blocks;
+        match kind {
+            "outline" => Some((state.outline.selected.clone()?, state.outline.point)),
+            "river" => Some((state.river.curve.selected.clone()?, state.river.curve.point)),
+            "hill" => Some((state.hill.curve.selected.clone()?, state.hill.curve.point)),
+            _ => None,
+        }
+    }
+
     pub fn map_selection(&mut self) -> Vec<String> {
         self.active_map_root()
             .and_then(|root| self.maps.get(&root))

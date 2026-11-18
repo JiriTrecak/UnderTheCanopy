@@ -578,6 +578,8 @@ pub struct MapPaintArgs {
     pub strength: Option<f32>,
     /// The outer share of the radius over which the brush fades, 0–1 (default 0.6).
     pub falloff: Option<f32>,
+    /// Breaks the paint into flecks, 0–1 (default 0: solid), as the Speckle preset does.
+    pub noise: Option<f32>,
     /// Takes every soil back towards the base, as Shift does.
     pub erase: Option<bool>,
     /// Makes this and later edits in the mirror too: off, point, x or z.
@@ -1081,7 +1083,7 @@ impl Handler {
     }
 
     #[tool(
-        description = "Paints a map's ground (D188) as the block editor's Ground brush does, one undo step: list the biome's soils, then paint one soil's weight along a stroke (points, radius, strength, falloff) or inside a polygon (fill), the other soils giving way; erase takes everything back towards the base. Symmetry mirrors it. Shown only: no rule reads paint."
+        description = "Paints a map's ground (D188) as the block editor's Ground brush does, one undo step: list the biome's soils, then paint one soil's weight along a stroke (points, radius, strength, falloff, noise) or inside a polygon (fill), the other soils giving way; erase takes everything back towards the base. Symmetry mirrors it. Shown only: no rule reads paint."
     )]
     async fn map_paint(
         &self,

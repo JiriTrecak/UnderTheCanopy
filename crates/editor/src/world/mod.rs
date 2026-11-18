@@ -9,6 +9,7 @@
 //! over what changed.
 
 pub mod bases;
+pub mod brush_preview;
 pub mod cameras;
 pub mod catalog;
 pub mod curve;
@@ -25,6 +26,7 @@ pub mod outlines;
 pub mod palette;
 pub mod patch;
 pub mod picking;
+pub mod presets;
 pub mod ramp;
 pub mod ramps;
 pub mod reference;
@@ -443,6 +445,8 @@ pub struct State {
     pub paint_radius: f32,
     pub paint_strength: f32,
     pub paint_falloff: f32,
+    /// How much of the brush its flecks take away, 0–1 (the Speckle preset).
+    pub paint_noise: f32,
     /// Shape draws the ground's contours and where a house cannot stand.
     pub contours: bool,
     /// What Slope's last click would say (the level it levels a hill at).
@@ -495,6 +499,13 @@ pub struct State {
     pub place_search: String,
     /// What Select holds.
     pub selection: Vec<(Picked, String)>,
+    /// Where Select's last click landed: a click again there takes the next of what lies
+    /// under it (`picking::cycled`).
+    pub last_click: Option<egui::Pos2>,
+    /// What a click of Select would pick where the pointer is (its hover), and how many
+    /// things lie there.
+    pub hovered: Option<(Picked, String)>,
+    pub hovered_count: usize,
     /// What the right click's menu is open on (Lock, D175).
     pub context: Option<(Picked, String)>,
     /// The map panel's state, and the biomes its picker offers.
@@ -537,6 +548,8 @@ pub struct State {
     pub refused: Option<(String, f64)>,
     /// The view's last projection and rectangle (captures find world points on screen).
     pub last_view: Option<(glam::Mat4, Rect)>,
+    /// What the hovered brush would lay, as last worked out (`brush_preview`).
+    pub ghosts: brush_preview::Cache,
 }
 
 impl State {
@@ -586,7 +599,7 @@ impl State {
 
 impl Default for State {
     fn default() -> Self {
-        Self {
+        let mut state = Self {
             tool: BlockTool::default(),
             mode: toolbar::Mode::default(),
             restage: false,
@@ -612,6 +625,7 @@ impl Default for State {
             paint_radius: 3.0,
             paint_strength: 0.5,
             paint_falloff: 0.6,
+            paint_noise: 0.0,
             contours: true,
             slope: slope::SlopeMode::default(),
             slope_note: None,
@@ -639,6 +653,9 @@ impl Default for State {
             place_group: 0,
             place_search: String::new(),
             selection: Vec::new(),
+            last_click: None,
+            hovered: None,
+            hovered_count: 0,
             context: None,
             settings: settings::State::default(),
             biomes: Vec::new(),
@@ -660,7 +677,10 @@ impl Default for State {
             reference: reference::Reference::default(),
             refused: None,
             last_view: None,
-        }
+            ghosts: brush_preview::Cache::default(),
+        };
+        presets::remembered(&mut state);
+        state
     }
 }
 
@@ -1300,7 +1320,7 @@ fn paint_ground(session: &mut Session, op: &BlockOp) -> Option<crate::tabs::Edit
         ops.push(symmetry.op(op, size, blocks.side as i32));
     }
     let brush = op.sculpt.clone().unwrap_or_default();
-    let (strength, falloff) = (brush.strength.clamp(0.0, 1.0), brush.falloff);
+    let (strength, falloff, noise) = (brush.strength.clamp(0.0, 1.0), brush.falloff, brush.noise);
     let reach = op.radius.max(0.25);
     let root = session.root.clone();
     let map = session.map.as_mut()?;
@@ -1345,6 +1365,7 @@ fn paint_ground(session: &mut Session, op: &BlockOp) -> Option<crate::tabs::Edit
                     if inside(at, &o.path) { 1.0 } else { 0.0 }
                 } else {
                     sculpt::weight(to_path(at, &o.path), reach, falloff)
+                        * sculpt::speckle(at, noise)
                 } * strength;
                 if w > 0.0 {
                     let k = j as usize * side + i as usize;
@@ -1784,6 +1805,36 @@ fn selection_rings(
         }
     }
     kept
+}
+
+/// Something placed on the map, as Select holds it.
+type Placed = (Picked, String);
+
+/// What a click of Select through `ray` (meeting the ground at `ground`) picks, and all
+/// that lies there in the order clicks take it: a camera's body first, then
+/// `picking::candidates`; a click again where the last one landed takes the next of them
+/// (`picking::cycled`).
+fn click_pick(
+    session: &Session,
+    ray: &picking::Ray,
+    ground: Option<Vec3>,
+    screen: picking::Screen,
+) -> (Option<Placed>, Vec<Placed>) {
+    let mut list = picking::candidates(session, ray, ground, Some(screen));
+    if let Some(map) = session.map.as_ref()
+        && let Some(id) = cameras::pick(map, screen.view_projection, screen.rect, screen.pointer)
+        && !lock::is_locked(map, Picked::Camera, &id)
+    {
+        let key = (Picked::Camera, id);
+        list.retain(|k| *k != key);
+        list.insert(0, key);
+    }
+    let again = session
+        .blocks
+        .last_click
+        .is_some_and(|c| c.distance(screen.pointer) <= picking::AGAIN);
+    let picked = picking::cycled(&list, &session.blocks.selection, again);
+    (picked, list)
 }
 
 fn selection_at(map: &canopy_content::map::UtcMap, picked: Picked, id: &str) -> Option<(f64, f64)> {
@@ -3266,6 +3317,8 @@ pub fn show(
             let state = &mut session.blocks;
             if state.tool.cellwise() {
                 state.cell_radius = (state.cell_radius as i32 + grow).clamp(1, 16) as u8;
+            } else if state.tool == BlockTool::Ground {
+                state.paint_radius = (state.paint_radius + grow as f32 * 0.5).clamp(0.5, 24.0);
             } else if state.tool == BlockTool::Shape {
                 state.shape_radius = (state.shape_radius + grow as f32 * 2.0).clamp(2.0, 64.0);
             } else if state.tool == BlockTool::Detail {
@@ -3532,6 +3585,7 @@ pub fn show(
             BlockTool::Ground => Some(sculpt::Sculpt {
                 strength: state.paint_strength,
                 falloff: state.paint_falloff,
+                noise: state.paint_noise,
                 ..sculpt::Sculpt::default()
             }),
             _ => None,
@@ -3548,6 +3602,8 @@ pub fn show(
     let mut shown_turn = None;
     let mut ramp_note: Option<String> = None;
     let mut ramp_hover = None;
+    // What a click of Select would pick where the pointer is, and how many lie there.
+    let mut hovered_pick: Option<(Option<(Picked, String)>, usize)> = None;
     let mut moved: Vec<(usize, Vec3)> = Vec::new();
     // The Patch tool's stroke under way, as it will be.
     let mut patch_shown: Option<patch::Shown> = None;
@@ -3781,9 +3837,32 @@ pub fn show(
             // something locked (D175) and nothing else, its outline shows faint with a
             // lock beside the pointer: why a click picks nothing there.
             BlockTool::Select => {
-                let picked = ray
-                    .as_ref()
-                    .and_then(|r| picking::under(session, r, Some(p)));
+                let (picked, count) = match (&ray, pointer) {
+                    (Some(r), Some(q)) => {
+                        let screen = picking::Screen {
+                            view_projection,
+                            rect,
+                            pointer: q,
+                        };
+                        let (picked, list) = click_pick(session, r, Some(p), screen);
+                        if list.len() > 1
+                            && let Some(i) = picked
+                                .as_ref()
+                                .and_then(|k| list.iter().position(|c| c == k))
+                        {
+                            painter.text(
+                                q + egui::vec2(14.0, -14.0),
+                                egui::Align2::LEFT_BOTTOM,
+                                format!("{} of {}", i + 1, list.len()),
+                                egui::FontId::proportional(11.0),
+                                Color32::from_white_alpha(200),
+                            );
+                        }
+                        (picked, list.len())
+                    }
+                    _ => (None, 0),
+                };
+                hovered_pick = Some((picked.clone(), count));
                 if picked.is_none()
                     && let Some(ray) = &ray
                     && let Some((kind, id)) = picking::under_any(session, ray, Some(p))
@@ -4080,6 +4159,9 @@ pub fn show(
     if ramp_hover.is_some() {
         session.blocks.ramp_hover = ramp_hover;
     }
+    let (hovered, count) = hovered_pick.unwrap_or_default();
+    session.blocks.hovered = hovered;
+    session.blocks.hovered_count = count;
     // The mirror's twin of what the pointer would change.
     if symmetry != Symmetry::None
         && let Some(o) = &shown
@@ -4109,6 +4191,14 @@ pub fn show(
         );
     }
 
+    // What the hovered brush would lay, before a click.
+    let hovered = column
+        .map(|(_, p)| p)
+        .filter(|_| session.blocks.drag.is_none() && plan.is_none());
+    let to_screen = |q: Vec3| project(view_projection, rect, q);
+    session.overlay.ghosts = brush_preview::hover(
+        session, content, &blocks, &painter, &to_screen, hovered, shift,
+    );
     // Ramp is a stamp: no drag, a click (or a press let go) lays it where it shows.
     let stamping = session.blocks.tool == BlockTool::Ramp;
     // The Outline, River and Hill tools take their own clicks and drags (`outlines::show`,
@@ -4129,16 +4219,20 @@ pub fn show(
         let (c, p) = origin
             .and_then(|o| pick_at(session, o))
             .map_or((c, p), |o| (blocks.column_at(o.x, o.z), o));
-        // Select: a drag that begins on the selection (by the ray) takes hold of it where
-        // the ray meets it.
+        // Select: a drag that begins on the selection (by the ray, or near it on screen;
+        // whatever else lies there too) takes hold of it where the ray meets it.
         let grab = origin
             .filter(|_| session.blocks.tool == BlockTool::Select)
             .and_then(|o| {
                 let ray = ray_at(o);
-                let item = picking::under(session, &ray, Some(p))?;
-                if !session.blocks.selection.contains(&item) {
-                    return None;
-                }
+                let screen = picking::Screen {
+                    view_projection,
+                    rect,
+                    pointer: o,
+                };
+                let item = picking::candidates(session, &ray, Some(p), Some(screen))
+                    .into_iter()
+                    .find(|c| session.blocks.selection.contains(c))?;
                 let held = picking::of(picking::boxes(session), item.0, &item.1)
                     .and_then(|b| b.hit(&ray))
                     .map(|t| ray.at(t).y);
@@ -4258,28 +4352,37 @@ pub fn show(
                     if let Some(at) = op.path.first() {
                         // Where the click was (the press is over by now, so its origin
                         // is gone): a camera's body there, else what the ray meets first.
+                        // A click again where the last one landed takes the next of what
+                        // lies there (Shift adds the first).
                         let clicked = input.pointer.interact_pos();
-                        let body = clicked
-                            .zip(session.map.as_ref())
-                            .and_then(|(p, map)| cameras::pick(map, view_projection, rect, p));
-                        let picked =
-                            body.map(|id| (Picked::Camera, id))
-                                .or_else(|| match clicked {
-                                    Some(o) => {
-                                        picking::under(session, &ray_at(o), pick_at(session, o))
-                                    }
-                                    None => crate::map::view::nearest_where(
-                                        session,
-                                        at[0],
-                                        at[1],
-                                        |kind, id| {
-                                            session
-                                                .map
-                                                .as_ref()
-                                                .is_none_or(|m| !lock::is_locked(m, kind, id))
-                                        },
-                                    ),
-                                });
+                        let picked = match clicked {
+                            Some(o) => {
+                                let screen = picking::Screen {
+                                    view_projection,
+                                    rect,
+                                    pointer: o,
+                                };
+                                let (picked, list) =
+                                    click_pick(session, &ray_at(o), pick_at(session, o), screen);
+                                session.blocks.last_click = Some(o);
+                                if adding {
+                                    list.first().cloned()
+                                } else {
+                                    picked
+                                }
+                            }
+                            None => crate::map::view::nearest_where(
+                                session,
+                                at[0],
+                                at[1],
+                                |kind, id| {
+                                    session
+                                        .map
+                                        .as_ref()
+                                        .is_none_or(|m| !lock::is_locked(m, kind, id))
+                                },
+                            ),
+                        };
                         // A patch's piece picks its patch, whole (D169; Alt: the piece).
                         let picked = patch::claim(session, picked, input.modifiers.alt);
                         // Nothing else there: a ramp by its ground (D160).
@@ -4631,6 +4734,12 @@ pub fn show(
                 out.edits.push(step(session, "Delete", commands));
                 session.blocks.selection.clear();
             }
+        } else if response.hovered()
+            && !ui.ctx().egui_wants_keyboard_input()
+            && input.key_pressed(egui::Key::Escape)
+        {
+            // Escape lets the selection go, as every tool lets go what it holds.
+            session.blocks.selection.clear();
         }
         nudge(
             ui,

@@ -985,9 +985,18 @@ impl Store {
         // id (a rename, a whole document set as JSON). Names follow at the next save, so
         // typing one stays cheap. A grid counts only when it comes into being
         // (`apply_grid`): a brush rewrites existing grids at every stroke.
+        // A whole document set again counts only when its id changes: a map's curves are
+        // set whole at every edit, and reading every library again costs half a second.
         let listed = match command {
             Command::Create { .. } | Command::Delete { .. } => true,
             Command::Grid { .. } => false,
+            Command::Set { pointer, value, .. } if pointer.is_empty() && !is_grid(&path) => {
+                let id = |v: &Value| v.get("id").cloned();
+                self.load(&path)
+                    .ok()
+                    .and_then(|d| d.value.as_ref())
+                    .is_none_or(|old| id(old) != id(value))
+            }
             Command::Set { pointer, .. }
             | Command::Insert { pointer, .. }
             | Command::Remove { pointer, .. } => matches!(pointer.as_str(), "" | "/id"),
@@ -1410,6 +1419,49 @@ mod tests {
         assert!(!folder.0.join("@labs").exists());
         // Undo comes back to it like any document.
         assert_eq!(store.undo().map(|c| c.document), Some(doc.to_string()));
+    }
+
+    #[test]
+    fn a_whole_document_set_again_changes_the_libraries_only_with_its_id() {
+        let folder = Folder::new("whole-set");
+        std::fs::create_dir_all(folder.0.join("maps/m.utcm/terrain")).unwrap();
+        let curves = "maps/m.utcm/terrain/curves.json";
+        std::fs::write(folder.0.join(curves), format(&json!({"rivers": []}))).unwrap();
+        std::fs::write(
+            folder.0.join("units/archer.json"),
+            format(&json!({"id": "unit.archer"})),
+        )
+        .unwrap();
+        let mut store = Store::new(&folder.0);
+        let set = |document: &str, value: Value| Command::Set {
+            document: document.into(),
+            pointer: String::new(),
+            value,
+            at: None,
+        };
+        let before = store.structure();
+        let rivers = json!({"rivers": [{"id": "river-1"}]});
+        store
+            .run("River", here(curves), vec![set(curves, rivers)])
+            .unwrap();
+        assert_eq!(store.structure(), before, "a map's curves list nothing");
+        let archer = "units/archer.json";
+        store
+            .run(
+                "Same id",
+                here(archer),
+                vec![set(archer, json!({"id": "unit.archer", "cost": 3}))],
+            )
+            .unwrap();
+        assert_eq!(store.structure(), before);
+        store
+            .run(
+                "Rename",
+                here(archer),
+                vec![set(archer, json!({"id": "unit.bowman"}))],
+            )
+            .unwrap();
+        assert!(store.structure() > before, "a new id is listed again");
     }
 
     #[test]

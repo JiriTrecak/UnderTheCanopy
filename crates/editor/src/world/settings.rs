@@ -14,7 +14,7 @@ use crate::theme::*;
 use crate::widgets::eyebrow;
 use canopy_content::map::blocks::{Block, BlockKind, Blocks};
 use canopy_content::map::{DAY_MINUTES, MAP_HALO, MAX_DAY_MINUTES, WeatherKind};
-use egui::{RichText, Sense, Ui, vec2};
+use egui::{Color32, RichText, Sense, Ui, vec2};
 use serde_json::{Value, json};
 use std::path::Path;
 
@@ -669,6 +669,45 @@ pub struct AtmosphereInfo {
     pub id: String,
     pub name: String,
     pub description: String,
+    /// Its sky, sun and lower hemisphere colours, linear (none where it takes its base's).
+    pub colors: [Option<[f32; 3]>; 3],
+}
+
+/// An atmosphere's swatch in `rect`: its sky fading into the light from below, its sun.
+fn atmosphere_swatch(ui: &Ui, rect: egui::Rect, atmosphere: Option<&AtmosphereInfo>) {
+    let display = |c: [f32; 3]| {
+        let s = |v: f32| {
+            (canopy_render::environment::linear_to_srgb(v.clamp(0.0, 1.0)) * 255.0).round() as u8
+        };
+        Color32::from_rgb(s(c[0]), s(c[1]), s(c[2]))
+    };
+    let [sky, sun, lower] = atmosphere.map_or([None; 3], |a| a.colors);
+    let (Some(sky), Some(lower)) = (sky, lower) else {
+        super::gallery::sign(ui, rect, crate::icons::Icon::Atmosphere);
+        return;
+    };
+    let mut mesh = egui::Mesh::default();
+    let (top, bottom) = (display(sky), display(lower));
+    mesh.colored_vertex(rect.left_top(), top);
+    mesh.colored_vertex(rect.right_top(), top);
+    mesh.colored_vertex(rect.right_bottom(), bottom);
+    mesh.colored_vertex(rect.left_bottom(), bottom);
+    mesh.add_triangle(0, 1, 2);
+    mesh.add_triangle(0, 2, 3);
+    ui.painter().add(egui::Shape::mesh(mesh));
+    if let Some(sun) = sun {
+        let at = rect.lerp_inside(vec2(0.68, 0.34));
+        let r = rect.width() * 0.16;
+        ui.painter()
+            .circle_filled(at, r * 1.8, display(sun).gamma_multiply(0.25));
+        ui.painter().circle_filled(at, r, display(sun));
+    }
+    ui.painter().rect_stroke(
+        rect,
+        4,
+        egui::Stroke::new(1.0, Color32::from_black_alpha(80)),
+        egui::StrokeKind::Inside,
+    );
 }
 
 /// One undo step setting (or, for `None`, removing) fields of the map's
@@ -767,6 +806,14 @@ fn atmosphere_picker(
 ) -> Option<Option<String>> {
     let atmospheres = session.blocks.atmospheres.clone();
     let shown = current.and_then(|c| atmospheres.iter().find(|a| a.id == c));
+    // The biome's own: the atmosphere named for it.
+    let biome = session
+        .map
+        .as_ref()
+        .map_or_else(|| "wood-grave".to_string(), |m| m.biome().to_string());
+    let own = atmospheres
+        .iter()
+        .find(|a| a.id == format!("atmosphere.{biome}"));
     let width = ui.available_width();
     let (rect, response) = ui.allocate_exact_size(vec2(width, 44.0), Sense::click());
     response
@@ -783,15 +830,18 @@ fn atmosphere_picker(
         (Some(_), Some(a)) => a.name.clone(),
         (Some(id), None) => id.to_string(),
     };
+    let swatch = egui::Rect::from_min_size(rect.min + vec2(6.0, 6.0), vec2(32.0, 32.0));
+    atmosphere_swatch(ui, swatch, shown.or(own));
+    let text = egui::Rect::from_min_max(egui::pos2(swatch.right() + 8.0, rect.top()), rect.max);
     ui.painter().text(
-        rect.left_top() + vec2(10.0, 7.0),
+        text.left_top() + vec2(0.0, 7.0),
         egui::Align2::LEFT_TOP,
         name,
         egui::FontId::proportional(13.0),
         TEXT,
     );
-    if let Some(a) = shown {
-        describe(ui, rect.shrink2(vec2(10.0, 0.0)), &a.description);
+    if let Some(a) = shown.or(own) {
+        describe(ui, text.shrink2(vec2(2.0, 0.0)), &a.description);
     }
     let mut chosen = None;
     egui::Popup::from_toggle_button_response(&response)
@@ -820,14 +870,21 @@ fn atmosphere_picker(
                             ui.painter()
                                 .rect_filled(rect, 6, if on { SELECTED } else { RAISED });
                         }
+                        let swatch =
+                            egui::Rect::from_min_size(rect.min + vec2(6.0, 7.0), vec2(32.0, 32.0));
+                        atmosphere_swatch(ui, swatch, Some(a));
+                        let text = egui::Rect::from_min_max(
+                            egui::pos2(swatch.right() + 8.0, rect.top()),
+                            rect.max,
+                        );
                         ui.painter().text(
-                            rect.left_top() + vec2(8.0, 5.0),
+                            text.left_top() + vec2(0.0, 5.0),
                             egui::Align2::LEFT_TOP,
                             &a.name,
                             egui::FontId::proportional(13.0),
                             TEXT,
                         );
-                        describe(ui, rect.shrink2(vec2(8.0, 0.0)), &a.description);
+                        describe(ui, text.shrink2(vec2(2.0, 0.0)), &a.description);
                         let row = if a.description.is_empty() {
                             row
                         } else {

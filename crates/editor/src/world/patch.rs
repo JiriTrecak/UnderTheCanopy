@@ -1723,13 +1723,17 @@ pub fn panel(
         egui::Slider::new(&mut tool.radius, 1.0..=WIDEST)
             .step_by(0.5)
             .suffix(" m")
-            .text("radius"),
-    );
-    let density = ui.add(
-        egui::Slider::new(&mut tool.density, 0.1..=3.0)
-            .step_by(0.05)
-            .text("density"),
-    );
+            .text("Size"),
+    )
+    .on_hover_text("The brush's radius   [ ]");
+    let density = ui
+        .add(
+            egui::Slider::new(&mut tool.density, 0.1..=3.0)
+                .step_by(0.05)
+                .suffix("×")
+                .text("Density"),
+        )
+        .on_hover_text("How full the patch is, against its recipe's own");
     section(ui, "Recipe");
     let current = chosen_recipe(tool).unwrap_or_default();
     let recipes = tool.recipes.clone();

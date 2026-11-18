@@ -748,8 +748,28 @@ fn carve_into(
     }
 }
 
-/// What `rivers` make on a map of `side` cells a side (halo included).
+/// What `rivers` make on a map of `side` cells a side (halo included). The last result
+/// is kept per thread: an editor's stroke lays the same rivers again at every step (and
+/// twice, for the blocks before and after it), and carving costs milliseconds.
 pub fn carve(rivers: &[River], side: u32) -> Carved {
+    thread_local! {
+        static LAST: std::cell::RefCell<Option<(Vec<River>, u32, Carved)>> =
+            const { std::cell::RefCell::new(None) };
+    }
+    let kept = LAST.with_borrow(|last| {
+        last.as_ref()
+            .filter(|(r, s, _)| *s == side && r.as_slice() == rivers)
+            .map(|(_, _, carved)| carved.clone())
+    });
+    if let Some(carved) = kept {
+        return carved;
+    }
+    let out = carve_anew(rivers, side);
+    LAST.set(Some((rivers.to_vec(), side, out.clone())));
+    out
+}
+
+fn carve_anew(rivers: &[River], side: u32) -> Carved {
     let _span = tracing::info_span!("rivers_carve").entered();
     let mut out = Carved::default();
     let n = i64::from(side);
