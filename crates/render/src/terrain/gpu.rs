@@ -138,11 +138,7 @@ fn tile_misfit(pack: &canopy_assets::Pack, first: &str, name: &str) -> Option<St
     };
     let array = pack.texture(first).ok()?;
     let (m, a) = (&texture.meta, &array.meta);
-    let fits = m.width == a.width
-        && m.height == a.height
-        && m.mips.len() == a.mips.len()
-        && m.format == a.format
-        && m.dimension == canopy_assets::TextureDimension::D2;
+    let fits = crate::texture::array_fit(m, a).is_some();
     (!fits).then(|| {
         format!(
             "{name} is {:?} {}×{} with {} mips; the terrain's tiles are {:?} {}×{} with {}",

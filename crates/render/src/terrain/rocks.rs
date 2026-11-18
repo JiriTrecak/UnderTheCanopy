@@ -19,7 +19,8 @@
 //! - **Material**: a piece with baked textures (albedo, normal, occlusion and roughness,
 //!   as scenery rock carries them) is shaded from them exactly as scenery is, so kit and
 //!   masses read as one stone. The textures are layers of the terrain's tile arrays (the
-//!   shader stage has no texture bindings to spare), so they must have the tiles' size.
+//!   shader stage has no texture bindings to spare), so they must have the tiles' size or
+//!   a power of two more (joining from their mip of that size, `texture::array_fit`).
 //!   A piece without them is its vertex colour with the kit's rock texture as grain.
 
 use crate::dressing::box_visible;
