@@ -179,15 +179,43 @@ fn lod_indices() -> (Vec<u32>, [(u32, u32); LODS]) {
     (indices, ranges)
 }
 
-/// Per-vertex normals from central differences, as the old ground normal
-/// (≈ (−1.02 ∂h/∂x, 1, −1.02 ∂h/∂z)), packed as RGBA8 snorm.
+/// The least rise across a vertex's neighbour that is a cliff's, not the ground's slope:
+/// half a level (the generator's least wall, D159). Ground never rises that much a metre.
+const CLIFF_RISE: f32 = 1.5;
+
+/// The ground's slope through a vertex at `h` between neighbours `before` and `after` (a
+/// metre each side): their central difference; a neighbour a cliff away is left out, the
+/// other side's slope taken alone, so ground running to a cliff's edge is lit flat to it
+/// rather than bending over the drop (D185).
+fn ground_slope(before: f32, h: f32, after: f32) -> f32 {
+    let cliff = |d: f32| d.abs() >= CLIFF_RISE;
+    match (cliff(h - before), cliff(after - h)) {
+        (false, false) => (after - before) * 0.5,
+        (true, false) => after - h,
+        (false, true) => h - before,
+        (true, true) => 0.0,
+    }
+}
+
+/// Per-vertex normals from the ground's slope ([`ground_slope`]: central differences, no
+/// cliff's drop in them; the ground as it stood before the walls sank it, `lit`), as the old ground normal (≈ (−1.02 ∂h/∂x, 1, −1.02 ∂h/∂z)),
+/// packed as RGBA8 snorm.
 fn normals(desc: &TerrainDesc) -> Vec<[i8; 4]> {
     let w = desc.vertices() as i64;
+    let lit = desc.lit.as_ref().filter(|l| l.len() == desc.heights.len());
+    let height_at = |x: i64, z: i64| match lit {
+        Some(lit) => {
+            let last = w - 1;
+            lit[(z.clamp(0, last) * w + x.clamp(0, last)) as usize]
+        }
+        None => desc.height_at(x, z),
+    };
     let mut out = Vec::with_capacity((w * w) as usize);
     for z in 0..w {
         for x in 0..w {
-            let gx = (desc.height_at(x + 1, z) - desc.height_at(x - 1, z)) * 0.5;
-            let gz = (desc.height_at(x, z + 1) - desc.height_at(x, z - 1)) * 0.5;
+            let h = height_at(x, z);
+            let gx = ground_slope(height_at(x - 1, z), h, height_at(x + 1, z));
+            let gz = ground_slope(height_at(x, z - 1), h, height_at(x, z + 1));
             let n = glam::Vec3::new(-1.02 * gx, 1.0, -1.02 * gz).normalize();
             out.push([
                 (n.x * 127.0).round() as i8,
@@ -439,8 +467,15 @@ pub struct TerrainGpu {
     /// Into the occlusion prepass ([`crate::occlusion`]).
     occlusion: wgpu::RenderPipeline,
     shadow: wgpu::RenderPipeline,
-    /// The walls' tops (D125): vertices, indices, their count and the pipeline.
-    caps: Option<(wgpu::Buffer, wgpu::Buffer, u32, wgpu::RenderPipeline)>,
+    /// The walls' tops (D125): vertices, indices, their count, the pipeline and the one
+    /// into the occlusion prepass.
+    caps: Option<(
+        wgpu::Buffer,
+        wgpu::Buffer,
+        u32,
+        wgpu::RenderPipeline,
+        wgpu::RenderPipeline,
+    )>,
     /// The cliff kits' rock along the walls.
     pub rocks: Option<super::rocks::RocksGpu>,
     foundations: FoundationsGpu,
@@ -862,7 +897,9 @@ impl TerrainGpu {
             under: [
                 under.as_ref().map_or(0, |_| layer_count + 1),
                 u32::from(std::env::var_os("CANOPY_SHOW_BACKING").is_some()),
-                0,
+                // `CANOPY_SHOW_MESH` (a debug view): the ground's cells and their triangles,
+                // the walls' tops tinted magenta, lip slabs red, face rocks and rubble blue.
+                u32::from(std::env::var_os("CANOPY_SHOW_MESH").is_some()),
                 0,
             ],
             layers: layer_uniforms,
@@ -1242,7 +1279,7 @@ impl TerrainGpu {
                         cull_mode: None,
                         ..Default::default()
                     },
-                    depth_stencil: Some(targets::scene_depth(true)),
+                    depth_stencil: Some(targets::scene_depth_prepassed(true)),
                     multisample: wgpu::MultisampleState::default(),
                     fragment: Some(wgpu::FragmentState {
                         module: &shader,
@@ -1253,7 +1290,43 @@ impl TerrainGpu {
                     multiview_mask: None,
                     cache: None,
                 });
-                (vertices, indices, caps.indices.len() as u32, pipeline)
+                // Into the occlusion prepass too, so the ambient occlusion sees the top, not
+                // the ground the wall sank under it.
+                let occlusion = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                    label: Some("wall tops occlusion"),
+                    layout: Some(&layout),
+                    vertex: wgpu::VertexState {
+                        module: &shader,
+                        entry_point: Some("vs_cap"),
+                        compilation_options: Default::default(),
+                        buffers: &[Some(wgpu::VertexBufferLayout {
+                            array_stride: std::mem::size_of::<super::CapVertex>() as u64,
+                            step_mode: wgpu::VertexStepMode::Vertex,
+                            attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x2],
+                        })],
+                    },
+                    primitive: wgpu::PrimitiveState {
+                        cull_mode: None,
+                        ..Default::default()
+                    },
+                    depth_stencil: Some(crate::occlusion::depth_state()),
+                    multisample: wgpu::MultisampleState::default(),
+                    fragment: Some(wgpu::FragmentState {
+                        module: &shader,
+                        entry_point: Some("fs_cap_occlusion"),
+                        compilation_options: Default::default(),
+                        targets: &crate::occlusion::targets(),
+                    }),
+                    multiview_mask: None,
+                    cache: None,
+                });
+                (
+                    vertices,
+                    indices,
+                    caps.indices.len() as u32,
+                    pipeline,
+                    occlusion,
+                )
             });
         let rocks = match &desc.rocks {
             Some(rocks) => super::rocks::RocksGpu::new(
@@ -1553,6 +1626,13 @@ impl TerrainGpu {
             pass.draw_indexed(first..first + n, 0, start..start + count);
             draws += 1;
         }
+        if let Some((vertices, indices, count, _, occlusion)) = &self.caps {
+            pass.set_pipeline(occlusion);
+            pass.set_vertex_buffer(0, vertices.slice(..));
+            pass.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint32);
+            pass.draw_indexed(0..*count, 0, 0..1);
+            draws += 1;
+        }
         if let Some(rocks) = &self.rocks {
             draws += rocks.draw_occlusion(pass, &self.bind_group);
         }
@@ -1578,7 +1658,7 @@ impl TerrainGpu {
             pass.draw_indexed(first..first + n, 0, start..start + count);
             draws += 1;
         }
-        if let Some((vertices, indices, count, pipeline)) = &self.caps {
+        if let Some((vertices, indices, count, pipeline, _)) = &self.caps {
             pass.set_pipeline(pipeline);
             pass.set_vertex_buffer(0, vertices.slice(..));
             pass.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint32);

@@ -196,6 +196,10 @@ pub struct TerrainDesc {
     pub rocks: Option<rocks::RockLayout>,
     /// The map's grass, when it paints any.
     pub grass: Option<grass::GrassDesc>,
+    /// The ground its light comes from, per vertex, where it differs from `heights`: as it
+    /// stood before the walls sank it behind their tops, so the tops, the ground beside
+    /// them and a rock kit's slabs are lit as one surface (a ramp's side one slope).
+    pub lit: Option<Vec<f32>>,
 }
 
 /// One vertex of the walls' tops (D125).
@@ -767,6 +771,7 @@ mod tests {
             caps: None,
             rocks: None,
             grass: None,
+            lit: None,
         }
     }
 

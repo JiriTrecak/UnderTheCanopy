@@ -250,6 +250,7 @@ fn terrain() -> TerrainDesc {
         caps: None,
         rocks: None,
         grass: None,
+        lit: None,
     }
 }
 

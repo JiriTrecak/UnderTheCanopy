@@ -242,6 +242,7 @@ pub(crate) mod tests_support {
             caps: None,
             rocks: None,
             grass: None,
+            lit: None,
         }
     }
 }

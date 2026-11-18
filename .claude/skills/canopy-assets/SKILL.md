@@ -313,6 +313,8 @@ Engine support: D118 (Kits). A kit is **one `texture` asset** holding the set an
 
 ## Cliff kits
 
+Making or remaking a kit follows skill **canopy-edge-kit** (ZeroSpace's few-rock method: a face rock, a flat lip slab, rubble).
+
 A biome's walls can be modelled rock instead of a texture (Wood Grave's mossy fieldstone, D165): `blocks.kit` (the biome's own wall) or `blocks.walls[n].kit` (a wall the Walls brush paints) names the pieces the generator stands along every wall run, and the wall's texture (`cliff`, or the entry's own) stays for whatever no piece fits (ramp sides, odd drops).
 
 ```json

@@ -218,7 +218,72 @@ pub struct KitLook {
     pub manifest: Option<String>,
     #[serde(default)]
     pub pieces: Vec<KitPieceLook>,
+    /// Rocks the generator lays itself along every wall's curve, ZeroSpace's way, in place
+    /// of `pieces`: face rocks overlapping along the face, flat lip slabs on its top edge,
+    /// rubble at its foot. The ground behind such walls is left as it is (no cap, no
+    /// sinking). From the manifest's `rocks` when the kit sets none.
+    #[serde(default)]
+    pub rocks: Option<KitRocks>,
     pub rock: RockLook,
+}
+
+/// A rock kit (`KitLook::rocks`): the few rocks every wall of the kit is built from.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct KitRocks {
+    /// Upright rocks along the face, about `face_step` apart, any turn, their tops just
+    /// under the plateau, sunk under the foot; stacked for drops of more than a level.
+    pub face: Vec<KitRock>,
+    /// Flat slabs along the top edge, about `lip_step` apart, their tops at the plateau,
+    /// overhanging the face a little.
+    #[serde(default)]
+    pub lip: Vec<KitRock>,
+    /// Loose rocks along the foot, about `rubble_step` apart.
+    #[serde(default)]
+    pub rubble: Vec<KitRock>,
+    /// Metres between face rocks along the wall.
+    #[serde(default = "face_step")]
+    pub face_step: f32,
+    /// Metres between lip slabs.
+    #[serde(default = "lip_step")]
+    pub lip_step: f32,
+    /// Metres between rubble rocks.
+    #[serde(default = "rubble_step")]
+    pub rubble_step: f32,
+    /// Metres a face rock stands tall (its model scaled to it); a slab's width across.
+    #[serde(default = "face_height")]
+    pub face_height: f32,
+    #[serde(default = "lip_width")]
+    pub lip_width: f32,
+}
+
+/// One rock of a rock kit: its model and the model's bounds (model space, metres).
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct KitRock {
+    pub model: String,
+    pub min: [f32; 3],
+    pub max: [f32; 3],
+}
+
+fn face_step() -> f32 {
+    1.1
+}
+
+fn lip_step() -> f32 {
+    2.0
+}
+
+fn rubble_step() -> f32 {
+    2.4
+}
+
+fn face_height() -> f32 {
+    4.4
+}
+
+fn lip_width() -> f32 {
+    3.0
 }
 
 /// What a kit piece is for: a straight stretch, a convex 90° corner (`outer`), a concave

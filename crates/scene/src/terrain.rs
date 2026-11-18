@@ -683,6 +683,7 @@ pub fn build(
         caps: None,
         rocks: None,
         grass: None,
+        lit: None,
         span,
         origin,
         heights: decoded.heights,

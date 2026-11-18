@@ -1387,6 +1387,12 @@ fn selection(
             if let Some(v) = number(ui, "Scale", scale, Some(OBJECT_SCALE), 0.01, 2, "") {
                 edits.push(object_set(session, "Scale scenery", index, "scale", v));
             }
+            // Over the ground where it stands (or, at an absolute height, that height);
+            // Alt with Up and Down in the view does the same.
+            let height = o["elevation"].as_f64().unwrap_or(0.0);
+            if let Some(v) = number(ui, "Height", height, None, 0.02, 2, " m") {
+                edits.push(object_set(session, "Raise scenery", index, "elevation", v));
+            }
         }
     }
 }

@@ -84,7 +84,8 @@
       "Ponds are deep emerald with darker patches, and sunlight gathers in soft glowing streaks that drift across the bed.",
       "Units and buildings are half their former size against the world, and the camera comes in to match.",
       "Every map uses the new lighting and water.",
-      "The camera stays overhead: the unit cameras and the forest beyond the map's edge are gone."
+      "The camera stays overhead: the unit cameras and the forest beyond the map's edge are gone.",
+      "Map editor: scenery snaps to 1 m or places freely, and can be raised or lowered (Alt + up/down, or the Height field)."
     ],
     "fixed": [
       "Changing a map's weather or time of day in the editor no longer resets its atmosphere.",
