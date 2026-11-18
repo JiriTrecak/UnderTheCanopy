@@ -101,7 +101,8 @@
       "Map editor: Measure shows the walking distance and time between selected places; Keep detail shows the finished world beside Layout and Terrain; levels pick from a dropdown.",
       "Map editor: brush presets (Hard, Soft, Feather, Speckle, Fill) and a live preview of what a brush will lay.",
       "Map editor: pickers show pictures for outline kinds, levels, ramp edges, atmospheres, detail kinds, fruit and decals.",
-      "Map editor: smoother editing and easier selection."
+      "Map editor: smoother editing and easier selection.",
+      "Editor: opens on the workbench you used last, or on Maps."
     ],
     "fixed": [
       "Changing a map's weather or time of day in the editor no longer resets its atmosphere.",
