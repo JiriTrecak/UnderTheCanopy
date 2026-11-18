@@ -1,0 +1,21 @@
+{
+  "id": "asset.textures.ancient.deco-02",
+  "name": "Ancient deco 02",
+  "kind": "texture",
+  "tags": [
+    "ancient-forest"
+  ],
+  "resources": [
+    {
+      "role": "albedo",
+      "index": 1,
+      "format": "png"
+    },
+    {
+      "role": "occlusion",
+      "index": 1,
+      "format": "png"
+    }
+  ],
+  "license": "FANTASTIC - Ancient Forest (Tidal Flask Studios, Fab Standard License)."
+}

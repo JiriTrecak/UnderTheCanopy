@@ -1,0 +1,7 @@
+{
+  "id": "scenery.ancient.pot-01",
+  "name": "Ancient pot 01",
+  "category": "terrain",
+  "type": "prop",
+  "model": "asset.models.ancient.pot-01"
+}

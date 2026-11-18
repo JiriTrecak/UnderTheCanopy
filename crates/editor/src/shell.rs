@@ -1186,11 +1186,15 @@ impl Shell {
                 .ok()
                 .map(|p| p.root.join(crate::previews::DIR)),
         );
-        // The biomes the map panel's picker offers.
+        // The biomes the map panel's picker offers: the base game's (D194).
         if session.blocks.biomes.is_empty()
             && let Some(data) = &self.data
         {
-            for id in content.biomes.keys() {
+            for id in content
+                .biomes
+                .keys()
+                .filter(|id| canopy_content::map::BIOMES.contains(&id.as_str()))
+            {
                 if !resources.looks.contains_key(id)
                     && let Ok(look) = canopy_scene::Look::load(data, id)
                 {
@@ -1929,6 +1933,7 @@ impl Shell {
                         .strip_suffix(".json")
                         .map(str::to_string)
                 })
+                .filter(|id| canopy_content::map::BIOMES.contains(&id.as_str()))
                 .collect::<Vec<_>>();
             self.dialog = Some(Dialog::NewMap {
                 group: "skirmish".into(),

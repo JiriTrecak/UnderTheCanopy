@@ -1,0 +1,424 @@
+{
+  "id": "effect.environment.glow-spores",
+  "name": "Glow spores",
+  "description": "Pale spores rising from glowing mushrooms.",
+  "durationTicks": 240,
+  "loop": true,
+  "graphs": [
+    {
+      "id": "spores",
+      "name": "Spores",
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawner0",
+            "kind": "spawner",
+            "at": [
+              0.0,
+              0.0
+            ],
+            "inputs": {
+              "mode": "stream",
+              "rate": 3.0,
+              "duration": 0.0,
+              "delay": 0.0,
+              "life": [
+                3.0,
+                5.0
+              ]
+            }
+          },
+          {
+            "id": "shape1",
+            "kind": "shape",
+            "at": [
+              0.0,
+              150.0
+            ],
+            "inputs": {
+              "shape": "disc",
+              "radius": 1.8,
+              "offset": [
+                0,
+                0.6,
+                0
+              ]
+            }
+          },
+          {
+            "id": "launch2",
+            "kind": "launch",
+            "at": [
+              0.0,
+              300.0
+            ],
+            "inputs": {
+              "direction": "up",
+              "speed": [
+                0.25,
+                0.6
+              ]
+            }
+          },
+          {
+            "id": "physics3",
+            "kind": "physics",
+            "at": [
+              0.0,
+              450.0
+            ],
+            "inputs": {
+              "gravity": [
+                0,
+                0.12,
+                0
+              ],
+              "drag": 0.4
+            }
+          },
+          {
+            "id": "turbulence4",
+            "kind": "turbulence",
+            "at": [
+              0.0,
+              600.0
+            ],
+            "inputs": {
+              "strength": 0.7,
+              "scale": 2.5,
+              "speed": 0.4
+            }
+          },
+          {
+            "id": "sizeOverLife5",
+            "kind": "sizeOverLife",
+            "at": [
+              0.0,
+              750.0
+            ],
+            "inputs": {
+              "size": [
+                0.12,
+                0.26
+              ],
+              "curve": {
+                "keys": [
+                  {
+                    "t": 0,
+                    "v": [
+                      0.0
+                    ]
+                  },
+                  {
+                    "t": 0.12,
+                    "v": [
+                      1.0
+                    ]
+                  },
+                  {
+                    "t": 0.3,
+                    "v": [
+                      0.45
+                    ]
+                  },
+                  {
+                    "t": 0.48,
+                    "v": [
+                      1.0
+                    ]
+                  },
+                  {
+                    "t": 0.66,
+                    "v": [
+                      0.5
+                    ]
+                  },
+                  {
+                    "t": 0.84,
+                    "v": [
+                      1.0
+                    ]
+                  },
+                  {
+                    "t": 1,
+                    "v": [
+                      0.0
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "colourOverLife6",
+            "kind": "colourOverLife",
+            "at": [
+              0.0,
+              900.0
+            ],
+            "inputs": {
+              "gradient": {
+                "keys": [
+                  {
+                    "t": 0,
+                    "v": [
+                      0,
+                      0,
+                      0,
+                      0
+                    ]
+                  },
+                  {
+                    "t": 0.15,
+                    "v": [
+                      0.45,
+                      1.15,
+                      1.7,
+                      1
+                    ]
+                  },
+                  {
+                    "t": 0.7,
+                    "v": [
+                      0.25,
+                      0.75,
+                      1.4,
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 1,
+                    "v": [
+                      0.05,
+                      0.15,
+                      0.45,
+                      0
+                    ]
+                  }
+                ]
+              },
+              "brightness": [
+                1.5,
+                4.5
+              ],
+              "shift": [
+                0,
+                0.2,
+                1.4
+              ]
+            }
+          },
+          {
+            "id": "billboard7",
+            "kind": "billboard",
+            "at": [
+              0.0,
+              1050.0
+            ],
+            "inputs": {
+              "texture": "asset.effects.fx.pin-dot"
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawner0.out",
+            "to": "shape1.in"
+          },
+          {
+            "from": "shape1.out",
+            "to": "launch2.in"
+          },
+          {
+            "from": "launch2.out",
+            "to": "physics3.in"
+          },
+          {
+            "from": "physics3.out",
+            "to": "turbulence4.in"
+          },
+          {
+            "from": "turbulence4.out",
+            "to": "sizeOverLife5.in"
+          },
+          {
+            "from": "sizeOverLife5.out",
+            "to": "colourOverLife6.in"
+          },
+          {
+            "from": "colourOverLife6.out",
+            "to": "billboard7.in"
+          }
+        ]
+      }
+    },
+    {
+      "id": "pool",
+      "name": "Ground glow",
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawner0",
+            "kind": "spawner",
+            "at": [
+              0.0,
+              0.0
+            ],
+            "inputs": {
+              "mode": "stream",
+              "rate": 0.7,
+              "duration": 0.0,
+              "delay": 0.0,
+              "life": [
+                2.5,
+                3.5
+              ]
+            }
+          },
+          {
+            "id": "shape1",
+            "kind": "shape",
+            "at": [
+              0.0,
+              150.0
+            ],
+            "inputs": {
+              "shape": "point",
+              "offset": [
+                0,
+                0.12,
+                0
+              ]
+            }
+          },
+          {
+            "id": "sizeOverLife2",
+            "kind": "sizeOverLife",
+            "at": [
+              0.0,
+              300.0
+            ],
+            "inputs": {
+              "size": [
+                3.0,
+                3.8
+              ],
+              "curve": {
+                "keys": [
+                  {
+                    "t": 0,
+                    "v": [
+                      0.85
+                    ]
+                  },
+                  {
+                    "t": 0.5,
+                    "v": [
+                      1.0
+                    ]
+                  },
+                  {
+                    "t": 1,
+                    "v": [
+                      0.85
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "colourOverLife3",
+            "kind": "colourOverLife",
+            "at": [
+              0.0,
+              450.0
+            ],
+            "inputs": {
+              "gradient": {
+                "keys": [
+                  {
+                    "t": 0,
+                    "v": [
+                      0,
+                      0,
+                      0,
+                      0
+                    ]
+                  },
+                  {
+                    "t": 0.3,
+                    "v": [
+                      0.3,
+                      0.8,
+                      1.2,
+                      1
+                    ]
+                  },
+                  {
+                    "t": 0.7,
+                    "v": [
+                      0.3,
+                      0.8,
+                      1.2,
+                      1
+                    ]
+                  },
+                  {
+                    "t": 1,
+                    "v": [
+                      0,
+                      0,
+                      0,
+                      0
+                    ]
+                  }
+                ]
+              },
+              "brightness": [
+                0.18,
+                0.28
+              ],
+              "shift": [
+                0,
+                0.1,
+                0.3
+              ]
+            }
+          },
+          {
+            "id": "billboard4",
+            "kind": "billboard",
+            "at": [
+              0.0,
+              600.0
+            ],
+            "inputs": {
+              "texture": "asset.effects.fx.soft-dot-wide",
+              "facing": "ground",
+              "soft": 0.3
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawner0.out",
+            "to": "shape1.in"
+          },
+          {
+            "from": "shape1.out",
+            "to": "sizeOverLife2.in"
+          },
+          {
+            "from": "sizeOverLife2.out",
+            "to": "colourOverLife3.in"
+          },
+          {
+            "from": "colourOverLife3.out",
+            "to": "billboard4.in"
+          }
+        ]
+      }
+    }
+  ]
+}

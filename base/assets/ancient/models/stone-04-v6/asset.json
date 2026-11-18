@@ -1,0 +1,44 @@
+{
+  "id": "asset.models.ancient.stone-04-v6",
+  "name": "Ancient stone 04 v6",
+  "kind": "prop",
+  "tags": [
+    "ancient-forest"
+  ],
+  "resources": [
+    {
+      "role": "geometry",
+      "index": 1,
+      "format": "glb"
+    }
+  ],
+  "transform": {
+    "scale": 1,
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "up": "Y",
+    "forward": "+Z"
+  },
+  "textures": [
+    {
+      "asset": "asset.textures.ancient.stone-04-stone-04",
+      "baseColor": "albedo",
+      "normal": "normal",
+      "metallicRoughness": "occlusion",
+      "occlusion": "occlusion",
+      "material": "m0-mi-env-stone-ancient-04"
+    }
+  ],
+  "capabilities": {
+    "groundContact": {
+      "mode": "terrain"
+    }
+  },
+  "display": {
+    "scale": 1
+  },
+  "license": "FANTASTIC - Ancient Forest (Tidal Flask Studios, Fab Standard License)."
+}

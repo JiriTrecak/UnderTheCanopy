@@ -1,0 +1,27 @@
+{
+  "id": "asset.models.ancient.ef-slab",
+  "name": "Enchanted Forest lip rock (slab)",
+  "kind": "prop",
+  "tags": [
+    "rock-kit",
+    "ancient-forest"
+  ],
+  "resources": [
+    {
+      "role": "geometry",
+      "index": 1,
+      "format": "glb"
+    }
+  ],
+  "transform": {
+    "scale": 1,
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "up": "Y",
+    "forward": "+Z"
+  },
+  "license": "Generated with Tripo (image to 3D) from a gpt-image-2 concept for Under the Canopy: lab."
+}

@@ -1,0 +1,85 @@
+{
+  "base": "wood-grave",
+  "name": "Enchanted Forest",
+  "description": "Ancient forest of moss, roots and glowing plants.",
+  "atmosphere": "atmosphere.enchanted-forest",
+  "water": "water.enchanted-forest",
+  "terrain": {
+    "soil": {
+      "albedo": "asset.terrain.ancient-grass",
+      "normal": "asset.terrain.ancient-grass-normal",
+      "tiling": 4.1667,
+      "blend": -1,
+      "breakup": 0,
+      "edge": 0,
+      "tint": "#8c9a7c"
+    },
+    "grass": {
+      "albedo": "asset.terrain.ancient-ground",
+      "normal": "asset.terrain.ancient-ground-normal",
+      "tiling": 3.3333,
+      "blend": 0.3,
+      "breakup": 0,
+      "edge": 0,
+      "tint": "#a89a86"
+    },
+    "dirt": {
+      "albedo": "asset.terrain.ancient-stone",
+      "normal": "asset.terrain.ancient-stone-normal",
+      "tiling": 4.1667,
+      "blend": 0.3,
+      "breakup": 0,
+      "edge": 0,
+      "tint": "#a0a0a0"
+    },
+    "waterbed": {
+      "albedo": "asset.terrain.ancient-ground",
+      "normal": "asset.terrain.ancient-ground-normal",
+      "tiling": 3.3333,
+      "blend": -1,
+      "breakup": 0,
+      "edge": 0
+    },
+    "stones": {
+      "albedo": "asset.terrain.ancient-stone",
+      "normal": "asset.terrain.ancient-stone-normal",
+      "tiling": 4.1667,
+      "blend": 0.3,
+      "breakup": 0,
+      "edge": 0,
+      "tint": "#a0a0a0"
+    },
+    "rock": {
+      "albedo": "asset.terrain.ancient-stone",
+      "normal": "asset.terrain.ancient-stone-normal",
+      "tiling": 4.1667,
+      "blend": -1,
+      "breakup": 0,
+      "edge": 0
+    },
+    "extra": []
+  },
+  "blocks": {
+    "cliff": {
+      "albedo": "asset.terrain.ancient-stone/data.bin",
+      "normal": "asset.terrain.ancient-stone-normal/data.bin",
+      "tile": 3.0,
+      "roughness": 0.85,
+      "name": "Ancient stone"
+    },
+    "walls": [],
+    "kit": {
+      "name": "Ancient rocks",
+      "manifest": "enchanted-forest-rocks",
+      "rock": {
+        "albedo": "asset.terrain.ancient-stone/data.bin",
+        "normal": "asset.terrain.ancient-stone-normal/data.bin",
+        "band": 3.0,
+        "tile": 3.0,
+        "roughness": 0.85
+      }
+    }
+  },
+  "grass": [],
+  "details": []
+}

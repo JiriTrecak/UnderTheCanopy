@@ -1,0 +1,26 @@
+{
+  "id": "asset.textures.ancient.column-03-column-03",
+  "name": "Ancient column 03 column 03",
+  "kind": "texture",
+  "tags": [
+    "ancient-forest"
+  ],
+  "resources": [
+    {
+      "role": "albedo",
+      "index": 1,
+      "format": "png"
+    },
+    {
+      "role": "normal",
+      "index": 1,
+      "format": "png"
+    },
+    {
+      "role": "occlusion",
+      "index": 1,
+      "format": "png"
+    }
+  ],
+  "license": "FANTASTIC - Ancient Forest (Tidal Flask Studios, Fab Standard License)."
+}

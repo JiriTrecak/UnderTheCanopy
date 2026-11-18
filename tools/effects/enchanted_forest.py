@@ -1,0 +1,188 @@
+"""Writes the Enchanted Forest's looping environment effects (D113 graphs) and the glowing
+scenery that plays them (D194): fireflies over flower beds, spores rising from glowing
+mushrooms, cold spirit flames in old braziers, mist wisps over still water. Colours are the
+forest's: cyan, teal and pale blue light, never green magic, never gold.
+
+    python3 tools/effects/enchanted_forest.py
+
+Rewrites base/effects/environment/*.json and base/scenery/ancient/glow-*.json."""
+import copy, json, os
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+EFFECTS = os.path.join(ROOT, 'base', 'effects', 'environment')
+SCENERY = os.path.join(ROOT, 'base', 'scenery', 'ancient')
+FX = 'asset.effects.fx.'
+
+
+def curve(*keys):
+    return {'keys': [{'t': t, 'v': list(v) if isinstance(v, (list, tuple)) else [v]} for t, v in keys]}
+
+
+def layer(id, name, nodes):
+    """One graph: the nodes in a chain, wired in order, laid out down a column."""
+    out, wires = [], []
+    for i, (kind, inputs) in enumerate(nodes):
+        out.append({'id': f'{kind}{i}', 'kind': kind, 'at': [0.0, 150.0 * i], 'inputs': inputs})
+        if i:
+            wires.append({'from': f'{out[i - 1]["id"]}.out', 'to': f'{out[i]["id"]}.in'})
+    return {'id': id, 'name': name, 'graph': {'nodes': out, 'wires': wires}}
+
+
+TWINKLE = curve((0, 0.0), (0.12, 1.0), (0.3, 0.45), (0.48, 1.0), (0.66, 0.5), (0.84, 1.0), (1, 0.0))
+
+
+def effect(id, name, description, graphs, ticks=240):
+    return {'id': f'effect.environment.{id}', 'name': name, 'description': description,
+            'durationTicks': ticks, 'loop': True, 'graphs': graphs}
+
+
+def fireflies():
+    flies = layer('flies', 'Fireflies', [
+        ('spawner', {'mode': 'stream', 'rate': 5, 'duration': 0.0, 'delay': 0.0, 'life': [4.0, 7.5]}),
+        ('shape', {'shape': 'cylinder', 'radius': 9.0, 'height': 3.0, 'offset': [0, 0.6, 0]}),
+        ('launch', {'direction': 'up', 'speed': [0.05, 0.3]}),
+        ('physics', {'gravity': [0, 0.02, 0], 'drag': 0.8}),
+        ('turbulence', {'strength': 1.6, 'scale': 4.0, 'speed': 0.35}),
+        ('sizeOverLife', {'size': [0.22, 0.42], 'curve': TWINKLE}),
+        ('colourOverLife', {'gradient': curve((0, (0, 0, 0, 0)), (0.1, (0.55, 1.35, 1.1, 1)),
+                                              (0.85, (0.35, 1.1, 1.2, 1)), (1, (0.05, 0.3, 0.4, 0))),
+                            'brightness': [2.0, 6.0], 'shift': [0, 0.25, 1.4]}),
+        ('billboard', {'texture': FX + 'pin-dot'}),
+    ])
+    glow = layer('glow', 'Glow', [
+        ('spawner', {'mode': 'stream', 'rate': 1.6, 'duration': 0.0, 'delay': 0.0, 'life': [3.0, 6.0]}),
+        ('shape', {'shape': 'cylinder', 'radius': 8.0, 'height': 2.6, 'offset': [0, 0.8, 0]}),
+        ('physics', {'drag': 0.8}),
+        ('turbulence', {'strength': 1.2, 'scale': 4.0, 'speed': 0.3}),
+        ('sizeOverLife', {'size': [0.7, 1.2], 'curve': TWINKLE}),
+        ('colourOverLife', {'gradient': curve((0, (0, 0, 0, 0)), (0.15, (0.4, 1.2, 1.1, 1)),
+                                              (1, (0.05, 0.25, 0.35, 0))),
+                            'brightness': [0.5, 1.2], 'shift': [0, 0.2, 0.8]}),
+        ('billboard', {'texture': FX + 'soft-dot-tight'}),
+    ])
+    return effect('fireflies', 'Fireflies', 'Cold fireflies drifting low over the flowers.', [flies, glow], 300)
+
+
+def spores():
+    rising = layer('spores', 'Spores', [
+        ('spawner', {'mode': 'stream', 'rate': 3.0, 'duration': 0.0, 'delay': 0.0, 'life': [3.0, 5.0]}),
+        ('shape', {'shape': 'disc', 'radius': 1.8, 'offset': [0, 0.6, 0]}),
+        ('launch', {'direction': 'up', 'speed': [0.25, 0.6]}),
+        ('physics', {'gravity': [0, 0.12, 0], 'drag': 0.4}),
+        ('turbulence', {'strength': 0.7, 'scale': 2.5, 'speed': 0.4}),
+        ('sizeOverLife', {'size': [0.12, 0.26], 'curve': TWINKLE}),
+        ('colourOverLife', {'gradient': curve((0, (0, 0, 0, 0)), (0.15, (0.45, 1.15, 1.7, 1)),
+                                              (0.7, (0.25, 0.75, 1.4, 0.8)), (1, (0.05, 0.15, 0.45, 0))),
+                            'brightness': [1.5, 4.5], 'shift': [0, 0.2, 1.4]}),
+        ('billboard', {'texture': FX + 'pin-dot'}),
+    ])
+    pool = layer('pool', 'Ground glow', [
+        ('spawner', {'mode': 'stream', 'rate': 0.7, 'duration': 0.0, 'delay': 0.0, 'life': [2.5, 3.5]}),
+        ('shape', {'shape': 'point', 'offset': [0, 0.12, 0]}),
+        ('sizeOverLife', {'size': [3.0, 3.8], 'curve': curve((0, 0.85), (0.5, 1.0), (1, 0.85))}),
+        ('colourOverLife', {'gradient': curve((0, (0, 0, 0, 0)), (0.3, (0.3, 0.8, 1.2, 1)),
+                                              (0.7, (0.3, 0.8, 1.2, 1)), (1, (0, 0, 0, 0))),
+                            'brightness': [0.18, 0.28], 'shift': [0, 0.1, 0.3]}),
+        ('billboard', {'texture': FX + 'soft-dot-wide', 'facing': 'ground', 'soft': 0.3}),
+    ])
+    return effect('glow-spores', 'Glow spores', 'Pale spores rising from glowing mushrooms.', [rising, pool])
+
+
+def wisps():
+    mist = layer('mist', 'Mist', [
+        ('spawner', {'mode': 'stream', 'rate': 0.7, 'duration': 0.0, 'delay': 0.0, 'life': [7.0, 11.0]}),
+        ('shape', {'shape': 'cylinder', 'radius': 18.0, 'height': 0.6, 'offset': [0, 0.5, 0]}),
+        ('physics', {'drag': 0.5}),
+        ('turbulence', {'strength': 0.6, 'scale': 9.0, 'speed': 0.15}),
+        ('sizeOverLife', {'size': [6.0, 10.0], 'curve': curve((0, 0.6), (0.5, 1.0), (1, 1.3))}),
+        ('colourOverLife', {'gradient': curve((0, (0.7, 0.92, 1.0, 0)), (0.35, (0.7, 0.92, 1.0, 0.16)),
+                                              (0.7, (0.7, 0.92, 1.0, 0.12)), (1, (0.7, 0.92, 1.0, 0))),
+                            'brightness': [0.9, 1.1], 'shift': [0, 0, 0]}),
+        ('spin', {'angle': [0, 360], 'speed': [-6, 6]}),
+        ('billboard', {'texture': FX + 'soft-dot-wide', 'blend': 'alpha', 'soft': 1.0}),
+    ])
+    motes = layer('motes', 'Water motes', [
+        ('spawner', {'mode': 'stream', 'rate': 3.0, 'duration': 0.0, 'delay': 0.0, 'life': [3.0, 6.0]}),
+        ('shape', {'shape': 'cylinder', 'radius': 16.0, 'height': 1.5, 'offset': [0, 0.6, 0]}),
+        ('physics', {'gravity': [0, 0.05, 0], 'drag': 0.7}),
+        ('turbulence', {'strength': 0.9, 'scale': 5.0, 'speed': 0.3}),
+        ('sizeOverLife', {'size': [0.18, 0.34], 'curve': TWINKLE}),
+        ('colourOverLife', {'gradient': curve((0, (0, 0, 0, 0)), (0.1, (0.7, 1.2, 1.8, 1)),
+                                              (1, (0.1, 0.25, 0.6, 0))),
+                            'brightness': [1.5, 4.0], 'shift': [0, 0.2, 1.2]}),
+        ('billboard', {'texture': FX + 'pin-dot'}),
+    ])
+    return effect('lake-wisps', 'Lake wisps', 'Mist and pale motes over still water.', [mist, motes], 400)
+
+
+def spirit_flame():
+    """The torch's flame, its fire turned cold: cyan to white at the core."""
+    torch = json.load(open(os.path.join(ROOT, 'base', 'effects', 'fire', 'torch.json')))
+    out = copy.deepcopy(torch)
+
+    def cold(v):
+        if len(v) < 3:
+            return v
+        r, g, b = v[0], v[1], v[2]
+        return [round(b * 0.6, 3), round(max(g, r * 0.78), 3), round(max(r, b) * 1.05, 3)] + list(v[3:])
+
+    def walk(node):
+        if isinstance(node, dict):
+            if 'gradient' in node and isinstance(node['gradient'], dict):
+                for key in node['gradient'].get('keys', []):
+                    key['v'] = cold(key['v'])
+            for value in node.values():
+                walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value)
+
+    walk(out)
+    out['id'] = 'effect.environment.spirit-flame'
+    out['name'] = 'Spirit flame'
+    out['description'] = 'A cold blue flame burning in an old brazier.'
+    out['loop'] = True
+    return out
+
+
+def scenery():
+    """Glowing pieces: (id, name, model, light, effects)."""
+    cyan, teal, pale = '#5fd8ff', '#46e0c8', '#a8e4ff'
+    return [
+        ('glow-mushrooms', 'Glowing mushrooms', 'mushrooms-01-01',
+         {'x': 0, 'y': 0.25, 'z': 0, 'color': cyan, 'intensity': 1.4, 'range': 1.1, 'falloff': 'linear',
+          'flicker': {'amount': 0.15, 'rate': 0.6}},
+         [{'effect': 'effect.environment.glow-spores', 'y': 0.1}]),
+        ('glow-mushrooms-tall', 'Glowing mushrooms, tall', 'mushrooms-02-01',
+         {'x': 0, 'y': 0.4, 'z': 0, 'color': cyan, 'intensity': 1.4, 'range': 1.0, 'falloff': 'linear',
+          'flicker': {'amount': 0.15, 'rate': 0.5}},
+         [{'effect': 'effect.environment.glow-spores', 'y': 0.2}]),
+        ('glow-flowers', 'Firefly flowers', 'flower-06-01',
+         {'x': 0, 'y': 0.6, 'z': 0, 'color': teal, 'intensity': 0.9, 'range': 2.4, 'falloff': 'linear'},
+         [{'effect': 'effect.environment.fireflies', 'y': 0.0}]),
+        ('spirit-brazier', 'Spirit brazier', 'brazier-02',
+         {'x': 0, 'y': 1.3, 'z': 0, 'color': pale, 'intensity': 2.6, 'range': 6.0, 'falloff': 'linear',
+          'flicker': {'amount': 0.25, 'rate': 7.0}},
+         [{'effect': 'effect.environment.spirit-flame', 'y': 0.95}]),
+        ('lake-wisps', 'Lake wisps', 'flower-07-03',
+         None,
+         [{'effect': 'effect.environment.lake-wisps', 'y': 0.0}]),
+    ]
+
+
+if __name__ == '__main__':
+    os.makedirs(EFFECTS, exist_ok=True)
+    for e in (fireflies(), spores(), wisps(), spirit_flame()):
+        name = e['id'].split('.')[-1]
+        with open(os.path.join(EFFECTS, name + '.json'), 'w') as f:
+            f.write(json.dumps(e, indent=2) + '\n')
+        print('effect', e['id'])
+    for id, name, model, light, effects in scenery():
+        d = {'id': f'scenery.ancient.{id}', 'name': name, 'category': 'foliage', 'type': 'prop',
+             'model': f'asset.models.ancient.{model}'}
+        if light:
+            d['light'] = light
+        d['effects'] = effects
+        with open(os.path.join(SCENERY, id + '.json'), 'w') as f:
+            f.write(json.dumps(d, indent=2) + '\n')
+        print('scenery', d['id'])

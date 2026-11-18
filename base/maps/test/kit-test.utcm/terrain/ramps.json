@@ -1,0 +1,38 @@
+{
+  "ramps": [
+    {
+      "x": 160,
+      "z": 48,
+      "fall": "s",
+      "width": 8,
+      "length": 8,
+      "edges": "straight"
+    },
+    {
+      "x": 136,
+      "z": 32,
+      "fall": "w",
+      "width": 8,
+      "length": 8,
+      "edges": "natural"
+    },
+    {
+      "x": 214,
+      "z": 56,
+      "fall": "s",
+      "width": 8,
+      "length": 8,
+      "cut": 4,
+      "edges": "straight"
+    },
+    {
+      "x": 228,
+      "z": 56,
+      "fall": "s",
+      "width": 8,
+      "length": 8,
+      "cut": 8,
+      "edges": "straight"
+    }
+  ]
+}

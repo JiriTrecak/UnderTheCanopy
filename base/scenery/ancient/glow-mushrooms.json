@@ -1,0 +1,26 @@
+{
+  "id": "scenery.ancient.glow-mushrooms",
+  "name": "Glowing mushrooms",
+  "category": "foliage",
+  "type": "prop",
+  "model": "asset.models.ancient.mushrooms-01-01",
+  "light": {
+    "x": 0,
+    "y": 0.25,
+    "z": 0,
+    "color": "#5fd8ff",
+    "intensity": 1.4,
+    "range": 1.1,
+    "falloff": "linear",
+    "flicker": {
+      "amount": 0.15,
+      "rate": 0.6
+    }
+  },
+  "effects": [
+    {
+      "effect": "effect.environment.glow-spores",
+      "y": 0.1
+    }
+  ]
+}

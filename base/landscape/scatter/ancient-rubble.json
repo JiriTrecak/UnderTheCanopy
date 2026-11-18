@@ -1,0 +1,160 @@
+{
+  "id": "scatter.ancient-rubble",
+  "name": "Ancient rubble",
+  "pieces": [
+    {
+      "scenery": "scenery.ancient.stone-03",
+      "weight": 2,
+      "radius": 0.73
+    },
+    {
+      "scenery": "scenery.ancient.stone-03-v1",
+      "weight": 2,
+      "radius": 0.68
+    },
+    {
+      "scenery": "scenery.ancient.stone-03-v10",
+      "weight": 2,
+      "radius": 0.63
+    },
+    {
+      "scenery": "scenery.ancient.stone-03-v11",
+      "weight": 2,
+      "radius": 0.91
+    },
+    {
+      "scenery": "scenery.ancient.stone-03-v12",
+      "weight": 2,
+      "radius": 0.99
+    },
+    {
+      "scenery": "scenery.ancient.stone-03-v13",
+      "weight": 2,
+      "radius": 0.99
+    },
+    {
+      "scenery": "scenery.ancient.stone-03-v14",
+      "weight": 2,
+      "radius": 0.73
+    },
+    {
+      "scenery": "scenery.ancient.stone-03-v15",
+      "weight": 2,
+      "radius": 0.73
+    },
+    {
+      "scenery": "scenery.ancient.stone-03-v16",
+      "weight": 2,
+      "radius": 0.78
+    },
+    {
+      "scenery": "scenery.ancient.stone-03-v17",
+      "weight": 2,
+      "radius": 1.06
+    },
+    {
+      "scenery": "scenery.ancient.stone-03-v18",
+      "weight": 2,
+      "radius": 1.06
+    },
+    {
+      "scenery": "scenery.ancient.stone-03-v19",
+      "weight": 2,
+      "radius": 0.99
+    },
+    {
+      "scenery": "scenery.ancient.stone-03-v2",
+      "weight": 2,
+      "radius": 0.73
+    },
+    {
+      "scenery": "scenery.ancient.stone-03-v20",
+      "weight": 2,
+      "radius": 1.06
+    },
+    {
+      "scenery": "scenery.ancient.stone-03-v21",
+      "weight": 2,
+      "radius": 0.63
+    },
+    {
+      "scenery": "scenery.ancient.stone-03-v22",
+      "weight": 2,
+      "radius": 0.85
+    },
+    {
+      "scenery": "scenery.ancient.stone-03-v23",
+      "weight": 2,
+      "radius": 0.85
+    },
+    {
+      "scenery": "scenery.ancient.stone-03-v3",
+      "weight": 2,
+      "radius": 0.73
+    },
+    {
+      "scenery": "scenery.ancient.stone-03-v4",
+      "weight": 2,
+      "radius": 0.91
+    },
+    {
+      "scenery": "scenery.ancient.stone-03-v5",
+      "weight": 2,
+      "radius": 0.78
+    },
+    {
+      "scenery": "scenery.ancient.stone-03-v6",
+      "weight": 2,
+      "radius": 0.78
+    },
+    {
+      "scenery": "scenery.ancient.stone-03-v7",
+      "weight": 2,
+      "radius": 0.85
+    },
+    {
+      "scenery": "scenery.ancient.stone-03-v8",
+      "weight": 2,
+      "radius": 0.73
+    },
+    {
+      "scenery": "scenery.ancient.stone-03-v9",
+      "weight": 2,
+      "radius": 0.91
+    },
+    {
+      "scenery": "scenery.ancient.pebbles-01",
+      "weight": 1,
+      "radius": 0.3
+    },
+    {
+      "scenery": "scenery.ancient.pebbles-02",
+      "weight": 1,
+      "radius": 0.3
+    },
+    {
+      "scenery": "scenery.ancient.pebbles-03",
+      "weight": 1,
+      "radius": 0.37
+    },
+    {
+      "scenery": "scenery.ancient.branch-01",
+      "weight": 1,
+      "radius": 1.28
+    },
+    {
+      "scenery": "scenery.ancient.branch-02",
+      "weight": 1,
+      "radius": 0.67
+    },
+    {
+      "scenery": "scenery.ancient.branch-03",
+      "weight": 1,
+      "radius": 1.02
+    }
+  ],
+  "scale": [
+    1.5,
+    3.0
+  ]
+}

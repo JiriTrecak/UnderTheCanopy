@@ -1,0 +1,286 @@
+{
+  "id": "scatter.ancient-boulders",
+  "name": "Ancient boulders",
+  "pieces": [
+    {
+      "scenery": "scenery.ancient.stone-01",
+      "weight": 1,
+      "radius": 0.74
+    },
+    {
+      "scenery": "scenery.ancient.stone-01-v1",
+      "weight": 1,
+      "radius": 0.74
+    },
+    {
+      "scenery": "scenery.ancient.stone-01-v10",
+      "weight": 1,
+      "radius": 0.74
+    },
+    {
+      "scenery": "scenery.ancient.stone-01-v11",
+      "weight": 1,
+      "radius": 0.86
+    },
+    {
+      "scenery": "scenery.ancient.stone-01-v12",
+      "weight": 1,
+      "radius": 0.63
+    },
+    {
+      "scenery": "scenery.ancient.stone-01-v13",
+      "weight": 1,
+      "radius": 1.27
+    },
+    {
+      "scenery": "scenery.ancient.stone-01-v14",
+      "weight": 1,
+      "radius": 1.27
+    },
+    {
+      "scenery": "scenery.ancient.stone-01-v15",
+      "weight": 1,
+      "radius": 1.09
+    },
+    {
+      "scenery": "scenery.ancient.stone-01-v16",
+      "weight": 1,
+      "radius": 1.09
+    },
+    {
+      "scenery": "scenery.ancient.stone-01-v17",
+      "weight": 1,
+      "radius": 0.81
+    },
+    {
+      "scenery": "scenery.ancient.stone-01-v18",
+      "weight": 1,
+      "radius": 0.94
+    },
+    {
+      "scenery": "scenery.ancient.stone-01-v2",
+      "weight": 1,
+      "radius": 1.09
+    },
+    {
+      "scenery": "scenery.ancient.stone-01-v3",
+      "weight": 1,
+      "radius": 0.94
+    },
+    {
+      "scenery": "scenery.ancient.stone-01-v4",
+      "weight": 1,
+      "radius": 0.86
+    },
+    {
+      "scenery": "scenery.ancient.stone-01-v5",
+      "weight": 1,
+      "radius": 0.63
+    },
+    {
+      "scenery": "scenery.ancient.stone-01-v6",
+      "weight": 1,
+      "radius": 0.81
+    },
+    {
+      "scenery": "scenery.ancient.stone-01-v7",
+      "weight": 1,
+      "radius": 0.99
+    },
+    {
+      "scenery": "scenery.ancient.stone-01-v8",
+      "weight": 1,
+      "radius": 0.86
+    },
+    {
+      "scenery": "scenery.ancient.stone-01-v9",
+      "weight": 1,
+      "radius": 0.74
+    },
+    {
+      "scenery": "scenery.ancient.stone-02",
+      "weight": 1,
+      "radius": 1.14
+    },
+    {
+      "scenery": "scenery.ancient.stone-02-v0",
+      "weight": 1,
+      "radius": 1.14
+    },
+    {
+      "scenery": "scenery.ancient.stone-02-v10",
+      "weight": 1,
+      "radius": 0.98
+    },
+    {
+      "scenery": "scenery.ancient.stone-02-v11",
+      "weight": 1,
+      "radius": 0.94
+    },
+    {
+      "scenery": "scenery.ancient.stone-02-v12",
+      "weight": 1,
+      "radius": 0.94
+    },
+    {
+      "scenery": "scenery.ancient.stone-02-v13",
+      "weight": 1,
+      "radius": 0.94
+    },
+    {
+      "scenery": "scenery.ancient.stone-02-v14",
+      "weight": 1,
+      "radius": 1.14
+    },
+    {
+      "scenery": "scenery.ancient.stone-02-v15",
+      "weight": 1,
+      "radius": 0.98
+    },
+    {
+      "scenery": "scenery.ancient.stone-02-v16",
+      "weight": 1,
+      "radius": 0.98
+    },
+    {
+      "scenery": "scenery.ancient.stone-02-v2",
+      "weight": 1,
+      "radius": 0.98
+    },
+    {
+      "scenery": "scenery.ancient.stone-02-v3",
+      "weight": 1,
+      "radius": 1.14
+    },
+    {
+      "scenery": "scenery.ancient.stone-02-v4",
+      "weight": 1,
+      "radius": 0.98
+    },
+    {
+      "scenery": "scenery.ancient.stone-02-v5",
+      "weight": 1,
+      "radius": 1.14
+    },
+    {
+      "scenery": "scenery.ancient.stone-02-v6",
+      "weight": 1,
+      "radius": 1.14
+    },
+    {
+      "scenery": "scenery.ancient.stone-02-v7",
+      "weight": 1,
+      "radius": 1.09
+    },
+    {
+      "scenery": "scenery.ancient.stone-02-v8",
+      "weight": 1,
+      "radius": 1.09
+    },
+    {
+      "scenery": "scenery.ancient.stone-02-v9",
+      "weight": 1,
+      "radius": 1.33
+    },
+    {
+      "scenery": "scenery.ancient.stone-04",
+      "weight": 1,
+      "radius": 0.8
+    },
+    {
+      "scenery": "scenery.ancient.stone-04-v1",
+      "weight": 1,
+      "radius": 0.93
+    },
+    {
+      "scenery": "scenery.ancient.stone-04-v2",
+      "weight": 1,
+      "radius": 0.93
+    },
+    {
+      "scenery": "scenery.ancient.stone-04-v3",
+      "weight": 1,
+      "radius": 0.8
+    },
+    {
+      "scenery": "scenery.ancient.stone-04-v4",
+      "weight": 1,
+      "radius": 0.8
+    },
+    {
+      "scenery": "scenery.ancient.stone-04-v5",
+      "weight": 1,
+      "radius": 0.69
+    },
+    {
+      "scenery": "scenery.ancient.stone-04-v6",
+      "weight": 1,
+      "radius": 0.93
+    },
+    {
+      "scenery": "scenery.ancient.stone-04-v7",
+      "weight": 1,
+      "radius": 0.8
+    },
+    {
+      "scenery": "scenery.ancient.stone-04-v8",
+      "weight": 1,
+      "radius": 0.88
+    },
+    {
+      "scenery": "scenery.ancient.stone-05",
+      "weight": 1,
+      "radius": 0.95
+    },
+    {
+      "scenery": "scenery.ancient.stone-05-v1",
+      "weight": 1,
+      "radius": 0.95
+    },
+    {
+      "scenery": "scenery.ancient.stone-05-v2",
+      "weight": 1,
+      "radius": 1.11
+    },
+    {
+      "scenery": "scenery.ancient.stone-05-v3",
+      "weight": 1,
+      "radius": 1.11
+    },
+    {
+      "scenery": "scenery.ancient.stone-05-v4",
+      "weight": 1,
+      "radius": 1.11
+    },
+    {
+      "scenery": "scenery.ancient.stone-06",
+      "weight": 1,
+      "radius": 0.83
+    },
+    {
+      "scenery": "scenery.ancient.stone-06-v0",
+      "weight": 1,
+      "radius": 0.83
+    },
+    {
+      "scenery": "scenery.ancient.stone-06-v2",
+      "weight": 1,
+      "radius": 0.97
+    },
+    {
+      "scenery": "scenery.ancient.stone-06-v3",
+      "weight": 1,
+      "radius": 0.83
+    },
+    {
+      "scenery": "scenery.ancient.stone-06-v4",
+      "weight": 1,
+      "radius": 0.97
+    }
+  ],
+  "scale": [
+    3.0,
+    6.5
+  ],
+  "onClosed": true
+}

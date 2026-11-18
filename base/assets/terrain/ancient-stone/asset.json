@@ -1,0 +1,21 @@
+{
+  "id": "asset.terrain.ancient-stone",
+  "name": "Ancient ancient stone",
+  "kind": "terrain-material",
+  "tags": [
+    "ancient-forest"
+  ],
+  "resources": [
+    {
+      "role": "albedo",
+      "index": 1,
+      "format": "png"
+    },
+    {
+      "role": "data",
+      "index": 1,
+      "format": "bin"
+    }
+  ],
+  "license": "FANTASTIC - Ancient Forest (Tidal Flask Studios, Fab Standard License)."
+}

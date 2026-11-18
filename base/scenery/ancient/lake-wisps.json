@@ -1,0 +1,13 @@
+{
+  "id": "scenery.ancient.lake-wisps",
+  "name": "Lake wisps",
+  "category": "foliage",
+  "type": "prop",
+  "model": "asset.models.ancient.flower-07-03",
+  "effects": [
+    {
+      "effect": "effect.environment.lake-wisps",
+      "y": 0.0
+    }
+  ]
+}

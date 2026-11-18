@@ -1,0 +1,7 @@
+{
+  "id": "scenery.ancient.treeroot-01",
+  "name": "Ancient treeroot 01",
+  "category": "terrain",
+  "type": "prop",
+  "model": "asset.models.ancient.treeroot-01"
+}

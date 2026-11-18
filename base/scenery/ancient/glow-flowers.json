@@ -1,0 +1,22 @@
+{
+  "id": "scenery.ancient.glow-flowers",
+  "name": "Firefly flowers",
+  "category": "foliage",
+  "type": "prop",
+  "model": "asset.models.ancient.flower-06-01",
+  "light": {
+    "x": 0,
+    "y": 0.6,
+    "z": 0,
+    "color": "#46e0c8",
+    "intensity": 0.9,
+    "range": 2.4,
+    "falloff": "linear"
+  },
+  "effects": [
+    {
+      "effect": "effect.environment.fireflies",
+      "y": 0.0
+    }
+  ]
+}

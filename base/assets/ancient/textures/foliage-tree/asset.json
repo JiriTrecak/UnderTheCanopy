@@ -1,0 +1,16 @@
+{
+  "id": "asset.textures.ancient.foliage-tree",
+  "name": "Ancient foliage tree",
+  "kind": "texture",
+  "tags": [
+    "ancient-forest"
+  ],
+  "resources": [
+    {
+      "role": "albedo",
+      "index": 1,
+      "format": "png"
+    }
+  ],
+  "license": "FANTASTIC - Ancient Forest (Tidal Flask Studios, Fab Standard License)."
+}

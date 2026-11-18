@@ -1,0 +1,44 @@
+{
+  "id": "asset.models.ancient.column-02-v1",
+  "name": "Ancient column 02 v1",
+  "kind": "prop",
+  "tags": [
+    "ancient-forest"
+  ],
+  "resources": [
+    {
+      "role": "geometry",
+      "index": 1,
+      "format": "glb"
+    }
+  ],
+  "transform": {
+    "scale": 1,
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "up": "Y",
+    "forward": "+Z"
+  },
+  "textures": [
+    {
+      "asset": "asset.textures.ancient.column-02-column-02",
+      "baseColor": "albedo",
+      "normal": "normal",
+      "metallicRoughness": "occlusion",
+      "occlusion": "occlusion",
+      "material": "m0-mi-prop-column-ancient-02"
+    }
+  ],
+  "capabilities": {
+    "groundContact": {
+      "mode": "terrain"
+    }
+  },
+  "display": {
+    "scale": 1
+  },
+  "license": "FANTASTIC - Ancient Forest (Tidal Flask Studios, Fab Standard License)."
+}

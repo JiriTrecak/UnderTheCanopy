@@ -1,0 +1,16 @@
+{
+  "id": "asset.terrain.ancient-grass-normal",
+  "name": "Ancient ancient grass normal",
+  "kind": "terrain-material",
+  "tags": [
+    "ancient-forest"
+  ],
+  "resources": [
+    {
+      "role": "data",
+      "index": 1,
+      "format": "bin"
+    }
+  ],
+  "license": "FANTASTIC - Ancient Forest (Tidal Flask Studios, Fab Standard License)."
+}

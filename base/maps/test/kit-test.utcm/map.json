@@ -1,0 +1,24 @@
+{
+  "entities": [],
+  "size": 256,
+  "landscape": {
+    "environment": {
+      "hour": 13.0,
+      "playing": false
+    }
+  },
+  "biome": "enchanted-forest",
+  "camps": [],
+  "sandbox": true,
+  "bases": [
+    {
+      "id": "base.1",
+      "kind": "main",
+      "player": 1,
+      "x": 120.5,
+      "z": 200.5,
+      "turn": "n",
+      "fruit": "building.neutral.physalis"
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "id": "atmosphere.enchanted-forest",
+  "name": "Enchanted Forest",
+  "description": "Teal shade, pale gold sun through the canopy.",
+  "base": "atmosphere.wood-grave",
+  "light": {
+    "sunDirection": [
+      0.33053,
+      0.62146,
+      0.7103
+    ],
+    "sunColor": [
+      0.9646862478944651,
+      1.0,
+      0.4396571738409188
+    ],
+    "sunIntensity": 6.0,
+    "skyColor": [
+      0.1043,
+      0.4398,
+      0.5
+    ],
+    "skyIntensity": 1.0,
+    "lowerColor": [
+      0.05,
+      0.09,
+      0.08
+    ],
+    "exposure": 1.0,
+    "vignette": 0.456
+  },
+  "bloom": {
+    "strength": 0.8,
+    "threshold": 0.6,
+    "knee": 0.2,
+    "radius": 1.5
+  },
+  "fog": {
+    "distance": {
+      "style": "exponential",
+      "from": "focus",
+      "color": "#2f6f73",
+      "start": 0,
+      "density": 0.006,
+      "max": 0.7
+    },
+    "height": {
+      "color": "#3a8d90",
+      "top": 4.0,
+      "falloff": 4.0,
+      "density": 0.08,
+      "max": 0.6
+    }
+  }
+}

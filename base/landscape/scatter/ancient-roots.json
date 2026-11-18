@@ -1,0 +1,80 @@
+{
+  "id": "scatter.ancient-roots",
+  "name": "Ancient roots",
+  "pieces": [
+    {
+      "scenery": "scenery.ancient.treeroot-01",
+      "weight": 2,
+      "radius": 0.81
+    },
+    {
+      "scenery": "scenery.ancient.treeroot-02",
+      "weight": 2,
+      "radius": 1.7
+    },
+    {
+      "scenery": "scenery.ancient.treeroot-03",
+      "weight": 2,
+      "radius": 1.7
+    },
+    {
+      "scenery": "scenery.ancient.treeroot-04",
+      "weight": 2,
+      "radius": 1.22
+    },
+    {
+      "scenery": "scenery.ancient.treeroot-05",
+      "weight": 2,
+      "radius": 0.62
+    },
+    {
+      "scenery": "scenery.ancient.treetrunk-01",
+      "weight": 2,
+      "radius": 1.09
+    },
+    {
+      "scenery": "scenery.ancient.treetrunk-02",
+      "weight": 2,
+      "radius": 1.09
+    },
+    {
+      "scenery": "scenery.ancient.treetrunk-03",
+      "weight": 2,
+      "radius": 0.86
+    },
+    {
+      "scenery": "scenery.ancient.treetrunk-04",
+      "weight": 2,
+      "radius": 1.16
+    },
+    {
+      "scenery": "scenery.ancient.treetrunk-05",
+      "weight": 2,
+      "radius": 1.87
+    },
+    {
+      "scenery": "scenery.ancient.mushrooms-01-01",
+      "weight": 1,
+      "radius": 0.3
+    },
+    {
+      "scenery": "scenery.ancient.mushrooms-02-01",
+      "weight": 1,
+      "radius": 0.3
+    },
+    {
+      "scenery": "scenery.ancient.mushrooms-03-01",
+      "weight": 1,
+      "radius": 0.3
+    },
+    {
+      "scenery": "scenery.ancient.branch-01",
+      "weight": 1,
+      "radius": 1.28
+    }
+  ],
+  "scale": [
+    3.0,
+    6.0
+  ]
+}

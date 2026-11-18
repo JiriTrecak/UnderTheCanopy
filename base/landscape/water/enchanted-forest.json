@@ -1,0 +1,38 @@
+{
+  "id": "water.enchanted-forest",
+  "name": "Enchanted Forest water",
+  "water": {
+    "unreal": {
+      "absorption": [
+        0.45,
+        0.12,
+        0.1
+      ],
+      "scattering": [
+        0.02,
+        0.06,
+        0.06
+      ],
+      "anisotropy": 0.1,
+      "refractionNear": 1.1,
+      "refractionFar": 1.02,
+      "refractionDistance": 50,
+      "roughness": 0.02,
+      "fresnelRoughness": 0.1,
+      "specular": 0.255,
+      "ripples": "asset.textures.water-ripples/normal.png",
+      "rippleNear": 4.0,
+      "rippleFar": 25.0,
+      "rippleFarStart": 50.0,
+      "rippleFarLength": 100.0,
+      "rippleStrength": 0.25,
+      "distantStrength": [
+        0.25,
+        0.3
+      ],
+      "distantPower": 9.0,
+      "rippleSpeed": 0.6,
+      "bend": 0.2
+    }
+  }
+}
