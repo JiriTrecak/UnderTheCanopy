@@ -473,11 +473,12 @@ pub struct State {
     /// draws and hovers; edits decode them afresh).
     decoded: Option<(Option<u64>, std::sync::Arc<Blocks>)>,
     pub drag: Option<Drag>,
-    /// What the view shows: the blocks, the world generated from them (G), or where
-    /// ground units can walk (H).
+    /// What the view shows: the mode's own (Terrain the blocks, Detail the generated
+    /// world, Layout its sheet), split with the generated world while Keep detail is on,
+    /// or where ground units can walk (H) or a mission's tech (U) over it.
     pub view: View,
-    /// The view H and V return to from Pathing and Split.
-    pub before: View,
+    /// Keep detail (V): Layout and Terrain show the generated world beside their own.
+    pub keep_detail: bool,
     /// In the split view, whether the pointer works in the right pane (the generated
     /// world); kept through a drag.
     pub right_pane: bool,
@@ -539,17 +540,40 @@ pub struct State {
 }
 
 impl State {
-    /// The view after switching `mode` (Pathing, Split) on, or off back to the view
-    /// before it.
+    /// The view the mode shows: Detail the generated world; Layout and Terrain their own
+    /// (Layout draws its sheet over the blocks' scene), split with the generated world
+    /// while Keep detail is on.
+    pub fn mode_view(&self) -> View {
+        match self.mode {
+            toolbar::Mode::Detail => View::Generated,
+            _ if self.keep_detail => View::Split,
+            _ => View::Blocks,
+        }
+    }
+
+    /// Keeps the view the mode's own (Pathing and Tech stay over it); whether it changed.
+    pub fn settle_view(&mut self) -> bool {
+        let want = self.mode_view();
+        if matches!(self.view, View::Pathing | View::Tech) || self.view == want {
+            return false;
+        }
+        self.view = want;
+        true
+    }
+
+    /// The view after switching `mode` (Pathing, Tech) on, or off back to the mode's own.
     pub fn toggle(&mut self, mode: View) -> View {
         if self.view == mode {
-            self.before
+            self.mode_view()
         } else {
-            if !matches!(self.view, View::Pathing | View::Split | View::Tech) {
-                self.before = self.view;
-            }
             mode
         }
+    }
+
+    /// Keep detail on or off (none in Detail, which shows it already).
+    pub fn set_keep_detail(&mut self, on: bool) -> bool {
+        self.keep_detail = on;
+        self.settle_view()
     }
 
     /// Shows `view`, rebuilding the scene when it changes.
@@ -605,7 +629,7 @@ impl Default for State {
             decoded: None,
             drag: None,
             view: View::Blocks,
-            before: View::Blocks,
+            keep_detail: false,
             right_pane: false,
             placing: Placing::default(),
             owner: 1,
@@ -1701,6 +1725,67 @@ fn area(a: (i32, i32), b: (i32, i32)) -> impl Iterator<Item = (i32, i32)> {
 
 /// The block view of `session`; `texture` is the scene's last picture.
 /// Where the selection stands (world x, z).
+/// The selection seen through `view_projection` in `rect`: a gold ring round each, the
+/// name of one alone. What is still on the map is returned.
+fn selection_rings(
+    painter: &egui::Painter,
+    session: &Session,
+    map: &canopy_content::map::UtcMap,
+    view_projection: glam::Mat4,
+    rect: Rect,
+) -> Vec<(Picked, String)> {
+    let gold = Color32::from_rgb(255, 214, 120);
+    let single = session.blocks.selection.len() == 1;
+    let mut kept = Vec::new();
+    for (kind, id) in &session.blocks.selection {
+        let Some((x, z)) = selection_at(map, *kind, id) else {
+            continue;
+        };
+        kept.push((*kind, id.clone()));
+        // Where it stands: its model's foot (a raised mass's), else the ground.
+        let y = match picking::of(picking::boxes(session), *kind, id) {
+            Some(b) => b.base().y,
+            None => crate::map::tools::ground_at(map, x as f32, z as f32),
+        };
+        let radius = if matches!(kind, Picked::Start | Picked::Base) {
+            12.0
+        } else {
+            3.0
+        };
+        let points: Vec<_> = (0..=32)
+            .filter_map(|k| {
+                let a = k as f32 / 32.0 * std::f32::consts::TAU;
+                let p = Vec2::new(x as f32, z as f32) + Vec2::from_angle(a) * radius;
+                project(view_projection, rect, Vec3::new(p.x, y + 0.3, p.y))
+            })
+            .collect();
+        painter.add(egui::Shape::line(points, Line::new(2.5, gold)));
+        if single
+            && let Some(p) = project(
+                view_projection,
+                rect,
+                Vec3::new(x as f32, y + 0.3, z as f32),
+            )
+        {
+            painter.text(
+                p + egui::vec2(0.0, -14.0),
+                egui::Align2::CENTER_BOTTOM,
+                match kind {
+                    Picked::Start => format!("start of player {id}"),
+                    Picked::Base => match map.base_of(id).and_then(|b| b.player) {
+                        Some(p) => format!("main base P{p}"),
+                        None => format!("expansion {id}"),
+                    },
+                    _ => id.clone(),
+                },
+                egui::FontId::proportional(11.0),
+                gold,
+            );
+        }
+    }
+    kept
+}
+
 fn selection_at(map: &canopy_content::map::UtcMap, picked: Picked, id: &str) -> Option<(f64, f64)> {
     match picked {
         Picked::Base => map.base_of(id).map(|b| (b.x, b.z)),
@@ -2785,8 +2870,12 @@ pub fn show(
     if ui.input(|i| i.pointer.any_pressed()) {
         session.blocks.dismissing = egui::Popup::is_any_open(ui.ctx());
     }
-    // The toolbar's category follows the tool, however it was picked.
+    // The toolbar's category follows the tool, however it was picked; the view follows
+    // the mode.
     toolbar::reconcile(&mut session.blocks);
+    if session.blocks.settle_view() {
+        session.stale = true;
+    }
     // The map's one panel: the chosen tool's settings, what is selected, the map's own
     // settings or the debug views (D142).
     if Panels::get(ui.ctx()).properties {
@@ -2827,19 +2916,20 @@ pub fn show(
     let mut response = ui.allocate_rect(full, Sense::click_and_drag());
     ui.painter_at(full).rect_filled(full, 0, RAISED);
     session.blocks.reference.restore(&session.root);
-    // Layout (D191) draws the map from above itself: no scene, no reference, no split.
-    let plan_mode = session.blocks.mode == toolbar::Mode::Layout;
+    // Layout (D191) draws the map from above itself: no scene and no reference; split, its
+    // sheet on the left and the generated world on the right.
+    let layout_mode = session.blocks.mode == toolbar::Mode::Layout;
     // With a reference picture shown, the view takes the picture's shape (each pane of
     // the split view does), so the picture covers exactly what is rendered.
-    let aspect = if plan_mode {
+    let aspect = if layout_mode {
         None
     } else {
         session.blocks.reference.aspect()
     };
     let letterbox = |r: Rect| reference::letterbox(r, aspect);
-    // The split view: the blocks on the left, the generated world on the right; the pane
-    // under the pointer is the one worked in (kept through a drag).
-    let split = !plan_mode && session.blocks.view == View::Split;
+    // The split view: the blocks (Layout's sheet) on the left, the generated world on the
+    // right; the pane under the pointer is the one worked in (kept through a drag).
+    let split = session.blocks.view == View::Split;
     let panes = split.then(|| {
         let middle = full.center().x;
         (
@@ -2864,6 +2954,9 @@ pub fn show(
         }
         None => letterbox(full),
     };
+    // The pane worked in shows Layout's sheet: the tools work through its projection.
+    let plan_mode = layout_mode && !(split && session.blocks.right_pane);
+    let sheet = panes.map_or(rect, |(left, _)| left);
     let painter = ui.painter_at(rect);
     let Some(map) = session.map.as_ref() else {
         painter.text(
@@ -2885,7 +2978,9 @@ pub fn show(
     match panes {
         Some((left, right)) => {
             let full_painter = ui.painter_at(full);
-            if let Some(texture) = texture {
+            if let Some(texture) = texture
+                && !layout_mode
+            {
                 full_painter.image(texture, left, uv, Color32::WHITE);
             }
             if let Some(texture) = texture_generated {
@@ -2903,14 +2998,18 @@ pub fn show(
                 ui.ctx()
                     .request_repaint_after(std::time::Duration::from_millis(100));
             }
-            out.size = Some(pixels(left));
+            if !layout_mode {
+                out.size = Some(pixels(left));
+            }
             out.size_generated = Some(pixels(right));
-            mirror_from = Some(
+            // Layout's two panes are seen differently: the selection is drawn in each
+            // (below) instead.
+            mirror_from = (!layout_mode).then(|| {
                 ui.ctx()
-                    .graphics(|g| g.get(ui.layer_id()).map_or(0, |l| l.next_idx().0)),
-            );
+                    .graphics(|g| g.get(ui.layer_id()).map_or(0, |l| l.next_idx().0))
+            });
         }
-        None if plan_mode => {}
+        None if layout_mode => {}
         None => {
             if let Some(texture) = texture {
                 painter.image(texture, rect, uv, Color32::WHITE);
@@ -2935,14 +3034,15 @@ pub fn show(
     let nudging = session.blocks.tool == BlockTool::Select && !session.blocks.selection.is_empty();
     // Layout's map sheet, under everything the tools draw; Space and a left drag pan it,
     // and the tools leave that drag alone.
-    if plan_mode {
+    if layout_mode {
         let panning = layout::navigate(
             &input,
             &response,
-            rect,
+            sheet,
             &mut session.blocks.layout,
             map_size,
             !nudging,
+            plan_mode,
         );
         if panning {
             use egui::response::Flags;
@@ -2950,7 +3050,7 @@ pub fn show(
                 Flags::CLICKED | Flags::DRAG_STARTED | Flags::DRAGGED | Flags::DRAG_STOPPED,
             );
         }
-        layout::draw(ui.ctx(), &painter, session, content, rect);
+        layout::draw(ui.ctx(), &ui.painter_at(sheet), session, content, sheet);
     }
     let Some(map) = session.map.as_ref() else {
         return out;
@@ -2982,7 +3082,7 @@ pub fn show(
     // A mission map's Tech view (U) stands in for the map while it shows.
     let tech = session.mission.as_ref().is_some_and(|m| m.step.is_some());
     if !tech && session.blocks.view == View::Tech {
-        session.blocks.view = session.blocks.before;
+        session.blocks.view = session.blocks.mode_view();
     }
     if !plan_mode && session.blocks.view != View::Tech {
         navigate(
@@ -2994,21 +3094,24 @@ pub fn show(
             !nudging,
         );
     }
-    // G switches between the blocks and the generated world, H shows where ground units
-    // walk and back, V both side by side and back, M shows or hides the minimap, wherever
-    // the pointer is, unless a field is being typed in.
+    // V keeps the detailed world beside Layout's and Terrain's own, H shows where ground
+    // units walk and back, M shows or hides the minimap, wherever the pointer is, unless a
+    // field is being typed in.
     if !input.modifiers.command && !ui.ctx().egui_wants_keyboard_input() {
-        let view = session.blocks.view;
-        let next = if plan_mode {
+        if input.key_pressed(egui::Key::V) && session.blocks.mode != toolbar::Mode::Detail {
+            let on = !session.blocks.keep_detail;
+            if session.blocks.set_keep_detail(on) {
+                session.stale = true;
+            }
+            // The sheet fits its new pane.
+            session.blocks.layout.fit |= layout_mode;
+        }
+        let next = if layout_mode {
+            // Layout: X the placing's precision.
             if input.key_pressed(egui::Key::X) {
                 session.blocks.fine = !session.blocks.fine;
             }
             None
-        } else if input.key_pressed(egui::Key::G) {
-            Some(match view {
-                View::Generated => View::Blocks,
-                _ => View::Generated,
-            })
         } else if input.key_pressed(egui::Key::X) {
             session.blocks.fine = !session.blocks.fine;
             None
@@ -3024,14 +3127,10 @@ pub fn show(
             panels.minimap = !panels.minimap;
             panels.set(ui.ctx());
             None
-        } else if let Some(mode) = [
-            (egui::Key::H, View::Pathing),
-            (egui::Key::V, View::Split),
-            (egui::Key::U, View::Tech),
-        ]
-        .into_iter()
-        .filter(|(_, mode)| tech || *mode != View::Tech)
-        .find_map(|(key, mode)| input.key_pressed(key).then_some(mode))
+        } else if let Some(mode) = [(egui::Key::H, View::Pathing), (egui::Key::U, View::Tech)]
+            .into_iter()
+            .filter(|(_, mode)| tech || *mode != View::Tech)
+            .find_map(|(key, mode)| input.key_pressed(key).then_some(mode))
         {
             Some(session.blocks.toggle(mode))
         } else {
@@ -3099,6 +3198,9 @@ pub fn show(
                     toolbar::enter_sub(&mut session.blocks, toolbar::Sub::Rivers);
                 } else if tool == BlockTool::Shape && shifted {
                     toolbar::enter_sub(&mut session.blocks, toolbar::Sub::Hills);
+                } else if tool == BlockTool::Select && shifted {
+                    // Shift S: Layout's Measure.
+                    toolbar::enter(&mut session.blocks, toolbar::Category::Measure);
                 } else if tool == BlockTool::Place {
                     // P: Gameplay's placing.
                     toolbar::enter_sub(&mut session.blocks, toolbar::Sub::Gameplay);
@@ -3196,16 +3298,9 @@ pub fn show(
         }
         toolbar::reconcile(&mut session.blocks);
     }
-    // Details and scenery lie on the dressed world: picking their brushes turns the view
-    // to it.
+    // Details and scenery lie on the dressed world, which their mode (Detail) shows.
     let brushing = matches!(session.blocks.tool, BlockTool::Detail | BlockTool::Scatter);
     let patching = session.blocks.tool == BlockTool::Patch;
-    let entering =
-        (brushing && !session.blocks.detail.entered) || (patching && !session.blocks.patch.entered);
-    if entering && session.blocks.view == View::Blocks {
-        session.blocks.set_view(View::Generated);
-        session.stale = true;
-    }
     session.blocks.detail.entered = brushing;
     session.blocks.patch.entered = patching;
     let dressed = matches!(session.blocks.view, View::Generated | View::Split);
@@ -3753,6 +3848,34 @@ pub fn show(
                             );
                         }
                     }
+                } else if let Some(i) = blocks.ramp_under(p.x, p.z) {
+                    // Over a ramp: a click holds it.
+                    ramps::draw(
+                        &painter,
+                        &to_screen,
+                        &ground,
+                        &blocks,
+                        &blocks.ramps[i],
+                        ramps::Mode::Selected,
+                    );
+                } else if let Some((id, k)) = outlines::ramp_under(&blocks, [p.x, p.z])
+                    && let Some(o) = blocks.outlines.iter().find(|o| o.id == id)
+                    && let Some(r) = blocks
+                        .curves
+                        .ramps
+                        .iter()
+                        .filter(|r| r.outline == id)
+                        .nth(k)
+                {
+                    let on_ground =
+                        |q: [f32; 2]| to_screen(Vec3::new(q[0], ground(q[0], q[1]) + 0.15, q[1]));
+                    layout::band(
+                        &painter,
+                        &on_ground,
+                        &r.frame(o),
+                        Color32::from_rgba_unmultiplied(255, 214, 120, 40),
+                        Line::new(2.0, Color32::from_rgb(255, 214, 120)),
+                    );
                 } else {
                     let key = (
                         ((p.x * 2.0).floor() as i32, (p.z * 2.0).floor() as i32),
@@ -4164,6 +4287,10 @@ pub fn show(
                             .is_none()
                             .then(|| blocks.ramp_under(at[0], at[1]))
                             .flatten();
+                        // In Layout, a ramp on an outline: the Outlines tool holds it (D191).
+                        let edge_ramp = (picked.is_none() && ramp.is_none() && layout_mode)
+                            .then(|| outlines::ramp_under(&blocks, *at))
+                            .flatten();
                         if !adding || ramp.is_some() {
                             session.blocks.ramp_selected = ramp;
                             session.blocks.ramp_refused = None;
@@ -4183,6 +4310,10 @@ pub fn show(
                             Some(item) => *selection = vec![item],
                             None if !adding => selection.clear(),
                             None => {}
+                        }
+                        if let Some((id, k)) = edge_ramp {
+                            session.blocks.selection.clear();
+                            outlines::hold_ramp(session, &id, k);
                         }
                     }
                 }
@@ -4282,7 +4413,14 @@ pub fn show(
                             out.edits.extend(apply(session, &op));
                         }
                     }
+                } else if let Some(i) = blocks.ramp_under(at[0], at[1]) {
+                    // A click on a ramp holds it instead of laying another.
+                    session.blocks.ramp_selected = Some(i);
+                    session.blocks.ramp_refused = None;
+                } else if let Some((id, k)) = outlines::ramp_under(&blocks, at) {
+                    outlines::hold_ramp(session, &id, k);
                 } else if let Some((r, Ok(_))) = ramps::locate(&blocks, at, session.blocks.ramp) {
+                    session.blocks.ramp_selected = None;
                     out.edits.extend(place_ramp(session, r));
                 }
             }
@@ -4433,9 +4571,9 @@ pub fn show(
             }
         }
     }
-    // A selected ramp: its outline on its ground; Delete takes it away, the cliff standing
-    // as before.
-    if session.blocks.tool == BlockTool::Select
+    // A selected ramp (Select's or Ramp's): its outline on its ground; Delete takes it
+    // away, the cliff standing as before; Escape lets it go.
+    if matches!(session.blocks.tool, BlockTool::Select | BlockTool::Ramp)
         && let Some(i) = session.blocks.ramp_selected
     {
         if i < blocks.ramps.len() {
@@ -4449,6 +4587,12 @@ pub fn show(
                 && (input.key_pressed(egui::Key::Delete) || input.key_pressed(egui::Key::Backspace))
             {
                 out.edits.extend(remove_ramp(session, i));
+                session.blocks.ramp_selected = None;
+            } else if response.hovered()
+                && !ui.ctx().egui_wants_keyboard_input()
+                && input.key_pressed(egui::Key::Escape)
+            {
+                session.blocks.ramp_selected = None;
             }
         } else {
             session.blocks.ramp_selected = None;
@@ -4457,55 +4601,23 @@ pub fn show(
     // The selection: a ring round each, the name of one alone; Delete takes it away (a
     // camp member its camp).
     if session.blocks.tool == BlockTool::Select && !session.blocks.selection.is_empty() {
-        let gold = Color32::from_rgb(255, 214, 120);
-        let single = session.blocks.selection.len() == 1;
         let mut kept = Vec::new();
         if let Some(map) = session.map.as_ref() {
-            for (kind, id) in &session.blocks.selection {
-                let Some((x, z)) = selection_at(map, *kind, id) else {
-                    continue;
-                };
-                kept.push((*kind, id.clone()));
-                // Where it stands: its model's foot (a raised mass's), else the ground.
-                let y = match picking::of(picking::boxes(session), *kind, id) {
-                    Some(b) => b.base().y,
-                    None => crate::map::tools::ground_at(map, x as f32, z as f32),
-                };
-                let radius = if matches!(kind, Picked::Start | Picked::Base) {
-                    12.0
-                } else {
-                    3.0
-                };
-                let points: Vec<_> = (0..=32)
-                    .filter_map(|k| {
-                        let a = k as f32 / 32.0 * std::f32::consts::TAU;
-                        let p = Vec2::new(x as f32, z as f32) + Vec2::from_angle(a) * radius;
-                        project(view_projection, rect, Vec3::new(p.x, y + 0.3, p.y))
-                    })
-                    .collect();
-                painter.add(egui::Shape::line(points, Line::new(2.5, gold)));
-                if single
-                    && let Some(p) = project(
-                        view_projection,
-                        rect,
-                        Vec3::new(x as f32, y + 0.3, z as f32),
-                    )
-                {
-                    painter.text(
-                        p + egui::vec2(0.0, -14.0),
-                        egui::Align2::CENTER_BOTTOM,
-                        match kind {
-                            Picked::Start => format!("start of player {id}"),
-                            Picked::Base => match map.base_of(id).and_then(|b| b.player) {
-                                Some(p) => format!("main base P{p}"),
-                                None => format!("expansion {id}"),
-                            },
-                            _ => id.clone(),
-                        },
-                        egui::FontId::proportional(11.0),
-                        gold,
+            kept = selection_rings(&painter, session, map, view_projection, rect);
+            // Layout's split view shows it in its other pane too, seen as that pane sees.
+            if layout_mode && let Some((left, right)) = panes {
+                let (other, projection) = if plan_mode {
+                    let ground = crate::map::tools::ground_at(
+                        map,
+                        session.camera.focus[0],
+                        session.camera.focus[1],
                     );
-                }
+                    let aspect = right.width() / right.height().max(1.0);
+                    (right, matrices(&session.camera, ground, aspect).2)
+                } else {
+                    (left, session.blocks.layout.plan.matrices(left).1)
+                };
+                selection_rings(&ui.painter_at(other), session, map, projection, other);
             }
         }
         session.blocks.selection = kept;
@@ -4666,9 +4778,12 @@ pub fn show(
     // The Ground textures window (D171): over the generated world, which it changes.
     if std::mem::take(&mut session.blocks.open_ground) {
         textures.lab.open = true;
-        if session.blocks.set_view(View::Generated) {
-            session.stale = true;
-        }
+        toolbar::enter_mode(&mut session.blocks, toolbar::Mode::Detail);
+    }
+    // The mode picked by the bars or keys shows its own view.
+    toolbar::reconcile(&mut session.blocks);
+    if session.blocks.settle_view() {
+        session.stale = true;
     }
     if let Some(biome) = session.map.as_ref().map(|m| m.biome().to_string()) {
         out.edits.extend(crate::ground::window::window(
@@ -4692,7 +4807,7 @@ pub fn show(
     {
         session.blocks.category = toolbar::Category::Select;
     }
-    if !plan_mode {
+    if !layout_mode {
         minimap::show(ui.ctx(), session, full, rect, view_projection, eye);
     }
     // A mode that showed another view places the scene again.

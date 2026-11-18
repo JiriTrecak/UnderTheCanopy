@@ -4,12 +4,14 @@
 //! closed rock dark grey, the void black, the border outside the playable area dimmed),
 //! kept as a texture and drawn again only where an edit changed it; over it, crisp cliff
 //! lines with hachures on their low side, ramps as bands with a downhill arrow, the grid
-//! when near, the placements as symbols, the mirror's axis, and the readouts: passages
-//! narrower than the widest unit, and the walk between the starts.
+//! when near, the placements as symbols, the mirror's axis, passages narrower than the
+//! widest unit, and Measure's walks between what is selected with their times at a
+//! hero's speed.
 //!
-//! The view is orthographic: the map editor's tools (Select, Outlines, Ramps, Place) work
-//! in it through its projection as they do in 3D (`super::show`). Pan with the middle or
-//! right button, or Space and drag; the wheel zooms to the pointer; Fit (0) shows the map.
+//! The view is orthographic: the map editor's tools (Select, Measure, Outlines, Ramps,
+//! Place) work in it through its projection as they do in 3D (`super::show`). Pan with
+//! the middle or right button, or Space and drag; the wheel zooms to the pointer; Fit (0)
+//! shows the map. Split (V) shows the sheet beside the generated world.
 
 use super::{Session, Symmetry, picking};
 use crate::theme::*;
@@ -109,12 +111,57 @@ pub struct Layout {
     pub fitted: bool,
     /// Fit on the next frame (the bar's Fit, 0).
     pub fit: bool,
-    /// The readouts shown: narrow passages, the walk between the starts.
+    /// The narrow passages are shown.
     pub gaps: bool,
-    pub walks: bool,
     picture: Option<Picture>,
     cliffs: Option<(Option<u64>, Arc<Edges>)>,
     readouts: Option<Readouts>,
+    /// Measure's walks, for the selection and map they were found on.
+    measures: Option<Measures>,
+}
+
+impl Layout {
+    /// Measure's walks as last found: (from, to, metres walked or `None` when no way
+    /// leads there, seconds at a hero's speed).
+    pub fn measured(&self) -> Vec<(String, String, Option<f32>, Option<f32>)> {
+        self.measures.as_ref().map_or_else(Vec::new, |m| {
+            m.walks
+                .iter()
+                .map(|w| {
+                    (
+                        w.from.clone(),
+                        w.to.clone(),
+                        w.metres,
+                        w.metres.zip(m.speed).map(|(d, v)| d / v),
+                    )
+                })
+                .collect()
+        })
+    }
+}
+
+/// Measure's walks between what is selected (or from the one selected to the starts),
+/// found for a selection where it stood on the map as loaded.
+/// What Measure's walks were found for: the map's load, and each place selected with
+/// where it stood (centimetres).
+type MeasureKey = (Option<u64>, Vec<(super::Picked, String, [i64; 2])>);
+
+#[derive(Debug, Clone)]
+struct Measures {
+    key: MeasureKey,
+    walks: Vec<Measured>,
+    /// A hero's speed, metres a second.
+    speed: Option<f32>,
+    /// More was selected than is measured.
+    capped: bool,
+}
+
+#[derive(Debug, Clone)]
+struct Measured {
+    from: String,
+    to: String,
+    path: Vec<[f32; 2]>,
+    metres: Option<f32>,
 }
 
 /// The map's picture, as last drawn, and what it was drawn from.
@@ -234,15 +281,13 @@ struct Cliff {
     down: [f32; 2],
 }
 
-/// The readouts, for the map as it was at `loaded`.
+/// The narrow passages, for the map as it was at `loaded`.
 #[derive(Clone)]
 struct Readouts {
     loaded: Option<u64>,
     /// Narrow walkable cells (map cells), drawn red.
     gaps: Option<egui::TextureHandle>,
     gap_cells: usize,
-    /// The walks between pairs of starts: their paths (world points) and lengths.
-    walks: Vec<Walk>,
 }
 
 impl std::fmt::Debug for Readouts {
@@ -254,11 +299,11 @@ impl std::fmt::Debug for Readouts {
     }
 }
 
+/// The walk between two starts (MCP's `map_info`).
 #[derive(Debug, Clone)]
 struct Walk {
     from: u8,
     to: u8,
-    path: Vec<[f32; 2]>,
     /// Metres walked, and as the crow flies; `None` when no way leads there.
     metres: Option<f32>,
     straight: f32,
@@ -646,7 +691,9 @@ fn cliffs(blocks: &Blocks, levels: &[f32]) -> Vec<Cliff> {
 
 /// The view's navigation: pan with the middle or right button or Space and the left,
 /// zoom to the pointer with the wheel, the arrows glide (unless they nudge a selection),
-/// 0 fits. Whether this frame's left drag pans (the tools leave it alone).
+/// 0 fits; only while the pointer works in the sheet (`active`: not the split view's
+/// other pane). Whether this frame's left drag pans (the tools leave it alone).
+#[allow(clippy::too_many_arguments)]
 pub fn navigate(
     input: &egui::InputState,
     response: &egui::Response,
@@ -654,6 +701,7 @@ pub fn navigate(
     layout: &mut Layout,
     size: u32,
     arrows: bool,
+    active: bool,
 ) -> bool {
     let typing = response.ctx.egui_wants_keyboard_input();
     if !layout.fitted || std::mem::take(&mut layout.fit) {
@@ -661,16 +709,17 @@ pub fn navigate(
         layout.fitted = true;
     }
     let plan = &mut layout.plan;
-    let space = input.key_down(egui::Key::Space) && !typing;
-    let panning = response.dragged_by(egui::PointerButton::Secondary)
-        || response.dragged_by(egui::PointerButton::Middle)
-        || (space && response.dragged_by(egui::PointerButton::Primary));
+    let space = input.key_down(egui::Key::Space) && !typing && active;
+    let panning = active
+        && (response.dragged_by(egui::PointerButton::Secondary)
+            || response.dragged_by(egui::PointerButton::Middle)
+            || (space && response.dragged_by(egui::PointerButton::Primary)));
     if panning {
         let d = response.drag_delta();
         plan.centre[0] -= d.x / plan.scale;
         plan.centre[1] -= d.y / plan.scale;
     }
-    if response.hovered() {
+    if active && response.hovered() {
         let scroll = input.smooth_scroll_delta.y;
         if scroll != 0.0
             && let Some(p) = response.hover_pos()
@@ -906,6 +955,7 @@ pub fn draw(
         return;
     };
     placements(painter, session, map, content, rect);
+    measure(painter, session, content, rect);
 }
 
 /// A ramp's walkable middle as a band (`fill`, edged with `stroke`) with an arrow down its
@@ -1202,8 +1252,7 @@ fn placements(
     }
 }
 
-/// The readouts: narrow passages red, and each pair of starts joined by the way a unit
-/// walks with its length.
+/// The narrow passages, red.
 fn readouts(
     painter: &egui::Painter,
     session: &mut Session,
@@ -1211,7 +1260,7 @@ fn readouts(
     rect: Rect,
 ) {
     let state = &session.blocks.layout;
-    if !state.gaps && !state.walks {
+    if !state.gaps {
         return;
     }
     let Some(content) = content else {
@@ -1224,9 +1273,6 @@ fn readouts(
     {
         let _span = tracing::info_span!("layout readouts").entered();
         let Some(terrain) = super::sim_terrain(session, content) else {
-            return;
-        };
-        let Some(map) = session.map.as_ref() else {
             return;
         };
         let widest = widest_unit(content);
@@ -1251,12 +1297,10 @@ fn readouts(
             image,
             egui::TextureOptions::NEAREST,
         );
-        let walks = walks(&terrain, map);
         session.blocks.layout.readouts = Some(Readouts {
             loaded: session.loaded_at,
             gaps: Some(gaps),
             gap_cells: count,
-            walks,
         });
     }
     let state = &session.blocks.layout;
@@ -1269,9 +1313,7 @@ fn readouts(
     let plan = state.plan;
     let size = map.size as f32;
     let at = |p: [f32; 2]| plan.to_screen(rect, p);
-    if state.gaps
-        && let Some(texture) = &r.gaps
-    {
+    if let Some(texture) = &r.gaps {
         painter.image(
             texture.id(),
             Rect::from_min_max(at([0.0, 0.0]), at([size, size])),
@@ -1279,39 +1321,7 @@ fn readouts(
             Color32::WHITE,
         );
     }
-    if state.walks {
-        for w in &r.walks {
-            let points: Vec<Pos2> = w.path.iter().map(|p| at(*p)).collect();
-            if points.len() > 1 {
-                painter.add(Shape::line(
-                    points.clone(),
-                    Stroke::new(4.0, Color32::from_black_alpha(150)),
-                ));
-                painter.add(Shape::dashed_line(
-                    &points,
-                    Stroke::new(2.0, Color32::from_rgb(120, 200, 255)),
-                    8.0,
-                    5.0,
-                ));
-            }
-            let label = match w.metres {
-                Some(m) => format!(
-                    "{} → {}  {:.0} m walk · {:.0} m straight",
-                    w.from, w.to, m, w.straight
-                ),
-                None => format!("{} → {}  no way through", w.from, w.to),
-            };
-            let middle = points
-                .get(points.len() / 2)
-                .copied()
-                .unwrap_or_else(|| at([size / 2.0, size / 2.0]));
-            let galley = painter.layout_no_wrap(label, FontId::proportional(12.0), Color32::WHITE);
-            let back = Rect::from_center_size(middle, galley.size() + vec2(12.0, 6.0));
-            painter.rect_filled(back, 4, Color32::from_black_alpha(190));
-            painter.galley(back.min + vec2(6.0, 3.0), galley, Color32::WHITE);
-        }
-    }
-    if state.gaps {
+    {
         let text = format!(
             "{} cells narrower than the widest unit ({:.1} m)",
             r.gap_cells,
@@ -1481,37 +1491,38 @@ fn narrow_cells(terrain: &canopy_sim::terrain::Terrain, width: f32) -> Vec<bool>
         .collect()
 }
 
+/// Each player's start: the starts, and the main bases of players without one, by player.
+fn starts(map: &UtcMap) -> Vec<(u8, f64, f64)> {
+    let mut s: Vec<(u8, f64, f64)> = map
+        .player_starts
+        .iter()
+        .map(|s| (s.player, s.x, s.z))
+        .collect();
+    for b in &map.bases {
+        if let Some(p) = b.player
+            && s.iter().all(|t| t.0 != p)
+        {
+            s.push((p, b.x, b.z));
+        }
+    }
+    s.sort_by_key(|t| t.0);
+    s
+}
+
 /// The walks between each start and the next: the shortest way over walkable cells (eight
 /// ways, no steep step, no corner cut), its length and the straight distance.
 fn walks(terrain: &canopy_sim::terrain::Terrain, map: &UtcMap) -> Vec<Walk> {
-    let starts: Vec<(u8, f64, f64)> = {
-        let mut s: Vec<(u8, f64, f64)> = map
-            .player_starts
-            .iter()
-            .map(|s| (s.player, s.x, s.z))
-            .collect();
-        for b in &map.bases {
-            if let Some(p) = b.player
-                && s.iter().all(|t| t.0 != p)
-            {
-                s.push((p, b.x, b.z));
-            }
-        }
-        s.sort_by_key(|t| t.0);
-        s
-    };
     let mut out = Vec::new();
-    for pair in starts.windows(2) {
+    for pair in starts(map).windows(2) {
         let ((a, ax, az), (b, bx, bz)) = (pair[0], pair[1]);
         let straight = ((ax - bx).powi(2) + (az - bz).powi(2)).sqrt() as f32;
-        let (metres, path) = match shortest(terrain, (ax, az), (bx, bz)) {
-            Some((m, path)) => (Some(m), path),
-            None => (None, vec![[ax as f32, az as f32], [bx as f32, bz as f32]]),
-        };
+        let metres = shortest(terrain, (ax, az), &[(bx, bz)])
+            .pop()
+            .flatten()
+            .map(|(m, _)| m);
         out.push(Walk {
             from: a,
             to: b,
-            path,
             metres,
             straight,
         });
@@ -1531,20 +1542,26 @@ fn walkable_near(terrain: &canopy_sim::terrain::Terrain, x: f64, z: f64) -> Opti
     })
 }
 
-/// The shortest walk from `a` to `b` (world points): its length in metres and its path
-/// (world points at the cells' middles).
+/// The shortest walks from `a` to each of `goals` (world points): each one's length in
+/// metres and its path (world points at the cells' middles), `None` where no way leads.
 fn shortest(
     terrain: &canopy_sim::terrain::Terrain,
     a: (f64, f64),
-    b: (f64, f64),
-) -> Option<(f32, Vec<[f32; 2]>)> {
+    goals: &[(f64, f64)],
+) -> Vec<Option<(f32, Vec<[f32; 2]>)>> {
     use std::cmp::Reverse;
     use std::collections::BinaryHeap;
+    let _span = tracing::info_span!("layout_walks", goals = goals.len()).entered();
     let side = terrain.size() as i64;
-    let start = walkable_near(terrain, a.0, a.1)?;
-    let goal = walkable_near(terrain, b.0, b.1)?;
-    let n = (side * side) as usize;
     let index = |x: i64, z: i64| (z * side + x) as usize;
+    let Some(start) = walkable_near(terrain, a.0, a.1) else {
+        return vec![None; goals.len()];
+    };
+    let targets: Vec<Option<usize>> = goals
+        .iter()
+        .map(|g| walkable_near(terrain, g.0, g.1).map(|(x, z)| index(x, z)))
+        .collect();
+    let n = (side * side) as usize;
     let walkable = terrain.walkable_cells();
     let steep = terrain.steep_edges();
     let open = |x: i64, z: i64| x >= 0 && z >= 0 && x < side && z < side && walkable[index(x, z)];
@@ -1555,16 +1572,19 @@ fn shortest(
     // Costs in tenths of a millimetre: a straight step 10 000, a diagonal 14 142.
     let mut cost = vec![u64::MAX; n];
     let mut from = vec![u32::MAX; n];
+    let mut done = vec![false; n];
+    let mut left = targets.iter().flatten().count();
     let mut queue = BinaryHeap::new();
     cost[index(start.0, start.1)] = 0;
     queue.push(Reverse((0u64, index(start.0, start.1) as u32)));
-    let target = index(goal.0, goal.1);
     while let Some(Reverse((c, k))) = queue.pop() {
         let k = k as usize;
-        if c > cost[k] {
+        if c > cost[k] || done[k] {
             continue;
         }
-        if k == target {
+        done[k] = true;
+        left = left.saturating_sub(targets.iter().filter(|t| **t == Some(k)).count());
+        if left == 0 {
             break;
         }
         let (x, z) = ((k as i64) % side, (k as i64) / side);
@@ -1591,29 +1611,270 @@ fn shortest(
             }
         }
     }
-    if cost[target] == u64::MAX {
-        return None;
+    targets
+        .iter()
+        .map(|t| {
+            let target = (*t)?;
+            if cost[target] == u64::MAX {
+                return None;
+            }
+            let mut path = Vec::new();
+            let mut k = target;
+            loop {
+                let (x, z) = ((k as i64) % side, (k as i64) / side);
+                path.push([x as f32 + 0.5, z as f32 + 0.5]);
+                if from[k] == u32::MAX {
+                    break;
+                }
+                k = from[k] as usize;
+            }
+            path.reverse();
+            // Every fourth point is plenty to draw.
+            let last = path.last().copied();
+            let mut thin: Vec<[f32; 2]> = path.iter().step_by(4).copied().collect();
+            if let Some(l) = last
+                && thin.last() != Some(&l)
+            {
+                thin.push(l);
+            }
+            Some((cost[target] as f32 / 10_000.0, thin))
+        })
+        .collect()
+}
+
+/// The most places Measure measures between (the first selected).
+const MEASURED: usize = 6;
+
+/// A hero's speed, metres a second: the middle of the content's heroes' movement speeds
+/// (the lower middle of an even count); `None` without a hero that walks.
+pub fn hero_speed(content: &canopy_content::Content) -> Option<f32> {
+    let mut speeds: Vec<f64> = content
+        .definitions
+        .iter()
+        .filter(|d| d.kind == canopy_content::game::Kind::Unit && d.is_hero())
+        .filter_map(|d| d.behaviors.movement.as_ref())
+        .map(|m| m.speed)
+        .filter(|s| *s > 0.0)
+        .collect();
+    speeds.sort_by(f64::total_cmp);
+    speeds
+        .get(speeds.len().saturating_sub(1) / 2)
+        .map(|s| *s as f32)
+}
+
+/// Seconds as m:ss.
+pub fn clock(seconds: f32) -> String {
+    let s = seconds.max(0.0).round() as u32;
+    format!("{}:{:02}", s / 60, s % 60)
+}
+
+/// A walk's length and its time at `speed` (metres a second), as Measure labels it.
+pub fn walk_label(metres: Option<f32>, speed: Option<f32>) -> String {
+    match (metres, speed) {
+        (Some(m), Some(v)) => format!("{m:.0} m · Walk time {}", clock(m / v)),
+        (Some(m), None) => format!("{m:.0} m"),
+        (None, _) => "No way through".to_string(),
     }
-    let mut path = Vec::new();
-    let mut k = target;
-    loop {
-        let (x, z) = ((k as i64) % side, (k as i64) / side);
-        path.push([x as f32 + 0.5, z as f32 + 0.5]);
-        if from[k] == u32::MAX {
-            break;
-        }
-        k = from[k] as usize;
+}
+
+/// What a selected thing is called in Measure's labels.
+fn place_name(
+    map: &UtcMap,
+    content: &canopy_content::Content,
+    kind: super::Picked,
+    id: &str,
+) -> String {
+    use super::Picked;
+    match kind {
+        Picked::Start => format!("Start {id}"),
+        Picked::Base => match map.base_of(id).and_then(|b| b.player) {
+            Some(p) => format!("Base P{p}"),
+            None => "Expansion".into(),
+        },
+        Picked::Entity => map
+            .entities
+            .iter()
+            .find(|e| e.id == id)
+            .and_then(|e| content.definition(e.definition.as_str()))
+            .map_or_else(|| id.to_string(), |d| d.name.clone()),
+        Picked::Object | Picked::Camera => id.to_string(),
     }
-    path.reverse();
-    // Every fourth point is plenty to draw.
-    let last = path.last().copied();
-    let mut thin: Vec<[f32; 2]> = path.iter().step_by(4).copied().collect();
-    if let Some(l) = last
-        && thin.last() != Some(&l)
+}
+
+/// Whether Measure is the tool: Layout's Select with walks.
+pub fn measuring(state: &super::State) -> bool {
+    state.mode == super::toolbar::Mode::Layout
+        && state.category == super::toolbar::Category::Measure
+        && state.tool == super::BlockTool::Select
+}
+
+/// Measure (Layout's Select with walks): for what is selected, the walk between each two
+/// of them, or from the one alone to every start, each labelled with its length and its
+/// time at a hero's speed; found again only when the selection or the map changes.
+fn measure(
+    painter: &egui::Painter,
+    session: &mut Session,
+    content: Option<&canopy_content::Content>,
+    rect: Rect,
+) {
+    if !measuring(&session.blocks) || session.blocks.selection.is_empty() {
+        session.blocks.layout.measures = None;
+        return;
+    }
+    let (Some(content), Some(map)) = (content, session.map.as_ref()) else {
+        return;
+    };
+    // What is selected where it stands.
+    let places: Vec<(super::Picked, String, [f64; 2])> = session
+        .blocks
+        .selection
+        .iter()
+        .filter_map(|(kind, id)| {
+            let (x, z) = super::selection_at(map, *kind, id)?;
+            Some((*kind, id.clone(), [x, z]))
+        })
+        .collect();
+    let key = (
+        session.loaded_at,
+        places
+            .iter()
+            .map(|(k, id, p)| {
+                (
+                    *k,
+                    id.clone(),
+                    [(p[0] * 100.0).round() as i64, (p[1] * 100.0).round() as i64],
+                )
+            })
+            .collect::<Vec<_>>(),
+    );
+    if session
+        .blocks
+        .layout
+        .measures
+        .as_ref()
+        .is_none_or(|m| m.key != key)
     {
-        thin.push(l);
+        let _span = tracing::info_span!("layout_measure").entered();
+        let Some(terrain) = super::sim_terrain(session, content) else {
+            return;
+        };
+        let Some(map) = session.map.as_ref() else {
+            return;
+        };
+        let capped = places.len() > MEASURED;
+        let named: Vec<(String, [f64; 2], Option<u8>)> = places
+            .iter()
+            .take(MEASURED)
+            .map(|(kind, id, p)| {
+                // A start or main base stands for its player's start.
+                let player = match kind {
+                    super::Picked::Start => id.parse().ok(),
+                    super::Picked::Base => map.base_of(id).and_then(|b| b.player),
+                    _ => None,
+                };
+                (place_name(map, content, *kind, id), *p, player)
+            })
+            .collect();
+        let mut walks = Vec::new();
+        if let [(name, p, player)] = named.as_slice() {
+            let goals: Vec<(u8, f64, f64)> = starts(map)
+                .into_iter()
+                .filter(|s| Some(s.0) != *player)
+                .collect();
+            let points: Vec<(f64, f64)> = goals.iter().map(|g| (g.1, g.2)).collect();
+            for (goal, found) in goals.iter().zip(shortest(&terrain, (p[0], p[1]), &points)) {
+                walks.push(measured(
+                    name.clone(),
+                    format!("Start {}", goal.0),
+                    *p,
+                    [goal.1, goal.2],
+                    found,
+                ));
+            }
+        } else {
+            for (i, (name, p, _)) in named.iter().enumerate() {
+                let rest = &named[i + 1..];
+                let points: Vec<(f64, f64)> = rest.iter().map(|r| (r.1[0], r.1[1])).collect();
+                for (other, found) in rest.iter().zip(shortest(&terrain, (p[0], p[1]), &points)) {
+                    walks.push(measured(name.clone(), other.0.clone(), *p, other.1, found));
+                }
+            }
+        }
+        session.blocks.layout.measures = Some(Measures {
+            key,
+            walks,
+            speed: hero_speed(content),
+            capped,
+        });
     }
-    Some((cost[target] as f32 / 10_000.0, thin))
+    let Some(m) = &session.blocks.layout.measures else {
+        return;
+    };
+    let plan = session.blocks.layout.plan;
+    let at = |p: [f32; 2]| plan.to_screen(rect, p);
+    let mut labels: Vec<Rect> = Vec::new();
+    for w in &m.walks {
+        let points: Vec<Pos2> = w.path.iter().map(|p| at(*p)).collect();
+        if points.len() > 1 {
+            painter.add(Shape::line(
+                points.clone(),
+                Stroke::new(4.0, Color32::from_black_alpha(150)),
+            ));
+            painter.add(Shape::dashed_line(
+                &points,
+                Stroke::new(2.0, Color32::from_rgb(120, 200, 255)),
+                8.0,
+                5.0,
+            ));
+        }
+        let label = walk_label(w.metres, m.speed);
+        let galley = painter.layout_no_wrap(label, FontId::proportional(12.0), Color32::WHITE);
+        let middle = points
+            .get(points.len() / 2)
+            .copied()
+            .unwrap_or(rect.center());
+        let mut back = Rect::from_center_size(middle, galley.size() + vec2(12.0, 6.0));
+        // Labels of walks sharing a stretch stand apart.
+        while labels.iter().any(|l| l.intersects(back)) {
+            back = back.translate(vec2(0.0, back.height() + 2.0));
+        }
+        labels.push(back);
+        painter.rect_filled(back, 4, Color32::from_black_alpha(200));
+        painter.galley(back.min + vec2(6.0, 3.0), galley, Color32::WHITE);
+    }
+    if m.capped {
+        painter.text(
+            rect.left_bottom() + vec2(80.0, -34.0),
+            Align2::LEFT_BOTTOM,
+            format!("Measuring the first {MEASURED} selected"),
+            FontId::proportional(12.0),
+            Color32::from_rgb(120, 200, 255),
+        );
+    }
+}
+
+/// One of Measure's walks from `a` to `b`: the path found, or the straight line.
+fn measured(
+    from: String,
+    to: String,
+    a: [f64; 2],
+    b: [f64; 2],
+    found: Option<(f32, Vec<[f32; 2]>)>,
+) -> Measured {
+    match found {
+        Some((metres, path)) => Measured {
+            from,
+            to,
+            path,
+            metres: Some(metres),
+        },
+        None => Measured {
+            from,
+            to,
+            path: vec![[a[0] as f32, a[1] as f32], [b[0] as f32, b[1] as f32]],
+            metres: None,
+        },
+    }
 }
 
 /// Layout's part of the view's bar: the readouts, the mirror and Fit.
@@ -1627,11 +1888,9 @@ pub fn bar(ui: &mut egui::Ui, session: &mut Session) {
     {
         state.gaps = !state.gaps;
     }
-    if toggle(ui, Icon::Split, "Walks", state.walks)
-        .on_hover_text("The walk between the starts, with its length")
-        .clicked()
-    {
-        state.walks = !state.walks;
+    if super::strip::keep_detail(ui, session) {
+        // The sheet fits its new pane.
+        session.blocks.layout.fit = true;
     }
     let symmetry = session.blocks.symmetry;
     let name = match symmetry {

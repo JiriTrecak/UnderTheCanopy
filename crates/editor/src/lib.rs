@@ -401,7 +401,7 @@ impl Editor {
         self.shell.set_map_camera(focus, distance, yaw, pitch);
     }
 
-    /// Layout's readouts on or off: narrow gaps and walks (captures).
+    /// Layout's narrow gaps on or off (captures).
     pub fn set_layout_readouts(&mut self, on: bool) {
         self.shell.set_layout_readouts(on);
     }
@@ -443,6 +443,12 @@ impl Editor {
     /// Selects a map placement by id, so the map's panel shows it (captures).
     pub fn select_placement(&mut self, id: &str) {
         self.shell.select_placement(id);
+    }
+
+    /// What the open map's view shows: "blocks", "generated", "split", "pathing" or
+    /// "tech" (captures).
+    pub fn map_view(&mut self) -> Option<&'static str> {
+        self.shell.map_view()
     }
 
     /// What the open map's Select holds: its placements' ids (captures).

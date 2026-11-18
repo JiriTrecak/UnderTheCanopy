@@ -150,3 +150,66 @@ fn a_march_up_a_ramp_plays_the_same_twice() {
     };
     assert_eq!(prints(), prints());
 }
+
+/// A natural ramp on a round plateau's edge (D191), its ground run back to the curve:
+/// every unit climbs it from the plain onto the plateau.
+#[test]
+fn a_ramp_on_a_round_plateau_walks_up() {
+    use canopy_content::map::curves::{Direction, EdgeRamp};
+    use canopy_content::map::outline::{Outline, OutlineKind};
+    let mut blocks = Blocks::flat(SIZE);
+    let prior = blocks.clone();
+    // Twelve points round a circle of 24 m (every 30°).
+    const C: f32 = 0.866_025_4;
+    let round = [
+        (1.0, 0.0),
+        (C, 0.5),
+        (0.5, C),
+        (0.0, 1.0),
+        (-0.5, C),
+        (-C, 0.5),
+        (-1.0, 0.0),
+        (-C, -0.5),
+        (-0.5, -C),
+        (0.0, -1.0),
+        (0.5, -C),
+        (C, -0.5),
+    ];
+    let points = round
+        .iter()
+        .map(|(c, s)| [130.0 + 24.0 * c, 70.0 + 24.0 * s])
+        .collect();
+    blocks.outlines = vec![Outline {
+        id: "p".into(),
+        points,
+        sharp: Vec::new(),
+        level: 2,
+        kind: OutlineKind::Ground,
+        settings: Default::default(),
+    }];
+    // At point 3, falling south towards the units.
+    blocks.curves.ramps = vec![EdgeRamp {
+        outline: "p".into(),
+        along: 3.0,
+        width: 10,
+        length: 12,
+        cut: 0,
+        edges: Edges::Natural,
+        direction: Direction::Out,
+    }];
+    blocks.settle_outlines(&prior);
+    assert!(
+        blocks.laid_ramps()[0].back.deepest() > 0.0,
+        "its back runs to the curve"
+    );
+    let (mut world, names) = march(&blocks);
+    run(&mut world, 1200);
+    for name in &names {
+        let p = entity(&world, name).position;
+        let (x, z) = (f64::from(p.x) / 1000.0, f64::from(p.y) / 1000.0);
+        assert!(
+            (x - 130.0).powi(2) + (z - 70.0).powi(2) < 22.0 * 22.0,
+            "{name} reached the plateau: ({x}, {z})"
+        );
+    }
+}

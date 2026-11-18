@@ -24,6 +24,11 @@
 //!   the ground behind them come out of the one decision every cliff goes through (D159).
 //!   Plain `f32` arithmetic with `sqrt` only, in index order: the same on every platform,
 //!   and stored in the map's heights as every ramp's are.
+//! - **Its back** ([`Back`], ramps on outlines, D191): where the higher side's edge curves
+//!   away behind the ramp's straight top (a convex curve), its ground runs back to that
+//!   edge: the middle at the plateau's height, the spill at its height at the cliff, so no
+//!   low ground is left between the curve and the ramp and the cliff ends where the ramp's
+//!   ground reaches it.
 
 use super::MAP_HALO;
 use super::blocks::{BASE_HEIGHT, Block, BlockKind, Blocks, LEVEL_HEIGHT};
@@ -329,8 +334,50 @@ pub const FOOT: Foot = Foot {
 pub const MIDDLE: u8 = 1;
 pub const SPILL: u8 = 2;
 
+/// Behind a ramp's top, how far back the higher side's edge lies (D191): sampled across
+/// the ramp every [`BACK_STEP`], 0 where the higher side starts at its top (a straight or
+/// concave edge) or nowhere near. A placed ramp has none.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Back {
+    /// `t` of the first sample.
+    pub from: f32,
+    /// Per sample, how far behind the top (`−cut` across the middle, the cliff's edge
+    /// beside it) the higher side starts, cells.
+    pub depth: Vec<f32>,
+}
+
+/// The spacing of a ramp's [`Back`] across it, cells.
+pub const BACK_STEP: f32 = 0.25;
+
+/// How far past the higher side's edge a ramp's back still raises the ground, cells: the
+/// samples' slack (raising the higher side itself changes nothing).
+const BACK_PAST: f32 = 0.25;
+
+impl Back {
+    /// How far behind the top the higher side starts at `t` (0 off the samples).
+    pub fn at(&self, t: f32) -> f32 {
+        let n = self.depth.len();
+        if n == 0 {
+            return 0.0;
+        }
+        let x = (t - self.from) / BACK_STEP;
+        if x < 0.0 || x > (n - 1) as f32 {
+            return 0.0;
+        }
+        let i = (x.floor() as usize).min(n - 1);
+        let j = (i + 1).min(n - 1);
+        let f = x - i as f32;
+        self.depth[i] + (self.depth[j] - self.depth[i]) * f
+    }
+
+    /// The deepest it reaches, cells.
+    pub fn deepest(&self) -> f32 {
+        self.depth.iter().copied().fold(0.0, f32::max)
+    }
+}
+
 /// A ramp laid between its two levels.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Laid {
     pub ramp: Ramp,
     pub frame: Frame,
@@ -342,6 +389,8 @@ pub struct Laid {
     low: f32,
     /// How far its spill reaches past the middle at the cliff (0 with straight edges).
     pub spread: f32,
+    /// Behind its top, the ground up to the higher side's edge (ramps on outlines).
+    pub back: Back,
 }
 
 fn smoothstep(t: f32) -> f32 {
@@ -370,12 +419,39 @@ impl Laid {
             high,
             low,
             spread: 0.0,
+            back: Back::default(),
         };
         if ramp.edges == Edges::Natural && frame.front() > EPSILON {
             let rise = laid.plane(0.0) - low;
             laid.spread = (FOOT.side * FOOT.peak * rise / FLANK).max(FOOT.front + FOOT.least);
         }
         laid
+    }
+
+    /// Where its top lies at `t`: `−cut` across the middle, the cliff's edge beside it.
+    pub fn top(&self, t: f32) -> f32 {
+        if t.abs() <= self.frame.half + EPSILON {
+            -self.frame.cut
+        } else {
+            0.0
+        }
+    }
+
+    /// How far across its ground reaches at its top: the middle and its spill there.
+    pub fn span(&self) -> f32 {
+        self.frame.half + self.spread
+    }
+
+    /// The spill's height `across - half` past the middle at `s`, `reach` its reach there.
+    fn spill(&self, s: f32, past: f32, reach: f32) -> f32 {
+        self.low + (self.plane(s) - self.low) * (1.0 - smoothstep(past / reach))
+    }
+
+    /// Whether (`s`, `t`), behind its top, lies before the higher side's edge (`slack`
+    /// past it).
+    fn behind(&self, s: f32, t: f32, slack: f32) -> bool {
+        let depth = self.back.at(t);
+        depth > 0.0 && t.abs() < self.span() && s >= self.top(t) - depth - slack
     }
 
     /// Its middle's height at `s`.
@@ -399,28 +475,33 @@ impl Laid {
     /// the blocks' ground there (the middle) or only raises it (the spill).
     pub fn height(&self, s: f32, t: f32) -> Option<(f32, bool)> {
         let f = &self.frame;
-        if s < -f.cut - EPSILON || s > f.front() + EPSILON {
-            return None;
-        }
         let across = t.abs();
-        if across <= f.half + EPSILON {
-            return Some((self.plane(s), true));
+        let middle = across <= f.half + EPSILON;
+        // Behind its top (the cliff's own edge too, beside the middle), up to the higher
+        // side's edge: the ground it reaches there, only raised (the higher side keeps its
+        // own).
+        if (middle && s < -f.cut - EPSILON) || (!middle && s <= EPSILON) {
+            if !self.behind(s, t, BACK_PAST) {
+                return None;
+            }
+            return Some(if middle {
+                (self.high, false)
+            } else {
+                (self.spill(0.0, across - f.half, self.spread), false)
+            });
         }
-        // The cliff's own edge keeps the plateau's top: the spill lies before it.
-        if s <= EPSILON {
+        if s > f.front() + EPSILON {
             return None;
+        }
+        if middle {
+            return Some((self.plane(s), true));
         }
         let reach = self.reach(s);
         if reach <= 0.0 {
             return None;
         }
-        let u = (across - f.half) / reach;
-        (u < 1.0).then(|| {
-            (
-                self.low + (self.plane(s) - self.low) * (1.0 - smoothstep(u)),
-                false,
-            )
-        })
+        let past = across - f.half;
+        (past < reach).then(|| (self.spill(s, past, reach), false))
     }
 
     /// What it makes of the cell whose centre is at (`s`, `t`).
@@ -431,6 +512,8 @@ impl Laid {
             MIDDLE
         } else if s > 0.0 && s < f.front() && across >= f.half && across - f.half < self.reach(s) {
             SPILL
+        } else if s <= self.top(t) && self.behind(s, t, 0.0) {
+            if across < f.half { MIDDLE } else { SPILL }
         } else {
             0
         }
@@ -440,9 +523,16 @@ impl Laid {
     pub fn bounds(&self) -> [f32; 4] {
         let f = &self.frame;
         let side = f.half + self.spread + 1.0;
+        let deepest = self.back.deepest();
+        let back = if deepest > 0.0 {
+            deepest + BACK_PAST
+        } else {
+            0.0
+        };
+        let rear = -f.cut - 1.0 - back;
         let corners = [
-            f.world(-f.cut - 1.0, -side),
-            f.world(-f.cut - 1.0, side),
+            f.world(rear, -side),
+            f.world(rear, side),
             f.world(f.front() + 1.0, -side),
             f.world(f.front() + 1.0, side),
         ];

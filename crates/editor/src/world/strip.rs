@@ -9,7 +9,7 @@ use super::catalog::{Entry, Section};
 use super::gallery;
 use super::palette::{Choice, Palette};
 use super::toolbar::Sub;
-use super::{BlockTool, Placing, View, mesh};
+use super::{BlockTool, Placing, mesh};
 use crate::icons::{self, Icon};
 use crate::map::Session;
 use crate::previews;
@@ -1195,9 +1195,9 @@ fn key_chip(ui: &mut Ui, key: &str) {
     );
 }
 
-/// The bar floating at the top of the view: the modes (Layout, Terrain, Detail); then
-/// Terrain's and Detail's views (the blocks, the world the biome makes of them (G), or
-/// both side by side (V)), or Layout's readouts, mirror and Fit.
+/// The bar floating at the top of the view: the modes (Layout, Terrain, Detail), each
+/// showing its own view; then Layout's readouts, Keep detail, mirror and Fit, or
+/// Terrain's Keep detail (Detail shows the detailed world already).
 pub(super) fn view_bar(ctx: &egui::Context, session: &mut Session, view: Rect) {
     use super::toolbar::{self, Mode};
     egui::Area::new(Id::new(("block-view", &session.root)))
@@ -1220,44 +1220,42 @@ pub(super) fn view_bar(ctx: &egui::Context, session: &mut Session, view: Rect) {
                                 }
                             }
                         }
-                        divider(ui);
-                        if session.blocks.mode == Mode::Layout {
-                            super::layout::bar(ui, session);
-                            return;
-                        }
-                        let views = [
-                            (View::Blocks, Icon::Blocks, "Blocks", "The blocks themselves   G"),
-                            (
-                                View::Generated,
-                                Icon::World,
-                                "Generated",
-                                "The world the biome makes of the blocks   G",
-                            ),
-                            (
-                                View::Split,
-                                Icon::Split,
-                                "Split",
-                                "The blocks and the generated world side by side, one camera; the world follows two seconds after the last edit   V",
-                            ),
-                        ];
-                        for (shown, icon, name, hint) in views {
-                            if shown == View::Split {
-                                key_chip(ui, "G");
+                        match session.blocks.mode {
+                            Mode::Layout => {
+                                divider(ui);
+                                super::layout::bar(ui, session);
                             }
-                            let on = session.blocks.view == shown;
-                            if view_button(ui, icon, name, hint, on) && !on {
-                                let next = match shown {
-                                    View::Split => session.blocks.toggle(shown),
-                                    other => other,
-                                };
-                                session.blocks.set_view(next);
-                                session.stale = true;
+                            Mode::Terrain => {
+                                divider(ui);
+                                keep_detail(ui, session);
                             }
+                            Mode::Detail => {}
                         }
-                        key_chip(ui, "V");
                     });
                 });
         });
+}
+
+/// Keep detail (V): a checkbox keeping the detailed (generated) world beside Layout's
+/// and Terrain's own view. Whether it was switched.
+pub(super) fn keep_detail(ui: &mut Ui, session: &mut Session) -> bool {
+    let mut on = session.blocks.keep_detail;
+    let response = ui
+        .add(egui::Checkbox::new(
+            &mut on,
+            egui::RichText::new("Keep detail").size(12.5),
+        ))
+        .on_hover_text(
+            "Keeps the detailed world beside this view, one camera; it follows two seconds after the last edit   V",
+        );
+    key_chip(ui, "V");
+    if response.changed() {
+        if session.blocks.set_keep_detail(on) {
+            session.stale = true;
+        }
+        return true;
+    }
+    false
 }
 
 /// A thin upright line between the bar's groups.

@@ -162,6 +162,24 @@ impl<'a> Ui<'a> {
         self.frames(2);
     }
 
+    /// A click at `pos` with `modifiers` held (a Shift-click), let go after.
+    pub fn click_with(&mut self, pos: egui::Pos2, modifiers: egui::Modifiers) {
+        let press = |pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers,
+        };
+        self.send(vec![
+            egui::Event::ModifiersChanged(modifiers),
+            egui::Event::PointerMoved(pos),
+        ]);
+        self.send(vec![press(true)]);
+        self.send(vec![press(false)]);
+        self.send(vec![egui::Event::ModifiersChanged(egui::Modifiers::NONE)]);
+        self.frames(1);
+    }
+
     /// Clicks the widget named `label`; whether there was one (a failed check if not).
     pub fn click(&mut self, label: &str) -> bool {
         match self.find(label) {
@@ -1067,10 +1085,10 @@ fn map_flows(ui: &mut Ui) {
     }
     ui.click("Detail");
     ui.settle();
-    ui.check(
-        on(ui, "Detail") && on(ui, "Generated") && ui.find("Levels").is_none(),
-        "Detail shows the generated world with its own tools",
-    );
+    let shown = on(ui, "Detail")
+        && ui.editor.map_view() == Some("generated")
+        && ui.find("Levels").is_none();
+    ui.check(shown, "Detail shows the generated world with its own tools");
     let shots = [
         ("Ground", "editor-ui-category-ground"),
         ("Foliage", "editor-ui-category-foliage"),
@@ -1084,10 +1102,8 @@ fn map_flows(ui: &mut Ui) {
     }
     ui.click("Terrain");
     ui.settle();
-    ui.check(
-        on(ui, "Terrain") && on(ui, "Blocks"),
-        "Terrain shows the blocks again",
-    );
+    let blocks = on(ui, "Terrain") && ui.editor.map_view() == Some("blocks");
+    ui.check(blocks, "Terrain shows the blocks again");
     ui.click("Levels");
     ui.click("Raise");
     ui.check(on(ui, "Raise"), "the panel picks Raise");
@@ -1114,7 +1130,8 @@ fn map_flows(ui: &mut Ui) {
         (Key::Num5, Modifiers::NONE, "Map"),
         (Key::Num6, Modifiers::NONE, "Debug"),
         (Key::F1, Modifiers::NONE, "Layout"),
-        (Key::Num3, Modifiers::NONE, "Ramps"),
+        (Key::S, Modifiers::SHIFT, "Measure"),
+        (Key::Num4, Modifiers::NONE, "Ramps"),
         (Key::F2, Modifiers::NONE, "Terrain"),
         (Key::Num2, Modifiers::NONE, "Levels"),
         (Key::Z, Modifiers::NONE, "Raise"),
@@ -1213,40 +1230,54 @@ fn map_flows(ui: &mut Ui) {
     mcp_map_flows(ui);
 
     ui.flow("views");
-    for (view_name, key) in [
-        ("Generated", Key::G),
-        ("Pathing", Key::H),
-        ("Split", Key::V),
-    ] {
-        if view_name == "Pathing" {
-            ui.click("Debug");
-        }
-        ui.click(view_name);
-        ui.frames(10);
-        ui.check(
-            ui.find(view_name).is_some_and(|w| w.on),
-            &format!("{view_name} shows"),
-        );
-        ui.send(vec![egui::Event::PointerMoved(view)]);
-        ui.key(key, Modifiers::NONE);
-        ui.frames(4);
-    }
-    ui.click("Blocks");
-    ui.frames(6);
+    ui.click("Terrain");
+    ui.settle();
     ui.check(
-        ui.find("Blocks").is_some_and(|w| w.on),
-        "back to the blocks",
+        ui.find("Blocks").is_none() && ui.find("Generated").is_none(),
+        "the modes pick the view: no Blocks or Generated switch",
     );
+    ui.click("Debug");
+    ui.click("Pathing");
+    ui.frames(10);
+    ui.check(on(ui, "Pathing"), "Pathing shows");
+    ui.send(vec![egui::Event::PointerMoved(view)]);
+    ui.key(Key::H, Modifiers::NONE);
+    ui.frames(4);
+    let back = ui.editor.map_view() == Some("blocks");
+    ui.check(back, "H takes Pathing off, back to Terrain's blocks");
+    ui.click("Keep detail");
+    ui.frames(10);
+    let split = on(ui, "Keep detail") && ui.editor.map_view() == Some("split");
+    ui.check(
+        split,
+        "Keep detail shows the detailed world beside the blocks",
+    );
+    let _ = ui.shoot("editor-ui-keep-detail");
+    ui.send(vec![egui::Event::PointerMoved(view)]);
+    ui.key(Key::V, Modifiers::NONE);
+    ui.frames(4);
+    let off = !on(ui, "Keep detail") && ui.editor.map_view() == Some("blocks");
+    ui.check(off, "V takes it off again");
+    ui.click("Detail");
+    ui.settle();
+    let detail = ui.find("Keep detail").is_none() && ui.editor.map_view() == Some("generated");
+    ui.check(
+        detail,
+        "Detail shows the detailed world, with no Keep detail",
+    );
+    ui.click("Terrain");
+    ui.settle();
+    let terrain = ui.editor.map_view() == Some("blocks");
+    ui.check(terrain, "back to the blocks");
 
     ui.flow("place");
     // P: Gameplay's placing, in Detail (the view kept).
     ui.send(vec![egui::Event::PointerMoved(view)]);
     ui.key(Key::P, Modifiers::NONE);
     ui.settle();
-    ui.check(
-        on(ui, "Detail") && on(ui, "Gameplay") && on(ui, "Blocks"),
-        "P picks Gameplay in Detail, the view kept",
-    );
+    let gameplay =
+        on(ui, "Detail") && on(ui, "Gameplay") && ui.editor.map_view() == Some("generated");
+    ui.check(gameplay, "P picks Gameplay in Detail, its world shown");
     if open_dropdown(ui, "Category") {
         ui.check(
             ui.shows("Starts") && ui.shows("Breakables") && ui.shows("Camps"),
@@ -1857,9 +1888,17 @@ fn ramp_flows(ui: &mut Ui) {
     let _ = hover(ui, [180.0, 70.0], 3.0);
 }
 
+/// The panel's level dropdown (D191's outlines): the level it shows.
+fn level_shown(ui: &Ui) -> Option<String> {
+    ui.widgets()
+        .iter()
+        .find(|w| w.role == "ComboBox" && w.label == "Level")
+        .map(|w| w.value.clone())
+}
+
 /// The Outline tool (D191) on Test Match: a closed outline drawn by clicks on the plain
-/// (the first point clicked again closes it), its level set by its button, each one undo
-/// step.
+/// (the first point clicked again closes it), its level picked from the level dropdown,
+/// each one undo step.
 fn curve_outline_flows(ui: &mut Ui) {
     use egui::{Key, Modifiers, PointerButton};
     use serde_json::json;
@@ -1883,9 +1922,18 @@ fn curve_outline_flows(ui: &mut Ui) {
     ui.click("Outlines");
     ui.settle();
     ui.check(
-        ui.find("Level 2 · 6 m").is_some_and(|w| w.on) && ui.find("Level 15 · 45 m").is_some(),
-        "levels are buttons named with their heights, a new outline at level 2",
+        level_shown(ui).as_deref() == Some("Level 2 · 6 m"),
+        "the level is a dropdown named with its height, a new outline at level 2",
     );
+    if open_dropdown(ui, "Level") {
+        ui.check(
+            ui.find("Level 0 · 0 m").is_some() && ui.find("Level 15 · 45 m").is_some(),
+            "the level dropdown offers every level",
+        );
+        let _ = ui.shoot("editor-ui-level-dropdown");
+        ui.escape();
+        ui.settle();
+    }
     ui.check(
         ui.find("Rock").is_some_and(|w| !w.on) && ui.find("Void").is_some_and(|w| !w.on),
         "a new outline is ground, not rock or void",
@@ -1930,13 +1978,12 @@ fn curve_outline_flows(ui: &mut Ui) {
             "clicking the first point closes a smooth outline at level 2",
         );
 
-        ui.flow("outline: its level by its button");
-        ui.click("Level 3 · 9 m");
-        ui.settle();
+        ui.flow("outline: its level from the dropdown");
+        choose(ui, "Level", "Level 3 · 9 m");
         let raised = outlines(ui);
         ui.check(
             raised.first().is_some_and(|o| o["level"] == 3),
-            "the held outline takes the level clicked",
+            "the held outline takes the level picked",
         );
         ui.send(vec![egui::Event::PointerMoved(egui::pos2(900.0, 160.0))]);
         ui.frames(4);
@@ -2008,8 +2055,19 @@ fn layout_flows(ui: &mut Ui) {
         "Layout's toolbar holds outlines, ramps and placements",
     );
     ui.check(
-        ui.find("Narrow gaps").is_some() && ui.find("Walks").is_some() && ui.find("Fit").is_some(),
-        "Layout's bar holds its readouts and Fit",
+        ui.find("Narrow gaps").is_some()
+            && ui.find("Keep detail").is_some_and(|w| w.role == "CheckBox")
+            && ui.find("Walks").is_none()
+            && ui.find("Fit").is_some(),
+        "Layout's bar holds the narrow gaps, Keep detail and Fit",
+    );
+    let below = |ui: &Ui, a: &str, b: &str| match (ui.find(a), ui.find(b)) {
+        (Some(a), Some(b)) => b.rect.top() > a.rect.top() && b.rect.top() < a.rect.bottom() + 20.0,
+        _ => false,
+    };
+    ui.check(
+        below(ui, "Select", "Measure") && below(ui, "Measure", "Outlines"),
+        "Measure sits right under Select",
     );
     ui.click("Select");
     ui.click("Fit");
@@ -2048,8 +2106,7 @@ fn layout_flows(ui: &mut Ui) {
         drawn.len() == 1 && drawn[0]["points"].as_array().map(Vec::len) == Some(6),
         "clicks in Layout draw an outline, the first point closing it",
     );
-    ui.click("Level 3 · 9 m");
-    ui.settle();
+    choose(ui, "Level", "Level 3 · 9 m");
     ui.send(vec![egui::Event::PointerMoved(egui::pos2(900.0, 160.0))]);
     ui.frames(4);
     let _ = ui.shoot("editor-ui-layout-outline");
@@ -2083,15 +2140,12 @@ fn layout_flows(ui: &mut Ui) {
     ui.flow("layout: readouts");
     ui.click("Fit");
     ui.click("Narrow gaps");
-    ui.click("Walks");
     ui.settle();
-    ui.check(
-        on(ui, "Narrow gaps") && on(ui, "Walks"),
-        "the readouts switch on",
-    );
+    ui.check(on(ui, "Narrow gaps"), "the narrow gaps switch on");
     let _ = ui.shoot("editor-ui-layout-readouts");
     ui.click("Narrow gaps");
-    ui.click("Walks");
+
+    layout_measure_flows(ui);
 
     ui.flow("layout: undo");
     ui.send(vec![egui::Event::PointerMoved(egui::pos2(900.0, 500.0))]);
@@ -2110,16 +2164,139 @@ fn layout_flows(ui: &mut Ui) {
     ui.click("Select");
     ui.click("Terrain");
     ui.settle();
-    ui.check(
-        on(ui, "Terrain") && on(ui, "Blocks") && ui.find("Levels").is_some(),
-        "Terrain again, as it was",
-    );
+    let terrain =
+        on(ui, "Terrain") && ui.editor.map_view() == Some("blocks") && ui.find("Levels").is_some();
+    ui.check(terrain, "Terrain again, as it was");
     ui.editor.set_map_camera([180.0, 70.0], 60.0, 0.0, 0.8);
     ui.frames(10);
     if let Some(p) = ui.editor.map_screen_point([180.0, 3.0, 70.0]) {
         ui.send(vec![egui::Event::PointerMoved(p)]);
         ui.frames(4);
     }
+}
+
+/// Layout's Measure on Test Match (its first base moved by the flow before): Select with
+/// walks, two bases selected by a click and a Shift-click joined by their walk and its time;
+/// one alone measured to the other start, its panel giving the hall spot's distance to the
+/// two nearest edges; then Split, the sheet beside the generated world, the selection in
+/// both and a click in the world's pane selecting there.
+fn layout_measure_flows(ui: &mut Ui) {
+    use egui::{Modifiers, PointerButton};
+    use serde_json::json;
+    const MAP: &str = "test-match";
+    let bases = |ui: &mut Ui| -> Vec<(u64, f64, f64)> {
+        let Ok(info) = ui.editor.run_tool("map_info", json!({"map": MAP})) else {
+            return Vec::new();
+        };
+        let mut out: Vec<(u64, f64, f64)> = info["bases"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|b| Some((b["player"].as_u64()?, b["x"].as_f64()?, b["z"].as_f64()?)))
+            .collect();
+        out.sort_by_key(|b| b.0);
+        out
+    };
+    // A world point on the screen as the pane under `pointer` sees it.
+    let seen = |ui: &mut Ui, pointer: egui::Pos2, at: [f32; 3]| -> Option<egui::Pos2> {
+        ui.send(vec![egui::Event::PointerMoved(pointer)]);
+        ui.frames(3);
+        ui.editor.map_screen_point(at)
+    };
+
+    ui.flow("layout: measure");
+    ui.click("Measure");
+    ui.settle();
+    ui.check(
+        on(ui, "Measure") && ui.shows("Walk times at a hero's speed"),
+        "Measure says the hero's speed its walk times take",
+    );
+    let found = bases(ui);
+    let (Some(&(_, x1, z1)), Some(&(_, x2, z2))) = (found.first(), found.get(1)) else {
+        ui.check(false, "Test Match has two main bases");
+        return;
+    };
+    let middle = egui::pos2(900.0, 450.0);
+    let first = seen(ui, middle, [x1 as f32, 3.0, z1 as f32]);
+    let second = seen(ui, middle, [x2 as f32, 3.0, z2 as f32]);
+    let (Some(first), Some(second)) = (first, second) else {
+        ui.check(false, "both bases are in view");
+        return;
+    };
+    ui.click_at(first, PointerButton::Primary);
+    ui.click_with(second, Modifiers::SHIFT);
+    ui.settle();
+    let two = ui.editor.map_selection().len() == 2 && on(ui, "Measure");
+    ui.check(
+        two,
+        "a click and a Shift-click select both bases, Measure kept",
+    );
+    ui.frames(4);
+    ui.check(
+        ui.shows("Base P1 → Base P2") && ui.shows("Walk time"),
+        "Measure gives the walk between the two bases with its walk time",
+    );
+    ui.send(vec![egui::Event::PointerMoved(egui::pos2(900.0, 160.0))]);
+    ui.frames(4);
+    let _ = ui.shoot("editor-ui-layout-measure");
+
+    ui.flow("layout: one base measured, its hall spot's edges");
+    ui.click_at(first, PointerButton::Primary);
+    ui.settle();
+    ui.frames(4);
+    let alone = ui.editor.map_selection().len() == 1 && ui.shows("Base P1 → Start 2");
+    ui.check(alone, "one base alone is measured to the other start");
+    let edges = ui.widgets().iter().any(|w| {
+        [&w.label, &w.value].iter().any(|t| {
+            (t.starts_with("Top ") || t.starts_with("Bottom "))
+                && (t.contains(" · Left ") || t.contains(" · Right "))
+                && t.ends_with(" m")
+        })
+    });
+    ui.check(
+        ui.shows("Hall spot") && edges,
+        "the hall spot gives its distance to the two nearest edges",
+    );
+    ui.send(vec![egui::Event::PointerMoved(egui::pos2(900.0, 160.0))]);
+    ui.frames(4);
+    let _ = ui.shoot("editor-ui-layout-hall-spot");
+    ui.click_with(second, Modifiers::SHIFT);
+    ui.settle();
+
+    ui.flow("layout: keep detail");
+    ui.click("Keep detail");
+    ui.settle();
+    ui.frames(10);
+    ui.settle();
+    let kept = on(ui, "Keep detail")
+        && on(ui, "Layout")
+        && ui.editor.map_view() == Some("split")
+        && ui.editor.map_selection().len() == 2;
+    ui.check(
+        kept,
+        "Keep detail: the sheet beside the detailed world, the selection kept",
+    );
+    ui.editor
+        .set_map_camera([x1 as f32, z1 as f32], 90.0, 0.0, 0.8);
+    ui.send(vec![egui::Event::PointerMoved(egui::pos2(500.0, 160.0))]);
+    ui.frames(6);
+    ui.settle();
+    let _ = ui.shoot("editor-ui-layout-split");
+    // The world's pane is worked in where the pointer is: a click there selects there.
+    let right = egui::pos2(1300.0, 450.0);
+    if let Some(p) = seen(ui, right, [x1 as f32, 3.0, z1 as f32]) {
+        ui.click_at(p, PointerButton::Primary);
+        ui.settle();
+    }
+    let there = ui.editor.map_selection().len() == 1;
+    ui.check(there, "a click in the generated world's pane selects there");
+    ui.click("Keep detail");
+    ui.settle();
+    ui.check(!on(ui, "Keep detail"), "Keep detail off again");
+    ui.escape();
+    ui.click("Select");
+    ui.settle();
 }
 
 /// Layout's curve tools (D191) on Test Match, on a plain made through the tools: a lake
@@ -2220,7 +2397,7 @@ fn curve_tool_flows(ui: &mut Ui) {
         && ui
             .field(|w| w.role == "Slider" && w.label == "Depth")
             .is_some()
-        && ui.find("Level 2 · 6 m").is_none();
+        && level_shown(ui).is_none();
     ui.check(
         lake_fields,
         "a water outline takes a surface and a depth instead of a level",
@@ -2252,8 +2429,8 @@ fn curve_tool_flows(ui: &mut Ui) {
 
     ui.flow("curves: a ramp on an outline");
     ui.click("Ground");
-    ui.click("Level 2 · 6 m");
     ui.settle();
+    choose(ui, "Level", "Level 2 · 6 m");
     let plateau = ring([196.0, 62.0], [13.0, 10.0], 6);
     let drawn = draw(ui, &plateau, Some(plateau[0]));
     let two = outlines(ui).len() == 2;
@@ -2288,6 +2465,130 @@ fn curve_tool_flows(ui: &mut Ui) {
     let _ = ui.shoot("editor-ui-layout-ramp");
     ui.escape();
     ui.escape();
+    ui.settle();
+
+    ui.flow("curves: ramps picked again");
+    // A ramp object on a block plateau's straight east edge, and where to click each
+    // ramp: a few metres down its fall from its opening.
+    let raised = ui.editor.run_tool(
+        "map_blocks",
+        json!({"map": MAP, "op": "level", "from": [145, 75], "to": [160, 100], "level": 2}),
+    );
+    let placed = ui.editor.run_tool(
+        "map_ramps",
+        json!({"map": MAP, "op": "place", "at": [163.0, 88.0]}),
+    );
+    if let Err(why) = &placed {
+        println!("   map_ramps place: {why}");
+    }
+    let objects = |ui: &mut Ui| list(ui, "map_ramps", "ramps");
+    let object = objects(ui).first().cloned();
+    ui.check(
+        raised.is_ok() && placed.is_ok() && object.is_some(),
+        "a ramp object is placed on a plateau's edge",
+    );
+    let down = |at: [f64; 2], fall: [f64; 2]| -> [f32; 2] {
+        let n = (fall[0] * fall[0] + fall[1] * fall[1]).sqrt().max(1e-6);
+        [
+            (at[0] + fall[0] / n * 4.0) as f32,
+            (at[1] + fall[1] / n * 4.0) as f32,
+        ]
+    };
+    let object_at = object.as_ref().and_then(|r| {
+        let (dx, dz) = match r["fall"].as_str()? {
+            "n" => (0.0, -1.0),
+            "ne" => (1.0, -1.0),
+            "e" => (1.0, 0.0),
+            "se" => (1.0, 1.0),
+            "s" => (0.0, 1.0),
+            "sw" => (-1.0, 1.0),
+            "w" => (-1.0, 0.0),
+            _ => (-1.0, -1.0),
+        };
+        Some(down([r["x"].as_f64()?, r["z"].as_f64()?], [dx, dz]))
+    });
+    let edge_ramp = outlines(ui)
+        .iter()
+        .find_map(|o| o["ramps"].as_array().and_then(|r| r.first().cloned()));
+    let edge_at = edge_ramp.as_ref().and_then(|r| {
+        let at = [r["at"][0].as_f64()?, r["at"][1].as_f64()?];
+        let fall = [r["falls"][0].as_f64()?, r["falls"][1].as_f64()?];
+        Some(down(at, fall))
+    });
+    let click_world = |ui: &mut Ui, p: [f32; 2]| -> bool {
+        rest(ui);
+        match ui.editor.map_screen_point([p[0], 0.0, p[1]]) {
+            Some(q) => {
+                ui.click_at(q, PointerButton::Primary);
+                ui.settle();
+                true
+            }
+            None => false,
+        }
+    };
+    ui.click("Ramps");
+    ui.settle();
+    if let Some(p) = object_at
+        && click_world(ui, p)
+    {
+        let held = objects(ui).len() == 1 && on(ui, "Ramps") && ui.shows("climbs 1 level");
+        ui.check(
+            held,
+            "the Ramps tool holds a ramp clicked on (its panel) instead of laying another",
+        );
+        rest(ui);
+        let _ = ui.shoot("editor-ui-layout-ramp-held");
+        ui.escape();
+        ui.settle();
+    } else {
+        ui.check(false, "the ramp object is in view");
+    }
+    if let Some(p) = edge_at
+        && click_world(ui, p)
+    {
+        let held = on(ui, "Outlines")
+            && ui.find("Remove ramp").is_some()
+            && objects(ui).len() == 1
+            && outlines(ui)
+                .iter()
+                .filter_map(|o| o["ramps"].as_array().map(Vec::len))
+                .sum::<usize>()
+                == 1;
+        ui.check(
+            held,
+            "a ramp on an outline clicked with Ramps is held by the Outlines tool",
+        );
+        ui.escape();
+        ui.escape();
+        ui.settle();
+    } else {
+        ui.check(false, "the ramp on the outline is in view");
+    }
+    ui.click("Select");
+    ui.settle();
+    if let Some(p) = object_at
+        && click_world(ui, p)
+    {
+        let held = on(ui, "Select") && ui.shows("climbs 1 level");
+        ui.check(held, "Select picks the ramp too");
+        ui.escape();
+        ui.settle();
+    }
+    if let Some(p) = edge_at
+        && click_world(ui, p)
+    {
+        let held = on(ui, "Outlines") && ui.find("Remove ramp").is_some();
+        ui.check(held, "and in Layout a ramp on an outline");
+        ui.escape();
+        ui.escape();
+        ui.settle();
+    }
+    rest(ui);
+    ui.key(Key::Z, Modifiers::COMMAND);
+    ui.settle();
+    let gone = objects(ui).is_empty();
+    ui.check(gone, "undo takes the ramp object away");
+    ui.key(Key::Z, Modifiers::COMMAND);
     ui.settle();
 
     ui.flow("curves: a river with a waterfall");
@@ -2412,7 +2713,8 @@ fn reference_flows(ui: &mut Ui, scratch: &Path) {
     let shown = |ui: &Ui| ui.find("Show over the view").is_some_and(|w| w.on);
     ui.check(shown(ui), "a picture's path loads it and shows it");
     ui.check(ui.shows("512 × 512"), "the panel gives the picture's size");
-    ui.click("Generated");
+    ui.click("Detail");
+    ui.click("Debug");
     ui.frames(20);
     let _ = ui.shoot("editor-ui-reference-normal");
 
@@ -2491,7 +2793,7 @@ fn reference_flows(ui: &mut Ui, scratch: &Path) {
     ui.click("Select");
     ui.frames(2);
     ui.check(!ui.shows("Picture file"), "Select's panel replaces Debug's");
-    ui.click("Blocks");
+    ui.click("Terrain");
     ui.frames(6);
 }
 
@@ -2513,7 +2815,8 @@ fn select_flows(ui: &mut Ui) {
         }]}),
     );
     ui.check(placed.is_ok(), "a mass is placed through the tools");
-    ui.click("Generated");
+    ui.click("Detail");
+    ui.click("Select");
     ui.settle();
     ui.editor.set_map_camera([130.0, 120.0], 70.0, 0.0, 0.6);
     ui.frames(20);
@@ -2657,7 +2960,7 @@ fn select_flows(ui: &mut Ui) {
     undo_all(ui, 6);
     ui.check(unsaved(ui) == 0, "undo takes the mass away");
     ui.escape();
-    ui.click("Blocks");
+    ui.click("Terrain");
     ui.frames(6);
 }
 
@@ -2687,10 +2990,8 @@ fn detail_flows(ui: &mut Ui) {
     ui.key(Key::N, Modifiers::NONE);
     ui.frames(30);
     ui.check(on(ui, "Details"), "N picks Details");
-    ui.check(
-        ui.find("Generated").is_some_and(|w| w.on),
-        "the Detail brush turns to the dressed world",
-    );
+    let shown = on(ui, "Detail") && ui.editor.map_view() == Some("generated");
+    ui.check(shown, "the Detail brush shows its mode's dressed world");
     ui.check(
         ["radius", "density", "size", "vary", "turn"]
             .iter()
@@ -2782,7 +3083,7 @@ fn detail_flows(ui: &mut Ui) {
     undo_all(ui, 2);
     let clean = unsaved(ui) == 0;
     ui.check(clean, "undo takes the tool's details back");
-    ui.click("Blocks");
+    ui.click("Terrain");
     ui.frames(6);
 }
 
@@ -2818,10 +3119,8 @@ fn scatter_flows(ui: &mut Ui) {
     ui.key(Key::U, Modifiers::NONE);
     ui.frames(30);
     ui.check(on(ui, "Scatter"), "U picks Scatter");
-    ui.check(
-        ui.find("Generated").is_some_and(|w| w.on),
-        "the Scatter brush turns to the dressed world",
-    );
+    let shown = on(ui, "Detail") && ui.editor.map_view() == Some("generated");
+    ui.check(shown, "the Scatter brush shows its mode's dressed world");
     ui.check(
         ["radius", "density", "smallest", "largest"]
             .iter()
@@ -2946,7 +3245,7 @@ fn scatter_flows(ui: &mut Ui) {
     undo_all(ui, 6);
     let back = objects(ui) == original && unsaved(ui) == 0;
     ui.check(back, "undo takes every stroke back");
-    ui.click("Blocks");
+    ui.click("Terrain");
     ui.frames(6);
 }
 
@@ -3001,10 +3300,8 @@ fn patch_flows(ui: &mut Ui) {
     ui.key(Key::U, Modifiers::SHIFT);
     ui.frames(30);
     ui.check(on(ui, "Patch"), "Shift U picks Patch");
-    ui.check(
-        ui.find("Generated").is_some_and(|w| w.on),
-        "the Patch tool turns to the dressed world",
-    );
+    let shown = on(ui, "Detail") && ui.editor.map_view() == Some("generated");
+    ui.check(shown, "the Patch tool shows its mode's dressed world");
     ui.check(
         ["radius", "density"].iter().all(|l| ui.find(l).is_some()),
         "its sliders are labelled",
@@ -3085,7 +3382,7 @@ fn patch_flows(ui: &mut Ui) {
     undo_all(ui, 6);
     let back = read(ui, "scenery.json", "objects") == original && unsaved(ui) == 0;
     ui.check(back, "undo takes every step back");
-    ui.click("Blocks");
+    ui.click("Terrain");
     ui.frames(6);
 }
 
@@ -3183,10 +3480,8 @@ fn ground_flows(ui: &mut Ui, scratch: &Path) {
             .all(|l| ui.find(l).is_some()),
         "and their tints and blend settings, labelled",
     );
-    ui.check(
-        ui.find("Generated").is_some_and(|w| w.on),
-        "the window turns the view to the dressed world",
-    );
+    let shown = on(ui, "Detail") && ui.editor.map_view() == Some("generated");
+    ui.check(shown, "the window turns to Detail's dressed world");
     // Open ground in the middle of the map, where the base soil shows unpainted.
     ui.editor.set_map_camera([416.0, 456.0], 116.0, 0.0, 0.98);
     ui.click("Game view");
@@ -3325,7 +3620,7 @@ fn ground_flows(ui: &mut Ui, scratch: &Path) {
     ui.frames(2);
     ui.check(!ui.shows("Soil scale"), "Close closes the window");
     let _ = std::fs::remove_dir_all(&folder);
-    ui.click("Blocks");
+    ui.click("Terrain");
     ui.frames(6);
 }
 

@@ -555,7 +555,12 @@ impl Shell {
                 .maps
                 .entry(root.clone())
                 .or_insert_with(|| crate::map::Session::new(root));
-            if session.blocks.set_view(crate::world::View::Generated) {
+            // The stage shows the detailed world: its Detail mode's.
+            crate::world::toolbar::enter_mode(
+                &mut session.blocks,
+                crate::world::toolbar::Mode::Detail,
+            );
+            if std::mem::take(&mut session.blocks.restage) {
                 session.stale = true;
             }
             self.prepare_map(root);
@@ -3219,13 +3224,12 @@ impl Shell {
         }
     }
 
-    /// Layout's readouts on or off (captures).
+    /// Layout's narrow gaps on or off (captures).
     pub fn set_layout_readouts(&mut self, on: bool) {
         if let Some(root) = self.active_map_root()
             && let Some(session) = self.maps.get_mut(&root)
         {
             session.blocks.layout.gaps = on;
-            session.blocks.layout.walks = on;
         }
     }
 
@@ -3282,6 +3286,19 @@ impl Shell {
             session.blocks.category = crate::world::toolbar::Category::Select;
             session.blocks.selection = vec![(crate::map::tools::Picked::Entity, id.to_string())];
         }
+    }
+
+    /// What the open map's view shows (captures).
+    pub fn map_view(&mut self) -> Option<&'static str> {
+        use crate::world::View;
+        let root = self.active_map_root()?;
+        Some(match self.maps.get(&root)?.blocks.view {
+            View::Blocks => "blocks",
+            View::Generated => "generated",
+            View::Split => "split",
+            View::Pathing => "pathing",
+            View::Tech => "tech",
+        })
     }
 
     /// What the open map's Select holds: its placements' ids (captures).
@@ -3378,13 +3395,30 @@ impl Shell {
         }
     }
 
-    /// The block editor's view: "blocks", "generated" or "pathing" (captures).
+    /// The block editor's view (captures), by the mode that shows it: "blocks" Terrain,
+    /// "generated" Detail, "split" Terrain with Keep detail; "pathing" and "tech" over the
+    /// mode's own.
     pub fn set_block_view(&mut self, view: &str) {
+        use crate::world::{View, toolbar};
         if let Some(root) = self.active_map_root()
             && let Some(session) = self.maps.get_mut(&root)
-            && let Some(view) = crate::world::View::named(view)
-            && session.blocks.set_view(view)
+            && let Some(view) = View::named(view)
         {
+            let state = &mut session.blocks;
+            match view {
+                View::Blocks | View::Split => {
+                    state.keep_detail = view == View::Split;
+                    if state.mode == toolbar::Mode::Detail {
+                        toolbar::enter_mode(state, toolbar::Mode::Terrain);
+                    }
+                    state.view = state.mode_view();
+                }
+                View::Generated => {
+                    toolbar::enter_mode(state, toolbar::Mode::Detail);
+                    state.view = state.mode_view();
+                }
+                View::Pathing | View::Tech => state.view = view,
+            }
             session.stale = true;
         }
     }

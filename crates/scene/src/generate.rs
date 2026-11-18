@@ -1850,6 +1850,78 @@ mod tests {
         assert!(bare.is_empty(), "sheer with no rock before it: {bare:?}");
     }
 
+    /// Ramps on a round plateau's edge (D191): no wall stands across a ramp's top, where
+    /// its ground runs back to the curve, and beside a natural one only the cliff on the
+    /// curve itself, none in front of it.
+    #[test]
+    fn ramps_on_a_round_outline_end_its_cliff_where_they_meet_it() {
+        use canopy_content::map::curves::{Direction, EdgeRamp};
+        use canopy_content::map::outline::{Outline, OutlineKind};
+        use canopy_content::map::ramp::Edges;
+        let mut blocks = Blocks::flat(128);
+        let prior = blocks.clone();
+        let points = (0..12)
+            .map(|i| {
+                let a = i as f32 / 12.0 * std::f32::consts::TAU;
+                [50.0 + 20.0 * a.cos(), 50.0 + 20.0 * a.sin()]
+            })
+            .collect();
+        blocks.outlines = vec![Outline {
+            id: "p".into(),
+            points,
+            sharp: Vec::new(),
+            level: 2,
+            kind: OutlineKind::Ground,
+            settings: Default::default(),
+        }];
+        let ramp = |along: f32, width: u8, edges| EdgeRamp {
+            outline: "p".into(),
+            along,
+            width,
+            length: 12,
+            cut: 0,
+            edges,
+            direction: Direction::Out,
+        };
+        blocks.curves.ramps = vec![ramp(3.0, 10, Edges::Natural), ramp(9.0, 8, Edges::Straight)];
+        blocks.settle_outlines(&prior);
+        let terrain = blocks.terrain(128);
+        let side = terrain.vertices() as usize;
+        let heights = Heights {
+            bytes: &terrain.heights.0,
+            side,
+        };
+        let cells = classify(&blocks, terrain.span() as usize);
+        let walls: Vec<Vec2> = contours(&heights, &heights, &cells, side)
+            .into_iter()
+            .map(|s| (s.a + s.b) * 0.5)
+            .collect();
+        let curve = blocks.outlines[0].curve();
+        let off_curve = |w: Vec2| {
+            curve
+                .iter()
+                .map(|c| Vec2::new(c.p[0] as f32, c.p[1] as f32).distance(w))
+                .fold(f32::MAX, f32::min)
+        };
+        for laid in blocks.laid_ramps() {
+            let f = laid.frame;
+            for &w in &walls {
+                let (s, t) = f.st(w.x, w.y);
+                assert!(
+                    !(t.abs() < f.half - 1.0 && s > -f.cut - 4.0 && s < 1.0),
+                    "a wall across the top of {:?} at {w} (s {s}, t {t})",
+                    laid.ramp.edges
+                );
+                if laid.spread > 0.0 && t.abs() < laid.span() && s > -6.0 && s < 2.0 {
+                    assert!(
+                        off_curve(w) < 1.2,
+                        "a wall before the curve beside the natural ramp at {w} (s {s}, t {t})"
+                    );
+                }
+            }
+        }
+    }
+
     /// A void in a plateau: its floor sinks to the abyss's depth under the rim, and the
     /// ledge's walls end a little past where the abyss swallows them.
     #[test]

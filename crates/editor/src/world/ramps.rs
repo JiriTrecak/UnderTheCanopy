@@ -295,7 +295,8 @@ pub fn panel(
     let Some(r) = blocks.ramps.get(index).copied() else {
         return;
     };
-    super::strip::heading(ui, "Select", "Ramp");
+    let over = session.blocks.category.over(session.blocks.mode);
+    super::strip::heading(ui, over, "Ramp");
     let laid = r.laid(&blocks);
     let levels = laid.top.saturating_sub(laid.bottom);
     ui.label(

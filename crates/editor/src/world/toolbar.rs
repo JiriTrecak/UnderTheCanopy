@@ -10,7 +10,7 @@
 //! the view while their panel shows.
 
 use super::catalog::Section;
-use super::{BlockTool, Placing, State, View};
+use super::{BlockTool, Placing, State};
 use crate::icons::{self, Icon};
 use crate::theme::*;
 use canopy_content::map::blocks::BlockKind;
@@ -87,6 +87,7 @@ impl Mode {
         match self {
             Mode::Layout => &[
                 Category::Select,
+                Category::Measure,
                 Category::Outlines,
                 Category::Ramps,
                 Category::Rivers,
@@ -121,6 +122,8 @@ impl Mode {
 pub enum Category {
     #[default]
     Select,
+    /// Layout's Select with the walking distances and times between what is selected.
+    Measure,
     /// Layout's curves (D191).
     Outlines,
     /// Layout's ramps (D160).
@@ -145,8 +148,9 @@ pub enum Category {
 }
 
 impl Category {
-    pub const ALL: [Category; 16] = [
+    pub const ALL: [Category; 17] = [
         Category::Select,
+        Category::Measure,
         Category::Outlines,
         Category::Ramps,
         Category::Rivers,
@@ -167,6 +171,7 @@ impl Category {
     pub fn name(self) -> &'static str {
         match self {
             Category::Select => "Select",
+            Category::Measure => "Measure",
             Category::Outlines => "Outlines",
             Category::Ramps => "Ramps",
             Category::Rivers => "Rivers",
@@ -194,6 +199,7 @@ impl Category {
     fn icon(self) -> Icon {
         match self {
             Category::Select => Icon::Select,
+            Category::Measure => Icon::Measure,
             Category::Ground => Icon::Ground,
             Category::Foliage => Icon::Foliage,
             Category::Doodads => Icon::Doodads,
@@ -207,6 +213,9 @@ impl Category {
         match self {
             Category::Select => {
                 "Click, Shift-click or drag a box to select; drag to move, Q and E turn, Delete removes"
+            }
+            Category::Measure => {
+                "Select, with the walk between what is selected and its time at a hero's speed (Shift S)"
             }
             Category::Ground => "The ground's soils, the cliffs' faces and ground details",
             Category::Foliage => "Grass, plants and scattered ground cover",
@@ -223,7 +232,8 @@ impl Category {
         match self {
             Category::Select | Category::Map => &Mode::ALL,
             Category::Debug => &[Mode::Terrain, Mode::Detail],
-            Category::Outlines
+            Category::Measure
+            | Category::Outlines
             | Category::Ramps
             | Category::Rivers
             | Category::Hills
@@ -252,7 +262,7 @@ impl Category {
             Category::Ground => &[Sub::Soil, Sub::CliffFace, Sub::Details],
             Category::Foliage => &[Sub::Grass, Sub::Plants, Sub::Scatter, Sub::Patch],
             Category::Doodads => &[Sub::Gameplay, Sub::Scenery, Sub::Lights, Sub::Cameras],
-            Category::Select | Category::Map | Category::Debug => &[],
+            Category::Select | Category::Measure | Category::Map | Category::Debug => &[],
         }
     }
 
@@ -558,12 +568,14 @@ pub fn sub(state: &State) -> Option<Sub> {
     }
 }
 
-/// Keeps the category, subtool and mode with the tool (Map and Debug keep Select
-/// working), and remembers what the subtool holds.
+/// Keeps the category, subtool and mode with the tool (Map, Debug and Measure keep
+/// Select working), and remembers what the subtool holds.
 pub fn reconcile(state: &mut State) {
     let (category, sub) = home(state);
-    let passive = matches!(state.category, Category::Map | Category::Debug)
-        && state.tool == BlockTool::Select;
+    let passive = matches!(
+        state.category,
+        Category::Map | Category::Debug | Category::Measure
+    ) && state.tool == BlockTool::Select;
     if !passive {
         // A tool the mode shown has no place for shows its own mode (its view kept).
         if !category.modes().contains(&state.mode) {
@@ -610,8 +622,8 @@ pub fn reconcile(state: &mut State) {
     }
 }
 
-/// Shows `mode` with the tool it last held; Terrain shows the blocks and Detail the
-/// generated world (the split view and pathing stay as they are).
+/// Shows `mode` with the tool it last held and its own view: Layout its sheet, Terrain
+/// the blocks, Detail the generated world (Keep detail and pathing stay as they are).
 pub fn enter_mode(state: &mut State, mode: Mode) {
     if state.mode == mode {
         return;
@@ -620,19 +632,12 @@ pub fn enter_mode(state: &mut State, mode: Mode) {
     state.mode = mode;
     let category = state.memory.modes[mode.index()];
     enter(state, category);
-    let view = match (mode, state.view) {
-        (Mode::Terrain, View::Generated) => Some(View::Blocks),
-        (Mode::Detail, View::Blocks) => Some(View::Generated),
-        _ => None,
-    };
-    if let Some(view) = view
-        && state.set_view(view)
-    {
+    if state.settle_view() {
         state.restage = true;
     }
 }
 
-/// Picks `category`: its last subtool, or Select for Select, Map and Debug.
+/// Picks `category`: its last subtool, or Select for Select, Measure, Map and Debug.
 pub fn enter(state: &mut State, category: Category) {
     if !category.modes().contains(&state.mode) {
         state.mode = category.modes()[0];
@@ -834,6 +839,11 @@ pub(super) fn show(ctx: &egui::Context, state: &mut State, root: &str, view: Rec
     let mut chosen = None;
     let mut at = None;
     let categories = state.mode.categories();
+    // Select (and Layout's Measure under it) apart from the mode's tools.
+    let tools_from = categories
+        .iter()
+        .position(|c| !matches!(c, Category::Select | Category::Measure))
+        .unwrap_or(1);
     let bar = egui::Area::new(Id::new(("map-toolbar", root)))
         .order(Order::Foreground)
         .pivot(Align2::LEFT_CENTER)
@@ -846,7 +856,7 @@ pub(super) fn show(ctx: &egui::Context, state: &mut State, root: &str, view: Rec
                     ui.spacing_mut().item_spacing = vec2(0.0, 3.0);
                     ui.vertical(|ui| {
                         for (i, &category) in categories.iter().enumerate() {
-                            if i == 1 || category == Category::Map {
+                            if i == tools_from || category == Category::Map {
                                 separator(ui);
                             }
                             let on = state.category == category;
@@ -944,5 +954,12 @@ mod tests {
         assert_eq!(state.tool, BlockTool::Select);
         enter_mode(&mut state, Mode::Terrain);
         assert_eq!(state.tool, BlockTool::Raise);
+        // Measure is Layout's Select, kept while Select is the tool.
+        enter(&mut state, Category::Measure);
+        reconcile(&mut state);
+        assert_eq!(
+            (state.mode, state.category, state.tool),
+            (Mode::Layout, Category::Measure, BlockTool::Select)
+        );
     }
 }

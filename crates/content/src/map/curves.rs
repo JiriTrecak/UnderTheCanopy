@@ -249,12 +249,84 @@ impl EdgeRamp {
         }
     }
 
-    /// Its ground laid on `blocks` (its outline `o`).
+    /// Its ground laid on `blocks` (its outline `o`), its back running to the curve.
     pub fn laid(&self, blocks: &Blocks, o: &Outline) -> ramp::Laid {
         let frame = self.frame(o);
         let top = ramp::block_at(blocks, frame.world(-1.0, 0.0)).level;
         let bottom = ramp::block_at(blocks, frame.world(frame.front() + 1.0, 0.0)).level;
-        ramp::Laid::framed(self.nominal(&frame), frame, top, bottom)
+        let mut laid = ramp::Laid::framed(self.nominal(&frame), frame, top, bottom);
+        laid.back = self.back(&laid, o);
+        laid
+    }
+
+    /// How far behind `laid`'s top the higher side of `o` starts, across its ground: where
+    /// the curve bends away behind its straight top (a convex edge), the ground between
+    /// them is the ramp's (D191). Straight across from the top, the first crossing of the
+    /// curve, when the top lies on the lower side (outside the outline for a ramp falling
+    /// out, inside for one falling in) and the curve is no further back than the ramp's
+    /// ground is wide (no reaching round a bend for ground the ramp does not face).
+    fn back(&self, laid: &ramp::Laid, o: &Outline) -> ramp::Back {
+        let f = &laid.frame;
+        let span = f64::from(laid.span());
+        let step = f64::from(ramp::BACK_STEP);
+        let count = (2.0 * span / step).floor() as usize + 1;
+        let from = -span;
+        let t_of = |k: usize| from + k as f64 * step;
+        // Every crossing of the curve with each line across (`s` where it crosses).
+        let mut crossings: Vec<Vec<f64>> = vec![Vec::new(); count];
+        let (origin, d, n) = (
+            [f64::from(f.origin[0]), f64::from(f.origin[1])],
+            [f64::from(f.d[0]), f64::from(f.d[1])],
+            [f64::from(f.n[0]), f64::from(f.n[1])],
+        );
+        let st = |p: V| {
+            let (x, z) = (p[0] - origin[0], p[1] - origin[1]);
+            (x * d[0] + z * d[1], x * n[0] + z * n[1])
+        };
+        let curve: Vec<(f64, f64)> = o.curve().iter().map(|c| st(c.p)).collect();
+        for k in 0..curve.len() {
+            let (a, b) = (curve[k], curve[(k + 1) % curve.len()]);
+            let (lo, hi) = (a.1.min(b.1), a.1.max(b.1));
+            if hi < from || lo > -from || a.1 == b.1 {
+                continue;
+            }
+            let first = (((lo - from) / step).ceil().max(0.0)) as usize;
+            for (i, line) in crossings.iter_mut().enumerate().skip(first) {
+                let t = t_of(i);
+                if t > hi {
+                    break;
+                }
+                if (a.1 > t) != (b.1 > t) {
+                    line.push(a.0 + (t - a.1) * (b.0 - a.0) / (b.1 - a.1));
+                }
+            }
+        }
+        let depth = crossings
+            .iter()
+            .enumerate()
+            .map(|(i, line)| {
+                let top = f64::from(laid.top(t_of(i) as f32));
+                let inside = line.iter().filter(|&&s| s > top).count() % 2 == 1;
+                let higher = match self.direction {
+                    Direction::Out => inside,
+                    Direction::In => !inside,
+                };
+                if higher {
+                    return 0.0;
+                }
+                line.iter()
+                    .copied()
+                    .filter(|&s| s < top)
+                    .reduce(f64::max)
+                    .map(|edge| top - edge)
+                    .filter(|&depth| depth <= span)
+                    .unwrap_or(0.0) as f32
+            })
+            .collect();
+        ramp::Back {
+            from: from as f32,
+            depth,
+        }
     }
 }
 
@@ -317,7 +389,11 @@ pub fn edge_fit(
             }
             // Within a metre of the curve its cells may lie either side; beyond it, the
             // ground it is cut into and the ground it stands on.
-            if made == ramp::MIDDLE && s < -1.0 && (!open(block.kind) || block.level != high.level)
+            // (Its back, behind its top, lies on the lower side by its making.)
+            if made == ramp::MIDDLE
+                && s < -1.0
+                && s > -f.cut
+                && (!open(block.kind) || block.level != high.level)
             {
                 return Err("Needs open ground where it is cut in".into());
             }
@@ -1310,6 +1386,80 @@ mod tests {
             b.curves.ramps.clear();
         });
         assert_eq!(back.heights, before.heights);
+    }
+
+    /// The ground at world (`x`, `z`), bilinear between its vertices.
+    fn ground(t: &TerrainData, x: f32, z: f32) -> f32 {
+        let (x0, z0) = (x.floor(), z.floor());
+        let (fx, fz) = (x - x0, z - z0);
+        let h = |dx: f32, dz: f32| height(t, x0 + dx, z0 + dz);
+        let top = h(0.0, 0.0) + (h(1.0, 0.0) - h(0.0, 0.0)) * fx;
+        let bottom = h(0.0, 1.0) + (h(1.0, 1.0) - h(0.0, 1.0)) * fx;
+        top + (bottom - top) * fz
+    }
+
+    /// A ramp on a round plateau runs back to its curve: across its whole ground, from the
+    /// plateau out over its top, the ground only falls, so no low ground is left between
+    /// the curve and the ramp (straight and natural, out of a plateau and into a hollow).
+    #[test]
+    fn a_ramp_on_a_round_outline_meets_its_curve() {
+        let mut blocks = Blocks::flat(160);
+        let ramp = |outline: &str, along: f32, width: u8, length: u8, edges, direction| EdgeRamp {
+            outline: outline.into(),
+            along,
+            width,
+            length,
+            cut: 0,
+            edges,
+            direction,
+        };
+        let t = commit(&mut blocks, |b| {
+            b.outlines = vec![
+                circle("p", 50.0, 60.0, 20.0, 12, 2),
+                circle("h", 112.0, 100.0, 22.0, 12, 0),
+            ];
+            b.curves.ramps = vec![
+                ramp("p", 3.0, 10, 12, Edges::Natural, Direction::Out),
+                ramp("p", 9.0, 8, 12, Edges::Straight, Direction::Out),
+                ramp("h", 9.0, 10, 10, Edges::Natural, Direction::In),
+            ];
+        });
+        assert!(
+            ramp_problems(&blocks).is_empty(),
+            "{:?}",
+            ramp_problems(&blocks)
+        );
+        for laid in blocks.laid_ramps() {
+            let f = laid.frame;
+            let span = laid.span();
+            // (Its outermost metre averages the spill's last centimetres with the plain.)
+            let mut k = -span + 1.0;
+            while k < span - 1.0 {
+                let mut lowest = f32::MAX;
+                let mut s = -6.0;
+                while s <= 1.0 {
+                    let [x, z] = f.world(s, k);
+                    let h = ground(&t, x, z);
+                    assert!(
+                        h <= lowest + 0.05,
+                        "{:?} rises again at s {s}, t {k}: {h} after {lowest}",
+                        laid.ramp.fall
+                    );
+                    lowest = lowest.min(h);
+                    s += 0.25;
+                }
+                k += 0.5;
+            }
+        }
+        // Its back is raised only where the curve leaves low ground behind its top: the
+        // round plateau's ramps have one, the hollow's (a concave edge for its top) none.
+        let backs: Vec<f32> = blocks
+            .laid_ramps()
+            .iter()
+            .map(|l| l.back.deepest())
+            .collect();
+        assert!(backs[0] > 1.0 && backs[1] > 0.3, "{backs:?}");
+        assert_eq!(backs[2], 0.0);
     }
 
     /// Ramps on outlines refuse what they cannot stand on: too short, falling into the

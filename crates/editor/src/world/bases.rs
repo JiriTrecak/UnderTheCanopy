@@ -398,6 +398,27 @@ pub fn place_settings(ui: &mut egui::Ui, session: &mut Session) {
     });
 }
 
+/// How far (`x`, `z`) lies from the playable area's nearer side across and its nearer
+/// side down, named ("Top 34.5 m · Right 29.5 m"), so mirrored bases can be matched.
+pub fn edges(area: canopy_content::map::Playable, x: f64, z: f64) -> String {
+    let (left, top) = (x - f64::from(area.x), z - f64::from(area.z));
+    let (right, bottom) = (
+        f64::from(area.x + area.width) - x,
+        f64::from(area.z + area.height) - z,
+    );
+    let (down, down_name) = if top <= bottom {
+        (top, "Top")
+    } else {
+        (bottom, "Bottom")
+    };
+    let (across, across_name) = if left <= right {
+        (left, "Left")
+    } else {
+        (right, "Right")
+    };
+    format!("{down_name} {down:.1} m · {across_name} {across:.1} m")
+}
+
 /// The selected base's panel: kind and player, fruit kind, Nectar, decal and turn; each
 /// change one undo step.
 pub fn panel(
@@ -528,6 +549,11 @@ pub fn panel(
     ui.add_space(6.0);
     ui.label(
         egui::RichText::new(format!("Hall spot {} , {}", base.x, base.z))
+            .size(11.5)
+            .color(MUTED),
+    );
+    ui.label(
+        egui::RichText::new(edges(map.playable_area(), base.x, base.z))
             .size(11.5)
             .color(MUTED),
     );

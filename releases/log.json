@@ -97,7 +97,8 @@
       "Baked light: cliff feet and narrow canyons sit in soft shade, and sunlit ground warms what stands near it.",
       "Map editor: rivers fall wherever they drop more than a metre within two, and the River panel points out steep stretches that do not.",
       "Map editor: scatter sets can size each piece on its own and dress rock tops.",
-      "Map editor: new maps start with two main bases, and the map check names every place armies cannot reach."
+      "Map editor: new maps start with two main bases, and the map check names every place armies cannot reach.",
+      "Map editor: Measure shows the walking distance and time between selected places; Keep detail shows the finished world beside Layout and Terrain; levels pick from a dropdown."
     ],
     "fixed": [
       "Changing a map's weather or time of day in the editor no longer resets its atmosphere.",
@@ -115,7 +116,9 @@
       "No flat dark slabs show beside cliffs where they meet hills, tilted ground or water.",
       "Dark gaps no longer show along the foot of cliffs.",
       "Units ordered to an unreachable spot walk to the nearest point they can reach.",
-      "Riverbanks and cliff tops beside water no longer show a strip of riverbed."
+      "Riverbanks and cliff tops beside water no longer show a strip of riverbed.",
+      "Map editor: ramps can be selected again; the Ramps tool picks a ramp you click instead of laying another.",
+      "Ramps on rounded cliffs meet the cliff cleanly: no low gaps or stray wall stubs beside their top."
     ],
     "knownIssues": [
       "Maps no longer grow generated ground cover, rubble or scenery; hand-placed dressing comes next.",

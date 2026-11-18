@@ -408,6 +408,40 @@ fn ramps_of(blocks: &Blocks, id: &str) -> Vec<usize> {
         .collect()
 }
 
+/// The ramp on an outline whose ground lies under world point `at` (the last laid first):
+/// its outline's id and its index among that outline's ramps.
+pub fn ramp_under(blocks: &Blocks, at: [f32; 2]) -> Option<(String, usize)> {
+    blocks
+        .curves
+        .ramps
+        .iter()
+        .enumerate()
+        .rev()
+        .find_map(|(g, r)| {
+            let o = blocks
+                .outlines
+                .iter()
+                .find(|o| o.id == r.outline && o.points.len() >= 3)?;
+            let f = r.frame(o);
+            let (s, t) = f.st(at[0], at[1]);
+            let inside = s >= -f.cut - 0.5 && s <= f.front() + 0.5 && t.abs() <= f.half + 0.5;
+            let k = ramps_of(blocks, &o.id).iter().position(|&x| x == g)?;
+            inside.then(|| (o.id.clone(), k))
+        })
+}
+
+/// Holds ramp `k` of outline `id` in the Outlines tool (its panel, a drag along the curve,
+/// Delete), which it takes up.
+pub fn hold_ramp(session: &mut Session, id: &str, k: usize) {
+    super::toolbar::enter_sub(&mut session.blocks, super::toolbar::Sub::Outlines);
+    let state = &mut session.blocks.outline;
+    state.drawing.clear();
+    state.armed = false;
+    state.select(Some(id.to_string()));
+    state.ramp = Some(k);
+    session.blocks.ramp_selected = None;
+}
+
 /// Whether ramp `r` stands on `blocks` beside the other ramps (all but ramp `skip` among
 /// the ramps on outlines), and the levels it joins.
 pub fn ramp_fits(blocks: &Blocks, r: &EdgeRamp, skip: Option<usize>) -> Result<(u8, u8), String> {
@@ -544,6 +578,52 @@ pub fn level_name(level: u8) -> String {
     format!("Level {level} · {height} m")
 }
 
+/// The level picker: a dropdown of the levels named with their heights ("Level 2 · 6 m");
+/// reached by Tab, the up and down arrows raise and lower the level. The level chosen
+/// when it changed.
+pub fn level_picker(ui: &mut egui::Ui, level: u8) -> Option<u8> {
+    let names: Vec<(u8, String)> = (0..=MAX_LEVEL).map(|l| (l, level_name(l))).collect();
+    let mut chosen = None;
+    let width = ui.available_width();
+    let response = egui::ComboBox::from_id_salt("outline level")
+        .selected_text(egui::RichText::new(level_name(level)).size(12.5))
+        .width(width)
+        .height(420.0)
+        .show_ui(ui, |ui| {
+            for (value, name) in &names {
+                if ui.selectable_label(*value == level, name).clicked() {
+                    chosen = Some(*value);
+                }
+            }
+        })
+        .response;
+    response.widget_info(|| {
+        let mut info = egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, true, "Level");
+        info.current_text_value = Some(level_name(level));
+        info
+    });
+    // Reached by Tab, it takes the arrows (instead of moving the focus on).
+    if response.has_focus() {
+        ui.memory_mut(|m| {
+            m.set_focus_lock_filter(
+                response.id,
+                egui::EventFilter {
+                    vertical_arrows: true,
+                    ..Default::default()
+                },
+            );
+        });
+        let step = ui.input_mut(|i| {
+            i32::from(i.consume_key(egui::Modifiers::NONE, egui::Key::ArrowUp))
+                - i32::from(i.consume_key(egui::Modifiers::NONE, egui::Key::ArrowDown))
+        });
+        if step != 0 {
+            chosen = Some((i32::from(level) + step).clamp(0, i32::from(MAX_LEVEL)) as u8);
+        }
+    }
+    chosen.filter(|c| *c != level)
+}
+
 /// Records a change's outcome: its step, or why it was refused.
 fn done(session: &mut Session, result: Result<Option<Edit>, String>, edits: &mut Vec<Edit>) {
     match result {
@@ -650,9 +730,7 @@ pub fn panel(ui: &mut egui::Ui, session: &mut Session, edits: &mut Vec<Edit>) {
         );
     } else {
         section(ui, "Level");
-        let names: Vec<(u8, String)> = (0..=MAX_LEVEL).map(|l| (l, level_name(l))).collect();
-        let options: Vec<(u8, &str)> = names.iter().map(|(l, n)| (*l, n.as_str())).collect();
-        if let Some(chosen) = segments(ui, level, &options) {
+        if let Some(chosen) = level_picker(ui, level) {
             match &held {
                 Some(o) => {
                     let result = change(session, &o.id, Change::Level(chosen));

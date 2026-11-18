@@ -131,7 +131,9 @@ pub fn show(
             match session.blocks.category {
                 Category::Map => map_settings(ui, session, content, docs, package, &mut edits),
                 Category::Debug => debug(ui, session),
-                Category::Select => select(ui, session, content, docs, &mut edits),
+                Category::Select | Category::Measure => {
+                    select(ui, session, content, docs, &mut edits)
+                }
                 _ => match super::toolbar::sub(&session.blocks) {
                     Some(Sub::Lights) => {
                         super::strip::heading(ui, "Doodads", "Lights");
@@ -148,6 +150,15 @@ pub fn show(
                     Some(Sub::Outlines) => super::outlines::panel(ui, session, &mut edits),
                     Some(Sub::Rivers) => super::rivers::panel(ui, session, &mut edits),
                     Some(Sub::Hills) => super::hills::panel(ui, session, &mut edits),
+                    // The Ramp tool holding a ramp (a click on one): its panel.
+                    Some(Sub::Ramps | Sub::Edges)
+                        if session.blocks.tool == super::BlockTool::Ramp
+                            && session.blocks.ramp_selected.is_some() =>
+                    {
+                        if let Some(index) = session.blocks.ramp_selected {
+                            super::ramps::panel(ui, session, index, &mut edits);
+                        }
+                    }
                     Some(sub) => super::strip::panel(ui, session, sub),
                     None => {}
                 },
@@ -539,8 +550,21 @@ fn select(
         super::ramps::panel(ui, session, index, edits);
         return;
     }
+    let measuring = super::layout::measuring(&session.blocks);
     if items.is_empty() {
-        super::strip::heading(ui, "Select", "Nothing selected");
+        if measuring {
+            super::strip::heading(ui, "Layout", "Measure");
+            ui.label(
+                RichText::new(
+                    "Select places to measure the walk between them; one alone, its walk to every start.",
+                )
+                .size(11.5)
+                .color(MUTED),
+            );
+            hero_speed(ui, content);
+        } else {
+            super::strip::heading(ui, "Select", "Nothing selected");
+        }
         ui.label(
             RichText::new(
                 "Click a start, unit, building, prop, camera or ramp; drag a box round several; Shift adds or removes.",
@@ -564,6 +588,9 @@ fn select(
         ui.add_space(8.0);
         super::strip::precision(ui, session);
         return;
+    }
+    if measuring {
+        measures(ui, session, content);
     }
     // What to do with it: turn, delete, how it snaps.
     ui.horizontal(|ui| {
@@ -597,6 +624,43 @@ fn select(
     if let Some(content) = content {
         selection(ui, session, content, docs, edits);
     }
+}
+
+/// The hero speed Measure's walk times are taken at.
+fn hero_speed(ui: &mut Ui, content: Option<&canopy_content::Content>) {
+    let text = match content.and_then(super::layout::hero_speed) {
+        Some(v) => format!("Walk times at a hero's speed, {v:.1} m/s."),
+        None => "No hero walks: no walk times.".to_string(),
+    };
+    ui.label(RichText::new(text).size(11.5).color(FAINT));
+}
+
+/// Measure's walks between what is selected: from, to, length and walk time.
+fn measures(ui: &mut Ui, session: &Session, content: Option<&canopy_content::Content>) {
+    super::strip::heading(ui, "Layout", "Measure");
+    let walks = session.blocks.layout.measured();
+    if walks.is_empty() {
+        ui.label(RichText::new("Measuring…").size(11.5).color(MUTED));
+    }
+    let speed = content.and_then(super::layout::hero_speed);
+    for (from, to, metres, _) in &walks {
+        ui.horizontal(|ui| {
+            ui.label(
+                RichText::new(format!("{from} → {to}"))
+                    .size(11.5)
+                    .color(SOFT),
+            );
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.label(
+                    RichText::new(super::layout::walk_label(*metres, speed))
+                        .size(11.5)
+                        .color(TEXT),
+                );
+            });
+        });
+    }
+    hero_speed(ui, content);
+    ui.add_space(10.0);
 }
 
 /// An atmosphere the picker offers: id, name, what it is about.
