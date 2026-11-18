@@ -228,31 +228,6 @@
       "radius": 0.88
     },
     {
-      "scenery": "scenery.ancient.stone-05",
-      "weight": 1,
-      "radius": 0.95
-    },
-    {
-      "scenery": "scenery.ancient.stone-05-v1",
-      "weight": 1,
-      "radius": 0.95
-    },
-    {
-      "scenery": "scenery.ancient.stone-05-v2",
-      "weight": 1,
-      "radius": 1.11
-    },
-    {
-      "scenery": "scenery.ancient.stone-05-v3",
-      "weight": 1,
-      "radius": 1.11
-    },
-    {
-      "scenery": "scenery.ancient.stone-05-v4",
-      "weight": 1,
-      "radius": 1.11
-    },
-    {
       "scenery": "scenery.ancient.stone-06",
       "weight": 1,
       "radius": 0.83
@@ -279,8 +254,8 @@
     }
   ],
   "scale": [
-    3.0,
-    6.5
+    2.5,
+    4.5
   ],
   "onClosed": true
 }

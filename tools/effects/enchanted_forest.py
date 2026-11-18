@@ -38,26 +38,26 @@ def effect(id, name, description, graphs, ticks=240):
 
 def fireflies():
     flies = layer('flies', 'Fireflies', [
-        ('spawner', {'mode': 'stream', 'rate': 5, 'duration': 0.0, 'delay': 0.0, 'life': [4.0, 7.5]}),
+        ('spawner', {'mode': 'stream', 'rate': 9, 'duration': 0.0, 'delay': 0.0, 'life': [4.0, 7.5]}),
         ('shape', {'shape': 'cylinder', 'radius': 9.0, 'height': 3.0, 'offset': [0, 0.6, 0]}),
         ('launch', {'direction': 'up', 'speed': [0.05, 0.3]}),
         ('physics', {'gravity': [0, 0.02, 0], 'drag': 0.8}),
         ('turbulence', {'strength': 1.6, 'scale': 4.0, 'speed': 0.35}),
-        ('sizeOverLife', {'size': [0.22, 0.42], 'curve': TWINKLE}),
+        ('sizeOverLife', {'size': [0.5, 0.85], 'curve': TWINKLE}),
         ('colourOverLife', {'gradient': curve((0, (0, 0, 0, 0)), (0.1, (0.55, 1.35, 1.1, 1)),
                                               (0.85, (0.35, 1.1, 1.2, 1)), (1, (0.05, 0.3, 0.4, 0))),
-                            'brightness': [2.0, 6.0], 'shift': [0, 0.25, 1.4]}),
+                            'brightness': [3.0, 8.0], 'shift': [0, 0.25, 1.6]}),
         ('billboard', {'texture': FX + 'pin-dot'}),
     ])
     glow = layer('glow', 'Glow', [
-        ('spawner', {'mode': 'stream', 'rate': 1.6, 'duration': 0.0, 'delay': 0.0, 'life': [3.0, 6.0]}),
+        ('spawner', {'mode': 'stream', 'rate': 3.5, 'duration': 0.0, 'delay': 0.0, 'life': [3.0, 6.0]}),
         ('shape', {'shape': 'cylinder', 'radius': 8.0, 'height': 2.6, 'offset': [0, 0.8, 0]}),
         ('physics', {'drag': 0.8}),
         ('turbulence', {'strength': 1.2, 'scale': 4.0, 'speed': 0.3}),
-        ('sizeOverLife', {'size': [0.7, 1.2], 'curve': TWINKLE}),
+        ('sizeOverLife', {'size': [1.5, 2.4], 'curve': TWINKLE}),
         ('colourOverLife', {'gradient': curve((0, (0, 0, 0, 0)), (0.15, (0.4, 1.2, 1.1, 1)),
                                               (1, (0.05, 0.25, 0.35, 0))),
-                            'brightness': [0.5, 1.2], 'shift': [0, 0.2, 0.8]}),
+                            'brightness': [0.7, 1.4], 'shift': [0, 0.2, 0.9]}),
         ('billboard', {'texture': FX + 'soft-dot-tight'}),
     ])
     return effect('fireflies', 'Fireflies', 'Cold fireflies drifting low over the flowers.', [flies, glow], 300)
@@ -65,12 +65,12 @@ def fireflies():
 
 def spores():
     rising = layer('spores', 'Spores', [
-        ('spawner', {'mode': 'stream', 'rate': 3.0, 'duration': 0.0, 'delay': 0.0, 'life': [3.0, 5.0]}),
-        ('shape', {'shape': 'disc', 'radius': 1.8, 'offset': [0, 0.6, 0]}),
+        ('spawner', {'mode': 'stream', 'rate': 6.0, 'duration': 0.0, 'delay': 0.0, 'life': [3.0, 5.0]}),
+        ('shape', {'shape': 'disc', 'radius': 2.4, 'offset': [0, 0.6, 0]}),
         ('launch', {'direction': 'up', 'speed': [0.25, 0.6]}),
         ('physics', {'gravity': [0, 0.12, 0], 'drag': 0.4}),
         ('turbulence', {'strength': 0.7, 'scale': 2.5, 'speed': 0.4}),
-        ('sizeOverLife', {'size': [0.12, 0.26], 'curve': TWINKLE}),
+        ('sizeOverLife', {'size': [0.28, 0.5], 'curve': TWINKLE}),
         ('colourOverLife', {'gradient': curve((0, (0, 0, 0, 0)), (0.15, (0.45, 1.15, 1.7, 1)),
                                               (0.7, (0.25, 0.75, 1.4, 0.8)), (1, (0.05, 0.15, 0.45, 0))),
                             'brightness': [1.5, 4.5], 'shift': [0, 0.2, 1.4]}),
@@ -116,33 +116,53 @@ def wisps():
 
 
 def spirit_flame():
-    """The torch's flame, its fire turned cold: cyan to white at the core."""
-    torch = json.load(open(os.path.join(ROOT, 'base', 'effects', 'fire', 'torch.json')))
-    out = copy.deepcopy(torch)
-
-    def cold(v):
-        if len(v) < 3:
-            return v
-        r, g, b = v[0], v[1], v[2]
-        return [round(b * 0.6, 3), round(max(g, r * 0.78), 3), round(max(r, b) * 1.05, 3)] + list(v[3:])
-
-    def walk(node):
-        if isinstance(node, dict):
-            if 'gradient' in node and isinstance(node['gradient'], dict):
-                for key in node['gradient'].get('keys', []):
-                    key['v'] = cold(key['v'])
-            for value in node.values():
-                walk(value)
-        elif isinstance(node, list):
-            for value in node:
-                walk(value)
-
-    walk(out)
-    out['id'] = 'effect.environment.spirit-flame'
-    out['name'] = 'Spirit flame'
-    out['description'] = 'A cold blue flame burning in an old brazier.'
-    out['loop'] = True
-    return out
+    """A cold flame: a white-cyan heart, wisps licking up, sparks, a pale halo."""
+    heart = layer('heart', 'Heart', [
+        ('spawner', {'mode': 'stream', 'rate': 7, 'duration': 0.0, 'delay': 0.0, 'life': [0.5, 0.9]}),
+        ('shape', {'shape': 'disc', 'radius': 0.25, 'offset': [0, 0.2, 0]}),
+        ('launch', {'direction': 'up', 'speed': [0.8, 1.4]}),
+        ('physics', {'drag': 0.6}),
+        ('sizeOverLife', {'size': [0.9, 1.4], 'curve': curve((0, 0.6), (0.25, 1.0), (1, 0.3))}),
+        ('colourOverLife', {'gradient': curve((0, (0, 0, 0, 0)), (0.2, (0.85, 1.25, 1.7, 1)),
+                                              (0.7, (0.35, 0.85, 1.5, 0.8)), (1, (0.05, 0.2, 0.5, 0))),
+                            'brightness': [1.8, 2.8], 'shift': [0, 0.15, 1.0]}),
+        ('billboard', {'texture': FX + 'soft-dot-tight'}),
+    ])
+    tongues = layer('tongues', 'Tongues', [
+        ('spawner', {'mode': 'stream', 'rate': 16, 'duration': 0.0, 'delay': 0.0, 'life': [0.4, 0.8]}),
+        ('shape', {'shape': 'disc', 'radius': 0.35, 'offset': [0, 0.25, 0]}),
+        ('launch', {'direction': 'up', 'speed': [1.8, 3.2]}),
+        ('physics', {'gravity': [0, 0.8, 0], 'drag': 0.8}),
+        ('turbulence', {'strength': 1.4, 'scale': 1.2, 'speed': 1.4}),
+        ('sizeOverLife', {'size': [0.45, 0.8], 'curve': curve((0, 0.4), (0.3, 1.0), (1, 0.2)), 'stretch': 0.5}),
+        ('colourOverLife', {'gradient': curve((0, (0, 0, 0, 0)), (0.15, (0.6, 1.15, 1.7, 1)),
+                                              (0.6, (0.2, 0.7, 1.4, 0.8)), (1, (0.03, 0.12, 0.4, 0))),
+                            'brightness': [1.4, 2.6], 'shift': [0, 0.2, 1.2]}),
+        ('billboard', {'texture': FX + 'soft-beam-thin', 'facing': 'velocity'}),
+    ])
+    sparks = layer('sparks', 'Sparks', [
+        ('spawner', {'mode': 'stream', 'rate': 6, 'duration': 0.0, 'delay': 0.0, 'life': [0.9, 1.8]}),
+        ('shape', {'shape': 'disc', 'radius': 0.4, 'offset': [0, 0.4, 0]}),
+        ('launch', {'direction': 'up', 'speed': [1.5, 3.0]}),
+        ('physics', {'gravity': [0, 0.3, 0], 'drag': 0.9}),
+        ('turbulence', {'strength': 1.6, 'scale': 1.5, 'speed': 1.0}),
+        ('sizeOverLife', {'size': [0.1, 0.2], 'curve': TWINKLE}),
+        ('colourOverLife', {'gradient': curve((0, (0, 0, 0, 0)), (0.1, (0.8, 1.3, 1.9, 1)),
+                                              (1, (0.1, 0.3, 0.7, 0))),
+                            'brightness': [2.0, 5.0], 'shift': [0, 0.2, 1.4]}),
+        ('billboard', {'texture': FX + 'pin-dot'}),
+    ])
+    halo = layer('halo', 'Halo', [
+        ('spawner', {'mode': 'stream', 'rate': 1.2, 'duration': 0.0, 'delay': 0.0, 'life': [1.8, 2.4]}),
+        ('shape', {'shape': 'point', 'offset': [0, 0.6, 0]}),
+        ('sizeOverLife', {'size': [3.4, 4.2], 'curve': curve((0, 0.9), (0.5, 1.0), (1, 0.9))}),
+        ('colourOverLife', {'gradient': curve((0, (0, 0, 0, 0)), (0.3, (0.35, 0.8, 1.3, 1)),
+                                              (0.7, (0.35, 0.8, 1.3, 1)), (1, (0, 0, 0, 0))),
+                            'brightness': [0.22, 0.32], 'shift': [0, 0.1, 0.3]}),
+        ('billboard', {'texture': FX + 'soft-dot-wide'}),
+    ])
+    return effect('spirit-flame', 'Spirit flame', 'A cold blue flame burning in an old brazier.',
+                  [heart, tongues, sparks, halo], 120)
 
 
 def scenery():
@@ -150,11 +170,11 @@ def scenery():
     cyan, teal, pale = '#5fd8ff', '#46e0c8', '#a8e4ff'
     return [
         ('glow-mushrooms', 'Glowing mushrooms', 'mushrooms-01-01',
-         {'x': 0, 'y': 0.25, 'z': 0, 'color': cyan, 'intensity': 1.4, 'range': 1.1, 'falloff': 'linear',
+         {'x': 0, 'y': 0.25, 'z': 0, 'color': cyan, 'intensity': 2.4, 'range': 1.3, 'falloff': 'linear',
           'flicker': {'amount': 0.15, 'rate': 0.6}},
          [{'effect': 'effect.environment.glow-spores', 'y': 0.1}]),
         ('glow-mushrooms-tall', 'Glowing mushrooms, tall', 'mushrooms-02-01',
-         {'x': 0, 'y': 0.4, 'z': 0, 'color': cyan, 'intensity': 1.4, 'range': 1.0, 'falloff': 'linear',
+         {'x': 0, 'y': 0.4, 'z': 0, 'color': cyan, 'intensity': 2.4, 'range': 1.2, 'falloff': 'linear',
           'flicker': {'amount': 0.15, 'rate': 0.5}},
          [{'effect': 'effect.environment.glow-spores', 'y': 0.2}]),
         ('glow-flowers', 'Firefly flowers', 'flower-06-01',

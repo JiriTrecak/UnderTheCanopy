@@ -42,7 +42,8 @@
       "Map editor: draw lakes, rivers with waterfalls, hills and ramps as curves in Layout.",
       "Maps: shallow river stretches are fords units wade across.",
       "Map editor: a Skirt switch per outline stretch takes the rocks off its wall.",
-      "Enchanted Forest: an ancient forest of giant trees, ferns, glowing mushrooms and old stone ruins is the game's look."
+      "Enchanted Forest: an ancient forest of giant trees, ferns, glowing mushrooms and old stone ruins is the game's look.",
+      "Skirmish map: Silver Lake, four players round a moonlit lake in an ancient forest, with two rivers and four fords."
     ],
     "improved": [
       "Big battles run steadier: the simulation and falling bodies get priority, and settled bodies cost nothing",

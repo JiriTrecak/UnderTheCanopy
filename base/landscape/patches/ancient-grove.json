@@ -9,8 +9,8 @@
   },
   "bands": [
     {
-      "from": 12,
-      "cover": 0.42,
+      "from": 10,
+      "cover": 0.22,
       "scale": [
         3.0,
         5.0
@@ -22,17 +22,17 @@
         {
           "scenery": "scenery.ancient.tree-01",
           "weight": 3,
-          "radius": 4.03
+          "radius": 1.6
         },
         {
           "scenery": "scenery.ancient.tree-02",
           "weight": 3,
-          "radius": 5.06
+          "radius": 1.8
         },
         {
           "scenery": "scenery.ancient.tree-03",
           "weight": 2,
-          "radius": 7.98
+          "radius": 2.2
         }
       ]
     },
@@ -191,41 +191,6 @@
           "scenery": "scenery.ancient.plant-13-02",
           "weight": 1,
           "radius": 0.3
-        },
-        {
-          "scenery": "scenery.ancient.plant-14-01",
-          "weight": 1,
-          "radius": 0.3
-        },
-        {
-          "scenery": "scenery.ancient.plant-14-01-v1",
-          "weight": 1,
-          "radius": 0.3
-        },
-        {
-          "scenery": "scenery.ancient.plant-14-01-v2",
-          "weight": 1,
-          "radius": 0.3
-        },
-        {
-          "scenery": "scenery.ancient.plant-14-02",
-          "weight": 1,
-          "radius": 0.4
-        },
-        {
-          "scenery": "scenery.ancient.plant-15-01",
-          "weight": 1,
-          "radius": 0.3
-        },
-        {
-          "scenery": "scenery.ancient.plant-15-01-v1",
-          "weight": 1,
-          "radius": 0.3
-        },
-        {
-          "scenery": "scenery.ancient.plant-15-02",
-          "weight": 1,
-          "radius": 0.32
         },
         {
           "scenery": "scenery.ancient.plant-16",

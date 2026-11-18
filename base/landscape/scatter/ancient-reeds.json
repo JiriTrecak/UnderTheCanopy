@@ -1,0 +1,55 @@
+{
+  "id": "scatter.ancient-reeds",
+  "name": "Ancient reeds",
+  "pieces": [
+    {
+      "scenery": "scenery.ancient.plant-14-01",
+      "weight": 2,
+      "radius": 0.6
+    },
+    {
+      "scenery": "scenery.ancient.plant-14-01-v1",
+      "weight": 2,
+      "radius": 0.6
+    },
+    {
+      "scenery": "scenery.ancient.plant-14-01-v2",
+      "weight": 2,
+      "radius": 0.6
+    },
+    {
+      "scenery": "scenery.ancient.plant-14-02",
+      "weight": 2,
+      "radius": 0.6
+    },
+    {
+      "scenery": "scenery.ancient.plant-15-01",
+      "weight": 2,
+      "radius": 0.6
+    },
+    {
+      "scenery": "scenery.ancient.plant-15-01-v1",
+      "weight": 2,
+      "radius": 0.6
+    },
+    {
+      "scenery": "scenery.ancient.plant-15-02",
+      "weight": 2,
+      "radius": 0.6
+    },
+    {
+      "scenery": "scenery.ancient.grass-02",
+      "weight": 2,
+      "radius": 0.5
+    },
+    {
+      "scenery": "scenery.ancient.plant-13-01",
+      "weight": 1,
+      "radius": 0.5
+    }
+  ],
+  "scale": [
+    1.0,
+    1.5
+  ]
+}

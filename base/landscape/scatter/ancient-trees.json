@@ -5,17 +5,17 @@
     {
       "scenery": "scenery.ancient.tree-01",
       "weight": 3,
-      "radius": 4.03
+      "radius": 1.6
     },
     {
       "scenery": "scenery.ancient.tree-02",
       "weight": 2,
-      "radius": 5.06
+      "radius": 1.8
     },
     {
       "scenery": "scenery.ancient.tree-03",
       "weight": 1,
-      "radius": 7.98
+      "radius": 2.2
     },
     {
       "scenery": "scenery.ancient.bush-01",

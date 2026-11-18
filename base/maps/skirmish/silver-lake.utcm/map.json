@@ -1,0 +1,755 @@
+{
+  "biome": "enchanted-forest",
+  "camps": [
+    {
+      "aggression": "players",
+      "aggroRange": 4,
+      "home": {
+        "x": 156.0,
+        "y": 124.0
+      },
+      "id": "camp.0",
+      "leash": 9,
+      "members": [
+        "camp.0/1",
+        "camp.0/2"
+      ],
+      "lootPool": "loot.camp.easy"
+    },
+    {
+      "aggression": "players",
+      "aggroRange": 4,
+      "home": {
+        "x": 324.0,
+        "y": 124.0
+      },
+      "id": "camp.1",
+      "leash": 9,
+      "members": [
+        "camp.1/1",
+        "camp.1/2"
+      ],
+      "lootPool": "loot.camp.easy"
+    },
+    {
+      "aggression": "players",
+      "aggroRange": 4,
+      "home": {
+        "x": 156.0,
+        "y": 356.0
+      },
+      "id": "camp.2",
+      "leash": 9,
+      "members": [
+        "camp.2/1",
+        "camp.2/2"
+      ],
+      "lootPool": "loot.camp.easy"
+    },
+    {
+      "aggression": "players",
+      "aggroRange": 4,
+      "home": {
+        "x": 324.0,
+        "y": 356.0
+      },
+      "id": "camp.3",
+      "leash": 9,
+      "members": [
+        "camp.3/1",
+        "camp.3/2"
+      ],
+      "lootPool": "loot.camp.easy"
+    },
+    {
+      "aggression": "players",
+      "aggroRange": 4,
+      "home": {
+        "x": 182.0,
+        "y": 184.0
+      },
+      "id": "camp.4",
+      "leash": 9,
+      "members": [
+        "camp.4/1",
+        "camp.4/2",
+        "camp.4/3"
+      ],
+      "lootPool": "loot.camp.medium"
+    },
+    {
+      "aggression": "players",
+      "aggroRange": 4,
+      "home": {
+        "x": 298.0,
+        "y": 184.0
+      },
+      "id": "camp.5",
+      "leash": 9,
+      "members": [
+        "camp.5/1",
+        "camp.5/2",
+        "camp.5/3"
+      ],
+      "lootPool": "loot.camp.medium"
+    },
+    {
+      "aggression": "players",
+      "aggroRange": 4,
+      "home": {
+        "x": 182.0,
+        "y": 296.0
+      },
+      "id": "camp.6",
+      "leash": 9,
+      "members": [
+        "camp.6/1",
+        "camp.6/2",
+        "camp.6/3"
+      ],
+      "lootPool": "loot.camp.medium"
+    },
+    {
+      "aggression": "players",
+      "aggroRange": 4,
+      "home": {
+        "x": 298.0,
+        "y": 296.0
+      },
+      "id": "camp.7",
+      "leash": 9,
+      "members": [
+        "camp.7/1",
+        "camp.7/2",
+        "camp.7/3"
+      ],
+      "lootPool": "loot.camp.medium"
+    },
+    {
+      "aggression": "players",
+      "aggroRange": 4,
+      "home": {
+        "x": 164.0,
+        "y": 226.0
+      },
+      "id": "camp.8",
+      "leash": 9,
+      "members": [
+        "camp.8/1",
+        "camp.8/2",
+        "camp.8/3",
+        "camp.8/4",
+        "camp.8/5"
+      ],
+      "lootPool": "loot.camp.hard"
+    },
+    {
+      "aggression": "players",
+      "aggroRange": 4,
+      "home": {
+        "x": 316.0,
+        "y": 226.0
+      },
+      "id": "camp.9",
+      "leash": 9,
+      "members": [
+        "camp.9/1",
+        "camp.9/2",
+        "camp.9/3",
+        "camp.9/4",
+        "camp.9/5"
+      ],
+      "lootPool": "loot.camp.hard"
+    }
+  ],
+  "entities": [
+    {
+      "definition": "unit.neutral.nest-mother",
+      "id": "camp.0/1",
+      "owner": "none",
+      "position": {
+        "x": 158.0,
+        "y": 124.0
+      },
+      "rotation": 180.0
+    },
+    {
+      "definition": "unit.neutral.tree-frog",
+      "id": "camp.0/2",
+      "owner": "none",
+      "position": {
+        "x": 154.0,
+        "y": 124.0
+      },
+      "rotation": 0.0
+    },
+    {
+      "definition": "unit.neutral.nest-mother",
+      "id": "camp.1/1",
+      "owner": "none",
+      "position": {
+        "x": 326.0,
+        "y": 124.0
+      },
+      "rotation": 180.0
+    },
+    {
+      "definition": "unit.neutral.tree-frog",
+      "id": "camp.1/2",
+      "owner": "none",
+      "position": {
+        "x": 322.0,
+        "y": 124.0
+      },
+      "rotation": 0.0
+    },
+    {
+      "definition": "unit.neutral.nest-mother",
+      "id": "camp.2/1",
+      "owner": "none",
+      "position": {
+        "x": 158.0,
+        "y": 356.0
+      },
+      "rotation": 180.0
+    },
+    {
+      "definition": "unit.neutral.tree-frog",
+      "id": "camp.2/2",
+      "owner": "none",
+      "position": {
+        "x": 154.0,
+        "y": 356.0
+      },
+      "rotation": 0.0
+    },
+    {
+      "definition": "unit.neutral.nest-mother",
+      "id": "camp.3/1",
+      "owner": "none",
+      "position": {
+        "x": 326.0,
+        "y": 356.0
+      },
+      "rotation": 180.0
+    },
+    {
+      "definition": "unit.neutral.tree-frog",
+      "id": "camp.3/2",
+      "owner": "none",
+      "position": {
+        "x": 322.0,
+        "y": 356.0
+      },
+      "rotation": 0.0
+    },
+    {
+      "definition": "unit.neutral.corrupted-rootbeast",
+      "id": "camp.4/1",
+      "owner": "none",
+      "position": {
+        "x": 184.0,
+        "y": 184.0
+      },
+      "rotation": 180.0
+    },
+    {
+      "definition": "unit.neutral.bloom-witch",
+      "id": "camp.4/2",
+      "owner": "none",
+      "position": {
+        "x": 181.0,
+        "y": 186.0
+      },
+      "rotation": 300.0
+    },
+    {
+      "definition": "unit.neutral.bloom-witch",
+      "id": "camp.4/3",
+      "owner": "none",
+      "position": {
+        "x": 181.0,
+        "y": 182.0
+      },
+      "rotation": 60.0
+    },
+    {
+      "definition": "unit.neutral.corrupted-rootbeast",
+      "id": "camp.5/1",
+      "owner": "none",
+      "position": {
+        "x": 300.0,
+        "y": 184.0
+      },
+      "rotation": 180.0
+    },
+    {
+      "definition": "unit.neutral.bloom-witch",
+      "id": "camp.5/2",
+      "owner": "none",
+      "position": {
+        "x": 297.0,
+        "y": 186.0
+      },
+      "rotation": 300.0
+    },
+    {
+      "definition": "unit.neutral.bloom-witch",
+      "id": "camp.5/3",
+      "owner": "none",
+      "position": {
+        "x": 297.0,
+        "y": 182.0
+      },
+      "rotation": 60.0
+    },
+    {
+      "definition": "unit.neutral.corrupted-rootbeast",
+      "id": "camp.6/1",
+      "owner": "none",
+      "position": {
+        "x": 184.0,
+        "y": 296.0
+      },
+      "rotation": 180.0
+    },
+    {
+      "definition": "unit.neutral.bloom-witch",
+      "id": "camp.6/2",
+      "owner": "none",
+      "position": {
+        "x": 181.0,
+        "y": 298.0
+      },
+      "rotation": 300.0
+    },
+    {
+      "definition": "unit.neutral.bloom-witch",
+      "id": "camp.6/3",
+      "owner": "none",
+      "position": {
+        "x": 181.0,
+        "y": 294.0
+      },
+      "rotation": 60.0
+    },
+    {
+      "definition": "unit.neutral.corrupted-rootbeast",
+      "id": "camp.7/1",
+      "owner": "none",
+      "position": {
+        "x": 300.0,
+        "y": 296.0
+      },
+      "rotation": 180.0
+    },
+    {
+      "definition": "unit.neutral.bloom-witch",
+      "id": "camp.7/2",
+      "owner": "none",
+      "position": {
+        "x": 297.0,
+        "y": 298.0
+      },
+      "rotation": 300.0
+    },
+    {
+      "definition": "unit.neutral.bloom-witch",
+      "id": "camp.7/3",
+      "owner": "none",
+      "position": {
+        "x": 297.0,
+        "y": 294.0
+      },
+      "rotation": 60.0
+    },
+    {
+      "definition": "unit.neutral.corrupted-rootbeast",
+      "id": "camp.8/1",
+      "owner": "none",
+      "position": {
+        "x": 167.0,
+        "y": 226.0
+      },
+      "rotation": 180.0
+    },
+    {
+      "definition": "unit.neutral.briar-hulk",
+      "id": "camp.8/2",
+      "owner": "none",
+      "position": {
+        "x": 165.0,
+        "y": 229.0
+      },
+      "rotation": 252.0
+    },
+    {
+      "definition": "unit.neutral.briar-hulk",
+      "id": "camp.8/3",
+      "owner": "none",
+      "position": {
+        "x": 162.0,
+        "y": 228.0
+      },
+      "rotation": 324.0
+    },
+    {
+      "definition": "unit.neutral.briar-hulk",
+      "id": "camp.8/4",
+      "owner": "none",
+      "position": {
+        "x": 162.0,
+        "y": 224.0
+      },
+      "rotation": 36.0
+    },
+    {
+      "definition": "unit.neutral.briar-hulk",
+      "id": "camp.8/5",
+      "owner": "none",
+      "position": {
+        "x": 165.0,
+        "y": 223.0
+      },
+      "rotation": 108.0
+    },
+    {
+      "definition": "unit.neutral.corrupted-rootbeast",
+      "id": "camp.9/1",
+      "owner": "none",
+      "position": {
+        "x": 319.0,
+        "y": 226.0
+      },
+      "rotation": 180.0
+    },
+    {
+      "definition": "unit.neutral.briar-hulk",
+      "id": "camp.9/2",
+      "owner": "none",
+      "position": {
+        "x": 317.0,
+        "y": 229.0
+      },
+      "rotation": 252.0
+    },
+    {
+      "definition": "unit.neutral.briar-hulk",
+      "id": "camp.9/3",
+      "owner": "none",
+      "position": {
+        "x": 314.0,
+        "y": 228.0
+      },
+      "rotation": 324.0
+    },
+    {
+      "definition": "unit.neutral.briar-hulk",
+      "id": "camp.9/4",
+      "owner": "none",
+      "position": {
+        "x": 314.0,
+        "y": 224.0
+      },
+      "rotation": 36.0
+    },
+    {
+      "definition": "unit.neutral.briar-hulk",
+      "id": "camp.9/5",
+      "owner": "none",
+      "position": {
+        "x": 317.0,
+        "y": 223.0
+      },
+      "rotation": 108.0
+    },
+    {
+      "definition": "building.neutral.corrupted-root",
+      "id": "substance.1",
+      "owner": "none",
+      "position": {
+        "x": 51.5,
+        "y": 175.5
+      },
+      "rotation": 0.0,
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "definition": "building.neutral.corrupted-root",
+      "id": "substance.2",
+      "owner": "none",
+      "position": {
+        "x": 427.5,
+        "y": 175.5
+      },
+      "rotation": 0.0,
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "definition": "building.neutral.corrupted-root",
+      "id": "substance.3",
+      "owner": "none",
+      "position": {
+        "x": 51.5,
+        "y": 303.5
+      },
+      "rotation": 0.0,
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "definition": "building.neutral.corrupted-root",
+      "id": "substance.4",
+      "owner": "none",
+      "position": {
+        "x": 427.5,
+        "y": 303.5
+      },
+      "rotation": 0.0,
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "definition": "building.neutral.corrupted-root",
+      "id": "substance.5",
+      "owner": "none",
+      "position": {
+        "x": 159.5,
+        "y": 99.5
+      },
+      "rotation": 0.0,
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "definition": "building.neutral.corrupted-root",
+      "id": "substance.6",
+      "owner": "none",
+      "position": {
+        "x": 319.5,
+        "y": 99.5
+      },
+      "rotation": 0.0,
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "definition": "building.neutral.corrupted-root",
+      "id": "substance.7",
+      "owner": "none",
+      "position": {
+        "x": 159.5,
+        "y": 379.5
+      },
+      "rotation": 0.0,
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "definition": "building.neutral.corrupted-root",
+      "id": "substance.8",
+      "owner": "none",
+      "position": {
+        "x": 319.5,
+        "y": 379.5
+      },
+      "rotation": 0.0,
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "definition": "building.neutral.corrupted-root",
+      "id": "substance.9",
+      "owner": "none",
+      "position": {
+        "x": 139.5,
+        "y": 211.5
+      },
+      "rotation": 0.0,
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "definition": "building.neutral.corrupted-root",
+      "id": "substance.10",
+      "owner": "none",
+      "position": {
+        "x": 339.5,
+        "y": 211.5
+      },
+      "rotation": 0.0,
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "definition": "building.neutral.corrupted-root",
+      "id": "substance.11",
+      "owner": "none",
+      "position": {
+        "x": 139.5,
+        "y": 267.5
+      },
+      "rotation": 0.0,
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "definition": "building.neutral.corrupted-root",
+      "id": "substance.12",
+      "owner": "none",
+      "position": {
+        "x": 339.5,
+        "y": 267.5
+      },
+      "rotation": 0.0,
+      "initialState": {
+        "construction": "complete"
+      }
+    }
+  ],
+  "size": 480,
+  "bases": [
+    {
+      "id": "base.1",
+      "kind": "main",
+      "player": 1,
+      "x": 84.5,
+      "z": 80.5,
+      "turn": "se",
+      "fruit": "building.neutral.physalis"
+    },
+    {
+      "id": "base.2",
+      "kind": "main",
+      "player": 2,
+      "x": 396.5,
+      "z": 80.5,
+      "turn": "sw",
+      "fruit": "building.neutral.physalis"
+    },
+    {
+      "id": "base.3",
+      "kind": "main",
+      "player": 3,
+      "x": 84.5,
+      "z": 400.5,
+      "turn": "ne",
+      "fruit": "building.neutral.physalis"
+    },
+    {
+      "id": "base.4",
+      "kind": "main",
+      "player": 4,
+      "x": 396.5,
+      "z": 400.5,
+      "turn": "nw",
+      "fruit": "building.neutral.physalis"
+    },
+    {
+      "id": "base.5",
+      "kind": "expansion",
+      "x": 72.5,
+      "z": 196.5,
+      "turn": "e",
+      "fruit": "building.neutral.physalis"
+    },
+    {
+      "id": "base.6",
+      "kind": "expansion",
+      "x": 408.5,
+      "z": 196.5,
+      "turn": "w",
+      "fruit": "building.neutral.physalis"
+    },
+    {
+      "id": "base.7",
+      "kind": "expansion",
+      "x": 72.5,
+      "z": 284.5,
+      "turn": "e",
+      "fruit": "building.neutral.physalis"
+    },
+    {
+      "id": "base.8",
+      "kind": "expansion",
+      "x": 408.5,
+      "z": 284.5,
+      "turn": "w",
+      "fruit": "building.neutral.physalis"
+    },
+    {
+      "id": "base.9",
+      "kind": "expansion",
+      "x": 180.5,
+      "z": 96.5,
+      "turn": "se",
+      "fruit": "building.neutral.physalis"
+    },
+    {
+      "id": "base.10",
+      "kind": "expansion",
+      "x": 300.5,
+      "z": 96.5,
+      "turn": "sw",
+      "fruit": "building.neutral.physalis"
+    },
+    {
+      "id": "base.11",
+      "kind": "expansion",
+      "x": 180.5,
+      "z": 384.5,
+      "turn": "ne",
+      "fruit": "building.neutral.physalis"
+    },
+    {
+      "id": "base.12",
+      "kind": "expansion",
+      "x": 300.5,
+      "z": 384.5,
+      "turn": "nw",
+      "fruit": "building.neutral.physalis"
+    },
+    {
+      "id": "base.13",
+      "kind": "expansion",
+      "x": 128.5,
+      "z": 240.5,
+      "turn": "e",
+      "fruit": "building.neutral.physalis"
+    },
+    {
+      "id": "base.14",
+      "kind": "expansion",
+      "x": 352.5,
+      "z": 240.5,
+      "turn": "w",
+      "fruit": "building.neutral.physalis"
+    }
+  ],
+  "playerStarts": [],
+  "playable": {
+    "x": 32,
+    "z": 32,
+    "width": 416,
+    "height": 416
+  },
+  "landscape": {
+    "environment": {
+      "hour": 15.5,
+      "playing": false
+    }
+  }
+}

@@ -19,7 +19,7 @@
             ],
             "inputs": {
               "mode": "stream",
-              "rate": 3.0,
+              "rate": 6.0,
               "duration": 0.0,
               "delay": 0.0,
               "life": [
@@ -37,7 +37,7 @@
             ],
             "inputs": {
               "shape": "disc",
-              "radius": 1.8,
+              "radius": 2.4,
               "offset": [
                 0,
                 0.6,
@@ -98,8 +98,8 @@
             ],
             "inputs": {
               "size": [
-                0.12,
-                0.26
+                0.28,
+                0.5
               ],
               "curve": {
                 "keys": [

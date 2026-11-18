@@ -2,7 +2,7 @@
   "base": "wood-grave",
   "name": "Enchanted Forest",
   "description": "Ancient forest of moss, roots and glowing plants.",
-  "atmosphere": "atmosphere.enchanted-forest",
+  "atmosphere": "atmosphere.enchanted-forest-night",
   "water": "water.enchanted-forest",
   "terrain": {
     "soil": {
@@ -80,6 +80,64 @@
       }
     }
   },
-  "grass": [],
-  "details": []
+  "grass": [
+    {
+      "name": "Moss grass",
+      "height": [
+        0.5,
+        0.95
+      ],
+      "width": 0.09,
+      "density": 110,
+      "color": "#1a443c",
+      "tip": "#5fb9a1",
+      "root": 0.18,
+      "variation": 0.25,
+      "lean": 0.5,
+      "wind": 0.35,
+      "clump": 0.2,
+      "mix": {
+        "kind": 3,
+        "share": 0.012
+      }
+    },
+    {
+      "name": "Tall grass",
+      "height": [
+        1.3,
+        2.3
+      ],
+      "width": 0.12,
+      "density": 40,
+      "color": "#163a35",
+      "tip": "#6ccab0",
+      "root": 0.12,
+      "variation": 0.25,
+      "lean": 0.45,
+      "wind": 0.6,
+      "clump": 0.65,
+      "mix": {
+        "kind": 3,
+        "share": 0.04
+      }
+    },
+    {
+      "name": "Bluebells",
+      "height": [
+        0.8,
+        1.4
+      ],
+      "width": 0.12,
+      "density": 24,
+      "color": "#1c4652",
+      "tip": "#8fdcf5",
+      "root": 0.2,
+      "variation": 0.35,
+      "lean": 0.3,
+      "wind": 0.4,
+      "clump": 0.8
+    }
+  ],
+  "details": [],
+  "preview": "asset.biomes.enchanted-forest"
 }

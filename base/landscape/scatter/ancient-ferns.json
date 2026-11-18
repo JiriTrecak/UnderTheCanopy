@@ -133,41 +133,6 @@
       "radius": 0.3
     },
     {
-      "scenery": "scenery.ancient.plant-14-01",
-      "weight": 2,
-      "radius": 0.3
-    },
-    {
-      "scenery": "scenery.ancient.plant-14-01-v1",
-      "weight": 2,
-      "radius": 0.3
-    },
-    {
-      "scenery": "scenery.ancient.plant-14-01-v2",
-      "weight": 2,
-      "radius": 0.3
-    },
-    {
-      "scenery": "scenery.ancient.plant-14-02",
-      "weight": 2,
-      "radius": 0.4
-    },
-    {
-      "scenery": "scenery.ancient.plant-15-01",
-      "weight": 2,
-      "radius": 0.3
-    },
-    {
-      "scenery": "scenery.ancient.plant-15-01-v1",
-      "weight": 2,
-      "radius": 0.3
-    },
-    {
-      "scenery": "scenery.ancient.plant-15-02",
-      "weight": 2,
-      "radius": 0.32
-    },
-    {
       "scenery": "scenery.ancient.plant-16",
       "weight": 2,
       "radius": 0.4
