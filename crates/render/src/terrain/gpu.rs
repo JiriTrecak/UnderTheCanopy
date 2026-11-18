@@ -182,7 +182,7 @@ const CLIFF_RISE: f32 = 1.5;
 /// The ground's slope through a vertex at `h` between neighbours `before` and `after` (a
 /// metre each side): their central difference; a neighbour a cliff away is left out, the
 /// other side's slope taken alone, so ground running to a cliff's edge is lit flat to it
-/// rather than bending over the drop (D185).
+/// rather than bending over the drop (D193).
 fn ground_slope(before: f32, h: f32, after: f32) -> f32 {
     let cliff = |d: f32| d.abs() >= CLIFF_RISE;
     match (cliff(h - before), cliff(after - h)) {
@@ -1303,7 +1303,7 @@ impl TerrainGpu {
             })
         };
         // The ground's material picture, drawn whole into the fine level (for rock that takes
-        // the ground under it, D189 addendum).
+        // the ground under it).
         let picture = picture.filter(|p| p.size().0 > 1).map(|p| {
             let (colour, normal) = p.layers(0);
             let picture_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {

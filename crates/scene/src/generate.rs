@@ -111,7 +111,7 @@ fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {
 pub(crate) struct Cells {
     span: usize,
     pub(crate) kind: Vec<BlockKind>,
-    /// Where the map's outlines run (D191): the heap kit's rocks take the seed of the
+    /// Where the map's outlines run (D191): a rock kit's rocks take the seed of the
     /// stretch they stand along.
     pub(crate) stretches: canopy_content::map::outline::Stretches,
 }
@@ -570,7 +570,7 @@ const TOP_REACH: usize = 6;
 /// through it (a ramp's edge at its foot does; a cell another wall falls through does not).
 const TOP_STEEPEST: f32 = 1.0;
 
-/// A rock kit's walls' tops (D185): the ground as it stood before the walls sank it
+/// A rock kit's walls' tops (D193): the ground as it stood before the walls sank it
 /// (`standing`; `heights` are the sunk ones), cell by cell of the ground's own grid, drawn as
 /// walls' tops are (`caps`), at exactly the height it stood (where it meets ground nothing
 /// moved, the two are one surface). Every vertex has one height, so no corner cracks or gaps:
@@ -1362,8 +1362,15 @@ fn mitre(segments: &mut [Segment]) {
 }
 
 /// The walls along every steep drop of `base` (the ground before its sculpted shape, so a
-/// sculpted slope never becomes a wall), standing on `heights` (the surface).
-fn contours(heights: &Heights, base: &Heights, cells: &Cells, side: usize) -> Vec<Segment> {
+/// sculpted slope never becomes a wall), standing on `heights` (the surface). `rocky` says
+/// whether the wall at a place (world x, z) is a rock kit's (D193).
+fn contours(
+    heights: &Heights,
+    base: &Heights,
+    cells: &Cells,
+    side: usize,
+    rocky: &dyn Fn(Vec2) -> bool,
+) -> Vec<Segment> {
     // The least drop that makes a wall ([`WALL_STEP`]); beside a ramp less, so its sides
     // keep their walls almost to its foot; on a hill a little less, so the cliff it leans
     // on stands on into it.
@@ -1430,7 +1437,10 @@ fn contours(heights: &Heights, base: &Heights, cells: &Cells, side: usize) -> Ve
             // a ramp's side crosses the cliff's line a wall's height under the plateau (a
             // ramp standing half before a cliff, D160), the walls down to the lowest ground
             // run on instead: the cliff turns into the ramp's side as it does beside a
-            // glued ramp, and the wall above the ramp, its notch's, ends against them.
+            // glued ramp, and the wall above the ramp, its notch's, ends against them. A
+            // rock kit's walls keep the first rule there too (D193): its rocks and slabs
+            // follow the wall's top, which goes on level along the notch and would step
+            // down a wall's height onto the ramp's side.
             let stemmed = crossed.len() == 3;
             // The stem's way down, known from its own edge (the high wall beside it
             // would mislead any sample of the ground).
@@ -1460,7 +1470,10 @@ fn contours(heights: &Heights, base: &Heights, cells: &Cells, side: usize) -> Ve
                         .max_by(|&i, &j| ends(crossed[i]).1.total_cmp(&ends(crossed[j]).1))
                         .unwrap_or(0);
                     let (top, foot) = ends(crossed[above]);
-                    let stem = if over_ramp && steep(top - foot, WALL_STEP) {
+                    let highest = (0..4).max_by(|&i, &j| h[i].total_cmp(&h[j])).unwrap_or(0);
+                    let centre = (corners[0] + corners[2]) * 0.5;
+                    let plateau = corners[highest] * 2.0 - centre - Vec2::splat(halo);
+                    let stem = if over_ramp && steep(top - foot, WALL_STEP) && !rocky(plateau) {
                         above
                     } else {
                         (0..3)
@@ -1537,6 +1550,8 @@ fn contours(heights: &Heights, base: &Heights, cells: &Cells, side: usize) -> Ve
 const TAIL_SINK: f32 = 0.45;
 /// The longest tail, metres.
 const TAIL_REACH: usize = 12;
+/// How much less a tail's drop is at each further metre for it to go on.
+const TAIL_SHRINK: f32 = 0.02;
 
 /// Tails: where a kit wall (`kit` per segment) ends because its drop gives out (a ramp's
 /// side at its foot, a cliff meeting a slope, D128), it runs on along its line while the
@@ -1580,11 +1595,13 @@ fn tails(segments: &mut Vec<Segment>, looks: &mut Vec<usize>, kit: &[bool], heig
                 let ground = heights.at(high.x, high.y);
                 let bottom = heights.at(low.x, low.y).min(ground);
                 let drop = ground - bottom;
-                // Only where the drop gives out: it shrinks at once, and never grows.
+                // Only where the drop gives out: it shrinks at once, and on. A drop that
+                // stays is ground sloping across the line (a ramp's own fall, a hill's), not a
+                // wall dying into it: the tail stops there, never crossing a ramp's head.
                 let shrinks = if step == 0 {
                     drop < from.2 - 0.1
                 } else {
-                    drop <= from.2 + 0.05
+                    drop < from.2 - TAIL_SHRINK
                 };
                 let sunk = TAIL_SINK * (1.0 - drop / open.max(0.1)).clamp(0.0, 1.0);
                 let next = (to, ground - sunk, drop);
@@ -1735,7 +1752,18 @@ fn cliffs(
             .map_or(0, |(g, i)| g.0[i] as usize);
         if value < looks.len() { value } else { 0 }
     };
-    let mut segments = contours(heights, base, cells, heights.side);
+    // The kit each look's wall has.
+    let kit_looks: Vec<Option<&canopy_render::environment::KitLook>> =
+        std::iter::once(recipe.kit.as_ref())
+            .chain(recipe.walls.iter().map(|w| w.kit.as_ref()))
+            .collect();
+    let rocky_at = |p: Vec2| {
+        let value = painted
+            .zip(cells.at(p.x, p.y))
+            .map_or(0, |(g, i)| g.0[i] as usize);
+        kit_looks[if value < looks.len() { value } else { 0 }].is_some_and(|k| k.rocks.is_some())
+    };
+    let mut segments = contours(heights, base, cells, heights.side, &rocky_at);
     mitre(&mut segments);
     // Walls falling into a void end a little past where the abyss has swallowed them.
     let into_void = |s: &Segment| {
@@ -1749,10 +1777,6 @@ fn cliffs(
         })
     };
     // The kit each segment's wall has, where it can stand (not falling into a void).
-    let kit_looks: Vec<Option<&canopy_render::environment::KitLook>> =
-        std::iter::once(recipe.kit.as_ref())
-            .chain(recipe.walls.iter().map(|w| w.kit.as_ref()))
-            .collect();
     let mut kits = Vec::new();
     let mut kit_index = vec![None; kit_looks.len()];
     for (look, k) in kit_looks.iter().enumerate() {
@@ -1778,7 +1802,7 @@ fn cliffs(
         .map(|(i, (s, &look))| kit_index[look].filter(|_| s.tail || stands[i]))
         .collect();
     kit::round(&mut segments, &kit_of);
-    // The segments a rock kit stands on (D185): a plain wall's sheet and top, no lip.
+    // The segments a rock kit stands on (D193): a plain wall's sheet and top, no lip.
     let rocky: Vec<bool> = kit_of
         .iter()
         .map(|k| k.is_some_and(|k| kits[k].rocks.is_some()))
@@ -1796,7 +1820,7 @@ fn cliffs(
         if (s.b - s.a).length() < 0.05 {
             continue;
         }
-        // A rock kit's wall (D185) stands straight down from its top edge, the plain wall's
+        // A rock kit's wall (D193) stands straight down from its top edge, the plain wall's
         // sheet with the ground's top out to it, its rocks laid over the sheet.
         if rocky[i] && placed.as_ref().is_some_and(|p| p.covered[i]) {
             mark_rock(&mut rock, span, s);
@@ -1810,12 +1834,7 @@ fn cliffs(
             // The top stops short of the plates of the pieces at each end (a metre
             // before their inner end), or just behind the lips of pieces with none
             // (corners), so it meets the rock there with no gap.
-            // A heap kit's top runs on to the edge, over its sunk rocks (D189).
-            let reach = if placed.flush[i] {
-                [0.0; 2]
-            } else {
-                placed.plates[i].map(|p| (p - 1.0).max(LIP))
-            };
+            let reach = placed.plates[i].map(|p| (p - 1.0).max(LIP));
             lips.push(Lip {
                 a: s.face_at(0.0),
                 b: s.face_at(1.0),
@@ -1881,7 +1900,7 @@ fn cliffs(
 mod tests {
     use super::*;
 
-    /// A rock kit's walls (D185) sink the ground behind them and give it back as their tops,
+    /// A rock kit's walls (D193) sink the ground behind them and give it back as their tops,
     /// cell by cell: on a plateau with a diagonal corner, a bay four cells wide and a ramp
     /// down its side, every cell whose ground sank or a wall falls through has its top, so
     /// no dent shows where the lip slabs are not drawn; and no top stands as a wall.
@@ -2211,7 +2230,7 @@ mod tests {
             side,
         };
         let cells = classify(&blocks, terrain.span() as usize);
-        let walls: Vec<Vec2> = contours(&heights, &heights, &cells, side)
+        let walls: Vec<Vec2> = contours(&heights, &heights, &cells, side, &|_| false)
             .into_iter()
             .map(|s| (s.a + s.b) * 0.5)
             .collect();
@@ -2334,7 +2353,7 @@ mod tests {
                 bytes: &bytes,
                 side,
             };
-            contours(&surface, &base, &cells, side)
+            contours(&surface, &base, &cells, side, &|_| false)
                 .into_iter()
                 .map(|s| ((s.a + s.b) * 0.5, s.top[0]))
                 .collect::<Vec<_>>()
@@ -2386,7 +2405,7 @@ mod tests {
                 side,
             };
             let cells = classify(blocks, terrain.span() as usize);
-            contours(&heights, &heights, &cells, side)
+            contours(&heights, &heights, &cells, side, &|_| false)
                 .into_iter()
                 .map(|s| (s.a + s.b) * 0.5)
                 .collect::<Vec<_>>()

@@ -64,8 +64,6 @@ pub enum RockPlace {
         drop: f32,
         grade: Vec2,
     },
-    /// Its own model-to-world transform (rows), as a heap kit lays it (D189).
-    Free { rows: [[f32; 4]; 3] },
 }
 
 /// One placed piece.
@@ -87,12 +85,12 @@ pub struct RockPiece {
     pub plate: f32,
     /// How this piece differs from its model, so no run reads as repeated modules.
     pub vary: Vary,
-    /// A lip slab's wall line and how far the ground reaches past it (D185). None for
+    /// A lip slab's wall line and how far the ground reaches past it (D193). None for
     /// anything else.
     pub edge: Option<RockEdge>,
 }
 
-/// A lip slab's ground line (D185): the wall's curve over the slab, four points along it
+/// A lip slab's ground line (D193): the wall's curve over the slab, four points along it
 /// (the drop on its left, out at (−dz, dx) of its direction), the ground covering the slab
 /// up to the curve moved out by `reach` there (back where it is negative), then fading to
 /// the slab's own stone.
@@ -148,9 +146,6 @@ pub struct RockKit {
     pub pieces: Vec<RockPiece>,
     /// How its up-facing tops are coloured.
     pub tops: RockTops,
-    /// A heap kit's rocks' faces that take the ground under them
-    /// ([`crate::environment::HeapLook::ground`]).
-    pub ground: Option<[f32; 2]>,
 }
 
 /// How a kit's up-facing rock is coloured (`RockKit::tops`).
@@ -159,10 +154,10 @@ pub enum RockTops {
     /// A kit of pieces: the kit's top colour, then any ground layer painted there (D144).
     #[default]
     Kit,
-    /// A rock kit's lip slabs (D185): whatever ground lies there, the base ground too, up to
+    /// A rock kit's lip slabs (D193): whatever ground lies there, the base ground too, up to
     /// each slab's wall line (`RockPiece::edge`), fading to the bare stone past it.
     Ground,
-    /// A rock kit's face rocks and rubble (D185): their own stone only.
+    /// A rock kit's face rocks and rubble (D193): their own stone only.
     Bare,
 }
 
@@ -490,9 +485,6 @@ pub const FOOT_SINK: f32 = 0.5;
 /// its stretch of path (or its corner's first arm), z out over the drop, y down the drop
 /// scaled to it from the wall's top. None for a path that does not exist.
 pub fn transform(piece: &RockPiece, walks_of: &[RockPath]) -> Option<[[f32; 4]; 3]> {
-    if let RockPlace::Free { rows } = &piece.place {
-        return Some(*rows);
-    }
     let v = &piece.vary;
     let nominal = piece.nominal.max(0.5);
     let length = piece.length.max(0.1);
@@ -556,7 +548,6 @@ pub fn transform(piece: &RockPiece, walks_of: &[RockPath]) -> Option<[[f32; 4]; 
             grade.dot(*along),
             *drop,
         ),
-        RockPlace::Free { .. } => unreachable!("returned above"),
     };
     // Scaled to the deeper end's drop (its foot follows its top, and a piece cannot bend
     // to both ends' feet), never squashed much: where the drop gives out (a ramp's side)
@@ -1029,7 +1020,7 @@ impl RocksGpu {
             primitive: wgpu::PrimitiveState::default(),
             depth_stencil: Some(targets::shadow_depth()),
             multisample: wgpu::MultisampleState::default(),
-            // A lip slab casts no shadow where it is the ground (D185).
+            // A lip slab casts no shadow where it is the ground (D193).
             fragment: Some(wgpu::FragmentState {
                 module: shader,
                 entry_point: Some("fs_rock_shadow"),
@@ -1285,7 +1276,6 @@ mod tests {
             paths: vec![path],
             pieces,
             tops: RockTops::Kit,
-            ground: None,
         };
         let models = BTreeMap::from([("slab".to_owned(), slab())]);
         let laid = lay(&kit, &models);

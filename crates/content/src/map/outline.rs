@@ -11,7 +11,8 @@
 //!   within about half a metre of the curve. The result is stored in `blocks.grid` with the
 //!   grids it makes, so a map plays the same however the curve maths changes later.
 //! - **Settings** per control point, read "from this point on along the curve": today
-//!   only `seed` (the heap kit's rocks there, D189, rerolled); later fields join the same
+//!   `seed` (the rock kit's rocks there, D193, rerolled) and `skirt` (whether the walls there
+//!   wear their rocks); later fields join the same
 //!   object.
 //! - **Deterministic**: plain `f64` arithmetic and `sqrt` only, in index order.
 
@@ -93,14 +94,18 @@ impl OutlineKind {
 )]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct PointSettings {
-    /// The heap kit's rocks along the walls there (D189): another seed, other rocks.
+    /// The rock kit's rocks along the walls there (D193): another seed, other rocks.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seed: Option<u32>,
+    /// Whether the walls there wear their skirt (D193: a rock kit's face rocks and
+    /// rubble); without it the wall is its plain sheet under the lip. Absent: they do.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skirt: Option<bool>,
 }
 
 impl PointSettings {
     pub fn is_empty(&self) -> bool {
-        self.seed.is_none()
+        self.seed.is_none() && self.skirt.is_none()
     }
 }
 
@@ -471,7 +476,7 @@ impl Outline {
         })
     }
 
-    /// The heap kit's seed on stretch `segment` (0 where nothing sets one).
+    /// The rocks' seed on stretch `segment` (0 where nothing sets one).
     pub fn seed(&self, segment: usize) -> u32 {
         self.setting(segment, |s| s.seed).unwrap_or(0)
     }
@@ -489,6 +494,25 @@ impl Outline {
             self.settings.entry(next).or_default().seed = Some(after);
         }
         self.settings.entry(i).or_default().seed = Some(here.wrapping_add(1));
+    }
+
+    /// Whether stretch `segment`'s walls wear their skirt (they do where nothing says).
+    pub fn skirt(&self, segment: usize) -> bool {
+        self.setting(segment, |s| s.skirt).unwrap_or(true)
+    }
+
+    /// The skirt on or off for stretch `segment` alone: the next stretch keeps what it had.
+    pub fn set_skirt(&mut self, segment: usize, on: bool) {
+        let n = self.points.len();
+        if n == 0 {
+            return;
+        }
+        let (i, next) = (segment % n, (segment + 1) % n);
+        let after = self.skirt(next);
+        if next != i && self.settings.get(&next).is_none_or(|s| s.skirt.is_none()) {
+            self.settings.entry(next).or_default().skirt = Some(after);
+        }
+        self.settings.entry(i).or_default().skirt = Some(on);
     }
 
     /// A new control point at `p` after point `segment`: the stretch keeps its settings.
@@ -804,11 +828,11 @@ pub fn middles(outlines: &[Outline], side: u32) -> Vec<(u32, u16)> {
 }
 
 /// Where the outlines' curves run, for the settings of the stretch nearest a point: the
-/// heap kit (D189) reads the seed of the wall it lays along.
+/// rock kit (D193) reads the seed of the wall it lays along.
 #[derive(Debug, Clone, Default)]
 pub struct Stretches {
-    /// Pieces of curve: ends (world metres) and the seed in force there.
-    pieces: Vec<([f32; 2], [f32; 2], u32)>,
+    /// Pieces of curve: ends (world metres), and the seed and the skirt in force there.
+    pieces: Vec<([f32; 2], [f32; 2], u32, bool)>,
     /// The pieces by [`BUCKET`]-metre square.
     buckets: BTreeMap<(i32, i32), Vec<u32>>,
 }
@@ -831,7 +855,8 @@ impl Stretches {
                 let a = [a[0] as f32, a[1] as f32];
                 let b = [b[0] as f32, b[1] as f32];
                 let index = out.pieces.len() as u32;
-                out.pieces.push((a, b, o.seed(curve[k].segment)));
+                out.pieces
+                    .push((a, b, o.seed(curve[k].segment), o.skirt(curve[k].segment)));
                 let bucket = |v: f32| (v / BUCKET).floor() as i32;
                 for bx in bucket(a[0].min(b[0]))..=bucket(a[0].max(b[0])) {
                     for bz in bucket(a[1].min(b[1]))..=bucket(a[1].max(b[1])) {
@@ -846,15 +871,26 @@ impl Stretches {
     /// The seed of the stretch of curve nearest world point (`x`, `z`) within [`REACH`];
     /// 0 with none near.
     pub fn seed_at(&self, x: f32, z: f32) -> u32 {
+        self.nearest(x, z).map_or(0, |(seed, _)| seed)
+    }
+
+    /// Whether the stretch of curve nearest world point (`x`, `z`) within [`REACH`] wears
+    /// its skirt; with none near, it does.
+    pub fn skirt_at(&self, x: f32, z: f32) -> bool {
+        self.nearest(x, z).is_none_or(|(_, skirt)| skirt)
+    }
+
+    /// The seed and the skirt of the stretch of curve nearest (`x`, `z`) within [`REACH`].
+    fn nearest(&self, x: f32, z: f32) -> Option<(u32, bool)> {
         if self.pieces.is_empty() {
-            return 0;
+            return None;
         }
         let (bx, bz) = ((x / BUCKET).floor() as i32, (z / BUCKET).floor() as i32);
-        let mut best = (REACH * REACH, 0);
+        let mut best = (REACH * REACH, None);
         for dz in -1..=1 {
             for dx in -1..=1 {
                 for &i in self.buckets.get(&(bx + dx, bz + dz)).into_iter().flatten() {
-                    let (a, b, seed) = self.pieces[i as usize];
+                    let (a, b, seed, skirt) = self.pieces[i as usize];
                     let (abx, abz) = (b[0] - a[0], b[1] - a[1]);
                     let len = abx * abx + abz * abz;
                     let t = if len > 0.0 {
@@ -865,7 +901,7 @@ impl Stretches {
                     let (px, pz) = (a[0] + abx * t - x, a[1] + abz * t - z);
                     let d = px * px + pz * pz;
                     if d < best.0 {
-                        best = (d, seed);
+                        best = (d, Some((seed, skirt)));
                     }
                 }
             }

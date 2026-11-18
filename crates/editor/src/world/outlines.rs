@@ -7,7 +7,7 @@
 //! picks an outline by its area, its points by their handles, a stretch by its curve;
 //! handles drag; Alt-click on the curve inserts a point; Delete removes the point (or the
 //! outline held whole); Escape lets go. The panel sets the level (a button per level), the
-//! kind, the order, a point's corner and a stretch's reroll. Every change is one undo step
+//! kind, the order, a point's corner and a stretch's reroll and skirt. Every change is one undo step
 //! that lays the outlines again; symmetry keeps the mirror's twin in step.
 //!
 //! A water outline is a lake (`terrain/curves.json`): the panel sets its free surface and
@@ -146,6 +146,8 @@ pub enum Change {
     Kind(OutlineKind),
     /// Another seed for stretch `i` alone.
     Reroll(usize),
+    /// Stretch `i`'s walls with their skirt (a rock kit's face rocks and rubble) or without.
+    Skirt(usize, bool),
 }
 
 impl Change {
@@ -158,6 +160,7 @@ impl Change {
             Change::Level(_) => "Outline level",
             Change::Kind(_) => "Outline kind",
             Change::Reroll(_) => "Reroll outline rocks",
+            Change::Skirt(..) => "Outline skirt",
         }
     }
 
@@ -182,6 +185,7 @@ impl Change {
             Change::Level(level) => o.level = *level,
             Change::Kind(kind) => o.kind = *kind,
             Change::Reroll(i) => o.reroll(*i),
+            Change::Skirt(i, on) => o.set_skirt(*i, *on),
         }
     }
 }
@@ -702,7 +706,8 @@ fn done(session: &mut Session, result: Result<Option<Edit>, String>, edits: &mut
 }
 
 /// The panel: the level and kind (of the outline held, or of the next one), a lake's
-/// surface and depth, its order, its ramps, its point's corner and its stretch's reroll.
+/// surface and depth, its order, its ramps, its point's corner and its stretch's reroll
+/// and skirt.
 pub fn panel(ui: &mut egui::Ui, session: &mut Session, edits: &mut Vec<Edit>) {
     use super::strip::{heading, note, section};
     heading(ui, "Layout", "Outlines");
@@ -851,6 +856,15 @@ pub fn panel(ui: &mut egui::Ui, session: &mut Session, edits: &mut Vec<Edit>) {
                         .color(MUTED),
                 );
             });
+            let mut skirt = o.skirt(i);
+            if ui
+                .checkbox(&mut skirt, "Skirt")
+                .on_hover_text("Rocks on this stretch's wall.")
+                .changed()
+            {
+                let result = change(session, &o.id, Change::Skirt(i, skirt));
+                done(session, result, edits);
+            }
         }
         note(
             ui,

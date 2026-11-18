@@ -263,7 +263,7 @@ pub struct MapCreateArgs {
     pub name: Option<String>,
     /// Cells per side: a multiple of 32 from 128 to 2048. 512 by default.
     pub size: Option<u32>,
-    /// A biome of the package (`landscape/biomes/`); the base game's one, wood-grave, by default.
+    /// A biome of the package (`landscape/biomes/`); the base game's one, enchanted-forest, by default.
     pub biome: Option<String>,
     /// The folder under `maps/`; `skirmish` by default.
     pub folder: Option<String>,
@@ -360,8 +360,10 @@ pub struct MapOutlinesArgs {
     /// - change: outline `id`'s `points`, `sharp`, `level` or `kind`, the rest kept;
     /// - remove: takes outline `id` away (what lay under it shows again);
     /// - reorder: moves outline `id` to place `to` in the stack (0 the bottom);
-    /// - reroll: another seed for the heap rocks on the stretch of outline `id` from its
+    /// - reroll: another seed for the rocks on the stretch of outline `id` from its
     ///   control point `point` to the next;
+    /// - skirt: that stretch's walls with their rocks (`skirt` true) or as a plain wall
+    ///   under the lip (false);
     /// - add_ramp: a ramp (D160) on outline `id`'s edge `at` a place along it, falling
     ///   straight out of it (`direction` out, a plateau's way down) or into it (in, a
     ///   hollow's way in), `width` and `length` in metres (4–64; 8 m of length a level),
@@ -375,7 +377,7 @@ pub struct MapOutlinesArgs {
     /// wading depth, 0.5 m, or less is shallow) on create or change; without them it is
     /// deep water at its level.
     pub op: String,
-    /// change, remove, reorder, reroll and the ramp ops: the outline's id (from list or
+    /// change, remove, reorder, reroll, skirt and the ramp ops: the outline's id (from list or
     /// create).
     pub id: Option<String>,
     /// create, change: control points in world metres [x, z], at least 3, a closed loop.
@@ -395,8 +397,10 @@ pub struct MapOutlinesArgs {
     pub depth: Option<f32>,
     /// reorder: the outline's place in the stack, 0 the bottom.
     pub to: Option<usize>,
-    /// reroll: the control point (index) its stretch runs from.
+    /// reroll, skirt: the control point (index) its stretch runs from.
     pub point: Option<usize>,
+    /// skirt: whether the stretch's walls wear their rocks.
+    pub skirt: Option<bool>,
     /// add_ramp, change_ramp: where along the outline, as a share of its length (0–1
     /// from its first point) or a world point [x, z] near its curve.
     pub at: Option<Along>,
@@ -1043,7 +1047,7 @@ impl Handler {
     }
 
     #[tool(
-        description = "A map's outlines (D191), as the block editor's Outline tool makes them, one undo step each: list them; create a closed curve through points (smooth unless a point is sharp) at a block level and of a kind (ground, closed rock, void, or water: a lake with a free surface and depth); change its points, corners, level, kind, surface or depth; remove it; reorder the stack (the last on top); reroll the heap rocks of one stretch; add, change or remove ramps on its edge (at any angle, falling straight out of or into the curve, sized in metres, moving with its points). The outlines are laid into the 1 m cells over the base layer the block tools paint: a cell takes the topmost outline its middle lies in, a diagonal cut where the curve crosses it, so the walkable edge lies within about half a metre of the curve."
+        description = "A map's outlines (D191), as the block editor's Outline tool makes them, one undo step each: list them; create a closed curve through points (smooth unless a point is sharp) at a block level and of a kind (ground, closed rock, void, or water: a lake with a free surface and depth); change its points, corners, level, kind, surface or depth; remove it; reorder the stack (the last on top); reroll the rocks of one stretch or take its skirt (the rocks on its wall) off; add, change or remove ramps on its edge (at any angle, falling straight out of or into the curve, sized in metres, moving with its points). The outlines are laid into the 1 m cells over the base layer the block tools paint: a cell takes the topmost outline its middle lies in, a diagonal cut where the curve crosses it, so the walkable edge lies within about half a metre of the curve."
     )]
     async fn map_outlines(
         &self,

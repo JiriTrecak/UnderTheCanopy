@@ -778,7 +778,7 @@ struct RockOut {
     @location(5) uv: vec2f,
     @location(6) rough: f32,
     @location(7) @interpolate(flat) layers: u32,
-    // A lip slab's ground line (D185, `RockEdge`): four points of the wall's curve, how far
+    // A lip slab's ground line (D193, `RockEdge`): four points of the wall's curve, how far
     // out past it the ground's line lies at each, and the metres across which its top fades
     // from the ground to its stone (0: no slab).
     @location(8) @interpolate(flat) line0: vec4f,
@@ -806,7 +806,7 @@ fn rock_place(p: vec3f, r0: vec4f, r1: vec4f, r2: vec4f) -> vec3f {
     return vec3f(dot(r0, q), dot(r1, q), dot(r2, q));
 }
 
-// The wall's top surface under a lip slab at `x` (D185): its height there, and how it
+// The wall's top surface under a lip slab at `x` (D193): its height there, and how it
 // rises along x and z; from the four points of its curve (`line0`, `line1`) and the wall's
 // top at each (`tops`), at the nearest point of the curve, so every slab of a wall lies on
 // the one surface: level on a plateau, falling with a ramp's side.
@@ -833,7 +833,7 @@ fn slab_surface(x: vec2f, line0: vec4f, line1: vec4f, tops: vec4f) -> vec3f {
     return out;
 }
 
-// Where a rock kit's lip slab's vertex stands (D185; `params.w`, its fade, is set only for
+// Where a rock kit's lip slab's vertex stands (D193; `params.w`, its fade, is set only for
 // slabs), and whether it was planed: the upper half of the model lies flat on the wall's
 // top `top` wherever it stood above it; the lower half keeps under that top, so the slab's
 // underside never comes up into its top where the wall's top turns (a ramp's head or foot).
@@ -868,7 +868,7 @@ fn vs_rock(
 ) -> RockOut {
     var out: RockOut;
     var world = rock_place(position, r0, r1, r2);
-    // A rock kit's lip slab (D185; `params.w`, its fade, set only for slabs) is planed just
+    // A rock kit's lip slab (D193; `params.w`, its fade, set only for slabs) is planed just
     // under the wall's top: whatever of any model stands above lies flat there, facing up, so
     // the terrain is the ground up to its edge and the slab's top runs on past it.
     let surface = slab_surface(world.xz, line0, line1, tops);
@@ -1069,7 +1069,7 @@ fn rock_surface(in: RockOut, facing: bool) -> RockSurface {
     return RockSurface(surface, detail, inside, dx, dy);
 }
 
-// How much of a lip slab is the ground at `world` (D185): all of it on the ground's side of
+// How much of a lip slab is the ground at `world` (D193): all of it on the ground's side of
 // its line (the wall's curve, four points of it, moved out by `reach` there, back where it
 // is negative), none past it, across `fade` metres centred on it.
 // And how far past the wall's curve itself `world` lies (negative behind it, over the
@@ -1097,7 +1097,33 @@ fn slab_cover(line0: vec4f, line1: vec4f, reach: vec4f, fade: f32, world: vec3f)
     return vec2f(1.0 - smoothstep(-half, half, past), line);
 }
 
-// Whether a rock kit's face rock is left out at `world` (D185): behind its wall's line (the
+// Where a lip slab's top reads the ground's paint at `world`: the place itself on the
+// plateau's side, and from past `SLAB_PAINT` metres behind its wall's line (the four points
+// it carries) wherever it lies further out, straight back across the line.
+fn slab_paint_at(line0: vec4f, line1: vec4f, world: vec3f) -> vec2f {
+    let p = array<vec2f, 4>(line0.xy, line0.zw, line1.xy, line1.zw);
+    let x = world.xz;
+    var best = 1e9;
+    var at = x;
+    for (var k = 0; k < 3; k++) {
+        let ab = p[k + 1] - p[k];
+        let t = clamp(dot(x - p[k], ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
+        let q = p[k] + ab * t;
+        let d = length(x - q);
+        if (d < best) {
+            best = d;
+            let n = normalize(vec2f(-ab.y, ab.x) + vec2f(1e-7, 0.0));
+            let line = select(-d, d, dot(x - q, n) >= 0.0);
+            at = select(x, q - n * SLAB_PAINT, line > -SLAB_PAINT);
+        }
+    }
+    return at;
+}
+
+// Metres behind its wall's line from which a lip slab's top reads the ground's paint.
+const SLAB_PAINT: f32 = 0.6;
+
+// Whether a rock kit's face rock is left out at `world` (D193): behind its wall's line (the
 // four points it carries, when it carries any), on the ground's side, where it lies under
 // the ground, so nothing of it ever shows through the plateau or a ramp.
 fn face_hidden(line0: vec4f, line1: vec4f, world: vec3f) -> bool {
@@ -1163,7 +1189,7 @@ fn fs_rock(in: RockOut, @builtin(front_facing) facing: bool) -> SceneOut {
         reach = cover.x;
         up = max(up, reach);
     }
-    // A rock kit's face rocks and rubble (D185, `RockTops::Bare`) keep their own stone.
+    // A rock kit's face rocks and rubble (D193, `RockTops::Bare`) keep their own stone.
     if (up <= 0.0 || rock.tiles.z == 2u) {
         return scene_out(vec4f(surface_light(surface, view, in.clip.xy), 1.0), world);
     }
@@ -1173,9 +1199,14 @@ fn fs_rock(in: RockOut, @builtin(front_facing) facing: bool) -> SceneOut {
         surface.albedo = mix(surface.albedo, top, up * select(1.0, rock.top.w, rock.top.w > 0.0));
     }
     let behind = in.out_behind.z;
-    // Near the lip the ground is read behind the cell the wall crosses.
-    // (A lip slab's top: the ground right under it, as the ground beside it reads it.)
-    let at = select(world.xz - in.out_behind.xy * max(ROCK_GROUND_SAMPLE - behind, 0.0), world.xz, slab);
+    // Near the lip the ground is read behind the cell the wall crosses. A lip slab's top
+    // reads it as the ground beside it does, and past its wall's line from the plateau
+    // (never the bank's sand or the waterbed below the drop).
+    let at = select(
+        world.xz - in.out_behind.xy * max(ROCK_GROUND_SAMPLE - behind, 0.0),
+        slab_paint_at(in.line0, in.line1, world),
+        slab,
+    );
     let vertical = vec3f(0.0, 1.0, 0.0);
     // A lip slab's top is lit as the ground under it (a ramp's side pitched as the ramp).
     let base = select(vertical, terrain_normal(world.xz), slab);

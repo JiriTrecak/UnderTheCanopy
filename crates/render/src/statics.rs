@@ -40,8 +40,9 @@ pub struct StaticInstance {
     /// Its baked light (on a landscape with mesh lightmaps):
     /// `None` is lit from the volume's baked light as before.
     pub baked: Option<BakedLight>,
-    /// Where its rock's faces take the ground under them (a heap kit's,
-    /// [`crate::environment::HeapLook::ground`]): the up shares from and to.
+    /// Where its rock's faces take the ground under them (cliff rock placed as scenery):
+    /// the up shares from and to. Nothing sets it today (rock kits draw in the cliff's own
+    /// shader, D193).
     pub ground: Option<[f32; 2]>,
 }
 

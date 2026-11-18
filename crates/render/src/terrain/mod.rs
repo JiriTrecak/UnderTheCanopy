@@ -140,11 +140,11 @@ pub struct TerrainDesc {
     /// them and a rock kit's slabs are lit as one surface (a ramp's side one slope).
     pub lit: Option<Vec<f32>>,
     /// Per vertex, the ground units stand on where the drawn ground differs from it (it
-    /// drops behind a cliff kit's rock and under lip plates, D189): the camera never
+    /// drops behind a cliff kit's rock and under lip plates): the camera never
     /// follows the drawn ground below it. `None`: the drawn ground.
     pub walkable: Option<Vec<f32>>,
     /// Keep the ground's material as a picture from above for rock that takes the ground
-    /// under it (a heap kit's `ground`): [`crate::landscape::GroundPicture::for_terrain`].
+    /// under it (`statics::StaticInstance::ground`): [`crate::landscape::GroundPicture::for_terrain`].
     pub picture: bool,
 }
 

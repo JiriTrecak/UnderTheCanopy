@@ -1,6 +1,6 @@
 ---
 name: canopy-edge-kit
-description: How to make a biome's edge kit (cliff kit) as a rock kit (D185) — ZeroSpace's few rocks (a face rock, a flat lip slab, rubble) that the map generator lays itself along every wall's curve; the manifest's rocks and bounds, the concept sheet, Tripo, the rock models, the biome's blocks.kit, and checking on a clean test map. Use before making, remaking or changing any edge kit, cliff wall rock or lip slab.
+description: How to make a biome's edge kit (cliff kit) as a rock kit (D193) — ZeroSpace's few rocks (a face rock, a flat lip slab, rubble) that the map generator lays itself along every wall's curve; the manifest's rocks and bounds, the concept sheet, Tripo, the rock models, the biome's blocks.kit, and checking on a clean test map. Use before making, remaking or changing any edge kit, cliff wall rock or lip slab.
 ---
 
 # Edge kits
@@ -9,7 +9,7 @@ Read **canopy-assets** (Cliff kits: the piece contract, the rock material) and *
 
 ## What the generator needs
 
-A rock kit (D185): the biome's `blocks.kit` names a manifest (`base/landscape/kits/<kit>.json`) that lists **rocks**, not pieces:
+A rock kit (D193): the biome's `blocks.kit` names a manifest (`base/landscape/kits/<kit>.json`) that lists **rocks**, not pieces:
 
 ```json
 {"kit": "my-kit", "rocks": {
@@ -36,9 +36,9 @@ Edge kits follow ZeroSpace, not Wood Grave's heaped banks. ZeroSpace's Canyon bu
 
 1. **Concept sheet** (gpt-image-2, `tools/buildings/concept.sh`): the rocks side by side on a plain light grey background, front-left about 35° down, one light. References: `zerospace-cliff-breakdown.png` (shapes) and the biome's stone look. Name each rock's role and size in the prompt; end with the low-poly clause (canopy-tripo). Three takes; Jiri picks.
 2. **Tripo** (canopy-tripo): one generation per rock from its crop of the sheet (one front image, full detail, quads), Retopo: face rock about 2,500 quads, slab 1,500, rubble 600–800. Export GLB.
-3. **Rock models**: each GLB through our material fix (`tools/assets/materials.py`: `import_glb`, then `bake_occlusion`), one material, its images 1024² (the terrain's tile arrays take kit textures at that size), written as an asset folder; record its bounds (game frame: Y up) for the manifest. (The Enchanted Forest lab did this with `target/fab-lab/tools/rock_models.py`; make it a repo tool with the first shipped rock kit.)
+3. **Rock models**: each GLB through our material fix (`tools/assets/materials.py`: `import_glb`, then `bake_occlusion`), one material, its images 1024² (the terrain's tile arrays take kit textures at that size), written as an asset folder; record its bounds (game frame: Y up) for the manifest. (`tools/assets/rock_models.py` does it in Blender; the Enchanted Forest's kit, `landscape/kits/enchanted-forest-rocks.json`, was made with it.)
 4. **Manifest and biome**: write `landscape/kits/<kit>.json` with the rocks and their bounds; the biome's `blocks.kit` `{name, manifest, rock: {albedo, normal, band, tile, roughness}}`.
-5. **Cook and check** on a clean test map with every shape a wall meets, nothing painted or sculpted (the lab's `target/fab-lab/tools/fabimport/src/bin/plateau.rs` builds one: an L plateau, a two-level mesa, straight and flared ramps two blocks long, cut corners, a hill leaning on a plateau, a round plateau with bays a block wide, a bay, a wall over shallow and deep water) before any real map: from the RTS camera at game zoom, from above and from the side along a ramp. Look for: no line or band where the plateau meets the slabs, no dent or hole behind a wall or at its ends, ramp edges running down to the foot as one continuous lip, corners closed, face rocks solid to the foot, nothing poking through the plateau or a ramp.
+5. **Cook and check** on a clean test map with every shape a wall meets, nothing painted or sculpted (`base/maps/test/kit-test.utcm`, Kit Test: an L plateau, a two-level mesa, straight, natural, half-cut and fully cut ramps, cut corners, a hill leaning on a plateau, a round plateau and a bay drawn as outlines, a wall over shallow and deep water; switch its biome to the kit's) before any real map: from the RTS camera at game zoom, from above and from the side along a ramp. Look for: no line or band where the plateau meets the slabs, no dent or hole behind a wall or at its ends, ramp edges running down to the foot as one continuous lip, corners closed, face rocks solid to the foot, nothing poking through the plateau or a ramp.
 6. **When something looks wrong, look at the mesh first**: `CANOPY_SHOW_MESH=1 canopy shot …` draws the ground's cells and triangles, the walls' tops magenta, lip slabs red, face rocks blue. It tells in one picture which part an artifact is (a dent in the ground, a slab, a rock), which a normal render does not.
 
 ## Never

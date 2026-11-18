@@ -429,47 +429,7 @@ pub fn build(
         .collect();
     let colors = player_colors(&look.players, map);
     let mut sockets = socket_finder(pack);
-    let mut scene = statics::build(world, content, map, &scenery, &surface, &mut sockets);
-    // A heap kit's rocks (D189) are placed models like the scenery, in their own materials.
-    if let Some(rocks) = terrain.rocks.as_mut() {
-        use canopy_render::terrain::rocks::{RockPlace, entry};
-        rocks.kits.retain(|kit| {
-            let heap = !kit.pieces.is_empty()
-                && kit
-                    .pieces
-                    .iter()
-                    .all(|p| matches!(p.place, RockPlace::Free { .. }));
-            if heap {
-                for piece in &kit.pieces {
-                    if let RockPlace::Free { rows } = piece.place {
-                        let column =
-                            |c: usize| glam::Vec4::new(rows[0][c], rows[1][c], rows[2][c], 0.0);
-                        scene
-                            .instances
-                            .push(canopy_render::statics::StaticInstance {
-                                model: entry(&piece.model),
-                                transform: glam::Mat4::from_cols(
-                                    column(0),
-                                    column(1),
-                                    column(2),
-                                    glam::Vec4::new(rows[0][3], rows[1][3], rows[2][3], 1.0),
-                                ),
-                                owner_color: None,
-                                tint: None,
-                                baked: None,
-                                ground: kit.ground,
-                            });
-                    }
-                }
-            }
-            !heap
-        });
-        // Rock that takes the ground reads the ground's picture (D189 addendum).
-        terrain.picture = scene.instances.iter().any(|i| i.ground.is_some());
-        if rocks.kits.is_empty() {
-            terrain.rocks = None;
-        }
-    }
+    let scene = statics::build(world, content, map, &scenery, &surface, &mut sockets);
     let details = details::of_map(
         map,
         generated.as_ref().map(|g| g.standing.as_slice()),

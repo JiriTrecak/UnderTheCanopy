@@ -587,7 +587,7 @@ impl Shell {
         Ok(result)
     }
 
-    /// The map's outlines (D191): list, create, change, remove, reorder, reroll, each as
+    /// The map's outlines (D191): list, create, change, remove, reorder, reroll, skirt, each as
     /// the editor's Outline tool does.
     fn map_outlines(&mut self, args: crate::mcp::MapOutlinesArgs) -> Result<Value, String> {
         use crate::world::outlines::{self, Change};
@@ -698,9 +698,16 @@ impl Shell {
                     .ok_or("reroll needs point: the control point its stretch runs from")?;
                 outlines::change(session, &id()?, Change::Reroll(point))?
             }
+            "skirt" => {
+                let point = args
+                    .point
+                    .ok_or("skirt needs point: the control point its stretch runs from")?;
+                let on = args.skirt.ok_or("skirt needs skirt: true or false")?;
+                outlines::change(session, &id()?, Change::Skirt(point, on))?
+            }
             other => {
                 return Err(format!(
-                    "No op {other}: list, create, change, remove, reorder, reroll, add_ramp, \
+                    "No op {other}: list, create, change, remove, reorder, reroll, skirt, add_ramp, \
                      change_ramp or remove_ramp"
                 ));
             }

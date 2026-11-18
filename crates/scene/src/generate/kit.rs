@@ -22,7 +22,7 @@
 
 use super::{Segment, corner};
 use canopy_content::map::outline::Stretches;
-use canopy_render::environment::{HeapLook, KitLook, KitPieceLook, KitRock, KitRocks, KitRole};
+use canopy_render::environment::{KitLook, KitPieceLook, KitRock, KitRocks, KitRole};
 use canopy_render::terrain::rocks::{
     RockEdge, RockKit, RockLayout, RockPath, RockPiece, RockPlace, RockTops, Vary,
 };
@@ -57,8 +57,8 @@ pub(super) struct Input<'a> {
     /// The ground as the blocks made it (before any wall sinks it): a rock kit's rocks and
     /// slabs take their wall's top from it.
     pub ground: Option<&'a super::Heights<'a>>,
-    /// Where the map's outlines run (D191): a heap kit's station takes the seed of the
-    /// stretch it stands along.
+    /// Where the map's outlines run (D191): a rock kit's rocks take the seed of the stretch
+    /// they stand along.
     pub stretches: &'a Stretches,
 }
 
@@ -71,9 +71,6 @@ pub(super) struct Placed {
     /// piece with no plate, such as a corner, stands there), so the wall's top meets
     /// whatever rock is there.
     pub plates: Vec<[f32; 2]>,
-    /// Per segment, whether the plateau's top runs on to the very edge over the rock (a
-    /// heap kit's, D189: its rocks stand sunk under the plateau, their faces below it).
-    pub flush: Vec<bool>,
 }
 
 /// One point of a run: on the cells' edge at the wall's top.
@@ -1035,7 +1032,6 @@ pub(super) fn place(input: &Input) -> Placed {
     let segments = input.segments;
     let mut covered = vec![false; segments.len()];
     let mut plates = vec![[0.0f32; 2]; segments.len()];
-    let mut flush = vec![false; segments.len()];
     let mut kits: Vec<RockKit> = input
         .kits
         .iter()
@@ -1048,10 +1044,9 @@ pub(super) fn place(input: &Input) -> Placed {
             } else {
                 RockTops::Kit
             },
-            ground: k.heap.as_ref().and_then(|h| h.ground),
         })
         .collect();
-    // A rock kit's lip slabs, a kit of their own: their tops take the ground (D185).
+    // A rock kit's lip slabs, a kit of their own: their tops take the ground (D193).
     let mut slabs: Vec<RockKit> = input
         .kits
         .iter()
@@ -1060,12 +1055,11 @@ pub(super) fn place(input: &Input) -> Placed {
             paths: Vec::new(),
             pieces: Vec::new(),
             tops: RockTops::Ground,
-            ground: None,
         })
         .collect();
     for (kit_index, run, closed) in chains(segments, &input.kit_of) {
         let kit = input.kits[kit_index];
-        // A rock kit lays its rocks itself (D185), ZeroSpace's way, along the run as one
+        // A rock kit lays its rocks itself (D193), ZeroSpace's way, along the run as one
         // spline (a ramp's sides as much as a cliff's, and on along the tails where the
         // drop gives out, sinking into the ground): every segment of the run is theirs.
         if let Some(rocks) = &kit.rocks {
@@ -1076,6 +1070,7 @@ pub(super) fn place(input: &Input) -> Placed {
                     rocks,
                     &line,
                     input.ground,
+                    input.stretches,
                     &mut rock.pieces,
                     &mut slabs[kit_index].pieces,
                 );
@@ -1116,20 +1111,6 @@ pub(super) fn place(input: &Input) -> Placed {
         let line = Line::new(points);
         let length = line.length();
         if length < 0.5 {
-            continue;
-        }
-        if let Some(heap) = &kit.heap {
-            let placed = heap_pieces(kit, heap, &line, input.stretches);
-            if placed.is_empty() {
-                continue;
-            }
-            let rock = &mut kits[kit_index];
-            rock.paths.push(line.path());
-            rock.pieces.extend(placed);
-            for &i in &run {
-                covered[i] = true;
-                flush[i] = true;
-            }
             continue;
         }
         let found = events(kit, &line);
@@ -1230,7 +1211,6 @@ pub(super) fn place(input: &Input) -> Placed {
         },
         covered,
         plates,
-        flush,
     }
 }
 
@@ -1242,7 +1222,7 @@ const FACE_UNDER: f32 = 0.15;
 const SLAB_RISE: f32 = 0.15;
 /// Metres a lip slab's planed top lies over the plateau (and the wall's top, 1 cm over it):
 /// painted with the ground up to its line, it reads as the ground there, and as stone past
-/// it, behind the wall's edge too (D185).
+/// it, behind the wall's edge too (D193).
 const LIP_LIFT: f32 = 0.02;
 /// Metres between the tops of overlapping lip slabs (eight steps), so one always lies over
 /// the other.
@@ -1455,7 +1435,7 @@ fn rock_piece(
     }
 }
 
-/// A rock kit's rocks along one run (D185): the run smoothed into a curve, then walked
+/// A rock kit's rocks along one run (D193): the run smoothed into a curve, then walked
 /// continuously: face rocks about `face_step` apart (any turn, their fronts on the curve,
 /// tops just under the plateau, sunk under the foot, a row more for each further level),
 /// lip slabs about `lip_step` apart along it into `slabs` (tops level with the plateau,
@@ -1465,6 +1445,7 @@ fn rocks_along(
     kit: &KitRocks,
     line: &Line,
     ground: Option<&super::Heights>,
+    stretches: &Stretches,
     out: &mut Vec<RockPiece>,
     slabs: &mut Vec<RockPiece>,
 ) {
@@ -1538,7 +1519,19 @@ fn rocks_along(
         };
         (top_of(s) + rise * radius - top_of(up.clamp(0.0, length))).max(0.0)
     };
-    let hashed = |p: Vec2, salt: i64| hash(&[(p.x * 16.0) as i64, (p.y * 16.0) as i64, salt]);
+    // Where each rock stands along the wall comes from the place alone; which rock, its
+    // turn, size and jut also from the seed of the outline's stretch there (D191), so a
+    // reroll changes that stretch's rocks and no other's.
+    let spaced = |p: Vec2, salt: i64| hash(&[(p.x * 16.0) as i64, (p.y * 16.0) as i64, salt]);
+    let hashed = |p: Vec2, salt: i64| match stretches.seed_at(p.x, p.y) {
+        0 => spaced(p, salt),
+        seed => hash(&[
+            (p.x * 16.0) as i64,
+            (p.y * 16.0) as i64,
+            salt,
+            i64::from(seed),
+        ]),
+    };
     let pick = |list: &[KitRock], h: u64| list[(h % list.len() as u64) as usize].clone();
     let extent = |r: &KitRock| {
         [
@@ -1554,9 +1547,9 @@ fn rocks_along(
     let mut s = kit.face_step * 0.3;
     while s < length {
         let (at, tangent, outward) = frame(s);
-        let h = hashed(at.p, 1);
-        let step = kit.face_step * (0.8 + 0.4 * unit(h, 32));
-        if at.drop < FACE_LEAST {
+        let step = kit.face_step * (0.8 + 0.4 * unit(spaced(at.p, 1), 32));
+        // No skirt on this stretch (D191's setting): the wall is its plain sheet.
+        if at.drop < FACE_LEAST || !stretches.skirt_at(at.p.x, at.p.y) {
             s += step;
             continue;
         }
@@ -1614,7 +1607,7 @@ fn rocks_along(
             let h = hashed(at.p, 2);
             let slope = grade(s, tangent);
             if at.drop < LIP_LEAST {
-                s += kit.lip_step * (0.85 + 0.3 * unit(h, 32));
+                s += kit.lip_step * (0.85 + 0.3 * unit(spaced(at.p, 2), 32));
                 continue;
             }
             let rock = pick(&kit.lip, h);
@@ -1646,7 +1639,7 @@ fn rocks_along(
                 half: Vec2::new(w * scale * 0.5, across * 0.5),
             };
             laid.push((s, footprint, slab));
-            s += kit.lip_step * (0.85 + 0.3 * unit(h, 32));
+            s += kit.lip_step * (0.85 + 0.3 * unit(spaced(at.p, 2), 32));
         }
         // How far the slabs stick out past the curve, every quarter metre along it,
         // smoothed: the ground's line runs along the wall's curve, out past it by as much as
@@ -1716,8 +1709,8 @@ fn rocks_along(
         while s < length {
             let (at, _, outward) = frame(s);
             let h = hashed(at.p, 3);
-            if at.drop < RUBBLE_LEAST {
-                s += kit.rubble_step * (0.6 + 0.8 * unit(h, 32));
+            if at.drop < RUBBLE_LEAST || !stretches.skirt_at(at.p.x, at.p.y) {
+                s += kit.rubble_step * (0.6 + 0.8 * unit(spaced(at.p, 3), 32));
                 continue;
             }
             let rock = pick(&kit.rubble, h);
@@ -1736,177 +1729,9 @@ fn rocks_along(
                 Vec2::ZERO,
                 None,
             ));
-            s += kit.rubble_step * (0.6 + 0.8 * unit(h, 32));
+            s += kit.rubble_step * (0.6 + 0.8 * unit(spaced(at.p, 3), 32));
         }
     }
-}
-
-/// A heap kit's rocks along `line` (D189): stations about `spacing` apart, each a stack of
-/// one rock from the foot to the lip, `step` a layer, leaning out as it falls; the rock, its
-/// quarter turn (with a little more), a flip, a tip and a size by a hash of where it stands
-/// (and the seed of the outline's stretch there, D191),
-/// so the same run always looks the same.
-fn heap_pieces(
-    kit: &KitLook,
-    heap: &HeapLook,
-    line: &Line,
-    stretches: &Stretches,
-) -> Vec<RockPiece> {
-    // Every variant of every piece, with its height (the kit's unless the piece says).
-    let models: Vec<(&str, [f32; 2])> = kit
-        .pieces
-        .iter()
-        .flat_map(|p| {
-            let extent = p.extent.unwrap_or(heap.extent);
-            p.variants().map(move |m| (m, extent))
-        })
-        .collect();
-    if models.is_empty() {
-        return Vec::new();
-    }
-    // The rocks a stack is built of below its top: those of the kit's own height. A piece
-    // of its own height (a slab) lies only on top, as the study map's lip slabs do; stacked
-    // lower it would read as a shelf running along the wall.
-    let bodies: Vec<(&str, [f32; 2])> = kit
-        .pieces
-        .iter()
-        .filter(|p| p.extent.is_none())
-        .flat_map(|p| p.variants().map(|m| (m, heap.extent)))
-        .collect();
-    let bodies = if bodies.is_empty() { &models } else { &bodies };
-    let length = line.length();
-    let spacing = heap.spacing.max(0.25);
-    let mut out = Vec::new();
-    let mut s = spacing * 0.5;
-    let mut n = 0i64;
-    while s < length {
-        let node = line.at(s);
-        let here = hash(&[key(node.p).0, key(node.p).1, 7]);
-        // Where the next station stands, by where this one does alone, so a stretch's
-        // seed never moves the stations after it.
-        let next = spacing
-            * (1.0 + heap.spacing_jitter * (self::unit(hash(&[here as i64, 0]), 0) * 2.0 - 1.0));
-        // The rock, by the seed of the outline's stretch it stands along too (D191): none
-        // on walls of no outline, which keep the rocks they always had.
-        let h = match stretches.seed_at(node.p.x, node.p.y) {
-            0 => here,
-            seed => hash(&[key(node.p).0, key(node.p).1, 7, i64::from(seed)]),
-        };
-        // Each draw its own hash of the station's (so no two share bits).
-        let unit = |draw: u32| self::unit(hash(&[h as i64, i64::from(draw)]), 0);
-        n += 1;
-        // Bare where the wall is low enough and the stretch falls bare (smooth noise along
-        // the run, so the bare parts come in stretches).
-        let bare = !heap.cover.is_empty() && {
-            let cover = heap.cover_at(node.drop);
-            let u = s / heap.cover_length.max(0.5);
-            let (k, f) = (u.floor() as i64, u.fract());
-            let at = |k: i64| {
-                self::unit(
-                    hash(&[key(line.at(0.0).p).0, key(line.at(0.0).p).1, k, 11]),
-                    0,
-                )
-            };
-            let f = f * f * (3.0 - 2.0 * f);
-            at(k) + (at(k + 1) - at(k)) * f >= cover
-        };
-        if node.drop < LOW_DROP || bare {
-            s += next.max(0.25);
-            continue;
-        }
-        // The run's way and out over the drop here (the line's segment holding s).
-        let ahead = line.at((s + 0.25).min(length)).p - line.at((s - 0.25).max(0.0)).p;
-        let along = ahead.normalize_or(Vec2::X);
-        let outward = Vec2::new(-along.y, along.x);
-        // The rock and how it stands; the rock of the layers under the top.
-        let top_rock = models[(hash(&[n, h as i64]) % models.len() as u64) as usize];
-        let body_rock = if bodies.iter().any(|b| b.0 == top_rock.0) {
-            top_rock
-        } else {
-            bodies[(hash(&[n, h as i64, 3]) % bodies.len() as u64) as usize]
-        };
-        // A rock's turn: a quarter turn and a little more, from two draws.
-        let turned = |a: u32, b: u32| {
-            along.y.atan2(along.x)
-                + (unit(a) * 4.0).floor().min(3.0) * FRAC_PI_2
-                + heap.turn.to_radians() * (unit(b) * 2.0 - 1.0)
-        };
-        let flipped = unit(24) < heap.flip;
-        let tip = if unit(32) < heap.tipped {
-            heap.tilt.to_radians() * (unit(40) * 2.0 - 1.0)
-        } else {
-            0.0
-        };
-        let scale = if unit(48) < heap.big {
-            heap.big_scale[0] + (heap.big_scale[1] - heap.big_scale[0]) * unit(52)
-        } else {
-            1.0
-        };
-        let roll = tip + if flipped { std::f32::consts::PI } else { 0.0 };
-        let basis_of = |yaw: f32| {
-            let dir = glam::Vec3::new(yaw.cos(), 0.0, yaw.sin());
-            let side = glam::Vec3::new(-dir.z, 0.0, dir.x);
-            glam::Mat3::from_cols(dir, glam::Vec3::Y, side)
-                * glam::Mat3::from_rotation_x(roll)
-                * scale
-        };
-        let mut basis = basis_of(turned(8, 16));
-        let mut rock = top_rock;
-        let shift = heap.out + heap.out_jitter * (unit(56) * 2.0 - 1.0);
-        // Layers from the lip down until the lowest reaches under the foot, the top's height
-        // and each step a little different station to station.
-        let foot = node.top - node.drop - heap.sink;
-        let mut crown = node.top + heap.rise + heap.rise_jitter * (unit(60) * 2.0 - 1.0);
-        let mut layer = 0.0f32;
-        loop {
-            // Under the top, a layer keeps the rock and turn above it (a stack, as about half
-            // the study map's are) or takes a rock and turn of its own.
-            if layer > 0.0 {
-                let k = layer as u32;
-                if unit(90 + k) < heap.stacked {
-                    rock = body_rock;
-                } else {
-                    rock = bodies
-                        [(hash(&[n, h as i64, 3, i64::from(k)]) % bodies.len() as u64) as usize];
-                    basis = basis_of(turned(100 + 2 * k, 101 + 2 * k));
-                }
-            }
-            let (model, [bottom, top_y]) = rock;
-            let height = (top_y - bottom).max(0.1);
-            // Its model y from bottom to top, as it stands (upside down: the other way).
-            let (low, high) = if flipped {
-                (-top_y * scale, -bottom * scale)
-            } else {
-                (bottom * scale, top_y * scale)
-            };
-            let at = node.p + outward * (shift + heap.lean * layer);
-            let y = crown - high;
-            out.push(RockPiece {
-                model: model.to_string(),
-                length: height,
-                place: RockPlace::Free {
-                    rows: [
-                        [basis.x_axis.x, basis.y_axis.x, basis.z_axis.x, at.x],
-                        [basis.x_axis.y, basis.y_axis.y, basis.z_axis.y, y],
-                        [basis.x_axis.z, basis.y_axis.z, basis.z_axis.z, at.y],
-                    ],
-                },
-                offset: 0.0,
-                height,
-                nominal: height,
-                plate: 0.0,
-                vary: Vary::default(),
-                edge: None,
-            });
-            if y + low <= foot || layer > 15.0 {
-                break;
-            }
-            crown -= heap.step * (1.0 + heap.step_jitter * (unit(70 + layer as u32) * 2.0 - 1.0));
-            layer += 1.0;
-        }
-        s += next.max(0.25);
-    }
-    out
 }
 
 /// The arc length along `line` of the point nearest `p` on a side running the way of
@@ -2041,67 +1866,6 @@ pub(super) mod tests {
         (clean, rocks.unwrap_or_default())
     }
 
-    /// A heap kit (D189) covers every wall: stacks of its rocks from past the foot to over
-    /// the lip, spaced along the runs, the same each time.
-    #[test]
-    fn a_heap_kit_piles_its_rocks_from_foot_to_lip_along_every_wall() {
-        let mut blocks = coarse();
-        plateau(&mut blocks, 8, 8, 15, 13, 3);
-        let blocks = blocks.refined(4);
-        let recipe: BlockLook = serde_json::from_value(serde_json::json!({
-            "cliff": {"albedo": "a", "tile": 4, "roughness": 0.8},
-            "kit": {"pieces": [{"role": "straight", "length": 4.0, "models": ["rock-a", "rock-b"]}],
-                    "rock": {"albedo": "r", "band": 6, "tile": 6, "roughness": 0.8},
-                    "heap": {}}
-        }))
-        .unwrap();
-        let lay = || {
-            let terrain = blocks.terrain(128);
-            let heights = Heights {
-                bytes: &terrain.heights.0,
-                side: terrain.vertices() as usize,
-            };
-            let cells = classify(&blocks, terrain.span() as usize);
-            let (meshes, _, _, rocks, _, _, _) = cliffs(&heights, &heights, &cells, None, &recipe);
-            let clean: usize = meshes.iter().map(|m| m.indices.len() / 3).sum();
-            (clean, rocks.unwrap_or_default())
-        };
-        let (clean, layout) = lay();
-        assert_eq!(clean, 0, "no clean wall shows");
-        let kit = &layout.kits[0];
-        // A plateau 32 × 24 m two levels over the ground (from 3 m to 9 m): its rim is
-        // about 115 m round, so about 60 stations of rock, each a stack of two.
-        let tops: Vec<f32> = kit
-            .pieces
-            .iter()
-            .filter_map(|p| match p.place {
-                RockPlace::Free { rows } => Some(rows[1][3]),
-                _ => None,
-            })
-            .collect();
-        assert_eq!(
-            tops.len(),
-            kit.pieces.len(),
-            "every rock placed by its own transform"
-        );
-        assert!((100..240).contains(&tops.len()), "{} rocks", tops.len());
-        // Their middles run from near the foot (3 m) up to just under the lip (9 m).
-        let (low, high) = tops
-            .iter()
-            .fold((f32::MAX, f32::MIN), |(l, h), &y| (l.min(y), h.max(y)));
-        assert!(low < 5.0 && high > 6.0 && high < 9.0, "{low}..{high}");
-        assert!(
-            kit.pieces.iter().any(|p| p.model == "rock-a")
-                && kit.pieces.iter().any(|p| p.model == "rock-b")
-        );
-        assert_eq!(lay().1, layout, "the same map, the same heap");
-        // Walls of no outline lay exactly the rocks they did before outlines (D191); the
-        // layout as of the stacks' varied steps, tops and layers (D189, 18 November; the
-        // text with the kit's `ground: None`, and its `tops` and the pieces' `edge` (D193)
-        // since, the rocks unchanged).
-        assert_eq!(fingerprint(&layout), (0x5349_9623_6584_29b9, 51_595));
-    }
-
     /// A circle outline at level 2 (D191) makes a round plateau: the generator's walls run
     /// round it, their tops (where the plateau's walkable ground ends) within about half a
     /// metre of the curve; each wall falls in the metre beyond.
@@ -2149,7 +1913,7 @@ pub(super) mod tests {
             side,
         };
         let cells = classify(&blocks, terrain.span() as usize);
-        let segments = contours(&heights, &heights, &cells, side);
+        let segments = contours(&heights, &heights, &cells, side, &|_| false);
         assert!(segments.len() > 60, "{} walls", segments.len());
         // Each wall's top edge, at its middle: as far behind the contour between its low
         // and high vertices as its face lies before it.
@@ -2163,27 +1927,19 @@ pub(super) mod tests {
         );
     }
 
-    /// A layout's text hashed (FNV-1a) and its length: the same rocks, the same print.
-    fn fingerprint(layout: &RockLayout) -> (u64, usize) {
-        let text = format!("{layout:?}");
-        let mut h = 0xcbf2_9ce4_8422_2325u64;
-        for b in text.bytes() {
-            h = (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3);
-        }
-        (h, text.len())
-    }
-
-    /// An outline's seed (D191) changes the heap's rocks along its own stretch only: an
+    /// An outline's seed (D191) changes a rock kit's rocks along its own stretch only: an
     /// outline laid where the blocks already are leaves them as they were until a stretch
-    /// is rerolled, and then only the rocks along it change.
+    /// is rerolled, and then only the rocks along it change; and a stretch without its skirt
+    /// has a plain wall under its lip.
     #[test]
     fn an_outline_reroll_changes_the_rocks_of_its_stretch_alone() {
         use canopy_content::map::outline::{Outline, OutlineKind};
+        let rock = |model: &str, top: f32| serde_json::json!({"model": model, "min": [-0.5, 0.0, -0.5], "max": [0.5, top, 0.5]});
         let recipe: BlockLook = serde_json::from_value(serde_json::json!({
             "cliff": {"albedo": "a", "tile": 4, "roughness": 0.8},
-            "kit": {"pieces": [{"role": "straight", "length": 4.0, "models": ["rock-a", "rock-b"]}],
-                    "rock": {"albedo": "r", "band": 6, "tile": 6, "roughness": 0.8},
-                    "heap": {}}
+            "kit": {"rocks": {"face": [rock("face-a", 1.0), rock("face-b", 1.2)],
+                              "lip": [rock("lip", 0.2)], "rubble": [rock("rubble", 0.5)]},
+                    "rock": {"albedo": "r", "band": 6, "tile": 6, "roughness": 0.8}}
         }))
         .unwrap();
         // A square plateau 40 m across, two levels up, drawn as an outline of corners.
@@ -2210,10 +1966,12 @@ pub(super) mod tests {
                 .unwrap_or_default()
                 .kits
                 .into_iter()
-                .flat_map(|k| k.pieces)
-                .filter_map(|p| match p.place {
-                    RockPlace::Free { rows } => Some((p.model, rows[0], rows[2])),
-                    _ => None,
+                .flat_map(|k| {
+                    let paths = k.paths;
+                    k.pieces.into_iter().filter_map(move |p| {
+                        let rows = transform(&p, &paths)?;
+                        Some((p.model, rows[0], rows[2]))
+                    })
                 })
                 .collect();
             rocks.sort_by(|a, b| a.1[3].total_cmp(&b.1[3]).then(a.2[3].total_cmp(&b.2[3])));
@@ -2238,9 +1996,29 @@ pub(super) mod tests {
             !was.is_empty() && was != now,
             "the north side's rocks change"
         );
+        // The north side without its skirt (D193): its wall keeps its lip slabs, with no face
+        // rocks or rubble; the other sides keep theirs.
+        outline.set_skirt(0, false);
+        let bare = lay(&outline);
+        let skirt = |r: &&(String, [f32; 4], [f32; 4])| r.0 != "lip";
+        // Along its middle, clear of the corners the side walls share.
+        let middle = |r: &&(String, [f32; 4], [f32; 4])| north(r) && r.1[3] > 50.0 && r.1[3] < 70.0;
+        assert!(
+            !bare.iter().filter(middle).any(|r| skirt(&r)),
+            "no rocks on the north wall"
+        );
+        assert!(
+            bare.iter().filter(middle).any(|r| r.0 == "lip"),
+            "its lip stays"
+        );
+        assert_eq!(
+            bare.iter().filter(|r| !north(r)).collect::<Vec<_>>(),
+            kept_after,
+            "the other sides keep their rocks"
+        );
     }
 
-    /// A rock kit (D185) lays its own rocks along every wall: face rocks, lip slabs on top and
+    /// A rock kit (D193) lays its own rocks along every wall: face rocks, lip slabs on top and
     /// rubble at the foot, the slabs' tops a little over the plateau, over the plain wall's
     /// sheet straight down from its top edge.
     #[test]
@@ -2752,6 +2530,11 @@ pub(super) mod tests {
     /// The segments as [`cliffs`] lays them (mitred, tailed, rounded) and the kit's pieces
     /// on them.
     fn laid(blocks: &Blocks) -> (Vec<Segment>, Placed) {
+        laid_as(blocks, false)
+    }
+
+    /// [`laid`], the walls a rock kit's or not.
+    fn laid_as(blocks: &Blocks, rocky: bool) -> (Vec<Segment>, Placed) {
         let terrain = blocks.terrain(128);
         let side = terrain.vertices() as usize;
         let heights = Heights {
@@ -2760,7 +2543,7 @@ pub(super) mod tests {
         };
         let cells = classify(blocks, terrain.span() as usize);
         let recipe = recipe();
-        let mut segments = contours(&heights, &heights, &cells, side);
+        let mut segments = contours(&heights, &heights, &cells, side, &|_| rocky);
         mitre(&mut segments);
         let mut looks = vec![0; segments.len()];
         let stands = vec![true; segments.len()];
@@ -2906,5 +2689,91 @@ pub(super) mod tests {
                 }
             }
         }
+    }
+    /// A ramp cut half into a plateau, under a rock kit (D193): the plateau's wall turns
+    /// into the notch with its top level, and the ramp's side below is a wall of its own,
+    /// so no wall's top steps down a wall's height within a metre (which stood its slabs
+    /// on end).
+    #[test]
+    fn a_rock_kits_wall_keeps_its_top_into_a_half_cut_ramps_notch() {
+        use canopy_content::map::ramp::{Edges, Fall, Ramp};
+        let mut blocks = coarse();
+        let side = blocks.side as i32;
+        for z in 0..side {
+            for x in 20..side {
+                blocks.set(x, z, Block::ground(2));
+            }
+        }
+        let mut blocks = blocks.refined(4);
+        blocks.ramps.push(Ramp {
+            x: 64,
+            z: 74,
+            fall: Fall::W,
+            width: 8,
+            length: 8,
+            cut: 4,
+            edges: Edges::Straight,
+        });
+        let segments = laid_as(&blocks, true).0;
+        let kit_of = vec![Some(0); segments.len()];
+        let mut notch = false;
+        for (_, run, closed) in chains(&segments, &kit_of) {
+            let Some(line) = run_line(&segments, &run, closed) else {
+                continue;
+            };
+            for pair in line.nodes.windows(2) {
+                let (a, b) = (pair[0], pair[1]);
+                assert!(
+                    (a.top - b.top).abs() <= (a.p - b.p).length() + 0.05,
+                    "a wall's top steps from {} to {} between {} and {}",
+                    a.top,
+                    b.top,
+                    a.p,
+                    b.p
+                );
+                // The plateau's wall (three metres) going on into the notch (less).
+                notch |= (a.drop - 3.0).abs() < 0.05 && b.drop < 2.0 && a.top == b.top;
+            }
+        }
+        assert!(notch, "the plateau's wall turns into the notch");
+    }
+    /// A natural ramp (D160) before a cliff: the cliff dies into its spill on either side,
+    /// and no wall, rock or slab runs across its head, where the ramp's own fall would
+    /// read as a drop.
+    #[test]
+    fn a_natural_ramps_head_stays_open() {
+        use canopy_content::map::ramp::{Edges, Fall, Ramp};
+        let mut blocks = coarse();
+        let side = blocks.side as i32;
+        for z in 0..side {
+            for x in 20..side {
+                blocks.set(x, z, Block::ground(2));
+            }
+        }
+        let mut blocks = blocks.refined(4);
+        // Its middle from z 70 to 78 at the cliff (x 64).
+        blocks.ramps.push(Ramp {
+            x: 64,
+            z: 74,
+            fall: Fall::W,
+            width: 8,
+            length: 8,
+            cut: 0,
+            edges: Edges::Natural,
+        });
+        let (segments, _) = laid_as(&blocks, true);
+        let across = |p: Vec2| p.x > 58.0 && p.x < 66.0 && p.y > 70.5 && p.y < 77.5;
+        for s in &segments {
+            let middle = (s.a + s.b) * 0.5;
+            assert!(
+                !across(middle),
+                "a wall crosses the ramp's head at {middle}"
+            );
+        }
+        // The cliff on either side still runs on into the spill.
+        assert!(
+            segments.iter().any(|s| s.tail),
+            "the cliff dies into the spill"
+        );
     }
 }
