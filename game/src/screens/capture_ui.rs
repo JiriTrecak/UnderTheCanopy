@@ -4412,6 +4412,24 @@ fn workbench_flows(ui: &mut Ui) {
         ui.find("walk").is_some_and(|w| w.on),
         "a clip plays in the preview",
     );
+    ui.click("Plus");
+    ui.settle();
+    ui.check(
+        ui.shows("Import Poly Haven ground texture…"),
+        "Assets' + offers the Poly Haven import",
+    );
+    ui.escape();
+    ui.settle();
+    ui.type_over("Raider", "damp brown");
+    ui.settle();
+    ui.click("Forest soil 02, damp brown · albedo/roughness");
+    ui.settle();
+    ui.frames(4);
+    ui.check(
+        ui.shows("3 × 3 tiles · 1024² each") && ui.shows("Height"),
+        "a ground texture shows its pictures",
+    );
+    let _ = ui.shoot("editor-ui-ground-texture");
 
     ui.flow("overviews");
     for (rail, search, element, shown) in [

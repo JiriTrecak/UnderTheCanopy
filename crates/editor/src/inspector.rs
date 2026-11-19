@@ -29,6 +29,8 @@ pub struct Inspect<'a> {
     pub can_delete: bool,
     /// The open element's model in the viewport.
     pub preview: Option<Preview<'a>>,
+    /// The open ground texture's pictures, or why they cannot be read.
+    pub ground: Option<Result<&'a crate::ground::picture::Picture, &'a str>>,
 }
 
 /// The viewport at the inspector's top: the model, its picture and camera, and where this
@@ -43,6 +45,62 @@ pub struct Preview<'a> {
     /// The model's animation clips (name, seconds) and the one playing.
     pub clips: Vec<(String, f32)>,
     pub clip: &'a mut Option<usize>,
+}
+
+/// A ground texture's pictures: its colour tiled 3 × 3 (seams and repeats show), then its
+/// colour, normal, roughness and height side by side.
+fn ground(ui: &mut Ui, picture: Result<&crate::ground::picture::Picture, &str>) {
+    let width = ui.available_width();
+    let picture = match picture {
+        Ok(picture) => picture,
+        Err(error) => {
+            let (rect, _) = ui.allocate_exact_size(egui::vec2(width, width * 0.4), Sense::hover());
+            ui.painter().rect_filled(rect, 7, RAISED);
+            ui.painter().text(
+                rect.center(),
+                egui::Align2::CENTER_CENTER,
+                error,
+                egui::FontId::proportional(11.0),
+                FAINT,
+            );
+            return;
+        }
+    };
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(width, width), Sense::hover());
+    let painter = ui.painter();
+    let tiled = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(3.0, 3.0));
+    painter.image(picture.albedo.id(), rect, tiled, egui::Color32::WHITE);
+    painter.rect_stroke(
+        rect,
+        0,
+        egui::Stroke::new(1.0, BORDER),
+        egui::StrokeKind::Inside,
+    );
+    ui.label(
+        RichText::new(format!("3 × 3 tiles · {}² each", picture.size))
+            .size(10.0)
+            .color(FAINT),
+    );
+    let gap = 6.0;
+    let side = (width - 3.0 * gap) / 4.0;
+    let whole = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = gap;
+        for (texture, label) in [
+            (&picture.albedo, "Colour"),
+            (&picture.normal, "Normal"),
+            (&picture.roughness, "Roughness"),
+            (&picture.height, "Height"),
+        ] {
+            ui.vertical(|ui| {
+                ui.spacing_mut().item_spacing.y = 2.0;
+                let (rect, _) = ui.allocate_exact_size(egui::vec2(side, side), Sense::hover());
+                ui.painter()
+                    .image(texture.id(), rect, whole, egui::Color32::WHITE);
+                ui.label(RichText::new(label).size(10.0).color(FAINT));
+            });
+        }
+    });
 }
 
 fn viewport(ui: &mut Ui, preview: Preview) {
@@ -146,6 +204,9 @@ pub fn show(ui: &mut Ui, dock: &mut DockState<Doc>, inspect: Inspect) -> Option<
             };
             if let Some(preview) = inspect.preview {
                 viewport(ui, preview);
+            }
+            if let Some(picture) = inspect.ground {
+                ground(ui, picture);
             }
             ui.label(RichText::new("Properties").size(13.0).color(TEXT).strong());
             let value = inspect.store.get(&doc.document).ok().flatten().cloned();

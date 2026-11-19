@@ -7,6 +7,8 @@
 //! into the package, cooked or saved unless kept as an asset after its licence warning.
 
 pub mod outside;
+pub mod picture;
+pub mod polyhaven;
 pub mod window;
 
 use canopy_render::terrain::{GroundLayerLook, GroundTiles, TilePair};

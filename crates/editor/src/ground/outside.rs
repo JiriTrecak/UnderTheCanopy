@@ -328,6 +328,25 @@ fn blur(values: &[f32], size: usize, radius: usize) -> Vec<f32> {
 pub fn make(found: Found, target: Target, flip: bool) -> Result<Made, String> {
     let _span = tracing::info_span!("ground_outside_make").entered();
     let size = target.size;
+    let (albedo, normal) = pack(&found, size, flip)?;
+    let tiles = TilePair {
+        albedo: tile(&albedo, size, target.albedo, target.mips, Kind::Color),
+        normal: tile(&normal, size, target.normal, target.mips, Kind::Normal),
+    };
+    Ok(Made {
+        found,
+        tiles,
+        albedo,
+        normal,
+        size,
+    })
+}
+
+/// The top levels of `found`'s two tiles at `size`², as RGBA8: sRGB colour with roughness
+/// in alpha, and the normal (green down the picture; `flip` turns an OpenGL map's over)
+/// with height in alpha.
+pub fn pack(found: &Found, size: u32, flip: bool) -> Result<(Vec<u8>, Vec<u8>), String> {
+    let _span = tracing::info_span!("ground_outside_pack").entered();
     let n = (size * size) as usize;
     let albedo_path = found.albedo.clone().ok_or("no albedo")?;
     let color = read(&albedo_path, size)?.to_rgb8();
@@ -407,17 +426,7 @@ pub fn make(found: Found, target: Target, flip: bool) -> Result<Made, String> {
             [a, b, d, unorm(*h)]
         })
         .collect();
-    let tiles = TilePair {
-        albedo: tile(&albedo, size, target.albedo, target.mips, Kind::Color),
-        normal: tile(&normal, size, target.normal, target.mips, Kind::Normal),
-    };
-    Ok(Made {
-        found,
-        tiles,
-        albedo,
-        normal,
-        size,
-    })
+    Ok((albedo, normal))
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -537,6 +546,13 @@ pub fn slug(name: &str) -> String {
     out.trim_end_matches('-').to_string()
 }
 
+/// A pair's top levels as RGBA8 ([`pack`]'s), `size`² each.
+pub struct Tiles<'a> {
+    pub albedo: &'a [u8],
+    pub normal: &'a [u8],
+    pub size: u32,
+}
+
 /// Writes a made set into `assets` (the package's `assets/` folder) as the terrain
 /// textures `terrain/<name>/` and `terrain/<name>-normal/`, as `pack_ground.py` writes
 /// them: each tile a gzip of raw RGBA8 (`data.bin`), the albedo's picture beside it.
@@ -546,11 +562,15 @@ pub fn write_asset(
     name: &str,
     title: &str,
     license: &str,
-    albedo: &[u8],
-    normal: &[u8],
-    size: u32,
+    tags: &[&str],
+    tiles: Tiles,
 ) -> Result<(String, String), String> {
     use std::io::Write;
+    let Tiles {
+        albedo,
+        normal,
+        size,
+    } = tiles;
     let folder = assets.join("terrain").join(name);
     let normal_folder = assets.join("terrain").join(format!("{name}-normal"));
     if folder.exists() || normal_folder.exists() {
@@ -574,7 +594,7 @@ pub fn write_asset(
             "id": id,
             "name": format!("{title} · {what}"),
             "kind": "terrain-material",
-            "tags": ["outside"],
+            "tags": tags,
             "resources": resources,
             "license": license,
         });
@@ -655,9 +675,12 @@ mod tests {
             "test-ground",
             "Test ground",
             "CC0",
-            &rgba,
-            &rgba,
-            size,
+            &["outside"],
+            Tiles {
+                albedo: &rgba,
+                normal: &rgba,
+                size,
+            },
         )
         .unwrap();
         assert_eq!(albedo, "asset.terrain.test-ground");
@@ -673,7 +696,21 @@ mod tests {
                 .unwrap();
             assert_eq!(raw, rgba);
         }
-        assert!(write_asset(&root, "test-ground", "Test", "CC0", &rgba, &rgba, size).is_err());
+        assert!(
+            write_asset(
+                &root,
+                "test-ground",
+                "Test",
+                "CC0",
+                &["outside"],
+                Tiles {
+                    albedo: &rgba,
+                    normal: &rgba,
+                    size,
+                },
+            )
+            .is_err()
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 

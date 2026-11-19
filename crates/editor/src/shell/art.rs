@@ -21,6 +21,119 @@ impl Shell {
         Ok(document)
     }
 
+    /// Reads the pictures of the open document when it is a ground texture
+    /// (`terrain-material`) and they are not read yet.
+    pub(super) fn load_ground_picture(&mut self, ctx: &egui::Context, active: Option<&str>) {
+        let Some(document) =
+            active.filter(|d| d.starts_with("assets/") && d.ends_with("/asset.json"))
+        else {
+            return;
+        };
+        if self
+            .ground_picture
+            .as_ref()
+            .is_some_and(|(d, _)| d == document)
+        {
+            return;
+        }
+        let ground = self
+            .store
+            .as_mut()
+            .and_then(|s| s.get(document).ok().flatten())
+            .is_some_and(|v| v.get("kind").and_then(Value::as_str) == Some("terrain-material"));
+        if !ground {
+            return;
+        }
+        let Ok(package) = &self.package else {
+            return;
+        };
+        let picture = crate::ground::picture::load(ctx, &package.root, document);
+        self.ground_picture = Some((document.to_string(), picture));
+    }
+
+    /// Asks for a Poly Haven zip and imports it on a thread (`ground::polyhaven`): checked
+    /// strictly, packed at the ground tiles' size and written as a ground texture pair.
+    pub(super) fn start_polyhaven(&mut self) {
+        if let Some((zip, _)) = &self.polyhaven {
+            self.say(format!("Still importing {zip}."), true);
+            return;
+        }
+        let root = match &self.package {
+            Ok(package) => package.root.clone(),
+            Err(error) => {
+                self.say(error.clone(), true);
+                return;
+            }
+        };
+        let Some(path) = rfd::FileDialog::new()
+            .set_title("Import Poly Haven ground texture")
+            .add_filter("Poly Haven zip", &["zip"])
+            .pick_file()
+        else {
+            return;
+        };
+        let zip = path
+            .file_name()
+            .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+        let (send, receive) = std::sync::mpsc::channel();
+        let size = crate::ground::outside::Target::default().size;
+        let spawned = std::thread::Builder::new()
+            .name("editor-polyhaven".into())
+            .spawn(move || {
+                let result = crate::ground::polyhaven::read(&path).and_then(|set| {
+                    crate::ground::polyhaven::import(&set, &root.join("assets"), size)
+                });
+                let _ = send.send(result);
+            });
+        match spawned {
+            Ok(_) => {
+                self.say(format!("Importing {zip}…"), false);
+                self.polyhaven = Some((zip, receive));
+            }
+            Err(error) => self.say(format!("cannot start the import: {error}"), true),
+        }
+    }
+
+    /// Takes a finished Poly Haven import: the libraries read the new texture, it opens in
+    /// the Assets workbench with its picture, and the pack cooks it for the maps.
+    pub(super) fn polyhaven_done(&mut self, ctx: &egui::Context) {
+        let Some((zip, receive)) = &self.polyhaven else {
+            return;
+        };
+        let result = match receive.try_recv() {
+            Ok(result) => result,
+            Err(std::sync::mpsc::TryRecvError::Empty) => {
+                ctx.request_repaint_after(std::time::Duration::from_millis(100));
+                return;
+            }
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                Err(format!("the import of {zip} stopped"))
+            }
+        };
+        let zip = zip.clone();
+        self.polyhaven = None;
+        match result {
+            Ok(imported) => {
+                self.structure = None;
+                self.reread = None;
+                if let Ok(package) = self.package.clone() {
+                    self.refresh_libraries(&package);
+                }
+                self.checked = None;
+                self.say(
+                    format!(
+                        "Imported {} as {}; cooking it into the pack.",
+                        imported.title, imported.albedo
+                    ),
+                    false,
+                );
+                self.reveal_document(&imported.document);
+                self.start_cook();
+            }
+            Err(error) => self.say(format!("{zip}: {error}"), true),
+        }
+    }
+
     /// Imports a StarCraft II map (`starcraft::import`); the libraries read it at once.
     pub(super) fn import_starcraft(
         &mut self,

@@ -302,6 +302,15 @@ pub struct Shell {
     pub reload_pack: bool,
     /// The cook running, and the MCP calls waiting for it.
     cooking: Option<std::thread::JoinHandle<Result<String, String>>>,
+    /// The open ground texture's pictures for the inspector: its document and them, or
+    /// why they cannot be read.
+    ground_picture: Option<(String, Result<crate::ground::picture::Picture, String>)>,
+    /// A Poly Haven ground texture being imported (Assets › +): the zip's name and the
+    /// import's outcome when its thread is done.
+    polyhaven: Option<(
+        String,
+        std::sync::mpsc::Receiver<Result<crate::ground::polyhaven::Imported, String>>,
+    )>,
     cook_waiting: Vec<tokio::sync::oneshot::Sender<Result<Value, String>>>,
     /// Outline pictures being painted (`crate::images`), and the calls waiting for them.
     image_jobs: Vec<pictures::ImageJob>,
@@ -408,6 +417,8 @@ impl Shell {
             clips: None,
             reload_pack: false,
             cooking: None,
+            ground_picture: None,
+            polyhaven: None,
             cook_waiting: Vec::new(),
             image_jobs: Vec::new(),
             unused: None,
@@ -532,6 +543,7 @@ impl Shell {
             None => (false, false),
         };
         let subject = active.as_deref().and_then(|d| self.subject(d));
+        self.load_ground_picture(ui.ctx(), active.as_deref());
         let clips = match &subject {
             Some((model, _)) => self.model_clips(model),
             None => Vec::new(),
@@ -594,6 +606,7 @@ impl Shell {
         let LibraryAction {
             create,
             import,
+            import_ground,
             cook,
         } = if kind == Kind::Maps {
             // The Maps editor has no library panel: its library is the Load dialog (D142).
@@ -634,6 +647,11 @@ impl Shell {
                     uses: uses.as_deref(),
                     can_rename,
                     can_delete,
+                    ground: self
+                        .ground_picture
+                        .as_ref()
+                        .filter(|(d, _)| active.as_deref() == Some(d.as_str()))
+                        .map(|(_, p)| p.as_ref().map_err(String::as_str)),
                     preview: subject.map(|(model, scale)| inspector::Preview {
                         model,
                         scale,
@@ -850,6 +868,7 @@ impl Shell {
             self.run(edit);
         }
         self.ground_requests();
+        self.polyhaven_done(ui.ctx());
         self.campaign_requests();
         if let Some(id) = opens.pop() {
             self.open_id(&id);
@@ -898,6 +917,9 @@ impl Shell {
                 kind: String::new(),
                 folder: String::new(),
             });
+        }
+        if import_ground {
+            self.start_polyhaven();
         }
         if cook {
             self.start_cook();
@@ -1414,9 +1436,12 @@ impl Shell {
             &keep.name,
             &request.title,
             keep.license.trim(),
-            &request.albedo,
-            &request.normal,
-            request.size,
+            &["outside"],
+            crate::ground::outside::Tiles {
+                albedo: &request.albedo,
+                normal: &request.normal,
+                size: request.size,
+            },
         )?;
         // The folders appeared on disk: read the libraries again.
         self.structure = None;
@@ -4303,9 +4328,31 @@ fn library_body(
             } else {
                 "New elements of this kind come with their editor.".to_string()
             };
-            action.create = icon_button(ui, Icon::Plus, false, can)
-                .on_hover_text(hint)
-                .clicked();
+            if kind == Kind::Assets {
+                // Assets' + is a menu: a new asset, or a ground texture from Poly Haven.
+                let plus = icon_button(ui, Icon::Plus, false, true).on_hover_text("New or import");
+                egui::Popup::menu(&plus)
+                    .id(egui::Id::new("assets-plus"))
+                    .show(|ui| {
+                        ui.set_min_width(240.0);
+                        if ui.add_enabled(can, egui::Button::new(hint.as_str())).clicked() {
+                            action.create = true;
+                            ui.close();
+                        }
+                        if ui
+                            .button("Import Poly Haven ground texture…")
+                            .on_hover_text("A texture's 2K zip from polyhaven.com: Diffuse, Displacement, Normal and Rough")
+                            .clicked()
+                        {
+                            action.import_ground = true;
+                            ui.close();
+                        }
+                    });
+            } else {
+                action.create = icon_button(ui, Icon::Plus, false, can)
+                    .on_hover_text(hint)
+                    .clicked();
+            }
         });
     });
     ui.add_space(4.0);
@@ -4439,6 +4486,8 @@ fn library_body(
 struct LibraryAction {
     create: bool,
     import: bool,
+    /// Assets › + › Import Poly Haven ground texture.
+    import_ground: bool,
     cook: bool,
 }
 

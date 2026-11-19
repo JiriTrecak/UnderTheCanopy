@@ -40,7 +40,8 @@
       "Maps: lakes, rivers and waterfalls drawn as curves, the water at any height.",
       "Maps: ramps at any angle on curved cliffs, and hills drawn as curves.",
       "Map editor: draw lakes, rivers with waterfalls, hills and ramps as curves in Layout.",
-      "Maps: shallow river stretches are fords units wade across."
+      "Maps: shallow river stretches are fords units wade across.",
+      "The editor imports Poly Haven ground textures straight from their 2K zip, with a preview of every map."
     ],
     "improved": [
       "Big battles run steadier: the simulation and falling bodies get priority, and settled bodies cost nothing",
