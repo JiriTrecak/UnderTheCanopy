@@ -115,6 +115,32 @@ def wisps():
     return effect('lake-wisps', 'Lake wisps', 'Mist and pale motes over still water.', [mist, motes], 400)
 
 
+def glints():
+    """Moonlight on still water: quick star glints on the surface over a faint cyan glow
+    under it, as if the shallows lit themselves."""
+    flash = curve((0, 0.0), (0.15, 1.0), (0.4, 0.3), (1, 0.0))
+    stars = layer('glints', 'Glints', [
+        ('spawner', {'mode': 'stream', 'rate': 10.0, 'duration': 0.0, 'delay': 0.0, 'life': [0.5, 1.4]}),
+        ('shape', {'shape': 'cylinder', 'radius': 9.0, 'height': 0.05, 'offset': [0, 0.08, 0]}),
+        ('sizeOverLife', {'size': [0.35, 0.9], 'curve': flash}),
+        ('colourOverLife', {'gradient': curve((0, (0, 0, 0, 0)), (0.15, (0.75, 1.2, 1.6, 1)),
+                                              (1, (0.1, 0.3, 0.5, 0))),
+                            'brightness': [2.0, 6.0], 'shift': [0, 0.15, 1.4]}),
+        ('spin', {'angle': [0, 360], 'speed': [-20, 20]}),
+        ('billboard', {'texture': FX + 'star-glint'}),
+    ])
+    glow = layer('glow', 'Water glow', [
+        ('spawner', {'mode': 'stream', 'rate': 0.6, 'duration': 0.0, 'delay': 0.0, 'life': [4.0, 6.0]}),
+        ('shape', {'shape': 'disc', 'radius': 3.0, 'offset': [0, 0.05, 0]}),
+        ('sizeOverLife', {'size': [12.0, 18.0], 'curve': curve((0, 0.8), (0.5, 1.0), (1, 0.85))}),
+        ('colourOverLife', {'gradient': curve((0, (0, 0, 0, 0)), (0.35, (0.2, 0.85, 1.0, 1)),
+                                              (0.7, (0.2, 0.85, 1.0, 1)), (1, (0, 0, 0, 0))),
+                            'brightness': [0.12, 0.2], 'shift': [0, 0.1, 0.2]}),
+        ('billboard', {'texture': FX + 'soft-dot-wide', 'facing': 'ground', 'soft': 0.3}),
+    ])
+    return effect('water-glints', 'Water glints', 'Moonlit glints and a faint glow on still water.', [stars, glow], 320)
+
+
 def spirit_flame():
     """A cold flame: a white-cyan heart, wisps licking up, sparks, a pale halo."""
     heart = layer('heart', 'Heart', [
@@ -184,6 +210,9 @@ def scenery():
          {'x': 0, 'y': 1.3, 'z': 0, 'color': pale, 'intensity': 2.6, 'range': 6.0, 'falloff': 'linear',
           'flicker': {'amount': 0.25, 'rate': 7.0}},
          [{'effect': 'effect.environment.spirit-flame', 'y': 0.95}]),
+        ('glow-lily-pads', 'Glowing lily pads', 'lily-pad-d',
+         None,
+         [{'effect': 'effect.environment.water-glints', 'y': 0.0}]),
         ('lake-wisps', 'Lake wisps', 'flower-07-03',
          None,
          [{'effect': 'effect.environment.lake-wisps', 'y': 0.0}]),
@@ -192,7 +221,7 @@ def scenery():
 
 if __name__ == '__main__':
     os.makedirs(EFFECTS, exist_ok=True)
-    for e in (fireflies(), spores(), wisps(), spirit_flame()):
+    for e in (fireflies(), spores(), wisps(), glints(), spirit_flame()):
         name = e['id'].split('.')[-1]
         with open(os.path.join(EFFECTS, name + '.json'), 'w') as f:
             f.write(json.dumps(e, indent=2) + '\n')

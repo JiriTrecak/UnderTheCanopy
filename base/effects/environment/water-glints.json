@@ -1,0 +1,365 @@
+{
+  "id": "effect.environment.water-glints",
+  "name": "Water glints",
+  "description": "Moonlit glints and a faint glow on still water.",
+  "durationTicks": 320,
+  "loop": true,
+  "graphs": [
+    {
+      "id": "glints",
+      "name": "Glints",
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawner0",
+            "kind": "spawner",
+            "at": [
+              0.0,
+              0.0
+            ],
+            "inputs": {
+              "mode": "stream",
+              "rate": 10.0,
+              "duration": 0.0,
+              "delay": 0.0,
+              "life": [
+                0.5,
+                1.4
+              ]
+            }
+          },
+          {
+            "id": "shape1",
+            "kind": "shape",
+            "at": [
+              0.0,
+              150.0
+            ],
+            "inputs": {
+              "shape": "cylinder",
+              "radius": 9.0,
+              "height": 0.05,
+              "offset": [
+                0,
+                0.08,
+                0
+              ]
+            }
+          },
+          {
+            "id": "sizeOverLife2",
+            "kind": "sizeOverLife",
+            "at": [
+              0.0,
+              300.0
+            ],
+            "inputs": {
+              "size": [
+                0.35,
+                0.9
+              ],
+              "curve": {
+                "keys": [
+                  {
+                    "t": 0,
+                    "v": [
+                      0.0
+                    ]
+                  },
+                  {
+                    "t": 0.15,
+                    "v": [
+                      1.0
+                    ]
+                  },
+                  {
+                    "t": 0.4,
+                    "v": [
+                      0.3
+                    ]
+                  },
+                  {
+                    "t": 1,
+                    "v": [
+                      0.0
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "colourOverLife3",
+            "kind": "colourOverLife",
+            "at": [
+              0.0,
+              450.0
+            ],
+            "inputs": {
+              "gradient": {
+                "keys": [
+                  {
+                    "t": 0,
+                    "v": [
+                      0,
+                      0,
+                      0,
+                      0
+                    ]
+                  },
+                  {
+                    "t": 0.15,
+                    "v": [
+                      0.75,
+                      1.2,
+                      1.6,
+                      1
+                    ]
+                  },
+                  {
+                    "t": 1,
+                    "v": [
+                      0.1,
+                      0.3,
+                      0.5,
+                      0
+                    ]
+                  }
+                ]
+              },
+              "brightness": [
+                2.0,
+                6.0
+              ],
+              "shift": [
+                0,
+                0.15,
+                1.4
+              ]
+            }
+          },
+          {
+            "id": "spin4",
+            "kind": "spin",
+            "at": [
+              0.0,
+              600.0
+            ],
+            "inputs": {
+              "angle": [
+                0,
+                360
+              ],
+              "speed": [
+                -20,
+                20
+              ]
+            }
+          },
+          {
+            "id": "billboard5",
+            "kind": "billboard",
+            "at": [
+              0.0,
+              750.0
+            ],
+            "inputs": {
+              "texture": "asset.effects.fx.star-glint"
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawner0.out",
+            "to": "shape1.in"
+          },
+          {
+            "from": "shape1.out",
+            "to": "sizeOverLife2.in"
+          },
+          {
+            "from": "sizeOverLife2.out",
+            "to": "colourOverLife3.in"
+          },
+          {
+            "from": "colourOverLife3.out",
+            "to": "spin4.in"
+          },
+          {
+            "from": "spin4.out",
+            "to": "billboard5.in"
+          }
+        ]
+      }
+    },
+    {
+      "id": "glow",
+      "name": "Water glow",
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawner0",
+            "kind": "spawner",
+            "at": [
+              0.0,
+              0.0
+            ],
+            "inputs": {
+              "mode": "stream",
+              "rate": 0.6,
+              "duration": 0.0,
+              "delay": 0.0,
+              "life": [
+                4.0,
+                6.0
+              ]
+            }
+          },
+          {
+            "id": "shape1",
+            "kind": "shape",
+            "at": [
+              0.0,
+              150.0
+            ],
+            "inputs": {
+              "shape": "disc",
+              "radius": 3.0,
+              "offset": [
+                0,
+                0.05,
+                0
+              ]
+            }
+          },
+          {
+            "id": "sizeOverLife2",
+            "kind": "sizeOverLife",
+            "at": [
+              0.0,
+              300.0
+            ],
+            "inputs": {
+              "size": [
+                12.0,
+                18.0
+              ],
+              "curve": {
+                "keys": [
+                  {
+                    "t": 0,
+                    "v": [
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 0.5,
+                    "v": [
+                      1.0
+                    ]
+                  },
+                  {
+                    "t": 1,
+                    "v": [
+                      0.85
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "colourOverLife3",
+            "kind": "colourOverLife",
+            "at": [
+              0.0,
+              450.0
+            ],
+            "inputs": {
+              "gradient": {
+                "keys": [
+                  {
+                    "t": 0,
+                    "v": [
+                      0,
+                      0,
+                      0,
+                      0
+                    ]
+                  },
+                  {
+                    "t": 0.35,
+                    "v": [
+                      0.2,
+                      0.85,
+                      1.0,
+                      1
+                    ]
+                  },
+                  {
+                    "t": 0.7,
+                    "v": [
+                      0.2,
+                      0.85,
+                      1.0,
+                      1
+                    ]
+                  },
+                  {
+                    "t": 1,
+                    "v": [
+                      0,
+                      0,
+                      0,
+                      0
+                    ]
+                  }
+                ]
+              },
+              "brightness": [
+                0.12,
+                0.2
+              ],
+              "shift": [
+                0,
+                0.1,
+                0.2
+              ]
+            }
+          },
+          {
+            "id": "billboard4",
+            "kind": "billboard",
+            "at": [
+              0.0,
+              600.0
+            ],
+            "inputs": {
+              "texture": "asset.effects.fx.soft-dot-wide",
+              "facing": "ground",
+              "soft": 0.3
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawner0.out",
+            "to": "shape1.in"
+          },
+          {
+            "from": "shape1.out",
+            "to": "sizeOverLife2.in"
+          },
+          {
+            "from": "sizeOverLife2.out",
+            "to": "colourOverLife3.in"
+          },
+          {
+            "from": "colourOverLife3.out",
+            "to": "billboard4.in"
+          }
+        ]
+      }
+    }
+  ]
+}

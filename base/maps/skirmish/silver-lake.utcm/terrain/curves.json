@@ -8,7 +8,37 @@
     {
       "outline": "outline-10",
       "surface": 2.549999952316284,
-      "depth": 4.0
+      "depth": 1.600000023841858
+    },
+    {
+      "outline": "outline-11",
+      "surface": 2.549999952316284,
+      "depth": 4.5
+    },
+    {
+      "outline": "outline-12",
+      "surface": 2.549999952316284,
+      "depth": 4.5
+    },
+    {
+      "outline": "outline-13",
+      "surface": 2.549999952316284,
+      "depth": 0.30000001192092896
+    },
+    {
+      "outline": "outline-14",
+      "surface": 2.549999952316284,
+      "depth": 0.30000001192092896
+    },
+    {
+      "outline": "outline-15",
+      "surface": 2.549999952316284,
+      "depth": 0.30000001192092896
+    },
+    {
+      "outline": "outline-16",
+      "surface": 2.549999952316284,
+      "depth": 0.30000001192092896
     }
   ],
   "ramps": [

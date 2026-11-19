@@ -77,7 +77,7 @@ NATURAL = (80, 190)       # the natural's plateau (level 2)
 NATURAL_HALL = (72, 196)
 THIRD_HALL = (180, 96)    # on the lowland by the north river
 SHORE_HALL = (128, 240)   # the contested base on the lake's west shore (and its mirror east)
-LAKE_SHALLOW, LAKE_DEEP, ISLAND = 64, 52, 13
+LAKE_SHALLOW, LAKE_DEEP, ISLAND = 62, 50, 15
 SURFACE = 2.55            # the water's surface, metres (the lowland stands at 3)
 
 # Roads, as strokes in the NW quarter (mirrored).
@@ -117,9 +117,13 @@ NATURAL_PLATEAU = blob(82, 180, 48, squash=1.0, seed=4, wobble=0.06)
 MAIN_PLATEAU = blob(*MAIN, 50, squash=1.0, seed=5, wobble=0.06)
 TALL_ROCK = blob(152, 158, 9, seed=6, wobble=0.18)
 LOW_ROCK = blob(204, 132, 7, seed=7, wobble=0.2, squash=0.8)
-SHALLOWS = blob(C, C, LAKE_SHALLOW, n=40, seed=8, wobble=0.05)
-DEEP = blob(C, C, LAKE_DEEP, n=40, seed=9, wobble=0.06)
-ISLAND_EDGE = blob(C, C, ISLAND, n=20, seed=10, wobble=0.1)
+SHALLOWS = blob(C, C, LAKE_SHALLOW, n=48, seed=8, wobble=0.12)
+DEEP = blob(C, C, LAKE_DEEP, n=40, seed=9, wobble=0.15)
+# The lake's bed in steps: two deep pools in the mid water, sandbars and low islets.
+POOLS = [blob(C - 16, C - 12, 24, n=24, seed=12, wobble=0.2), blob(C + 18, C + 14, 22, n=24, seed=13, wobble=0.2)]
+SANDBARS = [blob(C - 30, C - 24, 6, n=14, seed=14, wobble=0.25, squash=0.6, turn=0.8)]
+ISLETS = [blob(C - 38, C + 10, 4.5, n=12, seed=15, wobble=0.25)]
+ISLAND_EDGE = blob(C, C, ISLAND, n=24, seed=10, wobble=0.18)
 RIVER = [[C, -14], [C, 40], [C, 72], [C, 86], [C, 98], [C, 128], [C, 142], [C, 154], [C, 184]]
 RIVER = [[p[0] + (6 * math.sin(i * 1.1) if 0 < i < len(RIVER) - 1 else 0), p[1]] for i, p in enumerate(RIVER)]
 FORDS = [86, 154]
@@ -153,7 +157,15 @@ def terrain(c):
 
     # The lake: shallows round deep water, an island at its heart.
     call('map_outlines', op='create', points=SHALLOWS, level=1, kind='water', surface=SURFACE, depth=0.4)
-    call('map_outlines', op='create', points=DEEP, level=1, kind='water', surface=SURFACE, depth=4.0)
+    call('map_outlines', op='create', points=DEEP, level=1, kind='water', surface=SURFACE, depth=1.6)
+    for pool in POOLS:
+        call('map_outlines', op='create', points=pool, level=1, kind='water', surface=SURFACE, depth=4.5)
+    for bar in SANDBARS:
+        for q in four_lines(bar):
+            call('map_outlines', op='create', points=q, level=1, kind='water', surface=SURFACE, depth=0.3)
+    for islet in ISLETS:
+        for q in four_lines(islet):
+            call('map_outlines', op='create', points=q, level=1, kind='ground')
     # The island: a rock one level over the water, the oldest tree on it.
     call('map_outlines', op='create', points=ISLAND_EDGE, level=2, kind='ground')
     # Rivers from the north and south edges into the lake, each crossed by two fords.
@@ -579,6 +591,120 @@ def cliff_rocks():
                         put(asset, q[0], q[1], scale=s, pitch=round(rr.uniform(-0.15, 0.15), 3))
 
 
+def lake_rocks():
+    """Boulders standing in the lake's water and on its islets, and rocks along its shore,
+    some half in the water; the river mouths left open."""
+    lr = random.Random(31)
+    big = ['stone-01', 'stone-02', 'stone-04', 'stone-06', 'stone-02-v9', 'stone-01-v13', 'stone-05', 'stone-05-v2']
+    small = ['stone-03', 'stone-03-v11', 'stone-03-v16', 'stone-03-v20', 'stone-04-v3', 'pebbles-01', 'pebbles-02']
+    for cx, cz, n, size in ((C - 42, C - 20, 4, (2.2, 3.6)), (C - 16, C - 46, 3, (1.8, 3.0)), (C - 52, C + 2, 2, (1.5, 2.4))):
+        pts = [(cx + lr.uniform(-5, 5), cz + lr.uniform(-5, 5), lr.uniform(*size)) for _ in range(n)]
+        for x, z, s in pts:
+            for q in four([x, z]):
+                put(lr.choice(big), q[0], q[1], scale=s, pitch=round(lr.uniform(-0.2, 0.2), 3))
+    for islet in ISLETS:
+        cx, cz = sum(p[0] for p in islet) / len(islet), sum(p[1] for p in islet) / len(islet)
+        for k in range(4):
+            x, z, s = cx + lr.uniform(-2.5, 2.5), cz + lr.uniform(-2.5, 2.5), lr.uniform(1.4, 2.4)
+            for q in four([x, z]):
+                put(lr.choice(big), q[0], q[1], scale=s)
+    line = SHALLOWS + [SHALLOWS[0]]
+    for (ax, az), (bx, bz) in zip(line, line[1:]):
+        n = max(1, int(math.hypot(bx - ax, bz - az) / 4))
+        for k in range(n):
+            x, z = ax + (bx - ax) * k / n, az + (bz - az) * k / n
+            if abs(x - C) < 18:
+                continue    # the river mouths
+            d = math.hypot(x - C, z - C)
+            ox, oz = (x - C) / d, (z - C) / d
+            if lr.random() < 0.45:
+                o = lr.uniform(-3, 1.5)
+                put(lr.choice(big), x + ox * o, z + oz * o, scale=lr.uniform(0.9, 1.7),
+                    pitch=round(lr.uniform(-0.2, 0.2), 3))
+            if lr.random() < 0.5:
+                o = lr.uniform(-5, 3)
+                put(lr.choice(small), x + ox * o, z + oz * o, scale=lr.uniform(0.8, 1.5))
+
+
+STONE_HEIGHT = {'stone-01': 1.37, 'stone-02': 1.28, 'stone-03': 0.65, 'stone-04': 1.96, 'stone-05': 3.2,
+                'stone-06': 2.24}
+MOSSY = ['#8fa69a', '#7f988b', '#9cb0a3', '#879d91', '#a3b5a6']
+
+
+def weather(objects):
+    """Every stone sunk into the ground by a share of its own height and tinted with moss,
+    every column greyed a little, so no rock sits on the grass like a pebble on a plate."""
+    wr = random.Random(47)
+    for o in objects:
+        name = o['asset'].rsplit('.', 1)[-1]
+        base = name[:8]
+        if base in STONE_HEIGHT:
+            o['elevation'] = round(o.get('elevation', 0) - wr.uniform(0.15, 0.45) * STONE_HEIGHT[base] * o['scale'], 3)
+            o['tint'] = wr.choice(MOSSY)
+        elif name.startswith('treetrunk') or name.startswith('treeroot'):
+            o['tint'] = wr.choice(['#8d9c93', '#97a69b'])
+        elif name.startswith('column'):
+            o['tint'] = wr.choice(['#b4c7bb', '#a8bdb1'])
+            o['elevation'] = round(o.get('elevation', 0) - wr.uniform(0.0, 0.4), 3)
+
+
+def lake_banks():
+    """The waterline dense: big ferns, glowing mushrooms and firefly flowers just ashore,
+    roots and old trunks reaching into the water; lily pads gathered along the banks in
+    the shallows, some of them glowing; the same along the rivers between their fords."""
+    br = random.Random(71)
+    ferns = ['plant-01-01', 'plant-01-02', 'plant-02-01', 'plant-04-01', 'plant-04-02', 'plant-09-01', 'plant-12-01']
+    pads = ['lily-pad-a', 'lily-pad-b', 'lily-pad-c', 'lily-pad-d']
+    logs = ['treeroot-01', 'treeroot-02', 'treeroot-04', 'treetrunk-02', 'treetrunk-04']
+
+    def dress_bank(x, z, ox, oz, water=True):
+        roll = br.random()
+        if roll < 0.32:
+            for k in range(br.randint(2, 3)):
+                o = br.uniform(1.0, 4.0)
+                put('glow-mushrooms' if br.random() < 0.7 else 'glow-mushrooms-tall', x + ox * o + br.uniform(-1.5, 1.5),
+                    z + oz * o + br.uniform(-1.5, 1.5), scale=br.uniform(6, 10))
+        elif roll < 0.46:
+            o = br.uniform(2, 5)
+            put('glow-flowers', x + ox * o, z + oz * o, scale=br.uniform(3.5, 4.5))
+        elif roll < 0.56:
+            put(br.choice(logs), x - ox * 1.0, z - oz * 1.0, yaw=math.atan2(-ox, -oz) + br.uniform(-0.5, 0.5),
+                scale=br.uniform(2.5, 4.0), pitch=round(br.uniform(-0.15, 0.05), 3))
+        if br.random() < 0.6:
+            o = br.uniform(1.0, 3.5)
+            put(br.choice(ferns), x + ox * o, z + oz * o, scale=br.uniform(3.0, 5.0))
+        if water and br.random() < 0.3:
+            # A raft of pads in the shallows, the odd one glowing.
+            o = br.uniform(3, 10)
+            px, pz = x - ox * o, z - oz * o
+            for k in range(br.randint(2, 5)):
+                put(br.choice(pads), px + br.uniform(-2.5, 2.5), pz + br.uniform(-2.5, 2.5), scale=br.uniform(1.4, 2.8),
+                    elevation=SURFACE + 0.03, heightMode='absolute', tint='#6f9c94')
+            if br.random() < 0.3:
+                put('glow-lily-pads', px, pz, scale=br.uniform(2.2, 3.2), elevation=SURFACE + 0.04,
+                    heightMode='absolute', tint='#a8e8dc')
+
+    line = SHALLOWS + [SHALLOWS[0]]
+    for (ax, az), (bx, bz) in zip(line, line[1:]):
+        n = max(1, int(math.hypot(bx - ax, bz - az) / 3.5))
+        for k in range(n):
+            x, z = ax + (bx - ax) * k / n, az + (bz - az) * k / n
+            if abs(x - C) < 18:
+                continue
+            d = math.hypot(x - C, z - C)
+            dress_bank(x, z, (x - C) / d, (z - C) / d)
+    for river in (RIVER, [mz(p) for p in RIVER]):
+        for (ax, az), (bx, bz) in zip(river, river[1:]):
+            n = max(1, int(math.hypot(bx - ax, bz - az) / 5))
+            for k in range(n):
+                x, z = ax + (bx - ax) * k / n, az + (bz - az) * k / n
+                if any(abs(z - f) < 16 for f in FORDS + [SIZE - f for f in FORDS]) or not 40 < z < SIZE - 40 \
+                        or abs(z - C) < 70:
+                    continue
+                for side in (-1, 1):
+                    dress_bank(x + side * 13, z, side, 0, water=False)
+
+
 def giants():
     """A few trees as old as the forest, far bigger than the rest: trunks standing just
     outside the playable edge, crowns over the border."""
@@ -685,10 +811,20 @@ def dress(c):
     for o in c.call('read_document', document=SC)['value']['objects']:
         keep(o['x'], o['z'], 1.0)
 
-    # --- The giants: the oldest tree of the forest fills the island, its roots in the lake
-    # (its crown over the camera, away from the fighting); more stand round the frame.
-    put('tree-03', C, C, yaw=0.6, scale=8.0)
+    # --- The giants round the frame.
     giants()
+    # --- The lake: the island's ring of ruins round a heap of old stones, braziers at its
+    # edge; boulders in the water and on the islets; rocks along the shore, half in it.
+    ruins_ring(C, C, 11.5, 9, seed=5, scale=3.2, broken=0.45)
+    put('head', C + 6, C - 4, yaw=2.4, scale=2.6)
+    for k in range(7):
+        a, d = drng.uniform(0, TAU), drng.uniform(0, 5)
+        put(drng.choice(['stone-01', 'stone-02', 'stone-04', 'stone-06', 'stone-02-v9']), C - 3 + d * math.cos(a),
+            C + 3 + d * math.sin(a), scale=drng.uniform(1.8, 3.0))
+    for a in (0.8, 2.4, 4.0, 5.6):
+        put('spirit-brazier', C + 13 * math.cos(a), C + 13 * math.sin(a), scale=1.7)
+    lake_rocks()
+    lake_banks()
 
     # --- Shore bases: a broken colonnade behind each, a statue's head fallen past it,
     # the building ground in front left clear.
@@ -763,6 +899,7 @@ def dress(c):
 
     objects = c.call('read_document', document=SC)['value']['objects']
     print(len(objects), 'scattered and patched,', len(SCENERY), 'placed')
+    weather(objects + SCENERY)
     c.call('edit', label='Silver Lake: giants, ruins, gates and magic', commands=[
         {'op': 'set', 'document': SC, 'pointer': '/objects', 'value': objects + SCENERY}])
 

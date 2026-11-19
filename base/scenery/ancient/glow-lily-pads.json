@@ -1,0 +1,13 @@
+{
+  "id": "scenery.ancient.glow-lily-pads",
+  "name": "Glowing lily pads",
+  "category": "foliage",
+  "type": "prop",
+  "model": "asset.models.ancient.lily-pad-d",
+  "effects": [
+    {
+      "effect": "effect.environment.water-glints",
+      "y": 0.0
+    }
+  ]
+}

@@ -33,12 +33,13 @@
       "tint": "#a0a0a0"
     },
     "waterbed": {
-      "albedo": "asset.terrain.ancient-ground",
-      "normal": "asset.terrain.ancient-ground-normal",
-      "tiling": 3.3333,
+      "albedo": "asset.terrain.forest-soil-35-rim-stones",
+      "normal": "asset.terrain.forest-soil-35-rim-stones-normal",
+      "tiling": 0.25,
       "blend": -1,
       "breakup": 0,
-      "edge": 0
+      "edge": 0,
+      "tint": "#7f9496"
     },
     "stones": {
       "albedo": "asset.terrain.ancient-moss",
@@ -163,6 +164,8 @@
       "clump": 0.8
     }
   ],
-  "details": [],
+  "details": [
+    "bases"
+  ],
   "preview": "asset.biomes.enchanted-forest"
 }

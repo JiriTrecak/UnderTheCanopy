@@ -4,14 +4,14 @@
   "water": {
     "unreal": {
       "absorption": [
-        0.45,
-        0.12,
-        0.1
+        1.1,
+        0.3,
+        0.16
       ],
       "scattering": [
-        0.02,
-        0.06,
-        0.06
+        0.01,
+        0.16,
+        0.18
       ],
       "anisotropy": 0.1,
       "refractionNear": 1.1,

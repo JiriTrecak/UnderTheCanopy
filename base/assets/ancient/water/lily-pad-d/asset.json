@@ -1,0 +1,32 @@
+{
+  "id": "asset.models.ancient.lily-pad-d",
+  "name": "Lily pad",
+  "kind": "foliage",
+  "tags": [
+    "water",
+    "ancient-forest"
+  ],
+  "resources": [
+    {
+      "role": "geometry",
+      "index": 1,
+      "format": "glb"
+    },
+    {
+      "role": "generation",
+      "index": 1,
+      "format": "json"
+    }
+  ],
+  "transform": {
+    "scale": 1,
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "up": "Y",
+    "forward": "+Z"
+  },
+  "license": "Painted with gpt-image-2.5 for Under the Canopy (tools/props/water_pieces.py, removed in D184)."
+}
