@@ -31,6 +31,7 @@ struct LookUniform {
     surface: [f32; 4],
     ripples: [f32; 4],
     strength: [f32; 4],
+    glow: [f32; 4],
 }
 
 impl LookUniform {
@@ -67,6 +68,7 @@ impl LookUniform {
                 l.distant_strength[1],
                 l.distant_power,
             ],
+            glow: l.glow,
         }
     }
 }

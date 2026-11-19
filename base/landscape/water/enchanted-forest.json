@@ -32,7 +32,12 @@
       ],
       "distantPower": 9.0,
       "rippleSpeed": 0.6,
-      "bend": 0.2
+      "bend": 0.2,
+      "glow": {
+        "color": "#38e0d0",
+        "intensity": 0.15,
+        "depth": 1.2
+      }
     }
   }
 }

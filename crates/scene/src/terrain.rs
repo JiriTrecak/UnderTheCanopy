@@ -123,6 +123,15 @@ pub fn water_profile(water: &canopy_content::assets::landscape::WaterProfile) ->
         distant_power: u.distant_power as f32,
         ripple_speed: u.ripple_speed as f32,
         bend: u.bend as f32,
+        glow: u
+            .glow
+            .as_ref()
+            .and_then(|g| {
+                let c = canopy_content::assets::scenery_look::linear_color(&g.color)?;
+                let i = g.intensity as f32;
+                Some([c[0] * i, c[1] * i, c[2] * i, g.depth as f32])
+            })
+            .unwrap_or([0.0, 0.0, 0.0, 1.0]),
     };
     WaterDesc {
         unreal,

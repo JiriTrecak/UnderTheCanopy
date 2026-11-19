@@ -30,6 +30,9 @@ struct WaterLook {
     ripples: vec4f,
     // the ripples' strength near, the distant normal's strength at Fresnel 0 and 1, its power
     strength: vec4f,
+    // rgb: the light the water gives off at its banks (D195); w: the metres of depth it
+    // falls to a third over
+    glow: vec4f,
 }
 
 @group(2) @binding(0) var<uniform> look: WaterLook;
@@ -218,7 +221,9 @@ fn fs_main(in: VsOut) -> SceneOut {
     // -- white water (D191): a waterfall's sheet streaked down its fall (the ripples laid
     //    across the fall and stretched down it, by height, running down), and the foam below
     //    it broken up by the ripples; lit as a rough white surface facing the fall
-    var color = surface + column;
+    // -- its own light (D195): brightest where it is shallow, gone in the deep
+    let glow = uw.glow.rgb * exp(-below / max(uw.glow.w, 0.01)) * (1.0 - env);
+    var color = surface + column + glow;
     if (water.grid.w > 0.5) {
         let downhill = up_n.xz * inverseSqrt(max(dot(up_n.xz, up_n.xz), 1e-8));
         let across = dot(world.xz, vec2f(-downhill.y, downhill.x));
