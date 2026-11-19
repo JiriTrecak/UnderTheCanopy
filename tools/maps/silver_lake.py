@@ -628,7 +628,7 @@ def lake_rocks():
 
 STONE_HEIGHT = {'stone-01': 1.37, 'stone-02': 1.28, 'stone-03': 0.65, 'stone-04': 1.96, 'stone-05': 3.2,
                 'stone-06': 2.24}
-MOSSY = ['#8fa69a', '#7f988b', '#9cb0a3', '#879d91', '#a3b5a6']
+MOSSY = ['#617269', '#586a61', '#69796f', '#5d6e63', '#6c7c72']
 
 
 def weather(objects):

@@ -102,7 +102,15 @@
         "normal": "asset.terrain.ancient-stone-normal/data.bin",
         "band": 3.0,
         "tile": 3.0,
-        "roughness": 0.85
+        "roughness": 0.85,
+        "face": {
+          "gain": 0.27,
+          "saturation": 0.75
+        },
+        "top": {
+          "tint": "#3d4c46",
+          "strength": 1.0
+        }
       }
     }
   },
