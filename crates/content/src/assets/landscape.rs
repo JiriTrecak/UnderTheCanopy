@@ -138,6 +138,26 @@ pub struct UnrealWater {
     /// How far the normals bend towards the view's forward axis (0–1).
     #[schemars(range(min = 0.0, max = 1.0))]
     pub bend: f64,
+    /// Light the water gives off itself, brightest at its banks and fading with depth
+    /// (D195); none when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub glow: Option<WaterGlow>,
+}
+
+/// The light a water gives off (D195): its colour at the bank, fading to a third over
+/// every `depth` metres of water under the surface, so shallows glow and deep water stays
+/// dark.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct WaterGlow {
+    /// `#rrggbb`.
+    pub color: String,
+    /// Its brightness (a multiplier of the colour).
+    #[schemars(range(min = 0.0, max = 16.0))]
+    pub intensity: f64,
+    /// Metres of water it falls to a third over.
+    #[schemars(range(min = 0.05, max = 20.0))]
+    pub depth: f64,
 }
 
 /// A ground material. Atlas tiles count row-major from the top-left; corner bits are

@@ -111,7 +111,7 @@ fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {
 pub(crate) struct Cells {
     span: usize,
     pub(crate) kind: Vec<BlockKind>,
-    /// Where the map's outlines run (D191): the heap kit's rocks take the seed of the
+    /// Where the map's outlines run (D191): a rock kit's rocks take the seed of the
     /// stretch they stand along.
     pub(crate) stretches: canopy_content::map::outline::Stretches,
 }
@@ -261,7 +261,7 @@ fn shape(
         .chunks_exact(4)
         .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
         .collect();
-    let (cliffs, mut caps, steep, rocks, lips, rock) =
+    let (cliffs, mut caps, steep, rocks, lips, rock, rocky) =
         cliffs(&heights, &levels, cells, terrain.walls.as_ref(), recipe);
     let (lowered, mut walled) = behind_walls(&mut terrain.heights, &base, vertices, &steep);
     // Where no wall stands the ground is never sheer; the voids fall into the abyss.
@@ -276,6 +276,17 @@ fn shape(
         }
     }
     let eased = ease_bare_ground(&mut terrain.heights, &walled, vertices);
+    // A rock kit's walls' tops: the ground as it stood, over all the walls' sinking and
+    // the easing round it moved.
+    ground_tops(
+        &mut caps,
+        &standing,
+        &terrain.heights,
+        &base,
+        vertices,
+        &steep,
+        &rocky,
+    );
     // What stood on ground the walls' sheets lowered, or the easing moved, follows it.
     for ((h, d), e) in standing.iter_mut().zip(lowered).zip(eased) {
         *h += e - d;
@@ -393,6 +404,7 @@ type Walls = (
     Option<RockLayout>,
     Vec<Lip>,
     Vec<f32>,
+    Vec<bool>,
 );
 
 /// Marks the cells whose ground a wall's rock stands before (D159), with how high the
@@ -551,6 +563,175 @@ const PLATE_FADE: f32 = 2.5;
 /// How fast the ground under the plates leans back, as a share of their own tilt
 /// (`PLATE_TILT`): a little slower, so it stays under them and meets their backs.
 const PLATE_LEAN: f32 = 0.6;
+
+/// How many cells out from a rock kit's steep cells its tops follow the disturbed ground.
+const TOP_REACH: usize = 6;
+/// The most a cell's ground may rise across it to take a top where no wall of the kit falls
+/// through it (a ramp's edge at its foot does; a cell another wall falls through does not).
+const TOP_STEEPEST: f32 = 1.0;
+
+/// A rock kit's walls' tops (D193): the ground as it stood before the walls sank it
+/// (`standing`; `heights` are the sunk ones), cell by cell of the ground's own grid, drawn as
+/// walls' tops are (`caps`), at exactly the height it stood (where it meets ground nothing
+/// moved, the two are one surface). Every vertex has one height, so no corner cracks or gaps:
+///
+/// - a steep cell's high corners stand as they stood; its low corners beside one (on the
+///   wall's face line) rise to that ground's height, the lower where two meet (a ramp's
+///   head); its other low corners (past a diagonal wall's face) stay down, and the triangle
+///   holding one is not drawn, so the top ends exactly on the face line;
+/// - every other cell the sinking disturbed beside those walls, past their ends and round
+///   their corners, stands as it stood.
+///
+/// So no dent shows where the kit's lip slabs are not drawn (they are the ground there), and
+/// a wall's end runs out into the ground over the cell past it. A pieces kit's own tops lie
+/// on its sunk ground, so its walls take none of this.
+fn ground_tops(
+    caps: &mut WallCaps,
+    standing: &[f32],
+    heights: &Grid,
+    levels: &[u8],
+    side: usize,
+    cells: &[SteepCell],
+    rocky: &[bool],
+) {
+    let span = side - 1;
+    let read = |b: &[u8], i: usize| {
+        f32::from_le_bytes([b[i * 4], b[i * 4 + 1], b[i * 4 + 2], b[i * 4 + 3]])
+    };
+    let corners_of = |x: usize, z: usize| {
+        [(x, z), (x + 1, z), (x + 1, z + 1), (x, z + 1)]
+            .map(|(cx, cz)| cz.min(side - 1) * side + cx.min(side - 1))
+    };
+    // Per vertex: the height a low corner on a face line rises to, and which low corners
+    // stay down; per cell: whether a wall falls through it, and whether it is the kit's.
+    let mut raised = vec![f32::INFINITY; side * side];
+    let mut down = vec![false; side * side];
+    let mut wall = vec![false; span * span];
+    let mut own = vec![false; span * span];
+    for (&((x, z), step), &rocky) in cells.iter().zip(rocky) {
+        if x >= span || z >= span {
+            continue;
+        }
+        wall[z * span + x] = true;
+        if !rocky {
+            continue;
+        }
+        own[z * span + x] = true;
+        let corners = corners_of(x, z);
+        let lowest = corners
+            .iter()
+            .map(|&i| read(levels, i))
+            .fold(f32::MAX, f32::min);
+        let high = |i: usize| steep(read(levels, i) - lowest, step);
+        for k in 0..4 {
+            let i = corners[k];
+            if high(i) {
+                continue;
+            }
+            let beside = [corners[(k + 1) % 4], corners[(k + 3) % 4]]
+                .into_iter()
+                .filter(|&n| high(n))
+                .map(|n| standing[n])
+                .fold(f32::INFINITY, f32::min);
+            if beside.is_finite() {
+                raised[i] = raised[i].min(beside);
+            } else {
+                down[i] = true;
+            }
+        }
+    }
+    let halo = MAP_HALO as f32;
+    let disturbed = |cx: usize, cz: usize| {
+        [(cx, cz), (cx + 1, cz), (cx, cz + 1), (cx + 1, cz + 1)]
+            .iter()
+            .any(|&(vx, vz)| {
+                let i = vz * side + vx;
+                standing[i] - read(&heights.0, i) > 0.01
+            })
+    };
+    // Out from the kit's steep cells through the ground their sinking disturbed, a few
+    // cells at most (ground eased for its own steepness further off stays eased).
+    let mut reach = vec![u8::MAX; span * span];
+    let mut queue: std::collections::VecDeque<(usize, usize)> = std::collections::VecDeque::new();
+    for (&((x, z), _), &rocky) in cells.iter().zip(rocky) {
+        if rocky && x < span && z < span && reach[z * span + x] != 0 {
+            reach[z * span + x] = 0;
+            queue.push_back((x, z));
+        }
+    }
+    let mut order: Vec<(usize, usize)> = Vec::new();
+    while let Some((x, z)) = queue.pop_front() {
+        order.push((x, z));
+        let depth = reach[z * span + x];
+        if depth as usize >= TOP_REACH {
+            continue;
+        }
+        for nz in z.saturating_sub(1)..=(z + 1).min(span - 1) {
+            for nx in x.saturating_sub(1)..=(x + 1).min(span - 1) {
+                let n = nz * span + nx;
+                if reach[n] != u8::MAX || (wall[n] && !own[n]) || !disturbed(nx, nz) {
+                    continue;
+                }
+                reach[n] = depth + 1;
+                queue.push_back((nx, nz));
+            }
+        }
+    }
+    {
+        {
+            for (cx, cz) in order {
+                let cell = cz * span + cx;
+                // In the ground's own order: (x, z), (x + 1, z), (x, z + 1), (x + 1, z + 1).
+                let corners = [(cx, cz), (cx + 1, cz), (cx, cz + 1), (cx + 1, cz + 1)]
+                    .map(|(vx, vz)| (vx, vz, vz * side + vx));
+                // A corner's height, or none where it stays down (the kit's own cells only).
+                let top = |i: usize| {
+                    if raised[i].is_finite() {
+                        Some(raised[i])
+                    } else if own[cell] && down[i] && !raised[i].is_finite() {
+                        None
+                    } else {
+                        Some(standing[i])
+                    }
+                };
+                let tops = corners.map(|(_, _, i)| top(i));
+                if !own[cell] {
+                    let (low, high) = tops
+                        .iter()
+                        .flatten()
+                        .fold((f32::MAX, f32::MIN), |(l, h), &t| (l.min(t), h.max(t)));
+                    if high - low > TOP_STEEPEST {
+                        continue;
+                    }
+                }
+                let missing: Vec<usize> = (0..4).filter(|&k| tops[k].is_none()).collect();
+                // All four: the ground's own split; one down: the triangle of the other three.
+                let triangles: &[[usize; 3]] = match missing.as_slice() {
+                    [] => &[[0, 2, 1], [1, 2, 3]],
+                    [0] => &[[1, 2, 3]],
+                    [1] => &[[0, 2, 3]],
+                    [2] => &[[0, 3, 1]],
+                    [3] => &[[0, 2, 1]],
+                    _ => &[],
+                };
+                if triangles.is_empty() {
+                    continue;
+                }
+                let first = caps.vertices.len() as u32;
+                for (k, (vx, vz, _)) in corners.into_iter().enumerate() {
+                    let (wx, wz) = (vx as f32 - halo, vz as f32 - halo);
+                    caps.vertices.push(CapVertex {
+                        position: [wx, tops[k].unwrap_or(0.0), wz],
+                        sample: [wx, wz],
+                    });
+                }
+                for t in triangles {
+                    caps.indices.extend(t.iter().map(|&k| first + k as u32));
+                }
+            }
+        }
+    }
+}
 
 /// A cell a wall crosses (x, z in the terrain's grid) and the drop that made it a wall.
 type SteepCell = ((usize, usize), f32);
@@ -721,19 +902,25 @@ fn behind_walls(
         }
     }
     let mut limit = vec![f32::INFINITY; side * side];
+    let mut bound = vec![f32::NEG_INFINITY; side * side];
     for s in &sinks {
         let (cx, cz) = (s.i % side, s.i / side);
         sunk[s.i] = sunk[s.i].min(floor[s.i].min(drawn[s.i]));
         // The ground round it on its own level bounds the sheet: no higher than the wall's
-        // top here.
+        // top beside it (the highest of the tops round it, so a ramp's side keeps its fall).
         for nz in cz.saturating_sub(1)..=(cz + 1).min(side - 1) {
             for nx in cx.saturating_sub(1)..=(cx + 1).min(side - 1) {
                 let n = nz * side + nx;
                 walled[n] = true;
                 if !sinking[n] && !steep(read(levels, n) - s.level, s.step) {
-                    limit[n] = limit[n].min(drawn[s.i].min(s.top));
+                    bound[n] = bound[n].max(drawn[s.i].min(s.top));
                 }
             }
+        }
+    }
+    for (l, b) in limit.iter_mut().zip(&bound) {
+        if *b > f32::NEG_INFINITY {
+            *l = *b;
         }
     }
     let lowered = sunk
@@ -1175,8 +1362,15 @@ fn mitre(segments: &mut [Segment]) {
 }
 
 /// The walls along every steep drop of `base` (the ground before its sculpted shape, so a
-/// sculpted slope never becomes a wall), standing on `heights` (the surface).
-fn contours(heights: &Heights, base: &Heights, cells: &Cells, side: usize) -> Vec<Segment> {
+/// sculpted slope never becomes a wall), standing on `heights` (the surface). `rocky` says
+/// whether the wall at a place (world x, z) is a rock kit's (D193).
+fn contours(
+    heights: &Heights,
+    base: &Heights,
+    cells: &Cells,
+    side: usize,
+    rocky: &dyn Fn(Vec2) -> bool,
+) -> Vec<Segment> {
     // The least drop that makes a wall ([`WALL_STEP`]); beside a ramp less, so its sides
     // keep their walls almost to its foot; on a hill a little less, so the cliff it leans
     // on stands on into it.
@@ -1243,7 +1437,10 @@ fn contours(heights: &Heights, base: &Heights, cells: &Cells, side: usize) -> Ve
             // a ramp's side crosses the cliff's line a wall's height under the plateau (a
             // ramp standing half before a cliff, D160), the walls down to the lowest ground
             // run on instead: the cliff turns into the ramp's side as it does beside a
-            // glued ramp, and the wall above the ramp, its notch's, ends against them.
+            // glued ramp, and the wall above the ramp, its notch's, ends against them. A
+            // rock kit's walls keep the first rule there too (D193): its rocks and slabs
+            // follow the wall's top, which goes on level along the notch and would step
+            // down a wall's height onto the ramp's side.
             let stemmed = crossed.len() == 3;
             // The stem's way down, known from its own edge (the high wall beside it
             // would mislead any sample of the ground).
@@ -1273,7 +1470,10 @@ fn contours(heights: &Heights, base: &Heights, cells: &Cells, side: usize) -> Ve
                         .max_by(|&i, &j| ends(crossed[i]).1.total_cmp(&ends(crossed[j]).1))
                         .unwrap_or(0);
                     let (top, foot) = ends(crossed[above]);
-                    let stem = if over_ramp && steep(top - foot, WALL_STEP) {
+                    let highest = (0..4).max_by(|&i, &j| h[i].total_cmp(&h[j])).unwrap_or(0);
+                    let centre = (corners[0] + corners[2]) * 0.5;
+                    let plateau = corners[highest] * 2.0 - centre - Vec2::splat(halo);
+                    let stem = if over_ramp && steep(top - foot, WALL_STEP) && !rocky(plateau) {
                         above
                     } else {
                         (0..3)
@@ -1350,6 +1550,8 @@ fn contours(heights: &Heights, base: &Heights, cells: &Cells, side: usize) -> Ve
 const TAIL_SINK: f32 = 0.45;
 /// The longest tail, metres.
 const TAIL_REACH: usize = 12;
+/// How much less a tail's drop is at each further metre for it to go on.
+const TAIL_SHRINK: f32 = 0.02;
 
 /// Tails: where a kit wall (`kit` per segment) ends because its drop gives out (a ramp's
 /// side at its foot, a cliff meeting a slope, D128), it runs on along its line while the
@@ -1393,11 +1595,13 @@ fn tails(segments: &mut Vec<Segment>, looks: &mut Vec<usize>, kit: &[bool], heig
                 let ground = heights.at(high.x, high.y);
                 let bottom = heights.at(low.x, low.y).min(ground);
                 let drop = ground - bottom;
-                // Only where the drop gives out: it shrinks at once, and never grows.
+                // Only where the drop gives out: it shrinks at once, and on. A drop that
+                // stays is ground sloping across the line (a ramp's own fall, a hill's), not a
+                // wall dying into it: the tail stops there, never crossing a ramp's head.
                 let shrinks = if step == 0 {
                     drop < from.2 - 0.1
                 } else {
-                    drop <= from.2 + 0.05
+                    drop < from.2 - TAIL_SHRINK
                 };
                 let sunk = TAIL_SINK * (1.0 - drop / open.max(0.1)).clamp(0.0, 1.0);
                 let next = (to, ground - sunk, drop);
@@ -1454,12 +1658,17 @@ fn wall(mesh: Option<&mut MeshBuilder>, caps: &mut WallCaps, s: &Segment) {
     let mut points = Vec::with_capacity(rows * cols);
     let mut bands = Vec::with_capacity(rows * cols);
     let first = caps.vertices.len() as u32;
+    // Where the face turns on one point (a corner between a level wall and a ramp's side,
+    // whose tops differ there), the top's front keeps one height, the lower: two heights at
+    // one point would stand the top up in a sliver.
+    let turns = (s.face_at(1.0) - s.face_at(0.0)).length() < 0.05;
     for r in 0..rows {
         for c in 0..cols {
             let u = c as f32 / (cols - 1) as f32;
             let face = s.face_at(u);
             let bottom = s.bottom[0] + (s.bottom[1] - s.bottom[0]) * u;
             let top = s.top[0] + (s.top[1] - s.top[0]) * u;
+            let front_top = if turns { s.top[0].min(s.top[1]) } else { top };
             let f = r as f32 / (rows - 1) as f32;
             let y = top + LIFT + (bottom - 0.3 - top - LIFT) * f;
             points.push(Vec3::new(face.x, y, face.y));
@@ -1475,9 +1684,9 @@ fn wall(mesh: Option<&mut MeshBuilder>, caps: &mut WallCaps, s: &Segment) {
                 } else {
                     (s.front_at(u), s.front_at(u))
                 };
-                for (p, sample) in [(back, back), (front, sample)] {
+                for (p, sample, y) in [(back, back, top), (front, sample, front_top)] {
                     caps.vertices.push(CapVertex {
-                        position: [p.x, top + LIFT, p.y],
+                        position: [p.x, y + LIFT, p.y],
                         sample: sample.to_array(),
                     });
                 }
@@ -1515,7 +1724,15 @@ fn cliffs(
     let span = heights.side - 1;
     let mut rock = vec![f32::NEG_INFINITY; span * span];
     let Some(own) = recipe.cliff.as_ref() else {
-        return (Vec::new(), caps, Vec::new(), None, Vec::new(), rock);
+        return (
+            Vec::new(),
+            caps,
+            Vec::new(),
+            None,
+            Vec::new(),
+            rock,
+            Vec::new(),
+        );
     };
     let mut lips = Vec::new();
     let looks: Vec<&CliffLook> = std::iter::once(own).chain(&recipe.walls).collect();
@@ -1535,7 +1752,18 @@ fn cliffs(
             .map_or(0, |(g, i)| g.0[i] as usize);
         if value < looks.len() { value } else { 0 }
     };
-    let mut segments = contours(heights, base, cells, heights.side);
+    // The kit each look's wall has.
+    let kit_looks: Vec<Option<&canopy_render::environment::KitLook>> =
+        std::iter::once(recipe.kit.as_ref())
+            .chain(recipe.walls.iter().map(|w| w.kit.as_ref()))
+            .collect();
+    let rocky_at = |p: Vec2| {
+        let value = painted
+            .zip(cells.at(p.x, p.y))
+            .map_or(0, |(g, i)| g.0[i] as usize);
+        kit_looks[if value < looks.len() { value } else { 0 }].is_some_and(|k| k.rocks.is_some())
+    };
+    let mut segments = contours(heights, base, cells, heights.side, &rocky_at);
     mitre(&mut segments);
     // Walls falling into a void end a little past where the abyss has swallowed them.
     let into_void = |s: &Segment| {
@@ -1549,10 +1777,6 @@ fn cliffs(
         })
     };
     // The kit each segment's wall has, where it can stand (not falling into a void).
-    let kit_looks: Vec<Option<&canopy_render::environment::KitLook>> =
-        std::iter::once(recipe.kit.as_ref())
-            .chain(recipe.walls.iter().map(|w| w.kit.as_ref()))
-            .collect();
     let mut kits = Vec::new();
     let mut kit_index = vec![None; kit_looks.len()];
     for (look, k) in kit_looks.iter().enumerate() {
@@ -1578,11 +1802,17 @@ fn cliffs(
         .map(|(i, (s, &look))| kit_index[look].filter(|_| s.tail || stands[i]))
         .collect();
     kit::round(&mut segments, &kit_of);
+    // The segments a rock kit stands on (D193): a plain wall's sheet and top, no lip.
+    let rocky: Vec<bool> = kit_of
+        .iter()
+        .map(|k| k.is_some_and(|k| kits[k].rocks.is_some()))
+        .collect();
     let placed = (!kits.is_empty()).then(|| {
         kit::place(&kit::Input {
             segments: &segments,
             kit_of,
             kits,
+            ground: Some(heights),
             stretches: &cells.stretches,
         })
     });
@@ -1590,16 +1820,21 @@ fn cliffs(
         if (s.b - s.a).length() < 0.05 {
             continue;
         }
+        // A rock kit's wall (D193) stands straight down from its top edge, the plain wall's
+        // sheet with the ground's top out to it, its rocks laid over the sheet.
+        if rocky[i] && placed.as_ref().is_some_and(|p| p.covered[i]) {
+            mark_rock(&mut rock, span, s);
+            if !s.tail {
+                // The sheet only: its top is the ground's own, cell by cell (`ground_tops`).
+                wall(Some(&mut meshes[looks_of[i]]), &mut WallCaps::default(), s);
+            }
+            continue;
+        }
         if let Some(placed) = placed.as_ref().filter(|p| p.covered[i]) {
             // The top stops short of the plates of the pieces at each end (a metre
             // before their inner end), or just behind the lips of pieces with none
             // (corners), so it meets the rock there with no gap.
-            // A heap kit's top runs on to the edge, over its sunk rocks (D189).
-            let reach = if placed.flush[i] {
-                [0.0; 2]
-            } else {
-                placed.plates[i].map(|p| (p - 1.0).max(LIP))
-            };
+            let reach = placed.plates[i].map(|p| (p - 1.0).max(LIP));
             lips.push(Lip {
                 a: s.face_at(0.0),
                 b: s.face_at(1.0),
@@ -1651,18 +1886,121 @@ fn cliffs(
             roughness: look.roughness,
         })
         .collect();
-    let steep = segments
+    let (steep, rocky): (Vec<SteepCell>, Vec<bool>) = segments
         .iter()
-        .filter(|s| !s.tail)
-        .map(|s| (s.cell, s.step))
-        .collect();
+        .zip(&rocky)
+        .filter(|(s, _)| !s.tail)
+        .map(|(s, &r)| ((s.cell, s.step), r))
+        .unzip();
     let rocks = placed.map(|p| p.layout).filter(|l| !l.kits.is_empty());
-    (meshes, caps, steep, rocks, lips, rock)
+    (meshes, caps, steep, rocks, lips, rock, rocky)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A rock kit's walls (D193) sink the ground behind them and give it back as their tops,
+    /// cell by cell: on a plateau with a diagonal corner, a bay four cells wide and a ramp
+    /// down its side, every cell whose ground sank or a wall falls through has its top, so
+    /// no dent shows where the lip slabs are not drawn; and no top stands as a wall.
+    #[test]
+    fn a_rock_kits_tops_cover_all_the_ground_its_walls_sank() {
+        use canopy_content::map::blocks::{Block, Cut};
+        use canopy_content::map::ramp::{Edges, Fall, Ramp};
+        let rock = |model: &str, top: f32| serde_json::json!({"model": model, "min": [-0.5, 0.0, -0.5], "max": [0.5, top, 0.5]});
+        let recipe: BlockLook = serde_json::from_value(serde_json::json!({
+            "cliff": {"albedo": "a", "tile": 4, "roughness": 0.8},
+            "kit": {"rocks": {"face": [rock("face", 1.0)], "lip": [rock("lip", 0.2)], "rubble": [rock("rubble", 0.5)]},
+                    "rock": {"albedo": "r", "band": 6, "tile": 6, "roughness": 0.8}}
+        }))
+        .unwrap();
+        let mut blocks = Blocks::flat(128);
+        let side = blocks.side as i32;
+        for z in 0..side {
+            for x in 0..side {
+                blocks.set(x, z, Block::ground(2));
+            }
+        }
+        for z in 40..=83 {
+            for x in 40..=83 {
+                blocks.set(x, z, Block::ground(3));
+            }
+        }
+        // A diagonal corner four cells across, a bay four cells wide, and a ramp down the
+        // south side.
+        for j in 0..4 {
+            for i in 0..4 {
+                let block = match (i + j).cmp(&3) {
+                    std::cmp::Ordering::Less => continue,
+                    std::cmp::Ordering::Equal => Block {
+                        cut: Cut::SouthEast,
+                        ..Block::ground(3)
+                    },
+                    std::cmp::Ordering::Greater => Block::ground(2),
+                };
+                blocks.set(80 + i, 80 + j, block);
+            }
+        }
+        for z in 40..44 {
+            for x in 60..64 {
+                blocks.set(x, z, Block::ground(2));
+            }
+        }
+        blocks.ramps.push(Ramp {
+            x: 56 - MAP_HALO as i32,
+            z: 84 - MAP_HALO as i32,
+            fall: Fall::S,
+            width: 8,
+            length: 8,
+            cut: 0,
+            edges: Edges::Straight,
+        });
+        let mut terrain = blocks.terrain(128);
+        let vertices = terrain.vertices() as usize;
+        let span = vertices - 1;
+        let cells = classify(&blocks, terrain.span() as usize);
+        ground(&mut terrain, &cells);
+        let read = |grid: &Grid| -> Vec<f32> {
+            grid.0
+                .chunks_exact(4)
+                .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+                .collect()
+        };
+        let stood = read(&terrain.heights);
+        let shaped = shape(&mut terrain, &blocks, &cells, &recipe);
+        let now = read(&terrain.heights);
+        let halo = MAP_HALO as f32;
+        let mut topped = vec![false; span * span];
+        for t in shaped.caps.indices.chunks(3) {
+            let p = [t[0], t[1], t[2]].map(|i| shaped.caps.vertices[i as usize].position);
+            let centre = [
+                (p[0][0] + p[1][0] + p[2][0]) / 3.0 + halo,
+                (p[0][2] + p[1][2] + p[2][2]) / 3.0 + halo,
+            ];
+            topped[centre[1].floor() as usize * span + centre[0].floor() as usize] = true;
+            // Never upright: a top lies as the ground did.
+            let normal = (Vec3::from(p[1]) - Vec3::from(p[0]))
+                .cross(Vec3::from(p[2]) - Vec3::from(p[0]))
+                .normalize_or_zero();
+            assert!(normal.y.abs() > 0.5, "a top stands upright at {centre:?}");
+        }
+        let mut sunk = 0;
+        for z in 0..span {
+            for x in 0..span {
+                let corners = [(x, z), (x + 1, z), (x, z + 1), (x + 1, z + 1)]
+                    .map(|(vx, vz)| vz * vertices + vx);
+                if corners.iter().any(|&i| stood[i] - now[i] > 0.01) {
+                    sunk += 1;
+                    assert!(
+                        topped[z * span + x],
+                        "sunk ground with no top at ({x}, {z})"
+                    );
+                }
+            }
+        }
+        assert!(sunk > 100, "the walls sank the ground behind them: {sunk}");
+    }
 
     /// One decision for every wall (D159): on a plateau with a hill cut into its edge (the
     /// hill's two ends), a ramp down its side and a shore of deep and shallow water at its
@@ -1892,7 +2230,7 @@ mod tests {
             side,
         };
         let cells = classify(&blocks, terrain.span() as usize);
-        let walls: Vec<Vec2> = contours(&heights, &heights, &cells, side)
+        let walls: Vec<Vec2> = contours(&heights, &heights, &cells, side, &|_| false)
             .into_iter()
             .map(|s| (s.a + s.b) * 0.5)
             .collect();
@@ -1973,7 +2311,7 @@ mod tests {
             water.vertex(18 * 4 + 2, 18 * 4 + 2) < rim - a.depth,
             "no water in a void"
         );
-        let (meshes, _, _, _, _, _) = cliffs(&heights, &heights, &cells, None, &recipe);
+        let (meshes, _, _, _, _, _, _) = cliffs(&heights, &heights, &cells, None, &recipe);
         let lowest = meshes[0]
             .vertices
             .iter()
@@ -2015,7 +2353,7 @@ mod tests {
                 bytes: &bytes,
                 side,
             };
-            contours(&surface, &base, &cells, side)
+            contours(&surface, &base, &cells, side, &|_| false)
                 .into_iter()
                 .map(|s| ((s.a + s.b) * 0.5, s.top[0]))
                 .collect::<Vec<_>>()
@@ -2067,7 +2405,7 @@ mod tests {
                 side,
             };
             let cells = classify(blocks, terrain.span() as usize);
-            contours(&heights, &heights, &cells, side)
+            contours(&heights, &heights, &cells, side, &|_| false)
                 .into_iter()
                 .map(|s| (s.a + s.b) * 0.5)
                 .collect::<Vec<_>>()

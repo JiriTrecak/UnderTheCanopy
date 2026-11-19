@@ -1,0 +1,70 @@
+{
+  "id": "scatter.ancient-flowers",
+  "name": "Ancient flowers",
+  "pieces": [
+    {
+      "scenery": "scenery.ancient.flower-01-01",
+      "weight": 2,
+      "radius": 0.3
+    },
+    {
+      "scenery": "scenery.ancient.flower-01-02",
+      "weight": 2,
+      "radius": 0.3
+    },
+    {
+      "scenery": "scenery.ancient.flower-02",
+      "weight": 2,
+      "radius": 0.3
+    },
+    {
+      "scenery": "scenery.ancient.flower-03",
+      "weight": 2,
+      "radius": 0.3
+    },
+    {
+      "scenery": "scenery.ancient.flower-04",
+      "weight": 2,
+      "radius": 0.3
+    },
+    {
+      "scenery": "scenery.ancient.flower-05",
+      "weight": 2,
+      "radius": 0.3
+    },
+    {
+      "scenery": "scenery.ancient.flower-06-01",
+      "weight": 2,
+      "radius": 0.3
+    },
+    {
+      "scenery": "scenery.ancient.flower-06-02",
+      "weight": 2,
+      "radius": 0.3
+    },
+    {
+      "scenery": "scenery.ancient.flower-07-01",
+      "weight": 2,
+      "radius": 0.56
+    },
+    {
+      "scenery": "scenery.ancient.flower-08",
+      "weight": 2,
+      "radius": 0.3
+    },
+    {
+      "scenery": "scenery.ancient.grass-01",
+      "weight": 1,
+      "radius": 0.3
+    },
+    {
+      "scenery": "scenery.ancient.grass-02",
+      "weight": 1,
+      "radius": 0.3
+    }
+  ],
+  "scale": [
+    3.5,
+    5.5
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "id": "atmosphere.enchanted-forest-night",
+  "name": "Enchanted Forest night",
+  "description": "Moonlit forest, cold blue mist, the glow of what grows.",
+  "base": "atmosphere.enchanted-forest",
+  "light": {
+    "sunDirection": [
+      -0.35054,
+      0.62096,
+      0.70109
+    ],
+    "sunColor": [
+      0.45,
+      0.65,
+      1.0
+    ],
+    "sunIntensity": 1.4,
+    "skyColor": [
+      0.04,
+      0.14,
+      0.28
+    ],
+    "skyIntensity": 1.0,
+    "lowerColor": [
+      0.01,
+      0.03,
+      0.05
+    ],
+    "exposure": 1.8,
+    "vignette": 0.5
+  },
+  "bloom": {
+    "strength": 1.3,
+    "threshold": 0.45,
+    "knee": 0.25,
+    "radius": 1.8
+  },
+  "fog": {
+    "distance": {
+      "style": "exponential",
+      "from": "focus",
+      "color": "#0e2c42",
+      "start": 0,
+      "density": 0.007,
+      "max": 0.7
+    },
+    "height": {
+      "color": "#2a6f8f",
+      "top": 4.0,
+      "falloff": 3.0,
+      "density": 0.1,
+      "max": 0.45
+    }
+  }
+}

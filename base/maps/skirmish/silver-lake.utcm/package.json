@@ -1,0 +1,11 @@
+{
+  "format": 1,
+  "id": "silver-lake",
+  "kind": "map",
+  "name": "Silver Lake",
+  "version": "1.0.0",
+  "dependencies": {
+    "base": ">=0.5.2"
+  },
+  "description": "Four players round a silver lake in an ancient forest. Two rivers, four fords."
+}

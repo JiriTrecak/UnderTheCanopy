@@ -1,0 +1,7 @@
+{
+  "id": "scenery.ancient.lily-pad-a",
+  "name": "Lily pad",
+  "category": "foliage",
+  "type": "prop",
+  "model": "asset.models.ancient.lily-pad-a"
+}

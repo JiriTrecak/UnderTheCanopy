@@ -1,0 +1,11 @@
+{
+  "format": 1,
+  "id": "kit-test",
+  "kind": "map",
+  "name": "Kit Test",
+  "version": "1.0.0",
+  "description": "Every shape a wall meets.",
+  "dependencies": {
+    "base": ">=0.5.2"
+  }
+}

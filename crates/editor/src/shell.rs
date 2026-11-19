@@ -229,6 +229,9 @@ pub struct Shell {
     /// whether the editor has shown Maps yet (it opens that map again then, if none is).
     last_map: Option<String>,
     map_restored: bool,
+    /// The editor shown last (the user folder's editor state): the one a start opens,
+    /// Maps when none is remembered.
+    last_editor: Kind,
     /// A short message in the header (saved, an error) and when it was set.
     notice: Option<(String, bool, Instant)>,
     /// The loader's check of the package with the unsaved edits, and the generation of
@@ -390,6 +393,7 @@ impl Shell {
         let token = serve::token(user.as_deref());
         let autostart = serve::autostart(user.as_deref());
         let last_map = prompts::last_map(user.as_deref());
+        let last_editor = prompts::last_editor(user.as_deref());
         Self {
             calls: std::sync::mpsc::channel(),
             queued_calls: Vec::new(),
@@ -457,7 +461,7 @@ impl Shell {
             confirm_save: false,
             package,
             store,
-            current: Kind::Abilities,
+            current: last_editor,
             workspaces: HashMap::new(),
             library: true,
             map_load: false,
@@ -469,6 +473,7 @@ impl Shell {
             closing: None,
             last_map,
             map_restored: false,
+            last_editor,
             notice: None,
             campaigns: Default::default(),
             close: None,
@@ -526,6 +531,7 @@ impl Shell {
         let derived = tracing::info_span!("shell_derived").entered();
         self.refresh_libraries(&package);
         self.follow_last_map();
+        self.follow_last_editor();
         let kind = self.current;
         // The content lags behind edits that do not pass the check.
         let stale = self.problem_count().is_some_and(|n| n > 0);
@@ -1202,11 +1208,15 @@ impl Shell {
                 .ok()
                 .map(|p| p.root.join(crate::previews::DIR)),
         );
-        // The biomes the map panel's picker offers.
+        // The biomes the map panel's picker offers: the base game's (D194).
         if session.blocks.biomes.is_empty()
             && let Some(data) = &self.data
         {
-            for id in content.biomes.keys() {
+            for id in content
+                .biomes
+                .keys()
+                .filter(|id| canopy_content::map::BIOMES.contains(&id.as_str()))
+            {
                 if !resources.looks.contains_key(id)
                     && let Ok(look) = canopy_scene::Look::load(data, id)
                 {
@@ -1948,6 +1958,7 @@ impl Shell {
                         .strip_suffix(".json")
                         .map(str::to_string)
                 })
+                .filter(|id| canopy_content::map::BIOMES.contains(&id.as_str()))
                 .collect::<Vec<_>>();
             self.dialog = Some(Dialog::NewMap {
                 group: "skirmish".into(),

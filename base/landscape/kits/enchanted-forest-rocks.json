@@ -1,0 +1,63 @@
+{
+  "kit": "enchanted-forest-rocks",
+  "rocks": {
+    "face": [
+      {
+        "model": "asset.models.ancient.ef-face",
+        "min": [
+          -0.4007,
+          0.0,
+          -0.3266
+        ],
+        "max": [
+          0.4009,
+          0.9966,
+          0.3268
+        ]
+      }
+    ],
+    "lip": [
+      {
+        "model": "asset.models.ancient.ef-slab",
+        "min": [
+          -0.4988,
+          0.0,
+          -0.4987
+        ],
+        "max": [
+          0.4989,
+          0.166,
+          0.499
+        ]
+      }
+    ],
+    "rubble": [
+      {
+        "model": "asset.models.ancient.ef-rubble",
+        "min": [
+          -0.4971,
+          0.0,
+          -0.4785
+        ],
+        "max": [
+          0.4988,
+          0.4541,
+          0.4783
+        ]
+      },
+      {
+        "model": "asset.models.ancient.ef-small",
+        "min": [
+          -0.4518,
+          0.0,
+          -0.4988
+        ],
+        "max": [
+          0.4522,
+          0.7165,
+          0.4989
+        ]
+      }
+    ]
+  }
+}

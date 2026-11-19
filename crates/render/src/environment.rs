@@ -218,162 +218,71 @@ pub struct KitLook {
     pub manifest: Option<String>,
     #[serde(default)]
     pub pieces: Vec<KitPieceLook>,
-    pub rock: RockLook,
-    /// Lay the pieces as a heap (D189) rather than by the piece contract: generic rocks,
-    /// each piece's variants alike, stood densely along every wall run and stacked from its
-    /// foot to its lip, turned in quarter turns (as a cliff dressed by hand from a small
-    /// kit), and drawn as placed scenery is, in their own materials (not in the kit's
-    /// rock). None: the contract's straight, corner and diagonal pieces.
+    /// Rocks the generator lays itself along every wall's curve, ZeroSpace's way, in place
+    /// of `pieces`: face rocks overlapping along the face, flat lip slabs on its top edge,
+    /// rubble at its foot (D193). From the manifest's `rocks` when the kit sets none.
     #[serde(default)]
-    pub heap: Option<HeapLook>,
+    pub rocks: Option<KitRocks>,
+    pub rock: RockLook,
 }
 
-/// How a heap kit lays its rocks (D189). Defaults: a hand-dressed cliff of two 4 m rocks,
-/// measured against the same wall lines (their middles about 1.2 m behind the edge and
-/// 2.9 m under the top, stacked straight up 2.75 m a layer, turned any way, 14 % larger
-/// by up to 1.6×, 4 % upside down). The plateau's top runs to the very edge over a heap
-/// kit's rocks.
+/// A rock kit (`KitLook::rocks`): the few rocks every wall of the kit is built from.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct HeapLook {
-    /// Metres between rocks along the run, and the share it varies by.
-    #[serde(default = "heap_spacing")]
-    pub spacing: f32,
-    #[serde(default = "heap_jitter")]
-    pub spacing_jitter: f32,
-    /// Metres a rock's middle stands out over the drop from the edge (negative: behind
-    /// it, in the plateau), and how much it varies either way.
-    #[serde(default = "heap_out")]
-    pub out: f32,
-    #[serde(default = "heap_out_jitter")]
-    pub out_jitter: f32,
-    /// Metres each layer down stands further out (a cliff's lean).
-    #[serde(default = "heap_lean")]
-    pub lean: f32,
-    /// Metres between layers of a stack, and the share each layer's step varies by (the
-    /// study map's stacks stand 2.5 or 3 m apart), so a long wall's layers never line up in
-    /// bands.
-    #[serde(default = "heap_step")]
-    pub step: f32,
-    #[serde(default = "heap_step_jitter")]
-    pub step_jitter: f32,
-    /// Share of the layers under a top that keep the rock and turn above them (a stack, as
-    /// about half the study map's are); the rest take a rock and turn of their own.
-    #[serde(default = "heap_stacked")]
-    pub stacked: f32,
-    /// Metres the top rock's top stands over the plateau (negative: under it), and the
-    /// lowest's bottom under the foot.
-    #[serde(default = "heap_rise")]
-    pub rise: f32,
-    /// Metres the top rock's height varies by either way, station to station.
-    #[serde(default = "heap_rise_jitter")]
-    pub rise_jitter: f32,
-    #[serde(default = "heap_sink")]
-    pub sink: f32,
-    /// The rocks' model height: the bottom and top of their y, metres.
-    #[serde(default = "heap_extent")]
-    pub extent: [f32; 2],
-    /// Degrees a rock's quarter turn varies by.
-    #[serde(default = "heap_turn")]
-    pub turn: f32,
-    /// Share of rocks stood upside down, and of those tipped by up to `tilt` degrees.
-    #[serde(default = "heap_flip")]
-    pub flip: f32,
-    #[serde(default = "heap_tipped")]
-    pub tipped: f32,
-    #[serde(default = "heap_tilt")]
-    pub tilt: f32,
-    /// Share of rocks larger, and how much larger (least, most).
-    #[serde(default = "heap_big")]
-    pub big: f32,
-    #[serde(default = "heap_big_scale")]
-    pub big_scale: [f32; 2],
-    /// How much of a wall carries rock by its drop: `[drop m, share 0–1]` points, linear
-    /// between them (a low bank mostly bare, a tall cliff all rock), bare in stretches about
-    /// `coverLength` metres long. Empty: every wall all rock.
+pub struct KitRocks {
+    /// Upright rocks along the face, about `face_step` apart, any turn, their tops just
+    /// under the plateau, sunk under the foot; stacked for drops of more than a level.
+    pub face: Vec<KitRock>,
+    /// Flat slabs along the top edge, about `lip_step` apart, their tops at the plateau,
+    /// overhanging the face a little.
     #[serde(default)]
-    pub cover: Vec<[f32; 2]>,
-    #[serde(default = "heap_cover_length")]
-    pub cover_length: f32,
-    /// Where a rock's faces take the ground under it (its colour and roughness, as a rim
-    /// painted into the ground): `[from, to]`, the share of a face's normal pointing up at
-    /// which it starts and at which it is all ground. None: its own rock everywhere.
+    pub lip: Vec<KitRock>,
+    /// Loose rocks along the foot, about `rubble_step` apart.
     #[serde(default)]
-    pub ground: Option<[f32; 2]>,
+    pub rubble: Vec<KitRock>,
+    /// Metres between face rocks along the wall.
+    #[serde(default = "face_step")]
+    pub face_step: f32,
+    /// Metres between lip slabs.
+    #[serde(default = "lip_step")]
+    pub lip_step: f32,
+    /// Metres between rubble rocks.
+    #[serde(default = "rubble_step")]
+    pub rubble_step: f32,
+    /// Metres a face rock stands tall (its model scaled to it); a slab's width across.
+    #[serde(default = "face_height")]
+    pub face_height: f32,
+    #[serde(default = "lip_width")]
+    pub lip_width: f32,
 }
 
-impl HeapLook {
-    /// The share of a wall of `drop` metres that carries rock.
-    pub fn cover_at(&self, drop: f32) -> f32 {
-        let c = &self.cover;
-        match c.iter().position(|p| p[0] > drop) {
-            None => c.last().map_or(1.0, |p| p[1]),
-            Some(0) => c[0][1],
-            Some(i) => {
-                let (a, b) = (c[i - 1], c[i]);
-                a[1] + (b[1] - a[1]) * (drop - a[0]) / (b[0] - a[0]).max(1e-3)
-            }
-        }
-    }
+/// One rock of a rock kit: its model and the model's bounds (model space, metres).
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct KitRock {
+    pub model: String,
+    pub min: [f32; 3],
+    pub max: [f32; 3],
 }
 
-fn heap_cover_length() -> f32 {
-    8.0
+fn face_step() -> f32 {
+    1.1
 }
 
-fn heap_spacing() -> f32 {
-    1.4
-}
-fn heap_jitter() -> f32 {
-    0.3
-}
-fn heap_out() -> f32 {
-    -1.6
-}
-fn heap_out_jitter() -> f32 {
-    2.4
-}
-fn heap_lean() -> f32 {
-    0.0
-}
-fn heap_step() -> f32 {
-    2.75
-}
-fn heap_step_jitter() -> f32 {
-    0.1
-}
-fn heap_stacked() -> f32 {
-    0.5
-}
-fn heap_rise_jitter() -> f32 {
-    0.25
-}
-fn heap_rise() -> f32 {
-    0.6
-}
-fn heap_sink() -> f32 {
-    0.0
-}
-fn heap_extent() -> [f32; 2] {
-    [-2.5, 2.5]
-}
-fn heap_turn() -> f32 {
-    45.0
-}
-fn heap_flip() -> f32 {
-    0.04
-}
-fn heap_tipped() -> f32 {
-    0.1
-}
-fn heap_tilt() -> f32 {
+fn lip_step() -> f32 {
     2.0
 }
-fn heap_big() -> f32 {
-    0.14
+
+fn rubble_step() -> f32 {
+    2.4
 }
-fn heap_big_scale() -> [f32; 2] {
-    [1.2, 1.6]
+
+fn face_height() -> f32 {
+    4.4
+}
+
+fn lip_width() -> f32 {
+    3.0
 }
 
 /// What a kit piece is for: a straight stretch, a convex 90° corner (`outer`), a concave
@@ -418,10 +327,6 @@ pub struct KitPieceLook {
     /// Absent: a lip only (the wall's top stops 1.3 m in).
     #[serde(default)]
     pub plate: Option<f32>,
-    /// A heap kit's piece (D189): its model y from bottom to top, metres, when it is not
-    /// the kit's `heap.extent` (a slab among boulders).
-    #[serde(default)]
-    pub extent: Option<[f32; 2]>,
 }
 
 impl KitPieceLook {

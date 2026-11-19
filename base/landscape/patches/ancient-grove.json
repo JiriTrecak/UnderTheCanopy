@@ -1,0 +1,455 @@
+{
+  "id": "patch.ancient-grove",
+  "name": "Ancient grove",
+  "wander": 5,
+  "fade": 2,
+  "soil": {
+    "texture": "asset.terrain.ancient-ground",
+    "from": 3
+  },
+  "bands": [
+    {
+      "from": 10,
+      "cover": 0.22,
+      "scale": [
+        3.0,
+        5.0
+      ],
+      "groups": 40,
+      "clump": 0.35,
+      "grow": 0.7,
+      "pieces": [
+        {
+          "scenery": "scenery.ancient.tree-01",
+          "weight": 3,
+          "radius": 1.6
+        },
+        {
+          "scenery": "scenery.ancient.tree-02",
+          "weight": 3,
+          "radius": 1.8
+        },
+        {
+          "scenery": "scenery.ancient.tree-03",
+          "weight": 2,
+          "radius": 2.2
+        }
+      ]
+    },
+    {
+      "from": 4,
+      "to": 34,
+      "cover": 0.45,
+      "scale": [
+        2.0,
+        3.2
+      ],
+      "groups": 18,
+      "clump": 0.55,
+      "grow": 0.6,
+      "pieces": [
+        {
+          "scenery": "scenery.ancient.bush-01",
+          "weight": 2,
+          "radius": 1.13
+        },
+        {
+          "scenery": "scenery.ancient.bush-02",
+          "weight": 2,
+          "radius": 1.44
+        },
+        {
+          "scenery": "scenery.ancient.bush-03",
+          "weight": 2,
+          "radius": 1.23
+        },
+        {
+          "scenery": "scenery.ancient.bush-04",
+          "weight": 2,
+          "radius": 0.82
+        },
+        {
+          "scenery": "scenery.ancient.plant-03-01",
+          "weight": 2,
+          "radius": 0.67
+        },
+        {
+          "scenery": "scenery.ancient.plant-03-02",
+          "weight": 2,
+          "radius": 0.38
+        },
+        {
+          "scenery": "scenery.ancient.plant-05",
+          "weight": 2,
+          "radius": 0.56
+        },
+        {
+          "scenery": "scenery.ancient.plant-06",
+          "weight": 2,
+          "radius": 0.46
+        }
+      ]
+    },
+    {
+      "from": 1,
+      "to": 18,
+      "cover": 0.5,
+      "scale": [
+        2.2,
+        3.8
+      ],
+      "groups": 22,
+      "clump": 0.5,
+      "grow": 0.5,
+      "pieces": [
+        {
+          "scenery": "scenery.ancient.plant-01-01",
+          "weight": 1,
+          "radius": 0.64
+        },
+        {
+          "scenery": "scenery.ancient.plant-01-02",
+          "weight": 1,
+          "radius": 0.47
+        },
+        {
+          "scenery": "scenery.ancient.plant-01-03",
+          "weight": 1,
+          "radius": 0.43
+        },
+        {
+          "scenery": "scenery.ancient.plant-02-01",
+          "weight": 1,
+          "radius": 0.3
+        },
+        {
+          "scenery": "scenery.ancient.plant-02-02",
+          "weight": 1,
+          "radius": 0.3
+        },
+        {
+          "scenery": "scenery.ancient.plant-04-01",
+          "weight": 1,
+          "radius": 0.82
+        },
+        {
+          "scenery": "scenery.ancient.plant-04-02",
+          "weight": 1,
+          "radius": 0.46
+        },
+        {
+          "scenery": "scenery.ancient.plant-04-03",
+          "weight": 1,
+          "radius": 0.39
+        },
+        {
+          "scenery": "scenery.ancient.plant-07",
+          "weight": 1,
+          "radius": 0.32
+        },
+        {
+          "scenery": "scenery.ancient.plant-08",
+          "weight": 1,
+          "radius": 0.3
+        },
+        {
+          "scenery": "scenery.ancient.plant-09-01",
+          "weight": 1,
+          "radius": 0.45
+        },
+        {
+          "scenery": "scenery.ancient.plant-09-02",
+          "weight": 1,
+          "radius": 0.3
+        },
+        {
+          "scenery": "scenery.ancient.plant-10",
+          "weight": 1,
+          "radius": 0.4
+        },
+        {
+          "scenery": "scenery.ancient.plant-11",
+          "weight": 1,
+          "radius": 0.3
+        },
+        {
+          "scenery": "scenery.ancient.plant-12-01",
+          "weight": 1,
+          "radius": 0.3
+        },
+        {
+          "scenery": "scenery.ancient.plant-12-02",
+          "weight": 1,
+          "radius": 0.38
+        },
+        {
+          "scenery": "scenery.ancient.plant-13-01",
+          "weight": 1,
+          "radius": 0.38
+        },
+        {
+          "scenery": "scenery.ancient.plant-13-02",
+          "weight": 1,
+          "radius": 0.3
+        },
+        {
+          "scenery": "scenery.ancient.plant-16",
+          "weight": 1,
+          "radius": 0.4
+        },
+        {
+          "scenery": "scenery.ancient.plant-17-01",
+          "weight": 1,
+          "radius": 1.05
+        },
+        {
+          "scenery": "scenery.ancient.plant-17-02",
+          "weight": 1,
+          "radius": 0.56
+        },
+        {
+          "scenery": "scenery.ancient.plant-17-03",
+          "weight": 1,
+          "radius": 0.73
+        },
+        {
+          "scenery": "scenery.ancient.plant-18-01",
+          "weight": 1,
+          "radius": 0.7
+        },
+        {
+          "scenery": "scenery.ancient.plant-18-02",
+          "weight": 1,
+          "radius": 0.42
+        },
+        {
+          "scenery": "scenery.ancient.plant-19-01",
+          "weight": 1,
+          "radius": 2.02
+        },
+        {
+          "scenery": "scenery.ancient.plant-19-02",
+          "weight": 1,
+          "radius": 0.7
+        }
+      ]
+    },
+    {
+      "from": 0,
+      "to": 9,
+      "cover": 0.22,
+      "scale": [
+        3.5,
+        5.5
+      ],
+      "groups": 14,
+      "clump": 0.7,
+      "pieces": [
+        {
+          "scenery": "scenery.ancient.flower-01-01",
+          "weight": 1,
+          "radius": 0.3
+        },
+        {
+          "scenery": "scenery.ancient.flower-01-02",
+          "weight": 1,
+          "radius": 0.3
+        },
+        {
+          "scenery": "scenery.ancient.flower-02",
+          "weight": 1,
+          "radius": 0.3
+        },
+        {
+          "scenery": "scenery.ancient.flower-03",
+          "weight": 1,
+          "radius": 0.3
+        },
+        {
+          "scenery": "scenery.ancient.flower-04",
+          "weight": 1,
+          "radius": 0.3
+        },
+        {
+          "scenery": "scenery.ancient.flower-05",
+          "weight": 1,
+          "radius": 0.3
+        },
+        {
+          "scenery": "scenery.ancient.flower-06-01",
+          "weight": 1,
+          "radius": 0.3
+        },
+        {
+          "scenery": "scenery.ancient.flower-06-02",
+          "weight": 1,
+          "radius": 0.3
+        },
+        {
+          "scenery": "scenery.ancient.flower-07-01",
+          "weight": 1,
+          "radius": 0.56
+        },
+        {
+          "scenery": "scenery.ancient.flower-08",
+          "weight": 1,
+          "radius": 0.3
+        }
+      ]
+    },
+    {
+      "from": 3,
+      "cover": 0.1,
+      "scale": [
+        2.0,
+        4.5
+      ],
+      "groups": 30,
+      "clump": 0.6,
+      "pieces": [
+        {
+          "scenery": "scenery.ancient.stone-01",
+          "weight": 1,
+          "radius": 0.74
+        },
+        {
+          "scenery": "scenery.ancient.stone-01-v11",
+          "weight": 1,
+          "radius": 0.86
+        },
+        {
+          "scenery": "scenery.ancient.stone-01-v14",
+          "weight": 1,
+          "radius": 1.27
+        },
+        {
+          "scenery": "scenery.ancient.stone-01-v17",
+          "weight": 1,
+          "radius": 0.81
+        },
+        {
+          "scenery": "scenery.ancient.stone-01-v3",
+          "weight": 1,
+          "radius": 0.94
+        },
+        {
+          "scenery": "scenery.ancient.stone-01-v6",
+          "weight": 1,
+          "radius": 0.81
+        },
+        {
+          "scenery": "scenery.ancient.stone-01-v9",
+          "weight": 1,
+          "radius": 0.74
+        },
+        {
+          "scenery": "scenery.ancient.stone-02-v10",
+          "weight": 1,
+          "radius": 0.98
+        },
+        {
+          "scenery": "scenery.ancient.stone-02-v13",
+          "weight": 1,
+          "radius": 0.94
+        },
+        {
+          "scenery": "scenery.ancient.stone-02-v16",
+          "weight": 1,
+          "radius": 0.98
+        },
+        {
+          "scenery": "scenery.ancient.stone-02-v4",
+          "weight": 1,
+          "radius": 0.98
+        },
+        {
+          "scenery": "scenery.ancient.stone-02-v7",
+          "weight": 1,
+          "radius": 1.09
+        },
+        {
+          "scenery": "scenery.ancient.stone-04",
+          "weight": 1,
+          "radius": 0.8
+        },
+        {
+          "scenery": "scenery.ancient.stone-04-v3",
+          "weight": 1,
+          "radius": 0.8
+        },
+        {
+          "scenery": "scenery.ancient.stone-04-v6",
+          "weight": 1,
+          "radius": 0.93
+        },
+        {
+          "scenery": "scenery.ancient.stone-05",
+          "weight": 1,
+          "radius": 0.95
+        },
+        {
+          "scenery": "scenery.ancient.stone-05-v3",
+          "weight": 1,
+          "radius": 1.11
+        },
+        {
+          "scenery": "scenery.ancient.stone-06-v0",
+          "weight": 1,
+          "radius": 0.83
+        },
+        {
+          "scenery": "scenery.ancient.stone-06-v4",
+          "weight": 1,
+          "radius": 0.97
+        }
+      ]
+    },
+    {
+      "from": 5,
+      "cover": 0.08,
+      "scale": [
+        3.0,
+        6.0
+      ],
+      "groups": 26,
+      "clump": 0.5,
+      "pieces": [
+        {
+          "scenery": "scenery.ancient.treeroot-02",
+          "weight": 1,
+          "radius": 1.7
+        },
+        {
+          "scenery": "scenery.ancient.treeroot-03",
+          "weight": 1,
+          "radius": 1.7
+        },
+        {
+          "scenery": "scenery.ancient.treeroot-04",
+          "weight": 1,
+          "radius": 1.22
+        },
+        {
+          "scenery": "scenery.ancient.treetrunk-04",
+          "weight": 1,
+          "radius": 1.16
+        },
+        {
+          "scenery": "scenery.ancient.treetrunk-05",
+          "weight": 1,
+          "radius": 1.87
+        },
+        {
+          "scenery": "scenery.ancient.mushrooms-01-01",
+          "weight": 1,
+          "radius": 0.3
+        },
+        {
+          "scenery": "scenery.ancient.mushrooms-02-01",
+          "weight": 1,
+          "radius": 0.3
+        }
+      ]
+    }
+  ]
+}

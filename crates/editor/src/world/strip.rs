@@ -590,18 +590,18 @@ fn catalog(ui: &mut Ui, session: &mut Session, section: Section) {
     }
 }
 
-/// How finely Place and moves snap what may stand anywhere: whole blocks or single
-/// cells (X). Buildings, starts and nodes always keep the building lattice.
+/// How Place and moves snap scenery and cameras: whole metres, or free (X). Units and camps
+/// keep cell centres; buildings, starts and nodes the building lattice.
 pub(super) fn precision(ui: &mut Ui, session: &mut Session) {
-    let fine = &mut session.blocks.fine;
+    let free = &mut session.blocks.free;
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
         ui.label(RichText::new("Snap").size(11.5).color(MUTED));
-        if segment(ui, !*fine, "4 cells") {
-            *fine = false;
+        if segment(ui, !*free, "1 m") {
+            *free = false;
         }
-        if segment(ui, *fine, "1 cell") {
-            *fine = true;
+        if segment(ui, *free, "Free") {
+            *free = true;
         }
         ui.label(RichText::new("X").monospace().size(10.5).color(FAINT));
     });

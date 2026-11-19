@@ -1,0 +1,7 @@
+{
+  "id": "scenery.ancient.column-03",
+  "name": "Ancient column 03",
+  "category": "terrain",
+  "type": "prop",
+  "model": "asset.models.ancient.column-03"
+}

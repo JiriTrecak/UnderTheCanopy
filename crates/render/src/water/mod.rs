@@ -71,6 +71,9 @@ pub struct UnrealWater {
     pub ripple_speed: f32,
     /// The normals' bend towards the view's forward axis.
     pub bend: f32,
+    /// Light the water gives off (D195): linear colour times its intensity, and the metres
+    /// of depth it falls to a third over.
+    pub glow: [f32; 4],
 }
 
 /// Water within this height above the ground still counts as water (old 0.15).
@@ -239,6 +242,7 @@ pub(crate) mod tests_support {
             caps: None,
             rocks: None,
             grass: None,
+            lit: None,
             walkable: None,
             picture: false,
         }

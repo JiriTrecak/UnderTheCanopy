@@ -1,0 +1,7 @@
+{
+  "id": "scenery.ancient.head",
+  "name": "Ancient head",
+  "category": "terrain",
+  "type": "prop",
+  "model": "asset.models.ancient.head"
+}

@@ -348,15 +348,23 @@ WHITE_HOT = [(0, [0, 0, 0, 0]), (0.06, [3.0, 2.8, 2.4, 1]), (0.3, [2.4, 1.8, 0.9
 GOLD_MIDPEAK = [(0, [0, 0, 0, 0]), (0.4, [1.5, 1.05, 0.4, 1]), (1, [0.5, 0.12, 0.0, 0])]
 
 
+# The level-up's sound: a light pillar with a sub boom, its hit at RELEASE.
+LEVEL_UP_SOUND = {'id': 'sound', 'enabled': True, 'startTick': 0, 'shape': 'sound',
+                  'sound': {'asset': 'asset.audio.spells.level-up', 'role': 'audio', 'index': 1, 'volume': 0.85,
+                            'pitch': 1.0, 'loop': False, 'fadeInTicks': 0, 'fadeOutTicks': 4,
+                            'referenceDistance': 8, 'maxDistance': 50},
+                  'colour': '#ffffff', 'accent': '#ffffff', 'durationTicks': 80, 'count': 1, 'size': 0.5, 'height': 0}
+
+
 def level_up():
     """A hero gains a level (~2 s)."""
     r = RELEASE
     after = lambda rate, duration: stream(rate, duration, r)  # noqa: E731
     flash = {'id': 'light', 'enabled': True, 'startTick': int(r * 40), 'shape': 'light', 'colour': '#ffc35a',
-             'accent': '#fff0c8', 'durationTicks': 36, 'count': 1, 'size': 18.0, 'height': 3.0, 'intensity': 30.0}
+             'accent': '#fff0c8', 'durationTicks': 36, 'count': 1, 'size': 9.0, 'height': 1.5, 'intensity': 30.0}
     follow = {'follow': 'emitter'}
     return {'id': 'effect.ours.level-up', 'name': 'Level up', 'durationTicks': 84, 'loop': False,
-            'layers': [flash]}, [
+            'layers': [flash, LEVEL_UP_SOUND]}, [
         layer('gather', 'Gathering ring', burst(1), life(r + 0.02), at(0.4, **follow),
               size([(0, 1.0), (0.6, 0.5), (1, 0.15)], 11.0, 11.0), colour(GOLD_LATE, 1.3, 1.3, (0, 0.2, 2.5)),
               spin(), ground('ring-thick', 0.4)),

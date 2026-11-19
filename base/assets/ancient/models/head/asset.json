@@ -1,0 +1,44 @@
+{
+  "id": "asset.models.ancient.head",
+  "name": "Ancient head",
+  "kind": "prop",
+  "tags": [
+    "ancient-forest"
+  ],
+  "resources": [
+    {
+      "role": "geometry",
+      "index": 1,
+      "format": "glb"
+    }
+  ],
+  "transform": {
+    "scale": 1,
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "up": "Y",
+    "forward": "+Z"
+  },
+  "textures": [
+    {
+      "asset": "asset.textures.ancient.head-head",
+      "baseColor": "albedo",
+      "normal": "normal",
+      "metallicRoughness": "occlusion",
+      "occlusion": "occlusion",
+      "material": "m0-mi-prop-head-ancient"
+    }
+  ],
+  "capabilities": {
+    "groundContact": {
+      "mode": "terrain"
+    }
+  },
+  "display": {
+    "scale": 1
+  },
+  "license": "FANTASTIC - Ancient Forest (Tidal Flask Studios, Fab Standard License)."
+}

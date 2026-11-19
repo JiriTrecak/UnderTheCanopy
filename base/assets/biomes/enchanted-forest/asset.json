@@ -1,0 +1,16 @@
+{
+  "id": "asset.biomes.enchanted-forest",
+  "name": "Enchanted Forest biome",
+  "kind": "icon",
+  "tags": [
+    "biome"
+  ],
+  "resources": [
+    {
+      "role": "image",
+      "index": 1,
+      "format": "png"
+    }
+  ],
+  "license": "Original artwork for Under the Canopy: a render of Silver Lake with the Ancient Forest pack (Tidal Flask Studios, Fab Standard License)."
+}

@@ -774,10 +774,10 @@ fn water_picker(
     session: &mut Session,
     current: Option<&str>,
 ) -> Option<Option<String>> {
-    let biome = session
-        .map
-        .as_ref()
-        .map_or_else(|| "wood-grave".to_string(), |m| m.biome().to_string());
+    let biome = session.map.as_ref().map_or_else(
+        || canopy_content::map::DEFAULT_BIOME.to_string(),
+        |m| m.biome().to_string(),
+    );
     let mut items: Vec<(Option<String>, String, Option<String>)> =
         vec![(None, "The biome's own".to_string(), None)];
     items.extend(
@@ -807,10 +807,10 @@ fn atmosphere_picker(
     let atmospheres = session.blocks.atmospheres.clone();
     let shown = current.and_then(|c| atmospheres.iter().find(|a| a.id == c));
     // The biome's own: the atmosphere named for it.
-    let biome = session
-        .map
-        .as_ref()
-        .map_or_else(|| "wood-grave".to_string(), |m| m.biome().to_string());
+    let biome = session.map.as_ref().map_or_else(
+        || canopy_content::map::DEFAULT_BIOME.to_string(),
+        |m| m.biome().to_string(),
+    );
     let own = atmospheres
         .iter()
         .find(|a| a.id == format!("atmosphere.{biome}"));
@@ -1616,6 +1616,12 @@ fn selection(
             let scale = o["scale"].as_f64().unwrap_or(1.0);
             if let Some(v) = number(ui, "Scale", scale, Some(OBJECT_SCALE), 0.01, 2, "") {
                 edits.push(object_set(session, "Scale scenery", index, "scale", v));
+            }
+            // Over the ground where it stands (or, at an absolute height, that height);
+            // Alt with Up and Down in the view does the same.
+            let height = o["elevation"].as_f64().unwrap_or(0.0);
+            if let Some(v) = number(ui, "Height", height, None, 0.02, 2, " m") {
+                edits.push(object_set(session, "Raise scenery", index, "elevation", v));
             }
         }
     }

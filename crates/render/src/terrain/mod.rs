@@ -135,12 +135,16 @@ pub struct TerrainDesc {
     pub rocks: Option<rocks::RockLayout>,
     /// The map's grass, when it paints any.
     pub grass: Option<grass::GrassDesc>,
+    /// The ground its light comes from, per vertex, where it differs from `heights`: as it
+    /// stood before the walls sank it behind their tops, so the tops, the ground beside
+    /// them and a rock kit's slabs are lit as one surface (a ramp's side one slope).
+    pub lit: Option<Vec<f32>>,
     /// Per vertex, the ground units stand on where the drawn ground differs from it (it
-    /// drops behind a cliff kit's rock and under lip plates, D189): the camera never
+    /// drops behind a cliff kit's rock and under lip plates): the camera never
     /// follows the drawn ground below it. `None`: the drawn ground.
     pub walkable: Option<Vec<f32>>,
     /// Keep the ground's material as a picture from above for rock that takes the ground
-    /// under it (a heap kit's `ground`): [`crate::landscape::GroundPicture::for_terrain`].
+    /// under it (`statics::StaticInstance::ground`): [`crate::landscape::GroundPicture::for_terrain`].
     pub picture: bool,
 }
 
@@ -660,6 +664,7 @@ mod tests {
             caps: None,
             rocks: None,
             grass: None,
+            lit: None,
             walkable: None,
             picture: false,
         }

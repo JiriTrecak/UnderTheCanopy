@@ -242,6 +242,7 @@ fn terrain() -> TerrainDesc {
         caps: None,
         rocks: None,
         grass: None,
+        lit: None,
         walkable: None,
         picture: false,
     }
@@ -416,6 +417,7 @@ fn a_tiny_lake_renders_with_its_water_and_every_post_effect() {
         distant_power: 9.0,
         ripple_speed: 0.6,
         bend: 0.2,
+        glow: [0.0, 0.0, 0.0, 1.0],
     };
     let world = World {
         water: Some(WaterDesc {

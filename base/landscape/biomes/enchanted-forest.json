@@ -1,0 +1,179 @@
+{
+  "base": "wood-grave",
+  "name": "Enchanted Forest",
+  "description": "Ancient forest of moss, roots and glowing plants.",
+  "atmosphere": "atmosphere.enchanted-forest-night",
+  "water": "water.enchanted-forest",
+  "terrain": {
+    "soil": {
+      "albedo": "asset.terrain.ancient-grass",
+      "normal": "asset.terrain.ancient-grass-normal",
+      "tiling": 4.1667,
+      "blend": -1,
+      "breakup": 0,
+      "edge": 0,
+      "tint": "#8c9a7c"
+    },
+    "grass": {
+      "albedo": "asset.terrain.ancient-ground",
+      "normal": "asset.terrain.ancient-ground-normal",
+      "tiling": 3.3333,
+      "blend": 0.3,
+      "breakup": 0,
+      "edge": 0,
+      "tint": "#a89a86"
+    },
+    "dirt": {
+      "albedo": "asset.terrain.ancient-stone",
+      "normal": "asset.terrain.ancient-stone-normal",
+      "tiling": 4.1667,
+      "blend": 0.3,
+      "breakup": 0,
+      "edge": 0,
+      "tint": "#a0a0a0"
+    },
+    "waterbed": {
+      "albedo": "asset.terrain.forest-soil-35-rim-stones",
+      "normal": "asset.terrain.forest-soil-35-rim-stones-normal",
+      "tiling": 0.25,
+      "blend": -1,
+      "breakup": 0,
+      "edge": 0,
+      "tint": "#7f9496"
+    },
+    "stones": {
+      "albedo": "asset.terrain.ancient-moss",
+      "normal": "asset.terrain.ancient-moss-normal",
+      "tiling": 3.3333,
+      "blend": 0.4,
+      "breakup": 0.5,
+      "edge": 0,
+      "tint": "#b4f0ea"
+    },
+    "rock": {
+      "albedo": "asset.terrain.ancient-stone",
+      "normal": "asset.terrain.ancient-stone-normal",
+      "tiling": 4.1667,
+      "blend": -1,
+      "breakup": 0,
+      "edge": 0
+    },
+    "extra": [
+      {
+        "albedo": "asset.terrain.forest-soil-36-leaf-litter",
+        "normal": "asset.terrain.forest-soil-36-leaf-litter-normal",
+        "tiling": 0.1667,
+        "blend": 0.1,
+        "breakup": 0.6,
+        "tint": "#7c8a96"
+      },
+      {
+        "albedo": "asset.terrain.forest-soil-35-rim-stones",
+        "normal": "asset.terrain.forest-soil-35-rim-stones-normal",
+        "tiling": 0.1667,
+        "blend": 0.1,
+        "breakup": 0.4,
+        "tint": "#94a4a6"
+      },
+      {
+        "albedo": "asset.terrain.forest-soil-33-paving",
+        "normal": "asset.terrain.forest-soil-33-paving-normal",
+        "tiling": 0.125,
+        "blend": 0.4,
+        "breakup": 0.3,
+        "tint": "#a6b4c0"
+      }
+    ]
+  },
+  "blocks": {
+    "cliff": {
+      "albedo": "asset.terrain.ancient-stone/data.bin",
+      "normal": "asset.terrain.ancient-stone-normal/data.bin",
+      "tile": 3.0,
+      "roughness": 0.85,
+      "name": "Ancient stone"
+    },
+    "walls": [],
+    "kit": {
+      "name": "Ancient rocks",
+      "manifest": "enchanted-forest-rocks",
+      "rock": {
+        "albedo": "asset.terrain.ancient-stone/data.bin",
+        "normal": "asset.terrain.ancient-stone-normal/data.bin",
+        "band": 3.0,
+        "tile": 3.0,
+        "roughness": 0.85,
+        "face": {
+          "gain": 0.27,
+          "saturation": 0.75
+        },
+        "top": {
+          "tint": "#3d4c46",
+          "strength": 1.0
+        }
+      }
+    }
+  },
+  "grass": [
+    {
+      "name": "Moss grass",
+      "height": [
+        0.5,
+        0.95
+      ],
+      "width": 0.09,
+      "density": 110,
+      "color": "#1a443c",
+      "tip": "#5fb9a1",
+      "root": 0.18,
+      "variation": 0.25,
+      "lean": 0.5,
+      "wind": 0.35,
+      "clump": 0.2,
+      "mix": {
+        "kind": 3,
+        "share": 0.012
+      }
+    },
+    {
+      "name": "Tall grass",
+      "height": [
+        1.3,
+        2.3
+      ],
+      "width": 0.12,
+      "density": 40,
+      "color": "#163a35",
+      "tip": "#6ccab0",
+      "root": 0.12,
+      "variation": 0.25,
+      "lean": 0.45,
+      "wind": 0.6,
+      "clump": 0.65,
+      "mix": {
+        "kind": 3,
+        "share": 0.04
+      }
+    },
+    {
+      "name": "Bluebells",
+      "height": [
+        0.8,
+        1.4
+      ],
+      "width": 0.12,
+      "density": 24,
+      "color": "#1c4652",
+      "tip": "#8fdcf5",
+      "root": 0.2,
+      "variation": 0.35,
+      "lean": 0.3,
+      "wind": 0.4,
+      "clump": 0.8
+    }
+  ],
+  "details": [
+    "bases"
+  ],
+  "preview": "asset.biomes.enchanted-forest"
+}

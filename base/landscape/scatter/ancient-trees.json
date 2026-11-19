@@ -1,0 +1,66 @@
+{
+  "id": "scatter.ancient-trees",
+  "name": "Ancient trees",
+  "pieces": [
+    {
+      "scenery": "scenery.ancient.tree-01",
+      "weight": 3,
+      "radius": 1.6
+    },
+    {
+      "scenery": "scenery.ancient.tree-02",
+      "weight": 2,
+      "radius": 1.8
+    },
+    {
+      "scenery": "scenery.ancient.tree-03",
+      "weight": 1,
+      "radius": 2.2
+    },
+    {
+      "scenery": "scenery.ancient.bush-01",
+      "weight": 2,
+      "radius": 1.13
+    },
+    {
+      "scenery": "scenery.ancient.bush-02",
+      "weight": 2,
+      "radius": 1.44
+    },
+    {
+      "scenery": "scenery.ancient.bush-03",
+      "weight": 2,
+      "radius": 1.23
+    },
+    {
+      "scenery": "scenery.ancient.bush-04",
+      "weight": 2,
+      "radius": 0.82
+    },
+    {
+      "scenery": "scenery.ancient.plant-03-01",
+      "weight": 2,
+      "radius": 0.67
+    },
+    {
+      "scenery": "scenery.ancient.plant-03-02",
+      "weight": 2,
+      "radius": 0.38
+    },
+    {
+      "scenery": "scenery.ancient.plant-05",
+      "weight": 2,
+      "radius": 0.56
+    },
+    {
+      "scenery": "scenery.ancient.plant-06",
+      "weight": 2,
+      "radius": 0.46
+    }
+  ],
+  "scale": [
+    3.0,
+    5.0
+  ],
+  "onClosed": true
+}

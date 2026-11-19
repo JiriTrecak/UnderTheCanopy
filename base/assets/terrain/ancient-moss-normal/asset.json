@@ -1,0 +1,16 @@
+{
+  "id": "asset.terrain.ancient-moss-normal",
+  "name": "Ancient moss",
+  "kind": "terrain-material",
+  "tags": [
+    "ancient-forest"
+  ],
+  "resources": [
+    {
+      "role": "data",
+      "index": 1,
+      "format": "bin"
+    }
+  ],
+  "license": "FANTASTIC - Ancient Forest (Tidal Flask Studios, Fab Standard License)."
+}

@@ -1,0 +1,7 @@
+{
+  "id": "scenery.ancient.branch-01",
+  "name": "Ancient branch 01",
+  "category": "terrain",
+  "type": "prop",
+  "model": "asset.models.ancient.branch-01"
+}

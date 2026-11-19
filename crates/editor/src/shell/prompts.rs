@@ -1,7 +1,8 @@
 //! What the shell asks before acting on unsaved edits (D175): Test in game while the
 //! open map has some (Save, Don't save, Cancel), and closing a tab whose document has
 //! some, by its × or Cmd+W (the same three). And the map the Maps editor had open last,
-//! remembered in the user folder and opened again when the editor shows Maps with none.
+//! remembered in the user folder and opened again when the editor shows Maps with none;
+//! and the editor shown last, which the next start opens (Maps when none is remembered).
 
 use super::*;
 
@@ -28,6 +29,30 @@ fn read_state(user: &std::path::Path) -> Value {
 /// The map document the Maps editor had open last (`maps/<group>/<id>.utcm/map.json`).
 pub(super) fn last_map(user: Option<&std::path::Path>) -> Option<String> {
     read_state(user?)["lastMap"].as_str().map(str::to_string)
+}
+
+/// The editor (rail entry) shown last, Maps when none is remembered.
+pub(super) fn last_editor(user: Option<&std::path::Path>) -> Kind {
+    user.map(read_state)
+        .and_then(|state| {
+            let label = state["lastEditor"].as_str()?.to_string();
+            crate::library::KINDS
+                .into_iter()
+                .find(|k| k.label() == label)
+        })
+        .unwrap_or(Kind::Maps)
+}
+
+/// Writes `key` into the editor's state file in the user folder.
+fn write_state(user: &std::path::Path, key: &str, value: Value) {
+    let mut state = read_state(user);
+    state[key] = value;
+    let file = user.join(STATE);
+    if let Some(folder) = file.parent()
+        && std::fs::create_dir_all(folder).is_ok()
+    {
+        let _ = std::fs::write(file, crate::document::format(&state));
+    }
 }
 
 /// Whether `path` is one of `document`'s own files: a map's or a campaign's whole
@@ -109,14 +134,21 @@ impl Shell {
         }
         self.last_map = Some(document.clone());
         let Some(user) = &self.user else { return };
-        let mut state = read_state(user);
-        state["lastMap"] = Value::String(document);
-        let file = user.join(STATE);
-        if let Some(folder) = file.parent()
-            && std::fs::create_dir_all(folder).is_ok()
-        {
-            let _ = std::fs::write(file, crate::document::format(&state));
+        write_state(user, "lastMap", Value::String(document));
+    }
+
+    /// Remembers the editor shown, so the next start opens it again. Each frame.
+    pub(super) fn follow_last_editor(&mut self) {
+        if self.last_editor == self.current {
+            return;
         }
+        self.last_editor = self.current;
+        let Some(user) = &self.user else { return };
+        write_state(
+            user,
+            "lastEditor",
+            Value::String(self.current.label().to_string()),
+        );
     }
 
     /// The map the Maps editor shows, when it has unsaved edits.

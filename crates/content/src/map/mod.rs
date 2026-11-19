@@ -72,11 +72,13 @@ pub fn valid_size(size: u32) -> bool {
 }
 /// Visible, non-playable border around the playable cells, in cells per side.
 pub const MAP_HALO: u32 = 16;
-/// The biome of a map that names none, and of new maps: the base game's one biome (D170).
-pub const DEFAULT_BIOME: &str = "wood-grave";
-/// The base game's biomes (D170: one), the fallbacks of tools that need one. A map may name
-/// any biome of its packages' `landscape/biomes/` ([`crate::Content::biomes`], checked by the
-/// map validation), and the editor's biome picker offers all of them.
+/// The biome of a map that names none, and of new maps: the base game's one biome (D170,
+/// the Enchanted Forest since D194).
+pub const DEFAULT_BIOME: &str = "enchanted-forest";
+/// The base game's biomes (D194: one), the fallbacks of tools that need one and all the
+/// editor's biome pickers offer. A map may name any biome of its packages'
+/// `landscape/biomes/` ([`crate::Content::biomes`], checked by the map validation): Wood
+/// Grave stays for the maps made in it and as the Enchanted Forest's base.
 pub const BIOMES: [&str; 1] = [DEFAULT_BIOME];
 
 /// A number that must equal `N` (format and section versions).

@@ -256,6 +256,9 @@ pub fn bake_key(world: &crate::World, shadow_ceiling: f32) -> u64 {
         h.floats(&[t.origin]);
         h.write(&t.span.to_le_bytes());
         h.floats(&t.heights);
+        if let Some(lit) = &t.lit {
+            h.floats(lit);
+        }
         if let Some(rocks) = &t.rocks {
             h.write(format!("{rocks:?}").as_bytes());
         }

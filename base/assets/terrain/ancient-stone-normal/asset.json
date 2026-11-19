@@ -1,0 +1,16 @@
+{
+  "id": "asset.terrain.ancient-stone-normal",
+  "name": "Ancient ancient stone normal",
+  "kind": "terrain-material",
+  "tags": [
+    "ancient-forest"
+  ],
+  "resources": [
+    {
+      "role": "data",
+      "index": 1,
+      "format": "bin"
+    }
+  ],
+  "license": "FANTASTIC - Ancient Forest (Tidal Flask Studios, Fab Standard License)."
+}

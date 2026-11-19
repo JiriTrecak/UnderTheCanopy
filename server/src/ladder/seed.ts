@@ -98,22 +98,29 @@ function races(words: Record<string, string>): ContentRace[] {
     });
 }
 
-/** The season's map pool: the maps named in `--maps` (ids, comma-separated), or that many
- * two-player skirmish maps picked at random. */
+/** The season's map pool: the maps named in `--maps` (ids, comma-separated; from any map
+ * group, so tests can name a test map), or that many two-player skirmish maps picked at
+ * random. */
 function mapPool(choice: string): { id: string; name: string; preview: string | null }[] {
   const named = /^\d+$/.test(choice) ? null : choice.split(",").map((s) => s.trim()).filter(Boolean);
   const count = named ? named.length : Number(choice);
-  const dir = join(base, "maps/skirmish");
-  const duels = readdirSync(dir)
-    .filter((f) => f.endsWith(".utcm"))
-    .sort()
-    .flatMap((f) => {
-      const pkg = readJson(join(dir, f, "package.json"));
-      const map = readJson(join(dir, f, "map.json"));
-      if (named ? !named.includes(String(pkg.id)) : (map.playerStarts ?? []).length !== 2) return [];
-      const preview = join(dir, f, "preview.webp");
-      return [{ id: String(pkg.id), name: String(pkg.name ?? pkg.id), preview: existsSync(preview) ? preview : null }];
-    });
+  const root = join(base, "maps");
+  const groups = named
+    ? readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort()
+    : ["skirmish"].filter((g) => existsSync(join(root, g)));
+  const duels = groups.flatMap((group) => {
+    const dir = join(root, group);
+    return readdirSync(dir)
+      .filter((f) => f.endsWith(".utcm"))
+      .sort()
+      .flatMap((f) => {
+        const pkg = readJson(join(dir, f, "package.json"));
+        const map = readJson(join(dir, f, "map.json"));
+        if (named ? !named.includes(String(pkg.id)) : (map.playerStarts ?? []).length !== 2) return [];
+        const preview = join(dir, f, "preview.webp");
+        return [{ id: String(pkg.id), name: String(pkg.name ?? pkg.id), preview: existsSync(preview) ? preview : null }];
+      });
+  });
   if (named && duels.length !== named.length) throw Error(`Unknown maps in --maps ${choice}`);
   return shuffle(duels).slice(0, count).sort((a, b) => a.name.localeCompare(b.name));
 }

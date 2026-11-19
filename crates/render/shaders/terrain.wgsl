@@ -367,6 +367,17 @@ const BACKING_SLOPE: vec2f = vec2f(0.4, 0.5);
 const BACKING_SHADE: f32 = 0.3;
 const BACKING_TILE: f32 = 4.0;
 
+// The debug mesh view (`CANOPY_SHOW_MESH`): how near `world` lies to an edge of the ground's
+// cells or their split (each cell's two triangles meet on its (x + 1, z)–(x, z + 1)
+// diagonal), 1 on a line, 0 away from one.
+fn mesh_lines(world: vec3f) -> f32 {
+    let f = fract(world.xz - vec2f(terrain.grid.x));
+    let w = max(fwidth(world.xz), vec2f(1e-4)) * 1.2;
+    let grid = max(1.0 - smoothstep(0.0, w.x, min(f.x, 1.0 - f.x)), 1.0 - smoothstep(0.0, w.y, min(f.y, 1.0 - f.y)));
+    let diagonal = 1.0 - smoothstep(0.0, (w.x + w.y) * 0.7, abs(f.x + f.y - 1.0));
+    return max(grid, diagonal);
+}
+
 @fragment
 fn fs_main(in: VsOut) -> SceneOut {
     let frag = in.clip;
@@ -415,6 +426,10 @@ fn fs_main(in: VsOut) -> SceneOut {
     // The debug view of the backing (`CANOPY_SHOW_BACKING`): pure magenta, unlit.
     if (terrain.under.y != 0u && backing > 0.0) {
         return scene_out(vec4f(8.0, 0.0, 8.0, 1.0), world);
+    }
+    if (terrain.under.z != 0u) {
+        surface.albedo = mix(vec3f(0.25, 0.3, 0.25), vec3f(1.0), mesh_lines(world));
+        surface.metalness = 0.0;
     }
     // the ground's baked light (D186); the sheet behind a kit's rock keeps the probes'
     if (backing <= 0.0) {
@@ -674,19 +689,17 @@ fn vs_cap(@location(0) position: vec3f, @location(1) at: vec2f) -> CapOut {
 }
 
 // A wall's top is the ground behind it: its layers and paint read there, its textures
-// mapped where it lies, lit as the top itself lies (flat on a plateau, where the ground
-// under it sinks towards the drop, D125; pitched along a ramp's side), so the ground runs
-// to the wall's edge without a seam.
+// mapped where it lies, lit as the ground it covers stood before the wall sank it (flat
+// on a plateau, D125; pitched along a ramp's side), so the ground runs to the wall's edge
+// without a seam.
 @fragment
 fn fs_cap(in: CapOut) -> SceneOut {
     let world = in.world;
     let dx = dpdx(world);
     let dy = dpdy(world);
-    let across = cross(dx, dy);
-    var ground_normal = vec3f(0.0, 1.0, 0.0);
-    if dot(across, across) > 0.0 {
-        ground_normal = normalize(across * sign(across.y + 1e-12));
-    }
+    // Lit as the ground it covers (the ground as it stood before the wall sank it), so the
+    // top and the ground beside it are one surface.
+    let ground_normal = terrain_normal(world.xz);
     let g = ground_at(world, in.at, ground_normal, dx.xz, dy.xz, dx.y, dy.y);
     let tangent = 2.0 * (g.nh.rgb - 0.50196) * vec3f(1.0, 1.0, 0.55);
     var surface: Surface;
@@ -699,6 +712,10 @@ fn fs_cap(in: CapOut) -> SceneOut {
     surface.backside = 0.0;
     surface.specular = 1.0 - g.painted;
     surface.model = LIGHT_STANDARD;
+    if (terrain.under.z != 0u) {
+        surface.albedo = mix(vec3f(0.6, 0.1, 0.6), vec3f(0.0), mesh_lines(world));
+        surface.metalness = 0.0;
+    }
     // the ground's baked light behind the wall, where its ground is read (D186)
     surface.position = vec3f(in.at.x, world.y, in.at.y);
     surface = with_ground_light(surface);
@@ -706,6 +723,20 @@ fn fs_cap(in: CapOut) -> SceneOut {
     let view = normalize(frame.eye.xyz - world);
     let color = surface_light(surface, view, in.clip.xy);
     return scene_out(vec4f(color, 1.0), world);
+}
+
+// Into the occlusion prepass (occlusion.rs): `fs_cap`'s shading normal and the view depth.
+@fragment
+fn fs_cap_occlusion(in: CapOut) -> OcclusionOut {
+    let world = in.world;
+    let dx = dpdx(world);
+    let dy = dpdy(world);
+    // Lit as the ground it covers (the ground as it stood before the wall sank it), so the
+    // top and the ground beside it are one surface.
+    let ground_normal = terrain_normal(world.xz);
+    let g = ground_at(world, in.at, ground_normal, dx.xz, dy.xz, dx.y, dy.y);
+    let tangent = 2.0 * (g.nh.rgb - 0.50196) * vec3f(1.0, 1.0, 0.55);
+    return occlusion_out(normalize(ground_basis(ground_normal) * tangent), world);
 }
 
 // --- Cliff kit rock (`terrain/rocks.rs`) ----------------------------------------------
@@ -747,6 +778,13 @@ struct RockOut {
     @location(5) uv: vec2f,
     @location(6) rough: f32,
     @location(7) @interpolate(flat) layers: u32,
+    // A lip slab's ground line (D193, `RockEdge`): four points of the wall's curve, how far
+    // out past it the ground's line lies at each, and the metres across which its top fades
+    // from the ground to its stone (0: no slab).
+    @location(8) @interpolate(flat) line0: vec4f,
+    @location(9) @interpolate(flat) line1: vec4f,
+    @location(10) @interpolate(flat) reach: vec4f,
+    @location(11) @interpolate(flat) fade: f32,
 }
 
 // What an instance's `layers` says beside its three tile layers (`terrain/rocks.rs`).
@@ -768,6 +806,50 @@ fn rock_place(p: vec3f, r0: vec4f, r1: vec4f, r2: vec4f) -> vec3f {
     return vec3f(dot(r0, q), dot(r1, q), dot(r2, q));
 }
 
+// The wall's top surface under a lip slab at `x` (D193): its height there, and how it
+// rises along x and z; from the four points of its curve (`line0`, `line1`) and the wall's
+// top at each (`tops`), at the nearest point of the curve, so every slab of a wall lies on
+// the one surface: level on a plateau, falling with a ramp's side.
+fn slab_surface(x: vec2f, line0: vec4f, line1: vec4f, tops: vec4f) -> vec3f {
+    let p = array<vec2f, 4>(line0.xy, line0.zw, line1.xy, line1.zw);
+    let h = array<f32, 4>(tops.x, tops.y, tops.z, tops.w);
+    var best = 1e9;
+    var out = vec3f(h[0], 0.0, 0.0);
+    for (var k = 0; k < 3; k++) {
+        let ab = p[k + 1] - p[k];
+        let len2 = max(dot(ab, ab), 1e-6);
+        let raw = dot(x - p[k], ab) / len2;
+        let t = clamp(raw, 0.0, 1.0);
+        let d = length(x - (p[k] + ab * t));
+        if (d < best) {
+            best = d;
+            let rise = ab * ((h[k + 1] - h[k]) / len2);
+            // Past the first or last point the surface goes on as it falls there (a ramp's
+            // foot keeps falling past its last point).
+            let along = select(t, raw, (k == 0 && raw < 0.0) || (k == 2 && raw > 1.0));
+            out = vec3f(mix(h[k], h[k + 1], along), rise.x, rise.y);
+        }
+    }
+    return out;
+}
+
+// Where a rock kit's lip slab's vertex stands (D193; `params.w`, its fade, is set only for
+// slabs), and whether it was planed: the upper half of the model lies flat on the wall's
+// top `top` wherever it stood above it; the lower half keeps under that top, so the slab's
+// underside never comes up into its top where the wall's top turns (a ramp's head or foot).
+fn slab_planed(position: vec3f, height: f32, top: f32, params: vec4f) -> vec2f {
+    if (params.w <= 0.0) {
+        return vec2f(height, 0.0);
+    }
+    if (position.y * params.y > 0.5 * params.x) {
+        return vec2f(min(height, top), select(0.0, 1.0, height > top));
+    }
+    return vec2f(min(height, top - SLAB_UNDER), 0.0);
+}
+
+// Metres a lip slab's underside keeps under the wall's top.
+const SLAB_UNDER: f32 = 0.06;
+
 @vertex
 fn vs_rock(
     @location(0) position: vec3f,
@@ -779,9 +861,20 @@ fn vs_rock(
     @location(6) r2: vec4f,
     @location(7) params: vec4f,
     @location(8) layers: u32,
+    @location(9) line0: vec4f,
+    @location(10) line1: vec4f,
+    @location(11) reach: vec4f,
+    @location(12) tops: vec4f,
 ) -> RockOut {
     var out: RockOut;
-    let world = rock_place(position, r0, r1, r2);
+    var world = rock_place(position, r0, r1, r2);
+    // A rock kit's lip slab (D193; `params.w`, its fade, set only for slabs) is planed just
+    // under the wall's top: whatever of any model stands above lies flat there, facing up, so
+    // the terrain is the ground up to its edge and the slab's top runs on past it.
+    let surface = slab_surface(world.xz, line0, line1, tops);
+    let laid = slab_planed(position, world.y, surface.x, params);
+    world.y = laid.x;
+    let planed = laid.y > 0.5;
     // Normals by the transform's cofactors (its inverse transpose, up to scale), turned
     // back where it turns the model inside out.
     let a = vec3f(r0.x, r1.x, r2.x);
@@ -790,14 +883,31 @@ fn vs_rock(
     let side = select(1.0, -1.0, dot(a, cross(b, c)) < 0.0);
     out.world = world;
     out.normal = normalize(cross(b, c) * normal.x + cross(c, a) * normal.y + cross(a, b) * normal.z) * side;
+    if (planed) {
+        // The wall's top surface: level, or falling with a ramp's side.
+        out.normal = normalize(vec3f(-surface.y, 1.0, -surface.z));
+    }
     out.out_behind = vec3f(normalize(c.xz + vec2f(1e-6, 0.0)), -position.z);
     out.below = params.x - position.y * params.y;
     out.tint = tint;
     out.uv = uv;
     out.rough = params.z;
     out.layers = layers;
+    out.line0 = line0;
+    out.line1 = line1;
+    out.reach = reach;
+    out.fade = params.w;
     out.clip = frame.view_proj * vec4f(world, 1.0);
     return out;
+}
+
+struct RockShadowOut {
+    @builtin(position) clip: vec4f,
+    @location(0) world: vec3f,
+    @location(1) @interpolate(flat) line0: vec4f,
+    @location(2) @interpolate(flat) line1: vec4f,
+    @location(3) @interpolate(flat) reach: vec4f,
+    @location(4) @interpolate(flat) fade: f32,
 }
 
 @vertex
@@ -806,8 +916,36 @@ fn vs_rock_shadow(
     @location(4) r0: vec4f,
     @location(5) r1: vec4f,
     @location(6) r2: vec4f,
-) -> @builtin(position) vec4f {
-    return frame.view_proj * vec4f(rock_place(position, r0, r1, r2), 1.0);
+    @location(7) params: vec4f,
+    @location(9) line0: vec4f,
+    @location(10) line1: vec4f,
+    @location(11) reach: vec4f,
+    @location(12) tops: vec4f,
+) -> RockShadowOut {
+    var world = rock_place(position, r0, r1, r2);
+    let top = slab_surface(world.xz, line0, line1, tops).x;
+    world.y = slab_planed(position, world.y, top, params).x;
+    var out: RockShadowOut;
+    out.clip = frame.view_proj * vec4f(world, 1.0);
+    out.world = world;
+    out.line0 = line0;
+    out.line1 = line1;
+    out.reach = reach;
+    out.fade = params.w;
+    return out;
+}
+
+// A lip slab casts a shadow only where it reaches out past the wall's edge, over the drop:
+// lying on the ground behind it, it would only shade itself and its neighbours.
+@fragment
+fn fs_rock_shadow(in: RockShadowOut) {
+    if (in.fade > 0.0 && slab_cover(in.line0, in.line1, in.reach, in.fade, in.world).y < 0.0) {
+        discard;
+    }
+    // Nor does a face rock from behind its wall's line.
+    if (in.fade == 0.0 && face_hidden(in.line0, in.line1, in.world)) {
+        discard;
+    }
 }
 
 // A cliff kit's rock. A piece with baked textures is shaded from them as scenery rock is
@@ -931,6 +1069,85 @@ fn rock_surface(in: RockOut, facing: bool) -> RockSurface {
     return RockSurface(surface, detail, inside, dx, dy);
 }
 
+// How much of a lip slab is the ground at `world` (D193): all of it on the ground's side of
+// its line (the wall's curve, four points of it, moved out by `reach` there, back where it
+// is negative), none past it, across `fade` metres centred on it.
+// And how far past the wall's curve itself `world` lies (negative behind it, over the
+// plateau's own ground).
+fn slab_cover(line0: vec4f, line1: vec4f, reach: vec4f, fade: f32, world: vec3f) -> vec2f {
+    let p = array<vec2f, 4>(line0.xy, line0.zw, line1.xy, line1.zw);
+    let r = array<f32, 4>(reach.x, reach.y, reach.z, reach.w);
+    let x = world.xz;
+    var best = 1e9;
+    var past = 0.0;
+    var line = 0.0;
+    for (var k = 0; k < 3; k++) {
+        let ab = p[k + 1] - p[k];
+        let t = clamp(dot(x - p[k], ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
+        let q = p[k] + ab * t;
+        let d = length(x - q);
+        if (d < best) {
+            best = d;
+            let n = normalize(vec2f(-ab.y, ab.x) + vec2f(1e-7, 0.0));
+            line = select(-d, d, dot(x - q, n) >= 0.0);
+            past = line - mix(r[k], r[k + 1], t);
+        }
+    }
+    let half = max(fade, 0.01) * 0.5;
+    return vec2f(1.0 - smoothstep(-half, half, past), line);
+}
+
+// Where a lip slab's top reads the ground's paint at `world`: the place itself on the
+// plateau's side, and from past `SLAB_PAINT` metres behind its wall's line (the four points
+// it carries) wherever it lies further out, straight back across the line.
+fn slab_paint_at(line0: vec4f, line1: vec4f, world: vec3f) -> vec2f {
+    let p = array<vec2f, 4>(line0.xy, line0.zw, line1.xy, line1.zw);
+    let x = world.xz;
+    var best = 1e9;
+    var at = x;
+    for (var k = 0; k < 3; k++) {
+        let ab = p[k + 1] - p[k];
+        let t = clamp(dot(x - p[k], ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
+        let q = p[k] + ab * t;
+        let d = length(x - q);
+        if (d < best) {
+            best = d;
+            let n = normalize(vec2f(-ab.y, ab.x) + vec2f(1e-7, 0.0));
+            let line = select(-d, d, dot(x - q, n) >= 0.0);
+            at = select(x, q - n * SLAB_PAINT, line > -SLAB_PAINT);
+        }
+    }
+    return at;
+}
+
+// Metres behind its wall's line from which a lip slab's top reads the ground's paint.
+const SLAB_PAINT: f32 = 0.6;
+
+// Whether a rock kit's face rock is left out at `world` (D193): behind its wall's line (the
+// four points it carries, when it carries any), on the ground's side, where it lies under
+// the ground, so nothing of it ever shows through the plateau or a ramp.
+fn face_hidden(line0: vec4f, line1: vec4f, world: vec3f) -> bool {
+    if (distance(line0.xy, line1.zw) < 1e-3) {
+        return false;
+    }
+    return slab_cover(line0, line1, vec4f(0.0), 1.0, world).y < -FACE_BEHIND;
+}
+
+// Metres behind its wall's line from which a face rock is left out.
+const FACE_BEHIND: f32 = 0.05;
+
+// Whether a lip slab is left out at `cover` (`slab_cover`): wholly the ground, over the
+// plateau's own ground (past the wall's edge it is drawn, as the ground, over the drop).
+fn slab_hidden(cover: vec2f) -> bool {
+    return cover.x >= SLAB_HIDDEN && cover.y < -SLAB_EDGE;
+}
+
+// Where a lip slab is this much the ground it is not drawn: the ground under it shows.
+const SLAB_HIDDEN: f32 = 0.995;
+// Metres behind the wall's curve from which a lip slab may be left out (the wall's top
+// reaches its edge there).
+const SLAB_EDGE: f32 = 0.15;
+
 @fragment
 fn fs_rock(in: RockOut, @builtin(front_facing) facing: bool) -> SceneOut {
     let world = in.world;
@@ -944,19 +1161,57 @@ fn fs_rock(in: RockOut, @builtin(front_facing) facing: bool) -> SceneOut {
     // (D144): the rock; over its up-facing facets the kit's lighter top colour; over that
     // the ground painted there (any layer over the base ground), its colour from above,
     // by how much it covers, so its soft edge crosses the pieces as one line.
-    let up = smoothstep(ROCK_UP.x, ROCK_UP.y, surface.normal.y);
+    var up = smoothstep(ROCK_UP.x, ROCK_UP.y, surface.normal.y);
     let view = normalize(frame.eye.xyz - world);
-    if (up <= 0.0) {
+    if (rock.tiles.z == 2u && face_hidden(in.line0, in.line1, world)) {
+        discard;
+    }
+    if (terrain.under.z != 0u) {
+        // The debug mesh view: lip slabs red (where they are drawn), the rest blue.
+        let slab_view = rock.tiles.z == 1u;
+        if (slab_view && slab_hidden(slab_cover(in.line0, in.line1, in.reach, in.fade, world))) {
+            discard;
+        }
+        surface.albedo = select(vec3f(0.2, 0.3, 0.9), vec3f(0.9, 0.2, 0.15), slab_view);
         return scene_out(vec4f(surface_light(surface, view, in.clip.xy), 1.0), world);
     }
-    let top = select(surface.albedo * ROCK_TOP_LIFT, rock.top.rgb * detail * inside, rock.top.w > 0.0);
-    surface.albedo = mix(surface.albedo, top, up * select(1.0, rock.top.w, rock.top.w > 0.0));
+    // A rock kit's lip slabs (`RockTops::Ground`): the ground over them up to their ground's
+    // line (the wall's curve, out or back by the lip's jut), fading to their own stone
+    // across `edge.w` metres centred on it. On the ground's side all of a slab is the
+    // ground, its rounded rims too, so no outline shows.
+    let slab = rock.tiles.z == 1u;
+    var reach = 1.0;
+    if (slab) {
+        let cover = slab_cover(in.line0, in.line1, in.reach, in.fade, world);
+        if (slab_hidden(cover)) {
+            discard;
+        }
+        reach = cover.x;
+        up = max(up, reach);
+    }
+    // A rock kit's face rocks and rubble (D193, `RockTops::Bare`) keep their own stone.
+    if (up <= 0.0 || rock.tiles.z == 2u) {
+        return scene_out(vec4f(surface_light(surface, view, in.clip.xy), 1.0), world);
+    }
+    // A kit of pieces: its top colour, then any ground layer painted there.
+    if (!slab) {
+        let top = select(surface.albedo * ROCK_TOP_LIFT, rock.top.rgb * detail * inside, rock.top.w > 0.0);
+        surface.albedo = mix(surface.albedo, top, up * select(1.0, rock.top.w, rock.top.w > 0.0));
+    }
     let behind = in.out_behind.z;
-    // Near the lip the ground is read behind the cell the wall crosses.
-    let at = world.xz - in.out_behind.xy * max(ROCK_GROUND_SAMPLE - behind, 0.0);
+    // Near the lip the ground is read behind the cell the wall crosses. A lip slab's top
+    // reads it as the ground beside it does, and past its wall's line from the plateau
+    // (never the bank's sand or the waterbed below the drop).
+    let at = select(
+        world.xz - in.out_behind.xy * max(ROCK_GROUND_SAMPLE - behind, 0.0),
+        slab_paint_at(in.line0, in.line1, world),
+        slab,
+    );
     let vertical = vec3f(0.0, 1.0, 0.0);
-    let g = ground_at(world, at, vertical, dx.xz, dy.xz, dx.y, dy.y);
-    let paint = g.cover * up;
+    // A lip slab's top is lit as the ground under it (a ramp's side pitched as the ramp).
+    let base = select(vertical, terrain_normal(world.xz), slab);
+    let g = ground_at(world, at, base, dx.xz, dy.xz, dx.y, dy.y);
+    let paint = select(g.cover, 1.0, slab) * up * reach;
     surface.albedo = mix(surface.albedo, g.ar.rgb * detail * inside, paint);
     surface.roughness = mix(surface.roughness, g.ar.a, paint);
     // An up-facing top is lit as the terrain beside it is, its normals turning to
@@ -964,10 +1219,13 @@ fn fs_rock(in: RockOut, @builtin(front_facing) facing: bool) -> SceneOut {
     // keep the rock's light. A painted top differs from the floor only by its cracks.
     var ground = surface;
     let tangent = 2.0 * (g.nh.rgb - 0.50196) * vec3f(1.0, 1.0, 0.55);
-    let ground_normal = normalize(ground_basis(vertical) * tangent);
-    ground.normal = normalize(mix(surface.normal, normalize(ground_normal + (surface.normal - vertical)), paint));
+    let ground_normal = normalize(ground_basis(base) * tangent);
+    // A lip slab's top is lit as the ground itself, none of its own tilt or relief kept.
+    let painted_normal = select(normalize(ground_normal + (surface.normal - vertical)), ground_normal, slab);
+    ground.normal = normalize(mix(surface.normal, painted_normal, paint));
     ground.metalness = g.om.y * paint;
-    ground.occlusion = surface.occlusion * mix(1.0, g.om.x, paint);
+    // A slab's own baked hollows go where the ground covers it; a piece's stay under it.
+    ground.occlusion = select(surface.occlusion * mix(1.0, g.om.x, paint), mix(surface.occlusion, g.om.x, paint), slab);
     ground.specular = mix(1.0, 1.0 - g.painted, paint);
     ground.model = LIGHT_STANDARD;
     var color = surface_light(ground, view, in.clip.xy);
@@ -978,9 +1236,21 @@ fn fs_rock(in: RockOut, @builtin(front_facing) facing: bool) -> SceneOut {
 }
 
 // Into the occlusion prepass (occlusion.rs): the rock's own normal and the view depth.
+// A lip slab on the ground's side is the ground there: not drawn, or flat, so no rim shows.
 @fragment
 fn fs_rock_occlusion(in: RockOut, @builtin(front_facing) facing: bool) -> OcclusionOut {
-    return occlusion_out(rock_surface(in, facing).surface.normal, in.world);
+    var normal = rock_surface(in, facing).surface.normal;
+    if (rock.tiles.z == 2u && face_hidden(in.line0, in.line1, in.world)) {
+        discard;
+    }
+    if (rock.tiles.z == 1u) {
+        let cover = slab_cover(in.line0, in.line1, in.reach, in.fade, in.world);
+        if (slab_hidden(cover)) {
+            discard;
+        }
+        normal = normalize(mix(normal, vec3f(0.0, 1.0, 0.0), cover.x));
+    }
+    return occlusion_out(normal, in.world);
 }
 
 // --- The ground's colour from above (grass roots, `terrain/grass.rs`) -----------------

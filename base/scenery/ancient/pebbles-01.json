@@ -1,0 +1,7 @@
+{
+  "id": "scenery.ancient.pebbles-01",
+  "name": "Ancient pebbles 01",
+  "category": "terrain",
+  "type": "prop",
+  "model": "asset.models.ancient.pebbles-01"
+}

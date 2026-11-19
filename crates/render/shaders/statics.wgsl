@@ -30,7 +30,7 @@ struct Instance {
     // x: its entry of `baked_entries`; y: 1 with baked light; z: where its own vertex colours
     // start in `paints`, w: 1 with them (statics.rs: painted placements of one geometry)
     baked_entry: vec4f,
-    // Where its faces take the ground under them (a heap kit's `ground`): x, y the share of
+    // Where its faces take the ground under them (cliff rock placed as scenery): x, y the share of
     // the normal pointing up at which they start and at which they are all ground; z: 1 with it
     ground: vec4f,
 }

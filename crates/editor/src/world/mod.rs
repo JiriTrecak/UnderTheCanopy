@@ -489,9 +489,9 @@ pub struct State {
     pub placing: Placing,
     /// Who placed units and buildings belong to: 0 no one, else that player.
     pub owner: u8,
-    /// Place and move what may stand anywhere (units, camps, scenery) cell by cell instead
-    /// of block by block (X); buildings, starts and nodes keep the building lattice.
-    pub fine: bool,
+    /// Place and move scenery and cameras freely instead of metre by metre (X); units and
+    /// camps keep cell centres, buildings, starts and nodes the building lattice.
+    pub free: bool,
     /// What Place can put down, and where its picker stands: category, group, search.
     pub catalog: catalog::Catalog,
     pub place_category: usize,
@@ -647,7 +647,7 @@ impl Default for State {
             right_pane: false,
             placing: Placing::default(),
             owner: 1,
-            fine: false,
+            free: false,
             catalog: catalog::Catalog::default(),
             place_category: 0,
             place_group: 0,
@@ -1933,7 +1933,9 @@ fn move_selection(
     id: &str,
     delta: (f64, f64),
 ) -> Vec<Command> {
-    let (dx, dz) = (delta.0.round(), delta.1.round());
+    // Snapped by the caller (`snapped_delta`); kept to the millimetre.
+    let mm = |v: f64| (v * 1000.0).round() / 1000.0;
+    let (dx, dz) = (mm(delta.0), mm(delta.1));
     if dx == 0.0 && dz == 0.0 {
         return Vec::new();
     }
@@ -2085,8 +2087,8 @@ fn placed(map: &canopy_content::map::UtcMap) -> Vec<(Picked, String, f64, f64)> 
 }
 
 /// A drag of the selection by `delta`, snapped: by the building lattice (2 cells) when a
-/// building, a start or a node moves, so they stay on it; otherwise as Place is set (4
-/// cells, or a cell).
+/// building, a start or a node moves, so they stay on it; by whole metres when a unit or
+/// camp moves (cell centres), or when Place snaps; otherwise as it is.
 fn snapped_delta(
     session: &Session,
     content: Option<&canopy_content::Content>,
@@ -2094,10 +2096,10 @@ fn snapped_delta(
 ) -> (f64, f64) {
     let step = if lattice(session, content) {
         2.0
-    } else if session.blocks.fine {
+    } else if !session.blocks.free || on_cells(session) {
         1.0
     } else {
-        4.0
+        return delta;
     };
     (
         (delta.0 / step).round() * step,
@@ -2122,6 +2124,16 @@ fn lattice(session: &Session, content: Option<&canopy_content::Content>) -> bool
                 .is_some_and(|d| d.kind == canopy_content::game::Kind::Building),
             Picked::Object | Picked::Camera => false,
         })
+}
+
+/// Whether the selection holds a unit, an item or a camp's member: it moves by whole
+/// metres, to stay on cell centres.
+fn on_cells(session: &Session) -> bool {
+    session
+        .blocks
+        .selection
+        .iter()
+        .any(|(kind, _)| *kind == Picked::Entity)
 }
 
 /// What a move of the selection carries along: every selected thing, a camp member's
@@ -2401,8 +2413,7 @@ fn on_lattice(x: f64, z: f64, width: u32, depth: u32) -> (f64, f64) {
 
 /// Where a placement lands (the simulation's rules: a building's footprint edges on the
 /// 4-cell building lattice, units and resources on cell centres), and the footprint to
-/// show there. `fine` places what may stand anywhere (units, camps, scenery) cell by cell
-/// instead of block by block.
+/// show there. Scenery and cameras land on whole metres, or anywhere when `free`.
 pub struct Landing {
     pub x: f64,
     pub z: f64,
@@ -2416,19 +2427,12 @@ fn landing(
     content: &canopy_content::Content,
     placing: &Placing,
     at: [f32; 2],
-    fine: bool,
+    free: bool,
 ) -> Landing {
     let (x, z) = (f64::from(at[0]), f64::from(at[1]));
-    // A block's middle (4k + 1.5) or a cell's centre; units and camps need a cell centre,
-    // so a block's middle rounds to the cell beside it.
-    let free = |v: f64| {
-        if fine {
-            v.round()
-        } else {
-            ((v - 1.5) / 4.0).round() * 4.0 + 1.5
-        }
-    };
-    let cell = |v: f64| free(v).round();
+    // Units and camps on a cell's centre; scenery and cameras on whole metres, or anywhere.
+    let cell = |v: f64| v.round();
+    let anywhere = |v: f64| if free { v } else { v.round() };
     let point = |x: f64, z: f64| Landing {
         x,
         z,
@@ -2470,7 +2474,7 @@ fn landing(
             }
         }
         Placing::Camp(_) => point(cell(x), cell(z)),
-        Placing::Scenery(_) | Placing::Camera => point(free(x), free(z)),
+        Placing::Scenery(_) | Placing::Camera => point(anywhere(x), anywhere(z)),
     }
 }
 
@@ -2523,7 +2527,7 @@ fn place(
 ) -> Option<crate::tabs::Edit> {
     use crate::map::tools::Placement;
     use serde_json::json;
-    let land = landing(content, placing, at, session.blocks.fine);
+    let land = landing(content, placing, at, session.blocks.free);
     let (x, z) = (land.x, land.z);
     session.map.as_ref()?;
     let map_doc = session.path("map.json");
@@ -2641,10 +2645,11 @@ fn place(
 
 /// The block view of `session`; `texture` is the scene's last picture.
 /// The arrow keys nudge Select's selection as seen on screen (Left and Right across the
-/// view, Up away from the viewer, each along the world axis nearest that way): 4 cells a
-/// press, a cell with Shift (buildings, starts and nodes always 2 cells, the building
+/// view, Up away from the viewer, each along the world axis nearest that way): a metre a
+/// press, four with Shift (buildings, starts and nodes always 2 cells, the building
 /// lattice), by the
-/// drag's rules: refused, with the reason, where something may not stand. Presses in a
+/// drag's rules: refused, with the reason, where something may not stand. With Alt, Up
+/// and Down raise and lower the selected scenery instead (`lift_selection`). Presses in a
 /// row on one selection fold into one undo step.
 #[allow(clippy::too_many_arguments)]
 fn nudge(
@@ -2679,15 +2684,35 @@ fn nudge(
     .find(|(key, _)| input.key_pressed(*key)) else {
         return;
     };
-    // The key's own modifiers: Shift held as it went down.
-    let shift = input.modifiers.shift
-        || input.events.iter().any(|e| {
-            matches!(e, egui::Event::Key { key: k, pressed: true, modifiers, .. }
-                if *k == key && modifiers.shift)
-        });
+    // The key's own modifiers: Shift (or Alt) held as it went down.
+    let held = |m: fn(&egui::Modifiers) -> bool| {
+        m(&input.modifiers)
+            || input.events.iter().any(|e| {
+                matches!(e, egui::Event::Key { key: k, pressed: true, modifiers, .. }
+                    if *k == key && m(modifiers))
+            })
+    };
+    let shift = held(|m| m.shift);
+    if held(|m| m.alt) {
+        let up = match key {
+            egui::Key::ArrowUp => 1.0,
+            egui::Key::ArrowDown => -1.0,
+            _ => return,
+        };
+        let commands = lift_selection(session, docs, up * if shift { 1.0 } else { 0.1 });
+        if !commands.is_empty() {
+            let mut edit = step(session, "Raise", commands);
+            edit.merge = Some(format!(
+                "lift {} {:?}",
+                session.root, session.blocks.selection
+            ));
+            edits.push(edit);
+        }
+        return;
+    }
     let cells = if lattice(session, content) {
         2.0
-    } else if shift {
+    } else if !shift {
         1.0
     } else {
         4.0
@@ -2717,6 +2742,35 @@ fn nudge(
         }
         Err(why) => session.blocks.refused = Some((why, input.time)),
     }
+}
+
+/// Raises (or with a negative `by`, lowers) every selected piece of scenery by `by`
+/// metres: its elevation over the ground, or its height when it stands at an absolute one.
+fn lift_selection(session: &Session, docs: &crate::map::view::Docs, by: f64) -> Vec<Command> {
+    let Some(objects) = docs.scenery["objects"].as_array() else {
+        return Vec::new();
+    };
+    let document = session.path("scenery.json");
+    objects
+        .iter()
+        .enumerate()
+        .filter(|(_, o)| {
+            session
+                .blocks
+                .selection
+                .iter()
+                .any(|(kind, id)| *kind == Picked::Object && o["id"].as_str() == Some(id))
+        })
+        .map(|(i, o)| {
+            let at = o["elevation"].as_f64().unwrap_or(0.0) + by;
+            Command::Set {
+                document: document.clone(),
+                pointer: format!("/objects/{i}/elevation"),
+                value: serde_json::json!((at * 1000.0).round() / 1000.0),
+                at: None,
+            }
+        })
+        .collect()
 }
 
 /// Turns everything Select holds by `by` degrees, each round its own origin (D142): a
@@ -3160,11 +3214,11 @@ pub fn show(
         let next = if layout_mode {
             // Layout: X the placing's precision.
             if input.key_pressed(egui::Key::X) {
-                session.blocks.fine = !session.blocks.fine;
+                session.blocks.free = !session.blocks.free;
             }
             None
         } else if input.key_pressed(egui::Key::X) {
-            session.blocks.fine = !session.blocks.fine;
+            session.blocks.free = !session.blocks.free;
             None
         } else if input.key_pressed(reference::KEY) {
             session.blocks.reference.toggle(&session.root);
@@ -3761,7 +3815,7 @@ pub fn show(
                 let gold = Color32::from_rgb(255, 214, 120);
                 let red = Color32::from_rgb(240, 90, 80);
                 if let Some(content) = content {
-                    let land = landing(content, &state.placing, [p.x, p.z], state.fine);
+                    let land = landing(content, &state.placing, [p.x, p.z], state.free);
                     // A base shows whole (D167): hall spot, fruit, gnaw spots, decal.
                     let base_ghost = match &state.placing {
                         Placing::MainBase(_) | Placing::Expansion => {
@@ -4475,7 +4529,7 @@ pub fn show(
                 let owner = session.blocks.owner;
                 let loaded = session.loaded_at;
                 // Where it may not stand, nothing is placed (the ghost says why).
-                let land = landing(content, &placing, at, session.blocks.fine);
+                let land = landing(content, &placing, at, session.blocks.free);
                 let fits = match (session.map.as_ref(), terrain.as_deref()) {
                     (Some(map), Some(t)) => {
                         problem(map, content, t, &placing, &land, &[]).is_none()
@@ -4559,7 +4613,7 @@ pub fn show(
         && out.edits.is_empty()
     {
         session.blocks.twin = None;
-        let land = landing(content, &twin.placing, twin.at, session.blocks.fine);
+        let land = landing(content, &twin.placing, twin.at, session.blocks.free);
         let terrain = sim_terrain(session, content);
         let fits = match (session.map.as_ref(), terrain.as_deref()) {
             (Some(map), Some(t)) => problem(map, content, t, &twin.placing, &land, &[]).is_none(),

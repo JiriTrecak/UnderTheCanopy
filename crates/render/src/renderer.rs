@@ -343,7 +343,7 @@ impl WorldUploader {
             "world model textures resident"
         );
         // The ground the light bake lights: the landscape where there is one (the terrain is
-        // not drawn then), else the terrain.
+        // not drawn then), else the terrain, as it stands (its walls' tops are ground too).
         let bake_source = match (&world.landscape, &world.terrain) {
             (Some(l), _) => Some(crate::bake::GroundSource::Landscape {
                 origin: l.origin,
@@ -354,7 +354,7 @@ impl WorldUploader {
             (None, Some(t)) => Some(crate::bake::GroundSource::Terrain {
                 origin: t.origin,
                 span: t.span,
-                heights: t.heights.clone(),
+                heights: t.lit.clone().unwrap_or_else(|| t.heights.clone()),
             }),
             (None, None) => None,
         };

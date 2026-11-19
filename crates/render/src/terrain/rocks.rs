@@ -54,16 +54,16 @@ pub enum RockPlace {
     Bent { path: usize, from: f32, to: f32 },
     /// Its origin at `origin` (x, z) with model +X along `along` (a unit vector), its arms
     /// turning by `turn` radians (−π/2 an outer corner, π/2 an inner one, 0 a straight
-    /// piece laid across a corner); top and drop as a path's.
+    /// piece laid across a corner); top and drop as a path's (the top at `origin`), rising
+    /// `grade` metres a metre over the ground (x, z): a ramp's side tilts it with its fall.
     Rigid {
         origin: Vec2,
         along: Vec2,
         turn: f32,
         top: f32,
         drop: f32,
+        grade: Vec2,
     },
-    /// Its own model-to-world transform (rows), as a heap kit lays it (D189).
-    Free { rows: [[f32; 4]; 3] },
 }
 
 /// One placed piece.
@@ -85,6 +85,29 @@ pub struct RockPiece {
     pub plate: f32,
     /// How this piece differs from its model, so no run reads as repeated modules.
     pub vary: Vary,
+    /// A lip slab's wall line and how far the ground reaches past it (D193). None for
+    /// anything else.
+    pub edge: Option<RockEdge>,
+}
+
+/// A lip slab's ground line (D193): the wall's curve over the slab, four points along it
+/// (the drop on its left, out at (−dz, dx) of its direction), the ground covering the slab
+/// up to the curve moved out by `reach` there (back where it is negative), then fading to
+/// the slab's own stone.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RockEdge {
+    /// The curve over the slab, in its direction, world x, z.
+    pub points: [Vec2; 4],
+    /// Metres the ground's line lies out past the curve at each point.
+    pub reach: [f32; 4],
+    /// The height the slab's top lies flat at, at each point (the wall's own top there):
+    /// every slab of a wall planed onto the one surface, level on a plateau, falling with a
+    /// ramp's side.
+    pub tops: [f32; 4],
+    /// Metres across which the top fades from the ground to its stone, centred on the line.
+    /// 0 for a face rock, which only carries its wall's line (`points`): nothing of it is
+    /// drawn behind that line, where it lies under the ground.
+    pub fade: f32,
 }
 
 /// One piece's variation from its model (seeded by where it stands).
@@ -121,9 +144,21 @@ pub struct RockKit {
     pub rock: RockLook,
     pub paths: Vec<RockPath>,
     pub pieces: Vec<RockPiece>,
-    /// A heap kit's rocks' faces that take the ground under them
-    /// ([`crate::environment::HeapLook::ground`]).
-    pub ground: Option<[f32; 2]>,
+    /// How its up-facing tops are coloured.
+    pub tops: RockTops,
+}
+
+/// How a kit's up-facing rock is coloured (`RockKit::tops`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum RockTops {
+    /// A kit of pieces: the kit's top colour, then any ground layer painted there (D144).
+    #[default]
+    Kit,
+    /// A rock kit's lip slabs (D193): whatever ground lies there, the base ground too, up to
+    /// each slab's wall line (`RockPiece::edge`), fading to the bare stone past it.
+    Ground,
+    /// A rock kit's face rocks and rubble (D193): their own stone only.
+    Bare,
 }
 
 /// Every kit's pieces on a map ([`super::TerrainDesc::rocks`]).
@@ -419,11 +454,16 @@ pub struct RockInstance {
     /// Rows of the 3×4 transform: world = rows · (x, y, z, 1).
     pub rows: [[f32; 4]; 3],
     /// Metres the model's y = 0 stands below the wall's top, how much a metre of model y
-    /// is in the world, its roughness, unused.
+    /// is in the world, its roughness, and a lip slab's fade past its wall line (metres).
     pub params: [f32; 4],
     /// The texture layers and what it carries ([`PieceTextures::bits`], [`FLIPPED`]).
     pub layers: u32,
-    pub pad: [u32; 3],
+    /// A lip slab's ground line ([`RockEdge`]): its four points (x, z each).
+    pub line: [[f32; 4]; 2],
+    /// How far out past the curve the ground's line lies at each point.
+    pub reach: [f32; 4],
+    /// The height its top lies flat at, at each point.
+    pub tops: [f32; 4],
 }
 
 impl RockInstance {
@@ -439,15 +479,12 @@ impl RockInstance {
 }
 
 /// How far a piece's feet reach under the ground at its foot, metres.
-const FOOT_SINK: f32 = 0.5;
+pub const FOOT_SINK: f32 = 0.5;
 
 /// The transform that lays `piece` (of model `length` metres) on `walks`: model x along
 /// its stretch of path (or its corner's first arm), z out over the drop, y down the drop
 /// scaled to it from the wall's top. None for a path that does not exist.
 pub fn transform(piece: &RockPiece, walks_of: &[RockPath]) -> Option<[[f32; 4]; 3]> {
-    if let RockPlace::Free { rows } = &piece.place {
-        return Some(*rows);
-    }
     let v = &piece.vary;
     let nominal = piece.nominal.max(0.5);
     let length = piece.length.max(0.1);
@@ -501,16 +538,16 @@ pub fn transform(piece: &RockPiece, walks_of: &[RockPath]) -> Option<[[f32; 4]; 
             along,
             top,
             drop,
+            grade,
             ..
         } => (
             *origin,
             *along,
             Vec2::new(-along.y, along.x),
             *top,
-            0.0,
+            grade.dot(*along),
             *drop,
         ),
-        RockPlace::Free { .. } => unreachable!("returned above"),
     };
     // Scaled to the deeper end's drop (its foot follows its top, and a piece cannot bend
     // to both ends' feet), never squashed much: where the drop gives out (a ramp's side)
@@ -521,10 +558,10 @@ pub fn transform(piece: &RockPiece, walks_of: &[RockPath]) -> Option<[[f32; 4]; 
     let origin = origin + out.normalize_or_zero() * v.shift;
     // A plate along a run leans back about its lip: its back end sinks into the ground
     // (sunk to meet it, `under_plates`) rather than standing on it in a step.
-    let tilt = if piece.plate > 0.0 && matches!(piece.place, RockPlace::Bent { .. }) {
-        PLATE_TILT / piece.plate
-    } else {
-        0.0
+    let tilt = match &piece.place {
+        RockPlace::Bent { .. } if piece.plate > 0.0 => PLATE_TILT / piece.plate,
+        RockPlace::Rigid { along, grade, .. } => grade.dot(Vec2::new(-along.y, along.x)),
+        _ => 0.0,
     };
     let height = top + piece.offset * k + v.lift;
     let (origin, along, height, slope) = if v.mirror {
@@ -551,7 +588,8 @@ struct RockUniform {
     /// 1 / tile, 1 / band, roughness, paint depth.
     params: [f32; 4],
     /// The rock texture's albedo and normal layers in the terrain's tile arrays (none: no
-    /// normal), nothing, and whether the pieces carry their own colour.
+    /// normal), how its tops are coloured (`RockTops`: 0 kit, 1 ground, 2 bare), and
+    /// whether the pieces carry their own colour.
     tiles: [u32; 4],
     /// The rock's top colour (linear) and its strength (0: none named).
     top: [f32; 4],
@@ -658,10 +696,18 @@ fn lay(kit: &RockKit, models: &BTreeMap<String, PieceModel>) -> Laid {
                 -piece.offset * rows[1][1] - piece.vary.lift,
                 rows[1][1],
                 textures.map_or(kit.rock.roughness, |t| t.roughness),
-                0.0,
+                piece.edge.map_or(0.0, |e| e.fade),
             ],
             layers: textures.map_or(0, PieceTextures::bits),
-            pad: [0; 3],
+            line: piece.edge.map_or([[0.0; 4]; 2], |e| {
+                let p = e.points;
+                [
+                    [p[0].x, p[0].y, p[1].x, p[1].y],
+                    [p[2].x, p[2].y, p[3].x, p[3].y],
+                ]
+            }),
+            reach: piece.edge.map_or([0.0; 4], |e| e.reach),
+            tops: piece.edge.map_or([0.0; 4], |e| e.tops),
         };
         let [a, b, c] = [0, 1, 2].map(|i| Vec3::new(rows[0][i], rows[1][i], rows[2][i]));
         if a.dot(b.cross(c)) < 0.0 {
@@ -825,7 +871,7 @@ impl RocksGpu {
                         rock.roughness,
                         rock.paint_depth,
                     ],
-                    tiles: [tile[0], tile[1], 0, u32::from(coloured)],
+                    tiles: [tile[0], tile[1], kit.tops as u32, u32::from(coloured)],
                     top: rock.top.as_ref().map_or([0.0; 4], |t| {
                         let c = t.tint.linear();
                         [c.x, c.y, c.z, t.strength.clamp(0.0, 1.0)]
@@ -888,7 +934,7 @@ impl RocksGpu {
             0 => Float32x3, 1 => Float32x3, 2 => Float32x3, 3 => Float32x2
         ];
         let instance_attributes = wgpu::vertex_attr_array![
-            4 => Float32x4, 5 => Float32x4, 6 => Float32x4, 7 => Float32x4, 8 => Uint32
+            4 => Float32x4, 5 => Float32x4, 6 => Float32x4, 7 => Float32x4, 8 => Uint32, 9 => Float32x4, 10 => Float32x4, 11 => Float32x4, 12 => Float32x4
         ];
         let buffers = [
             Some(wgpu::VertexBufferLayout {
@@ -974,7 +1020,13 @@ impl RocksGpu {
             primitive: wgpu::PrimitiveState::default(),
             depth_stencil: Some(targets::shadow_depth()),
             multisample: wgpu::MultisampleState::default(),
-            fragment: None,
+            // A lip slab casts no shadow where it is the ground (D193).
+            fragment: Some(wgpu::FragmentState {
+                module: shader,
+                entry_point: Some("fs_rock_shadow"),
+                compilation_options: Default::default(),
+                targets: &[],
+            }),
             multiview_mask: None,
             cache: None,
         });
@@ -1139,6 +1191,7 @@ mod tests {
                 mirror,
                 ..Vary::default()
             },
+            edge: None,
         }
     }
 
@@ -1222,7 +1275,7 @@ mod tests {
             rock: rock(),
             paths: vec![path],
             pieces,
-            ground: None,
+            tops: RockTops::Kit,
         };
         let models = BTreeMap::from([("slab".to_owned(), slab())]);
         let laid = lay(&kit, &models);

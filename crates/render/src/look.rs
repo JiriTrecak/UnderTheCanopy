@@ -287,7 +287,13 @@ fn resolve_kit(kit: &mut Value, folders: &[PathBuf]) -> Result<(), String> {
         .find(|p| p.is_file())
         .ok_or_else(|| format!("no cliff kit manifest {id:?} in landscape/kits"))?;
     let manifest: Value = read(&file).map_err(|e| e.message)?;
-    if !listed {
+    // A rock kit (its `rocks`) needs no pieces.
+    if kit.get("rocks").is_none()
+        && let Some(rocks) = manifest.get("rocks")
+    {
+        kit["rocks"] = rocks.clone();
+    }
+    if !listed && kit.get("rocks").is_none() {
         kit["pieces"] = manifest
             .get("pieces")
             .cloned()
