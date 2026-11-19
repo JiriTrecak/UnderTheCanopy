@@ -122,7 +122,9 @@ DEEP = blob(C, C, LAKE_DEEP, n=40, seed=9, wobble=0.06)
 ISLAND_EDGE = blob(C, C, ISLAND, n=20, seed=10, wobble=0.1)
 RIVER = [[C, -14], [C, 40], [C, 72], [C, 86], [C, 98], [C, 128], [C, 142], [C, 154], [C, 184]]
 RIVER = [[p[0] + (6 * math.sin(i * 1.1) if 0 < i < len(RIVER) - 1 else 0), p[1]] for i, p in enumerate(RIVER)]
-FORDS = [86, 154]   # z of the north river's fords (the south river's mirrored)
+FORDS = [86, 154]
+# Gentle hills (x, z, radius, height), the north-west quarter's.
+HILLS = [(198, 56, 22, 1.6), (214, 198, 18, 1.2), (150, 64, 16, 1.3), (52, 148, 14, 1.0), (176, 230, 14, 0.9)]   # z of the north river's fords (the south river's mirrored)
 
 
 def terrain(c):
@@ -168,6 +170,11 @@ def terrain(c):
     naturals = [o['id'] for o in outlines['outlines'] if o.get('level') == 2 and o.get('kind') == 'ground']
     for nid, at in zip(naturals, four([124, 204])):
         call('map_outlines', op='add_ramp', id=nid, at=at, width=16, length=10, edges='natural')
+
+    # Gentle hills on the lowland and the naturals: rolling ground, never a wall.
+    for i, (cx, cz, r, h) in enumerate(HILLS):
+        for q in four_lines(blob(cx, cz, r, n=10, wobble=0.15, seed=30 + i)):
+            call('map_hills', op='create', points=q, height=h, falloff=r * 0.8)
 
 
 def entities(c):
@@ -330,11 +337,11 @@ def near_base(x, z, r=22):
     return any(math.hypot(x - hx, z - hz) < r for hx, hz in halls())
 
 
-def ruins_ring(cx, cz, r, count, seed, scale=3.0, broken=0.4):
+def ruins_ring(cx, cz, r, count, seed, scale=3.0, broken=0.4, start=0.0, arc=TAU):
     """Old columns round a middle, some fallen to stumps."""
     rr = random.Random(seed)
     for k in range(count):
-        a = k * TAU / count + rr.uniform(-0.12, 0.12)
+        a = start + k * arc / count + rr.uniform(-0.12, 0.12)
         x, z = cx + r * math.cos(a), cz + r * math.sin(a)
         if rr.random() < broken:
             put('column-base-01', x, z, scale=scale * rr.uniform(0.9, 1.1))
@@ -344,45 +351,283 @@ def ruins_ring(cx, cz, r, count, seed, scale=3.0, broken=0.4):
         keep(x, z, 2.5)
 
 
+def _hash(ix, iz, seed):
+    h = (ix * 374761393 + iz * 668265263 + seed * 2246822519) & 0xffffffff
+    h = ((h ^ (h >> 13)) * 1274126177) & 0xffffffff
+    return ((h ^ (h >> 16)) & 0xffff) / 65535.0
+
+
+def noise(x, z, seed, scale):
+    """Smooth value noise in 0–1, a few octaves, features about `scale` metres across."""
+    total, amp, f = 0.0, 0.5, 1.0 / scale
+    for o in range(4):
+        u, v = x * f, z * f
+        ix, iz = math.floor(u), math.floor(v)
+        fx, fz = u - ix, v - iz
+        sx, sz = fx * fx * (3 - 2 * fx), fz * fz * (3 - 2 * fz)
+        a, b = _hash(ix, iz, seed + 31 * o), _hash(ix + 1, iz, seed + 31 * o)
+        c, d = _hash(ix, iz + 1, seed + 31 * o), _hash(ix + 1, iz + 1, seed + 31 * o)
+        total += amp * (a + (b - a) * sx + (c - a) * sz + (a - b - c + d) * sx * sz)
+        amp, f = amp * 0.5, f * 2.03
+    return total / 0.9375
+
+
+ROAD_LINES = [q for road in ROADS for q in four_lines(road)]
+
+
+def road_near(x, z, r):
+    for line in ROAD_LINES:
+        for (ax, az), (bx, bz) in zip(line, line[1:]):
+            dx, dz = bx - ax, bz - az
+            t = max(0.0, min(1.0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)))
+            if math.hypot(x - ax - t * dx, z - az - t * dz) < r:
+                return True
+    return False
+
+
+# Soils (the biome's ground layers, `map_paint op=list`).
+EARTH, STONE, MOSS, LITTER, PEBBLES, PAVING = 1, 2, 4, 6, 7, 8
+
+
+def paint_ground(c, ground):
+    """The Ground brush over the whole map: broad drifts of moss over the grass, leaf
+    litter under and out of the forest, worn earth and pebbles here and there, then the
+    features on top: earth roads, paved plazas and fords, pebbles on the banks and at the
+    cliffs' feet, stone under the rocks. Paint is only seen, so the drifts follow noise
+    over the whole map rather than the quarters' mirror."""
+    pr = random.Random(77)
+    count = 0
+
+    def dab(layer, points, r, s, falloff=0.9, grain=0.5):
+        nonlocal count
+        count += 1
+        c.call('map_paint', map=M, layer=layer, points=[[round(x, 2), round(z, 2)] for x, z in points],
+               radius=round(r, 2), strength=round(min(1.0, s), 3), falloff=falloff, noise=grain)
+
+    # Broad, soft strokes: big radii, the whole radius fading, little speckle.
+    step = 20
+    for gz in range(-1, SIZE // step + 2):
+        for gx in range(-1, SIZE // step + 2):
+            x, z = gx * step + pr.uniform(-7, 7), gz * step + pr.uniform(-7, 7)
+            if not (-12 < x < SIZE + 12 and -12 < z < SIZE + 12) or ground.wet(x, z):
+                continue
+            moss, earth = noise(x, z, 1, 110), noise(x, z, 2, 70)
+            litter, pebble = noise(x, z, 3, 80), noise(x, z, 4, 60)
+            if ground.depth(x, z) >= 1:
+                dab(LITTER, [(x, z)], pr.uniform(20, 30), 0.45 + 0.4 * litter, falloff=1.0, grain=0.2)
+                if moss > 0.55:
+                    dab(MOSS, [(x, z)], pr.uniform(16, 24), 0.45, falloff=1.0, grain=0.2)
+                continue
+            if ground.clear(x, z) < 10:
+                dab(LITTER, [(x, z)], pr.uniform(14, 20), 0.2 + 0.4 * litter, falloff=1.0, grain=0.25)
+            if moss > 0.55:
+                dab(MOSS, [(x, z)], pr.uniform(18, 32), 0.25 + 1.6 * (moss - 0.55), falloff=1.0, grain=0.15)
+            if earth > 0.62 and not near_base(x, z, 18):
+                dab(EARTH, [(x, z)], pr.uniform(12, 20), 0.2 + 1.0 * (earth - 0.62), falloff=1.0, grain=0.25)
+            if pebble > 0.68:
+                dab(PEBBLES, [(x, z)], pr.uniform(10, 16), 0.3, falloff=1.0, grain=0.3)
+
+    # Features, mirrored with the ground they follow.
+    for shape in (MAIN_PLATEAU, NATURAL_PLATEAU):
+        for q in four_lines(shape):
+            dab(PEBBLES, q + [q[0]], 7, 0.45, falloff=1.0, grain=0.3)
+            dab(LITTER, q + [q[0]], 14, 0.25, falloff=1.0, grain=0.25)
+    for shape in (TALL_ROCK, LOW_ROCK):
+        for q in four_lines(shape):
+            cx, cz = sum(p[0] for p in q) / len(q), sum(p[1] for p in q) / len(q)
+            dab(STONE, [(cx, cz)], 16, 0.7, falloff=1.0, grain=0.25)
+            dab(PEBBLES, [(cx, cz)], 26, 0.35, falloff=1.0, grain=0.3)
+    dab(PEBBLES, SHALLOWS + [SHALLOWS[0]], 8, 0.5, falloff=1.0, grain=0.25)
+    dab(MOSS, SHALLOWS + [SHALLOWS[0]], 16, 0.35, falloff=1.0, grain=0.2)
+    for river in (RIVER, [mz(p) for p in RIVER]):
+        for side in (-12, 12):
+            dab(PEBBLES, [(p[0] + side, p[1]) for p in river], 7, 0.5, falloff=1.0, grain=0.25)
+            dab(MOSS, [(p[0] + 1.6 * side, p[1]) for p in river], 12, 0.35, falloff=1.0, grain=0.2)
+    for road in ROADS:
+        for q in four_lines(road):
+            dab(EARTH, q, 8, 0.4, falloff=1.0, grain=0.25)
+            dab(EARTH, q, 4.5, 0.75, falloff=0.8, grain=0.15)
+    for at in halls():
+        dab(EARTH, [at], 22, 0.35, falloff=1.0, grain=0.2)
+        dab(STONE, [at], 12, 0.35, falloff=1.0, grain=0.2)
+    # The old paved ways: the shore bases' plazas, the fords and the island.
+    for cx in (SHORE_HALL[0], mx(SHORE_HALL)[0]):
+        dab(PAVING, [(cx, SHORE_HALL[1])], 20, 0.75, falloff=0.6, grain=0.45)
+    for z in FORDS:
+        for zz in (z, SIZE - z):
+            dab(PAVING, [(C - 30, zz), (C - 12, zz)], 6, 0.75, falloff=0.6, grain=0.45)
+            dab(PAVING, [(C + 12, zz), (C + 30, zz)], 6, 0.75, falloff=0.6, grain=0.45)
+    dab(PAVING, [(C, C)], 12, 0.6, falloff=0.7, grain=0.5)
+    print(count, 'paint strokes')
+
+
+RAMPS = four([94, 136]) + four([124, 204])
+CLIFFS = [q + [q[0]] for shape in (MAIN_PLATEAU, NATURAL_PLATEAU) for q in four_lines(shape)]
+
+
+def near_line(x, z, lines, r):
+    for line in lines:
+        for (ax, az), (bx, bz) in zip(line, line[1:]):
+            dx, dz = bx - ax, bz - az
+            t = max(0.0, min(1.0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)))
+            if math.hypot(x - ax - t * dx, z - az - t * dz) < r:
+                return True
+    return False
+
+
+def clumps(c, ground):
+    """Doodads crowd the edges, the play keeps its open ground: dense clumps of ferns, rocks,
+    mushrooms and fallen trunks along the forest's edge, the cliffs and the water, none
+    out in the open, on the roads, ramps, bases or camps."""
+    cr = random.Random(55)
+    busy = [list(p) for p in DEPOSITS + SHORE_DEPOSITS] + [[156, 124], [182, 184], HARD_CAMP, [94, 136], [124, 204]]
+    made = 0
+
+    def scatter(set_id, q, r, density, scale=None):
+        extra = {'scale': scale} if scale else {}
+        c.call('map_scatter', map=M, op='scatter', set=set_id, points=[q], radius=r, density=density,
+               seed=cr.randint(1, 10 ** 6), **extra)
+
+    step = 5
+    for gz in range(3, int(C // step) + 1):
+        for gx in range(3, int(C // step) + 1):
+            x, z = gx * step + cr.uniform(-2.5, 2.5), gz * step + cr.uniform(-2.5, 2.5)
+            if x > C - 6 and z > C - 6:
+                continue
+            if ground.depth(x, z) > 0 or ground.wet(x, z):
+                continue
+            water = any(ground.wet(x + dx, z + dz) for dx in (-7, 0, 7) for dz in (-7, 0, 7))
+            edge = ground.clear(x, z) <= 6 or water or near_line(x, z, CLIFFS, 6)
+            if not edge or cr.random() < 0.25:
+                continue
+            if near_base(x, z, 24) or road_near(x, z, 6) or any(math.hypot(x - a, z - b) < 13 for a, b in busy) \
+                    or any(math.hypot(x - a, z - b) < 18 for a, b in RAMPS):
+                continue
+            pick = cr.random() * (0.6 if water else 1.0)   # the water's edge: ferns, flowers, rubble
+            for q in four([x, z]):
+                if pick < 0.36:
+                    scatter('scatter.ancient-ferns', q, cr.uniform(4, 7), 0.6, [3.0, 5.5])
+                elif pick < 0.46:
+                    scatter('scatter.ancient-flowers', q, cr.uniform(4, 6), 0.45, [4.0, 6.5])
+                elif pick < 0.58:
+                    scatter('scatter.ancient-rubble', q, cr.uniform(3, 5), 0.5, [2.0, 3.5])
+                elif pick < 0.70:
+                    for k in range(cr.randint(3, 7)):
+                        a, d = cr.uniform(0, TAU), cr.uniform(0, 3.5)
+                        put(cr.choice(['mushrooms-01-01', 'mushrooms-01-02', 'mushrooms-01-03', 'mushrooms-02-01',
+                                       'mushrooms-02-02', 'mushrooms-03-01', 'mushrooms-03-02', 'mushrooms-03-03']),
+                            q[0] + d * math.cos(a), q[1] + d * math.sin(a), scale=cr.uniform(4, 8))
+                elif pick < 0.78:
+                    put(cr.choice(['treetrunk-01', 'treetrunk-02', 'treetrunk-03', 'treetrunk-04', 'treetrunk-05']),
+                        q[0], q[1], scale=cr.uniform(3, 4.5))
+                    scatter('scatter.ancient-ferns', q, 5, 0.3)
+                elif pick < 0.84:
+                    for k in range(cr.randint(2, 4)):
+                        a, d = cr.uniform(0, TAU), cr.uniform(0, 3)
+                        put(cr.choice(['glow-mushrooms', 'glow-mushrooms', 'glow-mushrooms-tall']),
+                            q[0] + d * math.cos(a), q[1] + d * math.sin(a), scale=cr.uniform(7, 11))
+                elif pick < 0.89:
+                    put(cr.choice(['column-base-01', 'column-03-v0', 'column-04-v1']), q[0], q[1],
+                        scale=cr.uniform(2.6, 3.2))
+                    for k in range(cr.randint(2, 4)):
+                        a, d = cr.uniform(0, TAU), cr.uniform(2, 4.5)
+                        put(cr.choice(['stone-03', 'stone-03-v11', 'stone-04-v1', 'stone-02-v9']),
+                            q[0] + d * math.cos(a), q[1] + d * math.sin(a), scale=cr.uniform(1.6, 2.8))
+                else:
+                    for k in range(cr.randint(2, 4)):
+                        a, d = cr.uniform(0, TAU), cr.uniform(0, 4)
+                        put(cr.choice(['stone-01', 'stone-02', 'stone-04', 'stone-06', 'stone-01-v13']),
+                            q[0] + d * math.cos(a), q[1] + d * math.sin(a), scale=cr.uniform(2.2, 4.5))
+                    scatter('scatter.ancient-ferns', q, 5, 0.35)
+            made += 1
+    print(made, 'clumps a quarter')
+
+
+def cliff_rocks():
+    """Big rocks at every cliff's foot and smaller ones in front, a few on its lip, so the
+    walls never run on uniform; the ramps left clear."""
+    rr = random.Random(23)
+    stones_big = ['stone-01', 'stone-02', 'stone-04', 'stone-06', 'stone-02-v9', 'stone-01-v13', 'stone-04-v1',
+                  'stone-02-v14', 'stone-05', 'stone-05-v2']
+    stones_small = ['stone-03', 'stone-03-v11', 'stone-03-v16', 'stone-03-v20', 'stone-03-v5', 'stone-04-v3',
+                    'pebbles-01', 'pebbles-02']
+    for shape in (MAIN_PLATEAU, NATURAL_PLATEAU):
+        cx = sum(p[0] for p in shape) / len(shape)
+        cz = sum(p[1] for p in shape) / len(shape)
+        line = shape + [shape[0]]
+        samples = []
+        for (ax, az), (bx, bz) in zip(line, line[1:]):
+            n = max(1, int(math.hypot(bx - ax, bz - az) / 3.5))
+            samples += [(ax + (bx - ax) * k / n, az + (bz - az) * k / n) for k in range(n)]
+        for x, z in samples:
+            d = math.hypot(x - cx, z - cz)
+            ox, oz = (x - cx) / d, (z - cz) / d
+            picks = []
+            if rr.random() < 0.8:
+                o = rr.uniform(1.5, 3.0)
+                picks.append((rr.choice(stones_big), x + ox * o, z + oz * o, rr.uniform(2.4, 4.4)))
+            if rr.random() < 0.6:
+                o, side = rr.uniform(5, 8), rr.uniform(-2, 2)
+                picks.append((rr.choice(stones_small), x + ox * o - oz * side, z + oz * o + ox * side,
+                              rr.uniform(1.4, 2.4)))
+            if rr.random() < 0.3:
+                o = rr.uniform(-2.5, -1.0)
+                picks.append((rr.choice(stones_big), x + ox * o, z + oz * o, rr.uniform(1.8, 3.0)))
+            for asset, px, pz, s in picks:
+                for q in four([px, pz]):
+                    if all(math.hypot(q[0] - a, q[1] - b) > 17 for a, b in RAMPS) and not near_base(q[0], q[1], 24):
+                        put(asset, q[0], q[1], scale=s, pitch=round(rr.uniform(-0.15, 0.15), 3))
+
+
+def giants():
+    """A few trees as old as the forest, far bigger than the rest: trunks standing just
+    outside the playable edge, crowns over the border."""
+    # So tall their crowns stand over the camera: the trunks and roots are what players see.
+    for x, z, kind, s, yaw in ((132, 14, 'tree-03', 10.0, 0.4), (14, 136, 'tree-02', 11.0, 1.9),
+                               (226, 12, 'tree-02', 11.0, 3.1), (18, 18, 'tree-03', 11.0, 2.4)):
+        for q, turn in zip(four([x, z]), (0, 1.3, 2.6, 3.9)):
+            put(kind, q[0], q[1], yaw=yaw + turn, scale=s)
+
+
 def dress(c):
     def call(tool, **kw):
         return c.call(tool, map=M, **kw)
 
-    # --- Ground: forest earth along the roads, worn stone at the bases and the fords, soft
-    # earth at the cliffs' feet.
-    for road in ROADS:
-        for q in four_lines(road):
-            call('map_paint', layer=1, points=q, radius=4.5, strength=0.75, falloff=0.7, noise=0.25)
-    for at in halls():
-        call('map_paint', layer=1, points=[at], radius=17, strength=0.35, falloff=0.9, noise=0.6)
-        call('map_paint', layer=2, points=[at], radius=11, strength=0.55, falloff=0.8, noise=0.45)
-    for z in FORDS:
-        for zz in (z, SIZE - z):
-            call('map_paint', layer=2, points=[[C - 22, zz], [C - 12, zz]], radius=5, strength=0.5, noise=0.5)
-            call('map_paint', layer=2, points=[[C + 12, zz], [C + 22, zz]], radius=5, strength=0.5, noise=0.5)
-    for shape in (MAIN_PLATEAU, NATURAL_PLATEAU):
-        for q in four_lines(shape):
-            call('map_paint', layer=1, points=q + [q[0]], radius=5, strength=0.3, falloff=0.9, noise=0.55)
-
     # --- The forest: groves through the frame and the pockets.
     ring = [[[-16, -16], [SIZE + 16, -16], [SIZE + 16, SIZE + 16], [-16, SIZE + 16]], playable_edge()]
-    call('map_patch', op='create', recipe='patch.ancient-grove', outline=ring, seed=3)
+    call('map_patch', op='create', recipe='patch.ancient-grove', outline=ring, seed=3, density=1.8)
     for i, pocket in enumerate(POCKETS):
         for j, q in enumerate(four_lines(pocket)):
-            call('map_patch', op='create', recipe='patch.ancient-grove', outline=[q], seed=10 + 4 * i + j)
+            call('map_patch', op='create', recipe='patch.ancient-grove', outline=[q], seed=10 + 4 * i + j,
+                 density=1.8)
+    # Middle-sized trees crowding the playable ground's edge.
+    call('map_scatter', op='scatter', set='scatter.ancient-trees', points=playable_edge() + [playable_edge()[0]],
+         radius=9, density=0.3, seed=61)
 
     # --- Rims, feet and banks.
     seed = 100
-    for shape in (MAIN_PLATEAU, NATURAL_PLATEAU):
-        for q in four_lines(shape):
-            line = q + [q[0]]
+    for line in CLIFFS:
+        # The stretches between the ramps.
+        runs, run = [], []
+        for p in line:
+            if any(math.hypot(p[0] - a, p[1] - b) < 18 for a, b in RAMPS):
+                if len(run) > 1:
+                    runs.append(run)
+                run = []
+            else:
+                run.append(p)
+        if len(run) > 1:
+            runs.append(run)
+        for run in runs:
             seed += 1
-            call('map_scatter', op='scatter', set='scatter.ancient-ferns', points=line, radius=7, density=0.28,
+            call('map_scatter', op='scatter', set='scatter.ancient-ferns', points=run, radius=7, density=0.55,
                  mode='rim', reach=3, seed=seed)
-            call('map_scatter', op='scatter', set='scatter.ancient-boulders', points=line, radius=8, density=0.14,
-                 mode='foot', reach=3, seed=seed + 50)
-            call('map_scatter', op='scatter', set='scatter.ancient-roots', points=line, radius=8, density=0.05,
+            call('map_scatter', op='scatter', set='scatter.ancient-roots', points=run, radius=8, density=0.14,
                  mode='foot', reach=5, seed=seed + 90)
+            call('map_scatter', op='scatter', set='scatter.ancient-ferns', points=run, radius=8, density=0.55,
+                 mode='foot', reach=6, seed=seed + 120)
+            call('map_scatter', op='scatter', set='scatter.ancient-rubble', points=run, radius=8, density=0.35,
+                 mode='foot', reach=5, seed=seed + 140)
     # The mains' backs: trees and ferns along the rims facing the forest, away from the middle.
     for q in four_lines(MAIN_PLATEAU):
         back = [p for p in q if math.hypot(p[0] - C, p[1] - C) > 215]
@@ -408,47 +653,49 @@ def dress(c):
                  density=0.35, seed=seed + 5)
     seed += 1
     call('map_scatter', op='scatter', set='scatter.ancient-ferns', points=SHALLOWS + [SHALLOWS[0]], radius=8,
-         density=0.32, mode='bank', reach=4, seed=seed)
+         density=0.8, mode='bank', reach=7, seed=seed)
     call('map_scatter', op='scatter', set='scatter.ancient-reeds', points=SHALLOWS + [SHALLOWS[0]], radius=6,
-         density=0.5, mode='bank', reach=2, seed=seed + 2)
+         density=0.9, mode='bank', reach=2, seed=seed + 2)
     call('map_scatter', op='scatter', set='scatter.ancient-rubble', points=SHALLOWS + [SHALLOWS[0]], radius=8,
-         density=0.08, mode='bank', reach=3, seed=seed + 1)
+         density=0.25, mode='bank', reach=3, seed=seed + 1)
+    call('map_scatter', op='scatter', set='scatter.ancient-flowers', points=SHALLOWS + [SHALLOWS[0]], radius=10,
+         density=0.2, mode='bank', reach=7, seed=seed + 3)
     for river in (RIVER, [mz(p) for p in RIVER]):
         seed += 2
-        call('map_scatter', op='scatter', set='scatter.ancient-ferns', points=river, radius=18, density=0.28,
-             mode='bank', reach=4, seed=seed)
-        call('map_scatter', op='scatter', set='scatter.ancient-reeds', points=river, radius=14, density=0.45,
+        call('map_scatter', op='scatter', set='scatter.ancient-ferns', points=river, radius=18, density=0.8,
+             mode='bank', reach=7, seed=seed)
+        call('map_scatter', op='scatter', set='scatter.ancient-reeds', points=river, radius=14, density=0.85,
              mode='bank', reach=2, seed=seed + 7)
-        call('map_scatter', op='scatter', set='scatter.ancient-rubble', points=river, radius=16, density=0.06,
+        call('map_scatter', op='scatter', set='scatter.ancient-rubble', points=river, radius=16, density=0.2,
              mode='bank', reach=3, seed=seed + 1)
+        call('map_scatter', op='scatter', set='scatter.ancient-roots', points=river, radius=18, density=0.08,
+             mode='bank', reach=6, seed=seed + 9)
     # Meadows of flowers where nobody fights: along the forest's edge behind the bases.
-    for at in ([118, 52], [56, 128], [124, 166], [214, 210]):
+    for at in ([118, 52], [56, 128]):
         for q in four([at[0], at[1]]):
             seed += 1
-            call('map_scatter', op='scatter', set='scatter.ancient-flowers', points=[q], radius=10, density=0.16,
+            call('map_scatter', op='scatter', set='scatter.ancient-flowers', points=[q], radius=12, density=0.4,
                  seed=seed)
 
     c.call('save', force=True)
     ground = Ground(PACKAGE)
+    paint_ground(c, ground)
+    clumps(c, ground)
+    cliff_rocks()
     for o in c.call('read_document', document=SC)['value']['objects']:
         keep(o['x'], o['z'], 1.0)
 
-    # --- The giants: the oldest tree on the island, four more holding up the forest.
-    put('tree-03', C, C, yaw=0.6, scale=3.2)
-    for (x, z, s, yaw) in ((214, 2, 8.0, 0.4), (266, SIZE - 2, 8.0, 3.5), (2, C - 10, 7.5, 1.9), (SIZE - 2, C + 10, 7.5, 5.0)):
-        put('tree-03', x, z, yaw=yaw, scale=s)
-    for (x, z) in ((6, 6), (SIZE - 6, 6), (6, SIZE - 6), (SIZE - 6, SIZE - 6)):
-        put('tree-02', x, z, scale=6.0)
-    # The island's ring of ruins round the tree's roots, braziers at the water's edge.
-    ruins_ring(C, C, 10.5, 9, seed=5, scale=3.2, broken=0.45)
-    put('head', C + 7, C - 8, yaw=2.4, scale=2.4)
-    for a in (0.8, 2.4, 4.0, 5.6):
-        put('spirit-brazier', C + 11.5 * math.cos(a), C + 11.5 * math.sin(a), scale=1.7)
+    # --- The giants: the oldest tree of the forest fills the island, its roots in the lake
+    # (its crown over the camera, away from the fighting); more stand round the frame.
+    put('tree-03', C, C, yaw=0.6, scale=8.0)
+    giants()
 
-    # --- Shore bases: a broken colonnade round each, a statue's head fallen in the grass.
+    # --- Shore bases: a broken colonnade behind each, a statue's head fallen past it,
+    # the building ground in front left clear.
     for cx, side in ((SHORE_HALL[0], 1), (mx(SHORE_HALL)[0], -1)):
-        ruins_ring(cx, SHORE_HALL[1], 22, 11, seed=int(cx), scale=3.4, broken=0.5)
-        put('head', cx - 14 * side, SHORE_HALL[1] + 17, yaw=1.0 + side, scale=2.8)
+        start = 0.62 * math.pi if side == 1 else -0.38 * math.pi
+        ruins_ring(cx, SHORE_HALL[1], 32, 7, seed=int(cx), scale=3.4, broken=0.5, start=start, arc=0.76 * math.pi)
+        put('head', cx - 40 * side, SHORE_HALL[1] + 14, yaw=1.0 + side, scale=2.8)
         for dz in (-9, 9):
             put('spirit-brazier', cx + 26 * side, SHORE_HALL[1] + dz, scale=1.8)
 
@@ -527,18 +774,22 @@ def grass(c):
     feet; none on the roads, the bases' pads, the fords or the water."""
     ground = Ground(PACKAGE)
     span = SIZE + 32
-    roads = [q for road in ROADS for q in four_lines(road)]
-
-    def road_near(x, z, r):
-        for line in roads:
-            for (ax, az), (bx, bz) in zip(line, line[1:]):
-                dx, dz = bx - ax, bz - az
-                t = max(0.0, min(1.0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)))
-                if math.hypot(x - ax - t * dx, z - az - t * dz) < r:
-                    return True
-        return False
 
     near_hall = halls()
+    # The painted soils (terrain/paint.grid, D188): slice k is the biome's layer k + 1, two
+    # samples a cell; grass grows only where the base soil still shows.
+    raw = open(os.path.join(PACKAGE, 'terrain', 'paint.grid'), 'rb').read()
+    paint = zlib.decompress(raw[16:])
+    side = span * 2 + 1
+    slices = len(paint) // (side * side)
+
+    def painted(x, z):
+        i = int(round(2 * (x + 16)))
+        j = int(round(2 * (z + 16)))
+        k = j * side + i
+        weights = [paint[n * side * side + k] for n in range(slices)]
+        return sum(weights) / 255.0, (weights[MOSS - 1] if MOSS <= slices else 0) / 255.0
+
     cells = bytearray(span * span)
     for gz in range(span):
         for gx in range(span):
@@ -551,6 +802,15 @@ def grass(c):
                 continue
             # A wandering edge to the tall grass, so it reads as growth, not a band.
             wobble = 2.5 * math.sin(x * 0.11 + 1.7) * math.cos(z * 0.09 + 0.4) + 1.5 * math.sin((x + z) * 0.23)
+            share, moss = painted(x, z)
+            dither = _hash(gx, gz, 9)
+            if share > 0.45:
+                # Bare soil; a few bluebells where the moss is thick.
+                if moss > 0.4 and dither < 0.35:
+                    cells[gz * span + gx] = 3
+                continue
+            if share > 0.25 and dither < (share - 0.25) / 0.2:
+                continue
             cells[gz * span + gx] = 2 if ground.clear(x, z) < 7 + wobble else 1
     import base64
     c.call('edit', label='Silver Lake: grass', commands=[

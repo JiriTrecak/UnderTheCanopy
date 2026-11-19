@@ -41,13 +41,13 @@
       "edge": 0
     },
     "stones": {
-      "albedo": "asset.terrain.ancient-stone",
-      "normal": "asset.terrain.ancient-stone-normal",
-      "tiling": 4.1667,
-      "blend": 0.3,
-      "breakup": 0,
+      "albedo": "asset.terrain.ancient-moss",
+      "normal": "asset.terrain.ancient-moss-normal",
+      "tiling": 3.3333,
+      "blend": 0.4,
+      "breakup": 0.5,
       "edge": 0,
-      "tint": "#a0a0a0"
+      "tint": "#b4f0ea"
     },
     "rock": {
       "albedo": "asset.terrain.ancient-stone",
@@ -57,7 +57,32 @@
       "breakup": 0,
       "edge": 0
     },
-    "extra": []
+    "extra": [
+      {
+        "albedo": "asset.terrain.forest-soil-36-leaf-litter",
+        "normal": "asset.terrain.forest-soil-36-leaf-litter-normal",
+        "tiling": 0.1667,
+        "blend": 0.1,
+        "breakup": 0.6,
+        "tint": "#7c8a96"
+      },
+      {
+        "albedo": "asset.terrain.forest-soil-35-rim-stones",
+        "normal": "asset.terrain.forest-soil-35-rim-stones-normal",
+        "tiling": 0.1667,
+        "blend": 0.1,
+        "breakup": 0.4,
+        "tint": "#94a4a6"
+      },
+      {
+        "albedo": "asset.terrain.forest-soil-33-paving",
+        "normal": "asset.terrain.forest-soil-33-paving-normal",
+        "tiling": 0.125,
+        "blend": 0.4,
+        "breakup": 0.3,
+        "tint": "#a6b4c0"
+      }
+    ]
   },
   "blocks": {
     "cliff": {

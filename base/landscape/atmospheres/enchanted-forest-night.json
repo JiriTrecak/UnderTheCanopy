@@ -46,10 +46,10 @@
     },
     "height": {
       "color": "#2a6f8f",
-      "top": 5.0,
+      "top": 4.0,
       "falloff": 3.0,
-      "density": 0.14,
-      "max": 0.6
+      "density": 0.1,
+      "max": 0.45
     }
   }
 }
