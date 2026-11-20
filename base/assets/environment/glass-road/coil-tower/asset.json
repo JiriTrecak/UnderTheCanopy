@@ -1,0 +1,62 @@
+{
+  "id": "asset.models.glass-road.coil-tower",
+  "name": "Glass Road: coil tower",
+  "kind": "prop",
+  "tags": [
+    "glass-road",
+    "beetles",
+    "enchanted-forest",
+    "tripo",
+    "substance",
+    "machine"
+  ],
+  "resources": [
+    {
+      "role": "geometry",
+      "index": 1,
+      "format": "glb"
+    },
+    {
+      "role": "source",
+      "index": 1,
+      "format": "blend"
+    }
+  ],
+  "transform": {
+    "scale": 1,
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "up": "Y",
+    "forward": "+Z"
+  },
+  "capabilities": {
+    "groundContact": {
+      "mode": "pivot"
+    },
+    "vegetationClearance": 2,
+    "materials": [
+      {
+        "material": "tripo_mat_52608e44-e072-446e-b79d-aa7206db9c42",
+        "emissivePulse": {
+          "period": 1.3,
+          "min": 0.55,
+          "max": 1.35,
+          "curve": [
+            0.6,
+            1.0,
+            0.7,
+            0.95,
+            0.5,
+            1.0,
+            0.8,
+            0.65
+          ]
+        }
+      }
+    ]
+  },
+  "license": "Generated with Tripo (image to 3D, quad topology, Retopo) from gpt-image-2 concepts for Under the Canopy (art/styles/glass-road-props.png); split, scaled and toned by tools/props/import_tripo.py (tools/props/glass_road_props.json)."
+}

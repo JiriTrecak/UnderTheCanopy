@@ -1,0 +1,47 @@
+{
+  "id": "asset.models.founding.dandelion-clock",
+  "name": "Founding: dandelion clock",
+  "kind": "foliage",
+  "tags": [
+    "founding",
+    "ants",
+    "enchanted-forest",
+    "tripo",
+    "flower"
+  ],
+  "resources": [
+    {
+      "role": "geometry",
+      "index": 1,
+      "format": "glb"
+    },
+    {
+      "role": "source",
+      "index": 1,
+      "format": "blend"
+    }
+  ],
+  "transform": {
+    "scale": 1,
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "up": "Y",
+    "forward": "+Z"
+  },
+  "capabilities": {
+    "groundContact": {
+      "mode": "pivot"
+    },
+    "canopy": true,
+    "wind": {
+      "mode": "tree",
+      "strength": 0.03,
+      "speed": 0.5,
+      "stiffness": 0.8
+    }
+  },
+  "license": "Generated with Tripo (image to 3D, quad topology, Retopo) from gpt-image-2 concepts for Under the Canopy (art/styles/founding-props.png); split, scaled and toned by tools/props/import_tripo.py (tools/props/founding_props.json)."
+}

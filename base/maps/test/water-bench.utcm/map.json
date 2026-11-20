@@ -1,0 +1,33 @@
+{
+  "biome": "enchanted-forest",
+  "camps": [],
+  "entities": [],
+  "size": 128,
+  "bases": [
+    {
+      "id": "base.1",
+      "kind": "main",
+      "player": 1,
+      "x": 64.5,
+      "z": 24.5,
+      "turn": "n",
+      "fruit": "building.neutral.physalis"
+    },
+    {
+      "id": "base.2",
+      "kind": "main",
+      "player": 2,
+      "x": 64.5,
+      "z": 100.5,
+      "turn": "s",
+      "fruit": "building.neutral.physalis"
+    }
+  ],
+  "landscape": {
+    "environment": {
+      "hour": 12.0,
+      "playing": true,
+      "atmosphere": "atmosphere.enchanted-forest"
+    }
+  }
+}

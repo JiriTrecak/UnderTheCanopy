@@ -179,7 +179,8 @@ fn soil_weight(map: &UtcMap, side: usize) -> Option<Vec<f32>> {
 /// The grass `map` paints cell by cell (`terrain/grass-cover.grid`, D127) in its biome's
 /// kinds, standing on `standing` (the ground before the walls sink behind them; the map's
 /// own heights when absent): flat at a cell's highest corner where its ground sank (a
-/// wall's top covers it), none where water stands. None when nothing grows.
+/// wall's top covers it), none where water stands (thinning to none at the waterline).
+/// None when nothing grows.
 pub fn grass(
     map: &UtcMap,
     standing: Option<&[f32]>,
@@ -212,7 +213,11 @@ pub fn grass(
         let (x, z) = (i % span, i / span);
         [(x, z), (x + 1, z), (x, z + 1), (x + 1, z + 1)].map(|(x, z)| z * side + x)
     };
-    let wet = |i: usize| corners(i).iter().any(|&c| water[c] > heights[c] + 0.02);
+    // Water stands over a vertex; a cell is under water when every corner is. A cell the
+    // waterline crosses keeps its grass, thinning to none at its wet corners, so the grass
+    // ends along the water's own curve (D196), not along the cells.
+    let drowned = |c: usize| water[c] > heights[c] + 0.02;
+    let wet = |i: usize| corners(i).iter().all(|&c| drowned(c));
     let painted: Vec<u8> = (0..span * span)
         .map(|i| {
             let kind = cover.0[i] & KIND_MASK;
@@ -268,6 +273,11 @@ pub fn grass(
         }
     }
     clear_lips(&mut weight, lips, side);
+    for (c, w) in weight.iter_mut().enumerate() {
+        if drowned(c) {
+            *w = 0;
+        }
+    }
     for (i, cell) in cells.iter_mut().enumerate() {
         if *cell == 0 {
             continue;

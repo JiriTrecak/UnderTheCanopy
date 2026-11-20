@@ -1,0 +1,25 @@
+{
+  "id": "scenery.glass-road.cart-wreck",
+  "name": "Glass Road: cart wreck",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.glass-road.cart-wreck",
+  "light": {
+    "x": 0.35,
+    "y": 0.4,
+    "z": 0.64,
+    "color": "#9b70ff",
+    "intensity": 0.6,
+    "range": 6,
+    "flicker": {
+      "amount": 0.1,
+      "rate": 0.6
+    }
+  },
+  "blocker": {
+    "width": 4.0,
+    "depth": 3.0,
+    "x": -0.2,
+    "z": -0.7
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "id": "scenery.founding.oleander-stills",
+  "name": "Founding: Oleander's stills",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.founding.oleander-stills",
+  "light": {
+    "x": 0.3,
+    "y": 1.05,
+    "z": 0.0,
+    "color": "#9a72ff",
+    "intensity": 0.7,
+    "range": 4.5,
+    "flicker": {
+      "amount": 0.12,
+      "rate": 0.6
+    }
+  },
+  "blocker": {
+    "width": 3.0,
+    "depth": 1.5
+  }
+}

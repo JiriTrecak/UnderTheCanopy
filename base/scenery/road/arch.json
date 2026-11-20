@@ -1,0 +1,33 @@
+{
+  "id": "scenery.road.arch",
+  "name": "Root road: arch",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.road.arch",
+  "light": {
+    "x": 0,
+    "y": 2.8,
+    "z": 0,
+    "color": "#ffa040",
+    "intensity": 1.5,
+    "range": 11,
+    "flicker": {
+      "amount": 0.1,
+      "rate": 1.5
+    }
+  },
+  "blockers": [
+    {
+      "width": 1.6,
+      "depth": 1.6,
+      "shape": "ellipse",
+      "x": -4.05
+    },
+    {
+      "width": 1.6,
+      "depth": 1.6,
+      "shape": "ellipse",
+      "x": 4.1
+    }
+  ]
+}

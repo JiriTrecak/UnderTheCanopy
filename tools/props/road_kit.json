@@ -1,0 +1,205 @@
+{
+  "out": "base/assets/environment/road",
+  "tags": [
+    "road",
+    "ants",
+    "enchanted-forest",
+    "tripo"
+  ],
+  "license": "Generated with Tripo (image to 3D, quad topology, Retopo) from gpt-image-2 concept sheets for Under the Canopy (art/styles/road-kit-a.png, road-kit-b.png); split, scaled and toned by tools/props/import_tripo.py (tools/props/road_kit.json).",
+  "items": [
+    {
+      "name": "railing",
+      "id": "asset.models.road.railing",
+      "title": "Root road: railing",
+      "glb": "road-kit-a.glb",
+      "pick": {
+        "x": [
+          0.0,
+          0.58
+        ]
+      },
+      "axes": [
+        1.0,
+        1.3,
+        0.8
+      ],
+      "width": 6.0,
+      "triangles": 2600,
+      "texture": 1024,
+      "tone": 0.95,
+      "saturation": 0.95,
+      "tags": [
+        "railing"
+      ],
+      "lay": [
+        0,
+        0,
+        90
+      ],
+      "capabilities": {
+        "vegetationClearance": 1
+      }
+    },
+    {
+      "name": "railing-post",
+      "id": "asset.models.road.railing-post",
+      "title": "Root road: railing post",
+      "glb": "road-kit-a.glb",
+      "pick": {
+        "x": [
+          0.58,
+          0.77
+        ]
+      },
+      "height": 1.5,
+      "triangles": 1000,
+      "texture": 1024,
+      "tone": 0.95,
+      "saturation": 0.95,
+      "tags": [
+        "railing"
+      ],
+      "capabilities": {
+        "vegetationClearance": 1
+      }
+    },
+    {
+      "name": "lantern-post",
+      "id": "asset.models.road.lantern-post",
+      "title": "Root road: lantern post",
+      "glb": "road-kit-a.glb",
+      "pick": {
+        "x": [
+          0.77,
+          1.0
+        ]
+      },
+      "height": 5.5,
+      "triangles": 2600,
+      "texture": 1024,
+      "tone": 0.95,
+      "saturation": 0.95,
+      "tags": [
+        "lantern"
+      ],
+      "glow": {
+        "color": [
+          1.0,
+          0.62,
+          0.22
+        ],
+        "strength": 2.2,
+        "hue": "amber"
+      },
+      "capabilities": {
+        "vegetationClearance": 1,
+        "materials": [
+          {
+            "material": "tripo_mat_e3073cfe-b07f-4c83-9ab6-13a425e08e02",
+            "emissivePulse": {
+              "period": 3.4,
+              "min": 0.8,
+              "max": 1.15,
+              "curve": [
+                0.85,
+                1.0,
+                0.9,
+                0.95,
+                0.8,
+                1.0
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "footbridge",
+      "id": "asset.models.road.footbridge",
+      "title": "Root road: footbridge",
+      "glb": "road-kit-b.glb",
+      "pick": {
+        "x": [
+          0.0,
+          0.52
+        ]
+      },
+      "width": 14.0,
+      "triangles": 6000,
+      "texture": 1024,
+      "tone": 0.95,
+      "saturation": 0.95,
+      "tags": [
+        "bridge"
+      ],
+      "lay": [
+        0,
+        0,
+        90
+      ],
+      "axes": [
+        0.72,
+        1.0,
+        0.85
+      ],
+      "kind": "bridge"
+    },
+    {
+      "name": "arch",
+      "id": "asset.models.road.arch",
+      "title": "Root road: arch",
+      "glb": "road-kit-b.glb",
+      "pick": {
+        "x": [
+          0.52,
+          1.0
+        ]
+      },
+      "axes": [
+        1.25,
+        1.0,
+        0.9
+      ],
+      "width": 11.0,
+      "triangles": 6000,
+      "texture": 1024,
+      "tone": 0.95,
+      "saturation": 0.95,
+      "tags": [
+        "lantern",
+        "gate"
+      ],
+      "glow": {
+        "color": [
+          1.0,
+          0.62,
+          0.22
+        ],
+        "strength": 2.2,
+        "hue": "amber"
+      },
+      "capabilities": {
+        "vegetationClearance": 2,
+        "materials": [
+          {
+            "material": "tripo_mat_14ffefe7-afa7-4879-bb81-71daf15e135b",
+            "emissivePulse": {
+              "period": 3.4,
+              "min": 0.8,
+              "max": 1.15,
+              "curve": [
+                0.85,
+                1.0,
+                0.9,
+                0.95,
+                0.8,
+                1.0
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

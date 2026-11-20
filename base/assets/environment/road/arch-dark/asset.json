@@ -1,0 +1,47 @@
+{
+  "id": "asset.models.road.arch-dark",
+  "name": "Root road: arch, its lanterns out",
+  "kind": "prop",
+  "tags": [
+    "road",
+    "ants",
+    "enchanted-forest",
+    "tripo",
+    "lantern",
+    "gate"
+  ],
+  "resources": [
+    {
+      "role": "geometry",
+      "index": 1,
+      "format": "glb"
+    }
+  ],
+  "transform": {
+    "scale": 1,
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "up": "Y",
+    "forward": "+Z"
+  },
+  "capabilities": {
+    "groundContact": {
+      "mode": "pivot"
+    },
+    "vegetationClearance": 2,
+    "materials": [
+      {
+        "material": "tripo_mat_14ffefe7-afa7-4879-bb81-71daf15e135b",
+        "emissivePulse": {
+          "period": 4.0,
+          "min": 0.0,
+          "max": 0.04
+        }
+      }
+    ]
+  },
+  "license": "Generated with Tripo (image to 3D, quad topology, Retopo) from gpt-image-2 concept sheets for Under the Canopy (art/styles/road-kit-a.png, road-kit-b.png); split, scaled and toned by tools/props/import_tripo.py (tools/props/road_kit.json). A variant of asset.models.road.arch with its glow changed."
+}

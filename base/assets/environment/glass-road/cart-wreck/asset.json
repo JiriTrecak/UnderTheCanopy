@@ -1,0 +1,61 @@
+{
+  "id": "asset.models.glass-road.cart-wreck",
+  "name": "Glass Road: cart wreck",
+  "kind": "prop",
+  "tags": [
+    "glass-road",
+    "beetles",
+    "enchanted-forest",
+    "tripo",
+    "cart",
+    "wreck",
+    "substance"
+  ],
+  "resources": [
+    {
+      "role": "geometry",
+      "index": 1,
+      "format": "glb"
+    },
+    {
+      "role": "source",
+      "index": 1,
+      "format": "blend"
+    }
+  ],
+  "transform": {
+    "scale": 1,
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "up": "Y",
+    "forward": "+Z"
+  },
+  "capabilities": {
+    "groundContact": {
+      "mode": "pivot"
+    },
+    "vegetationClearance": 1,
+    "materials": [
+      {
+        "material": "tripo_mat_cd950da3-e511-4e3d-aa4e-3f56ad4d791e",
+        "emissivePulse": {
+          "period": 4.6,
+          "min": 0.7,
+          "max": 1.1,
+          "curve": [
+            0.8,
+            1.0,
+            0.9,
+            0.75,
+            1.0,
+            0.85
+          ]
+        }
+      }
+    ]
+  },
+  "license": "Generated with Tripo (image to 3D, quad topology, Retopo) from gpt-image-2 concepts for Under the Canopy (art/styles/glass-road-props.png); split, scaled and toned by tools/props/import_tripo.py (tools/props/glass_road_props.json)."
+}

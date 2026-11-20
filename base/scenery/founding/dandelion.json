@@ -1,0 +1,14 @@
+{
+  "id": "scenery.founding.dandelion",
+  "name": "Founding: dandelion",
+  "category": "foliage",
+  "type": "prop",
+  "model": "asset.models.founding.dandelion",
+  "blocker": {
+    "width": 1.2,
+    "depth": 1.2,
+    "shape": "ellipse",
+    "x": -0.05,
+    "z": 0.0
+  }
+}

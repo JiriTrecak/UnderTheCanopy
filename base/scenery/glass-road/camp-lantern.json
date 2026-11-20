@@ -1,0 +1,28 @@
+{
+  "id": "scenery.glass-road.camp-lantern",
+  "name": "Glass Road: camp lantern",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.road.lantern-post",
+  "light": {
+    "x": -0.47,
+    "y": 3.25,
+    "z": 0,
+    "color": "#ff6e30",
+    "intensity": 9,
+    "range": 13.8,
+    "falloff": "linear",
+    "flicker": {
+      "amount": 0.1,
+      "rate": 1.5
+    }
+  },
+  "effects": [
+    {
+      "effect": "effect.environment.lantern-motes",
+      "x": -0.47,
+      "y": 3.25,
+      "z": 0
+    }
+  ]
+}

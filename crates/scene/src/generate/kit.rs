@@ -60,6 +60,105 @@ pub(super) struct Input<'a> {
     /// Where the map's outlines run (D191): a rock kit's rocks take the seed of the stretch
     /// they stand along.
     pub stretches: &'a Stretches,
+    /// The curves the ground's edges were drawn from (D191), each point with its direction:
+    /// a rock kit's line follows them where a wall runs along one (D196).
+    pub curves: &'a [(Vec2, Vec2)],
+}
+
+/// How far past its curve a wall's face stands: every wall falls in the metre beyond its
+/// curve (D190's vertex rule), so the cells' face line runs about this far out on the low
+/// side (measured on a lake's walls: 0.8–1.3 m, half of it within 1.02).
+const FACE_BEYOND: f32 = 1.0;
+/// How near the line the curve's face must run for the line to take it, metres: wholly
+/// within [`FOLLOW_FULL`], easing back to the line's own way by [`FOLLOW_REACH`] (a ramp's
+/// side, a painted wall, a curve the cells could not follow).
+const FOLLOW_REACH: f32 = 0.9;
+const FOLLOW_FULL: f32 = 0.5;
+/// How nearly along the line a curve must run to be its own (the cosine of the angle).
+const FOLLOW_ALONG: f32 = 0.85;
+/// The least step of the ground across a curve that makes it an edge a wall can follow.
+const FOLLOW_STEP: f32 = 0.3;
+
+/// The drawn curves along which the ground steps, bucketed for nearness.
+struct Edges {
+    buckets: BTreeMap<(i32, i32), Vec<(Vec2, Vec2)>>,
+}
+
+impl Edges {
+    const BUCKET: f32 = 2.0;
+
+    fn new(curves: &[(Vec2, Vec2)], ground: Option<&super::Heights>) -> Self {
+        let mut buckets: BTreeMap<(i32, i32), Vec<(Vec2, Vec2)>> = BTreeMap::new();
+        if let Some(g) = ground {
+            for &(p, tangent) in curves {
+                let across = tangent.perp();
+                let (a, b) = (p + across, p - across);
+                let (ha, hb) = (g.at(a.x, a.y), g.at(b.x, b.y));
+                if (ha - hb).abs() < FOLLOW_STEP {
+                    continue;
+                }
+                // Where the face stands: the metre beyond the curve, on its low side.
+                let face = p + if ha < hb { across } else { -across } * FACE_BEYOND;
+                buckets
+                    .entry(Self::key(face))
+                    .or_default()
+                    .push((face, tangent));
+            }
+        }
+        Self { buckets }
+    }
+
+    fn key(p: Vec2) -> (i32, i32) {
+        (
+            (p.x / Self::BUCKET).floor() as i32,
+            (p.y / Self::BUCKET).floor() as i32,
+        )
+    }
+
+    /// The nearest point of a curve's face within [`FOLLOW_REACH`] of `p` running along
+    /// `tangent`.
+    fn nearest(&self, p: Vec2, tangent: Vec2) -> Option<Vec2> {
+        let (kx, kz) = Self::key(p);
+        let mut best: Option<(f32, Vec2)> = None;
+        for z in kz - 1..=kz + 1 {
+            for x in kx - 1..=kx + 1 {
+                for &(q, along) in self.buckets.get(&(x, z)).into_iter().flatten() {
+                    let d = (q - p).length_squared();
+                    if d <= FOLLOW_REACH * FOLLOW_REACH
+                        && along.dot(tangent).abs() >= FOLLOW_ALONG
+                        && best.is_none_or(|(b, _)| d < b)
+                    {
+                        best = Some((d, q));
+                    }
+                }
+            }
+        }
+        best.map(|(_, q)| q)
+    }
+}
+
+/// `line` laid along the drawn curve it runs beside (D196): each point onto the nearest
+/// point of the curve's face ([`FACE_BEYOND`]), easing back to its own way where that runs
+/// further off or none does (a ramp's side, a painted wall), so the rocks follow the map's
+/// own curve, never the cells' steps.
+fn follow(line: Line, edges: &Edges) -> Line {
+    if edges.buckets.is_empty() || line.nodes.len() < 2 {
+        return line;
+    }
+    let n = line.nodes.len();
+    let nodes = (0..n)
+        .map(|k| {
+            let mut node = line.nodes[k];
+            let tangent = (line.nodes[(k + 1).min(n - 1)].p - line.nodes[k.saturating_sub(1)].p)
+                .normalize_or_zero();
+            if let Some(q) = edges.nearest(node.p, tangent) {
+                let w = 1.0 - super::smoothstep(FOLLOW_FULL, FOLLOW_REACH, (q - node.p).length());
+                node.p += (q - node.p) * w;
+            }
+            node
+        })
+        .collect();
+    Line::new(nodes)
 }
 
 /// The pieces of every kit, and which segments they cover (no clean wall there: every
@@ -1031,6 +1130,7 @@ pub(super) fn place(input: &Input) -> Placed {
     let _span = tracing::info_span!("blocks_kits").entered();
     let segments = input.segments;
     let mut covered = vec![false; segments.len()];
+    let edges = Edges::new(input.curves, input.ground);
     let mut plates = vec![[0.0f32; 2]; segments.len()];
     let mut kits: Vec<RockKit> = input
         .kits
@@ -1069,6 +1169,7 @@ pub(super) fn place(input: &Input) -> Placed {
                 rocks_along(
                     rocks,
                     &line,
+                    &edges,
                     input.ground,
                     input.stretches,
                     &mut rock.pieces,
@@ -1444,6 +1545,7 @@ fn rock_piece(
 fn rocks_along(
     kit: &KitRocks,
     line: &Line,
+    edges: &Edges,
     ground: Option<&super::Heights>,
     stretches: &Stretches,
     out: &mut Vec<RockPiece>,
@@ -1453,7 +1555,7 @@ fn rocks_along(
     if kit.face.is_empty() {
         return;
     }
-    let curve = smooth(line);
+    let curve = follow(smooth(line), edges);
     let length = curve.length();
     let way = |s: f32| {
         let tangent = (curve.at(s + 0.4).p - curve.at(s - 0.4).p).normalize_or(Vec2::X);
@@ -2556,6 +2658,7 @@ pub(super) mod tests {
             kits: vec![recipe.kit.as_ref().unwrap()],
             ground: None,
             stretches: &cells.stretches,
+            curves: &cells.curves,
         });
         (segments, placed)
     }

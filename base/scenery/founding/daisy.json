@@ -1,0 +1,14 @@
+{
+  "id": "scenery.founding.daisy",
+  "name": "Founding: daisy",
+  "category": "foliage",
+  "type": "prop",
+  "model": "asset.models.founding.daisy",
+  "blocker": {
+    "width": 1.0,
+    "depth": 1.0,
+    "shape": "ellipse",
+    "x": 0.2,
+    "z": 0.35
+  }
+}

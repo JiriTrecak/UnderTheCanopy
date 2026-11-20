@@ -1,0 +1,26 @@
+{
+  "id": "scenery.glass-road.lamp-pylon",
+  "name": "Glass Road: lamp pylon",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.glass-road.lamp-pylon",
+  "light": {
+    "x": -1.25,
+    "y": 5.2,
+    "z": 0.78,
+    "color": "#9b70ff",
+    "intensity": 0.8,
+    "range": 10,
+    "flicker": {
+      "amount": 0.08,
+      "rate": 1.0
+    }
+  },
+  "blocker": {
+    "width": 1.8,
+    "depth": 1.8,
+    "shape": "ellipse",
+    "x": 0.25,
+    "z": -0.3
+  }
+}

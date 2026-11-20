@@ -1,0 +1,41 @@
+{
+  "id": "asset.models.road.railing",
+  "name": "Root road: railing",
+  "kind": "prop",
+  "tags": [
+    "road",
+    "ants",
+    "enchanted-forest",
+    "tripo",
+    "railing"
+  ],
+  "resources": [
+    {
+      "role": "geometry",
+      "index": 1,
+      "format": "glb"
+    },
+    {
+      "role": "source",
+      "index": 1,
+      "format": "blend"
+    }
+  ],
+  "transform": {
+    "scale": 1,
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "up": "Y",
+    "forward": "+Z"
+  },
+  "capabilities": {
+    "groundContact": {
+      "mode": "pivot"
+    },
+    "vegetationClearance": 1
+  },
+  "license": "Generated with Tripo (image to 3D, quad topology, Retopo) from gpt-image-2 concept sheets for Under the Canopy (art/styles/road-kit-a.png, road-kit-b.png); split, scaled and toned by tools/props/import_tripo.py (tools/props/road_kit.json)."
+}

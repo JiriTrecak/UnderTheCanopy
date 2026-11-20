@@ -1,0 +1,14 @@
+{
+  "id": "scenery.founding.dandelion-clock",
+  "name": "Founding: dandelion clock",
+  "category": "foliage",
+  "type": "prop",
+  "model": "asset.models.founding.dandelion-clock",
+  "blocker": {
+    "width": 1.3,
+    "depth": 1.3,
+    "shape": "ellipse",
+    "x": 0.15,
+    "z": 0.1
+  }
+}

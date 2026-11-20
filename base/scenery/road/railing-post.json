@@ -1,0 +1,12 @@
+{
+  "id": "scenery.road.railing-post",
+  "name": "Root road: railing post",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.road.railing-post",
+  "blocker": {
+    "width": 0.8,
+    "depth": 0.8,
+    "shape": "ellipse"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "id": "asset.effects.environment.butterfly",
+  "name": "Butterfly wingbeat",
+  "kind": "texture",
+  "tags": [
+    "effect",
+    "environment",
+    "particle"
+  ],
+  "resources": [
+    {
+      "role": "image",
+      "index": 1,
+      "format": "png"
+    }
+  ],
+  "license": "Original procedural effect art for Under the Canopy (tools/effects/founding.py). A butterfly seen from above, head up, one wingbeat in 4 x 2 frames (open, rising, closed, falling): pale wings with a dark spotted border and a dark body in grey, coverage in alpha; colour comes from the layer."
+}

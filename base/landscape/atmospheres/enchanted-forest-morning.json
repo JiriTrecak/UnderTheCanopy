@@ -1,0 +1,55 @@
+{
+  "id": "atmosphere.enchanted-forest-morning",
+  "name": "Enchanted Forest morning",
+  "description": "A low golden sun breaking through, long shadows, mist in the hollows.",
+  "base": "atmosphere.enchanted-forest",
+  "light": {
+    "sunDirection": [
+      0.79115,
+      0.40674,
+      0.45677
+    ],
+    "sunColor": [
+      1.0,
+      0.6,
+      0.3
+    ],
+    "sunIntensity": 18.0,
+    "skyColor": [
+      0.14,
+      0.26,
+      0.5
+    ],
+    "skyIntensity": 0.55,
+    "lowerColor": [
+      0.05,
+      0.05,
+      0.04
+    ],
+    "exposure": 0.8,
+    "vignette": 0.5
+  },
+  "bloom": {
+    "strength": 1.2,
+    "threshold": 0.6,
+    "knee": 0.25,
+    "radius": 1.7
+  },
+  "fog": {
+    "distance": {
+      "style": "exponential",
+      "from": "focus",
+      "color": "#d29a5a",
+      "start": 0,
+      "density": 0.006,
+      "max": 0.55
+    },
+    "height": {
+      "color": "#f0d9a8",
+      "top": 6.5,
+      "falloff": 2.5,
+      "density": 0.06,
+      "max": 0.35
+    }
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "id": "asset.models.road.lantern-post",
+  "name": "Root road: lantern post",
+  "kind": "prop",
+  "tags": [
+    "road",
+    "ants",
+    "enchanted-forest",
+    "tripo",
+    "lantern"
+  ],
+  "resources": [
+    {
+      "role": "geometry",
+      "index": 1,
+      "format": "glb"
+    },
+    {
+      "role": "source",
+      "index": 1,
+      "format": "blend"
+    }
+  ],
+  "transform": {
+    "scale": 1,
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "up": "Y",
+    "forward": "+Z"
+  },
+  "capabilities": {
+    "groundContact": {
+      "mode": "pivot"
+    },
+    "vegetationClearance": 1,
+    "materials": [
+      {
+        "material": "tripo_mat_e3073cfe-b07f-4c83-9ab6-13a425e08e02",
+        "emissivePulse": {
+          "period": 3.4,
+          "min": 0.8,
+          "max": 1.15,
+          "curve": [
+            0.85,
+            1.0,
+            0.9,
+            0.95,
+            0.8,
+            1.0
+          ]
+        }
+      }
+    ]
+  },
+  "license": "Generated with Tripo (image to 3D, quad topology, Retopo) from gpt-image-2 concept sheets for Under the Canopy (art/styles/road-kit-a.png, road-kit-b.png); split, scaled and toned by tools/props/import_tripo.py (tools/props/road_kit.json)."
+}

@@ -1,0 +1,20 @@
+{
+  "id": "scenery.hollow-nest",
+  "name": "Hollow: the brood's nest",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.buildings.ants-great-nest",
+  "blocker": {
+    "width": 16.0,
+    "depth": 16.0,
+    "shape": "ellipse"
+  },
+  "light": {
+    "x": 0,
+    "y": 4.0,
+    "z": 0,
+    "color": "#9a6bff",
+    "intensity": 1.6,
+    "range": 18
+  }
+}

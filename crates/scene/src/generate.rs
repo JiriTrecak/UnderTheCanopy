@@ -114,6 +114,13 @@ pub(crate) struct Cells {
     /// Where the map's outlines run (D191): a rock kit's rocks take the seed of the
     /// stretch they stand along.
     pub(crate) stretches: canopy_content::map::outline::Stretches,
+    /// The curves the ground's edges were drawn from (D191): every outline's and both edges
+    /// of every river, as points with their direction. A rock kit's line follows them
+    /// where a wall runs along one (D196).
+    pub(crate) curves: Vec<(Vec2, Vec2)>,
+    /// Where rivers fall (their courses' points on a waterfall, and how far their water
+    /// reaches either side): no soft bank is laid there, the water's own sheet falls.
+    pub(crate) falls: Vec<(Vec2, f32)>,
 }
 
 impl Cells {
@@ -189,7 +196,18 @@ pub fn generate(map: &UtcMap, biome: &BiomeConfig) -> Option<Generated> {
     let cells = classify(&blocks, span);
     let mut out = map.clone();
     ground(&mut out.authoring.terrain, &cells);
-    let shaped = shape(&mut out.authoring.terrain, &blocks, &cells, recipe);
+    let banks = soft_banks(
+        &out.authoring.terrain,
+        &cells,
+        blocks.surface_offsets().as_deref(),
+    );
+    let shaped = shape(
+        &mut out.authoring.terrain,
+        &blocks,
+        &cells,
+        recipe,
+        banks.as_deref(),
+    );
     let terrain = &mut out.authoring.terrain;
     terrain.paint = painted_layers(terrain, biome);
     Some(Generated {
@@ -228,12 +246,19 @@ fn shape(
     blocks: &Blocks,
     cells: &Cells,
     recipe: &BlockLook,
+    banks: Option<&[f32]>,
 ) -> Shaped {
     abyss(terrain, blocks, recipe);
-    // The sculpted ground (D122) over all of it: walls are still found where the levels
-    // drop (`base`), and everything stands on the surface.
+    // The sculpted ground (D122) and the soft banks ([`soft_banks`]) over all of it: walls
+    // are still found where the levels drop (`base`), and everything stands on the surface.
     let base = terrain.heights.0.clone();
-    let surface = blocks.surface_offsets();
+    let mut surface = blocks.surface_offsets();
+    if let Some(banks) = banks {
+        let offsets = surface.get_or_insert_with(|| vec![0; banks.len()]);
+        for (cm, &m) in offsets.iter_mut().zip(banks) {
+            *cm = cm.saturating_add((m * 100.0).round() as i16);
+        }
+    }
     if let Some(offsets) = &surface {
         let bytes = &mut terrain.heights.0;
         for (i, &cm) in offsets.iter().enumerate() {
@@ -1022,7 +1047,44 @@ fn abyss(terrain: &mut canopy_content::map::TerrainData, blocks: &Blocks, recipe
 /// What each cell is: its block's kind, or what a placed ramp makes of it (D160): its
 /// middle a ramp's, its spill a hill's, so its walls and ground follow the rules every
 /// ramp and hill does.
+/// Every outline's curve and both edges of every river, sampled at most a quarter metre
+/// apart, each point with its direction.
+/// Points of drawn curves with their direction, and waterfalls' points with their reach.
+type Drawn = (Vec<(Vec2, Vec2)>, Vec<(Vec2, f32)>);
+
+fn drawn_curves(blocks: &Blocks) -> Drawn {
+    let v = |p: [f64; 2]| Vec2::new(p[0] as f32, p[1] as f32);
+    let mut out = Vec::new();
+    let mut falls = Vec::new();
+    for o in &blocks.outlines {
+        let curve = o.curve();
+        let n = curve.len();
+        for k in 0..n {
+            let (prev, next) = (v(curve[(k + n - 1) % n].p), v(curve[(k + 1) % n].p));
+            let tangent = (next - prev).normalize_or_zero();
+            if tangent != Vec2::ZERO {
+                out.push((v(curve[k].p), tangent));
+            }
+        }
+    }
+    for river in &blocks.curves.rivers {
+        for reach in river.course() {
+            let along = v(reach.dir);
+            let (p, half) = (v(reach.p), reach.half as f32);
+            if reach.falls {
+                falls.push((p, half));
+            }
+            if along != Vec2::ZERO && half > 0.0 {
+                out.push((p + along.perp() * half, along));
+                out.push((p - along.perp() * half, along));
+            }
+        }
+    }
+    (out, falls)
+}
+
 pub(crate) fn classify(blocks: &Blocks, span: usize) -> Cells {
+    let (curves, falls) = drawn_curves(blocks);
     let ramps = blocks.ramp_ground();
     let mut kind = Vec::with_capacity(span * span);
     for cz in 0..span {
@@ -1036,6 +1098,8 @@ pub(crate) fn classify(blocks: &Blocks, span: usize) -> Cells {
         span,
         kind,
         stretches: canopy_content::map::outline::Stretches::new(&blocks.outlines),
+        curves,
+        falls,
     }
 }
 
@@ -1180,6 +1244,221 @@ fn ground(terrain: &mut canopy_content::map::TerrainData, cells: &Cells) {
     terrain.grass = floats(std::iter::repeat_n(0.0, side * side));
     terrain.rock = floats(std::iter::repeat_n(0.0, side * side));
     terrain.shade = None;
+}
+
+/// How steeply a soft bank falls at its curve at the most, metres per metre, and how far
+/// either side of the curve it keeps one slope: past every vertex of the triangles the
+/// curve crosses (a cell's diagonal), so the drawn ground, linear between its vertices,
+/// crosses its anchor (a shore's water surface) where the curve runs, not where the cells
+/// end. Gentler where the step is lower; beyond, the high side levels off and the low side
+/// falls on at the steepest slope.
+const BANK_SLOPE: f32 = 0.5;
+const BANK_LINEAR: f32 = 1.5;
+
+/// How far either side of a curve its bank may reach, metres.
+const BANK_REACH: f32 = 4.0;
+
+/// How far either side of a curve the cells are read to tell its sides apart: past the half
+/// metre the cells may lie off the curve (D191).
+const BANK_SIDE: f32 = 1.0;
+
+/// How far either side of a curve the ground is read for the heights its bank runs between:
+/// past the metre the vertex rule gives the higher side (D191), short of the next step.
+const BANK_READ: [f32; 3] = [1.5, 2.0, 2.5];
+
+/// How far past a step's two heights a vertex's ground may lie and still be part of it.
+const BANK_PART: f32 = 0.05;
+
+/// A point of a soft step: on the curve, the way to its low side, the height the drawn
+/// ground passes through on the curve (a shore's water surface; halfway between two beds),
+/// and the heights either side.
+#[derive(Clone, Copy)]
+struct BankSample {
+    p: Vec2,
+    down: Vec2,
+    anchor: f32,
+    low: f32,
+    high: f32,
+}
+
+/// The soft banks (D196): where a lake's or river's curve divides water from walkable ground,
+/// or shallower water from deeper, with a step lower than a wall, the drawn ground falls
+/// across the step along the curve itself, at [`BANK_SLOPE`] through it, instead of along
+/// the cells' edges: a shore crosses the water's surface on the curve, a shelf's edge in a
+/// lake runs where its outline does. Per terrain vertex the metres it moves (`None` where
+/// nothing moves), over the sculpted shape (`sculpt`); the simulation's ground is the cells'
+/// as before, and these join the sculpted shape units and scenery stand on.
+///
+/// Every outline's curve and every river's two edges are candidates; a stretch counts where
+/// the cells differ either side of it (so an outline buried under another counts nowhere),
+/// neither side is closed, and one side is water: steps a wall ([`WALL_STEP`]) or more keep
+/// their walls and their rock.
+fn soft_banks(
+    terrain: &canopy_content::map::TerrainData,
+    cells: &Cells,
+    sculpt: Option<&[i16]>,
+) -> Option<Vec<f32>> {
+    if cells.curves.is_empty() {
+        return None;
+    }
+    let _span = tracing::info_span!("soft_banks").entered();
+    let side = terrain.vertices() as usize;
+    // The ground as drawn: the sculpted shape (D122) over the cells' heights, so a step the
+    // shape smooths away is none, and one it makes is.
+    let drawn: Option<Vec<u8>> = sculpt.map(|offsets| {
+        terrain
+            .heights
+            .0
+            .chunks_exact(4)
+            .zip(offsets)
+            .flat_map(|(b, &cm)| {
+                (f32::from_le_bytes([b[0], b[1], b[2], b[3]]) + f32::from(cm) / 100.0).to_le_bytes()
+            })
+            .collect()
+    });
+    let heights = Heights {
+        bytes: drawn.as_deref().unwrap_or(&terrain.heights.0),
+        side,
+    };
+    let water = Heights {
+        bytes: &terrain.water_heights.0,
+        side,
+    };
+    let kind = |p: Vec2| cells.at(p.x, p.y).map(|i| cells.kind[i]);
+    let mut banks: Vec<BankSample> = Vec::new();
+    // A point `p` of a curve running across `normal`.
+    let mut consider = |p: Vec2, normal: Vec2| {
+        let (Some(a), Some(b)) = (kind(p + normal * BANK_SIDE), kind(p - normal * BANK_SIDE))
+        else {
+            return;
+        };
+        if a.closed() || b.closed() || !(a.water() || b.water()) {
+            return;
+        }
+        // A waterfall's banks: the water's own sheet falls there, no bank is laid.
+        if cells
+            .falls
+            .iter()
+            .any(|&(f, half)| (f - p).length() < half + BANK_REACH)
+        {
+            return;
+        }
+        // No step across it here (a curve under another, a lake's outline inside a shelf
+        // laid over it): nothing to follow.
+        let (pa, pb) = (p + normal * BANK_SIDE, p - normal * BANK_SIDE);
+        if a == b && (heights.at(pa.x, pa.y) - heights.at(pb.x, pb.y)).abs() < 0.05 {
+            return;
+        }
+        // Each side's ground a little way out: the higher side's highest, the lower's
+        // lowest, and the water's highest surface.
+        let read = |way: Vec2| {
+            let (mut lo, mut hi, mut surface) = (f32::MAX, f32::MIN, f32::MIN);
+            for d in BANK_READ {
+                let q = p + way * d;
+                let (h, w) = (heights.at(q.x, q.y), water.at(q.x, q.y));
+                lo = lo.min(h);
+                hi = hi.max(h);
+                if w > h + 0.05 {
+                    surface = surface.max(w);
+                }
+            }
+            (lo, hi, surface)
+        };
+        let (on_a, on_b) = (read(normal), read(-normal));
+        let (down, low, high) = if on_a.0 < on_b.0 {
+            (normal, on_a.0, on_b.1)
+        } else {
+            (-normal, on_b.0, on_a.1)
+        };
+        if high - low < 0.05 || steep(high - low, WALL_STEP) {
+            return;
+        }
+        let anchor = if a.water() && b.water() {
+            (high + low) * 0.5
+        } else {
+            // A shore: through the water's surface, which must lie between the two.
+            let surface = on_a.2.max(on_b.2);
+            if surface <= low || surface >= high {
+                return;
+            }
+            surface
+        };
+        banks.push(BankSample {
+            p,
+            down,
+            anchor,
+            low,
+            high,
+        });
+    };
+    for &(p, tangent) in &cells.curves {
+        consider(p, tangent.perp());
+    }
+    if banks.is_empty() {
+        return None;
+    }
+    // Each vertex near a bank takes the nearest bank point whose step it is part of (its
+    // ground between the step's two heights: an islet's top never takes the edge of a shelf
+    // beside it); never one beside a ramp or a slope, whose ground has its own rules.
+    let halo = MAP_HALO as f32;
+    let mut nearest: Vec<(f32, usize)> = vec![(f32::MAX, usize::MAX); side * side];
+    let reach = BANK_REACH.ceil() as i64;
+    for (k, s) in banks.iter().enumerate() {
+        let (cx, cz) = ((s.p.x + halo).round() as i64, (s.p.y + halo).round() as i64);
+        for z in (cz - reach).max(0)..=(cz + reach).min(side as i64 - 1) {
+            for x in (cx - reach).max(0)..=(cx + reach).min(side as i64 - 1) {
+                let at = Vec2::new(x as f32 - halo, z as f32 - halo);
+                let d = (at - s.p).length_squared();
+                let i = z as usize * side + x as usize;
+                let own = heights.vertex(x as usize, z as usize);
+                let part = own >= s.low - BANK_PART && own <= s.high + BANK_PART;
+                if part && d < nearest[i].0 && d <= BANK_REACH * BANK_REACH {
+                    nearest[i] = (d, k);
+                }
+            }
+        }
+    }
+    let mut moved = vec![0.0f32; side * side];
+    let mut any = false;
+    for (i, &(_, k)) in nearest.iter().enumerate() {
+        let Some(s) = banks.get(k) else { continue };
+        let (vx, vz) = (i % side, i / side);
+        if cells.by_sloped(vx, vz) || cells.by(vx, vz, |k| k == BlockKind::Void) {
+            continue;
+        }
+        let own = heights.vertex(vx, vz);
+        let at = Vec2::new(vx as f32 - halo, vz as f32 - halo);
+        // How far down the step from the curve (negative on its high side).
+        let down = (at - s.p).dot(s.down);
+        // Ground on the wrong side of the curve further than the cells ever put it (the
+        // metre and a half of D191's vertex rule) stands there for another reason (a
+        // sculpted bar): it keeps its height.
+        if (down > BANK_LINEAR && own > s.anchor) || (down < -BANK_LINEAR && own < s.anchor) {
+            continue;
+        }
+        // The bank between the two heights, through the anchor on the curve; a vertex
+        // already lower than the bank on the high side or higher on the low side keeps to
+        // its own side of it, so the bank meets the ground round it without a step.
+        let (low, high) = if own > s.anchor {
+            (s.low, own)
+        } else {
+            (own, s.high)
+        };
+        let k = BANK_SLOPE
+            .min((s.high - s.anchor) / BANK_LINEAR)
+            .min((s.anchor - s.low) / BANK_LINEAR);
+        let profile = if down <= BANK_LINEAR {
+            s.anchor - k * down
+        } else {
+            s.anchor - k * BANK_LINEAR - BANK_SLOPE * (down - BANK_LINEAR)
+        };
+        let h = profile.clamp(low.min(high), high.max(low));
+        if (h - own).abs() > 0.005 {
+            moved[i] = h - own;
+            any = true;
+        }
+    }
+    any.then_some(moved)
 }
 
 /// The painted ground (`terrain/paint.grid`, D188) as one weight layer per painted biome
@@ -1814,6 +2093,7 @@ fn cliffs(
             kits,
             ground: Some(heights),
             stretches: &cells.stretches,
+            curves: &cells.curves,
         })
     });
     for (i, s) in segments.iter().enumerate() {
@@ -1968,7 +2248,7 @@ mod tests {
                 .collect()
         };
         let stood = read(&terrain.heights);
-        let shaped = shape(&mut terrain, &blocks, &cells, &recipe);
+        let shaped = shape(&mut terrain, &blocks, &cells, &recipe, None);
         let now = read(&terrain.heights);
         let halo = MAP_HALO as f32;
         let mut topped = vec![false; span * span];
@@ -2091,7 +2371,7 @@ mod tests {
         let cells = classify(&blocks, span);
         ground(&mut terrain, &cells);
         let before = terrain.heights.clone();
-        let shaped = shape(&mut terrain, &blocks, &cells, &recipe);
+        let shaped = shape(&mut terrain, &blocks, &cells, &recipe, None);
         let vertices = terrain.vertices() as usize;
         assert!(shaped.rocks.is_some(), "the kit stands along the walls");
         let void: Vec<bool> = cells.kind.iter().map(|&k| k == BlockKind::Void).collect();
@@ -2123,7 +2403,7 @@ mod tests {
         let span = terrain.span() as usize;
         let cells = classify(&blocks, span);
         ground(&mut terrain, &cells);
-        let shaped = shape(&mut terrain, &blocks, &cells, &recipe);
+        let shaped = shape(&mut terrain, &blocks, &cells, &recipe, None);
         let vertices = terrain.vertices() as usize;
         let rocks = shaped
             .rocks
@@ -2180,7 +2460,7 @@ mod tests {
             "the natural one spills"
         );
         ground(&mut terrain, &cells);
-        let shaped = shape(&mut terrain, &blocks, &cells, &recipe);
+        let shaped = shape(&mut terrain, &blocks, &cells, &recipe, None);
         let vertices = terrain.vertices() as usize;
         assert!(shaped.rocks.is_some(), "the kit stands along the walls");
         let void: Vec<bool> = cells.kind.iter().map(|&k| k == BlockKind::Void).collect();
@@ -2258,6 +2538,110 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// Soft banks (D196): a shallow lake's and a shallow river's drawn ground crosses the
+    /// water's surface on their own curves, at any angle, not where the cells end; the
+    /// simulation's ground is untouched.
+    #[test]
+    fn shallow_water_meets_its_banks_on_its_curve() {
+        use canopy_content::map::curves::{Lake, River};
+        use canopy_content::map::outline::{Outline, OutlineKind};
+        let mut blocks = Blocks::flat(128);
+        let prior = blocks.clone();
+        let level = blocks.terrain(128);
+        let ground_at = Heights {
+            bytes: &level.heights.0,
+            side: level.vertices() as usize,
+        }
+        .at(10.0, 10.0);
+        let surface = ground_at - 0.34;
+        let points = (0..14)
+            .map(|i| {
+                let a = i as f32 / 14.0 * std::f32::consts::TAU;
+                let r = 18.0 + 3.0 * (3.0 * a).sin();
+                [45.0 + r * a.cos(), 45.0 + 0.8 * r * a.sin()]
+            })
+            .collect();
+        blocks.outlines = vec![Outline {
+            id: "lake".into(),
+            points,
+            sharp: Vec::new(),
+            level: 1,
+            kind: OutlineKind::Water,
+            settings: Default::default(),
+        }];
+        blocks.curves.lakes = vec![Lake {
+            outline: "lake".into(),
+            surface,
+            depth: 0.8,
+        }];
+        blocks.curves.rivers = vec![River {
+            id: "river".into(),
+            points: vec![[90.0, 20.0], [100.0, 45.0], [88.0, 70.0], [104.0, 110.0]],
+            sharp: Vec::new(),
+            surface: vec![surface],
+            width: vec![8.0],
+            depth: vec![0.7],
+        }];
+        blocks.settle_outlines(&prior);
+        let mut terrain = blocks.terrain(128);
+        let simulated = terrain.heights.clone();
+        let cells = classify(&blocks, terrain.span() as usize);
+        ground(&mut terrain, &cells);
+        let banks = soft_banks(&terrain, &cells, None).expect("the water has soft banks");
+        assert_eq!(
+            terrain.heights, simulated,
+            "the simulation's ground is the cells'"
+        );
+        let side = terrain.vertices() as usize;
+        let drawn: Vec<u8> = terrain
+            .heights
+            .0
+            .chunks_exact(4)
+            .zip(&banks)
+            .flat_map(|(b, m)| (f32::from_le_bytes([b[0], b[1], b[2], b[3]]) + m).to_le_bytes())
+            .collect();
+        let drawn = Heights {
+            bytes: &drawn,
+            side,
+        };
+        // Along the lake's curve and the river's banks, the drawn ground passes through the
+        // surface on the curve: dry a metre out, under water a metre in.
+        let lake = blocks.outlines[0].curve();
+        let mut shore: Vec<(Vec2, Vec2)> = (0..lake.len())
+            .step_by(7)
+            .map(|k| {
+                let p = |k: usize| Vec2::new(lake[k].p[0] as f32, lake[k].p[1] as f32);
+                let n = lake.len();
+                let along = (p((k + 1) % n) - p((k + n - 1) % n)).normalize();
+                let centre = Vec2::splat(45.0);
+                let out = along.perp() * along.perp().dot(p(k) - centre).signum();
+                (p(k), out)
+            })
+            .collect();
+        for reach in blocks.curves.rivers[0].course().iter().step_by(9).skip(2) {
+            let (p, dir) = (
+                Vec2::new(reach.p[0] as f32, reach.p[1] as f32),
+                Vec2::new(reach.dir[0] as f32, reach.dir[1] as f32),
+            );
+            let half = reach.half as f32;
+            shore.push((p + dir.perp() * half, dir.perp()));
+            shore.push((p - dir.perp() * half, -dir.perp()));
+        }
+        let mut worst = 0.0f32;
+        for (p, out) in shore {
+            let (dry, wet) = (p + out, p - out);
+            assert!(
+                drawn.at(dry.x, dry.y) > surface && drawn.at(wet.x, wet.y) < surface,
+                "the waterline strays from the curve at {p}"
+            );
+            worst = worst.max((drawn.at(p.x, p.y) - surface).abs());
+        }
+        assert!(
+            worst < 0.12,
+            "the ground on the curve lies {worst} m off the surface"
+        );
     }
 
     /// A void in a plateau: its floor sinks to the abyss's depth under the rim, and the

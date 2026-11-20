@@ -1,0 +1,60 @@
+{
+  "id": "asset.models.founding.standard",
+  "name": "Founding: colony standard",
+  "kind": "prop",
+  "tags": [
+    "founding",
+    "ants",
+    "enchanted-forest",
+    "tripo",
+    "banner",
+    "landmark"
+  ],
+  "resources": [
+    {
+      "role": "geometry",
+      "index": 1,
+      "format": "glb"
+    },
+    {
+      "role": "source",
+      "index": 1,
+      "format": "blend"
+    }
+  ],
+  "transform": {
+    "scale": 1,
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "up": "Y",
+    "forward": "+Z"
+  },
+  "capabilities": {
+    "groundContact": {
+      "mode": "pivot"
+    },
+    "vegetationClearance": 1,
+    "materials": [
+      {
+        "material": "tripo_mat_073ec41e-17c3-4c24-aff4-b27aabd7d594",
+        "emissivePulse": {
+          "period": 5.0,
+          "min": 0.8,
+          "max": 1.1,
+          "curve": [
+            0.85,
+            1.0,
+            0.9,
+            0.95,
+            0.8,
+            1.0
+          ]
+        }
+      }
+    ]
+  },
+  "license": "Generated with Tripo (image to 3D, quad topology, Retopo) from gpt-image-2 concepts for Under the Canopy (art/styles/founding-props.png); split, scaled and toned by tools/props/import_tripo.py (tools/props/founding_props.json)."
+}

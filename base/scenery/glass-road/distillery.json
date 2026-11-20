@@ -1,0 +1,24 @@
+{
+  "id": "scenery.glass-road.distillery",
+  "name": "Glass Road: distillery",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.glass-road.distillery",
+  "light": {
+    "x": -0.3,
+    "y": 6.0,
+    "z": 0,
+    "color": "#8a5cff",
+    "intensity": 0.6,
+    "range": 22,
+    "flicker": {
+      "amount": 0.06,
+      "rate": 0.8
+    }
+  },
+  "blocker": {
+    "width": 9.0,
+    "depth": 9.0,
+    "shape": "ellipse"
+  }
+}

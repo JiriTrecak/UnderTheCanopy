@@ -1,0 +1,529 @@
+{
+  "out": "base/assets/environment/glass-road",
+  "tags": [
+    "glass-road",
+    "beetles",
+    "enchanted-forest",
+    "tripo"
+  ],
+  "license": "Generated with Tripo (image to 3D, quad topology, Retopo) from gpt-image-2 concepts for Under the Canopy (art/styles/glass-road-props.png); split, scaled and toned by tools/props/import_tripo.py (tools/props/glass_road_props.json).",
+  "items": [
+    {
+      "name": "causeway-arch",
+      "id": "asset.models.glass-road.causeway-arch",
+      "title": "Glass Road: causeway arch",
+      "glb": "arch.glb",
+      "axes": [
+        1.0,
+        1.0,
+        1.18
+      ],
+      "width": 14.0,
+      "triangles": 4200,
+      "texture": 2048,
+      "tone": 0.92,
+      "saturation": 0.9,
+      "tags": [
+        "stone",
+        "bridge",
+        "landmark"
+      ],
+      "glow": {
+        "color": [
+          0.55,
+          0.32,
+          1.0
+        ],
+        "strength": 1.7,
+        "hue": "blue",
+        "core": [
+          0.78,
+          0.68,
+          1.0
+        ]
+      },
+      "materials": {
+        "metal": {
+          "hue": [
+            18,
+            58
+          ],
+          "saturation": [
+            0.25,
+            0.9
+          ],
+          "tripoMetal": 0.5
+        },
+        "glossy": {
+          "hue": [
+            245,
+            300
+          ],
+          "saturation": [
+            0.35,
+            1.0
+          ]
+        }
+      },
+      "capabilities": {
+        "vegetationClearance": 2,
+        "materials": [
+          {
+            "material": "tripo_mat_47aa188b-d2ca-4a38-9e98-acf26b92edf1",
+            "emissivePulse": {
+              "period": 3.4,
+              "min": 0.8,
+              "max": 1.15,
+              "curve": [
+                0.85,
+                1.0,
+                0.9,
+                0.95,
+                0.8,
+                1.0
+              ]
+            }
+          }
+        ]
+      },
+      "sockets": {
+        "socket_lamp": [
+          0.0,
+          -1.67,
+          2.5
+        ]
+      }
+    },
+    {
+      "name": "distillery",
+      "id": "asset.models.glass-road.distillery",
+      "title": "Glass Road: distillery",
+      "glb": "distillery.glb",
+      "height": 16.0,
+      "triangles": 10000,
+      "texture": 2048,
+      "tone": 0.92,
+      "saturation": 0.9,
+      "tags": [
+        "substance",
+        "landmark"
+      ],
+      "glow": {
+        "color": [
+          0.55,
+          0.32,
+          1.0
+        ],
+        "strength": 1.5,
+        "hue": "blue",
+        "core": [
+          0.78,
+          0.68,
+          1.0
+        ]
+      },
+      "materials": {
+        "metal": {
+          "hue": [
+            18,
+            58
+          ],
+          "saturation": [
+            0.25,
+            0.9
+          ],
+          "tripoMetal": 0.5
+        },
+        "glossy": {
+          "hue": [
+            245,
+            300
+          ],
+          "saturation": [
+            0.35,
+            1.0
+          ]
+        }
+      },
+      "capabilities": {
+        "vegetationClearance": 4,
+        "materials": [
+          {
+            "material": "tripo_mat_d86a3091-b477-4961-b876-27e8946b9138",
+            "emissivePulse": {
+              "period": 4.2,
+              "min": 0.8,
+              "max": 1.2,
+              "curve": [
+                0.8,
+                0.95,
+                1.0,
+                0.9,
+                0.85,
+                1.0,
+                0.9,
+                0.8
+              ]
+            }
+          }
+        ]
+      },
+      "sockets": {
+        "socket_lamp": [
+          -0.25,
+          0.15,
+          14.2
+        ],
+        "socket_vessels": [
+          -0.3,
+          0.0,
+          8.0
+        ]
+      }
+    },
+    {
+      "name": "lamp-pylon",
+      "id": "asset.models.glass-road.lamp-pylon",
+      "title": "Glass Road: lamp pylon",
+      "glb": "pylon-coil.glb",
+      "pick": {
+        "x": [
+          0.0,
+          0.5
+        ]
+      },
+      "height": 8.5,
+      "triangles": 2500,
+      "texture": 1024,
+      "tone": 0.92,
+      "saturation": 0.9,
+      "tags": [
+        "lantern"
+      ],
+      "glow": {
+        "color": [
+          0.55,
+          0.32,
+          1.0
+        ],
+        "strength": 1.7,
+        "hue": "blue",
+        "core": [
+          0.78,
+          0.68,
+          1.0
+        ]
+      },
+      "materials": {
+        "metal": {
+          "hue": [
+            18,
+            58
+          ],
+          "saturation": [
+            0.25,
+            0.9
+          ],
+          "tripoMetal": 0.5
+        },
+        "glossy": {
+          "hue": [
+            245,
+            300
+          ],
+          "saturation": [
+            0.35,
+            1.0
+          ]
+        }
+      },
+      "capabilities": {
+        "vegetationClearance": 1,
+        "materials": [
+          {
+            "material": "tripo_mat_52608e44-e072-446e-b79d-aa7206db9c42",
+            "emissivePulse": {
+              "period": 3.6,
+              "min": 0.85,
+              "max": 1.15,
+              "curve": [
+                0.9,
+                1.0,
+                0.95,
+                0.85,
+                1.0,
+                0.9
+              ]
+            }
+          }
+        ]
+      },
+      "sockets": {
+        "socket_lamp": [
+          -1.25,
+          -0.78,
+          5.27
+        ]
+      }
+    },
+    {
+      "name": "coil-tower",
+      "id": "asset.models.glass-road.coil-tower",
+      "title": "Glass Road: coil tower",
+      "glb": "pylon-coil.glb",
+      "pick": {
+        "x": [
+          0.5,
+          1.0
+        ]
+      },
+      "height": 6.5,
+      "triangles": 3200,
+      "texture": 1024,
+      "tone": 0.92,
+      "saturation": 0.9,
+      "tags": [
+        "substance",
+        "machine"
+      ],
+      "glow": {
+        "color": [
+          0.55,
+          0.32,
+          1.0
+        ],
+        "strength": 1.7,
+        "hue": "blue",
+        "core": [
+          0.78,
+          0.68,
+          1.0
+        ]
+      },
+      "materials": {
+        "metal": {
+          "hue": [
+            18,
+            58
+          ],
+          "saturation": [
+            0.25,
+            0.9
+          ],
+          "tripoMetal": 0.5
+        },
+        "glossy": {
+          "hue": [
+            245,
+            300
+          ],
+          "saturation": [
+            0.35,
+            1.0
+          ]
+        }
+      },
+      "capabilities": {
+        "vegetationClearance": 2,
+        "materials": [
+          {
+            "material": "tripo_mat_52608e44-e072-446e-b79d-aa7206db9c42",
+            "emissivePulse": {
+              "period": 1.3,
+              "min": 0.55,
+              "max": 1.35,
+              "curve": [
+                0.6,
+                1.0,
+                0.7,
+                0.95,
+                0.5,
+                1.0,
+                0.8,
+                0.65
+              ]
+            }
+          }
+        ]
+      },
+      "sockets": {
+        "socket_arc_left": [
+          -1.66,
+          0.32,
+          6.1
+        ],
+        "socket_arc_right": [
+          1.67,
+          -0.2,
+          6.1
+        ]
+      }
+    },
+    {
+      "name": "toll-house",
+      "id": "asset.models.glass-road.toll-house",
+      "title": "Glass Road: toll house",
+      "glb": "toll-cart.glb",
+      "pick": {
+        "x": [
+          0.0,
+          0.56
+        ]
+      },
+      "width": 10.0,
+      "triangles": 5000,
+      "texture": 2048,
+      "tone": 0.92,
+      "saturation": 0.9,
+      "tags": [
+        "building",
+        "abandoned"
+      ],
+      "glow": {
+        "color": [
+          0.55,
+          0.32,
+          1.0
+        ],
+        "strength": 0.8,
+        "hue": "blue",
+        "core": [
+          0.78,
+          0.68,
+          1.0
+        ]
+      },
+      "materials": {
+        "metal": {
+          "hue": [
+            18,
+            58
+          ],
+          "saturation": [
+            0.25,
+            0.9
+          ],
+          "tripoMetal": 0.5
+        },
+        "glossy": {
+          "hue": [
+            245,
+            300
+          ],
+          "saturation": [
+            0.35,
+            1.0
+          ]
+        }
+      },
+      "capabilities": {
+        "vegetationClearance": 3,
+        "materials": [
+          {
+            "material": "tripo_mat_cd950da3-e511-4e3d-aa4e-3f56ad4d791e",
+            "emissivePulse": {
+              "period": 6.0,
+              "min": 0.5,
+              "max": 0.8,
+              "curve": [
+                0.7,
+                1.0,
+                0.8,
+                0.6,
+                0.9,
+                0.75
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "cart-wreck",
+      "id": "asset.models.glass-road.cart-wreck",
+      "title": "Glass Road: cart wreck",
+      "glb": "toll-cart.glb",
+      "pick": {
+        "x": [
+          0.56,
+          1.0
+        ]
+      },
+      "width": 5.0,
+      "triangles": 3000,
+      "texture": 1024,
+      "tone": 0.92,
+      "saturation": 0.9,
+      "tags": [
+        "cart",
+        "wreck",
+        "substance"
+      ],
+      "glow": {
+        "color": [
+          0.55,
+          0.32,
+          1.0
+        ],
+        "strength": 1.4,
+        "hue": "blue",
+        "core": [
+          0.78,
+          0.68,
+          1.0
+        ]
+      },
+      "materials": {
+        "metal": {
+          "hue": [
+            18,
+            58
+          ],
+          "saturation": [
+            0.25,
+            0.9
+          ],
+          "tripoMetal": 0.5
+        },
+        "glossy": {
+          "hue": [
+            245,
+            300
+          ],
+          "saturation": [
+            0.35,
+            1.0
+          ]
+        }
+      },
+      "capabilities": {
+        "vegetationClearance": 1,
+        "materials": [
+          {
+            "material": "tripo_mat_cd950da3-e511-4e3d-aa4e-3f56ad4d791e",
+            "emissivePulse": {
+              "period": 4.6,
+              "min": 0.7,
+              "max": 1.1,
+              "curve": [
+                0.8,
+                1.0,
+                0.9,
+                0.75,
+                1.0,
+                0.85
+              ]
+            }
+          }
+        ]
+      },
+      "sockets": {
+        "socket_spill": [
+          0.35,
+          -0.64,
+          0.2
+        ]
+      }
+    }
+  ]
+}

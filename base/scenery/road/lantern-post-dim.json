@@ -1,0 +1,25 @@
+{
+  "id": "scenery.road.lantern-post-dim",
+  "name": "Root road: lantern post, guttering",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.road.lantern-post-dim",
+  "light": {
+    "x": -0.47,
+    "y": 3.25,
+    "z": 0,
+    "color": "#ffa040",
+    "intensity": 0.8,
+    "range": 9,
+    "flicker": {
+      "amount": 0.65,
+      "rate": 8.0
+    }
+  },
+  "blocker": {
+    "width": 0.9,
+    "depth": 0.9,
+    "shape": "ellipse",
+    "x": 0.35
+  }
+}

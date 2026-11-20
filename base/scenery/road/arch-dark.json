@@ -1,0 +1,21 @@
+{
+  "id": "scenery.road.arch-dark",
+  "name": "Root road: arch, its lanterns out",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.road.arch-dark",
+  "blockers": [
+    {
+      "width": 1.6,
+      "depth": 1.6,
+      "shape": "ellipse",
+      "x": -4.05
+    },
+    {
+      "width": 1.6,
+      "depth": 1.6,
+      "shape": "ellipse",
+      "x": 4.1
+    }
+  ]
+}

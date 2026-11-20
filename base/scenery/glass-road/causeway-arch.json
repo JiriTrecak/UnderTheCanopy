@@ -1,0 +1,31 @@
+{
+  "id": "scenery.glass-road.causeway-arch",
+  "name": "Glass Road: causeway arch",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.glass-road.causeway-arch",
+  "light": {
+    "x": 0,
+    "y": 2.5,
+    "z": 1.67,
+    "color": "#9b70ff",
+    "intensity": 0.8,
+    "range": 8,
+    "flicker": {
+      "amount": 0.08,
+      "rate": 1.2
+    }
+  },
+  "blockers": [
+    {
+      "width": 4.8,
+      "depth": 3.8,
+      "x": -4.6
+    },
+    {
+      "width": 4.8,
+      "depth": 3.8,
+      "x": 4.6
+    }
+  ]
+}

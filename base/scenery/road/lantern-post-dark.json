@@ -1,0 +1,13 @@
+{
+  "id": "scenery.road.lantern-post-dark",
+  "name": "Root road: lantern post, out",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.road.lantern-post-dark",
+  "blocker": {
+    "width": 0.9,
+    "depth": 0.9,
+    "shape": "ellipse",
+    "x": 0.35
+  }
+}
