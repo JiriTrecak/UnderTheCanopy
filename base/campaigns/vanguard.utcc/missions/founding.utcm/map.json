@@ -1,5 +1,5 @@
 {
-  "biome": "wood-grave",
+  "biome": "enchanted-forest",
   "camps": [
     {
       "id": "mushrooms",
@@ -9,8 +9,8 @@
         "mushrooms.3"
       ],
       "home": {
-        "x": 124,
-        "y": 300
+        "x": 148,
+        "y": 384
       },
       "aggroRange": 4,
       "leash": 8,
@@ -27,8 +27,8 @@
         "bog-toads.3"
       ],
       "home": {
-        "x": 78,
-        "y": 288
+        "x": 82,
+        "y": 397
       },
       "aggroRange": 5,
       "leash": 10,
@@ -42,8 +42,8 @@
         "rootbound.2"
       ],
       "home": {
-        "x": 344,
-        "y": 234
+        "x": 404,
+        "y": 306
       },
       "aggroRange": 5,
       "leash": 10,
@@ -58,8 +58,8 @@
         "hornets.3"
       ],
       "home": {
-        "x": 222,
-        "y": 66
+        "x": 230,
+        "y": 84
       },
       "aggroRange": 6,
       "leash": 9,
@@ -67,152 +67,580 @@
       "fixedDrops": [
         "item.warcaller-standard"
       ]
+    },
+    {
+      "id": "stag",
+      "members": [
+        "stag"
+      ],
+      "home": {
+        "x": 424,
+        "y": 362
+      },
+      "aggroRange": 5,
+      "leash": 10,
+      "aggression": "players",
+      "fixedDrops": [
+        "item.ancient-heartwood"
+      ]
+    },
+    {
+      "id": "sporelings",
+      "members": [
+        "sporelings.1",
+        "sporelings.2"
+      ],
+      "home": {
+        "x": 282,
+        "y": 140
+      },
+      "aggroRange": 5,
+      "leash": 10,
+      "aggression": "players",
+      "lootPool": "loot.camp.easy"
+    },
+    {
+      "id": "falls-wisp",
+      "members": [
+        "falls-wisp"
+      ],
+      "home": {
+        "x": 176,
+        "y": 222
+      },
+      "aggroRange": 2,
+      "leash": 6,
+      "aggression": "passive",
+      "lootPool": "loot.camp.medium"
+    },
+    {
+      "id": "dew",
+      "members": [
+        "dew.1",
+        "dew.2"
+      ],
+      "home": {
+        "x": 424,
+        "y": 442
+      },
+      "aggroRange": 3,
+      "leash": 6,
+      "aggression": "players",
+      "lootPool": "loot.camp.easy"
     }
   ],
   "entities": [
     {
-      "definition": "building.ants.fort",
       "id": "colony.nest",
+      "definition": "building.ants.fort",
       "owner": "player.1",
       "position": {
-        "x": 202.5,
-        "y": 242.5
+        "x": 246.5,
+        "y": 330.5
       },
       "rotation": 0.0,
       "initialState": {
-        "construction": "complete",
         "inventory": {
           "item.nectar": 350
-        }
+        },
+        "construction": "complete"
       }
     },
     {
-      "definition": "unit.ants.queen",
       "id": "queen",
+      "definition": "unit.ants.queen",
       "owner": "player.1",
       "position": {
-        "x": 202,
-        "y": 340
+        "x": 250,
+        "y": 428
       },
-      "rotation": 0.0
+      "rotation": 180
     },
     {
-      "definition": "unit.ants.warrior",
       "id": "raider.1",
+      "definition": "unit.ants.warrior",
       "owner": "player.1",
       "position": {
-        "x": 198,
-        "y": 346
+        "x": 247,
+        "y": 434
       },
-      "rotation": 0.0
+      "rotation": 180
     },
     {
-      "definition": "unit.ants.warrior",
       "id": "raider.2",
+      "definition": "unit.ants.warrior",
       "owner": "player.1",
       "position": {
-        "x": 206,
-        "y": 346
+        "x": 253,
+        "y": 434
       },
-      "rotation": 0.0
+      "rotation": 180
     },
     {
-      "definition": "unit.ants.warrior",
       "id": "raider.3",
-      "owner": "player.1",
-      "position": {
-        "x": 198,
-        "y": 352
-      },
-      "rotation": 0.0
-    },
-    {
       "definition": "unit.ants.warrior",
+      "owner": "player.1",
+      "position": {
+        "x": 247,
+        "y": 439
+      },
+      "rotation": 180
+    },
+    {
       "id": "raider.4",
+      "definition": "unit.ants.warrior",
       "owner": "player.1",
       "position": {
-        "x": 206,
-        "y": 352
+        "x": 253,
+        "y": 439
       },
-      "rotation": 0.0
+      "rotation": 180
     },
     {
-      "definition": "unit.ants.archer",
       "id": "needler.1",
-      "owner": "player.1",
-      "position": {
-        "x": 199,
-        "y": 359
-      },
-      "rotation": 0.0
-    },
-    {
       "definition": "unit.ants.archer",
+      "owner": "player.1",
+      "position": {
+        "x": 247,
+        "y": 444
+      },
+      "rotation": 180
+    },
+    {
       "id": "needler.2",
+      "definition": "unit.ants.archer",
       "owner": "player.1",
       "position": {
-        "x": 205,
-        "y": 359
+        "x": 253,
+        "y": 444
       },
-      "rotation": 0.0
+      "rotation": 180
     },
     {
-      "definition": "unit.ants.settler",
       "id": "worker.1",
+      "definition": "unit.ants.settler",
       "owner": "player.1",
       "position": {
-        "x": 197,
-        "y": 366
+        "x": 247,
+        "y": 446
       },
-      "rotation": 0.0
+      "rotation": 180
     },
     {
-      "definition": "unit.ants.settler",
       "id": "worker.2",
+      "definition": "unit.ants.settler",
       "owner": "player.1",
       "position": {
-        "x": 201,
-        "y": 366
+        "x": 250,
+        "y": 446
       },
-      "rotation": 0.0
+      "rotation": 180
     },
     {
-      "definition": "unit.ants.settler",
       "id": "worker.3",
+      "definition": "unit.ants.settler",
       "owner": "player.1",
       "position": {
-        "x": 205,
-        "y": 366
+        "x": 253,
+        "y": 446
       },
-      "rotation": 0.0
+      "rotation": 180
     },
     {
-      "definition": "unit.ants.settler",
       "id": "worker.4",
-      "owner": "player.1",
-      "position": {
-        "x": 197,
-        "y": 371
-      },
-      "rotation": 0.0
-    },
-    {
       "definition": "unit.ants.settler",
-      "id": "worker.5",
       "owner": "player.1",
       "position": {
-        "x": 201,
-        "y": 371
+        "x": 247,
+        "y": 446
       },
-      "rotation": 0.0
+      "rotation": 180
     },
     {
-      "definition": "building.neutral.corrupted-root",
+      "id": "worker.5",
+      "definition": "unit.ants.settler",
+      "owner": "player.1",
+      "position": {
+        "x": 250,
+        "y": 446
+      },
+      "rotation": 180
+    },
+    {
+      "id": "oleander",
+      "definition": "unit.ants.royal-alchemist",
+      "owner": "player.3",
+      "position": {
+        "x": 40,
+        "y": 334
+      },
+      "rotation": 90,
+      "activation": "script"
+    },
+    {
+      "id": "porter.1",
+      "definition": "unit.ants.settler",
+      "owner": "player.3",
+      "position": {
+        "x": 36,
+        "y": 330
+      },
+      "rotation": 90,
+      "activation": "script"
+    },
+    {
+      "id": "porter.2",
+      "definition": "unit.ants.settler",
+      "owner": "player.3",
+      "position": {
+        "x": 36,
+        "y": 338
+      },
+      "rotation": 90,
+      "activation": "script"
+    },
+    {
+      "id": "alate-sleeper",
+      "definition": "unit.ants.winglancer",
+      "owner": "player.3",
+      "position": {
+        "x": 190,
+        "y": 292
+      },
+      "rotation": 120
+    },
+    {
+      "id": "burrow.ne.1",
+      "definition": "building.ants.barracks",
+      "owner": "player.2",
+      "position": {
+        "x": 389.5,
+        "y": 65.5
+      },
+      "rotation": 0.0,
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "burrow.ne.2",
+      "definition": "building.ants.barracks",
+      "owner": "player.2",
+      "position": {
+        "x": 413.5,
+        "y": 93.5
+      },
+      "rotation": 0.0,
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "spire.ne",
+      "definition": "building.ants.tower",
+      "owner": "player.2",
+      "position": {
+        "x": 349.5,
+        "y": 121.5
+      },
+      "rotation": 0.0,
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "spire.ne.2",
+      "definition": "building.ants.tower",
+      "owner": "player.2",
+      "position": {
+        "x": 339.5,
+        "y": 83.5
+      },
+      "rotation": 0.0,
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "feral.1",
+      "definition": "unit.ants.warrior",
+      "owner": "player.2",
+      "position": {
+        "x": 368,
+        "y": 96
+      },
+      "rotation": 271.1,
+      "appearance": {
+        "scale": 1.08
+      }
+    },
+    {
+      "id": "feral.2",
+      "definition": "unit.ants.warrior",
+      "owner": "player.2",
+      "position": {
+        "x": 374,
+        "y": 102
+      },
+      "rotation": 42.9,
+      "appearance": {
+        "scale": 1.08
+      }
+    },
+    {
+      "id": "feral.3",
+      "definition": "unit.ants.warrior",
+      "owner": "player.2",
+      "position": {
+        "x": 386,
+        "y": 84
+      },
+      "rotation": 336.7,
+      "appearance": {
+        "scale": 1.08
+      }
+    },
+    {
+      "id": "feral.4",
+      "definition": "unit.ants.warrior",
+      "owner": "player.2",
+      "position": {
+        "x": 394,
+        "y": 92
+      },
+      "rotation": 326.0,
+      "appearance": {
+        "scale": 1.08
+      }
+    },
+    {
+      "id": "feral.5",
+      "definition": "unit.ants.archer",
+      "owner": "player.2",
+      "position": {
+        "x": 380,
+        "y": 108
+      },
+      "rotation": 301.8,
+      "appearance": {
+        "scale": 1.08
+      }
+    },
+    {
+      "id": "feral.6",
+      "definition": "unit.ants.archer",
+      "owner": "player.2",
+      "position": {
+        "x": 402,
+        "y": 76
+      },
+      "rotation": 116.2,
+      "appearance": {
+        "scale": 1.08
+      }
+    },
+    {
+      "id": "feral.7",
+      "definition": "unit.ants.burster",
+      "owner": "player.2",
+      "position": {
+        "x": 384,
+        "y": 116
+      },
+      "rotation": 349.0,
+      "appearance": {
+        "scale": 1.08
+      }
+    },
+    {
+      "id": "feral.8",
+      "definition": "unit.ants.warrior",
+      "owner": "player.2",
+      "position": {
+        "x": 354,
+        "y": 112
+      },
+      "rotation": 256.6,
+      "appearance": {
+        "scale": 1.08
+      }
+    },
+    {
+      "id": "feral.9",
+      "definition": "unit.ants.warrior",
+      "owner": "player.2",
+      "position": {
+        "x": 360,
+        "y": 118
+      },
+      "rotation": 133.0,
+      "appearance": {
+        "scale": 1.08
+      }
+    },
+    {
+      "id": "feral.10",
+      "definition": "unit.ants.archer",
+      "owner": "player.2",
+      "position": {
+        "x": 398,
+        "y": 110
+      },
+      "rotation": 99.7,
+      "appearance": {
+        "scale": 1.08
+      }
+    },
+    {
+      "id": "burrow.nw",
+      "definition": "building.ants.barracks",
+      "owner": "player.2",
+      "position": {
+        "x": 77.5,
+        "y": 77.5
+      },
+      "rotation": 0.0,
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "spire.nw",
+      "definition": "building.ants.tower",
+      "owner": "player.2",
+      "position": {
+        "x": 109.5,
+        "y": 129.5
+      },
+      "rotation": 0.0,
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "feral.11",
+      "definition": "unit.ants.warrior",
+      "owner": "player.2",
+      "position": {
+        "x": 92,
+        "y": 110
+      },
+      "rotation": 51.5,
+      "appearance": {
+        "scale": 1.08
+      }
+    },
+    {
+      "id": "feral.12",
+      "definition": "unit.ants.warrior",
+      "owner": "player.2",
+      "position": {
+        "x": 98,
+        "y": 104
+      },
+      "rotation": 91.8,
+      "appearance": {
+        "scale": 1.08
+      }
+    },
+    {
+      "id": "feral.13",
+      "definition": "unit.ants.warrior",
+      "owner": "player.2",
+      "position": {
+        "x": 74,
+        "y": 108
+      },
+      "rotation": 11.0,
+      "appearance": {
+        "scale": 1.08
+      }
+    },
+    {
+      "id": "feral.14",
+      "definition": "unit.ants.archer",
+      "owner": "player.2",
+      "position": {
+        "x": 88,
+        "y": 118
+      },
+      "rotation": 267.9,
+      "appearance": {
+        "scale": 1.08
+      }
+    },
+    {
+      "id": "feral.15",
+      "definition": "unit.ants.warrior",
+      "owner": "player.2",
+      "position": {
+        "x": 106,
+        "y": 122
+      },
+      "rotation": 233.7,
+      "appearance": {
+        "scale": 1.08
+      }
+    },
+    {
+      "id": "feral.16",
+      "definition": "unit.ants.burster",
+      "owner": "player.2",
+      "position": {
+        "x": 102,
+        "y": 90
+      },
+      "rotation": 157.1,
+      "appearance": {
+        "scale": 1.08
+      }
+    },
+    {
+      "id": "feral.meadow.1",
+      "definition": "unit.ants.warrior",
+      "owner": "player.2",
+      "position": {
+        "x": 310,
+        "y": 120
+      },
+      "rotation": 151.5,
+      "appearance": {
+        "scale": 1.08
+      }
+    },
+    {
+      "id": "feral.meadow.2",
+      "definition": "unit.ants.warrior",
+      "owner": "player.2",
+      "position": {
+        "x": 318,
+        "y": 123
+      },
+      "rotation": 109.3,
+      "appearance": {
+        "scale": 1.08
+      }
+    },
+    {
+      "id": "feral.meadow.3",
+      "definition": "unit.ants.archer",
+      "owner": "player.2",
+      "position": {
+        "x": 314,
+        "y": 115
+      },
+      "rotation": 124.4,
+      "appearance": {
+        "scale": 1.08
+      }
+    },
+    {
       "id": "substance-spring",
+      "definition": "building.neutral.corrupted-root",
       "owner": "none",
       "position": {
-        "x": 259.5,
-        "y": 231.5
+        "x": 325.5,
+        "y": 315.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -220,12 +648,12 @@
       }
     },
     {
-      "definition": "building.ants.barracks",
-      "id": "burrow.ne.1",
-      "owner": "player.2",
+      "id": "substance.bog",
+      "definition": "building.neutral.corrupted-root",
+      "owner": "none",
       "position": {
-        "x": 315.5,
-        "y": 71.5
+        "x": 113.5,
+        "y": 383.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -233,11 +661,37 @@
       }
     },
     {
-      "definition": "building.ants.barracks",
-      "id": "burrow.ne.2",
-      "owner": "player.2",
+      "id": "substance.roots",
+      "definition": "building.neutral.corrupted-root",
+      "owner": "none",
       "position": {
-        "x": 343.5,
+        "x": 403.5,
+        "y": 281.5
+      },
+      "rotation": 0.0,
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "substance.meadow",
+      "definition": "building.neutral.corrupted-root",
+      "owner": "none",
+      "position": {
+        "x": 277.5,
+        "y": 145.5
+      },
+      "rotation": 0.0,
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "substance.den",
+      "definition": "building.neutral.corrupted-root",
+      "owner": "none",
+      "position": {
+        "x": 113.5,
         "y": 95.5
       },
       "rotation": 0.0,
@@ -246,12 +700,12 @@
       }
     },
     {
-      "definition": "building.ants.tower",
-      "id": "spire.ne",
-      "owner": "player.2",
+      "id": "substance.ridge",
+      "definition": "building.neutral.corrupted-root",
+      "owner": "none",
       "position": {
-        "x": 299.5,
-        "y": 115.5
+        "x": 375.5,
+        "y": 57.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -259,12 +713,12 @@
       }
     },
     {
-      "definition": "building.ants.barracks",
-      "id": "burrow.nw",
-      "owner": "player.2",
+      "id": "substance.stag",
+      "definition": "building.neutral.corrupted-root",
+      "owner": "none",
       "position": {
-        "x": 83.5,
-        "y": 87.5
+        "x": 417.5,
+        "y": 347.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -272,208 +726,12 @@
       }
     },
     {
-      "definition": "building.ants.tower",
-      "id": "spire.nw",
-      "owner": "player.2",
-      "position": {
-        "x": 115.5,
-        "y": 111.5
-      },
-      "rotation": 0.0,
-      "initialState": {
-        "construction": "complete"
-      }
-    },
-    {
-      "definition": "unit.ants.warrior",
-      "id": "feral.1",
-      "owner": "player.2",
-      "position": {
-        "x": 302,
-        "y": 92
-      },
-      "rotation": 148.69893907698219
-    },
-    {
-      "definition": "unit.ants.warrior",
-      "id": "feral.2",
-      "owner": "player.2",
-      "position": {
-        "x": 306,
-        "y": 96
-      },
-      "rotation": 40.95548255026539
-    },
-    {
-      "definition": "unit.ants.warrior",
-      "id": "feral.3",
-      "owner": "player.2",
-      "position": {
-        "x": 326,
-        "y": 86
-      },
-      "rotation": 282.2160825347991
-    },
-    {
-      "definition": "unit.ants.warrior",
-      "id": "feral.4",
-      "owner": "player.2",
-      "position": {
-        "x": 330,
-        "y": 90
-      },
-      "rotation": 64.75474644401419
-    },
-    {
-      "definition": "unit.ants.archer",
-      "id": "feral.5",
-      "owner": "player.2",
-      "position": {
-        "x": 316,
-        "y": 104
-      },
-      "rotation": 80.29631497033071
-    },
-    {
-      "definition": "unit.ants.archer",
-      "id": "feral.6",
-      "owner": "player.2",
-      "position": {
-        "x": 340,
-        "y": 72
-      },
-      "rotation": 270.8876823324235
-    },
-    {
-      "definition": "unit.ants.burster",
-      "id": "feral.7",
-      "owner": "player.2",
-      "position": {
-        "x": 322,
-        "y": 112
-      },
-      "rotation": 137.37653178549263
-    },
-    {
-      "definition": "unit.ants.warrior",
-      "id": "feral.8",
-      "owner": "player.2",
-      "position": {
-        "x": 290,
-        "y": 125
-      },
-      "rotation": 163.1252379793286
-    },
-    {
-      "definition": "unit.ants.warrior",
-      "id": "feral.9",
-      "owner": "player.2",
-      "position": {
-        "x": 296,
-        "y": 124
-      },
-      "rotation": 94.69924984664178
-    },
-    {
-      "definition": "unit.ants.warrior",
-      "id": "feral.10",
-      "owner": "player.2",
-      "position": {
-        "x": 92,
-        "y": 104
-      },
-      "rotation": 65.84753645405367
-    },
-    {
-      "definition": "unit.ants.warrior",
-      "id": "feral.11",
-      "owner": "player.2",
-      "position": {
-        "x": 98,
-        "y": 100
-      },
-      "rotation": 204.782670632896
-    },
-    {
-      "definition": "unit.ants.warrior",
-      "id": "feral.12",
-      "owner": "player.2",
-      "position": {
-        "x": 70,
-        "y": 104
-      },
-      "rotation": 202.55909534519026
-    },
-    {
-      "definition": "unit.ants.archer",
-      "id": "feral.13",
-      "owner": "player.2",
-      "position": {
-        "x": 86,
-        "y": 112
-      },
-      "rotation": 200.60429825338585
-    },
-    {
-      "definition": "unit.ants.warrior",
-      "id": "feral.14",
-      "owner": "player.2",
-      "position": {
-        "x": 112,
-        "y": 128
-      },
-      "rotation": 238.68466988950019
-    },
-    {
-      "definition": "unit.ants.royal-alchemist",
-      "id": "oleander",
-      "owner": "player.3",
-      "position": {
-        "x": 40,
-        "y": 238
-      },
-      "rotation": 90.0,
-      "activation": "script"
-    },
-    {
-      "definition": "unit.ants.settler",
-      "id": "porter.1",
-      "owner": "player.3",
-      "position": {
-        "x": 36,
-        "y": 233
-      },
-      "rotation": 90.0,
-      "activation": "script"
-    },
-    {
-      "definition": "unit.ants.settler",
-      "id": "porter.2",
-      "owner": "player.3",
-      "position": {
-        "x": 42,
-        "y": 242
-      },
-      "rotation": 90.0,
-      "activation": "script"
-    },
-    {
-      "definition": "unit.ants.winglancer",
-      "id": "alate-sleeper",
-      "owner": "player.3",
-      "position": {
-        "x": 148,
-        "y": 212
-      },
-      "rotation": 120.0
-    },
-    {
-      "definition": "building.neutral.sap-spring",
       "id": "sap-spring",
+      "definition": "building.neutral.sap-spring",
       "owner": "none",
       "position": {
-        "x": 146.5,
-        "y": 346.5
+        "x": 184.5,
+        "y": 426.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -481,16 +739,15 @@
       }
     },
     {
-      "definition": "building.neutral.merchant",
       "id": "peddler",
+      "definition": "building.neutral.merchant",
       "owner": "none",
       "position": {
-        "x": 306.5,
-        "y": 314.5
+        "x": 360.5,
+        "y": 404.5
       },
       "rotation": 0.0,
       "initialState": {
-        "construction": "complete",
         "wares": [
           {
             "item": "item.resin-salve",
@@ -546,47 +803,46 @@
             ],
             "stock": 1,
             "restockTicks": 4800
+          },
+          {
+            "item": "item.firefly-pendant",
+            "price": [
+              {
+                "item": "item.nectar",
+                "amount": 175
+              }
+            ],
+            "stock": 1,
+            "restockTicks": 9600
           }
-        ]
+        ],
+        "construction": "complete"
       }
     },
     {
-      "definition": "building.neutral.amber-cache",
       "id": "falls-cache",
+      "definition": "building.neutral.amber-cache",
       "owner": "none",
       "position": {
-        "x": 154.5,
-        "y": 134.5
+        "x": 166.5,
+        "y": 220.5
       },
       "rotation": 0.0,
       "initialState": {
-        "construction": "complete",
         "inventory": {
           "item.quickstep-spurs": 1,
           "item.restoration-draught": 1
-        }
+        },
+        "construction": "complete"
       }
     },
     {
-      "definition": "building.neutral.rubble",
       "id": "nook-rubble",
-      "owner": "none",
-      "position": {
-        "x": 334.5,
-        "y": 314.5
-      },
-      "rotation": 90.0,
-      "initialState": {
-        "construction": "complete"
-      }
-    },
-    {
       "definition": "building.neutral.rubble",
-      "id": "nook-rubble.2",
       "owner": "none",
       "position": {
-        "x": 334.5,
-        "y": 326.5
+        "x": 394.5,
+        "y": 428.5
       },
       "rotation": 90.0,
       "initialState": {
@@ -594,12 +850,25 @@
       }
     },
     {
-      "definition": "building.neutral.dew-spring",
-      "id": "nook-spring",
+      "id": "nook-rubble.2",
+      "definition": "building.neutral.rubble",
       "owner": "none",
       "position": {
-        "x": 366.5,
-        "y": 346.5
+        "x": 408.5,
+        "y": 432.5
+      },
+      "rotation": 90.0,
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "nook-spring",
+      "definition": "building.neutral.dew-spring",
+      "owner": "none",
+      "position": {
+        "x": 428.5,
+        "y": 438.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -607,38 +876,38 @@
       }
     },
     {
-      "definition": "item.moon-dew",
       "id": "nook-dew",
+      "definition": "item.moon-dew",
       "owner": "none",
       "position": {
-        "x": 350,
-        "y": 338
+        "x": 422,
+        "y": 435
       },
-      "rotation": 0.0
+      "rotation": 0
     },
     {
-      "definition": "building.neutral.amber-cache",
       "id": "road-cache",
+      "definition": "building.neutral.amber-cache",
       "owner": "none",
       "position": {
-        "x": 190.5,
-        "y": 330.5
+        "x": 234.5,
+        "y": 418.5
       },
       "rotation": 0.0,
       "initialState": {
-        "construction": "complete",
         "inventory": {
           "item.resin-salve": 1
-        }
+        },
+        "construction": "complete"
       }
     },
     {
-      "definition": "building.neutral.seed-pod",
       "id": "road-pod.1",
+      "definition": "building.neutral.seed-pod",
       "owner": "none",
       "position": {
-        "x": 222.5,
-        "y": 350.5
+        "x": 264.5,
+        "y": 416.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -646,25 +915,12 @@
       }
     },
     {
-      "definition": "building.neutral.seed-pod",
       "id": "road-pod.2",
-      "owner": "none",
-      "position": {
-        "x": 190.5,
-        "y": 370.5
-      },
-      "rotation": 0.0,
-      "initialState": {
-        "construction": "complete"
-      }
-    },
-    {
       "definition": "building.neutral.seed-pod",
-      "id": "roots-pod",
       "owner": "none",
       "position": {
-        "x": 362.5,
-        "y": 234.5
+        "x": 234.5,
+        "y": 440.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -672,209 +928,383 @@
       }
     },
     {
-      "definition": "building.neutral.supply-crate",
-      "id": "den-crate",
+      "id": "roots-pod",
+      "definition": "building.neutral.seed-pod",
       "owner": "none",
       "position": {
-        "x": 98.5,
-        "y": 74.5
+        "x": 424.5,
+        "y": 304.5
       },
       "rotation": 0.0,
       "initialState": {
-        "construction": "complete",
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "hollow-pod",
+      "definition": "building.neutral.seed-pod",
+      "owner": "none",
+      "position": {
+        "x": 176.5,
+        "y": 420.5
+      },
+      "rotation": 0.0,
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "meadow-pod",
+      "definition": "building.neutral.seed-pod",
+      "owner": "none",
+      "position": {
+        "x": 328.5,
+        "y": 148.5
+      },
+      "rotation": 0.0,
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "den-crate",
+      "definition": "building.neutral.supply-crate",
+      "owner": "none",
+      "position": {
+        "x": 62.5,
+        "y": 98.5
+      },
+      "rotation": 0.0,
+      "initialState": {
         "inventory": {
           "item.trailkeeper-flask": 1
-        }
-      }
-    },
-    {
-      "definition": "building.neutral.seed-pod",
-      "id": "hollow-pod",
-      "owner": "none",
-      "position": {
-        "x": 134.5,
-        "y": 338.5
-      },
-      "rotation": 0.0,
-      "initialState": {
+        },
         "construction": "complete"
       }
     },
     {
-      "definition": "unit.ants.warrior",
       "id": "stray.1",
-      "owner": "player.4",
-      "position": {
-        "x": 56,
-        "y": 346
-      },
-      "rotation": 45.0
-    },
-    {
       "definition": "unit.ants.warrior",
+      "owner": "player.4",
+      "position": {
+        "x": 48,
+        "y": 433
+      },
+      "rotation": 45
+    },
+    {
       "id": "stray.2",
+      "definition": "unit.ants.warrior",
       "owner": "player.4",
       "position": {
-        "x": 68,
-        "y": 350
+        "x": 57,
+        "y": 435
       },
-      "rotation": 161.6
+      "rotation": 160
     },
     {
-      "definition": "unit.ants.archer",
       "id": "stray.3",
+      "definition": "unit.ants.archer",
       "owner": "player.4",
       "position": {
-        "x": 60,
-        "y": 358
+        "x": 53,
+        "y": 441
       },
-      "rotation": 288.4
+      "rotation": 290
     },
     {
-      "definition": "building.neutral.supply-crate",
       "id": "strays-crate",
+      "definition": "building.neutral.supply-crate",
       "owner": "none",
       "position": {
-        "x": 74.5,
-        "y": 362.5
+        "x": 62.5,
+        "y": 428.5
       },
       "rotation": 0.0,
       "initialState": {
-        "construction": "complete",
         "inventory": {
           "item.resin-salve": 1
-        }
+        },
+        "construction": "complete"
       }
     },
     {
-      "definition": "unit.neutral.capling",
       "id": "mushrooms.1",
-      "owner": "none",
-      "position": {
-        "x": 118,
-        "y": 296
-      },
-      "rotation": 33.7
-    },
-    {
       "definition": "unit.neutral.capling",
+      "owner": "none",
+      "position": {
+        "x": 143,
+        "y": 382
+      },
+      "rotation": 290.2
+    },
+    {
       "id": "mushrooms.2",
+      "definition": "unit.neutral.capling",
       "owner": "none",
       "position": {
-        "x": 130,
-        "y": 296
+        "x": 153,
+        "y": 382
       },
-      "rotation": 146.3
+      "rotation": 285.8
     },
     {
-      "definition": "unit.neutral.puffcap",
       "id": "mushrooms.3",
+      "definition": "unit.neutral.puffcap",
       "owner": "none",
       "position": {
-        "x": 124,
-        "y": 305
+        "x": 148,
+        "y": 389
       },
-      "rotation": 270.0
+      "rotation": 279.4
     },
     {
-      "definition": "unit.neutral.young-toad",
       "id": "bog-toads.1",
+      "definition": "unit.neutral.young-toad",
       "owner": "none",
       "position": {
-        "x": 74,
-        "y": 282
+        "x": 78,
+        "y": 394
       },
-      "rotation": 56.3
+      "rotation": 76.6
     },
     {
-      "definition": "unit.neutral.tree-frog",
       "id": "bog-toads.2",
-      "owner": "none",
-      "position": {
-        "x": 80,
-        "y": 290
-      },
-      "rotation": 225.0
-    },
-    {
-      "definition": "unit.neutral.tadpole-spirit",
-      "id": "bog-toads.3",
+      "definition": "unit.neutral.tree-frog",
       "owner": "none",
       "position": {
         "x": 86,
-        "y": 296
+        "y": 398
       },
-      "rotation": 225.0
+      "rotation": 86.3
     },
     {
-      "definition": "unit.neutral.rootling",
+      "id": "bog-toads.3",
+      "definition": "unit.neutral.tadpole-spirit",
+      "owner": "none",
+      "position": {
+        "x": 80,
+        "y": 400
+      },
+      "rotation": 179.0
+    },
+    {
       "id": "rootbound.1",
+      "definition": "unit.neutral.rootling",
       "owner": "none",
       "position": {
-        "x": 338,
-        "y": 236
+        "x": 399,
+        "y": 306
       },
-      "rotation": 341.6
+      "rotation": 198.8
     },
     {
-      "definition": "unit.neutral.old-root",
       "id": "rootbound.2",
+      "definition": "unit.neutral.old-root",
       "owner": "none",
       "position": {
-        "x": 350,
-        "y": 232
+        "x": 409,
+        "y": 304
       },
-      "rotation": 161.6
+      "rotation": 111.3
     },
     {
-      "definition": "unit.neutral.hornet-guard",
       "id": "hornets.1",
+      "definition": "unit.neutral.hornet-guard",
       "owner": "none",
       "position": {
-        "x": 214,
-        "y": 72
+        "x": 224,
+        "y": 89
       },
-      "rotation": 323.1
+      "rotation": 167.5
     },
     {
-      "definition": "unit.neutral.hornet-guard",
       "id": "hornets.2",
+      "definition": "unit.neutral.hornet-guard",
+      "owner": "none",
+      "position": {
+        "x": 236,
+        "y": 89
+      },
+      "rotation": 93.6
+    },
+    {
+      "id": "hornets.3",
+      "definition": "unit.neutral.nest-mother",
       "owner": "none",
       "position": {
         "x": 230,
-        "y": 72
+        "y": 80
       },
-      "rotation": 216.9
+      "rotation": 330.4
     },
     {
-      "definition": "unit.neutral.nest-mother",
-      "id": "hornets.3",
+      "id": "stag",
+      "definition": "unit.neutral.hollow-stag",
       "owner": "none",
       "position": {
-        "x": 222,
-        "y": 62
+        "x": 424,
+        "y": 362
       },
-      "rotation": 90.0
+      "rotation": 200
+    },
+    {
+      "id": "sporelings.1",
+      "definition": "unit.neutral.violet-sporeling",
+      "owner": "none",
+      "position": {
+        "x": 279,
+        "y": 140
+      },
+      "rotation": 67.8
+    },
+    {
+      "id": "sporelings.2",
+      "definition": "unit.neutral.violet-sporeling",
+      "owner": "none",
+      "position": {
+        "x": 285,
+        "y": 143
+      },
+      "rotation": 5.9
+    },
+    {
+      "id": "falls-wisp",
+      "definition": "unit.neutral.willow-wisp",
+      "owner": "none",
+      "position": {
+        "x": 176,
+        "y": 222
+      },
+      "rotation": 321.9
+    },
+    {
+      "id": "dew.1",
+      "definition": "unit.neutral.dew-sprite",
+      "owner": "none",
+      "position": {
+        "x": 424,
+        "y": 442
+      },
+      "rotation": 223.1
+    },
+    {
+      "id": "dew.2",
+      "definition": "unit.neutral.dew-sprite",
+      "owner": "none",
+      "position": {
+        "x": 428,
+        "y": 439
+      },
+      "rotation": 284.2
     }
   ],
-  "playerStarts": [],
-  "size": 416,
-  "playable": {
-    "x": 32,
-    "z": 32,
-    "width": 352,
-    "height": 352
-  },
-  "landscape": {
-    "environment": {
-      "hour": 9.0,
-      "playing": false,
-      "weather": {
-        "kind": "clear"
+  "size": 480,
+  "bases": [
+    {
+      "id": "base.glade",
+      "kind": "expansion",
+      "x": 246.5,
+      "z": 330.5,
+      "turn": "n",
+      "fruit": "building.neutral.physalis",
+      "decal": {
+        "set": "bases",
+        "piece": "pad"
+      }
+    },
+    {
+      "id": "base.glade-west",
+      "kind": "expansion",
+      "x": 204.5,
+      "z": 352.5,
+      "turn": "n",
+      "fruit": "building.neutral.physalis",
+      "decal": {
+        "set": "bases",
+        "piece": "pad"
+      }
+    },
+    {
+      "id": "base.bog",
+      "kind": "expansion",
+      "x": 110.5,
+      "z": 392.5,
+      "turn": "n",
+      "fruit": "building.neutral.physalis",
+      "decal": {
+        "set": "bases",
+        "piece": "pad"
+      }
+    },
+    {
+      "id": "base.rootbound",
+      "kind": "expansion",
+      "x": 414.5,
+      "z": 296.5,
+      "turn": "n",
+      "fruit": "building.neutral.physalis",
+      "decal": {
+        "set": "bases",
+        "piece": "pad"
+      }
+    },
+    {
+      "id": "base.meadow",
+      "kind": "expansion",
+      "x": 298.5,
+      "z": 134.5,
+      "turn": "n",
+      "fruit": "building.neutral.physalis",
+      "decal": {
+        "set": "bases",
+        "piece": "pad"
+      }
+    },
+    {
+      "id": "base.den",
+      "kind": "expansion",
+      "x": 110.5,
+      "z": 112.5,
+      "turn": "n",
+      "fruit": "building.neutral.physalis",
+      "decal": {
+        "set": "bases",
+        "piece": "pad"
       }
     }
-  },
+  ],
   "mission": {
+    "objectives": [
+      {
+        "id": "colony",
+        "title": "objective.founding.colony.title",
+        "description": "objective.founding.colony.description"
+      },
+      {
+        "id": "burrows",
+        "title": "objective.founding.burrows.title",
+        "description": "objective.founding.burrows.description"
+      },
+      {
+        "id": "spring",
+        "title": "objective.founding.spring.title",
+        "optional": true,
+        "description": "objective.founding.spring.description"
+      },
+      {
+        "id": "strays",
+        "title": "objective.founding.strays.title",
+        "optional": true,
+        "description": "objective.founding.strays.description"
+      },
+      {
+        "id": "hoard",
+        "title": "objective.founding.hoard.title",
+        "optional": true,
+        "description": "objective.founding.hoard.description"
+      }
+    ],
     "players": [
       {
         "player": 2,
@@ -970,251 +1400,199 @@
         }
       }
     ],
-    "objectives": [
-      {
-        "id": "colony",
-        "title": "objective.founding.colony.title",
-        "description": "objective.founding.colony.description"
-      },
-      {
-        "id": "burrows",
-        "title": "objective.founding.burrows.title",
-        "description": "objective.founding.burrows.description"
-      },
-      {
-        "id": "spring",
-        "title": "objective.founding.spring.title",
-        "optional": true,
-        "description": "objective.founding.spring.description"
-      },
-      {
-        "id": "strays",
-        "title": "objective.founding.strays.title",
-        "optional": true,
-        "description": "objective.founding.strays.description"
-      },
-      {
-        "id": "hoard",
-        "title": "objective.founding.hoard.title",
-        "optional": true,
-        "description": "objective.founding.hoard.description"
-      }
-    ],
-    "cameras": [
-      {
-        "id": "arrival",
-        "x": 203,
-        "y": 330,
-        "height": 3,
-        "distance": 62,
-        "pitch": 13,
-        "yaw": 172,
-        "fov": 24
-      },
-      {
-        "id": "glade-mouth",
-        "x": 220,
-        "y": 280,
-        "height": 2,
-        "distance": 72,
-        "pitch": 26,
-        "yaw": 250,
-        "fov": 36
-      },
-      {
-        "id": "glade-wide",
-        "x": 204,
-        "y": 244,
-        "height": 0,
-        "distance": 130,
-        "pitch": 34,
-        "yaw": 150,
-        "fov": 40
-      },
-      {
-        "id": "west-road",
-        "x": 52,
-        "y": 238,
-        "height": 4,
-        "distance": 52,
-        "pitch": 20,
-        "yaw": 104,
-        "fov": 30
-      },
-      {
-        "id": "spring",
-        "x": 260,
-        "y": 232,
-        "height": 1,
-        "distance": 40,
-        "pitch": 22,
-        "yaw": 200,
-        "fov": 38
-      },
-      {
-        "id": "victory",
-        "x": 202,
-        "y": 244,
-        "height": 0,
-        "distance": 104,
-        "pitch": 42,
-        "yaw": 20,
-        "fov": 40
-      }
-    ],
     "regions": [
       {
         "id": "rise",
-        "x": 237,
-        "y": 272,
-        "radius": 6
+        "x": 284,
+        "y": 360,
+        "radius": 7
       },
       {
         "id": "glade",
-        "x": 200,
-        "y": 258,
-        "radius": 48
+        "x": 250,
+        "y": 330,
+        "radius": 62
       },
       {
         "id": "sap",
-        "x": 140,
-        "y": 348,
+        "x": 186,
+        "y": 428,
         "radius": 16
       },
       {
         "id": "merchant",
-        "x": 306,
-        "y": 316,
-        "radius": 18
+        "x": 360,
+        "y": 410,
+        "radius": 20
       },
       {
         "id": "bog",
-        "x": 78,
-        "y": 290,
-        "radius": 24
-      },
-      {
-        "id": "roots",
-        "x": 346,
-        "y": 230,
-        "radius": 22
-      },
-      {
-        "id": "hornets",
-        "x": 224,
-        "y": 76,
+        "x": 100,
+        "y": 398,
         "radius": 26
       },
       {
+        "id": "roots",
+        "x": 412,
+        "y": 300,
+        "radius": 24
+      },
+      {
+        "id": "hornets",
+        "x": 230,
+        "y": 84,
+        "radius": 30
+      },
+      {
         "id": "falls",
-        "x": 157,
-        "y": 141,
+        "x": 168,
+        "y": 222,
         "radius": 10
       },
       {
         "id": "bridge",
-        "x": 96,
-        "y": 172,
-        "radius": 14
+        "x": 108,
+        "y": 210,
+        "radius": 16
       },
       {
         "id": "ridge",
-        "x": 322,
-        "y": 86,
-        "radius": 40
+        "x": 380,
+        "y": 92,
+        "radius": 46
       },
       {
         "id": "den",
-        "x": 88,
-        "y": 92,
-        "radius": 36
+        "x": 92,
+        "y": 100,
+        "radius": 40
       },
       {
         "id": "spring",
-        "x": 260,
-        "y": 232,
+        "x": 326,
+        "y": 316,
         "radius": 16
       },
       {
         "id": "nook",
-        "x": 360,
-        "y": 342,
+        "x": 428,
+        "y": 438,
         "radius": 14
       },
       {
         "id": "mushrooms",
-        "x": 124,
-        "y": 300,
+        "x": 148,
+        "y": 384,
         "radius": 16
       },
       {
         "id": "alate-near",
-        "x": 148,
-        "y": 212,
+        "x": 190,
+        "y": 292,
         "radius": 16
       },
       {
         "id": "west",
         "x": 40,
-        "y": 238,
+        "y": 334,
         "radius": 10
       },
       {
         "id": "meet",
-        "x": 168,
-        "y": 238,
+        "x": 176,
+        "y": 334,
         "radius": 8
       },
       {
         "id": "front",
-        "x": 214,
-        "y": 214,
+        "x": 252,
+        "y": 272,
         "radius": 10
       },
       {
         "id": "strays",
-        "x": 62,
-        "y": 352,
+        "x": 52,
+        "y": 436,
         "radius": 18
+      }
+    ],
+    "cameras": [
+      {
+        "id": "arrival",
+        "x": 251,
+        "y": 422,
+        "height": 3,
+        "distance": 62,
+        "pitch": 13,
+        "yaw": 178.9,
+        "fov": 24
+      },
+      {
+        "id": "glade-mouth",
+        "x": 278,
+        "y": 358,
+        "height": 2,
+        "distance": 72,
+        "pitch": 26,
+        "yaw": 60.3,
+        "fov": 36.0
+      },
+      {
+        "id": "glade-wide",
+        "x": 246.5,
+        "y": 330.5,
+        "height": 0,
+        "distance": 130,
+        "pitch": 34,
+        "yaw": 28.6,
+        "fov": 40
+      },
+      {
+        "id": "west-road",
+        "x": 54,
+        "y": 334,
+        "height": 4,
+        "distance": 52,
+        "pitch": 20,
+        "yaw": 80.1,
+        "fov": 30
+      },
+      {
+        "id": "spring",
+        "x": 326,
+        "y": 316,
+        "height": 1.0,
+        "distance": 40,
+        "pitch": 22,
+        "yaw": 319.1,
+        "fov": 36.0
+      },
+      {
+        "id": "victory",
+        "x": 246.5,
+        "y": 330.5,
+        "height": 0,
+        "distance": 104,
+        "pitch": 42,
+        "yaw": 11.3,
+        "fov": 40
       }
     ]
   },
-  "bases": [
-    {
-      "id": "base.1",
-      "kind": "expansion",
-      "x": 202.5,
-      "z": 242.5,
-      "turn": "n",
-      "fruit": "building.neutral.physalis",
-      "decal": {
-        "set": "bases",
-        "piece": "pad"
-      }
-    },
-    {
-      "id": "base.2",
-      "kind": "expansion",
-      "x": 162.5,
-      "z": 226.5,
-      "turn": "s",
-      "fruit": "building.neutral.physalis",
-      "decal": {
-        "set": "bases",
-        "piece": "pad"
-      }
-    },
-    {
-      "id": "base.4",
-      "kind": "expansion",
-      "x": 66.5,
-      "z": 334.5,
-      "turn": "n",
-      "fruit": "building.neutral.physalis",
-      "decal": {
-        "set": "bases",
-        "piece": "pad"
-      }
+  "landscape": {
+    "environment": {
+      "hour": 9.0,
+      "playing": false,
+      "weather": {
+        "kind": "clear"
+      },
+      "atmosphere": "atmosphere.enchanted-forest-morning"
     }
-  ]
+  },
+  "playable": {
+    "x": 32,
+    "z": 32,
+    "width": 416,
+    "height": 416
+  }
 }

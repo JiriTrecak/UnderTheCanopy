@@ -1,5 +1,5 @@
 {
-  "biome": "wood-grave",
+  "biome": "enchanted-forest",
   "camps": [
     {
       "id": "glade",
@@ -9,11 +9,11 @@
         "glade.2"
       ],
       "home": {
-        "x": 66.0,
-        "y": 66.0
+        "x": 74,
+        "y": 84
       },
       "aggroRange": 5,
-      "leash": 12,
+      "leash": 10,
       "aggression": "players",
       "lootPool": "loot.camp.easy"
     },
@@ -24,11 +24,11 @@
         "hornets.1"
       ],
       "home": {
-        "x": 196.0,
-        "y": 62.0
+        "x": 196,
+        "y": 92
       },
-      "aggroRange": 5,
-      "leash": 12,
+      "aggroRange": 6,
+      "leash": 9,
       "aggression": "players",
       "fixedDrops": [
         "item.warcaller-standard"
@@ -42,11 +42,11 @@
         "bog.2"
       ],
       "home": {
-        "x": 214.0,
-        "y": 348.0
+        "x": 210,
+        "y": 434
       },
       "aggroRange": 5,
-      "leash": 12,
+      "leash": 10,
       "aggression": "players",
       "fixedDrops": [
         "item.restoration-draught"
@@ -59,11 +59,11 @@
         "briar.1"
       ],
       "home": {
-        "x": 368.0,
-        "y": 250.0
+        "x": 468,
+        "y": 314
       },
-      "aggroRange": 6,
-      "leash": 13,
+      "aggroRange": 5,
+      "leash": 10,
       "aggression": "players",
       "lootPool": "loot.camp.medium"
     },
@@ -75,25 +75,55 @@
         "stag.2"
       ],
       "home": {
-        "x": 362.0,
-        "y": 364.0
+        "x": 470,
+        "y": 476
       },
-      "aggroRange": 6,
-      "leash": 14,
+      "aggroRange": 5,
+      "leash": 10,
       "aggression": "players",
       "fixedDrops": [
         "item.royal-crest"
       ]
+    },
+    {
+      "id": "shrine",
+      "members": [
+        "shrine.0",
+        "shrine.1"
+      ],
+      "home": {
+        "x": 150,
+        "y": 54
+      },
+      "aggroRange": 3,
+      "leash": 8,
+      "aggression": "passive",
+      "lootPool": "loot.camp.medium"
+    },
+    {
+      "id": "graveyard",
+      "members": [
+        "graveyard.0",
+        "graveyard.1"
+      ],
+      "home": {
+        "x": 266,
+        "y": 256
+      },
+      "aggroRange": 5,
+      "leash": 10,
+      "aggression": "players",
+      "lootPool": "loot.camp.easy"
     }
   ],
   "entities": [
     {
-      "definition": "building.ants.fort",
       "id": "camp.nest",
+      "definition": "building.ants.fort",
       "owner": "player.1",
       "position": {
-        "x": 98.5,
-        "y": 350.5
+        "x": 110.5,
+        "y": 446.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -104,25 +134,12 @@
       }
     },
     {
-      "definition": "building.ants.house",
       "id": "camp.mound",
-      "owner": "player.1",
-      "position": {
-        "x": 123.5,
-        "y": 367.5
-      },
-      "rotation": 0.0,
-      "initialState": {
-        "construction": "complete"
-      }
-    },
-    {
       "definition": "building.ants.house",
-      "id": "camp.mound.1",
       "owner": "player.1",
       "position": {
         "x": 131.5,
-        "y": 351.5
+        "y": 463.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -130,12 +147,25 @@
       }
     },
     {
-      "definition": "building.neutral.corrupted-root",
+      "id": "camp.mound.1",
+      "definition": "building.ants.house",
+      "owner": "player.1",
+      "position": {
+        "x": 137.5,
+        "y": 447.5
+      },
+      "rotation": 0.0,
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
       "id": "camp.deposit",
+      "definition": "building.neutral.corrupted-root",
       "owner": "none",
       "position": {
-        "x": 135.5,
-        "y": 371.5
+        "x": 139.5,
+        "y": 469.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -143,161 +173,161 @@
       }
     },
     {
-      "definition": "unit.ants.settler",
       "id": "camp.worker.0",
+      "definition": "unit.ants.settler",
       "owner": "player.1",
       "position": {
-        "x": 80.0,
-        "y": 368.0
+        "x": 84,
+        "y": 466
       },
-      "rotation": 180.0
+      "rotation": 180
     },
     {
-      "definition": "unit.ants.settler",
       "id": "camp.worker.1",
+      "definition": "unit.ants.settler",
       "owner": "player.1",
       "position": {
-        "x": 83.0,
-        "y": 368.0
+        "x": 88,
+        "y": 466
       },
-      "rotation": 180.0
+      "rotation": 180
     },
     {
-      "definition": "unit.ants.settler",
       "id": "camp.worker.2",
+      "definition": "unit.ants.settler",
       "owner": "player.1",
       "position": {
-        "x": 86.0,
-        "y": 368.0
+        "x": 90,
+        "y": 466
       },
-      "rotation": 180.0
+      "rotation": 180
     },
     {
-      "definition": "unit.ants.settler",
       "id": "camp.worker.3",
+      "definition": "unit.ants.settler",
       "owner": "player.1",
       "position": {
-        "x": 80.0,
-        "y": 371.0
+        "x": 84,
+        "y": 470
       },
-      "rotation": 180.0
+      "rotation": 180
     },
     {
-      "definition": "unit.ants.settler",
       "id": "camp.worker.4",
-      "owner": "player.1",
-      "position": {
-        "x": 83.0,
-        "y": 371.0
-      },
-      "rotation": 180.0
-    },
-    {
       "definition": "unit.ants.settler",
+      "owner": "player.1",
+      "position": {
+        "x": 88,
+        "y": 470
+      },
+      "rotation": 180
+    },
+    {
       "id": "camp.worker.5",
+      "definition": "unit.ants.settler",
       "owner": "player.1",
       "position": {
-        "x": 86.0,
-        "y": 371.0
+        "x": 90,
+        "y": 470
       },
-      "rotation": 180.0
+      "rotation": 180
     },
     {
-      "definition": "unit.ants.warrior",
       "id": "camp.guard.0",
+      "definition": "unit.ants.warrior",
       "owner": "player.1",
       "position": {
-        "x": 98.0,
-        "y": 286.0
+        "x": 104,
+        "y": 395
       },
-      "rotation": 0.0
+      "rotation": 0
     },
     {
-      "definition": "unit.ants.warrior",
       "id": "camp.guard.1",
-      "owner": "player.1",
-      "position": {
-        "x": 106.0,
-        "y": 284.0
-      },
-      "rotation": 0.0
-    },
-    {
       "definition": "unit.ants.warrior",
+      "owner": "player.1",
+      "position": {
+        "x": 112,
+        "y": 392
+      },
+      "rotation": 0
+    },
+    {
       "id": "camp.guard.2",
+      "definition": "unit.ants.warrior",
       "owner": "player.1",
       "position": {
-        "x": 114.0,
-        "y": 286.0
+        "x": 120,
+        "y": 395
       },
-      "rotation": 0.0
+      "rotation": 0
     },
     {
-      "definition": "unit.ants.archer",
       "id": "camp.guard.3",
-      "owner": "player.1",
-      "position": {
-        "x": 95.0,
-        "y": 292.0
-      },
-      "rotation": 0.0
-    },
-    {
       "definition": "unit.ants.archer",
-      "id": "camp.guard.4",
       "owner": "player.1",
       "position": {
-        "x": 117.0,
-        "y": 292.0
+        "x": 100,
+        "y": 397
       },
-      "rotation": 0.0
+      "rotation": 0
     },
     {
-      "definition": "unit.ants.queen",
-      "id": "queen",
+      "id": "camp.guard.4",
+      "definition": "unit.ants.archer",
       "owner": "player.1",
       "position": {
-        "x": 110.0,
-        "y": 376.0
+        "x": 124,
+        "y": 397
       },
-      "rotation": 315.0,
+      "rotation": 0
+    },
+    {
+      "id": "queen",
+      "definition": "unit.ants.queen",
+      "owner": "player.1",
+      "position": {
+        "x": 116,
+        "y": 478
+      },
+      "rotation": 315,
       "initialState": {
         "experience": 720
       }
     },
     {
-      "definition": "unit.ants.royal-alchemist",
       "id": "oleander",
+      "definition": "unit.ants.royal-alchemist",
       "owner": "player.1",
       "position": {
-        "x": 103.0,
-        "y": 379.0
+        "x": 108,
+        "y": 481
       },
-      "rotation": 315.0,
+      "rotation": 315,
       "initialState": {
         "experience": 400
       }
     },
     {
-      "definition": "unit.ants.marshal",
       "id": "korrath",
+      "definition": "unit.ants.marshal",
       "owner": "player.1",
       "position": {
-        "x": 112.0,
-        "y": 316.0
+        "x": 114,
+        "y": 422
       },
-      "rotation": 180.0,
+      "rotation": 180,
       "initialState": {
         "experience": 400
       }
     },
     {
-      "definition": "building.neutral.amber-cache",
       "id": "camp.cache.0",
+      "definition": "building.neutral.amber-cache",
       "owner": "none",
       "position": {
-        "x": 78.5,
-        "y": 382.5
+        "x": 74.5,
+        "y": 472.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -308,12 +338,12 @@
       }
     },
     {
-      "definition": "building.neutral.amber-cache",
       "id": "camp.cache.1",
+      "definition": "building.neutral.amber-cache",
       "owner": "none",
       "position": {
-        "x": 70.5,
-        "y": 378.5
+        "x": 82.5,
+        "y": 472.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -324,12 +354,12 @@
       }
     },
     {
-      "definition": "building.neutral.rubble",
       "id": "tunnel.rubble",
+      "definition": "building.neutral.rubble",
       "owner": "none",
       "position": {
-        "x": 58.5,
-        "y": 298.5
+        "x": 78.5,
+        "y": 390.5
       },
       "rotation": 90.0,
       "initialState": {
@@ -337,26 +367,12 @@
       }
     },
     {
-      "definition": "building.ants.house",
       "id": "tunnel.in",
-      "owner": "player.1",
-      "position": {
-        "x": 43.5,
-        "y": 295.5
-      },
-      "rotation": 90.0,
-      "initialState": {
-        "construction": "complete"
-      },
-      "activation": "script"
-    },
-    {
       "definition": "building.ants.house",
-      "id": "tunnel.out",
       "owner": "player.1",
       "position": {
-        "x": 267.5,
-        "y": 63.5
+        "x": 63.5,
+        "y": 379.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -365,12 +381,26 @@
       "activation": "script"
     },
     {
-      "definition": "building.beetles.great-bastion",
+      "id": "tunnel.out",
+      "definition": "building.ants.house",
+      "owner": "player.1",
+      "position": {
+        "x": 349.5,
+        "y": 147.5
+      },
+      "rotation": 0.0,
+      "initialState": {
+        "construction": "complete"
+      },
+      "activation": "script"
+    },
+    {
       "id": "station.bastion",
+      "definition": "building.beetles.great-bastion",
       "owner": "player.2",
       "position": {
-        "x": 378.5,
-        "y": 58.5
+        "x": 468.5,
+        "y": 66.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -378,12 +408,12 @@
       }
     },
     {
-      "definition": "building.beetles.war-lodge",
       "id": "station.lodge",
+      "definition": "building.beetles.war-lodge",
       "owner": "player.2",
       "position": {
-        "x": 383.5,
-        "y": 91.5
+        "x": 457.5,
+        "y": 159.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -391,38 +421,38 @@
       }
     },
     {
-      "definition": "building.neutral.corrupted-root",
+      "id": "station.yard",
+      "definition": "building.beetles.engine-yard",
+      "owner": "player.2",
+      "position": {
+        "x": 485.5,
+        "y": 95.5
+      },
+      "rotation": 0.0,
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "station.alembic",
+      "definition": "building.beetles.alembic",
+      "owner": "player.2",
+      "position": {
+        "x": 410.5,
+        "y": 68.5
+      },
+      "rotation": 0.0,
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
       "id": "station.deposit.0",
-      "owner": "none",
-      "position": {
-        "x": 307.5,
-        "y": 59.5
-      },
-      "rotation": 0.0,
-      "initialState": {
-        "construction": "complete"
-      }
-    },
-    {
-      "definition": "building.beetles.substance-well",
-      "id": "station.well.0",
-      "owner": "player.2",
-      "position": {
-        "x": 307.5,
-        "y": 59.5
-      },
-      "rotation": 0.0,
-      "initialState": {
-        "construction": "complete"
-      }
-    },
-    {
       "definition": "building.neutral.corrupted-root",
-      "id": "station.deposit.1",
       "owner": "none",
       "position": {
-        "x": 307.5,
-        "y": 91.5
+        "x": 415.5,
+        "y": 131.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -430,12 +460,38 @@
       }
     },
     {
+      "id": "station.well.0",
       "definition": "building.beetles.substance-well",
+      "owner": "player.2",
+      "position": {
+        "x": 415.5,
+        "y": 131.5
+      },
+      "rotation": 0.0,
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "station.deposit.1",
+      "definition": "building.neutral.corrupted-root",
+      "owner": "none",
+      "position": {
+        "x": 475.5,
+        "y": 127.5
+      },
+      "rotation": 0.0,
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
       "id": "station.well.1",
+      "definition": "building.beetles.substance-well",
       "owner": "player.2",
       "position": {
-        "x": 307.5,
-        "y": 91.5
+        "x": 475.5,
+        "y": 127.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -443,28 +499,12 @@
       }
     },
     {
-      "definition": "building.neutral.beetle-gate",
       "id": "station.gate",
-      "owner": "player.5",
-      "position": {
-        "x": 331.5,
-        "y": 122.5
-      },
-      "rotation": 0.0,
-      "initialState": {
-        "construction": "complete"
-      },
-      "appearance": {
-        "asset": "asset.models.environment.glass-road-timber-gate"
-      }
-    },
-    {
       "definition": "building.neutral.beetle-gate",
-      "id": "station.gate.1",
       "owner": "player.5",
       "position": {
-        "x": 347.5,
-        "y": 122.5
+        "x": 429.5,
+        "y": 202.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -475,25 +515,28 @@
       }
     },
     {
-      "definition": "building.beetles.hornwatch",
+      "id": "station.gate.1",
+      "definition": "building.neutral.beetle-gate",
+      "owner": "player.5",
+      "position": {
+        "x": 445.5,
+        "y": 202.5
+      },
+      "rotation": 0.0,
+      "initialState": {
+        "construction": "complete"
+      },
+      "appearance": {
+        "asset": "asset.models.environment.glass-road-timber-gate"
+      }
+    },
+    {
       "id": "station.tower.0",
-      "owner": "player.2",
-      "position": {
-        "x": 315.5,
-        "y": 107.5
-      },
-      "rotation": 0.0,
-      "initialState": {
-        "construction": "complete"
-      }
-    },
-    {
       "definition": "building.beetles.hornwatch",
-      "id": "station.tower.1",
       "owner": "player.2",
       "position": {
-        "x": 367.5,
-        "y": 107.5
+        "x": 421.5,
+        "y": 181.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -501,130 +544,226 @@
       }
     },
     {
-      "definition": "unit.beetles.coilkeeper",
-      "id": "vosk",
+      "id": "station.tower.1",
+      "definition": "building.beetles.hornwatch",
       "owner": "player.2",
       "position": {
-        "x": 344.0,
-        "y": 84.0
+        "x": 465.5,
+        "y": 181.5
       },
-      "rotation": 180.0,
+      "rotation": 0.0,
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "station.arc.0",
+      "definition": "building.beetles.arc-tower",
+      "owner": "player.2",
+      "position": {
+        "x": 433.5,
+        "y": 159.5
+      },
+      "rotation": 0.0,
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "station.arc.1",
+      "definition": "building.beetles.arc-tower",
+      "owner": "player.2",
+      "position": {
+        "x": 477.5,
+        "y": 145.5
+      },
+      "rotation": 0.0,
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "station.arc.2",
+      "definition": "building.beetles.arc-tower",
+      "owner": "player.2",
+      "position": {
+        "x": 435.5,
+        "y": 109.5
+      },
+      "rotation": 0.0,
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "vosk",
+      "definition": "unit.beetles.coilkeeper",
+      "owner": "player.2",
+      "position": {
+        "x": 444,
+        "y": 96
+      },
+      "rotation": 180,
       "initialState": {
         "experience": 1120
       }
     },
     {
-      "definition": "unit.beetles.shieldbearer",
       "id": "station.shield.0",
+      "definition": "unit.beetles.shieldbearer",
       "owner": "player.2",
       "position": {
-        "x": 332.0,
-        "y": 88.0
+        "x": 436,
+        "y": 168
       },
-      "rotation": 180.0
+      "rotation": 180
     },
     {
-      "definition": "unit.beetles.shieldbearer",
       "id": "station.shield.1",
-      "owner": "player.2",
-      "position": {
-        "x": 348.0,
-        "y": 90.0
-      },
-      "rotation": 180.0
-    },
-    {
       "definition": "unit.beetles.shieldbearer",
+      "owner": "player.2",
+      "position": {
+        "x": 452,
+        "y": 168
+      },
+      "rotation": 180
+    },
+    {
       "id": "station.shield.2",
+      "definition": "unit.beetles.shieldbearer",
       "owner": "player.2",
       "position": {
-        "x": 356.0,
-        "y": 74.0
+        "x": 426,
+        "y": 102
       },
-      "rotation": 180.0
+      "rotation": 180
     },
     {
-      "definition": "unit.beetles.bolter",
       "id": "station.bolter.0",
+      "definition": "unit.beetles.bolter",
       "owner": "player.2",
       "position": {
-        "x": 360.0,
-        "y": 72.0
+        "x": 430,
+        "y": 160
       },
-      "rotation": 180.0
+      "rotation": 180
     },
     {
-      "definition": "unit.beetles.bolter",
       "id": "station.bolter.1",
-      "owner": "player.2",
-      "position": {
-        "x": 322.0,
-        "y": 74.0
-      },
-      "rotation": 180.0
-    },
-    {
       "definition": "unit.beetles.bolter",
+      "owner": "player.2",
+      "position": {
+        "x": 458,
+        "y": 160
+      },
+      "rotation": 180
+    },
+    {
       "id": "station.bolter.2",
+      "definition": "unit.beetles.bolter",
       "owner": "player.2",
       "position": {
-        "x": 396.0,
-        "y": 74.0
+        "x": 456,
+        "y": 104
       },
-      "rotation": 180.0
+      "rotation": 180
     },
     {
-      "definition": "unit.beetles.worker",
+      "id": "station.juggernaut.0",
+      "definition": "unit.beetles.juggernaut",
+      "owner": "player.2",
+      "position": {
+        "x": 444,
+        "y": 154
+      },
+      "rotation": 180
+    },
+    {
+      "id": "station.warden.0",
+      "definition": "unit.beetles.warden",
+      "owner": "player.2",
+      "position": {
+        "x": 424,
+        "y": 90
+      },
+      "rotation": 180
+    },
+    {
       "id": "station.tinker.0",
-      "owner": "player.2",
-      "position": {
-        "x": 397.0,
-        "y": 47.0
-      },
-      "rotation": 200.0
-    },
-    {
       "definition": "unit.beetles.worker",
-      "id": "station.tinker.1",
       "owner": "player.2",
       "position": {
-        "x": 396.0,
-        "y": 112.0
+        "x": 494,
+        "y": 60
       },
-      "rotation": 200.0
+      "rotation": 200
     },
     {
-      "definition": "building.neutral.corrupted-root",
-      "id": "outpost.west.deposit",
-      "owner": "none",
+      "id": "station.tinker.1",
+      "definition": "unit.beetles.worker",
+      "owner": "player.2",
       "position": {
-        "x": 187.5,
-        "y": 255.5
+        "x": 490,
+        "y": 150
       },
-      "rotation": 0.0,
-      "initialState": {
-        "construction": "complete"
-      }
+      "rotation": 200
     },
     {
-      "definition": "building.beetles.substance-well",
-      "id": "outpost.west.well",
+      "id": "forecourt.0",
+      "definition": "unit.beetles.shieldbearer",
       "owner": "player.5",
       "position": {
-        "x": 187.5,
-        "y": 255.5
+        "x": 412,
+        "y": 218
       },
-      "rotation": 0.0,
-      "initialState": {
-        "construction": "complete"
-      }
+      "rotation": 180
     },
     {
-      "definition": "building.beetles.hornwatch",
-      "id": "outpost.west.tower.0",
+      "id": "forecourt.1",
+      "definition": "unit.beetles.shieldbearer",
       "owner": "player.5",
       "position": {
-        "x": 163.5,
+        "x": 440,
+        "y": 218
+      },
+      "rotation": 180
+    },
+    {
+      "id": "forecourt.2",
+      "definition": "unit.beetles.bolter",
+      "owner": "player.5",
+      "position": {
+        "x": 420,
+        "y": 228
+      },
+      "rotation": 180
+    },
+    {
+      "id": "forecourt.3",
+      "definition": "unit.beetles.bolter",
+      "owner": "player.5",
+      "position": {
+        "x": 432,
+        "y": 228
+      },
+      "rotation": 180
+    },
+    {
+      "id": "forecourt.4",
+      "definition": "unit.beetles.warden",
+      "owner": "player.5",
+      "position": {
+        "x": 426,
+        "y": 236
+      },
+      "rotation": 180
+    },
+    {
+      "id": "forecourt.arc.0",
+      "definition": "building.beetles.arc-tower",
+      "owner": "player.5",
+      "position": {
+        "x": 387.5,
         "y": 215.5
       },
       "rotation": 0.0,
@@ -633,12 +772,38 @@
       }
     },
     {
+      "id": "forecourt.arc.1",
+      "definition": "building.beetles.arc-tower",
+      "owner": "player.5",
+      "position": {
+        "x": 451.5,
+        "y": 213.5
+      },
+      "rotation": 0.0,
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "outpost.west.tower.0",
       "definition": "building.beetles.hornwatch",
+      "owner": "player.5",
+      "position": {
+        "x": 173.5,
+        "y": 321.5
+      },
+      "rotation": 0.0,
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
       "id": "outpost.west.tower.1",
+      "definition": "building.beetles.hornwatch",
       "owner": "player.5",
       "position": {
-        "x": 163.5,
-        "y": 255.5
+        "x": 173.5,
+        "y": 357.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -646,52 +811,62 @@
       }
     },
     {
-      "definition": "unit.beetles.shieldbearer",
       "id": "outpost.west.shieldbearer.0",
+      "definition": "unit.beetles.shieldbearer",
       "owner": "player.5",
       "position": {
-        "x": 152.0,
-        "y": 226.0
+        "x": 162,
+        "y": 334
       },
-      "rotation": 270.0
+      "rotation": 270
     },
     {
-      "definition": "unit.beetles.shieldbearer",
       "id": "outpost.west.shieldbearer.1",
+      "definition": "unit.beetles.shieldbearer",
       "owner": "player.5",
       "position": {
-        "x": 152.0,
-        "y": 246.0
+        "x": 162,
+        "y": 346
       },
-      "rotation": 270.0
+      "rotation": 270
     },
     {
-      "definition": "unit.beetles.bolter",
       "id": "outpost.west.bolter.2",
+      "definition": "unit.beetles.bolter",
       "owner": "player.5",
       "position": {
-        "x": 172.0,
-        "y": 228.0
+        "x": 176,
+        "y": 332
       },
-      "rotation": 270.0
+      "rotation": 270
     },
     {
-      "definition": "unit.beetles.bolter",
       "id": "outpost.west.bolter.3",
+      "definition": "unit.beetles.bolter",
       "owner": "player.5",
       "position": {
-        "x": 172.0,
-        "y": 244.0
+        "x": 176,
+        "y": 348
       },
-      "rotation": 270.0
+      "rotation": 270
     },
     {
+      "id": "outpost.west.warden.4",
+      "definition": "unit.beetles.warden",
+      "owner": "player.5",
+      "position": {
+        "x": 182,
+        "y": 340
+      },
+      "rotation": 270
+    },
+    {
+      "id": "outpost.west.deposit",
       "definition": "building.neutral.corrupted-root",
-      "id": "outpost.east.deposit",
       "owner": "none",
       "position": {
-        "x": 351.5,
-        "y": 191.5
+        "x": 171.5,
+        "y": 359.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -699,12 +874,12 @@
       }
     },
     {
+      "id": "outpost.west.well",
       "definition": "building.beetles.substance-well",
-      "id": "outpost.east.well",
       "owner": "player.5",
       "position": {
-        "x": 351.5,
-        "y": 191.5
+        "x": 171.5,
+        "y": 359.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -712,25 +887,25 @@
       }
     },
     {
-      "definition": "building.beetles.hornwatch",
+      "id": "outpost.west.arc",
+      "definition": "building.beetles.arc-tower",
+      "owner": "player.5",
+      "position": {
+        "x": 185.5,
+        "y": 325.5
+      },
+      "rotation": 0.0,
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
       "id": "outpost.east.tower.0",
-      "owner": "player.5",
-      "position": {
-        "x": 263.5,
-        "y": 183.5
-      },
-      "rotation": 0.0,
-      "initialState": {
-        "construction": "complete"
-      }
-    },
-    {
       "definition": "building.beetles.hornwatch",
-      "id": "outpost.east.tower.1",
       "owner": "player.5",
       "position": {
-        "x": 331.5,
-        "y": 183.5
+        "x": 377.5,
+        "y": 295.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -738,503 +913,565 @@
       }
     },
     {
-      "definition": "unit.beetles.shieldbearer",
+      "id": "outpost.east.tower.1",
+      "definition": "building.beetles.hornwatch",
+      "owner": "player.5",
+      "position": {
+        "x": 413.5,
+        "y": 295.5
+      },
+      "rotation": 0.0,
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
       "id": "outpost.east.shieldbearer.0",
-      "owner": "player.5",
-      "position": {
-        "x": 288.0,
-        "y": 182.0
-      },
-      "rotation": 180.0
-    },
-    {
       "definition": "unit.beetles.shieldbearer",
+      "owner": "player.5",
+      "position": {
+        "x": 388,
+        "y": 302
+      },
+      "rotation": 270
+    },
+    {
       "id": "outpost.east.shieldbearer.1",
+      "definition": "unit.beetles.shieldbearer",
       "owner": "player.5",
       "position": {
-        "x": 306.0,
-        "y": 182.0
+        "x": 404,
+        "y": 302
       },
-      "rotation": 180.0
+      "rotation": 270
     },
     {
-      "definition": "unit.beetles.bolter",
       "id": "outpost.east.bolter.2",
+      "definition": "unit.beetles.bolter",
       "owner": "player.5",
       "position": {
-        "x": 290.0,
-        "y": 170.0
+        "x": 392,
+        "y": 292
       },
-      "rotation": 180.0
+      "rotation": 270
     },
     {
-      "definition": "unit.beetles.bolter",
       "id": "outpost.east.bolter.3",
+      "definition": "unit.beetles.bolter",
       "owner": "player.5",
       "position": {
-        "x": 304.0,
-        "y": 170.0
+        "x": 400,
+        "y": 292
       },
-      "rotation": 180.0
+      "rotation": 270
     },
     {
-      "definition": "unit.beetles.supply-cart",
+      "id": "outpost.east.juggernaut.4",
+      "definition": "unit.beetles.juggernaut",
+      "owner": "player.5",
+      "position": {
+        "x": 396,
+        "y": 286
+      },
+      "rotation": 270
+    },
+    {
+      "id": "outpost.east.deposit",
+      "definition": "building.neutral.corrupted-root",
+      "owner": "none",
+      "position": {
+        "x": 431.5,
+        "y": 309.5
+      },
+      "rotation": 0.0,
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "outpost.east.well",
+      "definition": "building.beetles.substance-well",
+      "owner": "player.5",
+      "position": {
+        "x": 431.5,
+        "y": 309.5
+      },
+      "rotation": 0.0,
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "outpost.east.arc",
+      "definition": "building.beetles.arc-tower",
+      "owner": "player.5",
+      "position": {
+        "x": 395.5,
+        "y": 283.5
+      },
+      "rotation": 0.0,
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
       "id": "caravan.0.cart.0",
+      "definition": "unit.beetles.supply-cart",
       "owner": "player.3",
       "position": {
-        "x": 38.0,
-        "y": 233.0
+        "x": 54,
+        "y": 331
       },
-      "rotation": 90.0,
+      "rotation": 90,
       "activation": "script"
     },
     {
-      "definition": "unit.beetles.bolter",
       "id": "caravan.0.guard.0",
+      "definition": "unit.beetles.bolter",
       "owner": "player.3",
       "position": {
-        "x": 31.0,
-        "y": 233.0
+        "x": 47,
+        "y": 331
       },
-      "rotation": 90.0,
+      "rotation": 90,
       "activation": "script"
     },
     {
-      "definition": "unit.beetles.supply-cart",
       "id": "caravan.0.cart.1",
+      "definition": "unit.beetles.supply-cart",
       "owner": "player.3",
       "position": {
-        "x": 45.0,
-        "y": 239.0
+        "x": 60,
+        "y": 337
       },
-      "rotation": 90.0,
+      "rotation": 90,
       "activation": "script"
     },
     {
-      "definition": "unit.beetles.bolter",
       "id": "caravan.0.guard.1",
+      "definition": "unit.beetles.bolter",
       "owner": "player.3",
       "position": {
-        "x": 31.0,
-        "y": 239.0
+        "x": 47,
+        "y": 337
       },
-      "rotation": 90.0,
+      "rotation": 90,
       "activation": "script"
     },
     {
-      "definition": "unit.beetles.supply-cart",
       "id": "caravan.1.cart.0",
+      "definition": "unit.beetles.supply-cart",
       "owner": "player.3",
       "position": {
-        "x": 38.0,
-        "y": 233.0
+        "x": 54,
+        "y": 331
       },
-      "rotation": 90.0,
+      "rotation": 90,
       "activation": "script"
     },
     {
-      "definition": "unit.beetles.bolter",
       "id": "caravan.1.guard.0",
+      "definition": "unit.beetles.bolter",
       "owner": "player.3",
       "position": {
-        "x": 31.0,
-        "y": 233.0
+        "x": 47,
+        "y": 331
       },
-      "rotation": 90.0,
+      "rotation": 90,
       "activation": "script"
     },
     {
-      "definition": "unit.beetles.supply-cart",
       "id": "caravan.1.cart.1",
+      "definition": "unit.beetles.supply-cart",
       "owner": "player.3",
       "position": {
-        "x": 45.0,
-        "y": 239.0
+        "x": 60,
+        "y": 337
       },
-      "rotation": 90.0,
+      "rotation": 90,
       "activation": "script"
     },
     {
-      "definition": "unit.beetles.bolter",
       "id": "caravan.1.guard.1",
+      "definition": "unit.beetles.bolter",
       "owner": "player.3",
       "position": {
-        "x": 31.0,
-        "y": 239.0
+        "x": 47,
+        "y": 337
       },
-      "rotation": 90.0,
+      "rotation": 90,
       "activation": "script"
     },
     {
-      "definition": "unit.beetles.supply-cart",
       "id": "caravan.2.cart.0",
+      "definition": "unit.beetles.supply-cart",
       "owner": "player.3",
       "position": {
-        "x": 38.0,
-        "y": 233.0
+        "x": 54,
+        "y": 331
       },
-      "rotation": 90.0,
+      "rotation": 90,
       "activation": "script"
     },
     {
-      "definition": "unit.beetles.bolter",
       "id": "caravan.2.guard.0",
+      "definition": "unit.beetles.bolter",
       "owner": "player.3",
       "position": {
-        "x": 31.0,
-        "y": 233.0
+        "x": 47,
+        "y": 331
       },
-      "rotation": 90.0,
+      "rotation": 90,
       "activation": "script"
     },
     {
-      "definition": "unit.beetles.supply-cart",
       "id": "caravan.2.cart.1",
+      "definition": "unit.beetles.supply-cart",
       "owner": "player.3",
       "position": {
-        "x": 45.0,
-        "y": 239.0
+        "x": 60,
+        "y": 337
       },
-      "rotation": 90.0,
+      "rotation": 90,
       "activation": "script"
     },
     {
-      "definition": "unit.beetles.bolter",
       "id": "caravan.2.guard.1",
+      "definition": "unit.beetles.bolter",
       "owner": "player.3",
       "position": {
-        "x": 31.0,
-        "y": 239.0
+        "x": 47,
+        "y": 337
       },
-      "rotation": 90.0,
+      "rotation": 90,
       "activation": "script"
     },
     {
-      "definition": "unit.beetles.supply-cart",
       "id": "caravan.3.cart.0",
+      "definition": "unit.beetles.supply-cart",
       "owner": "player.3",
       "position": {
-        "x": 38.0,
-        "y": 233.0
+        "x": 54,
+        "y": 331
       },
-      "rotation": 90.0,
+      "rotation": 90,
       "activation": "script"
     },
     {
-      "definition": "unit.beetles.bolter",
       "id": "caravan.3.guard.0",
+      "definition": "unit.beetles.bolter",
       "owner": "player.3",
       "position": {
-        "x": 31.0,
-        "y": 233.0
+        "x": 47,
+        "y": 331
       },
-      "rotation": 90.0,
+      "rotation": 90,
       "activation": "script"
     },
     {
-      "definition": "unit.beetles.supply-cart",
       "id": "caravan.3.cart.1",
+      "definition": "unit.beetles.supply-cart",
       "owner": "player.3",
       "position": {
-        "x": 45.0,
-        "y": 239.0
+        "x": 60,
+        "y": 337
       },
-      "rotation": 90.0,
+      "rotation": 90,
       "activation": "script"
     },
     {
-      "definition": "unit.beetles.bolter",
       "id": "caravan.3.guard.1",
+      "definition": "unit.beetles.bolter",
       "owner": "player.3",
       "position": {
-        "x": 31.0,
-        "y": 239.0
+        "x": 47,
+        "y": 337
       },
-      "rotation": 90.0,
+      "rotation": 90,
       "activation": "script"
     },
     {
-      "definition": "unit.beetles.supply-cart",
       "id": "caravan.4.cart.0",
+      "definition": "unit.beetles.supply-cart",
       "owner": "player.3",
       "position": {
-        "x": 38.0,
-        "y": 233.0
+        "x": 54,
+        "y": 331
       },
-      "rotation": 90.0,
+      "rotation": 90,
       "activation": "script"
     },
     {
-      "definition": "unit.beetles.bolter",
       "id": "caravan.4.guard.0",
+      "definition": "unit.beetles.bolter",
       "owner": "player.3",
       "position": {
-        "x": 31.0,
-        "y": 233.0
+        "x": 47,
+        "y": 331
       },
-      "rotation": 90.0,
+      "rotation": 90,
       "activation": "script"
     },
     {
-      "definition": "unit.beetles.supply-cart",
       "id": "caravan.4.cart.1",
+      "definition": "unit.beetles.supply-cart",
       "owner": "player.3",
       "position": {
-        "x": 45.0,
-        "y": 239.0
+        "x": 60,
+        "y": 337
       },
-      "rotation": 90.0,
+      "rotation": 90,
       "activation": "script"
     },
     {
-      "definition": "unit.beetles.bolter",
       "id": "caravan.4.guard.1",
+      "definition": "unit.beetles.bolter",
       "owner": "player.3",
       "position": {
-        "x": 31.0,
-        "y": 239.0
+        "x": 47,
+        "y": 337
       },
-      "rotation": 90.0,
+      "rotation": 90,
       "activation": "script"
     },
     {
-      "definition": "unit.beetles.supply-cart",
       "id": "caravan.5.cart.0",
-      "owner": "player.3",
-      "position": {
-        "x": 38.0,
-        "y": 233.0
-      },
-      "rotation": 90.0,
-      "activation": "script"
-    },
-    {
-      "definition": "unit.beetles.bolter",
-      "id": "caravan.5.guard.0",
-      "owner": "player.3",
-      "position": {
-        "x": 31.0,
-        "y": 233.0
-      },
-      "rotation": 90.0,
-      "activation": "script"
-    },
-    {
       "definition": "unit.beetles.supply-cart",
-      "id": "caravan.5.cart.1",
       "owner": "player.3",
       "position": {
-        "x": 45.0,
-        "y": 239.0
+        "x": 54,
+        "y": 331
       },
-      "rotation": 90.0,
+      "rotation": 90,
       "activation": "script"
     },
     {
+      "id": "caravan.5.guard.0",
       "definition": "unit.beetles.bolter",
-      "id": "caravan.5.guard.1",
       "owner": "player.3",
       "position": {
-        "x": 31.0,
-        "y": 239.0
+        "x": 47,
+        "y": 331
       },
-      "rotation": 90.0,
+      "rotation": 90,
       "activation": "script"
     },
     {
-      "definition": "item.resin-salve",
+      "id": "caravan.5.cart.1",
+      "definition": "unit.beetles.supply-cart",
+      "owner": "player.3",
+      "position": {
+        "x": 60,
+        "y": 337
+      },
+      "rotation": 90,
+      "activation": "script"
+    },
+    {
+      "id": "caravan.5.guard.1",
+      "definition": "unit.beetles.bolter",
+      "owner": "player.3",
+      "position": {
+        "x": 47,
+        "y": 337
+      },
+      "rotation": 90,
+      "activation": "script"
+    },
+    {
       "id": "spill.0",
+      "definition": "item.resin-salve",
       "owner": "none",
       "position": {
-        "x": 47.0,
-        "y": 231.0
+        "x": 14,
+        "y": 328
       },
-      "rotation": 0.0,
+      "rotation": 0,
       "activation": "script"
     },
     {
-      "definition": "item.moon-dew",
       "id": "spill.1",
+      "definition": "item.moon-dew",
       "owner": "none",
       "position": {
-        "x": 68.0,
-        "y": 241.0
+        "x": 38,
+        "y": 341
       },
-      "rotation": 0.0,
+      "rotation": 0,
       "activation": "script"
     },
     {
-      "definition": "item.trailkeeper-flask",
       "id": "spill.2",
-      "owner": "none",
-      "position": {
-        "x": 89.0,
-        "y": 231.0
-      },
-      "rotation": 0.0,
-      "activation": "script"
-    },
-    {
-      "definition": "item.resin-salve",
-      "id": "spill.3",
-      "owner": "none",
-      "position": {
-        "x": 111.0,
-        "y": 231.0
-      },
-      "rotation": 0.0,
-      "activation": "script"
-    },
-    {
-      "definition": "item.heartseed",
-      "id": "spill.4",
-      "owner": "none",
-      "position": {
-        "x": 132.0,
-        "y": 241.0
-      },
-      "rotation": 0.0,
-      "activation": "script"
-    },
-    {
-      "definition": "item.moon-dew",
-      "id": "spill.5",
-      "owner": "none",
-      "position": {
-        "x": 153.0,
-        "y": 231.0
-      },
-      "rotation": 0.0,
-      "activation": "script"
-    },
-    {
-      "definition": "item.thornband",
-      "id": "spill.6",
-      "owner": "none",
-      "position": {
-        "x": 175.0,
-        "y": 231.0
-      },
-      "rotation": 0.0,
-      "activation": "script"
-    },
-    {
-      "definition": "item.quickstep-spurs",
-      "id": "spill.7",
-      "owner": "none",
-      "position": {
-        "x": 198.0,
-        "y": 241.0
-      },
-      "rotation": 0.0,
-      "activation": "script"
-    },
-    {
-      "definition": "item.resin-salve",
-      "id": "spill.8",
-      "owner": "none",
-      "position": {
-        "x": 221.0,
-        "y": 231.0
-      },
-      "rotation": 0.0,
-      "activation": "script"
-    },
-    {
-      "definition": "item.moon-dew",
-      "id": "spill.9",
-      "owner": "none",
-      "position": {
-        "x": 243.0,
-        "y": 231.0
-      },
-      "rotation": 0.0,
-      "activation": "script"
-    },
-    {
       "definition": "item.trailkeeper-flask",
-      "id": "spill.10",
       "owner": "none",
       "position": {
-        "x": 264.0,
-        "y": 241.0
+        "x": 62,
+        "y": 330
       },
-      "rotation": 0.0,
+      "rotation": 0,
       "activation": "script"
     },
     {
+      "id": "spill.3",
       "definition": "item.resin-salve",
-      "id": "spill.11",
       "owner": "none",
       "position": {
-        "x": 285.0,
-        "y": 231.0
+        "x": 85,
+        "y": 344
       },
-      "rotation": 0.0,
+      "rotation": 0,
       "activation": "script"
     },
     {
+      "id": "spill.4",
       "definition": "item.heartseed",
-      "id": "spill.12",
       "owner": "none",
       "position": {
-        "x": 291.0,
-        "y": 225.0
+        "x": 110,
+        "y": 334
       },
-      "rotation": 0.0,
+      "rotation": 0,
       "activation": "script"
     },
     {
+      "id": "spill.5",
       "definition": "item.moon-dew",
-      "id": "spill.13",
       "owner": "none",
       "position": {
-        "x": 301.0,
-        "y": 203.0
+        "x": 134,
+        "y": 345
       },
-      "rotation": 0.0,
+      "rotation": 0,
       "activation": "script"
     },
     {
+      "id": "spill.6",
       "definition": "item.thornband",
-      "id": "spill.14",
       "owner": "none",
       "position": {
-        "x": 295.0,
-        "y": 182.0
+        "x": 158,
+        "y": 332
       },
-      "rotation": 0.0,
+      "rotation": 0,
       "activation": "script"
     },
     {
+      "id": "spill.7",
       "definition": "item.quickstep-spurs",
-      "id": "spill.15",
       "owner": "none",
       "position": {
-        "x": 313.0,
-        "y": 166.0
+        "x": 180,
+        "y": 348
       },
-      "rotation": 0.0,
+      "rotation": 0,
       "activation": "script"
     },
     {
+      "id": "spill.8",
       "definition": "item.resin-salve",
-      "id": "spill.16",
       "owner": "none",
       "position": {
-        "x": 331.0,
-        "y": 176.0
+        "x": 206,
+        "y": 341
       },
-      "rotation": 0.0,
+      "rotation": 0,
       "activation": "script"
     },
     {
-      "definition": "building.neutral.merchant",
-      "id": "toll.peddler",
+      "id": "spill.9",
+      "definition": "item.moon-dew",
       "owner": "none",
       "position": {
-        "x": 246.5,
-        "y": 278.5
+        "x": 229,
+        "y": 355
+      },
+      "rotation": 0,
+      "activation": "script"
+    },
+    {
+      "id": "spill.10",
+      "definition": "item.trailkeeper-flask",
+      "owner": "none",
+      "position": {
+        "x": 248,
+        "y": 336
+      },
+      "rotation": 0,
+      "activation": "script"
+    },
+    {
+      "id": "spill.11",
+      "definition": "item.resin-salve",
+      "owner": "none",
+      "position": {
+        "x": 274,
+        "y": 340
+      },
+      "rotation": 0,
+      "activation": "script"
+    },
+    {
+      "id": "spill.12",
+      "definition": "item.heartseed",
+      "owner": "none",
+      "position": {
+        "x": 297,
+        "y": 326
+      },
+      "rotation": 0,
+      "activation": "script"
+    },
+    {
+      "id": "spill.13",
+      "definition": "item.moon-dew",
+      "owner": "none",
+      "position": {
+        "x": 322,
+        "y": 336
+      },
+      "rotation": 0,
+      "activation": "script"
+    },
+    {
+      "id": "spill.14",
+      "definition": "item.thornband",
+      "owner": "none",
+      "position": {
+        "x": 343,
+        "y": 319
+      },
+      "rotation": 0,
+      "activation": "script"
+    },
+    {
+      "id": "spill.15",
+      "definition": "item.quickstep-spurs",
+      "owner": "none",
+      "position": {
+        "x": 370,
+        "y": 319
+      },
+      "rotation": 0,
+      "activation": "script"
+    },
+    {
+      "id": "spill.16",
+      "definition": "item.resin-salve",
+      "owner": "none",
+      "position": {
+        "x": 382,
+        "y": 295
+      },
+      "rotation": 0,
+      "activation": "script"
+    },
+    {
+      "id": "toll.peddler",
+      "definition": "building.neutral.merchant",
+      "owner": "none",
+      "position": {
+        "x": 218.5,
+        "y": 364.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -1321,22 +1558,22 @@
       }
     },
     {
-      "definition": "unit.beetles.worker",
       "id": "engineer",
+      "definition": "unit.beetles.worker",
       "owner": "player.4",
       "position": {
-        "x": 226.0,
-        "y": 284.0
+        "x": 214,
+        "y": 380
       },
-      "rotation": 30.0
+      "rotation": 30
     },
     {
-      "definition": "building.neutral.supply-crate",
       "id": "toll.crate.0",
+      "definition": "building.neutral.supply-crate",
       "owner": "none",
       "position": {
-        "x": 222.5,
-        "y": 278.5
+        "x": 210.5,
+        "y": 370.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -1347,12 +1584,12 @@
       }
     },
     {
-      "definition": "building.neutral.supply-crate",
       "id": "toll.crate.1",
+      "definition": "building.neutral.supply-crate",
       "owner": "none",
       "position": {
-        "x": 218.5,
-        "y": 286.5
+        "x": 210.5,
+        "y": 374.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -1361,12 +1598,12 @@
       }
     },
     {
-      "definition": "building.neutral.sap-spring",
       "id": "spring.sap",
+      "definition": "building.neutral.sap-spring",
       "owner": "none",
       "position": {
-        "x": 98.5,
-        "y": 142.5
+        "x": 106.5,
+        "y": 166.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -1374,12 +1611,12 @@
       }
     },
     {
-      "definition": "building.neutral.dew-spring",
       "id": "spring.dew",
+      "definition": "building.neutral.dew-spring",
       "owner": "none",
       "position": {
-        "x": 306.5,
-        "y": 354.5
+        "x": 380.5,
+        "y": 400.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -1387,12 +1624,12 @@
       }
     },
     {
-      "definition": "building.neutral.corrupted-root",
       "id": "briar.deposit",
+      "definition": "building.neutral.corrupted-root",
       "owner": "none",
       "position": {
-        "x": 347.5,
-        "y": 263.5
+        "x": 455.5,
+        "y": 329.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -1400,152 +1637,78 @@
       }
     },
     {
-      "definition": "unit.neutral.spitter",
+      "id": "graveyard.deposit",
+      "definition": "building.neutral.corrupted-root",
+      "owner": "none",
+      "position": {
+        "x": 273.5,
+        "y": 275.5
+      },
+      "rotation": 0.0,
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "meadow.deposit",
+      "definition": "building.neutral.corrupted-root",
+      "owner": "none",
+      "position": {
+        "x": 155.5,
+        "y": 229.5
+      },
+      "rotation": 0.0,
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
       "id": "glade.0",
+      "definition": "unit.neutral.spitter",
       "owner": "none",
       "position": {
-        "x": 68.0,
-        "y": 72.0
+        "x": 70,
+        "y": 80
       },
-      "rotation": 150.0
+      "rotation": 150
     },
     {
-      "definition": "unit.neutral.webling",
       "id": "glade.1",
-      "owner": "none",
-      "position": {
-        "x": 74.0,
-        "y": 76.0
-      },
-      "rotation": 150.0
-    },
-    {
       "definition": "unit.neutral.webling",
+      "owner": "none",
+      "position": {
+        "x": 78,
+        "y": 82
+      },
+      "rotation": 150
+    },
+    {
       "id": "glade.2",
+      "definition": "unit.neutral.webling",
       "owner": "none",
       "position": {
-        "x": 62.0,
-        "y": 78.0
+        "x": 72,
+        "y": 89
       },
-      "rotation": 150.0
+      "rotation": 150
     },
     {
-      "definition": "unit.neutral.nest-mother",
-      "id": "hornets.0",
-      "owner": "none",
-      "position": {
-        "x": 196.0,
-        "y": 58.0
-      },
-      "rotation": 180.0
-    },
-    {
-      "definition": "unit.neutral.hornet-guard",
-      "id": "hornets.1",
-      "owner": "none",
-      "position": {
-        "x": 190.0,
-        "y": 68.0
-      },
-      "rotation": 180.0
-    },
-    {
-      "definition": "unit.neutral.tadpole-spirit",
-      "id": "bog.0",
-      "owner": "none",
-      "position": {
-        "x": 214.0,
-        "y": 346.0
-      },
-      "rotation": 0.0
-    },
-    {
-      "definition": "unit.neutral.young-toad",
-      "id": "bog.1",
-      "owner": "none",
-      "position": {
-        "x": 205.0,
-        "y": 354.0
-      },
-      "rotation": 20.0
-    },
-    {
-      "definition": "unit.neutral.tree-frog",
-      "id": "bog.2",
-      "owner": "none",
-      "position": {
-        "x": 223.0,
-        "y": 354.0
-      },
-      "rotation": 340.0
-    },
-    {
-      "definition": "unit.neutral.briar-hulk",
-      "id": "briar.0",
-      "owner": "none",
-      "position": {
-        "x": 362.0,
-        "y": 248.0
-      },
-      "rotation": 270.0
-    },
-    {
-      "definition": "unit.neutral.bloom-witch",
-      "id": "briar.1",
-      "owner": "none",
-      "position": {
-        "x": 374.0,
-        "y": 242.0
-      },
-      "rotation": 250.0
-    },
-    {
-      "definition": "unit.neutral.hollow-stag",
-      "id": "stag.0",
-      "owner": "none",
-      "position": {
-        "x": 364.0,
-        "y": 366.0
-      },
-      "rotation": 270.0
-    },
-    {
-      "definition": "unit.neutral.willow-wisp",
-      "id": "stag.1",
-      "owner": "none",
-      "position": {
-        "x": 354.0,
-        "y": 358.0
-      },
-      "rotation": 270.0
-    },
-    {
-      "definition": "unit.neutral.willow-wisp",
-      "id": "stag.2",
-      "owner": "none",
-      "position": {
-        "x": 356.0,
-        "y": 374.0
-      },
-      "rotation": 270.0
-    },
-    {
-      "definition": "item.amber-carapace",
       "id": "glade.satchel",
+      "definition": "item.amber-carapace",
       "owner": "none",
       "position": {
-        "x": 58.0,
-        "y": 60.0
+        "x": 66,
+        "y": 76
       },
-      "rotation": 0.0
+      "rotation": 0
     },
     {
-      "definition": "building.neutral.supply-crate",
       "id": "glade.crate",
+      "definition": "building.neutral.supply-crate",
       "owner": "none",
       "position": {
-        "x": 78.5,
-        "y": 58.5
+        "x": 82.5,
+        "y": 76.5
       },
       "rotation": 0.0,
       "initialState": {
@@ -1555,25 +1718,221 @@
         },
         "construction": "complete"
       }
+    },
+    {
+      "id": "hornets.0",
+      "definition": "unit.neutral.nest-mother",
+      "owner": "none",
+      "position": {
+        "x": 196,
+        "y": 88
+      },
+      "rotation": 180
+    },
+    {
+      "id": "hornets.1",
+      "definition": "unit.neutral.hornet-guard",
+      "owner": "none",
+      "position": {
+        "x": 190,
+        "y": 96
+      },
+      "rotation": 180
+    },
+    {
+      "id": "bog.0",
+      "definition": "unit.neutral.tadpole-spirit",
+      "owner": "none",
+      "position": {
+        "x": 210,
+        "y": 434
+      },
+      "rotation": 0
+    },
+    {
+      "id": "bog.1",
+      "definition": "unit.neutral.young-toad",
+      "owner": "none",
+      "position": {
+        "x": 204,
+        "y": 438
+      },
+      "rotation": 20
+    },
+    {
+      "id": "bog.2",
+      "definition": "unit.neutral.tree-frog",
+      "owner": "none",
+      "position": {
+        "x": 216,
+        "y": 438
+      },
+      "rotation": 340
+    },
+    {
+      "id": "briar.0",
+      "definition": "unit.neutral.briar-hulk",
+      "owner": "none",
+      "position": {
+        "x": 464,
+        "y": 314
+      },
+      "rotation": 270
+    },
+    {
+      "id": "briar.1",
+      "definition": "unit.neutral.bloom-witch",
+      "owner": "none",
+      "position": {
+        "x": 474,
+        "y": 310
+      },
+      "rotation": 250
+    },
+    {
+      "id": "stag.0",
+      "definition": "unit.neutral.hollow-stag",
+      "owner": "none",
+      "position": {
+        "x": 470,
+        "y": 476
+      },
+      "rotation": 270
+    },
+    {
+      "id": "stag.1",
+      "definition": "unit.neutral.willow-wisp",
+      "owner": "none",
+      "position": {
+        "x": 462,
+        "y": 472
+      },
+      "rotation": 270
+    },
+    {
+      "id": "stag.2",
+      "definition": "unit.neutral.willow-wisp",
+      "owner": "none",
+      "position": {
+        "x": 464,
+        "y": 482
+      },
+      "rotation": 270
+    },
+    {
+      "id": "shrine.0",
+      "definition": "unit.neutral.willow-wisp",
+      "owner": "none",
+      "position": {
+        "x": 145,
+        "y": 58
+      },
+      "rotation": 243.8
+    },
+    {
+      "id": "shrine.1",
+      "definition": "unit.neutral.willow-wisp",
+      "owner": "none",
+      "position": {
+        "x": 155,
+        "y": 58
+      },
+      "rotation": 282.6
+    },
+    {
+      "id": "shrine.chalice",
+      "definition": "item.moonwell-chalice",
+      "owner": "none",
+      "position": {
+        "x": 150,
+        "y": 53
+      },
+      "rotation": 0
+    },
+    {
+      "id": "graveyard.0",
+      "definition": "unit.neutral.violet-sporeling",
+      "owner": "none",
+      "position": {
+        "x": 266,
+        "y": 256
+      },
+      "rotation": 187.4
+    },
+    {
+      "id": "graveyard.1",
+      "definition": "unit.neutral.violet-sporeling",
+      "owner": "none",
+      "position": {
+        "x": 270,
+        "y": 259
+      },
+      "rotation": 184.1
     }
   ],
-  "playerStarts": [],
-  "size": 448,
-  "playable": {
-    "x": 32,
-    "z": 32,
-    "width": 384,
-    "height": 384
-  },
-  "landscape": {
-    "environment": {
-      "hour": 14.5,
-      "playing": true,
-      "weather": {
-        "kind": "clear"
+  "size": 544,
+  "bases": [
+    {
+      "id": "base.camp",
+      "kind": "expansion",
+      "x": 110.5,
+      "z": 446.5,
+      "turn": "w",
+      "fruit": "building.neutral.physalis",
+      "decal": {
+        "set": "bases",
+        "piece": "pad"
+      }
+    },
+    {
+      "id": "base.west-field",
+      "kind": "expansion",
+      "x": 70.5,
+      "z": 258.5,
+      "turn": "n",
+      "fruit": "building.neutral.physalis",
+      "decal": {
+        "set": "bases",
+        "piece": "pad"
+      }
+    },
+    {
+      "id": "base.meadow",
+      "kind": "expansion",
+      "x": 188.5,
+      "z": 222.5,
+      "turn": "n",
+      "fruit": "building.neutral.physalis",
+      "decal": {
+        "set": "bases",
+        "piece": "pad"
+      }
+    },
+    {
+      "id": "base.east-field",
+      "kind": "expansion",
+      "x": 366.5,
+      "z": 386.5,
+      "turn": "n",
+      "fruit": "building.neutral.physalis",
+      "decal": {
+        "set": "bases",
+        "piece": "pad"
+      }
+    },
+    {
+      "id": "base.briar",
+      "kind": "expansion",
+      "x": 478.5,
+      "z": 316.5,
+      "turn": "n",
+      "fruit": "building.neutral.physalis",
+      "decal": {
+        "set": "bases",
+        "piece": "pad"
       }
     }
-  },
+  ],
   "mission": {
     "objectives": [
       {
@@ -1605,92 +1964,6 @@
         "description": "objective.glass-road.stag.description"
       }
     ],
-    "regions": [
-      {
-        "id": "camp",
-        "x": 100,
-        "y": 333,
-        "radius": 44
-      },
-      {
-        "id": "gate",
-        "x": 340,
-        "y": 170,
-        "radius": 16
-      },
-      {
-        "id": "forecourt",
-        "x": 340,
-        "y": 134,
-        "radius": 10
-      },
-      {
-        "id": "station",
-        "x": 348,
-        "y": 76,
-        "radius": 44
-      },
-      {
-        "id": "condenser",
-        "x": 340,
-        "y": 78,
-        "radius": 12
-      },
-      {
-        "id": "rubble",
-        "x": 66,
-        "y": 296,
-        "radius": 18
-      },
-      {
-        "id": "toll",
-        "x": 238,
-        "y": 272,
-        "radius": 20
-      },
-      {
-        "id": "engineer",
-        "x": 226,
-        "y": 284,
-        "radius": 14
-      },
-      {
-        "id": "road-west",
-        "x": 40,
-        "y": 236,
-        "radius": 10
-      },
-      {
-        "id": "outpost-w",
-        "x": 136,
-        "y": 236,
-        "radius": 30
-      },
-      {
-        "id": "bog",
-        "x": 214,
-        "y": 346,
-        "radius": 40
-      },
-      {
-        "id": "briar",
-        "x": 366,
-        "y": 250,
-        "radius": 36
-      },
-      {
-        "id": "grove",
-        "x": 362,
-        "y": 364,
-        "radius": 44
-      },
-      {
-        "id": "glade",
-        "x": 66,
-        "y": 66,
-        "radius": 22
-      }
-    ],
     "players": [
       {
         "player": 2,
@@ -1702,7 +1975,7 @@
           "rebuild": false,
           "waves": [
             {
-              "every": 120,
+              "every": 240,
               "from": "trained",
               "target": {
                 "region": "camp"
@@ -1718,7 +1991,7 @@
                 }
               ],
               "grow": {
-                "every": 3,
+                "every": 4,
                 "unit": "unit.beetles.breacher",
                 "count": 1
               }
@@ -1754,54 +2027,129 @@
         }
       }
     ],
+    "regions": [
+      {
+        "id": "camp",
+        "x": 112,
+        "y": 440,
+        "radius": 46
+      },
+      {
+        "id": "gate",
+        "x": 439,
+        "y": 220,
+        "radius": 14
+      },
+      {
+        "id": "forecourt",
+        "x": 444,
+        "y": 168,
+        "radius": 10
+      },
+      {
+        "id": "station",
+        "x": 450,
+        "y": 104,
+        "radius": 52
+      },
+      {
+        "id": "condenser",
+        "x": 430,
+        "y": 76,
+        "radius": 12
+      },
+      {
+        "id": "rubble",
+        "x": 80,
+        "y": 392,
+        "radius": 16
+      },
+      {
+        "id": "toll",
+        "x": 226,
+        "y": 370,
+        "radius": 20
+      },
+      {
+        "id": "engineer",
+        "x": 214,
+        "y": 380,
+        "radius": 14
+      },
+      {
+        "id": "road-west",
+        "x": 44,
+        "y": 336,
+        "radius": 10
+      },
+      {
+        "id": "outpost-w",
+        "x": 170,
+        "y": 340,
+        "radius": 30
+      },
+      {
+        "id": "bog",
+        "x": 214,
+        "y": 440,
+        "radius": 36
+      },
+      {
+        "id": "briar",
+        "x": 474,
+        "y": 318,
+        "radius": 34
+      },
+      {
+        "id": "grove",
+        "x": 470,
+        "y": 476,
+        "radius": 34
+      },
+      {
+        "id": "glade",
+        "x": 74,
+        "y": 84,
+        "radius": 20
+      }
+    ],
     "cameras": [
       {
         "id": "tunnel-out",
-        "x": 267.5,
-        "y": 63.5,
+        "x": 350,
+        "y": 148,
         "height": 2,
-        "distance": 46.72,
-        "pitch": 20.03,
-        "yaw": 317.77,
-        "fov": 36
+        "distance": 46,
+        "pitch": 30,
+        "yaw": 322.6,
+        "fov": 36.0
       },
       {
         "id": "cond-rise",
-        "x": 340,
-        "y": 58,
-        "height": 10,
-        "distance": 62.03,
-        "pitch": 20.77,
-        "yaw": 0.0,
-        "fov": 40
+        "x": 430,
+        "y": 76,
+        "height": 6,
+        "distance": 40,
+        "pitch": 14,
+        "yaw": 12.8,
+        "fov": 38
       }
     ]
   },
-  "bases": [
-    {
-      "id": "base.1",
-      "kind": "expansion",
-      "x": 98.5,
-      "z": 350.5,
-      "turn": "w",
-      "fruit": "building.neutral.physalis",
-      "decal": {
-        "set": "bases",
-        "piece": "pad"
-      }
-    },
-    {
-      "id": "base.2",
-      "kind": "expansion",
-      "x": 378.5,
-      "z": 294.5,
-      "turn": "n",
-      "fruit": "building.neutral.physalis",
-      "nectar": 10000,
-      "decal": {
-        "set": "bases",
-        "piece": "pad"
-      }
+  "landscape": {
+    "environment": {
+      "hour": 22.0,
+      "playing": false,
+      "weather": {
+        "kind": "enchantedForest"
+      },
+      "atmosphere": "atmosphere.glass-road-night"
     }
-  ]
+  },
+  "playable": {
+    "x": 32,
+    "z": 32,
+    "width": 480,
+    "height": 480
+  }
 }

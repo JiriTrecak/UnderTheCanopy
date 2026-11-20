@@ -1,5 +1,5 @@
 {
-  "biome": "wood-grave",
+  "biome": "enchanted-forest",
   "camps": [
     {
       "id": "mushrooms",
@@ -8,8 +8,8 @@
         "mushrooms.1"
       ],
       "home": {
-        "x": 134,
-        "y": 298
+        "x": 92,
+        "y": 263
       },
       "aggroRange": 5,
       "leash": 11,
@@ -24,8 +24,8 @@
         "webs.spitter.0"
       ],
       "home": {
-        "x": 74,
-        "y": 194
+        "x": 60,
+        "y": 172
       },
       "aggroRange": 6,
       "leash": 12,
@@ -40,7 +40,7 @@
         "burrow.0"
       ],
       "home": {
-        "x": 72,
+        "x": 62,
         "y": 112
       },
       "aggroRange": 4,
@@ -54,8 +54,8 @@
         "husk.spitter.0"
       ],
       "home": {
-        "x": 306,
-        "y": 294
+        "x": 226,
+        "y": 262
       },
       "aggroRange": 5,
       "leash": 11,
@@ -69,8 +69,8 @@
         "thorns.1"
       ],
       "home": {
-        "x": 200,
-        "y": 106
+        "x": 232,
+        "y": 154
       },
       "aggroRange": 5,
       "leash": 11,
@@ -85,8 +85,8 @@
         "hornets.mother.0"
       ],
       "home": {
-        "x": 272,
-        "y": 158
+        "x": 296,
+        "y": 172
       },
       "aggroRange": 6,
       "leash": 10,
@@ -102,8 +102,8 @@
         "wisp.0"
       ],
       "home": {
-        "x": 215,
-        "y": 48
+        "x": 292,
+        "y": 46
       },
       "aggroRange": 2,
       "leash": 6,
@@ -116,8 +116,8 @@
         "frog"
       ],
       "home": {
-        "x": 110,
-        "y": 288
+        "x": 85,
+        "y": 324
       },
       "aggroRange": 2,
       "leash": 15,
@@ -130,88 +130,88 @@
       "definition": "unit.ants.queen",
       "owner": "player.1",
       "position": {
-        "x": 60,
-        "y": 334
+        "x": 67,
+        "y": 308
       },
-      "rotation": 40
-    },
-    {
-      "id": "tiv",
-      "definition": "unit.ants.warrior",
-      "owner": "player.1",
-      "position": {
-        "x": 112,
-        "y": 304
-      },
-      "rotation": 220
+      "rotation": 132
     },
     {
       "id": "raider.1",
       "definition": "unit.ants.warrior",
       "owner": "player.1",
       "position": {
-        "x": 56,
-        "y": 330
+        "x": 62,
+        "y": 308
       },
-      "rotation": 40
+      "rotation": 132
     },
     {
       "id": "raider.2",
       "definition": "unit.ants.warrior",
       "owner": "player.1",
       "position": {
-        "x": 65,
-        "y": 339
+        "x": 66,
+        "y": 313
       },
-      "rotation": 40
+      "rotation": 132
     },
     {
       "id": "raider.3",
       "definition": "unit.ants.warrior",
       "owner": "player.1",
       "position": {
-        "x": 51,
-        "y": 338
+        "x": 59,
+        "y": 311
       },
-      "rotation": 40
+      "rotation": 132
     },
     {
       "id": "raider.4",
       "definition": "unit.ants.warrior",
       "owner": "player.1",
       "position": {
-        "x": 56,
-        "y": 344
+        "x": 63,
+        "y": 316
       },
-      "rotation": 40
+      "rotation": 132
     },
     {
       "id": "needler.1",
       "definition": "unit.ants.archer",
       "owner": "player.1",
       "position": {
-        "x": 48,
-        "y": 346
+        "x": 56,
+        "y": 314
       },
-      "rotation": 40
+      "rotation": 132
     },
     {
       "id": "needler.2",
       "definition": "unit.ants.archer",
       "owner": "player.1",
       "position": {
-        "x": 46,
-        "y": 342
+        "x": 60,
+        "y": 318
       },
-      "rotation": 40
+      "rotation": 132
+    },
+    {
+      "id": "tiv",
+      "definition": "unit.ants.warrior",
+      "owner": "player.1",
+      "position": {
+        "x": 92,
+        "y": 269
+      },
+      "rotation": 312
     },
     {
       "id": "cache.salve",
       "definition": "building.neutral.amber-cache",
       "owner": "none",
       "position": {
-        "x": 70.5,
-        "y": 306.5
+        "x": 92.5,
+        "y": 296.5
       },
       "rotation": 0,
       "initialState": {
@@ -225,8 +225,8 @@
       "definition": "building.neutral.amber-cache",
       "owner": "none",
       "position": {
-        "x": 94.5,
-        "y": 330.5
+        "x": 82.5,
+        "y": 274.5
       },
       "rotation": 0,
       "initialState": {
@@ -240,30 +240,30 @@
       "definition": "unit.neutral.capling",
       "owner": "none",
       "position": {
-        "x": 128,
-        "y": 293
+        "x": 88,
+        "y": 263
       },
-      "rotation": 0.0
+      "rotation": 207
     },
     {
       "id": "mushrooms.1",
       "definition": "unit.neutral.capling",
       "owner": "none",
       "position": {
-        "x": 141,
-        "y": 295
+        "x": 96,
+        "y": 265
       },
-      "rotation": 0.0
+      "rotation": 271
     },
     {
       "id": "sentry",
       "definition": "unit.ants.warrior",
       "owner": "player.3",
       "position": {
-        "x": 198,
-        "y": 231
+        "x": 166,
+        "y": 206
       },
-      "rotation": 220,
+      "rotation": 280,
       "activation": "script",
       "appearance": {
         "scale": 1.15
@@ -274,40 +274,40 @@
       "definition": "unit.neutral.webling",
       "owner": "none",
       "position": {
-        "x": 80,
-        "y": 196
+        "x": 66,
+        "y": 174
       },
-      "rotation": 0.0
+      "rotation": 104
     },
     {
       "id": "webs.1",
       "definition": "unit.neutral.webling",
       "owner": "none",
       "position": {
-        "x": 70,
-        "y": 200
+        "x": 58,
+        "y": 178
       },
-      "rotation": 0.0
+      "rotation": 299
     },
     {
       "id": "webs.spitter.0",
       "definition": "unit.neutral.spitter",
       "owner": "none",
       "position": {
-        "x": 66,
-        "y": 192
+        "x": 54,
+        "y": 171
       },
-      "rotation": 0.0
+      "rotation": 285
     },
     {
       "id": "patrol.kesh",
       "definition": "unit.ants.warrior",
       "owner": "player.4",
       "position": {
-        "x": 84,
-        "y": 192
+        "x": 56,
+        "y": 168
       },
-      "rotation": 90,
+      "rotation": 231,
       "activation": "script"
     },
     {
@@ -315,10 +315,10 @@
       "definition": "unit.ants.warrior",
       "owner": "player.4",
       "position": {
-        "x": 79,
-        "y": 198
+        "x": 51,
+        "y": 172
       },
-      "rotation": 120,
+      "rotation": 106,
       "activation": "script"
     },
     {
@@ -326,10 +326,10 @@
       "definition": "item.scout-whistle",
       "owner": "none",
       "position": {
-        "x": 82,
-        "y": 196
+        "x": 58,
+        "y": 171
       },
-      "rotation": 0,
+      "rotation": 32,
       "activation": "script"
     },
     {
@@ -337,18 +337,18 @@
       "definition": "unit.neutral.spitter",
       "owner": "none",
       "position": {
-        "x": 70,
-        "y": 108
+        "x": 65,
+        "y": 115
       },
-      "rotation": 0.0
+      "rotation": 351
     },
     {
       "id": "cache.burrow",
       "definition": "building.neutral.amber-cache",
       "owner": "none",
       "position": {
-        "x": 74.5,
-        "y": 114.5
+        "x": 60.5,
+        "y": 108.5
       },
       "rotation": 0,
       "initialState": {
@@ -362,10 +362,10 @@
       "definition": "unit.ants.warrior",
       "owner": "player.8",
       "position": {
-        "x": 118,
-        "y": 170
+        "x": 163,
+        "y": 172
       },
-      "rotation": 200,
+      "rotation": 0,
       "appearance": {
         "scale": 1.12
       }
@@ -375,10 +375,10 @@
       "definition": "unit.ants.warrior",
       "owner": "player.8",
       "position": {
-        "x": 124,
-        "y": 160
+        "x": 171,
+        "y": 170
       },
-      "rotation": 200,
+      "rotation": 0,
       "appearance": {
         "scale": 1.12
       }
@@ -388,10 +388,10 @@
       "definition": "unit.ants.warrior",
       "owner": "player.8",
       "position": {
-        "x": 112,
-        "y": 176
+        "x": 167,
+        "y": 177
       },
-      "rotation": 200,
+      "rotation": 0,
       "appearance": {
         "scale": 1.12
       }
@@ -401,12 +401,12 @@
       "definition": "unit.ants.burster",
       "owner": "player.8",
       "position": {
-        "x": 128,
-        "y": 168
+        "x": 174,
+        "y": 176
       },
-      "rotation": 200,
+      "rotation": 0,
       "appearance": {
-        "scale": 1.1
+        "scale": 1.12
       }
     },
     {
@@ -414,8 +414,8 @@
       "definition": "building.neutral.sap-spring",
       "owner": "none",
       "position": {
-        "x": 262.5,
-        "y": 238.5
+        "x": 178.5,
+        "y": 226.5
       },
       "rotation": 0
     },
@@ -424,28 +424,28 @@
       "definition": "unit.neutral.webling",
       "owner": "none",
       "position": {
-        "x": 300,
-        "y": 290
+        "x": 220,
+        "y": 260
       },
-      "rotation": 0.0
+      "rotation": 247
     },
     {
       "id": "husk.spitter.0",
       "definition": "unit.neutral.spitter",
       "owner": "none",
       "position": {
-        "x": 304,
-        "y": 298
+        "x": 224,
+        "y": 268
       },
-      "rotation": 0.0
+      "rotation": 39
     },
     {
       "id": "crate.husk",
       "definition": "building.neutral.supply-crate",
       "owner": "none",
       "position": {
-        "x": 306.5,
-        "y": 294.5
+        "x": 228.5,
+        "y": 256.5
       },
       "rotation": 0,
       "initialState": {
@@ -459,60 +459,60 @@
       "definition": "unit.neutral.thorn-slinger",
       "owner": "none",
       "position": {
-        "x": 194,
-        "y": 102
+        "x": 229,
+        "y": 154
       },
-      "rotation": 0.0
+      "rotation": 333
     },
     {
       "id": "thorns.1",
       "definition": "unit.neutral.thorn-slinger",
       "owner": "none",
       "position": {
-        "x": 204,
-        "y": 100
+        "x": 236,
+        "y": 156
       },
-      "rotation": 0.0
+      "rotation": 225
     },
     {
       "id": "hornets.guard.0",
       "definition": "unit.neutral.hornet-guard",
       "owner": "none",
       "position": {
-        "x": 266,
-        "y": 152
+        "x": 292,
+        "y": 169
       },
-      "rotation": 0.0
+      "rotation": 83
     },
     {
       "id": "hornets.wasp.0",
       "definition": "unit.neutral.needle-wasp",
       "owner": "none",
       "position": {
-        "x": 270,
-        "y": 162
+        "x": 299,
+        "y": 168
       },
-      "rotation": 0.0
+      "rotation": 112
     },
     {
       "id": "hornets.mother.0",
       "definition": "unit.neutral.nest-mother",
       "owner": "none",
       "position": {
-        "x": 275,
-        "y": 158
+        "x": 296,
+        "y": 174
       },
-      "rotation": 0.0
+      "rotation": 357
     },
     {
       "id": "feral.rim.1",
       "definition": "unit.ants.warrior",
       "owner": "player.8",
       "position": {
-        "x": 298,
-        "y": 116
+        "x": 307,
+        "y": 126
       },
-      "rotation": 200,
+      "rotation": 92,
       "appearance": {
         "scale": 1.12
       }
@@ -522,10 +522,10 @@
       "definition": "unit.ants.warrior",
       "owner": "player.8",
       "position": {
-        "x": 306,
-        "y": 112
+        "x": 313,
+        "y": 122
       },
-      "rotation": 200,
+      "rotation": 108,
       "appearance": {
         "scale": 1.12
       }
@@ -536,9 +536,9 @@
       "owner": "none",
       "position": {
         "x": 330.5,
-        "y": 146.5
+        "y": 132.5
       },
-      "rotation": 0,
+      "rotation": 90,
       "initialState": {
         "health": 260
       }
@@ -548,10 +548,10 @@
       "definition": "unit.ants.warrior",
       "owner": "player.3",
       "position": {
-        "x": 326,
-        "y": 155
+        "x": 342,
+        "y": 130
       },
-      "rotation": 0,
+      "rotation": 219,
       "activation": "script"
     },
     {
@@ -559,10 +559,10 @@
       "definition": "unit.ants.warrior",
       "owner": "player.3",
       "position": {
-        "x": 327,
-        "y": 163
+        "x": 337,
+        "y": 142
       },
-      "rotation": 330,
+      "rotation": 147,
       "activation": "script"
     },
     {
@@ -570,10 +570,10 @@
       "definition": "unit.ants.archer",
       "owner": "player.3",
       "position": {
-        "x": 331,
-        "y": 157
+        "x": 343,
+        "y": 136
       },
-      "rotation": 20,
+      "rotation": 65,
       "activation": "script"
     },
     {
@@ -581,10 +581,10 @@
       "definition": "unit.ants.settler",
       "owner": "player.3",
       "position": {
-        "x": 336,
-        "y": 154
+        "x": 337,
+        "y": 135
       },
-      "rotation": 340,
+      "rotation": 231,
       "activation": "script"
     },
     {
@@ -592,8 +592,8 @@
       "definition": "building.neutral.sap-spring",
       "owner": "none",
       "position": {
-        "x": 338.5,
-        "y": 166.5
+        "x": 344.5,
+        "y": 142.5
       },
       "rotation": 0
     },
@@ -602,40 +602,40 @@
       "definition": "item.broodkeeper-lantern",
       "owner": "none",
       "position": {
-        "x": 206,
-        "y": 53
+        "x": 288,
+        "y": 44
       },
-      "rotation": 0
+      "rotation": 44
     },
     {
       "id": "wisp.0",
       "definition": "unit.neutral.willow-wisp",
       "owner": "none",
       "position": {
-        "x": 210,
-        "y": 52
+        "x": 292,
+        "y": 46
       },
-      "rotation": 0.0
+      "rotation": 0
     },
     {
       "id": "frog",
       "definition": "unit.neutral.tree-frog",
       "owner": "none",
       "position": {
-        "x": 110,
-        "y": 288
+        "x": 85,
+        "y": 324
       },
-      "rotation": 160
+      "rotation": 208
     },
     {
       "id": "heartseed",
       "definition": "item.heartseed",
       "owner": "none",
       "position": {
-        "x": 110,
-        "y": 289
+        "x": 85,
+        "y": 325
       },
-      "rotation": 0,
+      "rotation": 269,
       "activation": "script"
     },
     {
@@ -643,10 +643,10 @@
       "definition": "unit.ants.warrior",
       "owner": "player.8",
       "position": {
-        "x": 298,
-        "y": 86
+        "x": 270,
+        "y": 90
       },
-      "rotation": 180,
+      "rotation": 319,
       "appearance": {
         "scale": 1.12
       }
@@ -656,10 +656,10 @@
       "definition": "unit.ants.warrior",
       "owner": "player.8",
       "position": {
-        "x": 310,
+        "x": 282,
         "y": 86
       },
-      "rotation": 180,
+      "rotation": 29,
       "appearance": {
         "scale": 1.12
       }
@@ -669,10 +669,10 @@
       "definition": "unit.ants.burster",
       "owner": "player.8",
       "position": {
-        "x": 304,
-        "y": 80
+        "x": 276,
+        "y": 94
       },
-      "rotation": 180,
+      "rotation": 43,
       "appearance": {
         "scale": 1.12
       }
@@ -682,10 +682,10 @@
       "definition": "unit.ants.burster",
       "owner": "player.8",
       "position": {
-        "x": 276,
-        "y": 82
+        "x": 254,
+        "y": 118
       },
-      "rotation": 120,
+      "rotation": 78,
       "appearance": {
         "scale": 1.12
       }
@@ -695,10 +695,10 @@
       "definition": "unit.ants.warrior",
       "owner": "player.8",
       "position": {
-        "x": 326,
-        "y": 76
+        "x": 286,
+        "y": 110
       },
-      "rotation": 240,
+      "rotation": 48,
       "appearance": {
         "scale": 1.12
       }
@@ -708,10 +708,10 @@
       "definition": "unit.ants.archer",
       "owner": "player.8",
       "position": {
-        "x": 334,
-        "y": 80
+        "x": 287,
+        "y": 118
       },
-      "rotation": 240,
+      "rotation": 22,
       "appearance": {
         "scale": 1.12
       }
@@ -721,10 +721,10 @@
       "definition": "unit.ants.warrior",
       "owner": "player.8",
       "position": {
-        "x": 308,
-        "y": 56
+        "x": 224,
+        "y": 82
       },
-      "rotation": 200,
+      "rotation": 128,
       "appearance": {
         "scale": 1.1
       }
@@ -734,10 +734,10 @@
       "definition": "unit.ants.warrior",
       "owner": "player.8",
       "position": {
-        "x": 312,
-        "y": 64
+        "x": 232,
+        "y": 88
       },
-      "rotation": 200,
+      "rotation": 97,
       "appearance": {
         "scale": 1.1
       }
@@ -747,29 +747,19 @@
       "definition": "unit.ants.reaver-queen",
       "owner": "player.8",
       "position": {
-        "x": 290,
-        "y": 58
+        "x": 248,
+        "y": 84
       },
-      "rotation": 200
+      "rotation": 261
     }
   ],
-  "playerStarts": [],
   "size": 384,
+  "bases": [],
   "playable": {
     "x": 32,
     "z": 32,
     "width": 320,
     "height": 320
-  },
-  "landscape": {
-    "environment": {
-      "hour": 18.5,
-      "playing": true,
-      "weather": {
-        "kind": "enchantedForest"
-      },
-      "dayMinutes": 240
-    }
   },
   "mission": {
     "objectives": [
@@ -798,104 +788,104 @@
     "regions": [
       {
         "id": "start",
-        "x": 84,
-        "y": 318,
+        "x": 67,
+        "y": 308,
         "radius": 24
       },
       {
         "id": "mushrooms",
-        "x": 134,
-        "y": 298,
-        "radius": 26
+        "x": 94,
+        "y": 262,
+        "radius": 22
       },
       {
         "id": "ford",
-        "x": 192,
-        "y": 264,
-        "radius": 20
-      },
-      {
-        "id": "sentry",
-        "x": 198,
-        "y": 242,
-        "radius": 16
-      },
-      {
-        "id": "junction",
-        "x": 150,
+        "x": 138,
         "y": 208,
         "radius": 18
       },
       {
+        "id": "sentry",
+        "x": 152,
+        "y": 200,
+        "radius": 12
+      },
+      {
+        "id": "junction",
+        "x": 106,
+        "y": 232,
+        "radius": 16
+      },
+      {
         "id": "webs",
-        "x": 76,
-        "y": 196,
-        "radius": 26
+        "x": 60,
+        "y": 172,
+        "radius": 22
       },
       {
         "id": "sick",
-        "x": 126,
-        "y": 170,
-        "radius": 28
+        "x": 184,
+        "y": 154,
+        "radius": 26
       },
       {
         "id": "spring",
-        "x": 262,
-        "y": 238,
-        "radius": 18
+        "x": 178,
+        "y": 226,
+        "radius": 14
       },
       {
         "id": "husk",
-        "x": 306,
-        "y": 294,
+        "x": 226,
+        "y": 262,
         "radius": 18
       },
       {
         "id": "terrace",
-        "x": 182,
-        "y": 116,
+        "x": 232,
+        "y": 154,
         "radius": 18
       },
       {
         "id": "hornets",
-        "x": 258,
-        "y": 140,
+        "x": 296,
+        "y": 172,
         "radius": 14
       },
       {
         "id": "glade",
-        "x": 206,
-        "y": 54,
-        "radius": 13
+        "x": 288,
+        "y": 44,
+        "radius": 10
       },
       {
         "id": "rim",
-        "x": 300,
-        "y": 118,
-        "radius": 14
+        "x": 305,
+        "y": 130,
+        "radius": 16
       },
       {
         "id": "chamber",
-        "x": 330,
-        "y": 140,
-        "radius": 14
+        "x": 341,
+        "y": 137,
+        "radius": 12
       },
       {
         "id": "hollow",
-        "x": 304,
-        "y": 92,
-        "radius": 14
+        "x": 276,
+        "y": 88,
+        "radius": 18
       },
       {
         "id": "nest",
-        "x": 300,
-        "y": 66,
-        "radius": 30
+        "x": 254,
+        "y": 96,
+        "radius": 28
       },
       {
         "id": "frog",
-        "x": 110,
-        "y": 288,
+        "x": 85,
+        "y": 324,
         "radius": 10
       }
     ],
@@ -932,275 +922,124 @@
     "cameras": [
       {
         "id": "open-road",
-        "x": 70,
-        "y": 328,
+        "x": 78,
+        "y": 299,
         "height": 2,
         "distance": 38,
         "pitch": 12,
-        "yaw": 128,
-        "fov": 38
+        "yaw": 281.3,
+        "fov": 36.0
       },
       {
         "id": "open-follow",
-        "x": 84,
-        "y": 318,
+        "x": 78,
+        "y": 299,
         "height": 2,
         "distance": 54,
         "pitch": 30,
-        "yaw": 150,
-        "fov": 38
-      },
-      {
-        "id": "over-queen",
-        "x": 97,
-        "y": 311,
-        "height": 2.6,
-        "distance": 34,
-        "pitch": 9,
-        "yaw": 313.9,
-        "fov": 22
-      },
-      {
-        "id": "over-tiv",
-        "x": 77.5,
-        "y": 324.1,
-        "height": 7,
-        "distance": 46,
-        "pitch": 6,
-        "yaw": 109.9,
-        "fov": 17,
-        "roll": 1.5
+        "yaw": 341.6,
+        "fov": 36.0
       },
       {
         "id": "open-wide",
-        "x": 100,
-        "y": 308,
+        "x": 88,
+        "y": 284,
         "height": 0,
         "distance": 80,
         "pitch": 42,
-        "yaw": 160,
+        "yaw": 335.8,
         "fov": 40
       },
       {
         "id": "sentry",
-        "x": 193,
-        "y": 240,
-        "height": 1,
+        "x": 152,
+        "y": 200,
+        "height": 1.0,
         "distance": 44,
         "pitch": 36,
-        "yaw": 160,
-        "fov": 34
-      },
-      {
-        "id": "sentry-low",
-        "x": 189,
-        "y": 243,
-        "height": 6.5,
-        "distance": 30,
-        "pitch": 14,
-        "yaw": 157,
-        "fov": 24
-      },
-      {
-        "id": "sentry-tiv",
-        "x": 201,
-        "y": 238,
-        "height": 2.2,
-        "distance": 16,
-        "pitch": 18,
-        "yaw": 238.5,
-        "fov": 30
+        "yaw": 338.2,
+        "fov": 36.0
       },
       {
         "id": "webs",
-        "x": 86,
-        "y": 195,
-        "height": 1,
+        "x": 64,
+        "y": 172,
+        "height": 1.0,
         "distance": 46,
         "pitch": 30,
-        "yaw": 75,
-        "fov": 36
-      },
-      {
-        "id": "webs-kesh",
-        "x": 84,
-        "y": 192,
-        "height": 2.2,
-        "distance": 20,
-        "pitch": 14,
-        "yaw": 48,
-        "fov": 30
-      },
-      {
-        "id": "webs-tiv",
-        "x": 90,
-        "y": 199,
-        "height": 2.2,
-        "distance": 18,
-        "pitch": 12,
-        "yaw": 234.6,
-        "fov": 28
-      },
-      {
-        "id": "webs-queen",
-        "x": 99,
-        "y": 198,
-        "height": 7,
-        "distance": 34,
-        "pitch": 8,
-        "yaw": 233.2,
-        "fov": 20
+        "yaw": 71.6,
+        "fov": 36.0
       },
       {
         "id": "rim-wide",
-        "x": 308,
-        "y": 66,
+        "x": 266,
+        "y": 94,
         "height": 0,
-        "distance": 78,
-        "pitch": 36,
-        "yaw": 4,
+        "distance": 82,
+        "pitch": 34,
+        "yaw": 39.2,
         "fov": 42
       },
       {
-        "id": "rim-queen",
-        "x": 300,
-        "y": 114,
-        "height": 7,
-        "distance": 30,
-        "pitch": 10,
-        "yaw": 192,
-        "fov": 24
-      },
-      {
-        "id": "rim-tiv",
-        "x": 302,
-        "y": 121,
-        "height": 2.2,
-        "distance": 20,
-        "pitch": 12,
-        "yaw": 41.4,
-        "fov": 28
-      },
-      {
         "id": "chamber",
-        "x": 327,
-        "y": 143,
-        "height": 1,
+        "x": 341.1,
+        "y": 137.0,
+        "height": 1.0,
         "distance": 40,
         "pitch": 48,
-        "yaw": 196,
-        "fov": 34
-      },
-      {
-        "id": "over-nurse",
-        "x": 330,
-        "y": 141,
-        "height": 1.5,
-        "distance": 22,
-        "pitch": 28,
-        "yaw": 232,
-        "fov": 30
-      },
-      {
-        "id": "survivors-queen",
-        "x": 330,
-        "y": 133,
-        "height": 7,
-        "distance": 32,
-        "pitch": 4,
-        "yaw": 12,
-        "fov": 24
-      },
-      {
-        "id": "over-survivor",
-        "x": 325,
-        "y": 146,
-        "height": 1.8,
-        "distance": 20,
-        "pitch": 26,
-        "yaw": 184,
-        "fov": 30
+        "yaw": 347.0,
+        "fov": 36.0
       },
       {
         "id": "hollow-wide",
-        "x": 304,
-        "y": 70,
+        "x": 258,
+        "y": 96,
         "height": 0,
-        "distance": 70,
-        "pitch": 38,
-        "yaw": 0,
+        "distance": 72,
+        "pitch": 36,
+        "yaw": 84.7,
         "fov": 42
       },
       {
         "id": "ashka",
-        "x": 292,
-        "y": 62,
+        "x": 266,
+        "y": 94,
         "height": 4,
         "distance": 34,
         "pitch": 18,
-        "yaw": 45,
+        "yaw": 39.8,
         "fov": 38
       },
       {
-        "id": "ashka-queen",
-        "x": 303,
-        "y": 96,
-        "height": 7,
-        "distance": 30,
-        "pitch": 8,
-        "yaw": 188,
-        "fov": 24
-      },
-      {
-        "id": "ashka-close",
-        "x": 296,
-        "y": 68,
-        "height": 4,
-        "distance": 30,
-        "pitch": 12,
-        "yaw": 28,
-        "fov": 28
-      },
-      {
-        "id": "ashka-tiv",
-        "x": 298,
-        "y": 99,
-        "height": 2.2,
-        "distance": 18,
-        "pitch": 14,
-        "yaw": 212,
-        "fov": 30
-      },
-      {
         "id": "closing",
-        "x": 300,
-        "y": 66,
+        "x": 266,
+        "y": 94,
         "height": 3,
         "distance": 30,
         "pitch": 16,
-        "yaw": 135,
+        "yaw": 135.0,
         "fov": 30
       },
       {
-        "id": "closing-queen",
-        "x": 301,
-        "y": 69,
-        "height": 6.5,
-        "distance": 30,
-        "pitch": 16,
-        "yaw": 225,
-        "fov": 24
-      },
-      {
         "id": "frog",
-        "x": 110,
-        "y": 288,
-        "height": 1,
+        "x": 85,
+        "y": 324,
+        "height": 1.0,
         "distance": 16,
         "pitch": 22,
-        "yaw": 340,
+        "yaw": 14.0,
         "fov": 34
       }
     ]
+  },
+  "landscape": {
+    "environment": {
+      "hour": 18.5,
+      "playing": true,
+      "weather": {
+        "kind": "enchantedForest"
+      },
+      "dayMinutes": 240
+    }
   }
 }

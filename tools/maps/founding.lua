@@ -8,37 +8,54 @@ local P1 = "player.1"
 local QUEEN = "unit.ants.queen"
 local ALCHEMIST = "unit.ants.royal-alchemist"
 local SECOND = 40 -- ticks
-local NEST = {202, 242}
+-- Where things stand on the map (written by tools/maps/founding.py from the map itself).
+local at = {
+-- POINTS --
+}
+local fx = {
+-- FX --
+}
+local NEST = at.nest
 
 -- The column that arrives in the opening, and where each stands in the glade: the warriors
--- gather on the open ground at the mouth of the mossy ring, Tiv (raider.1) in front.
+-- gather on the open ground south-east of the mossy ring, Tiv (raider.1) in front, so she
+-- speaks to them looking south-east and the shots on her look back over the glade to the
+-- Nest (ground the column has seen: what it has not is still dark).
 local COLUMN = {
-  {"raider.1", 226, 276}, {"raider.2", 221, 281}, {"raider.3", 218, 274}, {"raider.4", 214, 280},
-  {"needler.1", 217, 285}, {"needler.2", 211, 276},
-  {"worker.1", 186, 222}, {"worker.2", 180, 226}, {"worker.3", 190, 228}, {"worker.4", 168, 256},
-  {"worker.5", 172, 262},
+  {"raider.1", at.raider_1}, {"raider.2", at.raider_2}, {"raider.3", at.raider_3}, {"raider.4", at.raider_4},
+  {"needler.1", at.needler_1}, {"needler.2", at.needler_2},
+  {"worker.1", at.worker_1}, {"worker.2", at.worker_2}, {"worker.3", at.worker_3}, {"worker.4", at.worker_4},
+  {"worker.5", at.worker_5},
 }
-local RISE = {236, 271}
-local ADDRESS = {222, 279} -- where she turns to speak to her column
-local MEET = {queen = {182, 238}, oleander = {166, 238}, porters = {{159, 232}, {158, 244}}}
+local RISE = at.rise
+local ADDRESS = at.address -- where she turns to speak to her column
+-- Singles from a little higher than the presets' own eye: under the canopy the sky is
+-- dark, so a shot looks down onto the glade behind its speaker.
+local LOOK_DOWN = { height = 15 }
+local MEET = {queen = at.meet_queen, oleander = at.meet_oleander, porters = {at.meet_porter_1, at.meet_porter_2}}
 local BURROWS_NE = {"burrow.ne.1", "burrow.ne.2"}
 local BURROWS_NW = {"burrow.nw"}
+-- The optional ways: the Hollow's stragglers in the south-west gullies (player 4, kneeling
+-- by their snail shell until the Queen finds them) and the hornets' hoard on their plateau.
+local STRAYS = {"stray.1", "stray.2", "stray.3"}
+local HORNETS = {"hornets.1", "hornets.2", "hornets.3"}
+local HOARD = 300 -- amber
 
--- Places that say something the first time the Queen (or Oleander, once she has joined)
+-- Places that say something the first time the Queen (or Oleander, once he has joined)
 -- comes near: region, speaker, portrait, line.
 local FINDS = {
-  {"sap", "Aurelith", QUEEN, "Sap from an old root, warm as a brood chamber. Bring the wounded here."},
-  {"merchant", "Pill-Bug Peddler", "building.neutral.merchant", "Salves! Flasks! Wraps for cold mornings! Amber only, Majesty. I'm a simple bug."},
-  {"bog", "Aurelith", QUEEN, "Toads. Mind their tongues, and keep the workers clear until they're gone."},
-  {"roots", "Aurelith", QUEEN, "The roots here are awake. They guard that amber like their own sap."},
-  {"hornets", "Aurelith", QUEEN, "Hornets. Leave them be until we're stronger, or until we need what they hoard."},
-  {"falls", "Aurelith", QUEEN, "Behind the water... someone hid this here, and sealed it in amber."},
-  {"bridge", "Aurelith", QUEEN, "One root across the ravine, and their den on the far side. Whoever holds this root holds the west."},
-  {"ridge", "Aurelith", QUEEN, "Their burrows. This is where the waves hatch. Break them, and the glade is ours."},
-  {"spring", "Aurelith", QUEEN, "Substance, welling up raw at our door. We leave it be. For now."},
-  {"nook", "Aurelith", QUEEN, "A dew spring, walled in behind the rubble. Someone wanted it to themselves."},
-  {"mushrooms", "Aurelith", QUEEN, "Caplings. Let the young warriors learn their work on something that bites back gently."},
-  {"den", "Aurelith", QUEEN, "Look at the pool they drink from. That glow is what took Ashka's brood."},
+  {"sap", "speaker.aurelith", QUEEN, "line.founding.sap-from-an-old-root"},
+  {"merchant", "speaker.pill-bug-peddler", "building.neutral.merchant", "line.founding.salves-flasks-wraps-for-cold"},
+  {"bog", "speaker.aurelith", QUEEN, "line.founding.toads-mind-their-tongues-and"},
+  {"roots", "speaker.aurelith", QUEEN, "line.founding.the-roots-here-are-awake"},
+  {"hornets", "speaker.aurelith", QUEEN, "line.founding.hornets-leave-them-be-until"},
+  {"falls", "speaker.aurelith", QUEEN, "line.founding.behind-the-water-someone-hid"},
+  {"bridge", "speaker.aurelith", QUEEN, "line.founding.one-root-across-the-ravine"},
+  {"ridge", "speaker.aurelith", QUEEN, "line.founding.their-burrows-this-is-where"},
+  {"spring", "speaker.aurelith", QUEEN, "line.founding.substance-welling-up-raw-at"},
+  {"nook", "speaker.aurelith", QUEEN, "line.founding.a-dew-spring-walled-in"},
+  {"mushrooms", "speaker.aurelith", QUEEN, "line.founding.caplings-let-the-young-warriors"},
+  {"den", "speaker.aurelith", QUEEN, "line.founding.look-at-the-pool-they"},
 }
 
 local function any_alive(ids)
@@ -53,6 +70,9 @@ end
 function on_start()
   mission.fade_out(0)
   mission.animate("alate-sleeper", "sleep", true) -- until the sneeze wakes it
+  for i = 1, #STRAYS do
+    mission.animate(STRAYS[i], "kneel", true) -- resting, until the Queen finds them
+  end
   mission.play("opening")
 end
 
@@ -63,25 +83,29 @@ function scenes.opening()
   mission.camera_to("arrival", 0)
   mission.move("queen", RISE[1], RISE[2])
   for i = 1, #COLUMN do
-    mission.move(COLUMN[i][1], COLUMN[i][2], COLUMN[i][3])
+    mission.move(COLUMN[i][1], COLUMN[i][2][1], COLUMN[i][2][2])
   end
   mission.fade_in(2.5)
-  mission.camera_pan(205, 312, 6) -- running up the road towards the glade
-  mission.wait(2)
-  mission.speak("raider.1", "My Queen, the glade! Just as the scouts said.", nil, "Tiv")
+  mission.camera_pan(at.pan[1], at.pan[2], 6) -- running up the road towards the glade
+  mission.wait(3)
+  mission.shot("two", "raider.1", "queen") -- Tiv running beside her, the glade before them
+  mission.speak("raider.1", "line.founding.my-queen-the-glade-just", nil, "speaker.tiv")
   mission.camera_to("glade-mouth", 3)
   mission.wait_arrived("queen")
   mission.face("queen", ADDRESS[1], ADDRESS[2])
   mission.wait_arrived("raider.1")
   mission.face("raider.1", RISE[1], RISE[2])
-  mission.camera_to("rise-front", 0)
-  mission.wait_facing("queen")
+  mission.wait_facing()
+  mission.shot("wide", "queen", { height = 22 }) -- on the rise, the glade behind her
   mission.animate("queen", "spell")
-  mission.speak("queen", "Here. We start again, and we start clean.", nil, "Aurelith")
-  mission.camera_to("rise-over", 0)
-  mission.speak("raider.1", "And if the brood that ate the Hollow follows us here?", nil, "Tiv")
-  mission.camera_to("rise-front", 0)
-  mission.speak("queen", "Then they find us ready. Workers, to the amber. Raise a Brood Mound and a Soldier Burrow.", nil, "Aurelith")
+  if fx.standard_planted then
+    mission.effect_at("standard", fx.standard_planted, at.standard[1], at.standard[2])
+  end
+  mission.speak("queen", "line.founding.here-we-start-again-and", nil, "speaker.aurelith")
+  mission.shot("over", "queen", "raider.1") -- past her onto Tiv (a single from the ring sees moss)
+  mission.speak("raider.1", "line.founding.and-if-the-brood-that", nil, "speaker.tiv")
+  mission.shot("single", "queen", LOOK_DOWN)
+  mission.speak("queen", "line.founding.then-they-find-us-ready", nil, "speaker.aurelith")
   mission.camera_to("glade-wide", 3)
   mission.wait(1.5)
   mission.begin_objective("colony")
@@ -89,8 +113,8 @@ function scenes.opening()
   mission.camera_reset(1.5, NEST[1], NEST[2] + 16)
 end
 
--- After the second wave: Oleander comes along the west road with her porters. The Queen
--- meets her when she is near the glade, else speaks from afar ("queen-near", set before).
+-- After the second wave: Oleander comes along the west road with his porters. The Queen
+-- meets him when she is near the glade, else speaks from afar ("queen-near", set before).
 function scenes.oleander()
   mission.ai_waves(2, false)
   mission.cinematic(true)
@@ -106,42 +130,51 @@ function scenes.oleander()
   end
   mission.fade_in(1.2)
   mission.wait(1.5)
-  -- The shot tracks her down the road (the west is unexplored: her own sight lights it).
-  mission.camera_pan(MEET.oleander[1] - 6, MEET.oleander[2], 11)
-  mission.speak("oleander", "Majesty! Hold your stings. It's only me, and my stills.", nil, "Oleander")
-  mission.wait(5) -- the shot follows her the rest of the way
+  -- The shot follows him down the road (the west is unexplored: his own sight lights it).
+  mission.shot("wide", "oleander")
+  mission.speak("oleander", "line.founding.majesty-hold-your-stings-it", nil, "speaker.oleander")
   mission.wait_arrived("oleander")
-  if mission.get("queen-near") then
+  local near = mission.get("queen-near")
+  -- His lines on him (she stands a head taller: over her shoulder looks down on him), hers
+  -- over his shoulder; from afar, the Queen speaks over him.
+  local function on_oleander(kind)
+    if near and kind == "two" then
+      mission.shot("two", "oleander", "queen")
+    else
+      mission.shot("single", "oleander", { height = 11 })
+    end
+  end
+  if near then
     mission.wait_arrived("queen")
     mission.face("queen", MEET.oleander[1], MEET.oleander[2])
     mission.face("oleander", MEET.queen[1], MEET.queen[2])
-    mission.camera_to("meet-over-queen", 0)
     mission.wait_facing()
   else
     mission.face("oleander", NEST[1], NEST[2])
-    mission.camera_to("meet-over-queen", 0)
+    mission.wait_facing()
   end
-  mission.speak("oleander", "I had your letter. I've studied substance all my life. I know what it did to Ashka's brood.", nil, "Oleander")
-  if mission.get("queen-near") then
-    mission.camera_to("meet-over-oleander", 0)
-    mission.speak("queen", "Then tell me it can be held without it changing us.", nil, "Aurelith")
+  on_oleander()
+  mission.speak("oleander", "line.founding.i-had-your-letter-i", nil, "speaker.oleander")
+  if near then
+    mission.shot("over", "oleander", "queen")
+    mission.speak("queen", "line.founding.then-tell-me-it-can", nil, "speaker.aurelith")
   else
-    mission.say("Aurelith", QUEEN, "Then tell me it can be held without it changing us.", 5, true)
+    mission.say("speaker.aurelith", QUEEN, "line.founding.then-tell-me-it-can", 5, true)
     mission.wait_line()
   end
-  mission.camera_to("meet-over-queen", 0)
-  mission.speak("oleander", "Not by ants. Not yet. But in the east there are beetles who keep it in glass, and are not changed at all.", nil, "Oleander")
-  if mission.get("queen-near") then
-    mission.camera_to("meet-over-oleander", 0)
+  on_oleander("two")
+  mission.speak("oleander", "line.founding.not-by-ants-not-yet", nil, "speaker.oleander")
+  if near then
+    mission.shot("single", "queen", LOOK_DOWN)
     mission.animate("queen", "spell")
-    mission.speak("queen", "Then we will learn their glass. Stay with us, Oleander.", nil, "Aurelith")
+    mission.speak("queen", "line.founding.then-we-will-learn-their", nil, "speaker.aurelith")
   else
-    mission.say("Aurelith", QUEEN, "Then we will learn their glass. Stay with us, Oleander.", 5, true)
+    mission.say("speaker.aurelith", QUEEN, "line.founding.then-we-will-learn-their", 5, true)
     mission.wait_line()
   end
-  -- She answers on her own shot, and the camera goes to the spring as she names it.
-  mission.camera_to("meet-over-queen", 0)
-  mission.say("Oleander", ALCHEMIST, "Gladly. And you have a spring at your door, raw and bright. Siphon it, carefully, and I can begin.", 7.5, false, "oleander")
+  -- He answers on his own shot, and the camera goes to the spring as he names it.
+  on_oleander()
+  mission.say("speaker.oleander", ALCHEMIST, "line.founding.gladly-and-you-have-a", 7.5, false, "oleander")
   mission.wait(2)
   mission.camera_to("spring", 3)
   mission.wait_line()
@@ -155,30 +188,40 @@ function scenes.oleander()
   mission.camera_reset(1.5, MEET.oleander[1], MEET.oleander[2])
 end
 
--- A speaker where the fighting left them, turned to the camera ("<key>x"/"<key>y" set as the
--- scene starts while they live; on_tick sets them).
-local function close_on(unit, key, camera)
-  local x, y = mission.get(key .. "x"), mission.get(key .. "y")
-  mission.face(unit, x, y + 10)
-  mission.camera_to(camera, 0)
-  mission.camera_pan(x, y, 0)
-  mission.wait_facing(unit)
-end
-
--- Victory: both burrow sites have fallen.
+-- Victory: both burrow sites have fallen. Whoever speaks is framed where the fighting left
+-- them ("qx"/"ox" set as the scene starts while they live; on_tick sets them).
 function scenes.victory()
   mission.cinematic(true)
+  -- Together when they stand close: turned to each other, she over his shoulder.
+  local both = false
+  if mission.get("qx") and mission.get("ox") then
+    local qx, qy, ox, oy = mission.get("qx"), mission.get("qy"), mission.get("ox"), mission.get("oy")
+    both = (qx - ox) * (qx - ox) + (qy - oy) * (qy - oy) < 30 * 30
+    if both then
+      mission.face("queen", ox, oy)
+      mission.face("oleander", qx, qy)
+      mission.wait_facing()
+    end
+  end
   if mission.get("qx") then
-    close_on("queen", "q", "victory-close")
-    mission.speak("queen", "The burrows are broken. The glade is ours.", nil, "Aurelith")
+    if both then
+      mission.shot("over", "oleander", "queen")
+    else
+      mission.shot("single", "queen", LOOK_DOWN)
+    end
+    mission.speak("queen", "line.founding.the-burrows-are-broken-the", nil, "speaker.aurelith")
   else
     mission.camera_to("glade-wide", 0)
-    mission.say("Aurelith", QUEEN, "The burrows are broken. The glade is ours.", 4, false)
+    mission.say("speaker.aurelith", QUEEN, "line.founding.the-burrows-are-broken-the", 4, false)
     mission.wait_line()
   end
   if mission.get("ox") then
-    close_on("oleander", "o", "victory-close")
-    mission.speak("oleander", "Then the beetles are next, Majesty. Their glass is waiting.", nil, "Oleander")
+    if both then
+      mission.shot("two", "oleander", "queen")
+    else
+      mission.shot("single", "oleander", { height = 11 })
+    end
+    mission.speak("oleander", "line.founding.then-the-beetles-are-next", nil, "speaker.oleander")
   end
   mission.camera_to("victory", 6)
   mission.wait(4)
@@ -198,13 +241,83 @@ local function discoveries()
     if not mission.get(key) and (mission.in_region("queen", find[1]) or (joined and mission.in_region("oleander", find[1]))) then
       mission.set(key, true)
       if find[1] == "spring" and joined then
-        mission.say("Oleander", ALCHEMIST, "Look at it shine. Raw, and so patient. A Siphon on it, Majesty, and I'll keep it in hand.", 7, false, "oleander")
+        mission.say("speaker.oleander", ALCHEMIST, "line.founding.look-at-it-shine-raw", 7, false, "oleander")
       else
         mission.say(find[2], find[3], find[4], 7, false)
       end
       return
     end
   end
+end
+
+-- An optional objective, begun once (it may be begun by its finding or by its time).
+local function offer(id)
+  local key = "offered-" .. id
+  if not mission.get(key) then
+    mission.set(key, true)
+    mission.begin_objective(id)
+  end
+end
+
+-- The Hollow's stragglers: offered a little after the colony is founded; when the Queen
+-- (or Oleander) reaches them, they stand and join her.
+local function stragglers()
+  if mission.get("strays-done") then
+    return false
+  end
+  if not mission.get("offered-strays") and mission.tick() >= 75 * SECOND then
+    offer("strays")
+    return true
+  end
+  local alive = {}
+  for i = 1, #STRAYS do
+    if mission.alive(STRAYS[i]) then
+      alive[#alive + 1] = STRAYS[i]
+    end
+  end
+  if #alive == 0 then
+    mission.set("strays-done", true)
+    offer("strays")
+    mission.fail_objective("strays")
+    return true
+  end
+  local finder = nil
+  if mission.alive("queen") and mission.in_region("queen", "strays") then
+    finder = "queen"
+  elseif mission.get("oleander-joined") and mission.alive("oleander") and mission.in_region("oleander", "strays") then
+    finder = "oleander"
+  end
+  if not finder then
+    return false
+  end
+  mission.set("strays-done", true)
+  offer("strays")
+  local x, y = mission.position(finder)
+  for i = 1, #alive do
+    mission.transfer(alive[i], P1)
+    mission.move(alive[i], x + 4 * i - 8, y + 6)
+  end
+  mission.complete_objective("strays")
+  return true
+end
+
+-- The hornets' hoard: offered when the Queen first sees their plateau (or once the colony
+-- stands); when the last hornet falls, its amber goes to the colony (their standard drops).
+local function hoard()
+  if mission.get("hoard-done") then
+    return false
+  end
+  if not mission.get("offered-hoard") and (mission.get("found-hornets") or mission.get("colony-done")) then
+    offer("hoard")
+    return true
+  end
+  if mission.get("offered-hoard") and not any_alive(HORNETS) then
+    mission.set("hoard-done", true)
+    mission.give_stock(P1, "item.nectar", HOARD)
+    mission.complete_objective("hoard")
+    return true
+  end
+  return false
 end
 
 -- The sleeping Alate in its flower: click it, and it sneezes pollen over everyone near it.
@@ -214,14 +327,18 @@ local function alate()
   end
   mission.set("sneezed", true)
   mission.animate("alate-sleeper", "attack")
-  mission.say("Sleeping Alate", "unit.ants.winglancer", "Hhh... hhhh... HAA-CHOO!", 4, false, "alate-sleeper")
+  if fx.alate_sneeze then
+    local x, y = mission.position("alate-sleeper")
+    mission.effect_at("sneeze", fx.alate_sneeze, x, y)
+  end
+  mission.say("speaker.sleeping-alate", "unit.ants.winglancer", "line.founding.hhh-hhhh-haa-choo", 4, false, "alate-sleeper")
   if mission.in_region("queen", "alate-near") then
     mission.recover("queen")
   end
   if mission.get("oleander-joined") and mission.in_region("oleander", "alate-near") then
     mission.recover("oleander")
   end
-  mission.move("alate-sleeper", 118, 212)
+  mission.move("alate-sleeper", at.alate_away[1], at.alate_away[2])
 end
 
 function on_tick()
@@ -231,13 +348,13 @@ function on_tick()
   -- Defeat, also while a scene plays.
   if not mission.alive("colony.nest") then
     mission.set("over", true)
-    mission.objective("The Nest has fallen.")
+    mission.objective("line.founding.the-nest-has-fallen")
     mission.lose()
     return
   end
   if not mission.alive("queen") and mission.count(P1, "building.ants.sanctuary") == 0 then
     mission.set("over", true)
-    mission.objective("Aurelith has fallen, and no Royal Chamber stands to revive her.")
+    mission.objective("line.founding.aurelith-has-fallen-and-no")
     mission.lose()
     return
   end
@@ -251,18 +368,18 @@ function on_tick()
     mission.set("colony-done", true)
     mission.complete_objective("colony")
     mission.begin_objective("burrows")
-    mission.say("Aurelith", QUEEN, "The colony stands. Now we take the fight to them: the burrows on the ridge, and the den across the ravine.", 7, false)
+    mission.say("speaker.aurelith", QUEEN, "line.founding.the-colony-stands-now-we", 7, false)
     return
   end
   -- The burrows.
   if not mission.get("ne-down") and not any_alive(BURROWS_NE) then
     mission.set("ne-down", true)
-    mission.say("Aurelith", QUEEN, "The ridge burrows are broken. Nothing more hatches there.", 6, false)
+    mission.say("speaker.aurelith", QUEEN, "line.founding.the-ridge-burrows-are-broken", 6, false)
     return
   end
   if not mission.get("nw-down") and not any_alive(BURROWS_NW) then
     mission.set("nw-down", true)
-    mission.say("Aurelith", QUEEN, "The den is empty. Nothing must nest there again.", 6, false)
+    mission.say("speaker.aurelith", QUEEN, "line.founding.the-den-is-empty-nothing", 6, false)
     return
   end
   if mission.get("ne-down") and mission.get("nw-down") and mission.get("colony-done") then
@@ -286,21 +403,27 @@ function on_tick()
       and mission.count(P1, "building.ants.substance-well") >= 1 and not mission.dialogue_busy() then
     mission.set("spring-done", true)
     mission.complete_objective("spring")
+    if fx.siphon_drawn then
+      mission.effect_at("siphon", fx.siphon_drawn, at.spring[1], at.spring[2])
+    end
     if mission.alive("oleander") then
-      mission.say("Oleander", ALCHEMIST, "There. Drawn, not drunk. That is the whole difference, Majesty, and it is everything.", 7, false, "oleander")
+      mission.say("speaker.oleander", ALCHEMIST, "line.founding.there-drawn-not-drunk-that", 7, false, "oleander")
     end
     return
   end
   -- The first wave, then Oleander after the second (waves at 3:00 and 4:40).
   if tick >= 178 * SECOND and not mission.get("warned") then
     mission.set("warned", true)
-    mission.say("Aurelith", QUEEN, "Movement on the ridge, and across the ravine. They've smelled the new Nest. To arms!", 6, false)
+    mission.say("speaker.aurelith", QUEEN, "line.founding.movement-on-the-ridge-and", 6, false)
     return
   end
   if tick >= 345 * SECOND and not mission.get("oleander-called") and not mission.dialogue_busy() then
     mission.set("oleander-called", true)
     mission.set("queen-near", mission.in_region("queen", "glade"))
     mission.play("oleander")
+    return
+  end
+  if stragglers() or hoard() then
     return
   end
   alate()

@@ -1,14 +1,51 @@
 -- The Hollow Brood (Prologue, Mission One; docs/story.md).
 --
--- Queen Aurelith's column walks the root path from the south-west to the Hollow, a sunken
--- basin in the north-east whose brood has gone silent. Along the way: caches, a mushroom
--- circle, the ford, a dead sentry, the lost patrol in the webs, the sick pool, the
--- terrace, the survivors behind the rubble, the Moonlit Hollow (secret) and the frog.
--- Mother Ashka waits in the Hollow. Win when she is put to rest; lose with the Queen.
+-- Queen Aurelith's column follows the colony's lantern road up a stream from the south-west
+-- to its source, the Hollow: a sunken basin in the north-east whose brood has gone silent.
+-- Along the way: caches, the mushroom glade, the junction to the old webs and Tiv's lost
+-- patrol (north-west), the ford, a dead sentry, the falls and the sick pool, the climb onto
+-- the rim, the hornets' ledge, the survivors behind the rubble east of the rim, the Moonlit
+-- Hollow (secret, a ledge past the rim's end) and the frog. Mother Ashka waits in the Hollow.
+-- Win when she is put to rest; lose with the Queen.
 --
 -- Players: 1 the Queen; 8 the feral brood (enemy, passive posts; white: bled pale); 3 the survivors (ally,
 -- dormant); 4 Tiv's lost patrol (ally, dormant). Scenes follow docs/campaign.md "Scenes":
 -- they branch only on variables set before they play.
+
+-- Where the scenes stage their actors (written with the map by tools/maps/hollow_brood.py).
+local at = {
+  ashka_meet = { 266, 94 },
+  chamber = { 341, 137 },
+  frog_hop = { 82, 332 },
+  hollow_c = { 258, 100 },
+  kesh = { 56, 168 },
+  nurse = { 337, 135 },
+  nurse_out = { 346, 130 },
+  open_reset = { 88, 284 },
+  pool = { 244, 100 },
+  q_chamber = { 326, 130 },
+  rim_q = { 305, 130 },
+  rim_t = { 305, 137 },
+  s1 = { 342, 130 },
+  s2 = { 337, 142 },
+  s3 = { 343, 136 },
+  sentry_fall = { 158, 203 },
+  sentry_q = { 152, 200 },
+  sentry_t = { 158, 195 },
+  tiv_lead = { 91, 273 },
+  tiv_meet = { 83, 294 },
+  walk1 = { 78, 299 },
+  walk2 = { 88, 284 },
+  webs_q = { 72, 176 },
+  webs_t = { 64, 175 },
+}
+
+-- The scenes' own effects (nil where the content has none).
+local fx = {
+  sentry_falls = "effect.scene.sentry-falls",
+  ashka_rises = "effect.scene.ashka-rises",
+  ashka_falls = "effect.scene.ashka-falls",
+}
 
 local function near(region)
   return mission.in_region("queen", region) or mission.in_region("tiv", region)
@@ -47,7 +84,8 @@ end
 
 -- A shot on a unit where it stands now: a saved camera's angle, panned onto it (a walk in a
 -- scene ends short when the army stands in its way).
-local function column(x, y)
+local function column(p)
+  local x, y = p[1], p[2]
   mission.move("queen", x, y)
   mission.move("raider.1", x - 5, y + 3)
   mission.move("raider.2", x - 2, y + 7)
@@ -206,15 +244,15 @@ end
 function scenes.opening()
   mission.cinematic(true)
   mission.camera_to("open-road", 0)
-  column(86, 318)
+  column(at.walk1)
   mission.fade_in(2.5)
   mission.camera_to("open-follow", 6)
   mission.wait(1.5)
-  mission.move("tiv", 97, 311)
+  mission.move("tiv", at.tiv_meet[1], at.tiv_meet[2])
   mission.wait_arrived("queen")
   mission.wait_arrived("tiv")
-  mission.face("queen", 97, 311)
-  mission.face("tiv", 86, 318)
+  mission.face("queen", at.tiv_meet[1], at.tiv_meet[2])
+  mission.face("tiv", at.walk1[1], at.walk1[2])
   mission.wait_facing()
   mission.shot("over", "queen", "tiv")
   mission.speak("tiv", "line.hollow-brood.my-queen-the-hollow-s", nil, "speaker.tiv")
@@ -225,32 +263,35 @@ function scenes.opening()
   mission.animate("queen", "spell")
   mission.speak("queen", "line.hollow-brood.then-we-go-and-ask", nil, "speaker.aurelith")
   mission.camera_to("open-wide", 3)
-  column(102, 309)
-  mission.move("tiv", 110, 304)
+  column(at.walk2)
+  mission.move("tiv", at.tiv_lead[1], at.tiv_lead[2])
   mission.wait(2.5)
   mission.begin_objective("reach")
   mission.set("opened", true)
   mission.set("opened_at", mission.tick())
   mission.cinematic(false)
-  mission.camera_reset(1.5, 100, 310)
+  mission.camera_reset(1.5, at.walk2[1], at.walk2[2])
 end
 
 -- One of the Hollow's watch staggers out of the ferns towards them and falls.
 function scenes.sentry()
   mission.cinematic(true)
   mission.camera_to("sentry", 1.2)
-  mission.move("queen", 189, 243)
+  mission.move("queen", at.sentry_q[1], at.sentry_q[2])
   if mission.get("tiv_ok") then
-    mission.move("tiv", 201, 238)
+    mission.move("tiv", at.sentry_t[1], at.sentry_t[2])
   end
   mission.spawn("sentry")
-  mission.move("sentry", 195, 237)
+  mission.move("sentry", at.sentry_fall[1], at.sentry_fall[2])
   mission.wait_arrived("queen")
-  mission.face("queen", 195, 237)
+  mission.face("queen", at.sentry_fall[1], at.sentry_fall[2])
   mission.wait_arrived("sentry")
   if mission.get("tiv_ok") then
     mission.wait_arrived("tiv")
-    mission.face("tiv", 195, 237)
+    mission.face("tiv", at.sentry_fall[1], at.sentry_fall[2])
+  end
+  if fx.sentry_falls then
+    mission.effect_at("sentry_falls", fx.sentry_falls, at.sentry_fall[1], at.sentry_fall[2])
   end
   mission.damage("sentry", 5000)
   mission.shot("single", "queen")
@@ -269,27 +310,27 @@ end
 function scenes.patrol()
   mission.cinematic(true)
   mission.camera_to("webs", 1.0)
-  mission.move("queen", 99, 198)
-  mission.face("patrol.kesh", 99, 198)
-  mission.face("patrol.2", 99, 198)
+  mission.move("queen", at.webs_q[1], at.webs_q[2])
+  mission.face("patrol.kesh", at.webs_q[1], at.webs_q[2])
+  mission.face("patrol.2", at.webs_q[1], at.webs_q[2])
   mission.wait(0.8)
   if mission.get("tiv_ok") then
-    mission.move("tiv", 90, 199)
-    mission.face("patrol.kesh", 90, 199)
+    mission.move("tiv", at.webs_t[1], at.webs_t[2])
+    mission.face("patrol.kesh", at.webs_t[1], at.webs_t[2])
     mission.shot("single", "patrol.kesh")
     mission.speak("patrol.kesh", "line.hollow-brood.tiv-tiv-i-knew-you", nil, "speaker.kesh")
     mission.wait_arrived("tiv")
-    mission.face("tiv", 84, 192)
+    mission.face("tiv", at.kesh[1], at.kesh[2])
     mission.shot("over", "patrol.kesh", "tiv")
     mission.speak("tiv", "line.hollow-brood.hold-still-brother-these-webs", nil, "speaker.tiv")
-    mission.face("patrol.kesh", 99, 198)
+    mission.face("patrol.kesh", at.webs_q[1], at.webs_q[2])
   else
     mission.shot("single", "patrol.kesh")
     mission.speak("patrol.kesh", "line.hollow-brood.light-the-queen-s-light", nil, "speaker.kesh")
   end
   mission.shot("single", "patrol.kesh")
   mission.speak("patrol.kesh", "line.hollow-brood.we-tracked-the-hollow-s", nil, "speaker.kesh")
-  mission.face("queen", 84, 192)
+  mission.face("queen", at.kesh[1], at.kesh[2])
   mission.speak("patrol.kesh", "line.hollow-brood.take-my-whistle-it-has", nil, "speaker.kesh")
   mission.shot("single", "queen")
   mission.speak("queen", "line.hollow-brood.then-walk-home-with-us", nil, "speaker.aurelith")
@@ -305,17 +346,17 @@ end
 function scenes.rim()
   mission.cinematic(true)
   mission.camera_to("rim-wide", 1.5)
-  mission.move("queen", 300, 114)
+  mission.move("queen", at.rim_q[1], at.rim_q[2])
   if mission.get("tiv_ok") then
-    mission.move("tiv", 302, 121)
+    mission.move("tiv", at.rim_t[1], at.rim_t[2])
   end
   mission.wait(1.0)
   mission.speak("queen", "line.hollow-brood.the-hollow-its-nest-still", nil, "speaker.aurelith")
-  mission.face("queen", 304, 80)
+  mission.face("queen", at.hollow_c[1], at.hollow_c[2])
   mission.shot("single", "queen")
   mission.speak("queen", "line.hollow-brood.but-nothing-down-there-moves", nil, "speaker.aurelith")
   if mission.get("tiv_ok") then
-    mission.face("tiv", 330, 145) -- towards the fallen tunnel
+    mission.face("tiv", at.chamber[1], at.chamber[2]) -- towards the fallen tunnel
     mission.shot("single", "tiv")
     mission.speak("tiv", "line.hollow-brood.listen-digging-my-queen-behind", nil, "speaker.tiv")
     mission.shot("single", "queen")
@@ -326,49 +367,47 @@ function scenes.rim()
   mission.complete_objective("reach")
   mission.begin_objective("survivors")
   mission.cinematic(false)
-  mission.camera_reset(1.2, 314, 130)
+  mission.camera_reset(1.2, at.rim_q[1], at.rim_q[2])
 end
 
 function scenes.survivors()
   mission.cinematic(true)
   mission.camera_to("chamber", 1.0)
-  mission.move("nurse", 330, 141)
-  mission.move("survivor.1", 325, 146)
-  mission.move("survivor.2", 335, 146)
-  mission.move("survivor.3", 330, 150)
-  mission.move("queen", 330, 133)
+  mission.move("nurse", at.nurse[1], at.nurse[2])
+  mission.move("survivor.1", at.s1[1], at.s1[2])
+  mission.move("survivor.2", at.s2[1], at.s2[2])
+  mission.move("survivor.3", at.s3[1], at.s3[2])
+  mission.move("queen", at.q_chamber[1], at.q_chamber[2])
   mission.wait_arrived("nurse")
-  mission.face("nurse", 330, 133)
-  mission.face("queen", 330, 141)
-  mission.face("survivor.1", 330, 133)
-  mission.face("survivor.2", 330, 133)
-  mission.face("survivor.3", 330, 133)
+  mission.face("nurse", at.q_chamber[1], at.q_chamber[2])
+  mission.face("queen", at.nurse[1], at.nurse[2])
+  mission.face("survivor.1", at.q_chamber[1], at.q_chamber[2])
+  mission.face("survivor.2", at.q_chamber[1], at.q_chamber[2])
+  mission.face("survivor.3", at.q_chamber[1], at.q_chamber[2])
   -- They kneel to her where their walks end; the transfers below stand them up.
   mission.animate("nurse", "kneel", true)
   mission.animate("survivor.1", "kneel", true)
   mission.animate("survivor.2", "kneel", true)
   mission.animate("survivor.3", "kneel", true)
-  -- Down past the Queen onto the kneeling, and up at her as they see her.
-  -- The chamber's rocks crowd every close angle: its whole view holds them all.
-  mission.camera_to("chamber", 0)
+  mission.shot("over", "queen", "nurse")
   mission.speak("nurse", "line.hollow-brood.queen-aurelith-you-came-we", nil, "speaker.nurse-ardi")
   mission.shot("over", "nurse", "queen")
   mission.speak("queen", "line.hollow-brood.what-happened-here", nil, "speaker.aurelith")
-  mission.camera_to("chamber", 0)
+  mission.shot("single", "nurse")
   mission.speak("nurse", "line.hollow-brood.they-drank-from-the-deep", nil, "speaker.nurse-ardi")
   mission.speak("nurse", "line.hollow-brood.mother-ashka-drank-first-and", nil, "speaker.nurse-ardi")
-  mission.camera_to("chamber", 0)
+  mission.shot("single", "survivor.1")
   mission.speak("survivor.1", "line.hollow-brood.let-us-fight-beside-you", nil, "speaker.hollow-raider")
   mission.shot("single", "queen")
   mission.speak("queen", "line.hollow-brood.then-come-all-of-you", nil, "speaker.aurelith")
   mission.transfer("survivor.1", "player.1")
   mission.transfer("survivor.2", "player.1")
   mission.transfer("survivor.3", "player.1")
-  mission.move("nurse", 328, 164)
+  mission.move("nurse", at.nurse_out[1], at.nurse_out[2])
   mission.complete_objective("survivors")
   mission.begin_objective("ashka")
   mission.cinematic(false)
-  mission.camera_reset(1.2, 318, 130)
+  mission.camera_reset(1.2, at.q_chamber[1], at.q_chamber[2])
 end
 
 -- Ashka rises from the pool and turns to them, and does not know them.
@@ -377,13 +416,16 @@ function scenes.ashka()
   mission.camera_to("hollow-wide", 1.0)
   mission.wait(1.0)
   mission.camera_to("ashka", 0)
+  if fx.ashka_rises then
+    mission.effect_at("ashka_rises", fx.ashka_rises, at.pool[1], at.pool[2])
+  end
   mission.animate("ashka", "spell")
-  mission.face("queen", 296, 68)
+  mission.face("queen", at.ashka_meet[1], at.ashka_meet[2])
   if mission.get("tiv_ok") then
-    mission.face("tiv", 296, 68)
+    mission.face("tiv", at.ashka_meet[1], at.ashka_meet[2])
   end
   mission.wait(0.8)
-  mission.move("ashka", 296, 68)
+  mission.move("ashka", at.ashka_meet[1], at.ashka_meet[2])
   mission.wait_arrived("ashka")
   mission.face("ashka", mission.get("qx"), mission.get("qy"))
   mission.wait_facing("ashka")
@@ -417,6 +459,9 @@ function scenes.closing()
   mission.wait_arrived("queen")
   mission.face("queen", mission.get("ax"), mission.get("ay"))
   mission.wait_facing("queen")
+  if fx.ashka_falls then
+    mission.effect_at("ashka_falls", fx.ashka_falls, mission.get("ax"), mission.get("ay"))
+  end
   mission.say("speaker.mother-ashka", "unit.ants.reaver-queen", "line.hollow-brood.it-sang-to-us-we", 6)
   mission.wait_line()
   mission.shot("single", "queen")
@@ -435,6 +480,6 @@ function scenes.frog()
   mission.speak("frog", "line.hollow-brood.rrrrribbit", 2, "speaker.tree-frog")
   mission.animate("frog", "attack")
   mission.wait(0.6)
-  mission.move("frog", 100, 290)
+  mission.move("frog", at.frog_hop[1], at.frog_hop[2])
   mission.spawn("heartseed")
 end

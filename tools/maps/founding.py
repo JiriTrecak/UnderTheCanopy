@@ -1,761 +1,1344 @@
-"""Authors Founding, the ant campaign's second mission (docs/story.md, "Mission 2: Founding"),
-through the editor's MCP tools: the blocks (terrain), the set dressing, the entities, the
-camps and the mission (players, regions, objectives). The Lua script is `founding.lua`
-beside this file; it is copied in as the package's `mission.lua`.
+"""Authors Founding (Prologue, Mission Two) in the Enchanted Forest (D194) through the editor's
+MCP tools, so everything it makes is ordinary editable content: blocks, outlines, rivers,
+ramps, paint, patches, scatter, placed scenery, units and the mission section.
 
-The map, north (z = 0) up, playable 352 × 352 inside a 32-cell border. The ground is the
-Underleaf biome's moss at level 2; hollows sink to soil at level 1, ledges rise to 3:
+A morning base mission (480 cells, x east, z south, playable 32-448):
+- the glade in the south-middle, where the column arrives up the south road and the Queen
+  plants her standard on a mossy rise; two mouths open north onto the stream valley;
+- the stream valley across the map's middle: a clear stream from the east edge, an east
+  ford, a pool with an island and a sandbar crossing, and the falls where it drops into the
+  ravine running west;
+- north of the stream the feral ridge (north-east, up its ramps) and the hornets' plateau
+  (north, a dead end), the north meadow between them;
+- across the ravine in the north-west the den, sunk round its glowing pool, reached over the
+  root bridge from the west woods;
+- the west woods and Oleander's road; the south-west fern gullies (the bog, the stragglers'
+  hollow); the sap spring's hollow by the south road; the mushroom circle;
+- the south-east crossroads and the Peddler, the Rootbound pocket, the stag's clearing and
+  the dew-spring nook behind rubble;
+- a ledge beside the falls, its way down hidden in the ferns: someone's cache.
 
-- **The glade** (centre-south, around 204, 238): the calm, open build area where the Queen
-  founds her colony; two amber sites, the mossy rise where she plants her standard (236,
-  272), the substance spring at its east edge (260, 232), the sleeping Alate in a flower at
-  its west edge.
-- **The south road**: the column's arrival from the south edge, with the start's crates;
-  off it the fern hollow with the sap spring (146, 346, sunk to level 1) and the mushroom
-  circle (130, 300).
-- **The south-east crossroads** (306, 316): the Pill-Bug Peddler; a road north to the
-  Rootbound Guardians' amber pocket (344, 218); a gap east closed by rubble, behind it a
-  dew spring in a nook (356, 334).
-- **The west road** to the west edge, where Oleander arrives (40, 238); the bog pond's
-  hollow below it (78, 286, level 1) with its toads and the fourth amber.
-- **The stream** from the east edge along the glade's north, shallow and wadable, falls
-  6 m into **the ravine** at (166, 120); a narrow ramp hidden in the ferns leads down to
-  **the waterfall's ledge** (level 1, 154, 134) and its sealed cache: the secret.
-- **The north bank** beyond the stream: the hornets' cliff (196, 104, level 3), and the
-  **ridge** (level 3, 320, 84) with the feral brood's main burrows, up a ramp at (292, 134).
-- **The den** (86, 96) sunk to level 1 across the ravine, reached over the narrow root
-  bridge (96, 152–184) and down a ramp.
-
-Run with your own server up (`CANOPY_MCP_PORT=7452 ./target/release/canopy mcp --data
-<repo>`; the client reads the same variable): `CANOPY_MCP_PORT=7452 python3
-tools/maps/founding.py`. It builds the map in `maps/test/`, saves it, then moves the
-package into the campaign (`campaigns/vanguard.utcc/missions/founding.utcm`), adds the
-stream's flow and foam and the script, and so rebuilds from scratch each run (restart the
-server between runs: it still holds the moved map). Placement is seeded: a rebuild gives
-the same map. `--terrain` stops after the blocks."""
-import json, math, os, random, shutil, struct, sys, time, zlib
-from collections import deque
+Run with your own server up (`CANOPY_MCP_PORT=7474 ./target/release/canopy mcp --data "$PWD"`,
+the same variable for this client): `CANOPY_MCP_PORT=7474 python3 tools/maps/founding.py`.
+`--terrain` stops after the ground and saves a picture (PICTURE); `--dress` redresses on the
+saved ground; `--mission` writes only the mission."""
+import json, math, os, random, sys, time, zlib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mcp
 
 M = 'founding'
-BORDER = 32
-PLAY = 352
-SIZE = PLAY + 2 * BORDER  # 416
-SPAN = SIZE + 32          # the terrain covers a 16-cell halo
-LO, HI = BORDER, BORDER + PLAY
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(os.path.dirname(HERE))
-SHOWCASE = os.path.join(ROOT, 'base', 'maps', 'test', M + '.utcm')
-MISSION = os.path.join(ROOT, 'base', 'campaigns', 'vanguard.utcc', 'missions', M + '.utcm')
-D = f'maps/test/{M}.utcm/map.json'
-SC = f'maps/test/{M}.utcm/scenery.json'
-rng = random.Random(1902)
-TERRAIN_ONLY = '--terrain' in sys.argv
-
-for path in (SHOWCASE, MISSION):
-    if os.path.exists(path):
-        shutil.rmtree(path)
-c = mcp.Client()
+SIZE = 480
+B = 32
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+PACKAGE = os.path.join(ROOT, 'base', 'campaigns', 'vanguard.utcc', 'missions', M + '.utcm')
+D = f'campaigns/vanguard.utcc/missions/{M}.utcm/map.json'
+SC = f'campaigns/vanguard.utcc/missions/{M}.utcm/scenery.json'
+TAU = math.tau
 
 
-def blocks(op, points, **kw):
-    c.call('map_blocks', map=M, op=op, points=points, fill=True, **kw)
+def blob(cx, cz, r, n=28, squash=1.0, wobble=0.08, seed=0, turn=0.0):
+    """A wobbling closed curve round (cx, cz)."""
+    out = []
+    for k in range(n):
+        a = k * TAU / n
+        w = 1 + wobble * math.sin(3 * a + seed) + 0.5 * wobble * math.cos(5 * a + 2 * seed) \
+            + 0.25 * wobble * math.sin(7 * a + 3 * seed)
+        x, z = r * w * math.cos(a), r * squash * w * math.sin(a)
+        c, s = math.cos(turn), math.sin(turn)
+        out.append([round(cx + x * c - z * s, 2), round(cz + x * s + z * c, 2)])
+    return out
 
 
-def line(op, points, radius, **kw):
-    c.call('map_blocks', map=M, op=op, points=points, radius=radius, **kw)
+def polar(cx, cz, r, deg):
+    a = math.radians(deg)
+    return [round(cx + r * math.cos(a), 2), round(cz + r * math.sin(a), 2)]
 
 
-def cells(kind, points, radius):
-    c.call('map_blocks', map=M, op='cells', points=points, radius=radius, kind=kind)
-
-
-def fill(kind, points):
-    c.call('map_blocks', map=M, op='fill', points=points, kind=kind)
-
-
-def box(op, a, b, **kw):
-    c.call('map_blocks', map=M, op=op, **{'from': list(a)}, to=list(b), **kw)
-
-
-def ramp(at, direction, width, length):
-    """A ramp stamped across a cliff (D140): centred on `at`, falling `direction`, `width`
-    blocks across and `length` along its fall."""
-    c.call('map_blocks', map=M, op='ramp', at=list(at), direction=direction, width=width, length=length)
-
-
-def ring(cx, cz, r, n=28, squash=1.0, wobble=0.0, seed=0.0):
-    return [[cx + r * (1 + wobble * math.sin(3 * a + seed) + 0.5 * wobble * math.cos(5 * a + 2 * seed)) * math.cos(a),
-             cz + r * squash * (1 + wobble * math.sin(3 * a + seed) + 0.5 * wobble * math.cos(5 * a + 2 * seed)) * math.sin(a)]
-            for a in (k * 2 * math.pi / n for k in range(n))]
-
-
-def open_area(outline, level=None):
-    """Opens ground inside an outline, block by block and then cell by cell (soft edges)."""
-    blocks('paint', outline, kind='ground')
-    fill('ground', outline)
-    if level is not None:
-        blocks('level', outline, level=level)
-
-
-def trail(points, rmin, rmax, step=9.0, seed=0):
-    """A path of overlapping wobbly clearings, wider and narrower as it goes."""
-    r = random.Random(seed)
-    for (ax, az), (bx, bz) in zip(points, points[1:]):
-        n = max(1, int(math.hypot(bx - ax, bz - az) / step))
-        for k in range(n + 1):
+def smooth(points, n=6):
+    """A Catmull-Rom line through points, n samples a stretch."""
+    p = [points[0]] + [list(q) for q in points] + [points[-1]]
+    out = []
+    for i in range(1, len(p) - 2):
+        p0, p1, p2, p3 = p[i - 1], p[i], p[i + 1], p[i + 2]
+        for k in range(n):
             t = k / n
-            x, z = ax + (bx - ax) * t, az + (bz - az) * t
-            open_area(ring(x, z, r.uniform(rmin, rmax), 14, wobble=0.12, seed=r.uniform(0, 6)))
+            out.append([round(0.5 * ((2 * p1[j]) + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t * t
+                                     + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t ** 3), 2) for j in (0, 1)])
+    out.append(list(points[-1]))
+    return out
 
 
-# ======================================================================== the terrain
-for attempt in range(60):  # a fresh server checks the package first
-    try:
-        c.call('create_map', id=M, name='Founding', size=SIZE, biome='wood-grave', folder='test')
-        break
-    except RuntimeError as error:
-        if 'check' not in str(error):
-            raise
-        time.sleep(2)
-c.call('edit', label='Founding: the playable area, a clear morning', commands=[
-    {'op': 'set', 'document': D, 'pointer': '/playerStarts', 'value': []},
-    {'op': 'set', 'document': D, 'pointer': '/bases', 'value': []},
-    {'op': 'set', 'document': D, 'pointer': '/entities', 'value': []},
-    {'op': 'set', 'document': D, 'pointer': '/camps', 'value': []},
-    {'op': 'set', 'document': D, 'pointer': '/playable',
-     'value': {'x': BORDER, 'z': BORDER, 'width': PLAY, 'height': PLAY}},
-    {'op': 'set', 'document': D, 'pointer': '/landscape',
-     'value': {'environment': {'hour': 9.0, 'playing': False, 'weather': {'kind': 'clear'}}}},
-    {'op': 'set', 'document': f'maps/test/{M}.utcm/package.json', 'pointer': '/description',
-     'value': 'Prologue, Mission Two. A new colony in a quiet morning glade, under attack from the feral brood.'},
-])
-c.call('map_blocks', map=M, op='flat')
-WORLD = ((-15.9, -15.9), (SIZE + 15.9, SIZE + 15.9))
-box('level', *WORLD, level=2)
-box('paint', *WORLD, kind='wall')
-
-# The glade and the places around it, all at level 2 (moss).
-GLADE = ring(204, 236, 64, 40, squash=0.86, wobble=0.07, seed=0.7)
-open_area(GLADE)
-open_area(ring(258, 230, 21, 18, wobble=0.1, seed=1.1))   # the substance spring's bay
-open_area(ring(234, 270, 18, 16, wobble=0.1))             # around the mossy rise
-open_area(ring(186, 290, 18, 16, wobble=0.1, seed=2.2))   # the glade's south mouth
-open_area(ring(130, 300, 15, 18, wobble=0.12, seed=4))    # the mushroom circle's clearing
-open_area(ring(306, 316, 20, 22, wobble=0.1, seed=1))     # the crossroads
-open_area(ring(344, 218, 24, 22, wobble=0.12, seed=3))    # the Rootbound pocket
-open_area(ring(357, 334, 13, 18, wobble=0.12, seed=5))    # the dew-spring nook
-open_area(ring(150, 214, 14, 16, wobble=0.1, seed=2.6))   # the Alate's corner
-# The west: between the ravine's south bank and the west road.
-open_area([[70, 190], [100, 184], [126, 194], [146, 208], [148, 246], [116, 252], [62, 252],
-           [40, 244], [40, 226], [54, 204]])
-for x, z, r, seed in ((104, 212, 12, 0.3), (64, 214, 9, 1.7), (120, 248, 6, 2.9)):
-    fill('wall', ring(x, z, r, 16, wobble=0.15, seed=seed))
-    blocks('paint', ring(x, z, r - 3, 12), kind='wall')
-# The north bank: the stream's valley from the ravine to the east edge.
-open_area([[170, 112], [184, 92], [212, 88], [236, 100], [256, 118], [278, 134], [312, 142],
-           [352, 144], [400, 146], [400, 182], [352, 188], [318, 192], [288, 190], [258, 184],
-           [230, 182], [200, 178], [180, 162], [168, 136]])
-trail([[206, 396], [198, 360], [206, 326], [200, 300]], 10, 15, seed=1)  # the south road
-trail([[252, 278], [278, 300], [300, 314]], 9, 13, seed=2)               # glade to crossroads
-trail([[294, 324], [258, 336], [214, 336]], 7, 10, seed=3)              # crossroads to the road
-trail([[312, 300], [326, 272], [338, 244]], 8, 12, seed=4)              # north to the pocket
-trail([[146, 238], [112, 238], [76, 236], [28, 234]], 9, 13, seed=5)    # the west road
-trail([[170, 344], [196, 340]], 5, 7, seed=6)                           # to the fern hollow
-trail([[140, 292], [156, 280]], 6, 8, seed=7)                           # to the mushrooms
-trail([[150, 196], [168, 182]], 7, 10, seed=8)                          # the west to the north
-line('paint', [[278, 230], [322, 220]], 1.0, kind='ground')             # a gap, spring to pocket
-box('paint', (322, 318), (346, 326), kind='ground')                     # the nook's gap (rubble)
-
-# The fern hollow and the bog pond sink to soil (level 1); a ramp down into each.
-HOLLOW = ring(146, 346, 18, 22, wobble=0.12, seed=2)
-open_area(HOLLOW, level=1)
-ramp((166, 344), 'w', 2, 3)
-BOG = ring(78, 286, 28, 26, wobble=0.1, seed=6)
-open_area(BOG, level=1)
-ramp((86, 256), 's', 3, 6)
-
-# The ridge (level 3) and its ramp, falling south to the north bank.
-RIDGE = [[268, 58], [292, 38], [332, 34], [366, 46], [378, 84], [370, 116], [344, 132],
-         [304, 134], [278, 122], [266, 92]]
-open_area(RIDGE, level=3)
-ramp((292, 134), 's', 4, 5)
-# The hornets' cliff (level 3), one narrow ramp up from the east.
-HORNETS = ring(196, 102, 15, 18, wobble=0.12, seed=1.3)
-open_area(HORNETS, level=3)
-ramp((212, 108), 'e', 2, 4)
-
-# The den across the ravine, sunk to level 1; the bridge lands at level 2 and ramps down.
-DEN = [[46, 56], [88, 40], [134, 50], [150, 84], [140, 116], [118, 136], [86, 140], [56, 138],
-       [40, 110]]
-open_area(DEN, level=1)
-open_area(ring(96, 144, 9, 12), level=2)
-ramp((96, 138), 'n', 4, 3)
-
-# The ravine: level 0, deep water, its banks faced with roots.
-RAVINE = [[182, 12], [176, 56], [168, 96], [158, 120], [138, 144], [118, 160], [92, 168],
-          [76, 166], [62, 172], [46, 168], [30, 176], [14, 172]]
-line('level', RAVINE, 2.6, level=0)
-line('paint', RAVINE, 2.6, kind='deep')
-# The root bridge: two blocks wide, north to south across the ravine at x 92..100.
-box('level', (92.5, 150), (99.5, 186), level=2)
-box('paint', (92.5, 150), (99.5, 186), kind='ground')
-box('face', (92.5, 152), (99.5, 184), style=1)                  # root banks: a root bridge
-# The waterfall's ledge: level 1 below the fall, a narrow ramp down to it from the south.
-LEDGE = [[148, 128], [158, 126], [162, 134], [160, 142], [150, 142], [146, 136]]
-box('level', (148.5, 126.5), (159.5, 141.5), level=1)
-box('paint', (148.5, 126.5), (159.5, 141.5), kind='ground')
-line('paint', [[170, 182], [164, 168], [158, 156]], 0.6, kind='ground')  # hidden in the ferns
-ramp((158, 150), 'n', 1, 3)  # (after the path: a stamp needs open ground at its top)
-line('face', RAVINE, 3.8, style=1)
-
-# The stream: shallow and wadable, over the moss at level 2.
-STREAM = [[408, 160], [372, 164], [340, 158], [312, 162], [284, 158], [258, 154], [234, 150],
-          [210, 140], [188, 128], [168, 120]]
-cells('shallow', STREAM, 6.0)
-POND = ring(88, 292, 14, 18, wobble=0.18, seed=0.4)
-fill('shallow', POND)
-
-box('round', *WORLD)
-print('terrain', c.call('problems'))
-c.call('save', force=True)
-if TERRAIN_ONLY:
-    sys.exit(0)
+def band(line, widths, n=4, every=1):
+    """A closed band round a line, its width eased between the points' widths."""
+    left, right = [], []
+    pts = smooth(line, n)
+    for k, p in enumerate(pts):
+        seg = min(k / n, len(widths) - 1.001)
+        i0 = int(seg)
+        w = widths[i0] + (widths[min(i0 + 1, len(widths) - 1)] - widths[i0]) * (seg - i0)
+        a = pts[max(k - 1, 0)]
+        b = pts[min(k + 1, len(pts) - 1)]
+        dx, dz = b[0] - a[0], b[1] - a[1]
+        d = math.hypot(dx, dz) or 1
+        nx, nz = -dz / d, dx / d
+        left.append([round(p[0] + nx * w / 2, 2), round(p[1] + nz * w / 2, 2)])
+        right.append([round(p[0] - nx * w / 2, 2), round(p[1] - nz * w / 2, 2)])
+    return left[::every] + right[::-1][::every]
 
 
-# ======================================================================== reading the terrain
-def read_grid(path):
-    raw = open(path, 'rb').read()
-    w, h = struct.unpack('<II', raw[8:16])
-    data = zlib.decompress(raw[16:])
-    size = len(data) // (w * h)
-    if raw[7] and size > 1:
-        n = w * h
-        out = bytearray(len(data))
-        for i in range(size):
-            out[i::size] = data[i * n:(i + 1) * n]
-        data = bytes(out)
-    return raw[:16], w, h, size, data
+def share_at(points, target):
+    """The share (0-1) of a closed curve's length at its point nearest target."""
+    ring = points + [points[0]]
+    lengths = [math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(ring, ring[1:])]
+    total, run, best = sum(lengths), 0.0, (1e9, 0.0)
+    for (a, b), l in zip(zip(ring, ring[1:]), lengths):
+        for k in range(10):
+            t = k / 10
+            x, z = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
+            d = math.hypot(x - target[0], z - target[1])
+            if d < best[0]:
+                best = (d, (run + l * t) / total)
+        run += l
+    return best[1]
 
 
-TERRAIN = os.path.join(SHOWCASE, 'terrain')
-_, bw, _, _, bdata = read_grid(os.path.join(TERRAIN, 'blocked.grid'))
-_, hw, _, _, hdata = read_grid(os.path.join(TERRAIN, 'heights.grid'))
-_, _, _, _, wdata = read_grid(os.path.join(TERRAIN, 'water-heights.grid'))
-HEIGHTS = struct.unpack(f'<{len(hdata) // 4}f', hdata)
-WATERS = struct.unpack(f'<{len(wdata) // 4}f', wdata)
+# ---------------------------------------------------------------------------------------
+# The places. Levels: the lands 3 (9 m), the stream valley and the gullies 2, the den 1,
+# the ravine's floor 0, the ridge and the hornets' plateau 5.
+
+LANDS = 3
+GLADE = (250, 330)
+NEST = (246.5, 330.5)
+RISE = (284, 360)              # the mossy rise the Queen plants her standard on
+ARRIVAL = [[250, 470], [250, 440], [251, 412], [252, 392]]
+MOUTH_W, MOUTH_E = (214, 248), (312, 250)   # the glade's two mouths onto the valley
+SPRING = (326, 316)            # the substance spring at the glade's east edge
+ALATE = (190, 292)             # the sleeping Alate's flower bed
+MEET = (176, 334)              # where Oleander meets the Queen
+WEST_GATE = (40, 334)          # Oleander's road comes in from the west
+
+# The stream valley, east edge to the falls; the pool with its island; the east ford.
+VALLEY = [[462, 198], [420, 204], [380, 199], [340, 206], [300, 208], [262, 212], [228, 206], [200, 202]]
+VALLEY_W = [70, 72, 70, 66, 74, 72, 66, 54]
+POOL = (276, 209)
+ISLAND = (279, 208)
+SANDBAR = [[271, 228], [275, 218], [279, 208], [283, 198], [287, 189]]
+FORD = (394, 202)
+FALLS = (190, 202)             # the brink
+VALLEY_SURFACE = 5.66
+RAVINE_SURFACE = -0.34
+RIVER_EAST = [[470, 199], [440, 203], [416, 201], [FORD[0] + 8, 202], [FORD[0] - 6, 201], [370, 200], [345, 205],
+              [318, 207], [298, 208]]
+RIVER_WEST = [[256, 212], [238, 209], [218, 205], [202, 203], [192, 202], [186, 202], [178, 202]]
+RAVINE = [[198, 202], [180, 201], [152, 199], [122, 201], [92, 197], [62, 199], [30, 198], [4, 198]]
+RAVINE_W = [26, 40, 44, 46, 44, 44, 44, 44]
+RAVINE_RIVER = [[178, 202], [160, 200], [140, 200], [125, 200]]   # into the bridge's roots
+RAVINE_RIVER_W = [[92, 198], [70, 198], [40, 198], [0, 198]]       # out from under them
+LEDGE = [[204, 230], [192, 226], [178, 222], [164, 222]]   # a shelf at the valley's level beside the falls
+CACHE = (168, 222)
+
+# Over the ravine: the root bridge, the north-west landing and the den.
+BRIDGE = [[110, 244], [109, 222], [108, 200], [107, 178], [106, 160]]
+DEN = (92, 100)
+DEN_POOL = (74, 92)
+LANDING = (108, 160)
+
+# North of the stream.
+RIDGE = (380, 92)
+HORNETS = (230, 84)
+MEADOW = (300, 132)            # the north meadow between them
+
+# The south-west: the bog, the stragglers' hollow (one gully), the sap spring, the mushrooms.
+GULLY = [[128, 372], [104, 392], [82, 410], [62, 428], [50, 440]]
+GULLY_W = [26, 50, 44, 26, 34]
+BOG = (100, 398)
+BOG_POND = (84, 412)
+STRAYS = (52, 436)
+SAP = (186, 428)
+MUSHROOMS = (148, 384)
+
+# The south-east.
+CROSSROADS = (360, 410)
+ROOTBOUND = (412, 300)
+STAG = (424, 362)
+NOOK = (428, 438)
+
+# The ways (open ground through the forest).
+WEST_ROAD = [list(WEST_GATE), [80, 330], [120, 334], [150, 334], list(MEET)]
+BRIDGE_ROAD = [[124, 330], [116, 300], [111, 266], [110, 244]]
+SE_ROAD = [[252, 424], [290, 424], [330, 416], list(CROSSROADS)]
+ROOT_ROAD = [list(CROSSROADS), [372, 384], [392, 350], [404, 322], list(ROOTBOUND)]
+WAYS = [
+    WEST_ROAD, BRIDGE_ROAD, SE_ROAD, ROOT_ROAD,
+    [[150, 334], [150, 360], list(MUSHROOMS)],                   # the mushroom circle
+    [list(MUSHROOMS), [138, 376], [128, 374]],                   # on to the gully's head
+    [[244, 420], [214, 424], [200, 426]],                        # the sap spring's hollow
+    [[392, 352], [410, 358], list(STAG)],                        # the stag's clearing
+]
+NOOK_WAY = [[370, 418], [392, 426], [410, 434], list(NOOK)]       # narrow, behind rubble
+STANDS = (((206, 140), 20, 41), ((262, 150), 11, 42), ((436, 160), 16, 43), ((300, 66), 14, 44), ((330, 168), 9, 45),
+          ((200, 44), 18, 46))
 
 
-def closed(x, z):
-    cx, cz = int(math.floor(x)) + 16, int(math.floor(z)) + 16
-    if not (0 <= cx < SPAN and 0 <= cz < SPAN):
-        return True
-    return bdata[cz * bw + cx] != 0
+def terrain(c):
+    def call(tool, **kw):
+        return c.call(tool, map=M, **kw)
+
+    if call('map_outlines', op='list')['outlines']:
+        raise SystemExit('The map has outlines: rebuild from a fresh server with the terrain files removed.')
+    call('map_blocks', op='flat')
+    whole = dict(**{'from': [-15.9, -15.9]}, to=[SIZE + 15.9, SIZE + 15.9])
+    call('map_blocks', op='level', level=LANDS, **whole)
+    call('map_blocks', op='paint', kind='wall', **whole)
+    # Open ground: the glade, the arrival road, the mouths, the ways and their clearings.
+    call('map_blocks', op='paint', points=blob(*GLADE, 84, n=24, squash=0.82, seed=1, wobble=0.1), fill=True,
+         kind='ground')
+    call('map_blocks', op='paint', points=smooth(ARRIVAL), radius=15, kind='ground')
+    for mouth in (MOUTH_W, MOUTH_E):
+        call('map_blocks', op='paint', points=smooth([[mouth[0], 290], [mouth[0], mouth[1] - 10]]), radius=22,
+             kind='ground')
+    for way in WAYS:
+        call('map_blocks', op='paint', points=smooth(way), radius=9, kind='ground')
+    call('map_blocks', op='paint', points=smooth(NOOK_WAY), radius=4, kind='ground')
+    for (x, z), r, seed in ((WEST_GATE, 18, 2), (MEET, 14, 3), (MUSHROOMS, 18, 4), (SAP, 16, 5), (CROSSROADS, 22, 6),
+                            (ROOTBOUND, 28, 7), (STAG, 16, 8), (NOOK, 13, 9), ((112, 252), 16, 10),
+                            ((128, 374), 14, 11), ((200, 426), 12, 12)):
+        call('map_blocks', op='paint', points=blob(x, z, r, n=16, seed=seed, wobble=0.12), fill=True, kind='ground')
+    # North of the stream: the meadow lands and the landing beyond the bridge.
+    call('map_blocks', op='paint', points=blob(318, 118, 128, n=28, squash=0.5, seed=13, wobble=0.1), fill=True,
+         kind='ground')
+    call('map_blocks', op='paint', points=blob(*LANDING, 22, n=16, seed=14, wobble=0.1), fill=True, kind='ground')
+    # Stands of forest left in the north lands, so its ways run between them.
+    for (x, z), r, seed in STANDS:
+        call('map_blocks', op='paint', points=blob(x, z, r, n=14, seed=seed, wobble=0.18), fill=True, kind='wall')
+
+    def outline(points, level, kind='ground', **kw):
+        return call('map_outlines', op='create', points=points, level=level, kind=kind, **kw)['id']
+
+    ridge = outline(blob(*RIDGE, 64, n=26, squash=0.82, seed=21, wobble=0.1), 5)
+    hornets = outline(blob(*HORNETS, 34, n=20, squash=0.9, seed=22, wobble=0.12), 5)
+    den = outline(blob(*DEN, 50, n=24, squash=0.9, seed=23, wobble=0.1), 1)
+    gully = outline(band(GULLY, GULLY_W), 2)
+    sap = outline(blob(*SAP, 17, n=16, seed=24, wobble=0.12), 2)
+    valley = outline(band(VALLEY, VALLEY_W, every=2), 2)
+    outline(band(RAVINE, RAVINE_W, every=2), 0)
+    outline(band(LEDGE, [7, 8, 10, 10]), 2)
+    outline(band(BRIDGE, [22, 22, 21, 22, 24]), LANDS)
+
+    # The ramps: the glade's mouths and the north's ways into the valley, the ridge's two and
+    # the hornets' one down onto the lands, the den's in from the landing, the gully's and the
+    # sap hollow's in from the lands, the ledge's hidden one in from the valley's brink.
+    shapes = {o['id']: o['points'] for o in call('map_outlines', op='list')['outlines']}
+    ramps = [
+        (dict(id=valley, direction='in', width=34, length=14), (MOUTH_W[0], 236)),
+        (dict(id=valley, direction='in', width=30, length=14), (MOUTH_E[0], 240)),
+        (dict(id=valley, direction='in', width=26, length=14), (290, 172)),
+        (dict(id=valley, direction='in', width=30, length=14), (370, 165)),
+        (dict(id=ridge, width=28, length=24), (340, 136)),
+        (dict(id=ridge, width=20, length=24), (316, 86)),
+        (dict(id=hornets, width=18, length=22), (264, 92)),
+        (dict(id=den, direction='in', width=22, length=22), (104, 150)),
+        (dict(id=gully, direction='in', width=16, length=12), (128, 368)),
+        (dict(id=sap, direction='in', width=12, length=10), (198, 418)),
+    ]
+    for kw, target in ramps:
+        share = share_at(shapes[kw['id']], target)
+        done = False
+        for edges in ('natural', 'straight'):
+            for nudge in (0, 0.01, -0.01, 0.02, -0.02, 0.03, -0.03, 0.05, -0.05):
+                try:
+                    call('map_outlines', op='add_ramp', at=round((share + nudge) % 1, 4), edges=edges, **kw)
+                    print('ramp', kw['id'], target, edges, 'at', round(share + nudge, 3))
+                    done = True
+                    break
+                except RuntimeError as e:
+                    last = e
+            if done:
+                break
+        if not done:
+            print('NO RAMP', kw['id'], target, last)
+
+    # The water: the stream in two reaches round the pool, the pool and its sandbar crossing,
+    # the island over them; the falls and the ravine's river; the bog's pond, the den's pool.
+    depths = [1.0, 1.0, 1.0, 0.35, 0.35, 1.0, 1.0, 1.0, 1.0]
+    call('map_rivers', op='create', points=RIVER_EAST, width=[16, 16, 15, 18, 18, 15, 15, 16, 16], depth=depths,
+         surface=[VALLEY_SURFACE] * len(RIVER_EAST))
+    call('map_rivers', op='create', points=RIVER_WEST, width=[16, 15, 14, 14, 14, 14, 14],
+         depth=[1.0] * len(RIVER_WEST),
+         surface=[VALLEY_SURFACE] * 5 + [VALLEY_SURFACE - 0.06, RAVINE_SURFACE])
+    for line in (RAVINE_RIVER, RAVINE_RIVER_W):
+        call('map_rivers', op='create', points=line, width=[14, 12, 12, 12], depth=[1.2] * len(line),
+             surface=[RAVINE_SURFACE] * len(line))
+    outline(blob(*POOL, 26, n=22, squash=0.66, seed=31, wobble=0.12), 2, 'water', surface=VALLEY_SURFACE, depth=1.1)
+    outline(band(SANDBAR, [10, 10, 11, 10, 10]), 2, 'water', surface=VALLEY_SURFACE, depth=0.35)
+    outline(blob(*ISLAND, 7, n=12, squash=0.8, seed=32, wobble=0.15), 2)
+    outline(blob(*BOG_POND, 13, n=16, squash=0.75, seed=33, wobble=0.15, turn=0.5), 2, 'water',
+            surface=VALLEY_SURFACE, depth=0.7)
+    outline(blob(*DEN_POOL, 15, n=16, squash=0.8, seed=34, wobble=0.15), 1, 'water', surface=2.66, depth=1.0)
+    # The mossy rise in the glade, where the standard stands.
+    call('map_hills', op='create', points=blob(*RISE, 13, n=14, squash=0.8, seed=35, wobble=0.1), height=1.6,
+         falloff=7)
 
 
-def height(x, z):
-    vx, vz = min(max(int(round(x)) + 16, 0), hw - 1), min(max(int(round(z)) + 16, 0), hw - 1)
-    return HEIGHTS[vz * hw + vx]
 
 
-def wet(x, z):
-    vx, vz = min(max(int(round(x)) + 16, 0), hw - 1), min(max(int(round(z)) + 16, 0), hw - 1)
-    return WATERS[vz * hw + vx] > HEIGHTS[vz * hw + vx]
+# ---------------------------------------------------------------------------------------
+# Dressing: ordinary content (patches, scatter strokes, paint, placed scenery).
+
+from silver_lake import Ground, noise, _hash, near_line, weather   # the saved grids, read the same way
+
+EARTH, STONE, MOSS, LITTER, PEBBLES, PAVING = 1, 2, 4, 6, 7, 8
+SCENERY = []
+drng = random.Random(19)
+SCENERY_IDS = None
 
 
-# Distance (cells, on a 2-cell lattice) from every closed sample to the nearest open,
-# walkable-looking sample inside the playable square, and where that open sample is.
-G = 2
-N = SPAN // G
-dist = [[-1.0] * N for _ in range(N)]
-near = [[None] * N for _ in range(N)]
-queue = deque()
-for j in range(N):
-    for i in range(N):
-        x, z = i * G - 16 + 1, j * G - 16 + 1
-        if not closed(x, z) and LO <= x <= HI and LO <= z <= HI:
-            dist[j][i] = 0.0
-            near[j][i] = (x, z)
-            queue.append((i, j))
-while queue:
-    i, j = queue.popleft()
-    for di, dj in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)):
-        a, b = i + di, j + dj
-        if 0 <= a < N and 0 <= b < N and dist[b][a] < 0:
-            nx, nz = near[j][i]
-            x, z = a * G - 16 + 1, b * G - 16 + 1
-            dist[b][a] = math.hypot(x - nx, z - nz)
-            near[b][a] = near[j][i]
-            queue.append((a, b))
+def has(asset):
+    """Whether the content has the scenery piece (this mission's own pieces are made alongside)."""
+    global SCENERY_IDS
+    if SCENERY_IDS is None:
+        import glob
+        SCENERY_IDS = set()
+        for f in glob.glob(os.path.join(ROOT, 'base', 'scenery', '**', '*.json'), recursive=True):
+            try:
+                SCENERY_IDS.add(json.load(open(f)).get('id'))
+            except (ValueError, AttributeError):
+                pass
+    return asset in SCENERY_IDS
 
 
-def frame_depth(x, z):
-    if not closed(x, z):
-        return 0.0
-    i, j = int((x + 16) // G), int((z + 16) // G)
-    if not (0 <= i < N and 0 <= j < N):
-        return 999.0
-    return dist[j][i]
-
-
-def nearest_open(x, z):
-    i, j = int((x + 16) // G), int((z + 16) // G)
-    i, j = min(max(i, 0), N - 1), min(max(j, 0), N - 1)
-    return near[j][i]
-
-
-# ======================================================================== the dressing
-ASSETS = os.path.join(ROOT, 'base', 'assets', 'environment')
-SIZES = {}
-
-
-def measure(piece):
-    """Half the larger footprint side and the height of a giants model, in metres."""
-    if piece in SIZES:
-        return SIZES[piece]
-    data = open(os.path.join(ASSETS, 'giants-' + piece, 'geometry.glb'), 'rb').read()
-    n = struct.unpack('<I', data[12:16])[0]
-    gltf = json.loads(data[20:20 + n])
-    lo, hi = [1e9] * 3, [-1e9] * 3
-    for mesh in gltf['meshes']:
-        for prim in mesh['primitives']:
-            acc = gltf['accessors'][prim['attributes']['POSITION']]
-            lo = [min(a, b) for a, b in zip(lo, acc['min'])]
-            hi = [max(a, b) for a, b in zip(hi, acc['max'])]
-    SIZES[piece] = (max(hi[0] - lo[0], hi[2] - lo[2]) / 2, hi[1] - lo[1])
-    return SIZES[piece]
-
-
-BLOCKER = {}
-for path in os.listdir(os.path.join(ROOT, 'base', 'scenery', 'giants')):
-    doc = json.load(open(os.path.join(ROOT, 'base', 'scenery', 'giants', path)))
-    bl = doc.get('blockers') or []
-    BLOCKER[doc['id'].removeprefix('scenery.giants-')] = max(
-        [math.hypot(b.get('x', 0), b.get('z', 0)) + max(b['width'], b['depth']) / 2 for b in bl] or [0.0])
-
-placed = []  # (asset, x, z, yaw, scale, radius, litter)
-ELEVATION = {}  # index in placed -> elevation
-LITTER = {'leaf-oak', 'leaf-beech', 'leaf-maple', 'bracken', 'pine-needles-a', 'pine-needles-b',
-          'twig', 'maple-seed'}
-
-
-def free(x, z, r, overlap, litter):
-    return all(math.hypot(px - x, pz - z) >= (r + pr) * overlap
-               for (_, px, pz, _, _, pr, lit) in placed if lit == litter)
-
-
-def put(piece, x, z, scale=1.0, yaw=None, force=False, overlap=0.7, rim=False):
-    """A giants piece: its blocker inside the frame (or wholly on open ground when `rim`
-    allows a blocker-free piece there), tall pieces only deep in the frame, taller on the
-    far (north) side of the play the camera looks over."""
-    r, tall = measure(piece)
-    r, tall = r * scale, tall * scale
-    litter = piece in LITTER
-    if not force:
-        if not (2 <= x <= SIZE - 2 and 2 <= z <= SIZE - 2):
-            return False
-        d = frame_depth(x, z)
-        block = BLOCKER.get(piece, 0.0) * scale
-        if block > 0 and d < block + 1.5:
-            return False
-        if block == 0 and d <= 0 and not rim:
-            return False
-        if wet(x, z):
-            return False
-        o = nearest_open(x, z)
-        far = o is not None and o[1] > z + 4  # play lies south: the piece stands on its far side
-        slope = 2.6 if far else 1.0
-        if tall > 4 + max(d, 0) * slope:
-            return False
-        if not free(x, z, r, overlap, litter):
-            return False
-    placed.append(('scenery.giants-' + piece, x, z, rng.uniform(0, math.tau) if yaw is None else yaw,
-                   scale, r, litter))
+def put(asset, x, z, yaw=None, scale=1.0, **extra):
+    if '.' not in asset:
+        asset = 'scenery.ancient.' + asset
+    if not has(asset):
+        return False
+    o = {'id': f'dress.{len(SCENERY)}', 'asset': asset, 'x': round(x, 2), 'z': round(z, 2),
+         'yaw': round(drng.uniform(0, TAU) if yaw is None else yaw, 3), 'scale': round(scale, 3)}
+    o.update(extra)
+    SCENERY.append(o)
     return True
 
 
-def prop(asset, x, z, yaw=0.0, scale=1.0, elevation=None):
-    """Any other catalogue piece, placed by hand."""
-    if elevation is not None:
-        ELEVATION[len(placed)] = elevation
-    placed.append((asset, x, z, yaw, scale, 0.0, True))
+EFFECTS = None
 
 
-# --- The giants, by hand: trunks in two corners, parasols on the north and east sides,
-# the branch ridge and the feather in the deep frame.
-put('beech-trunk', 412, 6, 1.0, yaw=0.6, force=True)
-put('beech-trunk', 2, 414, 0.9, yaw=2.2, force=True)
-put('root', 372, 20, 1.0, yaw=2.6, force=True)
-put('root', 404, 52, 0.9, yaw=1.9, force=True)
-put('root', 30, 386, 0.8, yaw=0.4, force=True)
-put('shelf-fungus', 386, 34, 1.0, yaw=3.4, force=True)
-put('shelf-fungus', 22, 372, 0.9, yaw=0.2, force=True)
-for x, z, s, y in ((226, 46, 1.0, 0.9), (396, 116, 0.9, 2.3), (130, 18, 0.85, 0.2),
-                   (402, 262, 0.8, 1.6), (20, 128, 0.75, 4.0)):
-    put('parasol', x, z, s, yaw=y, force=True)
-put('branch', 284, 262, 0.85, yaw=0.35, force=True)
-put('feather', 262, 380, 0.75, yaw=1.2, force=True)
-
-# The layers between (ferns, sorrel and clover, boletes, moss, seeds, litter) are the
-# Underleaf biome's own frame scatter (`blocks.scatter`): only the giants that set the
-# map's skyline and the places' own pieces are placed by hand, so nothing doubles up.
-
-# --- The glade and its places, by hand: calm ground, a few low landmarks with clean
-# blockers, patches of moss and blossom.
-prop('scenery.glade-mushroom-ring', 130, 300, 0.4, 1.3)            # the mushroom circle
-for x, z, s, y in ((160, 270, 1.1, 0.4), (246, 210, 1.0, 1.9), (176, 200, 0.9, 3.1),
-                   (222, 292, 1.0, 2.5), (128, 226, 1.0, 0.9), (330, 300, 1.0, 1.2),
-                   (60, 228, 1.1, 2.0), (210, 168, 1.0, 0.3)):
-    prop('scenery.underleaf-patch-moss-' + ('a' if y > 1.5 else 'b'), x, z, y, s)
-for x, z, s, y in ((238, 272, 0.7, 0.2), (150, 216, 0.8, 1.0), (186, 296, 0.9, 2.2),
-                   (148, 350, 0.9, 0.5), (356, 330, 0.8, 1.4), (300, 334, 0.8, 2.9)):
-    prop('scenery.underleaf-patch-blossoms', x, z, y, s)
-for x, z, s, y in ((270, 214, 0.9, 1.0), (186, 318, 1.0, 2.4), (112, 244, 0.9, 0.2),
-                   (330, 240, 0.9, 3.0), (226, 160, 0.9, 1.7)):
-    prop('scenery.underleaf-patch-leaves-' + ('a' if y > 1.5 else 'b'), x, z, y, s)
-# The feral grounds: a sick brood's bedding, withered.
-for x, z, s, y in ((300, 74, 1.3, 0.3), (336, 104, 1.2, 1.7), (352, 64, 1.1, 2.9),
-                   (78, 82, 1.3, 0.9), (104, 108, 1.1, 2.2), (60, 116, 1.0, 4.0)):
-    prop('scenery.underleaf-patch-withered-' + ('a' if y > 1.5 else 'b'), x, z, y, s)
-put('beetle-husk', 64, 72, 1.1, yaw=0.8, force=True)               # an old ruin in the den
-prop('scenery.hollow-collapsed-mound', 110, 70, 0.4, 0.9)
-prop('scenery.hollow-collapsed-mound', 356, 116, 2.0, 0.8)
-prop('scenery.substance-pool-small', 70, 124, 0.7, 1.0)              # where the ferals drink
-prop('scenery.substance-pool-small', 332, 56, 2.1, 1.1)
-for x, z, s, y in ((52, 96, 2.6, 0.4), (124, 100, 2.2, 1.9), (284, 72, 2.8, 2.6), (360, 96, 2.4, 0.9)):
-    prop('scenery.hollow-bleached-mushrooms', x, z, y, s)
-for x, z, s, y in ((96, 64, 2.4, 1.1), (290, 104, 2.2, 3.3)):
-    prop('scenery.hollow-toppled-mushrooms', x, z, y, s)
-put('withered', 120, 80, 1.0, yaw=1.0, force=True)
-put('withered', 126, 86, 0.8, yaw=2.4, force=True)
-put('withered', 360, 76, 1.0, yaw=0.3, force=True)
-# A familiar thing near the colony: an acorn in its cup at the glade's south-west rim.
-put('acorn-cup', 158, 286, 1.0, yaw=2.0, force=True)
-put('acorn', 166, 292, 0.9, yaw=0.4, force=True)
-# The hornets' paper nest on its cliff.
-put('hornet-nest', 186, 94, 1.0, yaw=0.5, force=True)
-# The waterfall: mossy stones, shelf fungus and dew round the ledge.
-for x, z, piece, s in ((146, 130, 'mossy-stone', 0.7), (161, 128, 'shelf-fungus', 0.6),
-                       (147, 141, 'dew-drops', 1.0), (160, 140, 'moss', 0.8), (152, 126, 'dew-drop', 1.0)):
-    put(piece, x, z, s, force=True)
-# The bog pond: lilies, cattails and reeds.
-for x, z, asset, s, y in ((84, 288, 'shore-lily-white', 4.4, 0.3), (92, 296, 'woodland-lily-a', 4.8, 1.1),
-                          (80, 298, 'shore-lily-pink', 4.0, 2.2), (96, 286, 'woodland-lily-b', 4.4, 4.0),
-                          (88, 302, 'shore-lily-white', 3.6, 5.1)):
-    prop('scenery.' + asset, x, z, y, s)
-for x, z, s, y in ((74, 300, 3.0, 0.2), (100, 300, 2.6, 1.4), (102, 282, 2.8, 2.6), (76, 282, 2.4, 3.8)):
-    prop('scenery.shore-cattails' if y < 2 else 'scenery.woodland-reed-tuft', x, z, y, s)
-# The mossy rise where the Queen plants her standard: moss cushions round a bed of blossom.
-for k in range(7):
-    a = 3.49 + k * 0.62
-    put('moss', 236 + 9.5 * math.cos(a), 271 + 8.5 * math.sin(a), 0.9 + 0.1 * (k % 3), force=True)
-put('bilberries', 244, 262, 1.1, force=True)
-put('dew-drops', 228, 278, 1.0, force=True)
-# The root bridge: a giant root under the earthen span, lying across the ravine.
-prop('scenery.glade-root-span', 104, 170, math.pi / 2, 1.0, elevation=-3.5)
-prop('scenery.glade-root-span', 87, 166, -math.pi / 2, 0.9, elevation=-3.0)
-# The waterfall where the stream drops into the ravine: its lip where the stream's bed
-# last stands at level 2, falling the stream's way (the piece's +Z is downstream).
-(ax, az), (bx, bz) = STREAM[-2], STREAM[-1]
-dx, dz = bx - ax, bz - az
-dl = math.hypot(dx, dz)
-dx, dz = dx / dl, dz / dl
-lip = (ax, az)
-for k in range(80):
-    x, z = ax + dx * k * 0.5, az + dz * k * 0.5
-    if height(x, z) < 4.0:
-        break
-    lip = (x, z)
-prop('scenery.glade-waterfall', round(lip[0] + dx * 0.5, 2), round(lip[1] + dz * 0.5, 2),
-     math.atan2(dx, dz) + math.pi, 1.0, elevation=-0.4)  # the piece's +Z maps to -yaw
-# The sleeping Alate's flower bed at the glade's west edge.
-for x, z, asset, s, y in ((146, 212, 'pl-flowers-white', 9.0, 0.3), (150, 208, 'pl-flowers-bluebell', 8.0, 1.2),
-                          (142, 216, 'pl-flowers-blue', 8.0, 2.0), (153, 214, 'pl-flowers-yellow', 7.0, 2.8)):
-    prop('scenery.' + asset, x, z, y, s)
-# Stones along the stream's banks, as in the glade's target frame.
-for _ in range(60):
-    t = rng.uniform(0, len(STREAM) - 1.001)
-    k = int(t)
-    (ax, az), (bx, bz) = STREAM[k], STREAM[k + 1]
-    x, z = ax + (bx - ax) * (t - k), az + (bz - az) * (t - k)
-    nx, nz = -(bz - az), bx - ax
-    nl = math.hypot(nx, nz)
-    side = rng.choice((-1, 1)) * rng.uniform(6.5, 9.0)
-    px, pz = x + nx / nl * side, z + nz / nl * side
-    if LO < px < HI and not wet(px, pz) and free(px, pz, 2.0, 0.9, False):
-        placed.append(('scenery.giants-pebbles' if rng.random() < 0.6 else 'scenery.giants-mossy-stone',
-                       px, pz, rng.uniform(0, math.tau), rng.uniform(0.25, 0.45), 2.0, False))
-
-objects = [dict({'id': f'dress.{i}', 'asset': a, 'x': round(x, 2), 'z': round(z, 2), 'yaw': round(y, 3),
-                 'scale': round(s, 3)}, **({'elevation': ELEVATION[i]} if i in ELEVATION else {}))
-           for i, (a, x, z, y, s, _, _) in enumerate(placed)]
-for o in objects:
-    if 'elevation' in o:
-        o['heightMode'] = 'absolute'
-c.call('edit', label='Founding: the dressing', commands=[
-    {'op': 'set', 'document': SC, 'pointer': '/objects', 'value': objects}])
-print(len(objects), 'scenery objects')
+def effect(id_):
+    """The effect if the content has it (the mission's own effects are made alongside the map)."""
+    global EFFECTS
+    if EFFECTS is None:
+        import glob
+        EFFECTS = set()
+        for f in glob.glob(os.path.join(ROOT, 'base', 'effects', '**', '*.json'), recursive=True):
+            try:
+                EFFECTS.add(json.load(open(f)).get('id'))
+            except (ValueError, AttributeError):
+                pass
+    return id_ if id_ in EFFECTS else None
 
 
-# ======================================================================== the entities
-def lattice(v, side):
-    """A building centre on the 4-cell lattice for a footprint side (edges at -0.5 + 4k)."""
-    off = (side / 2 - 0.5) % 4
-    return round((v - off) / 4) * 4 + off
+def with_effect(extra, id_, **at):
+    e = effect(id_)
+    if e:
+        extra.setdefault('effects', []).append(dict({'effect': e}, **at))
+    return extra
 
 
-E = []
+def loops(mask, w, h, step):
+    """The boundaries of the True cells of a w x h mask (cells `step` metres, the grid's origin
+    at -16), as closed rings of world points, the True side on the left."""
+    edges = {}
+    def m(i, j):
+        return 0 <= i < w and 0 <= j < h and mask[j * w + i]
+    for j in range(h):
+        for i in range(w):
+            if not m(i, j):
+                continue
+            if not m(i, j - 1): edges[(i, j)] = (i + 1, j)
+            if not m(i + 1, j): edges[(i + 1, j)] = (i + 1, j + 1)
+            if not m(i, j + 1): edges[(i + 1, j + 1)] = (i, j + 1)
+            if not m(i - 1, j): edges[(i, j + 1)] = (i, j)
+    rings = []
+    while edges:
+        start, nxt = edges.popitem()
+        ring = [start]
+        cur = nxt
+        while cur != start and cur in edges:
+            ring.append(cur)
+            cur = edges.pop(cur)
+        if len(ring) >= 4:
+            rings.append([[-16 + p[0] * step, -16 + p[1] * step] for p in ring])
+    return rings
 
 
-def entity(definition, id, x, z, owner='none', rotation=0.0, state=None, activation=None, **extra):
-    e = {'definition': definition, 'id': id, 'owner': owner, 'position': {'x': x, 'y': z},
-         'rotation': rotation}
-    if state:
-        e['initialState'] = state
-    if activation:
-        e['activation'] = activation
-    e.update(extra)
-    E.append(e)
-    return id
-
-
-def building(definition, id, x, z, side, owner='none', state=None, rotation=0.0):
-    complete = {'construction': 'complete'}
-    complete.update(state or {})
-    return entity(definition, id, lattice(x, side), lattice(z, side), owner, rotation, complete)
-
-
-def amber(id, cx, cz, toward, amount=2500):
-    """Five amber nodes in an arc, the hollow facing `toward` (the editor's amber site)."""
-    cx, cz = lattice(cx, 4), lattice(cz, 4)
-    octant = round(math.atan2(toward[1] - cz, toward[0] - cx) / (math.pi / 4)) % 8
-    sx, sz = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1)][octant]
-    px, pz = -sz, sx
-    if sx == 0 or sz == 0:
-        offsets = [(px * a + sx * b, pz * a + sz * b) for a, b in ((-8, 0), (-4, -4), (0, -4), (4, -4), (8, 0))]
-    else:
-        offsets = [(-8 * px, -8 * pz + 4 * sz), (-4 * px, -4 * pz), (0, 0), (4 * px, 4 * pz), (8 * px + 4 * sx, 8 * pz)]
-    for k, (a, b) in enumerate(offsets):
-        entity('building.neutral.amber-mine', f'amber.{id}.{k}', cx + a, cz + b,
-               state={'amount': amount, 'construction': 'complete'},
-               appearance={'asset': f'asset.models.resources.amber-crystal-{k % 3 + 1}'})
-
-
-NEST = (lattice(202, 20), lattice(242, 20))
-# Player 1: the Nest (raised as the column arrives), the column on the south road.
-building('building.ants.fort', 'colony.nest', *NEST, 20, 'player.1', state={'inventory': {'item.nectar': 350}})
-entity('unit.ants.queen', 'queen', 202, 340, 'player.1', 0.0)
-COLUMN = [('unit.ants.warrior', 'raider.1', 198, 346), ('unit.ants.warrior', 'raider.2', 206, 346),
-          ('unit.ants.warrior', 'raider.3', 198, 352), ('unit.ants.warrior', 'raider.4', 206, 352),
-          ('unit.ants.archer', 'needler.1', 199, 359), ('unit.ants.archer', 'needler.2', 205, 359)]
-COLUMN += [('unit.ants.settler', f'worker.{i + 1}', 197 + 4 * (i % 3), 366 + 5 * (i // 3)) for i in range(5)]
-for d, i, x, z in COLUMN:
-    entity(d, i, x, z, 'player.1', 0.0)
-
-# Amber: two sites in the glade, the Rootbound pocket's, the bog's.
-amber('glade', 176, 216, NEST)
-amber('glade-south', 160, 262, NEST)
-amber('roots', 352, 210, (326, 246))
-amber('bog', 70, 298, (90, 272))
-building('building.neutral.corrupted-root', 'substance-spring', 260, 232, 8)
-
-# The feral brood (player 2): burrows on the ridge and in the den, spires, defenders.
-building('building.ants.barracks', 'burrow.ne.1', 314, 70, 16, 'player.2')
-building('building.ants.barracks', 'burrow.ne.2', 344, 96, 16, 'player.2')
-building('building.ants.tower', 'spire.ne', 300, 116, 8, 'player.2')
-building('building.ants.barracks', 'burrow.nw', 82, 88, 16, 'player.2')
-building('building.ants.tower', 'spire.nw', 106, 116, 8, 'player.2')
-FERAL = [('unit.ants.warrior', 302, 92), ('unit.ants.warrior', 306, 96), ('unit.ants.warrior', 326, 86),
-         ('unit.ants.warrior', 330, 90), ('unit.ants.archer', 316, 104), ('unit.ants.archer', 340, 72),
-         ('unit.ants.burster', 322, 112), ('unit.ants.warrior', 288, 124), ('unit.ants.warrior', 296, 124),
-         ('unit.ants.warrior', 92, 104), ('unit.ants.warrior', 98, 100), ('unit.ants.warrior', 70, 104),
-         ('unit.ants.archer', 86, 112), ('unit.ants.warrior', 112, 128)]
-for k, (d, x, z) in enumerate(FERAL):
-    entity(d, f'feral.{k + 1}', x, z, 'player.2', rng.uniform(0, 360))
-
-# Oleander and her porters (player 3, dormant): they arrive along the west road.
-entity('unit.ants.royal-alchemist', 'oleander', 40, 238, 'player.3', 90.0, activation='script')
-entity('unit.ants.settler', 'porter.1', 36, 233, 'player.3', 90.0, activation='script')
-entity('unit.ants.settler', 'porter.2', 42, 242, 'player.3', 90.0, activation='script')
-
-# The sleeping Alate in its flower (the easter egg): it belongs to the dormant ally, so
-# nobody's warriors bite it (a placed neutral unit outside a camp is killed at once).
-entity('unit.ants.winglancer', 'alate-sleeper', 148, 212, 'player.3', 120.0)
-
-# Neutral camps.
-CAMPS = []
-
-
-def camp(id, home, members, loot=None, drops=None, aggro=10, leash=20):
-    ids = []
-    for k, (d, x, z) in enumerate(members):
-        ids.append(entity(d, f'{id}.{k + 1}', x, z, 'none', math.degrees(math.atan2(home[1] - z, home[0] - x)) % 360))
-    record = {'id': id, 'members': ids, 'home': {'x': home[0], 'y': home[1]}, 'aggroRange': aggro,
-              'leash': leash, 'aggression': 'players'}
-    if loot:
-        record['lootPool'] = loot
-    if drops:
-        record['fixedDrops'] = drops
-    CAMPS.append(record)
-
-
-camp('mushrooms', (130, 300), [('unit.neutral.capling', 125, 296), ('unit.neutral.capling', 135, 296),
-                               ('unit.neutral.capling', 130, 305), ('unit.neutral.puffcap', 130, 299)],
-     drops=['item.resin-salve'], aggro=8, leash=16)
-camp('bog-toads', (80, 272), [('unit.neutral.young-toad', 74, 270), ('unit.neutral.young-toad', 86, 272),
-                              ('unit.neutral.tree-frog', 70, 278), ('unit.neutral.tree-frog', 90, 278),
-                              ('unit.neutral.tadpole-spirit', 80, 280)],
-     loot='loot.camp.medium', aggro=10, leash=20)
-camp('rootbound', (338, 226), [('unit.neutral.rootling', 332, 222), ('unit.neutral.rootling', 344, 230),
-                               ('unit.neutral.old-root', 340, 220)],
-     loot='loot.camp.medium', aggro=10, leash=20)
-camp('hornets', (198, 108), [('unit.neutral.hornet-guard', 192, 108), ('unit.neutral.hornet-guard', 204, 104),
-                             ('unit.neutral.needle-wasp', 188, 100), ('unit.neutral.needle-wasp', 200, 96),
-                             ('unit.neutral.nest-mother', 196, 102)],
-     drops=['item.warcaller-standard'], aggro=11, leash=18)
-
-# Neutral features.
-building('building.neutral.sap-spring', 'sap-spring', 146, 346, 12)
-building('building.neutral.merchant', 'peddler', 306, 314, 12, state={'wares': [
-    {'item': 'item.resin-salve', 'price': [{'item': 'item.nectar', 'amount': 75}], 'stock': 3, 'restockTicks': 2400},
-    {'item': 'item.moon-dew', 'price': [{'item': 'item.nectar', 'amount': 75}], 'stock': 2, 'restockTicks': 2400},
-    {'item': 'item.trailkeeper-flask', 'price': [{'item': 'item.nectar', 'amount': 125}], 'stock': 2, 'restockTicks': 3600},
-    {'item': 'item.mossweave-wraps', 'price': [{'item': 'item.nectar', 'amount': 150}], 'stock': 1, 'restockTicks': 7200},
-    {'item': 'item.scout-whistle', 'price': [{'item': 'item.nectar', 'amount': 100}], 'stock': 1, 'restockTicks': 4800},
-]})
-building('building.neutral.amber-cache', 'falls-cache', 154, 134, 4,
-         state={'inventory': {'item.quickstep-spurs': 1, 'item.restoration-draught': 1}})
-building('building.neutral.rubble', 'nook-rubble', 334, 322, 4, rotation=90.0)
-building('building.neutral.dew-spring', 'nook-spring', 360, 336, 12)
-entity('item.moon-dew', 'nook-dew', 350, 342)
-building('building.neutral.amber-cache', 'road-cache', 190, 330, 4, state={'inventory': {'item.resin-salve': 1}})
-building('building.neutral.seed-pod', 'road-pod.1', 220, 350, 4)
-building('building.neutral.seed-pod', 'road-pod.2', 186, 366, 4)
-building('building.neutral.seed-pod', 'roots-pod', 360, 232, 4)
-building('building.neutral.supply-crate', 'den-crate', 98, 74, 4, state={'inventory': {'item.trailkeeper-flask': 1}})
-building('building.neutral.seed-pod', 'hollow-pod', 134, 336, 4)
-
-REGIONS = [
-    ('rise', 237, 272, 6), ('glade', 204, 238, 44), ('sap', 146, 346, 16), ('merchant', 306, 314, 18),
-    ('bog', 80, 282, 24), ('roots', 342, 220, 22), ('hornets', 198, 104, 20), ('falls', 154, 134, 9),
-    ('bridge', 96, 172, 14), ('ridge', 322, 86, 40), ('den', 88, 92, 36), ('spring', 260, 232, 16),
-    ('nook', 356, 334, 14), ('mushrooms', 130, 300, 16), ('alate-near', 148, 212, 16), ('west', 40, 238, 10),
-    ('meet', 168, 238, 8), ('front', 214, 214, 10),
-]
-OBJECTIVES = [
-    {'id': 'colony', 'title': 'Build the colony',
-     'description': 'Build a Brood Mound and a War Nest.'},
-    {'id': 'burrows', 'title': 'Destroy the feral burrows',
-     'description': 'Destroy the feral burrows on the north-east ridge and across the ravine.'},
-    {'id': 'spring', 'title': 'The substance spring', 'optional': True,
-     'description': 'Build a Substance Siphon on the spring at the glade\'s east edge.'},
-]
-FERAL_WAVES = [
-    # Raiders from 3:00, a wave every 90 s, one more every second wave.
-    {'after': 180, 'every': 90, 'units': [{'unit': 'unit.ants.warrior', 'count': 3}],
-     'grow': {'every': 2, 'unit': 'unit.ants.warrior', 'count': 1}, 'from': 'trained', 'target': {'region': 'front'}},
-    # From 8:00 a Raider with a Spitter, one more Raider every second wave (the War Nest
-    # trains only these two while the ants' army is redesigned).
-    {'after': 480, 'every': 90, 'units': [{'unit': 'unit.ants.warrior', 'count': 1},
-                                          {'unit': 'unit.ants.spitter', 'count': 1}],
-     'grow': {'every': 2, 'unit': 'unit.ants.warrior', 'count': 1}, 'from': 'trained', 'target': {'region': 'front'}},
-    # From 12:00 a pair of Spitters every other minute or so.
-    {'after': 720, 'every': 130, 'units': [{'unit': 'unit.ants.spitter', 'count': 2}],
-     'grow': {'every': 3, 'unit': 'unit.ants.spitter', 'count': 1}, 'from': 'trained', 'target': {'region': 'front'}},
-]
-# Saved cameras for the scenes (docs/campaign.md "Scenes"): yaw 0 puts the eye due south
-# looking north, 90 east; eyes stand over open ground or high above the giants.
-CAMERAS = [
-    # The opening: the column running up the south road towards the camera (the scene pans
-    # along), the glade and the mossy ring as they stream in, the Queen in the ring's mouth
-    # from her column, and Tiv close, looking up at her.
-    {'id': 'arrival', 'x': 203, 'y': 330, 'height': 3, 'distance': 62, 'pitch': 13, 'yaw': 172, 'fov': 24},
-    {'id': 'glade-mouth', 'x': 220, 'y': 280, 'height': 2, 'distance': 72, 'pitch': 26, 'yaw': 250, 'fov': 36},
-    {'id': 'rise-front', 'x': 236, 'y': 271, 'height': 7, 'distance': 44, 'pitch': 5, 'yaw': 287.7, 'fov': 18},
-    {'id': 'rise-over', 'x': 224.7, 'y': 275.3, 'height': 2.2, 'distance': 14, 'pitch': 18, 'yaw': 150.6, 'fov': 30},
-    {'id': 'glade-wide', 'x': 204, 'y': 244, 'height': 0, 'distance': 130, 'pitch': 34, 'yaw': 150, 'fov': 40},
-    # Oleander's arrival: down the west road with her (panned along), then the two of them,
-    # each past the other's shoulder, and the spring she names.
-    {'id': 'west-road', 'x': 52, 'y': 238, 'height': 4, 'distance': 52, 'pitch': 20, 'yaw': 104, 'fov': 30},
-    {'id': 'meet-over-queen', 'x': 167.4, 'y': 240.1, 'height': 6.5, 'distance': 44, 'pitch': 6, 'yaw': 124, 'fov': 22},
-    {'id': 'meet-over-oleander', 'x': 180.1, 'y': 240.3, 'height': 7, 'distance': 40, 'pitch': 6, 'yaw': 230, 'fov': 24,
-     'roll': -1.5},
-    {'id': 'spring', 'x': 260, 'y': 232, 'height': 1, 'distance': 40, 'pitch': 22, 'yaw': 200, 'fov': 38},
-    # The victory: whoever speaks where the fighting left them (panned there), then the colony.
-    {'id': 'victory-close', 'x': 204, 'y': 236, 'height': 6, 'distance': 32, 'pitch': 20, 'yaw': 10, 'fov': 26},
-    {'id': 'victory', 'x': 202, 'y': 244, 'height': 0, 'distance': 104, 'pitch': 42, 'yaw': 20, 'fov': 40},
-]
-PLAYERS = [
-    # The feral brood, sick with the substance: the same violet-grey as in the Hollow.
-    {'player': 2, 'race': 'ants', 'team': 'enemy', 'vision': False, 'color': '#8a7f96',
-     'ai': {'behaviour': 'waves', 'rebuild': False, 'waves': FERAL_WAVES}},
-    {'player': 3, 'race': 'ants', 'team': 'ally', 'vision': True,
-     'ai': {'behaviour': 'passive', 'dormant': True}},
-]
-shutil.copyfile(os.path.join(HERE, 'founding.lua'), os.path.join(SHOWCASE, 'mission.lua'))
-c.call('edit', label='Founding: entities, camps and the mission', commands=[
-    {'op': 'set', 'document': D, 'pointer': '/entities', 'value': E},
-    {'op': 'set', 'document': D, 'pointer': '/camps', 'value': CAMPS},
-    {'op': 'set', 'document': D, 'pointer': '/mission', 'value': {
-        'players': PLAYERS, 'objectives': OBJECTIVES, 'cameras': CAMERAS,
-        'regions': [{'id': i, 'x': x, 'y': z, 'radius': r} for i, x, z, r in REGIONS]}},
-])
-print('mission', c.call('problems'))
-c.call('save', force=True)
-
-# ======================================================================== into the campaign
-os.makedirs(os.path.dirname(MISSION), exist_ok=True)
-shutil.move(SHOWCASE, MISSION)
-pkg = json.load(open(os.path.join(MISSION, 'package.json')))
-pkg['dependencies'] = {'base': '>=0.4.0'}
-with open(os.path.join(MISSION, 'package.json'), 'w') as f:
-    json.dump(pkg, f, indent=2, ensure_ascii=False)
-    f.write('\n')
-
-# The stream's flow and foam (the blocks make still water): downstream along the stream to
-# the fall, white water where it drops into the ravine and below it, along the ravine.
-header, fw, fh, fsize, flow = read_grid(os.path.join(MISSION, 'terrain', 'water-flow.grid'))
-flow = bytearray(flow)
-FALL = (164, 121)
-
-
-def along(path, x, z):
-    """The nearest segment's direction and the distance to it."""
-    best = (1e9, (0.0, 0.0))
-    for (ax, az), (bx, bz) in zip(path, path[1:]):
+def simplify(ring, tolerance):
+    """Ramer-Douglas-Peucker over a closed ring."""
+    def rdp(pts):
+        if len(pts) < 3:
+            return pts
+        (ax, az), (bx, bz) = pts[0], pts[-1]
         dx, dz = bx - ax, bz - az
-        ll = dx * dx + dz * dz
-        t = max(0.0, min(1.0, ((x - ax) * dx + (z - az) * dz) / ll))
-        d = math.hypot(x - ax - dx * t, z - az - dz * t)
-        if d < best[0]:
-            best = (d, (dx / math.sqrt(ll), dz / math.sqrt(ll)))
-    return best
+        n = math.hypot(dx, dz) or 1e-9
+        far, at = -1, 0
+        for k in range(1, len(pts) - 1):
+            d = abs((pts[k][0] - ax) * dz - (pts[k][1] - az) * dx) / n
+            if d > far:
+                far, at = d, k
+        if far <= tolerance:
+            return [pts[0], pts[-1]]
+        return rdp(pts[:at + 1])[:-1] + rdp(pts[at:])
+    half = len(ring) // 2
+    out = rdp(ring[:half + 1])[:-1] + rdp(ring[half:] + [ring[0]])[:-1]
+    return [[round(x, 1), round(z, 1)] for x, z in out]
 
 
-RAVINE_DOWN = [[168, 96], [158, 120], [138, 144], [118, 160], [92, 168], [62, 170], [18, 174]]
-for cz in range(fh):
-    for cx in range(fw):
-        x, z = cx - 16 + 0.5, cz - 16 + 0.5
-        if not wet(x, z):
+def forest_rings(ground, step=2):
+    """The closed forest floor (not water) as rings, sampled every `step` metres."""
+    w = h = (SIZE + 32) // step
+    mask = []
+    for j in range(h):
+        for i in range(w):
+            x, z = -16 + (i + 0.5) * step, -16 + (j + 0.5) * step
+            mask.append(ground.depth(x, z) > 0 and not ground.wet(x, z))
+    return [simplify(r, 0.9) for r in loops(mask, w, h, step) if len(r) > 8]
+
+
+WAY_LINES = [smooth(w) for w in WAYS] + [smooth(ARRIVAL), smooth(NOOK_WAY)]
+BASES = {
+    'glade': NEST,
+    'glade-west': (204.5, 352.5),
+    'bog': (110.5, 392.5),
+    'rootbound': (414.5, 296.5),
+    'meadow': (298.5, 134.5),
+    'den': (110.5, 112.5),
+}
+PLACES = [GLADE, RISE, SPRING, ALATE, MEET, WEST_GATE, POOL, FORD, FALLS, CACHE, DEN, LANDING, RIDGE, HORNETS,
+          MEADOW, BOG, STRAYS, SAP, MUSHROOMS, CROSSROADS, ROOTBOUND, STAG, NOOK] + list(BASES.values())
+
+
+def on_way(x, z, r):
+    return near_line(x, z, WAY_LINES, r)
+
+
+def in_base(x, z, extra=0.0):
+    """Within a base's building ground (the glade's colony keeps a wide ring)."""
+    return any(math.hypot(x - a, z - b) < (58 if k == 'glade' else 22) + extra for k, (a, b) in BASES.items())
+
+
+def dress_frame(c, ground):
+    def call(tool, **kw):
+        return c.call(tool, map=M, **kw)
+    for p in call('map_patch', op='list').get('patches', []):
+        call('map_patch', op='delete', id=p['id'])
+    rings = forest_rings(ground)
+    print(len(rings), 'forest rings')
+    call('map_patch', op='create', recipe='patch.ancient-grove', outline=rings, seed=3, density=2.4)
+
+
+def clumps(c, ground):
+    """Doodads crowd the forest's edge along the open ground, the ways and bases left clear."""
+    cr = random.Random(55)
+    made = 0
+    def scatter(set_id, q, r, density, scale=None):
+        extra = {'scale': scale} if scale else {}
+        c.call('map_scatter', map=M, op='scatter', set=set_id, points=[q], radius=r, density=density,
+               seed=cr.randint(1, 10 ** 6), **extra)
+    step = 6
+    for gz in range(5, SIZE // step - 4):
+        for gx in range(5, SIZE // step - 4):
+            x, z = gx * step + cr.uniform(-3, 3), gz * step + cr.uniform(-3, 3)
+            if ground.depth(x, z) > 0 or ground.wet(x, z):
+                continue
+            if ground.clear(x, z) > 6 or cr.random() < 0.25:
+                continue
+            if on_way(x, z, 8) or in_base(x, z) or any(math.hypot(x - a, z - b) < 10 for a, b in PLACES):
+                continue
+            q = [x, z]
+            pick = cr.random()
+            if pick < 0.36:
+                scatter('scatter.ancient-ferns', q, cr.uniform(4, 7), 0.6, [3.0, 5.5])
+            elif pick < 0.58:
+                scatter('scatter.ancient-flowers', q, cr.uniform(4, 7), 0.55, [4.0, 6.5])
+            elif pick < 0.66:
+                scatter('scatter.ancient-rubble', q, cr.uniform(3, 5), 0.5, [2.0, 3.5])
+            elif pick < 0.76:
+                for k in range(cr.randint(3, 6)):
+                    a, d = cr.uniform(0, TAU), cr.uniform(0, 3.5)
+                    put(cr.choice(['mushrooms-01-01', 'mushrooms-01-02', 'mushrooms-01-03', 'mushrooms-02-01',
+                                   'mushrooms-02-02', 'mushrooms-03-01', 'mushrooms-03-02', 'mushrooms-03-03']),
+                        x + d * math.cos(a), z + d * math.sin(a), scale=cr.uniform(4, 8))
+            elif pick < 0.84:
+                log = cr.choice(['treetrunk-01', 'treetrunk-02', 'treetrunk-03', 'treetrunk-04', 'treetrunk-05',
+                                 'scenery.woodland-hollow-log', 'scenery.woodland-fallen-log'])
+                put(log, x, z, scale=cr.uniform(1.0, 1.4) if log.startswith('scenery.') else cr.uniform(3, 4.5))
+                scatter('scatter.ancient-ferns', q, 5, 0.3)
+            elif pick < 0.92:
+                for k in range(cr.randint(2, 4)):
+                    a, d = cr.uniform(0, TAU), cr.uniform(0, 4)
+                    put(cr.choice(['stone-01', 'stone-02', 'stone-04', 'stone-06', 'stone-01-v13']),
+                        x + d * math.cos(a), z + d * math.sin(a), scale=cr.uniform(2.2, 4.5))
+                scatter('scatter.ancient-ferns', q, 5, 0.35)
+            else:
+                scatter('scatter.ancient-flowers', q, cr.uniform(5, 8), 0.6, [4.0, 6.5])
+            made += 1
+    print(made, 'clumps')
+
+
+def cliffs_and_banks(c):
+    """Ferns, rubble and roots along every cliff's foot and lip; reeds, ferns, stones and
+    flowers along the stream, the ravine's river and the ponds."""
+    def call(tool, **kw):
+        return c.call(tool, map=M, **kw)
+    seed = 100
+    edges = [o['points'] + [o['points'][0]] for o in call('map_outlines', op='list')['outlines']
+             if o.get('kind') in ('ground', None)]
+    for line in edges:
+        for mode in ('foot', 'rim'):
+            seed += 7
+            call('map_scatter', op='scatter', set='scatter.ancient-ferns', points=line, radius=8, density=0.45,
+                 mode=mode, reach=4, seed=seed)
+            if mode == 'foot':
+                call('map_scatter', op='scatter', set='scatter.ancient-rubble', points=line, radius=8,
+                     density=0.3, mode='foot', reach=5, seed=seed + 1)
+                call('map_scatter', op='scatter', set='scatter.ancient-roots', points=line, radius=8,
+                     density=0.1, mode='foot', reach=5, seed=seed + 2)
+    for line in (RIVER_EAST, RIVER_WEST, RAVINE_RIVER, RAVINE_RIVER_W):
+        seed += 11
+        call('map_scatter', op='scatter', set='scatter.ancient-ferns', points=line, radius=20, density=0.6,
+             mode='bank', reach=6, seed=seed)
+        call('map_scatter', op='scatter', set='scatter.ancient-reeds', points=line, radius=16, density=0.8,
+             mode='bank', reach=2, seed=seed + 1)
+        call('map_scatter', op='scatter', set='scatter.ancient-rubble', points=line, radius=18, density=0.2,
+             mode='bank', reach=3, seed=seed + 2)
+        call('map_scatter', op='scatter', set='scatter.ancient-flowers', points=line, radius=18, density=0.35,
+             mode='bank', reach=7, seed=seed + 3)
+
+
+def paint_ground(c, ground):
+    pr = random.Random(77)
+    def dab(layer, points, r, s, falloff=0.9, grain=0.5):
+        c.call('map_paint', map=M, layer=layer, points=[[round(x, 2), round(z, 2)] for x, z in points],
+               radius=round(r, 2), strength=round(min(1.0, s), 3), falloff=falloff, noise=grain)
+    step = 22
+    for gz in range(-1, SIZE // step + 2):
+        for gx in range(-1, SIZE // step + 2):
+            x, z = gx * step + pr.uniform(-8, 8), gz * step + pr.uniform(-8, 8)
+            if not (-14 < x < SIZE + 14 and -14 < z < SIZE + 14) or ground.wet(x, z):
+                continue
+            moss, earth, litter = noise(x, z, 1, 120), noise(x, z, 2, 80), noise(x, z, 3, 90)
+            if ground.depth(x, z) >= 1:
+                dab(LITTER, [(x, z)], pr.uniform(22, 32), 0.45 + 0.4 * litter, falloff=1.0, grain=0.2)
+                if moss > 0.5:
+                    dab(MOSS, [(x, z)], pr.uniform(18, 26), 0.45, falloff=1.0, grain=0.2)
+                continue
+            if ground.clear(x, z) < 10:
+                dab(LITTER, [(x, z)], pr.uniform(12, 18), 0.25 + 0.4 * litter, falloff=1.0, grain=0.25)
+            if moss > 0.45:
+                dab(MOSS, [(x, z)], pr.uniform(18, 28), 0.3 + 1.4 * (moss - 0.45), falloff=1.0, grain=0.15)
+    # The ways: worn earth; the colony's ground round the Nest paved soft; the rise mossy.
+    for line in WAY_LINES:
+        dab(EARTH, line, 6, 0.4, falloff=1.0, grain=0.3)
+        dab(EARTH, line, 3, 0.7, falloff=0.7, grain=0.2)
+    for k in range(40):
+        x, z = polar(*GLADE, pr.uniform(20, 70), pr.uniform(0, 360))
+        dab(pr.choice([MOSS, MOSS, LITTER, PEBBLES]), [(x, z)], pr.uniform(5, 10), pr.uniform(0.25, 0.5), falloff=1.0,
+            grain=0.35)
+    dab(PAVING, [NEST], 14, 0.55, falloff=0.7, grain=0.5)
+    dab(EARTH, [NEST], 26, 0.35, falloff=1.0, grain=0.35)
+    dab(MOSS, [RISE], 14, 0.8, falloff=0.8, grain=0.2)
+    for at, r in ((CROSSROADS, 9), (WEST_GATE, 7)):
+        dab(PAVING, [at], r, 0.6, falloff=0.6, grain=0.45)
+    for line in (RIVER_EAST, RIVER_WEST, RAVINE_RIVER, RAVINE_RIVER_W):
+        dab(PEBBLES, line, 11, 0.5, falloff=1.0, grain=0.25)
+    print('painted')
+
+
+TALL = {'tree-01': 8.7, 'tree-02': 11.7, 'tree-03': 15.0}
+TAN = math.tan(math.radians(56))   # the game camera's pitch: it looks north, down at 56 degrees
+
+
+def camera_safe(objects, ground):
+    """The game camera looks north from the south: a tall tree hides the walkable ground
+    north of it closer than its height over 1.48. Trees are cut down to what the ground
+    north of them allows; those that would be bushes become bushes."""
+    kept, cut, gone = [], 0, 0
+    for o in objects:
+        name = o['asset'].rsplit('.', 1)[-1]
+        per = TALL.get(name)
+        if not per:
+            kept.append(o)
             continue
-        i = (cz * fw + cx) * 4
-        fall = math.hypot(x - FALL[0], z - FALL[1])
-        ds, dir_s = along(STREAM, x, z)
-        dr, dir_r = along(RAVINE_DOWN, x, z)
-        if ds < 9 and height(x, z) > 2:
-            speed, (fx, fz) = 0.55, dir_s
-            foam = 40 + (150 if fall < 10 else 0)
-        elif dr < 14:
-            speed, (fx, fz) = 0.35, dir_r
-            foam = max(0, int(230 - fall * 7))
+        h = per * o['scale']
+        base = ground.height(o['x'], o['z'])
+        crown = 0.3 * h
+        allowed = h
+        for dd in range(0, int(h / TAN) + 2, 2):
+            for dx in (-crown, 0, crown):
+                x, z = o['x'] + dx, o['z'] - dd
+                if not (0 <= x < SIZE and 0 <= z < SIZE):
+                    continue
+                if ground.depth(x, z) == 0 and not ground.wet(x, z):
+                    allowed = min(allowed, ground.height(x, z) - base + TAN * max(dd - crown * 0.5, 0) - 3)
+        if allowed >= h:
+            kept.append(o)
+        elif allowed / per >= 2.4:
+            o['scale'] = round(allowed / per, 3)
+            kept.append(o)
+            cut += 1
+        elif allowed > 6:
+            o['asset'] = 'scenery.ancient.' + ['bush-01', 'bush-02', 'bush-03', 'bush-04'][int(o['x'] * 7 + o['z']) % 4]
+            o['scale'] = round(min(3.4, allowed / 3.2), 3)
+            kept.append(o)
+            cut += 1
+        else:
+            gone += 1
+    print('camera: cut', cut, 'removed', gone)
+    return kept
+
+
+def trees(ground):
+    """Trees lean over the open ground from the forest's edge, giants stand deep in it."""
+    tr = random.Random(29)
+    spots = []
+    for _ in range(90000):
+        x, z = tr.uniform(-10, SIZE + 10), tr.uniform(-10, SIZE + 10)
+        d = ground.depth(x, z)
+        if d < 2.5 or ground.wet(x, z):
+            continue
+        if d < 9:
+            gap = 10
+        elif d > 6 and not (B - 4 < x < SIZE - B + 4 and B - 4 < z < SIZE - B + 4) and tr.random() < 0.3:
+            gap = 32
         else:
             continue
-        flow[i] = max(0, min(255, int(128 + 127 * fx * speed)))
-        flow[i + 1] = max(0, min(255, int(128 + 127 * fz * speed)))
-        flow[i + 2] = max(0, min(255, foam))
-n = fw * fh
-planes = b''.join(bytes(flow[k::fsize]) for k in range(fsize))
-with open(os.path.join(MISSION, 'terrain', 'water-flow.grid'), 'wb') as f:
-    f.write(header + zlib.compress(planes, 9))
-print('moved to', MISSION)
+        if all(math.hypot(x - a, z - b) > max(gap, g) for a, b, g in spots):
+            spots.append((x, z, gap))
+    # Inside the forest stands too, a little apart: a wood, not a lawn.
+    for _ in range(40000):
+        x, z = tr.uniform(B, SIZE - B), tr.uniform(B, SIZE - B)
+        if ground.depth(x, z) < 9 or ground.wet(x, z):
+            continue
+        if all(math.hypot(x - a, z - b) > max(17, g) for a, b, g in spots):
+            spots.append((x, z, 17))
+    for x, z, gap in spots:
+        if gap == 17:
+            put(tr.choice(['tree-01', 'tree-02', 'tree-02', 'tree-03']), x, z, scale=tr.uniform(4.0, 6.5))
+            continue
+        if gap == 32:
+            put(tr.choice(['tree-02', 'tree-03']), x, z, scale=tr.uniform(7.5, 10.5))
+        else:
+            put(tr.choice(['tree-01', 'tree-01', 'tree-02', 'tree-03']), x, z, scale=tr.uniform(2.8, 4.4))
+    print(len(spots), 'trees')
+
+
+def around(at, r, k, n, jitter=0.0, rr=drng):
+    a = k * TAU / n + rr.uniform(-jitter, jitter)
+    return at[0] + r * math.cos(a), at[1] + r * math.sin(a)
+
+
+def facing(frm, to):
+    """The yaw that turns a piece's front (+z) from `frm` towards `to`."""
+    return math.atan2(to[0] - frm[0], to[1] - frm[1])
+
+
+GLOW = ['glow-mushrooms', 'glow-mushrooms', 'glow-mushrooms-tall']
+SMALL_STONES = ['stone-03', 'stone-03-v11', 'stone-03-v16', 'stone-03-v20', 'stone-03-v5']
+BIG_STONES = ['stone-01', 'stone-02', 'stone-04', 'stone-06', 'stone-02-v9', 'stone-01-v13']
+FLOWERS = ['flower-01-01', 'flower-01-02', 'flower-02', 'flower-03', 'flower-04', 'flower-06-01',
+           'flower-06-02', 'flower-07-01', 'flower-07-02', 'flower-07-03', 'flower-08']
+FERNS = ['plant-01-01', 'plant-01-02', 'plant-02-01', 'plant-04-01', 'plant-04-02', 'plant-09-01', 'plant-12-01']
+WITHERED = ['scenery.hollow-withered-fern', 'scenery.hollow-withered-fern-tall', 'scenery.giants-withered']
+PADS = ['lily-pad-a', 'lily-pad-b', 'lily-pad-c', 'lily-pad-d']
+SICKLY = '#c9b8e8'
+
+
+def glow_cluster(at, n, r, rr, scale=(7, 11), **extra):
+    for k in range(n):
+        a, d = rr.uniform(0, TAU), rr.uniform(0, r)
+        put(rr.choice(GLOW), at[0] + d * math.cos(a), at[1] + d * math.sin(a), scale=rr.uniform(*scale), **extra)
+
+
+def flower_bed(at, r, n, rr, ground, giants=True, effects=True):
+    """A morning flower bed: the pack's flowers thick, giant dandelions and daisies over them
+    where they exist, pollen and butterflies in the sun."""
+    for k in range(n):
+        a, d = rr.uniform(0, TAU), r * math.sqrt(rr.random())
+        x, z = at[0] + d * math.cos(a), at[1] + d * math.sin(a)
+        if ground.depth(x, z) > 0 or ground.wet(x, z) or on_way(x, z, 3):
+            continue
+        put(rr.choice(FLOWERS), x, z, scale=rr.uniform(3.8, 6.0))
+    if giants:
+        for k in range(max(1, n // 10)):
+            a, d = rr.uniform(0, TAU), r * 0.7 * math.sqrt(rr.random())
+            x, z = at[0] + d * math.cos(a), at[1] + d * math.sin(a)
+            if ground.depth(x, z) == 0 and not ground.wet(x, z) and not on_way(x, z, 5):
+                pick = rr.random()
+                piece = ('scenery.founding.dandelion-clock' if pick < 0.35 else
+                         'scenery.founding.dandelion' if pick < 0.6 else 'scenery.founding.daisy')
+                put(piece, x, z, scale=rr.uniform(0.85, 1.15)) or put('flower-07-01', x, z, scale=rr.uniform(6, 8))
+    if effects:
+        extra = with_effect({}, 'effect.environment.pollen-drift')
+        if rr.random() < 0.6:
+            with_effect(extra, 'effect.environment.glade-butterflies')
+        if extra:
+            put('flower-02', at[0], at[1], scale=4.0, **extra)
+
+
+def places(c, ground):
+    """The set pieces, place by place."""
+    pr = random.Random(91)
+
+    # -- The glade: the mossy rise and the standard, flower beds round the edge, the morning
+    #    light falling through, a ring of old waystones; the middle left for the colony.
+    if not put('scenery.founding.standard', RISE[0], RISE[1], yaw=0.15, scale=1.2):
+        put('column-01', RISE[0], RISE[1], scale=2.6)
+    for k in range(9):
+        x, z = around(RISE, pr.uniform(7, 9), k, 9, 0.2, pr)
+        put(pr.choice(SMALL_STONES), x, z, scale=pr.uniform(1.0, 1.6))
+    for k in range(10):
+        x, z = around(RISE, pr.uniform(9, 13), k + 0.5, 10, 0.2, pr)
+        put(pr.choice(FLOWERS), x, z, scale=pr.uniform(3.4, 4.6))
+    for a in range(0, 360, 26):
+        x, z = polar(*GLADE, pr.uniform(70, 80), a)
+        z = GLADE[1] + (z - GLADE[1]) * 0.82
+        if ground.depth(x, z) == 0 and not on_way(x, z, 6) and not any(
+                math.hypot(x - m[0], z - m[1]) < 24 for m in ((MOUTH_W[0], 270), (MOUTH_E[0], 272))):
+            flower_bed((x, z), pr.uniform(7, 11), 16, pr, ground, effects=pr.random() < 0.5)
+    for at in ((214, 300), (262, 286), (300, 334), (230, 370), (266, 386)):
+        put('flower-02', at[0], at[1], scale=3.0, **with_effect({}, 'effect.environment.glade-sunbeams'))
+    for mouth in (MOUTH_W, MOUTH_E):
+        for s in (-1, 1):
+            put(pr.choice(['column-01', 'column-02', 'column-03-v0']), mouth[0] + s * 17, 262 + pr.uniform(-3, 3),
+                scale=3.0)
+            for k in range(4):
+                put(pr.choice(FERNS), mouth[0] + s * pr.uniform(19, 26), 258 + pr.uniform(-6, 8),
+                    scale=pr.uniform(3.2, 4.6))
+
+    # -- The substance spring at the glade's east edge: raw and bright, violet caps round it.
+    put('glow-lily-pads', SPRING[0], SPRING[1], scale=1.4, tint='#c9a8ff',
+        **with_effect({'light': {'color': '#8a5cff', 'intensity': 1.6, 'range': 10}},
+                      'effect.environment.substance-spring'))
+    glow_cluster((SPRING[0] + 9, SPRING[1] - 6), 3, 2, pr, (6, 9), tint=SICKLY)
+    glow_cluster((SPRING[0] + 6, SPRING[1] + 9), 3, 2, pr, (6, 9), tint=SICKLY)
+
+    # -- The sleeping Alate's flower bed at the glade's north-west.
+    for k in range(18):
+        x, z = around(ALATE, pr.uniform(5, 11), k, 18, 0.15, pr)
+        put(pr.choice(['flower-07-01', 'flower-07-02', 'flower-07-03', 'flower-06-01']), x, z, scale=pr.uniform(4.5, 6))
+    put('flower-02', ALATE[0], ALATE[1] + 5, scale=3.0, **with_effect({}, 'effect.environment.pollen-drift'))
+
+    # -- The arrival road: waystones at the glade's gate, ferns and flowers along.
+    for s in (-1, 1):
+        put('column-03', 250 + s * 18, 404, scale=3.2, yaw=pr.uniform(0, TAU))
+    for k in range(14):
+        z = 410 + k * 4
+        for s in (-1, 1):
+            if pr.random() < 0.6:
+                put(pr.choice(FERNS + FLOWERS), 250 + s * pr.uniform(14, 19), z, scale=pr.uniform(3.2, 4.8))
+
+    # -- The valley: the pool's island with its great toadstool, lily pads on the slow water,
+    #    stepping stones on the sandbar, the east ford's stones and waystones.
+    put('scenery.mega-mushroom', ISLAND[0] + 1, ISLAND[1], scale=0.95, yaw=0.6)
+    for k in range(6):
+        x, z = around(ISLAND, pr.uniform(3, 5), k, 6, 0.3, pr)
+        put(pr.choice(FLOWERS), x, z, scale=pr.uniform(3, 4))
+    for k in range(26):
+        a, d = pr.uniform(0, TAU), pr.uniform(9, 24)
+        x, z = POOL[0] + d * math.cos(a), POOL[1] + 0.66 * d * math.sin(a)
+        if ground.wet(x, z) and not near_line(x, z, [smooth(SANDBAR)], 6):
+            put(pr.choice(PADS), x, z, scale=pr.uniform(1.6, 2.8), elevation=VALLEY_SURFACE + 0.03,
+                heightMode='absolute', tint='#79a69a')
+    for at in ((POOL[0] - 16, POOL[1] - 6), (POOL[0] + 15, POOL[1] + 5)):
+        put('scenery.shore-lily-pink', at[0], at[1], scale=1.0, elevation=VALLEY_SURFACE + 0.03, heightMode='absolute')
+    for k, p in enumerate(smooth(SANDBAR, 3)):
+        if k % 2 == 0 and math.hypot(p[0] - ISLAND[0], p[1] - ISLAND[1]) > 7:
+            put(pr.choice(SMALL_STONES), p[0] + pr.uniform(-2.5, 2.5), p[1], scale=pr.uniform(1.6, 2.4))
+    for k in range(-4, 5):
+        put(pr.choice(SMALL_STONES), FORD[0] + pr.uniform(-1.2, 1.2) + k * 0.4, FORD[1] + k * 3.4,
+            scale=pr.uniform(2.0, 2.8))
+    for s in (-1, 1):
+        for dx in (-9, 9):
+            put(pr.choice(['column-01', 'column-02']), FORD[0] + dx, FORD[1] + s * 22, scale=3.0)
+
+    # -- The falls: great boulders either side of the brink, spray and mist at the foot, ferns
+    #    and moss on the ravine's lips; the ledge beside the falls, its way in hidden.
+    for dz in (-12, 12):
+        put(pr.choice(BIG_STONES), FALLS[0] + 2, FALLS[1] + dz, scale=pr.uniform(3.6, 4.6))
+        put(pr.choice(SMALL_STONES), FALLS[0] - 1, FALLS[1] + dz * 0.75, scale=pr.uniform(1.6, 2.4))
+    put('scenery.glade-waterfall', FALLS[0] - 4, FALLS[1], yaw=facing((FALLS[0] + 10, FALLS[1]), (FALLS[0] - 10, FALLS[1])),
+        scale=0.44, elevation=RAVINE_SURFACE - 0.3, heightMode='absolute', tint='#e2f4ff')
+    for dz in (-9, 9):
+        put(pr.choice(['stone-01', 'stone-02']), FALLS[0] - 3, FALLS[1] + dz, scale=pr.uniform(4.0, 4.8))
+    foot = (FALLS[0] - 11, FALLS[1])
+    put('glow-lily-pads', foot[0], foot[1], scale=0.8, elevation=RAVINE_SURFACE + 0.04, heightMode='absolute',
+        tint='#9fd8d0', **with_effect({}, 'effect.environment.falls-spray'))
+    put('flower-02', CACHE[0] + 3, CACHE[1] - 1, scale=3.6)
+    put('glow-flowers', CACHE[0] - 3, CACHE[1] + 1, scale=3.4)
+    for k in range(7):
+        put(pr.choice(['plant-03-01', 'plant-03-02', 'plant-05', 'plant-06']), LEDGE[0][0] - 1 + pr.uniform(-3, 3),
+            LEDGE[0][1] + pr.uniform(-4, 4), scale=pr.uniform(3.6, 4.8))
+
+    # -- The root bridge: giant roots along both sides, moss and ferns, the ravine below.
+    line = smooth(BRIDGE, 4)
+    for k in range(1, len(line) - 1, 3):
+        (ax, az), (bx, bz) = line[k - 1], line[k + 1]
+        d = math.hypot(bx - ax, bz - az) or 1
+        nx, nz = -(bz - az) / d, (bx - ax) / d
+        for s in (-1, 1):
+            x, z = line[k][0] + s * nx * 10.5, line[k][1] + s * nz * 10.5
+            put(pr.choice(['treeroot-01', 'treeroot-02', 'treeroot-04', 'treeroot-05']), x, z,
+                yaw=math.atan2(bx - ax, bz - az) + pr.uniform(-0.3, 0.3), scale=pr.uniform(3.6, 4.8))
+    put('scenery.giants-root', line[2][0] - 13, line[2][1] + 4, yaw=0.2, scale=0.9)
+    put('scenery.giants-root', line[-3][0] + 13, line[-3][1] - 2, yaw=3.3, scale=0.85)
+
+    # -- The den: its pool glowing with substance, everything round it withered; the brood's
+    #    things lie about.
+    put('glow-lily-pads', DEN_POOL[0], DEN_POOL[1], scale=2.6, elevation=2.66 + 0.04, heightMode='absolute',
+        tint='#c9a8ff', **with_effect({'light': {'color': '#8a5cff', 'intensity': 2.0, 'range': 13}},
+                                      'effect.environment.sick-pool'))
+    for k in range(5):
+        a, d = pr.uniform(0, TAU), pr.uniform(3, 11)
+        x, z = DEN_POOL[0] + d * math.cos(a), DEN_POOL[1] + 0.8 * d * math.sin(a)
+        if ground.wet(x, z):
+            put('glow-lily-pads', x, z, scale=pr.uniform(2.0, 2.8), elevation=2.7, heightMode='absolute', tint='#c9a8ff')
+    for k in range(24):
+        a, d = pr.uniform(0, TAU), pr.uniform(18, 44)
+        x, z = DEN[0] + d * math.cos(a), DEN[1] + 0.9 * d * math.sin(a)
+        if ground.depth(x, z) == 0 and not ground.wet(x, z) and not in_base(x, z, -8):
+            put(pr.choice(WITHERED + ['scenery.hollow-bleached-mushrooms', 'scenery.hollow-toppled-mushrooms']), x, z,
+                scale=pr.uniform(0.8, 1.2))
+    for k in range(4):
+        x, z = around(DEN_POOL, pr.uniform(17, 22), k, 4, 0.4, pr)
+        put(pr.choice(['scenery.substance-pool', 'scenery.substance-pool-small']), x, z, scale=pr.uniform(1.0, 1.4))
+
+    # -- The ridge: the feral brood's ground, withered round its burrows, substance seeping.
+    for k in range(30):
+        a, d = pr.uniform(0, TAU), pr.uniform(14, 56)
+        x, z = RIDGE[0] + d * math.cos(a), RIDGE[1] + 0.82 * d * math.sin(a)
+        if ground.depth(x, z) == 0 and not ground.wet(x, z):
+            put(pr.choice(WITHERED + ['scenery.hollow-bleached-mushrooms', 'stone-02', 'stone-04']), x, z,
+                scale=pr.uniform(0.8, 1.2) if pr.random() < 0.7 else pr.uniform(1.8, 2.6))
+    for k in range(5):
+        x, z = around(RIDGE, pr.uniform(24, 40), k, 5, 0.5, pr)
+        put(pr.choice(['scenery.substance-pool', 'scenery.substance-pool-small', 'scenery.substance-pool-large']), x, z,
+            scale=pr.uniform(1.0, 1.4))
+    put('scenery.hollow-ant-husk', RIDGE[0] - 30, RIDGE[1] + 34, scale=1.0, yaw=1.0)
+
+    # -- The hornets' plateau: their great paper nest, the rest of a beetle they ate.
+    put('scenery.giants-hornet-nest', HORNETS[0] - 6, HORNETS[1] - 10, scale=0.9, yaw=0.8)
+    put('scenery.giants-beetle-husk', HORNETS[0] + 14, HORNETS[1] + 8, scale=0.7, yaw=2.1)
+
+    # -- The north meadow: flowers in the sun round its amber, a great feather fallen in it.
+    for at in ((MEADOW[0] - 30, MEADOW[1] - 6), (MEADOW[0] + 26, MEADOW[1] + 10), (MEADOW[0] - 6, MEADOW[1] - 30)):
+        flower_bed(at, 10, 18, pr, ground)
+    put('scenery.giants-feather', MEADOW[0] + 36, MEADOW[1] - 24, scale=0.8, yaw=0.4)
+
+    # -- The bog: reeds, cattails and pads on the black water, old logs; the toads' pond.
+    for k in range(14):
+        a, d = pr.uniform(0, TAU), pr.uniform(2, 11)
+        x, z = BOG_POND[0] + d * math.cos(a), BOG_POND[1] + 0.75 * d * math.sin(a)
+        if ground.wet(x, z):
+            put(pr.choice(PADS), x, z, scale=pr.uniform(1.6, 2.8), elevation=VALLEY_SURFACE + 0.03,
+                heightMode='absolute', tint='#6f9c94')
+    for k in range(10):
+        x, z = around(BOG_POND, pr.uniform(13, 16), k, 10, 0.3, pr)
+        put(pr.choice(['scenery.shore-cattails', 'scenery.woodland-reed-tuft']), x, z, scale=pr.uniform(0.9, 1.3))
+    put('treetrunk-03', BOG_POND[0] - 16, BOG_POND[1] + 8, yaw=0.9, scale=3.4)
+
+    # -- The stragglers' hollow: the empty snail shell they shelter by, their crate.
+    put('scenery.giants-snail-shell', STRAYS[0] - 10, STRAYS[1] + 4, scale=1.0, yaw=2.4)
+    for k in range(6):
+        x, z = around(STRAYS, pr.uniform(12, 16), k, 6, 0.3, pr)
+        put(pr.choice(FERNS), x, z, scale=pr.uniform(3, 4.4))
+
+    # -- The sap spring: a rest under a fallen oak leaf, glowing flowers round it.
+    put('scenery.giants-leaf-oak', SAP[0] - 10, SAP[1] + 6, scale=0.8, yaw=2.3)
+    put('glow-flowers', SAP[0] + 5, SAP[1] - 4, scale=4.0)
+    flower_bed((SAP[0] - 2, SAP[1] + 2), 9, 10, pr, ground, giants=False)
+
+    # -- The mushroom circle: a fairy ring round the caplings, a red toadstool over it.
+    put('scenery.glade-mushroom-ring', MUSHROOMS[0], MUSHROOMS[1], scale=2.2)
+    for k in range(12):
+        x, z = around(MUSHROOMS, 14, k, 12, 0.1, pr)
+        if not on_way(x, z, 4):
+            put(pr.choice(GLOW), x, z, scale=pr.uniform(6, 9))
+    put('scenery.mega-mushroom', MUSHROOMS[0] - 18, MUSHROOMS[1] - 6, scale=1.0, yaw=0.4)
+
+    # -- The crossroads: the Peddler's pitch, lanterns, waystones, pots and a cart's load.
+    for s in (-1, 1):
+        put('scenery.road.lantern-post', CROSSROADS[0] + s * 14, CROSSROADS[1] - 12, yaw=facing(CROSSROADS, (CROSSROADS[0] + s * 14, CROSSROADS[1] - 12)),
+            scale=1.0, **with_effect({}, 'effect.environment.lantern-motes', x=-0.47, y=3.25, z=0))
+    put('column-04', CROSSROADS[0] - 16, CROSSROADS[1] + 10, scale=3.0, yaw=0.4)
+    for k, piece in enumerate(['pot-01', 'pot-02', 'pot-01-v0']):
+        put(piece, CROSSROADS[0] + 10 + k * 2.6, CROSSROADS[1] + 9 + pr.uniform(-1, 1), scale=2.6)
+
+    # -- The Rootbound pocket: the old roots awake round their amber.
+    for k in range(5):
+        x, z = around(ROOTBOUND, pr.uniform(20, 26), k, 5, 0.4, pr)
+        put(pr.choice(['treeroot-01', 'treeroot-03', 'treeroot-05']), x, z, yaw=facing((x, z), ROOTBOUND),
+            scale=pr.uniform(4, 5.5))
+    put('scenery.giants-root', ROOTBOUND[0] + 22, ROOTBOUND[1] - 18, yaw=2.4, scale=0.8)
+    glow_cluster((ROOTBOUND[0] - 18, ROOTBOUND[1] + 14), 4, 3, pr)
+
+    # -- The stag's clearing: a fallen hollow log, moss boulders.
+    put('scenery.woodland-hollow-log', STAG[0] + 8, STAG[1] - 9, yaw=1.2, scale=1.4)
+    put('scenery.woodland-moss-boulder', STAG[0] - 10, STAG[1] + 7, scale=1.3)
+
+    # -- The dew-spring nook: dew drops on the moss, ferns hiding the way.
+    put('scenery.giants-dew-drops', NOOK[0] + 4, NOOK[1] + 3, scale=1.0)
+    for k in range(5):
+        x, z = around(NOOK, pr.uniform(9, 12), k, 5, 0.3, pr)
+        put(pr.choice(FERNS), x, z, scale=pr.uniform(3, 4.2))
+
+    # -- The west gate: Oleander's road comes out of the woods between old waystones.
+    for s in (-1, 1):
+        put('column-01', WEST_GATE[0] + 6, WEST_GATE[1] + s * 13, scale=3.2)
+    put('scenery.founding.oleander-stills', MEET[0] - 14, MEET[1] - 12, yaw=0.0, scale=1.3)
+    # -- The stands in the north lands: thickets of bushes, great ferns and boulders, caps.
+    for (x0, z0), r, seed in STANDS:
+        sr = random.Random(seed)
+        for k in range(int(r * r * 0.12)):
+            a, d = sr.uniform(0, TAU), (r - 2) * math.sqrt(sr.random())
+            x, z = x0 + d * math.cos(a), z0 + d * math.sin(a)
+            roll = sr.random()
+            if roll < 0.35:
+                put(sr.choice(['bush-01', 'bush-02', 'bush-03', 'bush-04', 'bush-05']), x, z, scale=sr.uniform(2.6, 4.0))
+            elif roll < 0.6:
+                put(sr.choice(['plant-03-01', 'plant-03-02', 'plant-05', 'plant-06', 'plant-08']), x, z,
+                    scale=sr.uniform(4.0, 5.5))
+            elif roll < 0.75:
+                put(sr.choice(BIG_STONES), x, z, scale=sr.uniform(2.6, 4.4))
+            elif roll < 0.85:
+                glow_cluster((x, z), 2, 1.5, sr, (7, 10))
+            else:
+                put('tree-01', x, z, scale=sr.uniform(2.6, 3.6))
+
+    # -- Beyond the north edge, the great beech trunks of the old wood stand over everything;
+    #    an ancient tree in the far corners.
+    for x, z, yaw, scale in ((96, -22, 0.4, 0.9), (262, -30, 2.0, 1.0), (430, -18, 4.1, 0.85)):
+        put('scenery.giants-beech-trunk', x, z, yaw=yaw, scale=scale)
+    for x, z in ((-6, 470), (486, 476), (486, 250)):
+        put('scenery.canopy-ancient-tree', x, z, scale=pr.uniform(1.0, 1.3))
+    stream_banks(ground)
+
+
+def stream_banks(ground):
+    """The stream's banks lively: stones half in the water, ferns, flowers, the odd glowing
+    cap, lily pads in the slow reaches; the ford and the pool left to their own pieces."""
+    br = random.Random(71)
+    for line, width in ((smooth(RIVER_EAST, 4), 16), (smooth(RIVER_WEST, 4), 14)):
+        for k in range(1, len(line) - 1):
+            (ax, az), (bx, bz) = line[k - 1], line[k + 1]
+            d = math.hypot(bx - ax, bz - az) or 1
+            nx, nz = -(bz - az) / d, (bx - ax) / d
+            x0, z0 = line[k]
+            if math.hypot(x0 - FORD[0], z0 - FORD[1]) < 20 or math.hypot(x0 - POOL[0], z0 - POOL[1]) < 30 \
+                    or x0 > SIZE - B + 4 or x0 < FALLS[0] + 8:
+                continue
+            for side in (-1, 1):
+                if br.random() < 0.2:
+                    continue
+                ex, ez = x0 + side * nx * width / 2, z0 + side * nz * width / 2
+                roll = br.random()
+                if roll < 0.35:
+                    o = br.uniform(-1.5, 1.0)
+                    put(br.choice(BIG_STONES), ex + side * nx * o, ez + side * nz * o, scale=br.uniform(0.9, 1.8))
+                if br.random() < 0.5:
+                    o = br.uniform(-2.5, 1.5)
+                    put(br.choice(SMALL_STONES), ex + side * nx * o + br.uniform(-1, 1), ez + side * nz * o,
+                        scale=br.uniform(0.8, 1.5))
+                if br.random() < 0.5:
+                    o = br.uniform(1.5, 4.5)
+                    put(br.choice(FERNS + FLOWERS), ex + side * nx * o, ez + side * nz * o, scale=br.uniform(2.8, 4.4))
+                if br.random() < 0.08:
+                    glow_cluster((ex + side * nx * 3, ez + side * nz * 3), 2, 1.5, br, (6, 8))
+                if br.random() < 0.18:
+                    o = br.uniform(1.5, width / 2 - 1)
+                    px, pz = ex - side * nx * o, ez - side * nz * o
+                    for j in range(br.randint(2, 4)):
+                        put(br.choice(PADS), px + br.uniform(-2, 2), pz + br.uniform(-2, 2), scale=br.uniform(1.4, 2.4),
+                            elevation=VALLEY_SURFACE + 0.03, heightMode='absolute', tint='#79a69a')
+
+
+def grass(c):
+    ground = Ground(PACKAGE)
+    span = SIZE + 32
+    raw = open(os.path.join(PACKAGE, 'terrain', 'paint.grid'), 'rb').read()
+    paint = zlib.decompress(raw[16:])
+    side = span * 2 + 1
+    slices = len(paint) // (side * side)
+    def painted(x, z):
+        i, j = int(round(2 * (x + 16))), int(round(2 * (z + 16)))
+        k = j * side + i
+        weights = [paint[n * side * side + k] for n in range(slices)]
+        return sum(weights) / 255.0, (weights[MOSS - 1] if MOSS <= slices else 0) / 255.0
+    cells = bytearray(span * span)
+    for gz in range(span):
+        for gx in range(span):
+            x, z = gx - 16 + 0.5, gz - 16 + 0.5
+            if ground.depth(x, z) > 0 or ground.wet(x, z):
+                continue
+            if near_line(x, z, WAY_LINES, 3.0):
+                continue
+            wobble = 2.5 * math.sin(x * 0.11 + 1.7) * math.cos(z * 0.09 + 0.4) + 1.5 * math.sin((x + z) * 0.23)
+            share, moss = painted(x, z)
+            dither = _hash(gx, gz, 9)
+            if share > 0.45:
+                if moss > 0.4 and dither < 0.4:
+                    cells[gz * span + gx] = 3
+                continue
+            if share > 0.25 and dither < (share - 0.25) / 0.2:
+                continue
+            cells[gz * span + gx] = 2 if ground.clear(x, z) < 6 + wobble else (3 if dither < 0.12 else 1)
+    import base64
+    c.call('edit', label='Founding: grass', commands=[
+        {'op': 'grid', 'document': D.replace('map.json', 'terrain/grass-cover.grid'), 'element': 'u8',
+         'width': span, 'height': span, 'bytes': base64.b64encode(bytes(cells)).decode()}])
+
+
+def dress(c):
+    c.call('save', force=True)
+    ground = Ground(PACKAGE)
+    c.call('edit', label='Clear the scenery', commands=[{'op': 'set', 'document': SC, 'pointer': '/objects',
+                                                         'value': []}])
+    dress_frame(c, ground)
+    cliffs_and_banks(c)
+    clumps(c, ground)
+    paint_ground(c, ground)
+    places(c, ground)
+    trees(ground)
+    objects = c.call('read_document', document=SC)['value']['objects']
+    print(len(objects), 'scattered and patched,', len(SCENERY), 'placed')
+    weather(objects + SCENERY)
+    objects = camera_safe(objects, ground)
+    SCENERY[:] = camera_safe(SCENERY, ground)
+    c.call('edit', label='Founding: places', commands=[
+        {'op': 'set', 'document': SC, 'pointer': '/objects', 'value': objects + SCENERY}])
+    c.call('save', force=True)
+    grass(c)
+    c.call('save', force=True)
+
+
+MISSION = os.path.join(PACKAGE, 'mission.lua')
+
+
+def snap(ground, p, need=2.5):
+    """The nearest walkable point to p with `need` cells clear round it."""
+    for r in range(0, 40):
+        for k in range(max(1, r * 6)):
+            a = k * TAU / max(1, r * 6)
+            x, z = p[0] + r * 0.5 * math.cos(a), p[1] + r * 0.5 * math.sin(a)
+            if ground.depth(x, z) == 0 and not ground.wet(x, z) and ground.clear(x, z) >= need:
+                return [round(x), round(z)]
+    raise SystemExit(f'nowhere to stand near {p}')
+
+
+def cam(id_, focus, eye_at, distance, pitch, height=1.0, fov=36.0):
+    """A saved camera looking at `focus` from the side `eye_at` lies on."""
+    yaw = math.degrees(math.atan2(eye_at[0] - focus[0], eye_at[1] - focus[1])) % 360
+    return {'id': id_, 'x': round(focus[0], 1), 'y': round(focus[1], 1), 'height': height, 'distance': distance,
+            'pitch': pitch, 'yaw': round(yaw, 1), 'fov': fov}
+
+
+FOOTPRINTS = {}
+
+
+def footprint(definition):
+    """A building's footprint (width, depth) in cells."""
+    if definition not in FOOTPRINTS:
+        import glob
+        for f in glob.glob(os.path.join(ROOT, 'base', 'buildings', '**', '*.json'), recursive=True):
+            d = json.load(open(f))
+            if d.get('footprint'):
+                FOOTPRINTS[d['id']] = (d['footprint']['width'], d['footprint']['depth'])
+    return FOOTPRINTS.get(definition, (2, 2))
+
+
+def lattice(p, size=(2, 2), rot=0.0):
+    """A building's middle with its footprint's edges on the 2-cell building lattice (the
+    lattice's phase follows the footprint's size)."""
+    w, d = (size[1], size[0]) if round(rot) % 180 == 90 else size
+    ox, oz = (w / 2 - 0.5) % 2, (d / 2 - 0.5) % 2
+    return [math.floor((p[0] - ox) / 2) * 2 + ox, math.floor((p[1] - oz) / 2) * 2 + oz]
+
+
+def blockers():
+    """Each scenery id with blockers, and the radius they reach at scale 1."""
+    import glob
+    out = {}
+    for f in glob.glob(os.path.join(ROOT, 'base', 'scenery', '**', '*.json'), recursive=True):
+        d = json.load(open(f))
+        b = d.get('blockers') or ([d['blocker']] if d.get('blocker') else [])
+        if b:
+            out[d['id']] = max(math.hypot(x.get('x', 0), x.get('z', 0)) + max(x['width'], x['depth']) / 2 for x in b)
+    return out
+
+
+SET_PIECES = ('hornet-nest', 'beetle-husk', 'snail-shell', 'mega-mushroom', 'leaf-oak', 'founding.', 'beech-trunk',
+              'ancient-tree', 'glade-mushroom-ring', 'giants-root', 'giants-feather')
+
+
+def clear_round(c, spots, lines, bases):
+    """Takes away any scenery whose blockers crowd a placed unit or building, a way, or a
+    base's building ground."""
+    reach = blockers()
+    objects = c.call('read_document', document=SC)['value']['objects']
+    kept = []
+    for o in objects:
+        r = reach.get(o['asset'])
+        if r is not None and not any(k in o['asset'] for k in SET_PIECES):
+            r *= o.get('scale', 1)
+            if any(math.hypot(o['x'] - p['x'], o['z'] - p['y']) < r + 3 for p in spots):
+                continue
+            if near_line(o['x'], o['z'], lines, r + 3):
+                continue
+            if any(math.hypot(o['x'] - b[0], o['z'] - b[1]) < rr + r for b, rr in bases):
+                continue
+        kept.append(o)
+    print('cleared', len(objects) - len(kept), 'blocking pieces round the units, ways and bases')
+    c.call('edit', label='Founding: room round the units', commands=[
+        {'op': 'set', 'document': SC, 'pointer': '/objects', 'value': kept}])
+
+
+TALL_PIECES = ('stone-01', 'stone-02', 'stone-04', 'stone-05', 'stone-06', 'column', 'treetrunk', 'treeroot', 'tree-0',
+               'giants-', 'mega-', 'glow-mushrooms-tall', 'plant-03', 'plant-05', 'plant-06', 'bush-', 'dandelion',
+               'daisy', 'standard')
+
+
+def clear_stage(c, spots, r=10, keep=('founding.standard',)):
+    """Takes tall pieces away from where scenes stand their actors, so close shots see faces."""
+    objects = c.call('read_document', document=SC)['value']['objects']
+    kept = [o for o in objects if any(k in o['asset'] for k in keep) or not (
+        any(k in o['asset'] for k in TALL_PIECES) and any(math.hypot(o['x'] - p[0], o['z'] - p[1]) < r for p in spots))]
+    print('cleared', len(objects) - len(kept), "tall pieces from the scenes' marks")
+    c.call('edit', label='Founding: room for the scenes', commands=[
+        {'op': 'set', 'document': SC, 'pointer': '/objects', 'value': kept}])
+
+
+def mission_section(c):
+    ground = Ground(PACKAGE)
+    s = lambda p, need=2.5: snap(ground, p, need)
+    P = {}
+    E = []
+
+    def unit(id_, definition, at, owner='player.1', rot=None, **extra):
+        e = {'id': id_, 'definition': definition, 'owner': owner, 'position': {'x': at[0], 'y': at[1]},
+             'rotation': round(rot if rot is not None else drng.uniform(0, 360), 1)}
+        e.update(extra)
+        E.append(e)
+
+    def building(id_, definition, at, owner='none', rot=0.0, **state):
+        state.setdefault('construction', 'complete')
+        unit(id_, definition, lattice(at, footprint(definition), rot), owner=owner, rot=rot, initialState=state)
+
+    camps = []
+
+    def camp(id_, members, home, aggro=5, leash=10, aggression='players', **extra):
+        cp = {'id': id_, 'members': members, 'home': {'x': home[0], 'y': home[1]}, 'aggroRange': aggro,
+              'leash': leash, 'aggression': aggression}
+        cp.update(extra)
+        camps.append(cp)
+
+    # -- The colony: the Nest in the glade; the column coming up the south road.
+    building('colony.nest', 'building.ants.fort', NEST, owner='player.1', inventory={'item.nectar': 350})
+    road = smooth(ARRIVAL, 8)
+    unit('queen', 'unit.ants.queen', s([250, 428]), rot=180)
+    column = [('raider.1', 'warrior', -3, 434), ('raider.2', 'warrior', 3, 434), ('raider.3', 'warrior', -3, 439),
+              ('raider.4', 'warrior', 3, 439), ('needler.1', 'archer', -3, 444), ('needler.2', 'archer', 3, 444)]
+    for k, (id_, kind, dx, z) in enumerate(column):
+        unit(id_, 'unit.ants.' + kind, s([250 + dx, z], 1.5), rot=180)
+    for k in range(5):
+        unit(f'worker.{k + 1}', 'unit.ants.settler', [247 + (k % 3) * 3, 446 + (k // 3) * 0], rot=180)
+    # Where each goes in the opening: the warriors before the rise, the workers to the Nest.
+    P['rise'] = s(RISE, 2.0)
+    P['address'] = s([RISE[0] + 16, RISE[1] + 20])
+    P['standard'] = [RISE[0], RISE[1]]
+    for k, (id_, _, _, _) in enumerate(column):
+        P[id_.replace('.', '_')] = s([RISE[0] + 12 + (k % 3) * 6, RISE[1] + 30 + (k // 3) * 6], 1.5)
+    for k in range(5):
+        P[f'worker_{k + 1}'] = s([NEST[0] - 16 + (k % 3) * 5, NEST[1] - 14 + (k // 3) * 22], 1.5)
+    P['pan'] = s([251, 400])
+    P['nest'] = [NEST[0], NEST[1]]
+    P['spring'] = [SPRING[0], SPRING[1]]
+    # Oleander and his porters on the west road; where they meet the Queen.
+    unit('oleander', 'unit.ants.royal-alchemist', s(WEST_GATE, 1.5), owner='player.3', rot=90, activation='script')
+    unit('porter.1', 'unit.ants.settler', s([WEST_GATE[0] - 4, WEST_GATE[1] - 4], 1.2), owner='player.3', rot=90,
+         activation='script')
+    unit('porter.2', 'unit.ants.settler', s([WEST_GATE[0] - 4, WEST_GATE[1] + 4], 1.2), owner='player.3', rot=90,
+         activation='script')
+    P['meet_oleander'] = s(MEET, 1.5)
+    P['meet_queen'] = s([MEET[0] + 16, MEET[1]], 1.5)
+    P['meet_porter_1'] = s([MEET[0] - 7, MEET[1] - 6], 1.2)
+    P['meet_porter_2'] = s([MEET[0] - 8, MEET[1] + 6], 1.2)
+    # The sleeping Alate in its flower bed; where it flies off to.
+    unit('alate-sleeper', 'unit.ants.winglancer', s(ALATE, 1.5), owner='player.3', rot=120)
+    P['alate_away'] = s([ALATE[0] - 28, ALATE[1] + 14])
+
+    # -- The feral brood: the ridge's two burrows and spire, the den's burrow and spire,
+    #    their guards; an outpost on the north meadow.
+    feral = {'appearance': {'scale': 1.08}}
+    building('burrow.ne.1', 'building.ants.barracks', [RIDGE[0] + 10, RIDGE[1] - 26], owner='player.2')
+    building('burrow.ne.2', 'building.ants.barracks', [RIDGE[0] + 34, RIDGE[1] + 2], owner='player.2')
+    building('spire.ne', 'building.ants.tower', [RIDGE[0] - 30, RIDGE[1] + 30], owner='player.2')
+    building('spire.ne.2', 'building.ants.tower', [RIDGE[0] - 40, RIDGE[1] - 8], owner='player.2')
+    for k, (dx, dz, kind) in enumerate(((-12, 4, 'warrior'), (-6, 10, 'warrior'), (6, -8, 'warrior'), (14, 0, 'warrior'),
+                                        (0, 16, 'archer'), (22, -16, 'archer'), (4, 24, 'burster'), (-26, 20, 'warrior'),
+                                        (-20, 26, 'warrior'), (18, 18, 'archer'))):
+        unit(f'feral.{k + 1}', 'unit.ants.' + kind, s([RIDGE[0] + dx, RIDGE[1] + dz], 1.5), owner='player.2', **feral)
+    building('burrow.nw', 'building.ants.barracks', [DEN[0] - 14, DEN[1] - 22], owner='player.2')
+    building('spire.nw', 'building.ants.tower', [DEN[0] + 18, DEN[1] + 30], owner='player.2')
+    for k, (dx, dz, kind) in enumerate(((0, 10, 'warrior'), (6, 4, 'warrior'), (-18, 8, 'warrior'), (-4, 18, 'archer'),
+                                        (14, 22, 'warrior'), (10, -10, 'burster'))):
+        unit(f'feral.{k + 11}', 'unit.ants.' + kind, s([DEN[0] + dx, DEN[1] + dz], 1.5), owner='player.2', **feral)
+    for k, (dx, dz, kind) in enumerate(((-4, 0, 'warrior'), (4, 3, 'warrior'), (0, -5, 'archer'))):
+        unit(f'feral.meadow.{k + 1}', 'unit.ants.' + kind, s([MEADOW[0] + 14 + dx, MEADOW[1] - 12 + dz], 1.5),
+             owner='player.2', **feral)
+
+    # -- Substance: the spring at the glade's door, and more out in the wilds.
+    building('substance-spring', 'building.neutral.corrupted-root', SPRING)
+    for id_, at in (('substance.bog', (BOG[0] + 14, BOG[1] - 14)), ('substance.roots', (ROOTBOUND[0] - 8, ROOTBOUND[1] - 18)),
+                    ('substance.meadow', (MEADOW[0] - 22, MEADOW[1] + 14)), ('substance.den', (DEN[0] + 22, DEN[1] - 4)),
+                    ('substance.ridge', (RIDGE[0] - 4, RIDGE[1] - 34)), ('substance.stag', (STAG[0] - 6, STAG[1] - 14))):
+        building(id_, 'building.neutral.corrupted-root', s(at, 4))
+
+    # -- Neutral places: the sap spring, the Peddler, caches and pods, the dew-spring nook.
+    building('sap-spring', 'building.neutral.sap-spring', SAP)
+    building('peddler', 'building.neutral.merchant', [CROSSROADS[0] + 2, CROSSROADS[1] - 4], wares=[
+        {'item': 'item.resin-salve', 'price': [{'item': 'item.nectar', 'amount': 75}], 'stock': 3, 'restockTicks': 2400},
+        {'item': 'item.moon-dew', 'price': [{'item': 'item.nectar', 'amount': 75}], 'stock': 2, 'restockTicks': 2400},
+        {'item': 'item.trailkeeper-flask', 'price': [{'item': 'item.nectar', 'amount': 125}], 'stock': 2,
+         'restockTicks': 3600},
+        {'item': 'item.mossweave-wraps', 'price': [{'item': 'item.nectar', 'amount': 150}], 'stock': 1,
+         'restockTicks': 7200},
+        {'item': 'item.scout-whistle', 'price': [{'item': 'item.nectar', 'amount': 100}], 'stock': 1,
+         'restockTicks': 4800},
+        {'item': 'item.firefly-pendant', 'price': [{'item': 'item.nectar', 'amount': 175}], 'stock': 1,
+         'restockTicks': 9600}])
+    building('falls-cache', 'building.neutral.amber-cache', s(CACHE, 1.5),
+             inventory={'item.quickstep-spurs': 1, 'item.restoration-draught': 1})
+    rub = s([NOOK_WAY[2][0], NOOK_WAY[2][1]], 1.0)
+    building('nook-rubble', 'building.neutral.rubble', [NOOK_WAY[1][0] + 4, NOOK_WAY[1][1] + 3], rot=90.0)
+    building('nook-rubble.2', 'building.neutral.rubble', rub, rot=90.0)
+    building('nook-spring', 'building.neutral.dew-spring', [NOOK[0] + 2, NOOK[1] + 2])
+    unit('nook-dew', 'item.moon-dew', s([NOOK[0] - 6, NOOK[1] - 3], 1.0), owner='none', rot=0)
+    building('road-cache', 'building.neutral.amber-cache', s([236, 420], 2), inventory={'item.resin-salve': 1})
+    for id_, at in (('road-pod.1', (266, 418)), ('road-pod.2', (232, 440)), ('roots-pod', (ROOTBOUND[0] + 14, ROOTBOUND[1] + 6)),
+                    ('hollow-pod', (SAP[0] - 8, SAP[1] - 6)), ('meadow-pod', (MEADOW[0] + 30, MEADOW[1] + 18))):
+        building(id_, 'building.neutral.seed-pod', s(at, 2))
+    building('den-crate', 'building.neutral.supply-crate', s([DEN[0] - 26, DEN[1] - 6], 2),
+             inventory={'item.trailkeeper-flask': 1})
+
+    # -- The Hollow's stragglers, kneeling by their snail shell.
+    st = s(STRAYS, 2)
+    unit('stray.1', 'unit.ants.warrior', s([st[0] - 4, st[1] - 3], 1.5), owner='player.4', rot=45)
+    unit('stray.2', 'unit.ants.warrior', s([st[0] + 5, st[1] - 1], 1.5), owner='player.4', rot=160)
+    unit('stray.3', 'unit.ants.archer', s([st[0] + 1, st[1] + 5], 1.5), owner='player.4', rot=290)
+    building('strays-crate', 'building.neutral.supply-crate', s([st[0] + 12, st[1] - 6], 2),
+             inventory={'item.resin-salve': 1})
+
+    # -- Camps, each at the end of its way, two or three at most.
+    m = s(MUSHROOMS)
+    unit('mushrooms.1', 'unit.neutral.capling', s([m[0] - 5, m[1] - 2]), owner='none')
+    unit('mushrooms.2', 'unit.neutral.capling', s([m[0] + 5, m[1] - 2]), owner='none')
+    unit('mushrooms.3', 'unit.neutral.puffcap', s([m[0], m[1] + 5]), owner='none')
+    camp('mushrooms', ['mushrooms.1', 'mushrooms.2', 'mushrooms.3'], m, aggro=4, leash=8, fixedDrops=['item.resin-salve'])
+    b = s([BOG_POND[0] - 2, BOG_POND[1] - 15])   # on the pond's north shore, off the way through the gully
+    unit('bog-toads.1', 'unit.neutral.young-toad', s([b[0] - 4, b[1] - 3]), owner='none')
+    unit('bog-toads.2', 'unit.neutral.tree-frog', s([b[0] + 4, b[1] + 1]), owner='none')
+    unit('bog-toads.3', 'unit.neutral.tadpole-spirit', s([b[0], b[1] + 6]), owner='none')
+    camp('bog-toads', ['bog-toads.1', 'bog-toads.2', 'bog-toads.3'], b, lootPool='loot.camp.medium')
+    rt = s([ROOTBOUND[0] - 8, ROOTBOUND[1] + 6])
+    unit('rootbound.1', 'unit.neutral.rootling', s([rt[0] - 5, rt[1]]), owner='none')
+    unit('rootbound.2', 'unit.neutral.old-root', s([rt[0] + 5, rt[1] - 2]), owner='none')
+    camp('rootbound', ['rootbound.1', 'rootbound.2'], rt, lootPool='loot.camp.medium')
+    hn = s(HORNETS)
+    unit('hornets.1', 'unit.neutral.hornet-guard', s([hn[0] - 6, hn[1] + 5]), owner='none')
+    unit('hornets.2', 'unit.neutral.hornet-guard', s([hn[0] + 6, hn[1] + 5]), owner='none')
+    unit('hornets.3', 'unit.neutral.nest-mother', s([hn[0], hn[1] - 4]), owner='none')
+    camp('hornets', ['hornets.1', 'hornets.2', 'hornets.3'], hn, aggro=6, leash=9, fixedDrops=['item.warcaller-standard'])
+    sg = s(STAG, 3)
+    unit('stag', 'unit.neutral.hollow-stag', sg, owner='none', rot=200)
+    camp('stag', ['stag'], sg, aggro=5, leash=10, fixedDrops=['item.ancient-heartwood'])
+    sp = s([MEADOW[0] - 18, MEADOW[1] + 8])
+    unit('sporelings.1', 'unit.neutral.violet-sporeling', s([sp[0] - 3, sp[1]]), owner='none')
+    unit('sporelings.2', 'unit.neutral.violet-sporeling', s([sp[0] + 3, sp[1] + 3]), owner='none')
+    camp('sporelings', ['sporelings.1', 'sporelings.2'], sp, lootPool='loot.camp.easy')
+    ck = s(CACHE, 1.5)
+    unit('falls-wisp', 'unit.neutral.willow-wisp', s([ck[0] + 8, ck[1]], 1.2), owner='none')
+    camp('falls-wisp', ['falls-wisp'], [ck[0] + 8, ck[1]], aggro=2, leash=6, aggression='passive',
+         lootPool='loot.camp.medium')
+    nk = s([NOOK[0] - 4, NOOK[1] + 4], 1.5)
+    unit('dew.1', 'unit.neutral.dew-sprite', nk, owner='none')
+    unit('dew.2', 'unit.neutral.dew-sprite', s([nk[0] + 4, nk[1] - 3], 1.2), owner='none')
+    camp('dew', ['dew.1', 'dew.2'], nk, aggro=3, leash=6, lootPool='loot.camp.easy')
+
+    ways = WAY_LINES + [smooth([list(MOUTH_W), [MOUTH_W[0], 290]]), smooth([list(MOUTH_E), [MOUTH_E[0], 290]])]
+    bases = [(b, 58 if k == 'glade' else 20) for k, b in BASES.items()]
+    clear_round(c, [e['position'] for e in E], ways, bases)
+    clear_stage(c, [P[k] for k in ('rise', 'address', 'raider_1', 'meet_oleander', 'meet_queen')], 10)
+
+    R = lambda id_, at, r: {'id': id_, 'x': round(at[0]), 'y': round(at[1]), 'radius': r}
+    regions = [R('rise', RISE, 7), R('glade', GLADE, 62), R('sap', SAP, 16), R('merchant', CROSSROADS, 20),
+               R('bog', BOG, 26), R('roots', ROOTBOUND, 24), R('hornets', HORNETS, 30), R('falls', CACHE, 10),
+               R('bridge', [108, 210], 16), R('ridge', RIDGE, 46), R('den', DEN, 40), R('spring', SPRING, 16),
+               R('nook', NOOK, 14), R('mushrooms', MUSHROOMS, 16), R('alate-near', ALATE, 16), R('west', WEST_GATE, 10),
+               R('meet', MEET, 8), R('front', s([252, 272], 4), 10), R('strays', st, 18)]
+    cameras = [
+        cam('arrival', [251, 422], [252, 372], 62, 13, height=3, fov=24),
+        cam('glade-mouth', [RISE[0] - 6, RISE[1] - 2], [RISE[0] + 50, RISE[1] + 30], 72, 26, height=2),
+        cam('glade-wide', NEST, [NEST[0] + 60, NEST[1] + 110], 130, 34, height=0, fov=40),
+        cam('west-road', [WEST_GATE[0] + 14, WEST_GATE[1]], [WEST_GATE[0] + 60, WEST_GATE[1] + 8], 52, 20, height=4,
+            fov=30),
+        cam('spring', SPRING, [SPRING[0] - 26, SPRING[1] + 30], 40, 22),
+        cam('victory', NEST, [NEST[0] + 20, NEST[1] + 100], 104, 42, height=0, fov=40),
+    ]
+    old = c.call('read_document', document=D)['value']['mission']
+    section = {'objectives': old['objectives'], 'players': old['players'], 'regions': regions, 'cameras': cameras}
+    base_list = [{'id': f'base.{k}', 'kind': 'expansion', 'x': b[0], 'z': b[1], 'turn': 'n',
+                  'fruit': 'building.neutral.physalis', 'decal': {'set': 'bases', 'piece': 'pad'}}
+                 for k, b in BASES.items()]
+    c.call('edit', label='Founding: units, camps and the mission', commands=[
+        {'op': 'set', 'document': D, 'pointer': '/entities', 'value': E},
+        {'op': 'set', 'document': D, 'pointer': '/camps', 'value': camps},
+        {'op': 'set', 'document': D, 'pointer': '/bases', 'value': base_list},
+        {'op': 'set', 'document': D, 'pointer': '/mission', 'value': section},
+        {'op': 'set', 'document': D, 'pointer': '/landscape', 'value': {'environment': {
+            'hour': 9.0, 'playing': False, 'weather': {'kind': 'clear'}, 'atmosphere': 'atmosphere.enchanted-forest-morning'}}},
+    ])
+    c.call('save', force=True)
+    lua = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'founding.lua')).read()
+    points = '\n'.join(f'  {k} = {{ {v[0]}, {v[1]} }},' for k, v in sorted(P.items()))
+    lua = lua.replace('-- POINTS --', points)
+    fx = {k: effect(f'effect.scene.founding.{k.replace("_", "-")}') for k in ('standard_planted', 'alate_sneeze',
+                                                                             'siphon_drawn')}
+    lua = lua.replace('-- FX --', '\n'.join(f'  {k} = "{v}",' for k, v in fx.items() if v))
+    open(MISSION, 'w').write(lua)
+    print('mission written:', len(E), 'entities,', len(camps), 'camps,', len(regions), 'regions')
+
+
+def picture(c, out):
+    c.picture(M, out, scale=2)
+    print('picture', out)
+
+
+if __name__ == '__main__':
+    c = mcp.Client()
+    if '--fresh' in sys.argv:
+        c.call('edit', label='Founding: playable area, a morning glade', commands=[
+            {'op': 'set', 'document': D, 'pointer': '/bases', 'value': []},
+            {'op': 'set', 'document': D, 'pointer': '/entities', 'value': []},
+            {'op': 'set', 'document': D, 'pointer': '/camps', 'value': []},
+            {'op': 'set', 'document': D, 'pointer': '/playable',
+             'value': {'x': B, 'z': B, 'width': SIZE - 2 * B, 'height': SIZE - 2 * B}},
+        ])
+    if '--dress' not in sys.argv and '--mission' not in sys.argv:
+        terrain(c)
+    out = os.environ.get('PICTURE', '/tmp/founding.png')
+    picture(c, out)
+    if '--terrain' in sys.argv:
+        c.call('save', force=True)
+        sys.exit(0)
+    if '--mission' not in sys.argv:
+        dress(c)
+    if 'mission_section' in globals():
+        mission_section(c)
+    print(c.call('problems'))

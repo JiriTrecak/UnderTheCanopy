@@ -108,7 +108,13 @@
       "Map editor: pickers show pictures for outline kinds, levels, ramp edges, atmospheres, detail kinds, fruit and decals.",
       "Map editor: smoother editing and easier selection.",
       "Editor: opens on the workbench you used last, or on Maps.",
-      "Cliffs are built from a few large rocks laid along their curve, with flat lip stones and the ground running up to them; ramp sides run down as one continuous edge."
+      "Cliffs are built from a few large rocks laid along their curve, with flat lip stones and the ground running up to them; ramp sides run down as one continuous edge.",
+      "The Hollow Brood has a new map: a lantern-lit road up a glowing stream to the Hollow, by night.",
+      "Lake and river shores follow smooth curves instead of stair steps, with gentle banks and grass right to the waterline.",
+      "Founding has a new, larger map: a morning glade by a clear stream, a waterfall into a ravine, and many more places to explore.",
+      "Founding now plays under a dramatic golden morning.",
+      "The Glass Road has a new, larger map by night: a causeway over the river, glass machines humming in the dark, and a beetle station that defends itself.",
+      "The Glass Road: moonlit night, lantern-lit camp, glowing beetle glass and misty water."
     ],
     "fixed": [
       "Changing a map's weather or time of day in the editor no longer resets its atmosphere.",

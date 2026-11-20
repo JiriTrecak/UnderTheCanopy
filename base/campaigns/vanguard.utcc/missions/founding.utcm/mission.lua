@@ -8,24 +8,54 @@ local P1 = "player.1"
 local QUEEN = "unit.ants.queen"
 local ALCHEMIST = "unit.ants.royal-alchemist"
 local SECOND = 40 -- ticks
-local NEST = {202, 242}
+-- Where things stand on the map (written by tools/maps/founding.py from the map itself).
+local at = {
+  address = { 300, 380 },
+  alate_away = { 174, 311 },
+  meet_oleander = { 176, 334 },
+  meet_porter_1 = { 169, 328 },
+  meet_porter_2 = { 168, 340 },
+  meet_queen = { 192, 334 },
+  needler_1 = { 297, 383 },
+  needler_2 = { 303, 382 },
+  nest = { 246.5, 330.5 },
+  pan = { 251, 400 },
+  raider_1 = { 292, 384 },
+  raider_2 = { 299, 382 },
+  raider_3 = { 305, 381 },
+  raider_4 = { 291, 384 },
+  rise = { 284, 360 },
+  spring = { 326, 316 },
+  standard = { 284, 360 },
+  worker_1 = { 230, 316 },
+  worker_2 = { 236, 316 },
+  worker_3 = { 240, 316 },
+  worker_4 = { 230, 338 },
+  worker_5 = { 236, 338 },
+}
+local fx = {
+  standard_planted = "effect.scene.founding.standard-planted",
+  alate_sneeze = "effect.scene.founding.alate-sneeze",
+  siphon_drawn = "effect.scene.founding.siphon-drawn",
+}
+local NEST = at.nest
 
 -- The column that arrives in the opening, and where each stands in the glade: the warriors
 -- gather on the open ground south-east of the mossy ring, Tiv (raider.1) in front, so she
 -- speaks to them looking south-east and the shots on her look back over the glade to the
 -- Nest (ground the column has seen: what it has not is still dark).
 local COLUMN = {
-  {"raider.1", 250, 286}, {"raider.2", 256, 292}, {"raider.3", 248, 296}, {"raider.4", 260, 284},
-  {"needler.1", 258, 300}, {"needler.2", 266, 292},
-  {"worker.1", 186, 222}, {"worker.2", 180, 226}, {"worker.3", 190, 228}, {"worker.4", 168, 256},
-  {"worker.5", 172, 262},
+  {"raider.1", at.raider_1}, {"raider.2", at.raider_2}, {"raider.3", at.raider_3}, {"raider.4", at.raider_4},
+  {"needler.1", at.needler_1}, {"needler.2", at.needler_2},
+  {"worker.1", at.worker_1}, {"worker.2", at.worker_2}, {"worker.3", at.worker_3}, {"worker.4", at.worker_4},
+  {"worker.5", at.worker_5},
 }
-local RISE = {236, 271}
-local ADDRESS = {254, 292} -- where she turns to speak to her column
+local RISE = at.rise
+local ADDRESS = at.address -- where she turns to speak to her column
 -- Singles from a little higher than the presets' own eye: under the canopy the sky is
 -- dark, so a shot looks down onto the glade behind its speaker.
 local LOOK_DOWN = { height = 15 }
-local MEET = {queen = {182, 238}, oleander = {166, 238}, porters = {{159, 232}, {158, 244}}}
+local MEET = {queen = at.meet_queen, oleander = at.meet_oleander, porters = {at.meet_porter_1, at.meet_porter_2}}
 local BURROWS_NE = {"burrow.ne.1", "burrow.ne.2"}
 local BURROWS_NW = {"burrow.nw"}
 -- The optional ways: the Hollow's stragglers in the south-west gullies (player 4, kneeling
@@ -76,10 +106,10 @@ function scenes.opening()
   mission.camera_to("arrival", 0)
   mission.move("queen", RISE[1], RISE[2])
   for i = 1, #COLUMN do
-    mission.move(COLUMN[i][1], COLUMN[i][2], COLUMN[i][3])
+    mission.move(COLUMN[i][1], COLUMN[i][2][1], COLUMN[i][2][2])
   end
   mission.fade_in(2.5)
-  mission.camera_pan(205, 312, 6) -- running up the road towards the glade
+  mission.camera_pan(at.pan[1], at.pan[2], 6) -- running up the road towards the glade
   mission.wait(3)
   mission.shot("two", "raider.1", "queen") -- Tiv running beside her, the glade before them
   mission.speak("raider.1", "line.founding.my-queen-the-glade-just", nil, "speaker.tiv")
@@ -91,6 +121,9 @@ function scenes.opening()
   mission.wait_facing()
   mission.shot("wide", "queen", { height = 22 }) -- on the rise, the glade behind her
   mission.animate("queen", "spell")
+  if fx.standard_planted then
+    mission.effect_at("standard", fx.standard_planted, at.standard[1], at.standard[2])
+  end
   mission.speak("queen", "line.founding.here-we-start-again-and", nil, "speaker.aurelith")
   mission.shot("over", "queen", "raider.1") -- past her onto Tiv (a single from the ring sees moss)
   mission.speak("raider.1", "line.founding.and-if-the-brood-that", nil, "speaker.tiv")
@@ -317,6 +350,10 @@ local function alate()
   end
   mission.set("sneezed", true)
   mission.animate("alate-sleeper", "attack")
+  if fx.alate_sneeze then
+    local x, y = mission.position("alate-sleeper")
+    mission.effect_at("sneeze", fx.alate_sneeze, x, y)
+  end
   mission.say("speaker.sleeping-alate", "unit.ants.winglancer", "line.founding.hhh-hhhh-haa-choo", 4, false, "alate-sleeper")
   if mission.in_region("queen", "alate-near") then
     mission.recover("queen")
@@ -324,7 +361,7 @@ local function alate()
   if mission.get("oleander-joined") and mission.in_region("oleander", "alate-near") then
     mission.recover("oleander")
   end
-  mission.move("alate-sleeper", 118, 212)
+  mission.move("alate-sleeper", at.alate_away[1], at.alate_away[2])
 end
 
 function on_tick()
@@ -389,6 +426,9 @@ function on_tick()
       and mission.count(P1, "building.ants.substance-well") >= 1 and not mission.dialogue_busy() then
     mission.set("spring-done", true)
     mission.complete_objective("spring")
+    if fx.siphon_drawn then
+      mission.effect_at("siphon", fx.siphon_drawn, at.spring[1], at.spring[2])
+    end
     if mission.alive("oleander") then
       mission.say("speaker.oleander", ALCHEMIST, "line.founding.there-drawn-not-drunk-that", 7, false, "oleander")
     end

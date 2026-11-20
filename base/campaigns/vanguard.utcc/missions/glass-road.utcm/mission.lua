@@ -1,6 +1,6 @@
--- The Glass Road (Act I, Mission Three; docs/story.md). First authored with the map by
--- tools/maps/glass_road.py, rebuilt on 2026-10-27 by tools/maps/glass_road_natural.py (the
--- caravans' route and spill spots below match its road); the map package is the source.
+-- The Glass Road (Act I, Mission Three; docs/story.md). Written by tools/maps/glass_road.py from
+-- its template tools/maps/glass_road.lua, its marks (`at`), the caravans' route and spill
+-- spots taken from the map; the map package is the source.
 --
 -- Scenes (docs/campaign.md "Scenes"; each skippable, each ends in the state the player
 -- should find):
@@ -24,17 +24,40 @@
 -- condenser's own rising light (the closing fades to violet instead).
 
 local SECOND = 40
-local SPILLS = { { 47.5, 231.5 }, { 68.5, 241.5 }, { 89.5, 231.5 }, { 111.5, 231.5 }, { 132.5, 241.5 },
-  { 153.5, 231.5 }, { 175.5, 231.5 }, { 198.5, 241.5 }, { 221.5, 231.5 }, { 243.5, 231.5 }, { 264.5, 241.5 },
-  { 285.5, 231.5 }, { 291.5, 225.5 }, { 301.5, 203.5 }, { 295.5, 182.5 }, { 313.5, 166.5 }, { 331.5, 176.5 } }
+-- Where things stand on the map (written by tools/maps/glass_road.py from the map itself).
+local at = {
+  camp_reset = { 112, 416 },
+  cond = { 430, 76 },
+  cond_k = { 418, 91 },
+  cond_o = { 438, 91 },
+  cond_q = { 430, 88 },
+  gate_k = { 449, 226 },
+  gate_o = { 429, 226 },
+  gate_q = { 439, 220 },
+  gate_reset = { 439, 222 },
+  gate_vosk = { 444, 176 },
+  korrath = { 114, 422 },
+  o_meet = { 105, 438 },
+  q_meet = { 114, 434 },
+  rubble = { 80, 392 },
+  stand_back = { 494, 128 },
+  tunnel_reset = { 72, 388 },
+  vosk_post = { 448, 98 },
+}
+local fx = {
+  condenser_wakes = "effect.scene.glass-road.condenser-wakes",
+  tunnel_opens = "effect.scene.glass-road.tunnel-opens",
+  cart_spill = "effect.scene.glass-road.cart-spill",
+  gate_breaks = "effect.scene.glass-road.gate-breaks",
+  condenser_glow = "effect.environment.condenser-glow",
+}
+local SPILLS = { { 14, 328 }, { 38, 341 }, { 62, 330 }, { 85, 344 }, { 110, 334 }, { 134, 345 }, { 158, 332 }, { 180, 348 }, { 206, 341 }, { 229, 355 }, { 248, 336 }, { 274, 340 }, { 297, 326 }, { 322, 336 }, { 343, 319 }, { 370, 319 }, { 382, 295 } }
 -- The road: west along the middle of the map, up the main ramp at the east outpost, across the
 -- forecourt to the station gate.
-local ROUTE = { { 36, 236 }, { 100, 236 }, { 164, 236 }, { 232, 236 }, { 296, 236 }, { 296, 192 },
-  { 304, 172 }, { 340, 170 }, { 340, 158 } }  -- the last before the station gate
+local ROUTE = { { 14, 334 }, { 60, 336 }, { 110, 340 }, { 160, 338 }, { 200, 346 }, { 236, 348 }, { 262, 336 }, { 292, 332 }, { 322, 330 }, { 352, 322 }, { 378, 306 }, { 396, 290 }, { 400, 272 }, { 412, 244 }, { 434, 220 } }  -- the last before the station gate
 local CARAVANS = 6
 -- The station's own guard, by name: in the closing they stand back.
-local STAND_BACK = { "vosk", "station.shield.0", "station.shield.1", "station.shield.2", "station.bolter.0",
-  "station.bolter.1", "station.bolter.2" }
+local STAND_BACK = { "vosk", "station.shield.0", "station.shield.1", "station.shield.2", "station.bolter.0", "station.bolter.1", "station.bolter.2", "station.juggernaut.0", "station.warden.0" }
 local AMBUSHES = 3
 local HEROES = { "queen", "oleander", "korrath" }
 
@@ -137,15 +160,15 @@ function scenes.opening()
   -- Units placed by the map take orders from the tick after the first.
   mission.wait(0.1)
   -- Already walking into the camp when the picture comes up.
-  mission.move("queen", 113, 327)
-  mission.move("oleander", 103, 332)
-  mission.face("korrath", 113, 340)
+  mission.move("queen", at.q_meet[1], at.q_meet[2])
+  mission.move("oleander", at.o_meet[1], at.o_meet[2])
+  mission.face("korrath", at.q_meet[1], at.q_meet[2])
   mission.fade_in(3)
   mission.shot("wide", "korrath", { side = "left", seconds = 7 })
   mission.wait_arrived("queen")
-  mission.face("queen", 112, 316)
-  mission.face("oleander", 112, 317)
-  mission.face("korrath", 113, 327)
+  mission.face("queen", at.korrath[1], at.korrath[2])
+  mission.face("oleander", at.korrath[1], at.korrath[2])
+  mission.face("korrath", at.q_meet[1], at.q_meet[2])
   mission.wait_facing()
   mission.shot("over", "queen", "korrath")
   talk("korrath", "line.glass-road.majesty-your-mother-set-me")
@@ -176,35 +199,43 @@ function scenes.opening()
   mission.begin_objective("briar")
   mission.begin_objective("stag")
   mission.cinematic(false)
-  mission.camera_reset(1.5, 112, 300)
+  mission.camera_reset(1.5, at.camp_reset[1], at.camp_reset[2])
 end
 
 function scenes.tunnel()
   mission.cinematic(true)
+  if fx.tunnel_opens then
+    mission.effect_at("tunnel", fx.tunnel_opens, at.rubble[1], at.rubble[2])
+  end
+  mission.wait(1)
   mission.camera_to("tunnel-out", 0)
   mission.wait(1)
   talk("korrath", "line.glass-road.it-runs-under-the-road")
   talk("queen", "line.glass-road.then-we-have-not")
   mission.cinematic(false)
-  mission.camera_reset(1, 66, 296)
+  mission.camera_reset(1, at.tunnel_reset[1], at.tunnel_reset[2])
 end
 
 function scenes.gate()
   mission.cinematic(true)
   mission.shot("wide", "station")
-  mission.move("queen", 340, 160)
-  mission.move("oleander", 330, 168)
-  mission.move("korrath", 350, 168)
-  mission.move("vosk", 340, 106) -- on the ramp behind the gate, above it
+  mission.move("queen", at.gate_q[1], at.gate_q[2])
+  mission.move("oleander", at.gate_o[1], at.gate_o[2])
+  mission.move("korrath", at.gate_k[1], at.gate_k[2])
+  mission.move("vosk", at.gate_vosk[1], at.gate_vosk[2]) -- on the ramp behind the gate, above it
   mission.shot("wide", "gate", { seconds = 5 })
+  -- The station's lamps light Vosk on his ramp: a cold violet over him, the night all round.
+  mission.light_at("vosk", at.gate_vosk[1], at.gate_vosk[2], "#c9a8ff", 14, 16, 1, 5)
   mission.wait(2)
-  mission.face("vosk", 340, 160)
-  mission.face("queen", 340, 106)
+  mission.wait_arrived("vosk") -- he comes down from the condenser to answer
+  mission.face("vosk", at.gate_q[1], at.gate_q[2])
+  mission.face("queen", at.gate_vosk[1], at.gate_vosk[2])
+  mission.wait_facing()
   -- Each line on its speaker, where the walk left them: a single from the front, or over
   -- the listener's shoulder.
   mission.shot("single", "queen")
   talk("queen", "line.glass-road.keeper-of-the-glass-i")
-  mission.shot("over", "queen", "vosk")
+  mission.shot("single", "vosk")
   talk("vosk", "line.glass-road.coilkeeper-vosk-i-know-what")
   mission.shot("over", "vosk", "queen")
   talk("queen", "line.glass-road.then-teach-us-your-glass")
@@ -218,31 +249,32 @@ function scenes.gate()
   else
     talk("korrath", "line.glass-road.they-re-opening-the-lodge")
   end
+  mission.light_at("vosk", at.gate_vosk[1], at.gate_vosk[2], "#c9a8ff", 0, 16, 2, 5)
   mission.set("phase", "war")
   mission.complete_objective("speak")
   mission.begin_objective("condenser")
   waves()
   mission.cinematic(false)
-  mission.move("vosk", 360, 86) -- back from the gate, to his post in the yard
-  mission.camera_reset(1.5, 340, 158)
+  mission.move("vosk", at.vosk_post[1], at.vosk_post[2]) -- back from the gate, to his post in the yard
+  mission.camera_reset(1.5, at.gate_reset[1], at.gate_reset[2])
   talk("oleander", "line.glass-road.the-condenser-is-behind-that")
 end
 
 function scenes.closing()
   mission.cinematic(true)
   mission.shot("wide", "station")
-  mission.move("queen", 338, 72)
-  mission.move("oleander", 346, 75)
-  mission.move("korrath", 326, 78)
+  mission.move("queen", at.cond_q[1], at.cond_q[2])
+  mission.move("oleander", at.cond_o[1], at.cond_o[2])
+  mission.move("korrath", at.cond_k[1], at.cond_k[2])
   -- Whatever is left of the station's guard stands back by the lodge, out of the shots.
   for i = 1, #STAND_BACK do
-    mission.move(STAND_BACK[i], 384 + 4 * (i % 3), 114 + 4 * ((i - 1) // 3))
+    mission.move(STAND_BACK[i], at.stand_back[1] + 4 * (i % 3), at.stand_back[2] + 4 * ((i - 1) // 3))
   end
   mission.shot("wide", "condenser", { seconds = 5 })
   mission.wait_arrived("queen")
-  mission.face("queen", 340, 58)
-  mission.face("oleander", 338, 72)
-  mission.face("korrath", 340, 62)
+  mission.face("queen", at.cond[1], at.cond[2])
+  mission.face("oleander", at.cond_q[1], at.cond_q[2])
+  mission.face("korrath", at.cond[1], at.cond[2])
   mission.wait_facing()
   -- Seen from the yard's side, never from behind the condenser's glass: her hands on it in
   -- profile, then Oleander over her shoulder.
@@ -254,9 +286,12 @@ function scenes.closing()
   talk("oleander", "line.glass-road.now-we-can-learn-what")
   mission.camera_to("cond-rise", 5)
   -- The condenser wakes to her: its light rises, and keeps rising into the fade.
-  mission.effect_at("condenser_hum", "effect.buildings.alembic-glow", 340, 59)
-  mission.light_at("condenser", 340, 59, "#9b6cff", 40, 18, 4, 3)
+  mission.effect_at("condenser_hum", fx.condenser_wakes or "effect.buildings.alembic-glow", at.cond[1], at.cond[2])
+  mission.light_at("condenser", at.cond[1], at.cond[2], "#9b6cff", 40, 18, 4, 3)
   mission.wait(2)
+  if fx.condenser_glow then
+    mission.effect_at("condenser_glow", fx.condenser_glow, at.cond[1], at.cond[2])
+  end
   mission.fade_out(3, "#2b1450")
   mission.wait(3)
   mission.complete_objective("condenser")
@@ -323,6 +358,9 @@ local function caravans(now)
       if mission.alive(member(n, "guard", i)) then
         mission.attack_move(member(n, "guard", i), gate[1] - 4 + 8 * i, gate[2] + 4)
       end
+    end
+    if fx.cart_spill then
+      mission.effect_at("spill", fx.cart_spill, get("cx", ROUTE[1][1]), get("cz", ROUTE[1][2]))
     end
     spill(get("cx", ROUTE[1][1]), get("cz", ROUTE[1][2]))
     local count = get("ambushed", 0) + 1
@@ -502,10 +540,18 @@ function on_tick()
   elseif phase == "war" then
     if mission.get("waves_wait") and not gate_shut() then
       mission.set("waves_wait", nil)
+      if fx.gate_breaks then
+        mission.effect_at("gate", fx.gate_breaks, at.gate_reset[1], at.gate_reset[2] - 16)
+      end
       if not mission.get("fallen") then
-        mission.ai_waves(2, true)
+        -- The lodge rouses: its first wave marches a minute and a half after the gate falls.
+        mission.set("waves_at", now + 90 * SECOND)
         mission.set("pending_gate", true)
       end
+    end
+    if mission.get("waves_at") and now >= mission.get("waves_at") then
+      mission.set("waves_at", nil)
+      if not mission.get("fallen") then mission.ai_waves(2, true) end
     end
     if mission.get("pending_gate") and start_talk("gate_down") then mission.set("pending_gate", nil) end
     if not mission.get("fallen") and not mission.alive("station.bastion") then
