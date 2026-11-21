@@ -10,6 +10,7 @@ use crate::map::view::{Docs, step};
 use crate::tabs::Edit;
 use crate::theme::*;
 use canopy_content::map::package::MISSION_SCRIPT;
+use canopy_sim::mission::spec;
 use egui::{Frame, Id, Margin, RichText, Stroke, Ui, vec2};
 use serde_json::{Value, json};
 
@@ -92,7 +93,7 @@ pub(super) fn window(ctx: &egui::Context, session: &mut Session, docs: &Docs) ->
                 .inner_margin(Margin::same(14)),
         )
         .show(ctx, |ui| {
-            ui.set_width(820.0);
+            ui.set_width(1160.0);
             ui.horizontal(|ui| {
                 ui.label(
                     RichText::new(MISSION_SCRIPT)
@@ -108,29 +109,72 @@ pub(super) fn window(ctx: &egui::Context, session: &mut Session, docs: &Docs) ->
                 });
             });
             ui.add_space(8.0);
-            Frame::new()
-                .fill(BG)
-                .stroke(Stroke::new(1.0, BORDER))
-                .corner_radius(6)
-                .show(ui, |ui| {
-                    egui::ScrollArea::vertical()
-                        .max_height(height)
-                        .auto_shrink([false, false])
+            let mut cursor = None;
+            ui.horizontal_top(|ui| {
+                ui.vertical(|ui| {
+                    ui.set_width(820.0);
+                    Frame::new()
+                        .fill(BG)
+                        .stroke(Stroke::new(1.0, BORDER))
+                        .corner_radius(6)
                         .show(ui, |ui| {
-                            let field = ui.add_sized(
-                                vec2(ui.available_width(), height),
-                                egui::TextEdit::multiline(&mut text)
-                                    .code_editor()
-                                    .frame(Frame::NONE)
-                                    .margin(Margin::same(10))
-                                    .lock_focus(true)
-                                    .hint_text("function on_start()\nend"),
-                            );
-                            field.widget_info(|| {
-                                egui::WidgetInfo::text_edit(true, "", &text, "Mission script")
-                            });
+                            egui::ScrollArea::vertical()
+                                .max_height(height)
+                                .auto_shrink([false, false])
+                                .show(ui, |ui| {
+                                    let field = ui.add_sized(
+                                        vec2(ui.available_width(), height),
+                                        egui::TextEdit::multiline(&mut text)
+                                            .code_editor()
+                                            .frame(Frame::NONE)
+                                            .margin(Margin::same(10))
+                                            .lock_focus(true)
+                                            .hint_text(
+                                                "Event.On(Enum.Event.MatchStart, function()\nend)",
+                                            ),
+                                    );
+                                    if let Some(state) =
+                                        egui::TextEdit::load_state(ui.ctx(), field.id)
+                                    {
+                                        cursor = state.cursor.char_range().map(|r| r.primary.index);
+                                    }
+                                    field.widget_info(|| {
+                                        egui::WidgetInfo::text_edit(
+                                            true,
+                                            "",
+                                            &text,
+                                            "Mission script",
+                                        )
+                                    });
+                                });
                         });
                 });
+                ui.add_space(8.0);
+                ui.vertical(|ui| {
+                    ui.set_width(320.0);
+                    browser(ui, &mut session.blocks.script_search, height);
+                });
+            });
+            if let Some(name) = cursor
+                .and_then(|at: egui::text::CharIndex| word_at(&text, at.0))
+                .and_then(spec::function)
+            {
+                ui.label(
+                    RichText::new(format!(
+                        "{}({}) → {}",
+                        name.name,
+                        name.args,
+                        if name.returns.is_empty() {
+                            "nothing"
+                        } else {
+                            name.returns
+                        }
+                    ))
+                    .size(11.0)
+                    .color(MUTED)
+                    .monospace(),
+                );
+            }
             ui.add_space(6.0);
             ui.label(
                 RichText::new("Typing is an edit: undo takes it back, Save writes the file.")
@@ -156,4 +200,86 @@ pub(super) fn window(ctx: &egui::Context, session: &mut Session, docs: &Docs) ->
         edit.merge = Some(document);
         edit
     })
+}
+
+/// The API browser beside the script: every function of the spec matching the search,
+/// with its arguments, what it returns and what it does; a click copies the call.
+fn browser(ui: &mut Ui, search: &mut String, height: f32) {
+    ui.add(
+        egui::TextEdit::singleline(search)
+            .hint_text("Search the API (Unit.Issue, timer, health…)")
+            .desired_width(f32::INFINITY),
+    );
+    ui.add_space(4.0);
+    let wanted = search.to_lowercase();
+    egui::ScrollArea::vertical()
+        .id_salt("script-api")
+        .max_height(height - 24.0)
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            for f in spec::FUNCTIONS.iter().filter(|f| {
+                wanted.is_empty()
+                    || f.name.to_lowercase().contains(&wanted)
+                    || f.doc.to_lowercase().contains(&wanted)
+            }) {
+                let call = format!("{}({})", f.name, f.args);
+                let response = ui
+                    .add(
+                        egui::Label::new(RichText::new(&call).size(12.0).color(TEXT).monospace())
+                            .sense(egui::Sense::click()),
+                    )
+                    .on_hover_text("Copy");
+                if response.clicked() {
+                    ui.ctx().copy_text(format!("{}()", f.name));
+                }
+                let returns = if f.returns.is_empty() {
+                    String::new()
+                } else {
+                    format!(" → {}", f.returns)
+                };
+                let reads = if f.query { " Reads." } else { "" };
+                ui.label(
+                    RichText::new(format!("{}{returns}{reads}", f.doc))
+                        .size(11.0)
+                        .color(MUTED),
+                );
+                ui.add_space(4.0);
+            }
+            if wanted.is_empty() || "event".contains(&wanted) || wanted.contains("event") {
+                ui.add_space(6.0);
+                ui.label(
+                    RichText::new("Events (Event.On)")
+                        .size(12.0)
+                        .color(TEXT)
+                        .strong(),
+                );
+                for (name, payload) in spec::EVENTS {
+                    ui.label(
+                        RichText::new(format!("{name}: {payload}"))
+                            .size(11.0)
+                            .color(MUTED)
+                            .monospace(),
+                    );
+                }
+            }
+        });
+}
+
+/// The `Namespace.Function` name around char index `at`.
+fn word_at(text: &str, at: usize) -> Option<&str> {
+    let chars: Vec<(usize, char)> = text.char_indices().collect();
+    let part = |c: char| c.is_alphanumeric() || c == '_' || c == '.' || c == ':';
+    let mut start = at.min(chars.len());
+    while start > 0 && part(chars[start - 1].1) {
+        start -= 1;
+    }
+    let mut end = at.min(chars.len());
+    while end < chars.len() && part(chars[end].1) {
+        end += 1;
+    }
+    let byte = |i: usize| chars.get(i).map_or(text.len(), |c| c.0);
+    let word = &text[byte(start)..byte(end)];
+    // A method call names its namespace by the handle's kind, which a word cannot tell:
+    // only `Namespace.Function` is looked up.
+    word.rsplit(':').next().filter(|w| w.contains('.'))
 }

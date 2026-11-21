@@ -15,6 +15,7 @@
 //! │                    (.grid, see [`super::grid`])
 //! ├─ mission.lua       the map's script, when it has one
 //! ├─ autoplay.lua      a mission's autoplay plan, when it has one (not in the identity)
+//! ├─ ui/<name>.json    the map's own interface layouts (docs/ui.md), when it has any
 //! └─ preview.webp      the menus' picture
 //! ```
 //!
@@ -44,6 +45,8 @@ pub const MISSION_SCRIPT: &str = "mission.lua";
 /// A mission's autoplay plan (docs/campaign.md "Autoplay"), outside the map's identity.
 pub const AUTOPLAY_SCRIPT: &str = "autoplay.lua";
 pub const PREVIEW_FILE: &str = "preview.webp";
+/// The map's own interface layouts (D202): `ui/<name>.json`, a mission's only.
+pub const INTERFACE_DIR: &str = "ui";
 pub const TERRAIN_DIR: &str = "terrain";
 /// The map's ramps (D160): `{"ramps": […]}`, absent without any.
 pub const RAMPS_FILE: &str = "terrain/ramps.json";
@@ -161,6 +164,28 @@ pub fn load_package(package: &Package) -> Result<UtcMap, Errors> {
         mission.insert("script".into(), Value::String(script));
         if let Ok(plan) = package.read_text(AUTOPLAY_SCRIPT) {
             mission.insert("autoplay".into(), Value::String(plan));
+        }
+        if package.is_dir(INTERFACE_DIR) {
+            let mut layouts = Map::new();
+            let mut names: Vec<String> = package
+                .entries(INTERFACE_DIR)
+                .map_err(|e| one(Error::new(&package.label(INTERFACE_DIR), "", e.to_string())))?
+                .into_iter()
+                .filter(|(name, dir)| !dir && name.ends_with(".json"))
+                .map(|(name, _)| name)
+                .collect();
+            names.sort();
+            for file in names {
+                let path = format!("{INTERFACE_DIR}/{file}");
+                let text = package
+                    .read_text(&path)
+                    .map_err(|e| one(Error::new(&package.label(&path), "", e.to_string())))?;
+                let name = file.trim_end_matches(".json").to_string();
+                layouts.insert(name, Value::String(text));
+            }
+            if !layouts.is_empty() {
+                mission.insert("interface".into(), Value::Object(layouts));
+            }
         }
     }
     document.insert("v".into(), json!(super::UTCMAP_VERSION));
@@ -349,6 +374,17 @@ pub fn write(map: &UtcMap, id: &str, version: &str, dir: &Path) -> std::io::Resu
         && let Some(Value::String(plan)) = mission.remove("autoplay")
     {
         std::fs::write(dir.join(AUTOPLAY_SCRIPT), plan)?;
+    }
+    if let Some(Value::Object(mission)) = document.get_mut("mission")
+        && let Some(Value::Object(layouts)) = mission.remove("interface")
+    {
+        let folder = dir.join(INTERFACE_DIR);
+        std::fs::create_dir_all(&folder)?;
+        for (name, text) in layouts {
+            if let Value::String(text) = text {
+                std::fs::write(folder.join(format!("{name}.json")), text)?;
+            }
+        }
     }
     if document
         .get("stamps")

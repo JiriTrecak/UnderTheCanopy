@@ -216,6 +216,7 @@ pub fn advance(ctx: &mut Ctx, state: &mut State) {
         );
         if on_pickup {
             if effects::power_up(ctx, state, hero, item) {
+                crate::mission::record_pickup(state, ctx.catalog(), hero, item);
                 remove(ctx, state, target);
                 stop(state, hero, None);
             }
@@ -229,6 +230,7 @@ pub fn advance(ctx: &mut Ctx, state: &mut State) {
             q.runtime.resize(q.slots.len(), None);
         }
         q.runtime[slot] = runtime;
+        crate::mission::record_pickup(state, ctx.catalog(), hero, item);
         remove(ctx, state, target);
         stop(state, hero, None);
     }

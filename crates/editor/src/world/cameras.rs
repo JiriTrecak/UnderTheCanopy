@@ -260,7 +260,7 @@ pub fn panel(ui: &mut Ui, session: &mut Session, id: &str, edits: &mut Vec<Edit>
             .strong(),
     );
     ui.label(
-        RichText::new("Scenes cut or blend to it: mission.camera_to(\"id\", seconds)")
+        RichText::new("Scenes cut or blend to it: Camera.To(\"id\", seconds)")
             .size(11.0)
             .color(MUTED),
     );

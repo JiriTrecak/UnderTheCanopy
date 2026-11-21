@@ -1,4 +1,5 @@
-//! The `mission` API, function by function.
+//! The map script API (D202), function by function: what each call reads, the effects it
+//! queues and the reasons it refuses.
 
 mod mission_fixture;
 
@@ -8,26 +9,39 @@ use canopy_sim::{
     entity::{Entity, Milli},
     mission::{
         self, Current, MissionEffect, Systems,
-        state::{ObjectiveState, Variable},
+        sandbox::{self, Scalar},
+        spec,
+        state::ObjectiveState,
     },
     state::State,
 };
 use mission_fixture::*;
 use serde_json::json;
+use std::collections::BTreeMap;
 
-/// Runs `body` as `on_start` and returns the world after the run.
-fn on_start(body: &str) -> World {
-    started(&format!("function on_start()\n{body}\nend"))
+/// The standard cast as handles, ahead of every test script (three lines).
+const CAST: &str = r#"local hero, guard, volunteer = Unit.Get("hero"), Unit.Get("guard"), Unit.Get("volunteer")
+local hall, statue, sleeper = Unit.Get("hall"), Unit.Get("statue"), Unit.Get("sleeper")
+local P1, P2, NONE, GATE = Player.Get(1), Player.Get(2), Player.None(), Region.Get("gate")"#;
+
+/// A script running `body` when the match starts (the body begins on line 5).
+fn script(body: &str) -> String {
+    format!("{CAST}\nEvent.On(Enum.Event.MatchStart, function()\n{body}\nend)")
 }
 
-/// The error `body` stops the script with.
+/// The world after the first run of `body`.
+fn on_start(body: &str) -> World {
+    started(&script(body))
+}
+
+/// The error `body` stops the script with, without its location.
 fn fails(body: &str) -> String {
-    let mut world = world(&format!("function on_start()\n{body}\nend"));
+    let mut world = world(&script(body));
     world.step();
     let message = error(&world)
         .unwrap_or_else(|| panic!("{body} succeeded"))
         .to_string();
-    let prefix = "[string \"mission.lua\"]:2: ";
+    let prefix = "[string \"mission.lua\"]:5: ";
     message.strip_prefix(prefix).unwrap_or(&message).to_string()
 }
 
@@ -40,40 +54,50 @@ fn id(world: &World, placement: &str) -> canopy_sim::entity::EntityId {
 }
 
 #[test]
-fn tick_and_variables() {
+fn time_and_the_store() {
     let world = on_start(
-        r#"mission.set("int", 3) mission.set("float", 2.5) mission.set("text", "é")
-           mission.set("yes", true) mission.set("gone", 1) mission.set("gone", nil)
-           mission.set("unset", 1) mission.set("unset")
-           mission.set("copy", mission.get("text") .. mission.get("int") .. mission.tick())
-           mission.set("missing", mission.get("nothing") == nil)"#,
+        r#"Store.Set("int", 3) Store.Set("float", 2.5) Store.Set("text", "é")
+           Store.Set("yes", true) Store.Set("gone", 1) Store.Set("gone", nil)
+           Store.Set("unset", 1) Store.Set("unset")
+           Store.Set("copy", Store.Get("text") .. Store.Get("int") .. Match.GetTick() .. Match.GetTime())
+           Store.Set("missing", Store.Get("nothing") == nil)"#,
     );
     assert_eq!(variable(&world, "int"), int(3));
-    assert_eq!(variable(&world, "float"), Some(Variable::Number(2.5)));
+    assert_eq!(variable(&world, "float"), number(2.5));
     assert_eq!(variable(&world, "yes"), boolean(true));
     assert_eq!(variable(&world, "gone"), None);
     assert_eq!(variable(&world, "unset"), None);
-    // Integers stay integers: the old runtime returned every number as a float ("é30.0").
-    assert_eq!(variable(&world, "copy"), string("é30"));
+    // Integers stay integers, whole seconds too ("é300", never "é30.00.0").
+    assert_eq!(variable(&world, "copy"), string("é300"));
     assert_eq!(variable(&world, "missing"), boolean(true));
-    assert_eq!(fails("mission.set('', 1)"), "Expected a nonempty string");
     assert_eq!(
-        fails(&format!("mission.get('{}')", "k".repeat(121))),
-        "Expected a nonempty string"
+        fails("Store.Set('', 1)"),
+        "Store.Set: Expected a nonempty string"
+    );
+    assert_eq!(
+        fails(&format!("Store.Get('{}')", "k".repeat(121))),
+        "Store.Get: Expected a nonempty string"
     );
 }
 
 #[test]
-fn count_alive_and_position() {
+fn counts_lives_and_positions() {
     let world = on_start(
-        r#"mission.set("warriors", mission.count("player.1", "unit.warrior"))
-           mission.set("halls", mission.count("player.1", "building.hall"))
-           mission.set("neutral", mission.count("none", "unit.settler"))
-           mission.set("alive", mission.alive("guard"))
-           local x, y = mission.position("hero") mission.set("hero", x .. "," .. y)
-           local hx, hy = mission.position("hall") mission.set("hall", hx .. "," .. hy)
-           local sx, sy = mission.position("sleeper") mission.set("unspawned", sx == nil and sy == nil)
-           mission.set("dead", mission.alive("sleeper"))"#,
+        r#"Store.Set("warriors", P1:CountUnits("unit.warrior"))
+           Store.Set("halls", P1:CountUnits("building.hall"))
+           Store.Set("neutral", NONE:CountUnits("unit.settler"))
+           Store.Set("alive", guard:IsAlive())
+           local x, y = hero:GetPosition() Store.Set("hero", x .. "," .. y)
+           local hx, hy = hall:GetPosition() Store.Set("hall", hx .. "," .. hy)
+           local sx, sy = sleeper:GetPosition() Store.Set("unspawned", sx == nil and sy == nil)
+           Store.Set("dead", sleeper:IsAlive())
+           Store.Set("placed", sleeper:IsValid())
+           Store.Set("no health", sleeper:GetHealth() == nil)
+           Store.Set("health", guard:GetHealth() == guard:GetMaxHealth())
+           Store.Set("heroes", hero:IsHero() and not guard:IsHero())
+           Store.Set("buildings", hall:IsBuilding() and not hero:IsBuilding())
+           Store.Set("definition", guard:GetDefinition())
+           Store.Set("unknown", Unit.Get("missing") == nil)"#,
     );
     assert_eq!(variable(&world, "warriors"), int(1));
     assert_eq!(variable(&world, "halls"), int(1));
@@ -83,25 +107,31 @@ fn count_alive_and_position() {
     assert_eq!(variable(&world, "hall"), string("41.5,41.5"));
     assert_eq!(variable(&world, "unspawned"), boolean(true));
     assert_eq!(variable(&world, "dead"), boolean(false));
+    assert_eq!(variable(&world, "placed"), boolean(true));
+    assert_eq!(variable(&world, "no health"), boolean(true));
+    assert_eq!(variable(&world, "health"), boolean(true));
+    assert_eq!(variable(&world, "heroes"), boolean(true));
+    assert_eq!(variable(&world, "buildings"), boolean(true));
+    assert_eq!(variable(&world, "definition"), string("unit.warrior"));
+    assert_eq!(variable(&world, "unknown"), boolean(true));
     assert_eq!(
-        fails("mission.count('player.1', 'item.nectar')"),
-        "Count requires a unit or building definition"
+        fails("P1:CountUnits('item.nectar')"),
+        "Player.CountUnits: Count requires a unit or building definition"
     );
     assert_eq!(
-        fails("mission.count('player.9', 'unit.warrior')"),
-        "Expected an owner: none, 1 to 8 or player.1 to player.8"
+        fails("Player.Get(9)"),
+        "Player.Get: Expected a number in 1..8"
     );
+    // A placement's id is not a unit: scripts look it up first.
     assert_eq!(
-        fails("mission.alive('missing')"),
-        "Unknown entity ID: missing"
+        fails("Unit.IsAlive('guard')"),
+        "Unit.IsAlive: Expected a Unit"
     );
 }
 
 #[test]
 fn stock_reads_wallet_currencies() {
-    let world = world(
-        "function on_start() mission.set('amber', mission.stock('player.1', 'item.nectar')) end",
-    );
+    let world = world(&script("Store.Set('amber', P1:GetStock('item.nectar'))"));
     let mut state = world.state().clone();
     state
         .wallets
@@ -109,22 +139,26 @@ fn stock_reads_wallet_currencies() {
         .or_default()
         .insert(Id::new("item.nectar").unwrap(), 42);
     run(&world, &mut state, &Current);
-    assert_eq!(variables(&state)["amber"], Variable::Integer(42));
+    assert_eq!(store(&state)["amber"], Scalar::Integer(42));
     assert_eq!(
-        fails("mission.stock('player.1', 'item.wood')"),
-        "Stock requires an economy currency item"
+        fails("P1:GetStock('item.wood')"),
+        "Player.GetStock: Stock requires an economy currency item"
     );
 }
 
 #[test]
 fn regions_and_arrival() {
     let world = on_start(
-        r#"mission.set("hero", mission.in_region("hero", "gate"))
-           mission.set("guard", mission.in_region("guard", "gate"))
-           mission.set("here", mission.arrived("hero", 60, 60))
-           mission.set("near", mission.arrived("hero", 60.4, 60))
-           mission.set("there", mission.arrived("hero", 61, 60))
-           mission.set("hall", mission.arrived("hall", 40.5, 40.5))"#,
+        r#"Store.Set("hero", hero:IsInRegion(GATE))
+           Store.Set("guard", guard:IsInRegion(GATE))
+           Store.Set("here", hero:HasArrived(60, 60))
+           Store.Set("near", hero:HasArrived(60.4, 60))
+           Store.Set("there", hero:HasArrived(61, 60))
+           Store.Set("hall", hall:HasArrived(40.5, 40.5))
+           Store.Set("id", GATE:GetId())
+           Store.Set("contains", GATE:Contains(60, 68) and not GATE:Contains(60, 68.5))
+           Store.Set("inside", GATE:FindUnits()[1] == hero and #GATE:FindUnits() == 1)
+           Store.Set("moat", Region.Get("moat") == nil)"#,
     );
     assert_eq!(variable(&world, "hero"), boolean(true), "on the edge");
     assert_eq!(variable(&world, "guard"), boolean(false));
@@ -136,22 +170,61 @@ fn regions_and_arrival() {
         boolean(false),
         "only units arrive"
     );
+    assert_eq!(variable(&world, "id"), string("gate"));
+    assert_eq!(variable(&world, "contains"), boolean(true));
+    assert_eq!(variable(&world, "inside"), boolean(true));
+    assert_eq!(variable(&world, "moat"), boolean(true));
     assert_eq!(
-        fails("mission.in_region('hero', 'moat')"),
-        "Unknown region: moat"
+        fails("hero:IsInRegion(Region.Get('moat'))"),
+        "Unit.IsInRegion: Expected a Region"
     );
     assert_eq!(
-        fails("mission.arrived('hero', 256, 0)"),
-        "Expected a number in 0..255"
+        fails("hero:HasArrived(256, 0)"),
+        "Unit.HasArrived: Expected a number in 0..255"
+    );
+}
+
+#[test]
+fn searches_filter_living_units() {
+    let world = on_start(
+        r#"local mine = Unit.Find({owners = {P1}})
+           Store.Set("mine", #mine)
+           Store.Set("warriors", #P1:FindUnits({definitions = {"unit.warrior"}}))
+           Store.Set("heroes", Unit.Find({heroes = true})[1] == hero and #Unit.Find({heroes = true}) == 1)
+           Store.Set("near", #Unit.Find({near = {x = 63, y = 60, radius = 1}}))
+           Store.Set("limited", #Unit.Find({limit = 2}))
+           Store.Set("neutral", Unit.Find({owners = {NONE}})[1] == volunteer)"#,
+    );
+    // The hero, the guard, the hall and the statue; the sleeper is not in yet.
+    assert_eq!(variable(&world, "mine"), int(4));
+    assert_eq!(variable(&world, "warriors"), int(1));
+    assert_eq!(variable(&world, "heroes"), boolean(true));
+    assert_eq!(variable(&world, "near"), int(1));
+    assert_eq!(variable(&world, "limited"), int(2));
+    assert_eq!(variable(&world, "neutral"), boolean(true));
+    let error = fails("Unit.Find({colour = 'red'})");
+    assert!(
+        error.starts_with("Unit.Find: Unknown option colour (known: owners, definitions,"),
+        "{error}"
+    );
+    assert_eq!(
+        fails("Unit.Find({definitions = {'unit.missing'}})"),
+        "Unit.Find: Unknown definition: unit.missing"
     );
 }
 
 #[test]
 fn facing_turns_units_every_tick() {
-    let script = r#"
-function on_start() mission.face("hero", 70, 60) mission.set("done", mission.facing_done()) end
-function on_tick() mission.set("done", mission.facing_done()) end"#;
-    let mut world = world(script);
+    let script = format!(
+        "{CAST}
+Event.On(Enum.Event.MatchStart, function() hero:IssueFace(70, 60) end)
+Event.On(Enum.Event.Tick, function()
+  Store.Set('done', not Unit.IsTurning())
+  Store.Set('hero', hero:IsTurning())
+  Store.Set('guard', guard:IsTurning())
+end)"
+    );
+    let mut world = world(&script);
     world.step();
     assert_eq!(
         effects(&world),
@@ -160,6 +233,8 @@ function on_tick() mission.set("done", mission.facing_done()) end"#;
         }]
     );
     assert_eq!(variable(&world, "done"), boolean(false));
+    assert_eq!(variable(&world, "hero"), boolean(true));
+    assert_eq!(variable(&world, "guard"), boolean(false));
     // 360°/s is 9° per tick; a quarter turn takes ten ticks.
     steps(&mut world, 9);
     assert_eq!(entity(&world, "hero").unwrap().rotation, 81_000);
@@ -169,14 +244,16 @@ function on_tick() mission.set("done", mission.facing_done()) end"#;
     assert!(mission(&world).facing.is_empty());
     steps(&mut world, 2);
     assert_eq!(variable(&world, "done"), boolean(true));
-    assert_eq!(fails("mission.face('statue', 1, 1)"), "statue cannot turn");
+    assert_eq!(variable(&world, "hero"), boolean(false));
+    assert_eq!(
+        fails("statue:IssueFace(1, 1)"),
+        "Unit.IssueFace: statue cannot turn"
+    );
 }
 
 #[test]
 fn a_new_facing_replaces_the_old_one() {
-    let world = on_start(
-        r#"mission.face("hero", 70, 60) mission.face("guard", 1, 1) mission.face("hero", 50, 60)"#,
-    );
+    let world = on_start("hero:IssueFace(70, 60) guard:IssueFace(1, 1) hero:IssueFace(50, 60)");
     let facing = &mission(&world).facing;
     assert_eq!(facing.len(), 2);
     assert_eq!(
@@ -194,8 +271,8 @@ fn a_new_facing_replaces_the_old_one() {
 #[test]
 fn orders_become_effects() {
     let world = on_start(
-        r#"mission.move("guard", 70.4, 60.5) mission.attack_move("hero", 1, 2)
-           mission.follow("volunteer", "hero") mission.attack("guard", "volunteer")"#,
+        "guard:IssueMove(70.4, 60.5) hero:IssueAttackMove(1, 2)
+         volunteer:IssueFollow(hero) guard:IssueAttack(volunteer)",
     );
     assert_eq!(
         effects(&world),
@@ -223,33 +300,41 @@ fn orders_become_effects() {
             },
         ]
     );
-    assert_eq!(fails("mission.move('statue', 1, 1)"), "statue cannot move");
     assert_eq!(
-        fails("mission.move('hero', -1, 1)"),
-        "Expected a number in 0..255"
+        fails("statue:IssueMove(1, 1)"),
+        "Unit.IssueMove: statue cannot move"
     );
     assert_eq!(
-        fails("mission.attack_move('volunteer', 1, 1)"),
-        "volunteer cannot attack-move"
+        fails("hero:IssueMove(-1, 1)"),
+        "Unit.IssueMove: Expected a number in 0..255"
     );
     assert_eq!(
-        fails("mission.follow('statue', 'hero')"),
-        "statue cannot follow"
+        fails("volunteer:IssueAttackMove(1, 1)"),
+        "Unit.IssueAttackMove: volunteer cannot attack-move"
     );
     assert_eq!(
-        fails("mission.attack('hero', 'missing')"),
-        "Unknown entity ID: missing"
+        fails("statue:IssueFollow(hero)"),
+        "Unit.IssueFollow: statue cannot follow"
+    );
+    assert_eq!(
+        fails("hero:IssueAttack(Unit.Get('missing'))"),
+        "Unit.IssueAttack: Expected a Unit"
+    );
+    let error = fails("hero:IssueRoute(GATE)");
+    assert!(
+        error.starts_with("Unit.IssueRoute") && error.ends_with("akes a list of regions"),
+        "{error}"
     );
 }
 
 #[test]
 fn damage_and_recovery_become_effects() {
     let world = on_start(
-        r#"mission.set("hit", mission.damage("guard", 30))
-           mission.set("sourced", mission.damage("volunteer", 5, "hero"))
-           mission.set("unspawned", mission.damage("sleeper", 5))
-           mission.set("by_unspawned", mission.damage("guard", 5, "sleeper"))
-           mission.recover("hero")"#,
+        r#"Store.Set("hit", guard:Damage(30))
+           Store.Set("sourced", volunteer:Damage(5, hero))
+           Store.Set("unspawned", sleeper:Damage(5))
+           Store.Set("by_unspawned", guard:Damage(5, sleeper))
+           hero:Recover()"#,
     );
     assert_eq!(variable(&world, "hit"), boolean(true));
     assert_eq!(variable(&world, "sourced"), boolean(true));
@@ -274,18 +359,21 @@ fn damage_and_recovery_become_effects() {
         ]
     );
     assert_eq!(
-        fails("mission.damage('guard', 2.5)"),
-        "Damage must be an integer"
+        fails("guard:Damage(2.5)"),
+        "Unit.Damage: Damage must be an integer"
     );
     assert_eq!(
-        fails("mission.damage('guard', 0)"),
-        "Expected a number in 1..100000"
+        fails("guard:Damage(0)"),
+        "Unit.Damage: Expected a number in 1..100000"
     );
-    assert_eq!(fails("mission.recover('hall')"), "Recovery requires a unit");
-    let mut world = mission_fixture::world(&format!(
-        "function on_start() for i = 1, {} do mission.damage('guard', 1) end end",
+    assert_eq!(
+        fails("hall:Recover()"),
+        "Unit.Recover: Recovery requires a unit"
+    );
+    let mut world = mission_fixture::world(&script(&format!(
+        "for i = 1, {} do guard:Damage(1) end",
         mission::MAX_DAMAGE + 1
-    ));
+    )));
     world.step();
     assert_eq!(
         error(&world),
@@ -293,19 +381,26 @@ fn damage_and_recovery_become_effects() {
     );
 }
 
-fn ambush() -> Mission {
-    Mission::new(
-        r#"function on_start() mission.spawn("ambusher") mission.move("ambusher", 90, 90)
-           mission.set("now", mission.count("none", "unit.bandit")) end
-           function on_tick() mission.set("later", mission.count("none", "unit.bandit")) end"#,
-    )
+const AMBUSH: &str = r#"
+local ambusher = Unit.Get("ambusher")
+Event.On(Enum.Event.MatchStart, function()
+  ambusher:Spawn()
+  ambusher:IssueMove(90, 90)
+  Store.Set("now", Player.None():CountUnits("unit.bandit"))
+end)
+Event.On(Enum.Event.Tick, function()
+  Store.Set("later", Player.None():CountUnits("unit.bandit"))
+end)"#;
+
+fn ambush(script: &str) -> Mission {
+    Mission::new(script)
     .entity(json!({"id": "ambusher", "definition": "unit.bandit", "position": {"x": 80, "y": 80}, "owner": "none", "activation": "script"}))
     .camp(json!({"id": "camp.woods", "members": ["ambusher"], "home": {"x": 80, "y": 80}, "aggroRange": 6, "leash": 12, "aggression": "players"}))
 }
 
 #[test]
 fn spawn_creates_scripted_placements_once() {
-    let mut world = ambush().world();
+    let mut world = ambush(AMBUSH).world();
     assert!(entity(&world, "ambusher").is_none());
     world.step();
     assert_eq!(error(&world), None);
@@ -336,39 +431,39 @@ fn spawn_creates_scripted_placements_once() {
             },
         ]
     );
-    steps(&mut world, 4);
     assert_eq!(
-        variable(&world, "now"),
+        variable(&world, "later"),
         int(0),
         "the run sees the world as it began"
     );
+    steps(&mut world, 4);
+    assert_eq!(variable(&world, "now"), int(0));
     assert_eq!(variable(&world, "later"), int(1));
 
-    let twice = ambush();
-    for (script, expected) in [
+    for (body, expected) in [
         (
-            "mission.spawn('ambusher') mission.spawn('ambusher')",
+            "Unit.Get('ambusher'):Spawn() Unit.Get('ambusher'):Spawn()",
             "ambusher was already spawned",
         ),
-        ("mission.spawn('guard')", "guard is not a scripted spawn"),
+        ("guard:Spawn()", "guard is not a scripted spawn"),
     ] {
-        let mut fixture = Mission::new(&format!("function on_start()\n{script}\nend"));
-        fixture.entities = twice.entities.clone();
-        fixture.camps = twice.camps.clone();
-        let mut world = fixture.world();
+        let mut world = ambush(&script(body)).world();
         world.step();
-        assert!(error(&world).unwrap().ends_with(expected), "{script}");
+        assert!(error(&world).unwrap().ends_with(expected), "{body}");
     }
-    let mut fixture = Mission::new(
-        "function on_start() mission.spawn('ambusher') end function on_tick() mission.spawn('ambusher') end",
-    );
-    fixture.entities = twice.entities;
-    let mut world = fixture.world();
+    // A later run cannot spawn it again either.
+    let mut world = ambush(
+        r#"
+local ambusher = Unit.Get("ambusher")
+Event.On(Enum.Event.MatchStart, function() ambusher:Spawn() end)
+Event.On(Enum.Event.Tick, function(e) if e.tick > 0 then ambusher:Spawn() end end)"#,
+    )
+    .world();
     steps(&mut world, 5);
     assert!(
         error(&world)
             .unwrap()
-            .ends_with("ambusher was already spawned")
+            .ends_with("Unit.Spawn: ambusher was already spawned")
     );
     assert_eq!(
         world
@@ -382,22 +477,29 @@ fn spawn_creates_scripted_placements_once() {
 }
 
 #[test]
-fn transfer_changes_owners() {
-    let world = on_start(r#"mission.transfer("guard", "none")"#);
+fn set_owner_hands_units_over() {
+    let world = on_start("guard:SetOwner(NONE)");
     assert_eq!(entity(&world, "guard").unwrap().owner, Owner::Nobody);
-    let world = on_start(r#"mission.transfer("guard", "player.2")"#);
+    let world = on_start("guard:SetOwner(P2)");
     assert_eq!(entity(&world, "guard").unwrap().owner, Owner::Player(1));
+    let world =
+        on_start("Store.Set('owner', guard:GetOwner() == P1 and volunteer:GetOwner() == NONE)");
+    assert_eq!(variable(&world, "owner"), boolean(true));
     assert_eq!(
-        fails("mission.transfer('guard', 'player.3')"),
-        "Missing owner slot"
+        fails("guard:SetOwner(Player.Get(3))"),
+        "Unit.SetOwner: Missing owner slot"
     );
     assert_eq!(
-        fails("mission.transfer('volunteer', 'player.1')"),
-        "Transfer requires a non-camp military unit"
+        fails("volunteer:SetOwner(P1)"),
+        "Unit.SetOwner: Transfer requires a non-camp military unit"
     );
     assert_eq!(
-        fails("mission.transfer('hall', 'player.1')"),
-        "Transfer requires a non-camp military unit"
+        fails("hall:SetOwner(P1)"),
+        "Unit.SetOwner: Transfer requires a non-camp military unit"
+    );
+    assert_eq!(
+        fails("guard:SetOwner(3)"),
+        "Unit.SetOwner: Expected a Player"
     );
 }
 
@@ -409,9 +511,9 @@ fn wounded(script: &str) -> Mission {
 
 #[test]
 fn transform_keeps_identity_and_health_fraction() {
-    let mut world = wounded(
-        "function on_start() mission.set('joined', mission.transform('volunteer', 'unit.brute', 'player.1')) end",
-    )
+    let mut world = wounded(&script(
+        "Store.Set('joined', volunteer:Transform('unit.brute', P1))",
+    ))
     .world();
     let before = id(&world, "volunteer");
     world.step();
@@ -426,9 +528,9 @@ fn transform_keeps_identity_and_health_fraction() {
     assert_eq!(volunteer.owner, Owner::Player(0));
     assert_eq!(volunteer.hp, Some(150), "half of 300");
 
-    let mut world = wounded(
-        "function on_start() mission.set('ok', mission.transform('volunteer', 'unit.bandit', 'none', 'camp.ambush')) end",
-    )
+    let mut world = wounded(&script(
+        "Store.Set('ok', volunteer:Transform('unit.bandit', NONE, 'camp.ambush'))",
+    ))
     .world();
     world.step();
     assert_eq!(variable(&world, "ok"), boolean(true));
@@ -440,7 +542,7 @@ fn transform_keeps_identity_and_health_fraction() {
         (Owner::Nobody, Some("camp.ambush"))
     );
 
-    let mut world = Mission::new("function on_start() mission.set('ok', mission.transform('ambusher', 'unit.warrior', 'player.1')) end")
+    let mut world = Mission::new(&script("Store.Set('ok', Unit.Get('ambusher'):Transform('unit.warrior', P1))"))
         .entity(json!({"id": "ambusher", "definition": "unit.settler", "position": {"x": 80, "y": 80}, "owner": "none", "activation": "script"}))
         .world();
     world.step();
@@ -448,42 +550,39 @@ fn transform_keeps_identity_and_health_fraction() {
 
     let target = "Transformation target must be an ordinary unit with a matching camp assignment";
     for (call, expected) in [
-        ("'volunteer', 'unit.bandit', 'none'", target),
-        ("'volunteer', 'unit.marshal', 'player.1'", target),
-        ("'volunteer', 'building.hall', 'player.1'", target),
+        ("volunteer:Transform('unit.bandit', NONE)", target),
+        ("volunteer:Transform('unit.marshal', P1)", target),
+        ("volunteer:Transform('building.hall', P1)", target),
         (
-            "'volunteer', 'unit.warrior', 'player.1', 'camp.ambush'",
+            "volunteer:Transform('unit.warrior', P1, 'camp.ambush')",
             "Transformation requires an uncleared neutral camp",
         ),
         (
-            "'volunteer', 'unit.bandit', 'none', 'camp.missing'",
+            "volunteer:Transform('unit.bandit', NONE, 'camp.missing')",
             "Transformation requires an uncleared neutral camp",
         ),
         (
-            "'hero', 'unit.warrior', 'player.1'",
+            "hero:Transform('unit.warrior', P1)",
             "Transformation requires an ordinary uncontained unit",
         ),
         (
-            "'volunteer', 'unit.warrior', 'player.5'",
+            "volunteer:Transform('unit.warrior', Player.Get(5))",
             "Missing owner slot",
         ),
     ] {
-        let mut world = wounded(&format!(
-            "function on_start()\nmission.transform({call})\nend"
-        ))
-        .world();
+        let mut world = wounded(&script(call)).world();
         world.step();
+        let error = error(&world).unwrap_or_default();
         assert!(
-            error(&world).unwrap().ends_with(expected),
-            "{call}: {:?}",
-            error(&world)
+            error.ends_with(&format!("Unit.Transform: {expected}")),
+            "{call}: {error}"
         );
     }
 }
 
 #[test]
 fn scenes_and_cameras() {
-    let world = on_start(r#"mission.begin_scene(12.5, 30)"#);
+    let world = on_start("Scene.Begin(12.5, 30)");
     let scene = mission(&world).scene.clone().unwrap();
     assert_eq!(
         (scene.position, scene.camera),
@@ -495,10 +594,10 @@ fn scenes_and_cameras() {
             None
         )
     );
-    let world = on_start(r#"mission.begin_scene(1, 1) mission.end_scene()"#);
+    let world = on_start("Scene.Begin(1, 1) Scene.End()");
     assert_eq!(mission(&world).scene, None);
 
-    let world = on_start(r#"mission.camera("rts", "hero")"#);
+    let world = on_start("Scene.Follow(hero)");
     let scene = mission(&world).scene.clone().unwrap();
     assert_eq!(
         scene.position,
@@ -510,23 +609,20 @@ fn scenes_and_cameras() {
     assert_eq!(scene.camera.unwrap().entity, "hero");
 
     assert_eq!(
-        fails(r#"mission.camera("rts", "missing")"#),
-        "Unknown entity ID: missing"
+        fails("Scene.Follow(Unit.Get('missing'))"),
+        "Scene.Follow: Expected a Unit"
     );
     assert_eq!(
-        fails(r#"mission.camera("rts", "hall")"#),
-        "Camera subject must be a unit"
-    );
-    assert_eq!(
-        fails(r#"mission.camera("third-person", "hero")"#),
-        "Camera mode must be rts"
+        fails("Scene.Follow(hall)"),
+        "Scene.Follow: Camera subject must be a unit"
     );
 }
 
 #[test]
 fn dialogue_lines() {
     let world = on_start(
-        r#"mission.say("Marshal", "unit.marshal", "First.", 1) mission.say("Guard", "unit.warrior", "Second.", 1.5, false, "guard")"#,
+        r#"Talk.Say("Marshal", "unit.marshal", "First.", {seconds = 1})
+           Talk.Say("Guard", "unit.warrior", "Second.", {seconds = 1.5, cinematic = false, actor = guard})"#,
     );
     let line = mission(&world).dialogue.clone().unwrap();
     assert_eq!(line.id, 2);
@@ -545,91 +641,103 @@ fn dialogue_lines() {
     );
     assert_eq!(line.actor, Some(id(&world, "guard")));
 
-    let actor = "Dialogue actor must be a living unit matching the portrait";
     assert_eq!(
-        fails(r#"mission.say("M", "unit.marshal", "x", 1, true, "guard")"#),
-        actor
+        fails(
+            r#"Talk.Say("M", "unit.marshal", "x", {seconds = 1, cinematic = true, actor = guard})"#
+        ),
+        "Talk.Say: Dialogue actor must be a living unit matching the portrait"
     );
     assert_eq!(
-        fails(r#"mission.say("M", "unit.marshal", "x", 1, true, "missing")"#),
-        "Unknown entity ID: missing"
+        fails(r#"Talk.Say("M", "unit.marshal", "x", {seconds = 1, actor = "hero"})"#),
+        "Talk.Say: Expected a Unit"
     );
     assert_eq!(
-        fails(r#"mission.say("M", "unit.missing", "x", 1)"#),
-        "Portrait must be an entity definition ID"
+        fails(r#"Talk.Say("M", "unit.missing", "x", {seconds = 1})"#),
+        "Talk.Say: Portrait must be an entity definition ID"
     );
     assert_eq!(
-        fails(r#"mission.say("M", "unit.marshal", "x", 1, "yes")"#),
-        "Cinematic must be a boolean"
+        fails(r#"Talk.Say("M", "unit.marshal", "x", {seconds = 1, cinematic = "yes"})"#),
+        "Talk.Say: Cinematic must be a boolean"
     );
     assert_eq!(
-        fails(r#"mission.say("M", "unit.marshal", "x", 0.5)"#),
-        "Expected a number in 1..60"
+        fails(r#"Talk.Say("M", "unit.marshal", "x", {seconds = 0.5})"#),
+        "Talk.Say: Expected a number in 1..60"
     );
     assert_eq!(
-        fails(r#"mission.say("M", "unit.marshal", "", 1)"#),
-        "Expected a nonempty string"
+        fails(r#"Talk.Say("M", "unit.marshal", "", {seconds = 1})"#),
+        "Talk.Say: Expected a nonempty string"
     );
     assert_eq!(
         fails(&format!(
-            r#"mission.say("{}", "unit.marshal", "x", 1)"#,
+            r#"Talk.Say("{}", "unit.marshal", "x", {{seconds = 1}})"#,
             "m".repeat(81)
         )),
-        "Expected a nonempty string"
+        "Talk.Say: Expected a nonempty string"
+    );
+    assert_eq!(
+        fails(r#"Talk.Say("M", "unit.marshal", "x", {duration = 1})"#),
+        "Talk.Say: Unknown option duration (known: seconds, cinematic, actor)"
+    );
+    assert_eq!(
+        fails(r#"Talk.Say("M", "unit.marshal", "x", 1)"#),
+        "Talk.Say: Options are a table of named fields"
     );
 }
 
 #[test]
 fn objectives() {
     let world = on_start(
-        r#"mission.begin_objective("reach") mission.begin_objective("loot") mission.complete_objective("reach") mission.begin_objective("hold") mission.fail_objective("loot")"#,
+        r#"Objective.Begin("reach") Objective.Begin("loot") Objective.Complete("reach")
+           Objective.Begin("hold") Objective.Fail("loot")
+           Store.Set("hold", Objective.GetState("hold"))
+           Store.Set("reach", Objective.GetState("reach") == Enum.Objective.Completed)
+           Store.Set("unstarted", Objective.GetState("escape") == nil)"#,
     );
     let states = &mission(&world).objective_states;
     assert_eq!(states["reach"], ObjectiveState::Completed);
     assert_eq!(states["hold"], ObjectiveState::Active);
     assert_eq!(states["loot"], ObjectiveState::Failed);
     assert_eq!(mission(&world).objective, "Hold the gate");
-    let world = on_start(r#"mission.begin_objective("reach") mission.objective("Custom text")"#);
+    assert_eq!(variable(&world, "hold"), string("Active"));
+    assert_eq!(variable(&world, "reach"), boolean(true));
+    assert_eq!(variable(&world, "unstarted"), boolean(true));
+    let world = on_start(r#"Objective.Begin("reach") Objective.SetText("Custom text")"#);
     assert_eq!(mission(&world).objective, "Custom text");
 
     assert_eq!(
-        fails(r#"mission.begin_objective("reach") mission.begin_objective("hold")"#),
-        "Complete the current primary objective before starting another"
+        fails(r#"Objective.Begin("reach") Objective.Begin("hold")"#),
+        "Objective.Begin: Complete the current primary objective before starting another"
     );
     assert_eq!(
-        fails(r#"mission.begin_objective("loot") mission.begin_objective("loot")"#),
-        "Objective already started: loot"
+        fails(r#"Objective.Begin("loot") Objective.Begin("loot")"#),
+        "Objective.Begin: Objective already started: loot"
     );
     assert_eq!(
-        fails(r#"mission.complete_objective("reach")"#),
-        "Objective is not active: reach"
+        fails(r#"Objective.Complete("reach")"#),
+        "Objective.Complete: Objective is not active: reach"
     );
     assert_eq!(
-        fails(
-            r#"mission.begin_objective("reach") mission.fail_objective("reach") mission.complete_objective("reach")"#
-        ),
-        "Objective is not active: reach"
+        fails(r#"Objective.Begin("reach") Objective.Fail("reach") Objective.Complete("reach")"#),
+        "Objective.Complete: Objective is not active: reach"
     );
     assert_eq!(
-        fails(r#"mission.begin_objective("escape")"#),
-        "Unknown objective: escape"
+        fails(r#"Objective.Begin("escape")"#),
+        "Objective.Begin: Unknown objective: escape"
     );
     assert_eq!(
-        fails(&format!(r#"mission.objective("{}")"#, "o".repeat(501))),
-        "Expected a nonempty string"
+        fails(&format!(r#"Objective.SetText("{}")"#, "o".repeat(501))),
+        "Objective.SetText: Expected a nonempty string"
     );
 }
 
 #[test]
 fn win_and_lose_return_nothing() {
-    let world = on_start(r#"mission.set("n", mission.win() == nil)"#);
-    assert_eq!(variable(&world, "n"), boolean(true));
-    assert_eq!(
-        effects(&world),
-        [MissionEffect::Win(
-            canopy_content::placement::Owner::Player(0)
-        )]
-    );
+    let world = on_start(r##"Store.Set("n", select("#", Match.Win()))"##);
+    assert_eq!(variable(&world, "n"), int(0));
+    assert_eq!(effects(&world), [MissionEffect::Win(Owner::Player(0))]);
+    let world = on_start("Match.Lose(P2)");
+    assert_eq!(effects(&world), [MissionEffect::Lose(Owner::Player(1))]);
+    assert_eq!(fails("Match.Win(1)"), "Match.Win: Expected a Player");
 }
 
 /// Systems with a two-slot hero inventory, as M2.6 will provide.
@@ -658,26 +766,25 @@ fn run(world: &World, state: &mut State, systems: &dyn Systems) -> Option<Vec<Mi
     mission::tick(state, world.catalog(), &script, systems)
 }
 
-fn variables(state: &State) -> &std::collections::BTreeMap<String, Variable> {
-    &state.mission.as_ref().unwrap().variables
+fn store(state: &State) -> &BTreeMap<String, Scalar> {
+    &state.mission.as_ref().unwrap().store
 }
 
 #[test]
 fn item_exchanges_read_their_own_writes() {
-    let script = r#"function on_start()
-  mission.set("gave", mission.give_item("hero", "item.charm"))
-  mission.set("has", mission.has_item("hero", "item.charm"))
-  mission.set("taken", mission.take_item("hero", "item.charm"))
-  mission.set("twice", mission.take_item("hero", "item.charm"))
-  mission.set("a", mission.give_item("hero", "item.charm"))
-  mission.set("b", mission.give_item("hero", "item.charm"))
-  mission.set("full", mission.give_item("hero", "item.charm"))
-  mission.set("guard", mission.give_item("guard", "item.charm"))
-end"#;
-    let world = world(script);
+    let world = world(&script(
+        r#"Store.Set("gave", hero:GiveItem("item.charm"))
+  Store.Set("has", hero:HasItem("item.charm"))
+  Store.Set("taken", hero:TakeItem("item.charm"))
+  Store.Set("twice", hero:TakeItem("item.charm"))
+  Store.Set("a", hero:GiveItem("item.charm"))
+  Store.Set("b", hero:GiveItem("item.charm"))
+  Store.Set("full", hero:GiveItem("item.charm"))
+  Store.Set("guard", guard:GiveItem("item.charm"))"#,
+    ));
     let mut state = world.state().clone();
     let effects = run(&world, &mut state, &Equipped(vec![None, None])).unwrap();
-    let vars = variables(&state);
+    let kept = store(&state);
     for (key, value) in [
         ("gave", true),
         ("has", true),
@@ -688,7 +795,7 @@ end"#;
         ("full", false),
         ("guard", false),
     ] {
-        assert_eq!(vars[key], Variable::Boolean(value), "{key}");
+        assert_eq!(kept[key], Scalar::Boolean(value), "{key}");
     }
     let hero = world
         .state()
@@ -716,29 +823,67 @@ end"#;
     // Without an inventory system every exchange is refused.
     let mut state = world.state().clone();
     run(&world, &mut state, &Current).unwrap();
-    assert_eq!(variables(&state)["gave"], Variable::Boolean(false));
+    assert_eq!(store(&state)["gave"], Scalar::Boolean(false));
 
     assert_eq!(
-        fails("mission.give_item('hero', 'item.nectar')"),
-        "Expected a hero inventory item"
+        fails("hero:GiveItem('item.nectar')"),
+        "Unit.GiveItem: Expected a hero inventory item"
     );
     assert_eq!(
-        fails("mission.has_item('hero', 3)"),
-        "Expected a hero inventory item"
+        fails("hero:HasItem(3)"),
+        "Unit.HasItem: Expected a hero inventory item"
     );
     assert_eq!(
-        fails("mission.take_item('missing', 'item.charm')"),
-        "Unknown entity ID: missing"
+        fails("Unit.TakeItem('missing', 'item.charm')"),
+        "Unit.TakeItem: Expected a Unit"
     );
 }
 
+/// Records the calls that reach the API.
+struct Recorder(Vec<&'static str>);
+
+impl sandbox::Host for Recorder {
+    fn call(&mut self, name: &'static str, _: Vec<Scalar>) -> Result<Vec<Scalar>, String> {
+        self.0.push(name);
+        Ok(Vec::new())
+    }
+    fn query(&self, name: &str) -> bool {
+        spec::function(name).is_some_and(|f| f.query)
+    }
+}
+
 #[test]
-fn every_function_is_exposed() {
-    assert_eq!(mission::NAMES.len(), 45);
-    let calls: Vec<String> = mission::NAMES
-        .iter()
-        .map(|n| format!("mission.{n} ~= nil"))
-        .collect();
-    let world = on_start(&format!("mission.set('all', {})", calls.join(" and ")));
+fn every_function_of_the_spec_is_exposed() {
+    // Each is reachable by its qualified name; a query answers at the top level, anything
+    // that changes the match is refused there.
+    for function in spec::FUNCTIONS {
+        let mut host = Recorder(Vec::new());
+        let result = sandbox::execute(
+            &format!("{}()", function.name),
+            &mission::shape(),
+            &mut host,
+        );
+        if function.query {
+            assert_eq!(result.err(), None, "{}", function.name);
+            assert_eq!(host.0, [function.name]);
+        } else {
+            let error = result.expect_err(function.name);
+            assert!(
+                error.contains(&format!("{} changes the match", function.name)),
+                "{error}"
+            );
+            assert!(host.0.is_empty(), "{}", function.name);
+        }
+    }
+    // Every handle kind carries its namespace's functions as methods.
+    let world = on_start(
+        r#"Store.Set("all", hero.GetHealth == Unit.GetHealth and P1.GetStock == Player.GetStock
+             and GATE.GetCenter == Region.GetCenter
+             and Timer.After(1, "t").Cancel == Timer.Cancel)"#,
+    );
     assert_eq!(variable(&world, "all"), boolean(true));
+    let mut names: Vec<_> = spec::FUNCTIONS.iter().map(|f| f.name).collect();
+    names.sort_unstable();
+    names.dedup();
+    assert_eq!(names.len(), spec::FUNCTIONS.len(), "each name once");
 }

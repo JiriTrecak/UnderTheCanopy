@@ -44,7 +44,7 @@ pub struct CampaignStart {
     #[serde(default)]
     pub variables: BTreeMap<String, Variable>,
     /// The level the player chose for the campaign (scripts read it with
-    /// `mission.difficulty()`).
+    /// `Match.GetDifficulty()`).
     #[serde(default, skip_serializing_if = "Difficulty::is_normal")]
     pub difficulty: Difficulty,
 }

@@ -17,6 +17,7 @@ pub mod cinematic;
 pub mod debug;
 pub mod hud;
 pub mod input;
+pub mod interface;
 pub mod keys;
 pub mod know;
 pub mod orders;
@@ -766,6 +767,11 @@ impl Play {
 
     fn logical(&self, pixels: f32) -> f32 {
         pixels * self.screen.map_or(1.0, |s| s.scale)
+    }
+
+    /// Sends a press of the map's own interface (`UIAction`).
+    pub fn press(&mut self, action: Action) {
+        self.send(vec![(action, None)]);
     }
 
     /// Sends commands, showing each marker once its command is queued.
@@ -1925,7 +1931,8 @@ impl Play {
         }
     }
 
-    /// The team's recent pings for the minimap, in their players' colours (`colors`,
+    /// The team's recent pings for the minimap, the map script's too, in their players'
+    /// colours (`colors`,
     /// linear, by slot).
     pub fn minimap_pings(&self, colors: &[[f32; 3]]) -> Vec<canopy_scene::world_ui::MinimapPing> {
         let view = &self.know.view;
@@ -1943,6 +1950,7 @@ impl Play {
                     canopy_content::placement::Owner::Nobody => [1.0; 3],
                 },
             })
+            .chain(script_pings(view))
             .collect()
     }
 
@@ -2071,3 +2079,33 @@ impl Play {
 
 #[cfg(test)]
 mod tests;
+
+/// The minimap pings the map script sent this viewer (`Minimap.Ping`), as long as a
+/// player's ping shows.
+fn script_pings(
+    view: &canopy_sim::view::View,
+) -> impl Iterator<Item = canopy_scene::world_ui::MinimapPing> + '_ {
+    let linear = |c: u8| {
+        let c = f32::from(c) / 255.0;
+        if c <= 0.04045 {
+            c / 12.92
+        } else {
+            ((c + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    view.mission
+        .iter()
+        .flat_map(|m| m.cinema.cues.iter())
+        .filter(move |c| view.tick.saturating_sub(c.start) < canopy_sim::state::PING_TICKS)
+        .filter_map(move |c| match &c.kind {
+            canopy_sim::mission::cinema::CueKind::Ping { at, color } => {
+                Some(canopy_scene::world_ui::MinimapPing {
+                    x: at.x as f32 / 1000.0,
+                    z: at.y as f32 / 1000.0,
+                    age: view.tick.saturating_sub(c.start) as f32 * 0.025,
+                    color: color.map(linear),
+                })
+            }
+            _ => None,
+        })
+}

@@ -547,6 +547,28 @@ impl World {
         }
     }
 
+    /// Hands the script player `player`'s persistent store (D203) before the first tick:
+    /// the game read it from the player's file. Returns how many values it left out.
+    /// Refused once the match has begun, when every machine must already hold it.
+    pub fn load_persistent(
+        &mut self,
+        player: u8,
+        entries: BTreeMap<String, crate::mission::sandbox::Scalar>,
+    ) -> Result<usize, &'static str> {
+        if self.state.tick > 0 {
+            return Err("the match has begun");
+        }
+        Ok(mission::load_persistent(&mut self.state, player, entries))
+    }
+
+    /// Player `player`'s persistent store as the match leaves it, when one was loaded.
+    pub fn persistent(
+        &self,
+        player: u8,
+    ) -> Option<&BTreeMap<String, crate::mission::sandbox::Scalar>> {
+        mission::persistent(&self.state, player)
+    }
+
     /// The heroes of `player` as a won mission carries them on (`campaign::carried`).
     pub fn carried_heroes(&self, player: u8) -> Vec<crate::campaign::CarriedHero> {
         crate::campaign::carried(&self.state, &self.catalog, player)
@@ -626,8 +648,26 @@ impl World {
                 }
             };
         }
-        // A decided match stands still.
-        if self.state.outcome.is_some() {
+        // A decided match stands still; its script hears the end once (`MatchEnded`).
+        if let Some(outcome) = &self.state.outcome {
+            if let Some(mission) = &mut self.mission
+                && self.state.mission.as_ref().is_some_and(|m| !m.ended)
+            {
+                let winners = outcome.winner.map_or_else(Vec::new, |w| {
+                    self.setup
+                        .slots
+                        .iter()
+                        .map(|s| Owner::Player(s.player))
+                        .filter(|&o| {
+                            o == w
+                                || self.combat.teams.relation(o, w) == crate::teams::Relation::Ally
+                        })
+                        .collect()
+                });
+                mission::match_ended(&mut self.state, winners);
+                let _s = step!("mission");
+                mission.tick(&mut self.state, &self.catalog);
+            }
             self.observe();
             self.state.tick += 1;
             return;
@@ -736,6 +776,10 @@ impl World {
         crate::items::inventory::combine(&self.catalog, &mut self.state);
         drop(s);
         // Step 10: the mission script.
+        if mission::listens(&self.state, "PlayerDefeated") {
+            let out = self.defeated_players();
+            mission::record_defeats(&mut self.state, &out);
+        }
         if let Some(mission) = &mut self.mission {
             let _s = step!("mission");
             let placed = mission.tick(&mut self.state, &self.catalog);
@@ -928,6 +972,13 @@ impl World {
             Action::Clicked { actor } => {
                 mission::clicked(&mut self.state, owner, *actor);
                 return Ok(());
+            }
+            Action::Interface {
+                node,
+                action,
+                index,
+            } => {
+                return mission::interface_action(&mut self.state, owner, node, action, *index);
             }
             _ => {}
         }

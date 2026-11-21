@@ -1,8 +1,8 @@
-//! The scene half of the `mission` table (docs/campaign.md "Scenes"): scenes and their
+//! The scene half of the script API (docs/scripting.md "Scenes"): scenes and their
 //! waits, cinematic mode, saved cameras and shot presets, fades, animations, effects and lights at points,
 //! and spoken lines.
 //!
-//! A scene is a function of the script's `scenes` table, started with `mission.play`.
+//! A scene is a function of the script's `Scenes` table, started with `Scene.Play`.
 //! Every run calls it from the top. Each call it makes to the API, other than a query, is
 //! a numbered statement: the statements done in earlier runs are passed over (they answer
 //! nothing), the next one is done, and a wait whose time has not come ends the run there
@@ -22,7 +22,7 @@ use crate::mission::{
     },
     effect::MissionEffect,
     entity_by_placement,
-    sandbox::{Host, SUSPEND, Scalar},
+    sandbox::{SUSPEND, Scalar},
     state::Dialogue,
 };
 use canopy_content::game::Kind;
@@ -52,26 +52,6 @@ pub const NAMES: [&str; 19] = [
     "wait_line",
 ];
 
-/// Functions that only read: inside a scene they answer every run and are no statements.
-/// A new read-only function of the `mission` table belongs here.
-pub const QUERIES: [&str; 15] = [
-    "clicks",
-    "has_item",
-    "dialogue_busy",
-    "tick",
-    "count",
-    "stock",
-    "alive",
-    "position",
-    "in_region",
-    "arrived",
-    "facing_done",
-    "get",
-    "playing",
-    "campaign_get",
-    "difficulty",
-];
-
 /// The longest blend, fade or wait, seconds.
 const LONGEST: f64 = 600.0;
 /// Reading time of a line without a length: a second plus this many characters a second,
@@ -95,57 +75,9 @@ const ORDERS: [&str; 6] = [
     "transform",
 ];
 
-impl Host for Api<'_> {
-    fn call(&mut self, name: &'static str, args: Vec<Scalar>) -> Reply {
-        Api::call(self, name, args)
-    }
-
-    fn events(&mut self) -> Vec<(&'static str, Vec<Scalar>)> {
-        use crate::mission::state::MapEvent;
-        let player = |o: canopy_content::placement::Owner| match o {
-            canopy_content::placement::Owner::Player(p) => Scalar::Integer(i64::from(p) + 1),
-            canopy_content::placement::Owner::Nobody => Scalar::Nil,
-        };
-        std::mem::take(&mut self.draft.events)
-            .into_iter()
-            .map(|event| match event {
-                MapEvent::Death {
-                    unit,
-                    owner,
-                    definition,
-                    killer,
-                    x,
-                    y,
-                } => (
-                    "on_death",
-                    vec![
-                        Scalar::String(unit),
-                        player(owner),
-                        Scalar::String(definition.to_string()),
-                        killer.map_or(Scalar::Nil, player),
-                        Scalar::Number(x),
-                        Scalar::Number(y),
-                    ],
-                ),
-                MapEvent::Sold {
-                    ware,
-                    buyer,
-                    shop,
-                    player: owner,
-                } => (
-                    "on_sold",
-                    vec![
-                        Scalar::String(ware),
-                        Scalar::String(buyer),
-                        Scalar::String(shop),
-                        player(owner),
-                    ],
-                ),
-            })
-            .collect()
-    }
-
-    fn scene(&mut self) -> Option<String> {
+impl Api<'_> {
+    /// The scene to call after the events, once a skip has placed its walks.
+    pub(super) fn scene_due(&mut self) -> Option<String> {
         let play = self.draft.cinema.scene.as_mut()?;
         let name = play.name.clone();
         if play.skipping {
@@ -170,7 +102,7 @@ impl Host for Api<'_> {
 }
 
 impl Api<'_> {
-    fn skipping(&self) -> bool {
+    pub(super) fn skipping(&self) -> bool {
         self.cursor.is_some() && self.draft.cinema.scene.as_ref().is_some_and(|s| s.skipping)
     }
 
@@ -219,7 +151,7 @@ impl Api<'_> {
         }
     }
 
-    fn step(&mut self, act: impl FnOnce(&mut Self, bool) -> Reply) -> Reply {
+    pub(super) fn step(&mut self, act: impl FnOnce(&mut Self, bool) -> Reply) -> Reply {
         let (before, skipping) = self.next_statement();
         if before {
             return none();
@@ -408,6 +340,11 @@ impl Api<'_> {
         cinema
             .lights
             .retain(|l| l.to > 0 || tick < l.start.saturating_add(l.ticks));
+        cinema
+            .cues
+            .retain(|c| tick < c.start.saturating_add(cinema::CUE_TICKS));
+        let extra = cinema.cues.len().saturating_sub(cinema::MAX_CUES);
+        cinema.cues.drain(..extra);
     }
 
     /// An order the run gave ends the pose its unit held (`animate`): it walks or fights
@@ -489,7 +426,7 @@ impl Api<'_> {
                     .shot
                     .as_ref()
                     .and_then(|s| s.to.camera.clone())
-                    .ok_or("Pan a saved camera: cut to one with camera_to first")?;
+                    .ok_or("Pans a saved camera: cut to one with Camera.To first")?;
                 self.shoot(
                     Pose {
                         camera: Some(camera),

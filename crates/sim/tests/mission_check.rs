@@ -11,19 +11,20 @@ use serde_json::json;
 
 /// A valid scene: the hero walks, turns, speaks; the battle comes back.
 const QUIET: &str = r#"
-function on_start()
-  mission.begin_objective("reach")
-end
+Event.On(Enum.Event.MatchStart, function()
+  Objective.Begin("reach")
+end)
 
-function scenes.greeting()
-  mission.cinematic(true)
-  mission.camera_to("road", 0)
-  mission.move("hero", 70, 60)
-  mission.wait_arrived("hero")
-  mission.face("hero", 70, 66)
-  mission.speak("hero", "Open the gate.", 1)
-  mission.cinematic(false)
-  mission.camera_reset(1)
+function Scenes.greeting()
+  local HERO = Unit.Get("hero")
+  Scene.SetCinematic(true)
+  Camera.To("road", 0)
+  HERO:IssueMove(70, 60)
+  Scene.WaitArrived(HERO)
+  HERO:IssueFace(70, 66)
+  Talk.Speak(HERO, "Open the gate.", {seconds = 1})
+  Scene.SetCinematic(false)
+  Camera.Reset(1)
 end
 "#;
 
@@ -206,44 +207,46 @@ fn wave_regions_on_buildings_and_crates_in_corridors_are_found() {
 #[test]
 fn every_scene_plays_skipped_with_its_cast_in_place() {
     let script = r#"
-function on_start()
-  mission.play("opening")
-end
+Event.On(Enum.Event.MatchStart, function()
+  Scene.Play("opening")
+end)
 
 -- Ends held: the player would never get the game back.
-function scenes.opening()
-  mission.cinematic(true)
-  mission.camera_to("road", 0)
-  mission.move("hero", 70, 60)
-  mission.wait_arrived("hero")
+function Scenes.opening()
+  local HERO = Unit.Get("hero")
+  Scene.SetCinematic(true)
+  Camera.To("road", 0)
+  HERO:IssueMove(70, 60)
+  Scene.WaitArrived(HERO)
 end
 
 -- A key with a dash is refused, and stops the script.
-function scenes.closing()
-  mission.cinematic(true)
-  mission.effect_at("gate-glow", "effect.glow", 60, 60)
-  mission.cinematic(false)
-  mission.win()
+function Scenes.closing()
+  Scene.SetCinematic(true)
+  Effect.Play("gate-glow", "effect.glow", 60, 60)
+  Scene.SetCinematic(false)
+  Match.Win()
 end
 
 -- Spawns a cast member already standing, ends an objective another scene began, and
 -- reads where a trigger saw the hero.
-function scenes.found()
-  mission.cinematic(true)
-  mission.spawn("sleeper")
-  mission.move("sleeper", mission.get("hx") + 4, mission.get("hy"))
-  mission.complete_objective("reach")
-  mission.cinematic(false)
+function Scenes.found()
+  local SLEEPER = Unit.Get("sleeper")
+  Scene.SetCinematic(true)
+  SLEEPER:Spawn()
+  SLEEPER:IssueMove(Store.Get("hx") + 4, Store.Get("hy"))
+  Objective.Complete("reach")
+  Scene.SetCinematic(false)
 end
 
-function on_tick()
-  if not mission.playing() and mission.get("seen") == nil then
-    local x, y = mission.position("hero")
-    mission.set("hx", x)
-    mission.set("hy", y)
-    mission.set("seen", true)
+Event.On(Enum.Event.Tick, function()
+  if not Scene.GetPlaying() and Store.Get("seen") == nil then
+    local x, y = Unit.Get("hero"):GetPosition()
+    Store.Set("hx", x)
+    Store.Set("hy", y)
+    Store.Set("seen", true)
   end
-end
+end)
 "#;
     let report = run(&road(Mission::new(script)).map());
     assert_eq!(report.scenes, ["closing", "found", "opening"]);

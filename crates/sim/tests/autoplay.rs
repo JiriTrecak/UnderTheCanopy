@@ -15,26 +15,27 @@ use std::sync::Arc;
 /// The hero and the guard must walk to the far gate, then put the bandit down; the script
 /// wins when it falls.
 const SCRIPT: &str = r#"
-function on_start() mission.begin_objective("reach") end
-function on_tick()
-  if mission.in_region("hero", "far") and not mission.get("reached") then
-    mission.set("reached", true)
-    mission.complete_objective("reach")
+local HERO, BANDIT, FAR = Unit.Get("hero"), Unit.Get("bandit"), Region.Get("far")
+Event.On(Enum.Event.MatchStart, function() Objective.Begin("reach") end)
+Event.On(Enum.Event.Tick, function()
+  if HERO:IsInRegion(FAR) and not Store.Get("reached") then
+    Store.Set("reached", true)
+    Objective.Complete("reach")
   end
-  if mission.get("reached") and not mission.alive("bandit") then mission.win() end
-end"#;
+  if Store.Get("reached") and not BANDIT:IsAlive() then Match.Win() end
+end)"#;
 
 const PLAN: &str = r#"
-say("off to the far gate")
-hero{"hero"}
-local arrived = go(100, 58)
+Say("off to the far gate")
+Hero{"hero"}
+local arrived = Go(100, 58)
 assert(arrived, "never arrived")
-assert(wait_objective("reach", 5), "not reached")
-assert(alive("bandit") == true, "the bandit should be in sight")
-click("statue", 2)
-attack("bandit")
-say("army", army())
-wait_until(function() return false end, 30)
+assert(WaitObjective("reach", 5), "not reached")
+assert(IsAlive("bandit") == true, "the bandit should be in sight")
+Click("statue", 2)
+Attack("bandit")
+Say("army", GetArmySize())
+WaitUntil(function() return false end, 30)
 "#;
 
 fn far_gate() -> Mission {
@@ -136,28 +137,28 @@ fn a_plan_reaches_no_clock_randomness_or_unordered_tables() {
 #[test]
 fn plan_errors_name_their_line_and_endless_loops_stop() {
     assert_eq!(
-        failure("wait(0.1)\nattack('nobody')"),
-        "autoplay.lua:2: attack: the map places no nobody"
+        failure("Wait(0.1)\nAttack('nobody')"),
+        "autoplay.lua:2: Attack: the map places no nobody"
     );
     let error = failure("while true do end");
     assert!(error.contains("two million instructions"), "{error}");
-    assert!(Autoplay::new("go(", Arc::new(far_gate().map())).is_err());
+    assert!(Autoplay::new("Go(", Arc::new(far_gate().map())).is_err());
 }
 
 /// While a cinematic holds the match, the plan waits and sends nothing.
 #[test]
 fn the_plan_waits_out_a_cinematic() {
     let script = r#"
-function on_start() mission.play("intro") end
-function scenes.intro()
-  mission.cinematic(true)
-  mission.wait(2)
-  mission.cinematic(false)
+Event.On(Enum.Event.MatchStart, function() Scene.Play("intro") end)
+function Scenes.intro()
+  Scene.SetCinematic(true)
+  Scene.Wait(2)
+  Scene.SetCinematic(false)
 end"#;
     let mut fixture = Mission::new(script);
     fixture.entities[0]["definition"] = json!("unit.captain");
     let mut world = fixture.world();
-    let mut autoplay = Autoplay::new("go(80, 60)", Arc::new(fixture.map())).unwrap();
+    let mut autoplay = Autoplay::new("Go(80, 60)", Arc::new(fixture.map())).unwrap();
     world.step();
     let mut first = None;
     for _ in 0..200 {

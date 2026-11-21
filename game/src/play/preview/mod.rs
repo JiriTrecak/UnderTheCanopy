@@ -4,15 +4,17 @@
 //! `canopy-scenes`, "Seeing it"). `--scene list` prints the mission's scenes; `--scene all`
 //! plays each into its own folder of `--out`, and `--sheet` adds one sheet of them all.
 //!
-//! The opening (the scene `on_start` plays) plays as a new mission starts. Any other scene
-//! plays mid-mission, so the preview stages it as the mission would reach it: the opening
-//! is skipped, and then
-//! - the script-activated units the scene names, and those the script spawns just before
-//!   it plays the scene, appear;
-//! - the variables the script sets just before it plays the scene are set, and the ones
-//!   the scene reads but nothing set get a default: a unit's position for the variables
-//!   the script fills from `mission.position`, else `true` (the scene's main branch);
-//!   `--set` overrides any;
+//! The opening (the scene a `MatchStart` handler plays) plays as a new mission starts. Any
+//! other scene plays mid-mission, so the preview stages it as the mission would reach it:
+//! the opening is skipped, and then
+//! - the script-activated units the scene names (by `Unit.Get("…")` or a handle the script
+//!   binds at its top level), and those the script spawns just before it plays the scene,
+//!   appear; the units the condition that plays it needs gone (`not UNIT:IsAlive()`, the
+//!   one unit of a `UnitDied` handler's filter) fall;
+//! - the store keys the script sets just before it plays the scene are set, and the ones
+//!   the scene reads (`Store.Get`) but nothing set get a default: a unit's position for
+//!   the keys the script fills from `UNIT:GetPosition()`, else `true` (the scene's main
+//!   branch); `--set` overrides any;
 //! - the objectives the scene completes or fails are active;
 //! - a dry run of the scene up to its first line learns where it walks its cast; each
 //!   unit then starts a few cells short of that mark (or on it), so the scene's walks are
@@ -38,7 +40,8 @@ use canopy_sim::{
     mission::{
         CAMPAIGN_PLAYER, MissionEffect, MissionState,
         cinema::{Pose, SceneMove, ScenePlay},
-        state::{ObjectiveState, Variable},
+        sandbox::Scalar,
+        state::ObjectiveState,
     },
     spatial::Spot,
 };
@@ -116,10 +119,10 @@ pub fn run(
     let source = script(paths, map)?;
     let scenes = lua::scenes(&source);
     if scene == "list" {
-        let opening = opening(&source);
+        let opening = lua::opening(&source);
         for name in &scenes {
             let note = if opening.contains(name) {
-                "  (on_start plays it)"
+                "  (MatchStart plays it)"
             } else {
                 ""
             };
@@ -129,7 +132,7 @@ pub fn run(
     }
     if scene != "all" && !scenes.iter().any(|s| s == scene) {
         bail!(
-            "{map} has no scenes.{scene} (scenes: {})",
+            "{map} has no Scenes.{scene} (scenes: {})",
             scenes.join(", ")
         );
     }
@@ -211,7 +214,7 @@ impl Mission<'_> {
         let frames = preview(options, self.paths, map, self.source, scene, out, size)?;
         if let Some(painter) = painter.as_mut().filter(|_| options.sheet) {
             let tiles: Vec<_> = frames.iter().enumerate().map(|(i, f)| f.tile(i)).collect();
-            let title = format!("{} · scenes.{scene}", map_name(map));
+            let title = format!("{} · Scenes.{scene}", map_name(map));
             let file = out.join("sheet.png");
             sheet::contact(painter, &title, &tiles, 3, 640, aspect(size), &file)?;
             println!("{}", file.display());
@@ -220,7 +223,7 @@ impl Mission<'_> {
             return Ok(frames);
         };
         if !lua::scenes(old_source).iter().any(|s| s == scene) {
-            eprintln!("{map} had no scenes.{scene} at {rev}: no pairs");
+            eprintln!("{map} had no Scenes.{scene} at {rev}: no pairs");
             return Ok(frames);
         }
         let painter = painter.as_mut().expect("a painter for pairs");
@@ -230,7 +233,7 @@ impl Mission<'_> {
         )?;
         if options.sheet {
             let tiles: Vec<_> = old.iter().enumerate().map(|(i, f)| f.tile(i)).collect();
-            let title = format!("{} at {rev} · scenes.{scene}", map_name(map));
+            let title = format!("{} at {rev} · Scenes.{scene}", map_name(map));
             let file = before.join("sheet.png");
             sheet::contact(painter, &title, &tiles, 3, 640, aspect(size), &file)?;
         }
@@ -274,11 +277,6 @@ fn script(paths: &Paths, map: &str) -> Result<String> {
         .with_context(|| format!("{map} is not a mission"))
 }
 
-/// The scenes `on_start` plays.
-fn opening(source: &str) -> Vec<String> {
-    lua::body(source, "on_start").map_or_else(Vec::new, |b| lua::calls(b, "play"))
-}
-
 fn map_name(map: &str) -> String {
     Path::new(map)
         .file_stem()
@@ -310,10 +308,10 @@ fn preview(
     size: [u32; 2],
 ) -> Result<Vec<Frame>> {
     let _span = tracing::info_span!("scene_preview", scene).entered();
-    let opening = opening(source).iter().any(|s| s == scene);
+    let opening = lua::opening(source).iter().any(|s| s == scene);
     let exploration = (!opening).then_some(canopy_content::map::Exploration::Explored);
     let mut rig = Rig::new(options, paths, map, size, false, exploration)?;
-    // `on_start`.
+    // `MatchStart`.
     rig.step()?;
     mission(&rig.game.world)?;
     if playing(&rig.game.world).as_deref() != Some(scene) {
@@ -390,14 +388,14 @@ fn preview(
             keep(&rig, out, &mut frames, picture, Some(line))?;
         }
         if let Some(error) = &failed {
-            eprintln!("the mission script stopped during scenes.{scene}: {error}");
+            eprintln!("the mission script stopped during Scenes.{scene}: {error}");
         }
         if over {
             break;
         }
         if elapsed > LONGEST {
             eprintln!(
-                "scenes.{scene} still plays after {} s: stopped",
+                "Scenes.{scene} still plays after {} s: stopped",
                 LONGEST / 40
             );
             break;
@@ -407,7 +405,7 @@ fn preview(
     }
 
     let mut text = format!(
-        "# scenes.{scene} of {map}: frame, tick (the clock `--tick` takes), game tick, speaker, line, camera\n"
+        "# Scenes.{scene} of {map}: frame, tick (the clock `--tick` takes), game tick, speaker, line, camera\n"
     );
     for (i, f) in frames.iter().enumerate() {
         let (speaker, line) = f
@@ -578,16 +576,17 @@ fn unit<'a>(world: &'a World, placement: &str) -> Option<&'a canopy_sim::entity:
 /// Stages `scene` mid-mission (the module's list) and starts it.
 fn stage(rig: &mut Rig, source: &str, scene: &str, overrides: &[(String, String)]) -> Result<()> {
     let world = &mut rig.game.world;
-    let body = lua::body(source, &format!("scenes.{scene}"))
-        .with_context(|| format!("no scenes.{scene}"))?;
+    let body = lua::scene(source, scene).with_context(|| format!("no Scenes.{scene}"))?;
     let script = world.mission().context("not a mission")?.script.clone();
     let lead = lua::lead(source, scene);
+    let handles = lua::handles(source);
+    let named = lua::mentions(body, &handles);
 
     // The cast the script makes appear.
-    let spawned_by_scene = lua::calls(body, "mission.spawn");
+    let spawned_by_scene = lua::unit_calls(body, "Spawn", &handles);
     let spawned = &mission(world)?.spawned;
     let mut spawns: Vec<String> = Vec::new();
-    for id in lead.spawns.iter().chain(&lua::literals(body)) {
+    for id in lead.spawns.iter().chain(&named) {
         let scripted = script
             .placement(id)
             .is_some_and(|p| p.activation == Some(Activation::Script));
@@ -610,11 +609,11 @@ fn stage(rig: &mut Rig, source: &str, scene: &str, overrides: &[(String, String)
 
     // Objectives: the ones the scene ends are under way, the ones it begins are not yet,
     // and when it begins a primary one, no other primary one is under way.
-    let ended: Vec<String> = lua::calls(body, "mission.complete_objective")
+    let ended: Vec<String> = lua::calls(body, "Objective.Complete")
         .into_iter()
-        .chain(lua::calls(body, "mission.fail_objective"))
+        .chain(lua::calls(body, "Objective.Fail"))
         .collect();
-    let begun = lua::calls(body, "mission.begin_objective");
+    let begun = lua::calls(body, "Objective.Begin");
     let advances = script
         .objectives()
         .iter()
@@ -637,25 +636,25 @@ fn stage(rig: &mut Rig, source: &str, scene: &str, overrides: &[(String, String)
         })
         .collect();
 
-    // Variables.
+    // The store.
     let positions = lua::position_variables(source);
-    let reads = lua::calls(body, "mission.get");
+    let reads = lua::calls(body, "Store.Get");
     let tick = world.state().tick;
-    let mut values: BTreeMap<String, Option<Variable>> = BTreeMap::new();
+    let mut values: BTreeMap<String, Option<Scalar>> = BTreeMap::new();
     for (name, value) in &lead.sets {
         let value = match value {
             lua::Value::Nil => None,
-            lua::Value::Boolean(b) => Some(Variable::Boolean(*b)),
-            lua::Value::Integer(n) => Some(Variable::Integer(*n)),
-            lua::Value::Number(n) => Some(Variable::Number(*n)),
-            lua::Value::Text(t) => Some(Variable::String(t.clone())),
-            lua::Value::Alive(u) => Some(Variable::Boolean(unit(world, u).is_some())),
-            lua::Value::Met => Some(Variable::Boolean(true)),
-            lua::Value::Tick => Some(Variable::Integer(i64::from(tick))),
+            lua::Value::Boolean(b) => Some(Scalar::Boolean(*b)),
+            lua::Value::Integer(n) => Some(Scalar::Integer(*n)),
+            lua::Value::Number(n) => Some(Scalar::Number(*n)),
+            lua::Value::Text(t) => Some(Scalar::String(t.clone())),
+            lua::Value::Alive(u) => Some(Scalar::Boolean(unit(world, u).is_some())),
+            lua::Value::Met => Some(Scalar::Boolean(true)),
+            lua::Value::Tick => Some(Scalar::Integer(i64::from(tick))),
         };
         values.insert(name.clone(), value);
     }
-    let set = &mission(world)?.variables;
+    let set = &mission(world)?.store;
     // The units whose positions the scene reads.
     let mut placed_by: Vec<String> = Vec::new();
     for name in &reads {
@@ -669,7 +668,7 @@ fn stage(rig: &mut Rig, source: &str, scene: &str, overrides: &[(String, String)
                 }
             }
             None => {
-                values.insert(name.clone(), Some(Variable::Boolean(true)));
+                values.insert(name.clone(), Some(Scalar::Boolean(true)));
             }
         }
     }
@@ -682,8 +681,8 @@ fn stage(rig: &mut Rig, source: &str, scene: &str, overrides: &[(String, String)
         .iter()
         .filter(|p| placed_by.contains(&p.unit) && !overridden.contains(&p.variable.as_str()))
         .collect();
-    let fill = |world: &mut World, values: &BTreeMap<String, Option<Variable>>| {
-        let at: Vec<(String, Option<Variable>)> = positioned
+    let fill = |world: &mut World, values: &BTreeMap<String, Option<Scalar>>| {
+        let at: Vec<(String, Option<Scalar>)> = positioned
             .iter()
             .filter_map(|p| {
                 // A unit gone keeps the value it had.
@@ -693,7 +692,7 @@ fn stage(rig: &mut Rig, source: &str, scene: &str, overrides: &[(String, String)
                 } else {
                     e.position.y
                 };
-                let value = Variable::Number(f64::from(milli) / f64::from(Milli::CELL));
+                let value = Scalar::Number(f64::from(milli) / f64::from(Milli::CELL));
                 Some((p.variable.clone(), Some(value)))
             })
             .collect();
@@ -703,10 +702,10 @@ fn stage(rig: &mut Rig, source: &str, scene: &str, overrides: &[(String, String)
         for (name, value) in values.iter().map(|(n, v)| (n.clone(), v.clone())).chain(at) {
             match value {
                 Some(value) => {
-                    m.variables.insert(name, value);
+                    m.store.insert(name, value);
                 }
                 None => {
-                    m.variables.remove(&name);
+                    m.store.remove(&name);
                 }
             }
         }
@@ -796,12 +795,12 @@ fn stage(rig: &mut Rig, source: &str, scene: &str, overrides: &[(String, String)
                 .state()
                 .mission
                 .as_ref()
-                .and_then(|m| m.variables.get(&p.variable));
+                .and_then(|m| m.store.get(&p.variable));
             format!("{}={}", p.variable, show(value))
         }))
         .collect();
     println!(
-        "staged scenes.{scene}: spawned [{}], felled [{}], placed [{}], set [{}]",
+        "staged Scenes.{scene}: spawned [{}], felled [{}], placed [{}], set [{}]",
         spawns.join(", "),
         lead.gone.join(", "),
         placed.join(", "),
@@ -811,7 +810,7 @@ fn stage(rig: &mut Rig, source: &str, scene: &str, overrides: &[(String, String)
     // The player's camera looks at the cast, as it would have followed them there: where
     // the scene walks or puts them, else the first unit it names.
     if focus.is_empty()
-        && let Some(e) = lua::literals(body).iter().find_map(|id| unit(world, id))
+        && let Some(e) = named.iter().find_map(|id| unit(world, id))
     {
         focus.push(e.position);
     }
@@ -825,26 +824,28 @@ fn stage(rig: &mut Rig, source: &str, scene: &str, overrides: &[(String, String)
     Ok(())
 }
 
-fn show(value: Option<&Variable>) -> String {
+fn show(value: Option<&Scalar>) -> String {
     match value {
         None => "nil".into(),
-        Some(Variable::Boolean(b)) => b.to_string(),
-        Some(Variable::Integer(n)) => n.to_string(),
-        Some(Variable::Number(n)) => format!("{n:.1}"),
-        Some(Variable::String(s)) => format!("{s:?}"),
+        Some(Scalar::Boolean(b)) => b.to_string(),
+        Some(Scalar::Integer(n)) => n.to_string(),
+        Some(Scalar::Number(n)) => format!("{n:.1}"),
+        Some(Scalar::String(s)) => format!("{s:?}"),
+        Some(Scalar::Nil) => "nil".into(),
+        Some(other) => format!("{other:?}"),
     }
 }
 
 /// `--set` text as a variable: `nil` clears it.
-fn variable(text: &str) -> Option<Variable> {
+fn variable(text: &str) -> Option<Scalar> {
     Some(match text {
         "nil" => return None,
-        "true" => Variable::Boolean(true),
-        "false" => Variable::Boolean(false),
+        "true" => Scalar::Boolean(true),
+        "false" => Scalar::Boolean(false),
         _ => match (text.parse::<i64>(), text.parse::<f64>()) {
-            (Ok(n), _) => Variable::Integer(n),
-            (_, Ok(n)) => Variable::Number(n),
-            _ => Variable::String(text.to_owned()),
+            (Ok(n), _) => Scalar::Integer(n),
+            (_, Ok(n)) => Scalar::Number(n),
+            _ => Scalar::String(text.to_owned()),
         },
     })
 }
@@ -884,7 +885,7 @@ fn dry_run(world: &mut World, scene: &str) -> Result<Cast> {
     world.rewind(save).map_err(|e| anyhow!(e.0))?;
     if let Some(error) = failed {
         bail!(
-            "scenes.{scene} stops when staged: {error} (set the variables it needs with --set <name>=<value>)"
+            "Scenes.{scene} stops when staged: {error} (set the variables it needs with --set <name>=<value>)"
         );
     }
     Ok(cast)
@@ -1051,8 +1052,8 @@ mod tests {
         assert_eq!(slug("Nurse Ardi"), "nurse-ardi");
         assert_eq!(slug("Coilkeeper Vosk!"), "coilkeeper-vosk");
         assert_eq!(variable("nil"), None);
-        assert_eq!(variable("2"), Some(Variable::Integer(2)));
-        assert_eq!(variable("0.5"), Some(Variable::Number(0.5)));
-        assert_eq!(variable("road"), Some(Variable::String("road".into())));
+        assert_eq!(variable("2"), Some(Scalar::Integer(2)));
+        assert_eq!(variable("0.5"), Some(Scalar::Number(0.5)));
+        assert_eq!(variable("road"), Some(Scalar::String("road".into())));
     }
 }

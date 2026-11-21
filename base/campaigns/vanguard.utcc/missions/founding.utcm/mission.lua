@@ -1,13 +1,39 @@
--- Founding (docs/story.md, Mission 2). Each callback runs in a fresh Lua state: what lasts
--- is a mission variable (mission.get / mission.set). Scenes (docs/campaign.md "Scenes") run
--- from their top every tick and pass over the statements already done, so they branch only
--- on variables set before they start, and each ends in the state the player should find
--- (Esc skips the rest at once).
+-- Founding (docs/story.md, Mission 2). Aurelith's column reaches the glade and plants her
+-- standard; she raises a colony (a Brood Mound and a War Nest) and breaks the feral burrows
+-- on the ridge and in the den. The feral waves come at 3:00 and 4:40; after the second,
+-- Oleander arrives along the west road and joins her. On the side: the Hollow's stragglers
+-- in the south-west gullies, the hornets' hoard, the substance spring, a sleeping Alate,
+-- and places that say something when she first comes near.
+--
+-- What must last between runs is in the Store; the scenes (docs/campaign.md "Scenes") branch
+-- only on what was stored before they start, and each ends in the state the player should
+-- find (Esc skips the rest at once).
 
-local P1 = "player.1"
-local QUEEN = "unit.ants.queen"
-local ALCHEMIST = "unit.ants.royal-alchemist"
-local SECOND = 40 -- ticks
+local P1 = Player.Get(1)
+local FERALS = Player.Get(2) -- the burrows and their waves
+local OLEANDERS = Player.Get(3) -- Oleander and his porters, until they join
+
+local QUEEN = Unit.Get("queen")
+local TIV = Unit.Get("raider.1")
+local OLEANDER = Unit.Get("oleander")
+local PORTERS = {Unit.Get("porter.1"), Unit.Get("porter.2")}
+local ALATE = Unit.Get("alate-sleeper")
+local NEST_HALL = Unit.Get("colony.nest")
+local BURROWS_NE = {Unit.Get("burrow.ne.1"), Unit.Get("burrow.ne.2")}
+local BURROWS_NW = {Unit.Get("burrow.nw")}
+-- The optional ways: the Hollow's stragglers in the south-west gullies (player 4, kneeling
+-- by their snail shell until the Queen finds them) and the hornets' hoard on their plateau.
+local STRAYS = {Unit.Get("stray.1"), Unit.Get("stray.2"), Unit.Get("stray.3")}
+local HORNETS = {Unit.Get("hornets.1"), Unit.Get("hornets.2"), Unit.Get("hornets.3")}
+local HOARD = 300 -- amber
+
+local GLADE = Region.Get("glade")
+local STRAYS_SHELL = Region.Get("strays")
+local ALATE_NEAR = Region.Get("alate-near")
+
+local QUEEN_FACE = "unit.ants.queen"
+local OLEANDER_FACE = "unit.ants.royal-alchemist"
+
 -- Where things stand on the map (written by tools/maps/founding.py from the map itself).
 local at = {
   address = { 300, 380 },
@@ -45,10 +71,11 @@ local NEST = at.nest
 -- speaks to them looking south-east and the shots on her look back over the glade to the
 -- Nest (ground the column has seen: what it has not is still dark).
 local COLUMN = {
-  {"raider.1", at.raider_1}, {"raider.2", at.raider_2}, {"raider.3", at.raider_3}, {"raider.4", at.raider_4},
-  {"needler.1", at.needler_1}, {"needler.2", at.needler_2},
-  {"worker.1", at.worker_1}, {"worker.2", at.worker_2}, {"worker.3", at.worker_3}, {"worker.4", at.worker_4},
-  {"worker.5", at.worker_5},
+  {TIV, at.raider_1}, {Unit.Get("raider.2"), at.raider_2}, {Unit.Get("raider.3"), at.raider_3},
+  {Unit.Get("raider.4"), at.raider_4},
+  {Unit.Get("needler.1"), at.needler_1}, {Unit.Get("needler.2"), at.needler_2},
+  {Unit.Get("worker.1"), at.worker_1}, {Unit.Get("worker.2"), at.worker_2}, {Unit.Get("worker.3"), at.worker_3},
+  {Unit.Get("worker.4"), at.worker_4}, {Unit.Get("worker.5"), at.worker_5},
 }
 local RISE = at.rise
 local ADDRESS = at.address -- where she turns to speak to her column
@@ -56,288 +83,336 @@ local ADDRESS = at.address -- where she turns to speak to her column
 -- dark, so a shot looks down onto the glade behind its speaker.
 local LOOK_DOWN = { height = 15 }
 local MEET = {queen = at.meet_queen, oleander = at.meet_oleander, porters = {at.meet_porter_1, at.meet_porter_2}}
-local BURROWS_NE = {"burrow.ne.1", "burrow.ne.2"}
-local BURROWS_NW = {"burrow.nw"}
--- The optional ways: the Hollow's stragglers in the south-west gullies (player 4, kneeling
--- by their snail shell until the Queen finds them) and the hornets' hoard on their plateau.
-local STRAYS = {"stray.1", "stray.2", "stray.3"}
-local HORNETS = {"hornets.1", "hornets.2", "hornets.3"}
-local HOARD = 300 -- amber
 
 -- Places that say something the first time the Queen (or Oleander, once he has joined)
 -- comes near: region, speaker, portrait, line.
 local FINDS = {
-  {"sap", "speaker.aurelith", QUEEN, "line.founding.sap-from-an-old-root"},
+  {"sap", "speaker.aurelith", QUEEN_FACE, "line.founding.sap-from-an-old-root"},
   {"merchant", "speaker.pill-bug-peddler", "building.neutral.merchant", "line.founding.salves-flasks-wraps-for-cold"},
-  {"bog", "speaker.aurelith", QUEEN, "line.founding.toads-mind-their-tongues-and"},
-  {"roots", "speaker.aurelith", QUEEN, "line.founding.the-roots-here-are-awake"},
-  {"hornets", "speaker.aurelith", QUEEN, "line.founding.hornets-leave-them-be-until"},
-  {"falls", "speaker.aurelith", QUEEN, "line.founding.behind-the-water-someone-hid"},
-  {"bridge", "speaker.aurelith", QUEEN, "line.founding.one-root-across-the-ravine"},
-  {"ridge", "speaker.aurelith", QUEEN, "line.founding.their-burrows-this-is-where"},
-  {"spring", "speaker.aurelith", QUEEN, "line.founding.substance-welling-up-raw-at"},
-  {"nook", "speaker.aurelith", QUEEN, "line.founding.a-dew-spring-walled-in"},
-  {"mushrooms", "speaker.aurelith", QUEEN, "line.founding.caplings-let-the-young-warriors"},
-  {"den", "speaker.aurelith", QUEEN, "line.founding.look-at-the-pool-they"},
+  {"bog", "speaker.aurelith", QUEEN_FACE, "line.founding.toads-mind-their-tongues-and"},
+  {"roots", "speaker.aurelith", QUEEN_FACE, "line.founding.the-roots-here-are-awake"},
+  {"hornets", "speaker.aurelith", QUEEN_FACE, "line.founding.hornets-leave-them-be-until"},
+  {"falls", "speaker.aurelith", QUEEN_FACE, "line.founding.behind-the-water-someone-hid"},
+  {"bridge", "speaker.aurelith", QUEEN_FACE, "line.founding.one-root-across-the-ravine"},
+  {"ridge", "speaker.aurelith", QUEEN_FACE, "line.founding.their-burrows-this-is-where"},
+  {"spring", "speaker.aurelith", QUEEN_FACE, "line.founding.substance-welling-up-raw-at"},
+  {"nook", "speaker.aurelith", QUEEN_FACE, "line.founding.a-dew-spring-walled-in"},
+  {"mushrooms", "speaker.aurelith", QUEEN_FACE, "line.founding.caplings-let-the-young-warriors"},
+  {"den", "speaker.aurelith", QUEEN_FACE, "line.founding.look-at-the-pool-they"},
 }
 
-local function any_alive(ids)
-  for i = 1, #ids do
-    if mission.alive(ids[i]) then
+local ACTIVE, COMPLETED = Enum.Objective.Active, Enum.Objective.Completed
+
+local function any_alive(units)
+  for _, u in ipairs(units) do
+    if u:IsAlive() then
       return true
     end
   end
   return false
 end
 
-function on_start()
-  mission.fade_out(0)
-  mission.animate("alate-sleeper", "sleep", true) -- until the sneeze wakes it
-  for i = 1, #STRAYS do
-    mission.animate(STRAYS[i], "kneel", true) -- resting, until the Queen finds them
-  end
-  mission.play("opening")
+local function aurelith_says(line, seconds, cinematic)
+  Talk.Say("speaker.aurelith", QUEEN_FACE, line, {seconds = seconds, cinematic = cinematic})
 end
+
+local function oleander_says(line, seconds)
+  Talk.Say("speaker.oleander", OLEANDER_FACE, line, {seconds = seconds, actor = OLEANDER})
+end
+
+-- Whether Oleander walks with her now.
+local function joined()
+  return Store.Get("oleander-joined")
+end
+
+-- An optional objective, begun once (it may be begun by its finding or by its time).
+local function offer(id)
+  if not Objective.GetState(id) then
+    Objective.Begin(id)
+  end
+end
+
+-- Whether a beat that came due may play now: never once the mission is decided, and not
+-- while a scene plays (or, when it asks for quiet, while a line still shows): then it
+-- comes again a moment later.
+local function ready(e, quiet)
+  if Store.Get("over") then
+    return false
+  end
+  if Scene.GetPlaying() or (quiet and Talk.IsBusy()) then
+    Timer.After(0.1, e.name)
+    return false
+  end
+  return true
+end
+
+Event.On(Enum.Event.MatchStart, function()
+  Camera.FadeOut(0)
+  ALATE:Animate("sleep", true) -- until the sneeze wakes it
+  for _, stray in ipairs(STRAYS) do
+    stray:Animate("kneel", true) -- resting, until the Queen finds them
+  end
+  Scene.Play("opening")
+  Timer.After(75, "strays")
+  Timer.After(178, "ridge-warning") -- the first wave is on its way (3:00)
+  Timer.After(345, "oleander") -- after the second (4:40)
+end)
+
+-- Defeat: the Nest falls (also while a scene plays).
+Event.On(Enum.Event.UnitDied, function()
+  if Store.Get("over") then
+    return
+  end
+  Store.Set("over", true)
+  Objective.SetText("line.founding.the-nest-has-fallen")
+  Match.Lose()
+end, {units = {NEST_HALL}})
+
+-- The stragglers are offered a little after the colony is founded.
+Event.On(Enum.Event.Timer, function(e)
+  if ready(e) then
+    offer("strays")
+  end
+end, {name = "strays"})
+
+Event.On(Enum.Event.Timer, function(e)
+  if ready(e) then
+    aurelith_says("line.founding.movement-on-the-ridge-and", 6)
+  end
+end, {name = "ridge-warning"})
+
+-- Oleander comes once the stage is quiet. The Queen meets him if she is near the glade.
+Event.On(Enum.Event.Timer, function(e)
+  if ready(e, true) then
+    Store.Set("queen-near", QUEEN:IsInRegion(GLADE))
+    Scene.Play("oleander")
+  end
+end, {name = "oleander"})
+
+-- The stragglers all fallen before she reached them.
+Event.On(Enum.Event.UnitDied, function()
+  if Store.Get("over") or Store.Get("strays-done") or any_alive(STRAYS) then
+    return
+  end
+  Store.Set("strays-done", true)
+  offer("strays")
+  Objective.Fail("strays")
+end, {units = STRAYS})
 
 -- The opening: the column comes up the south road into the glade; the Queen climbs the
 -- mossy rise and plants her standard.
-function scenes.opening()
-  mission.cinematic(true)
-  mission.camera_to("arrival", 0)
-  mission.move("queen", RISE[1], RISE[2])
-  for i = 1, #COLUMN do
-    mission.move(COLUMN[i][1], COLUMN[i][2][1], COLUMN[i][2][2])
+function Scenes.opening()
+  Scene.SetCinematic(true)
+  Camera.To("arrival", 0)
+  QUEEN:IssueMove(RISE[1], RISE[2])
+  for _, member in ipairs(COLUMN) do
+    member[1]:IssueMove(member[2][1], member[2][2])
   end
-  mission.fade_in(2.5)
-  mission.camera_pan(at.pan[1], at.pan[2], 6) -- running up the road towards the glade
-  mission.wait(3)
-  mission.shot("two", "raider.1", "queen") -- Tiv running beside her, the glade before them
-  mission.speak("raider.1", "line.founding.my-queen-the-glade-just", nil, "speaker.tiv")
-  mission.camera_to("glade-mouth", 3)
-  mission.wait_arrived("queen")
-  mission.face("queen", ADDRESS[1], ADDRESS[2])
-  mission.wait_arrived("raider.1")
-  mission.face("raider.1", RISE[1], RISE[2])
-  mission.wait_facing()
-  mission.shot("wide", "queen", { height = 22 }) -- on the rise, the glade behind her
-  mission.animate("queen", "spell")
-  if fx.standard_planted then
-    mission.effect_at("standard", fx.standard_planted, at.standard[1], at.standard[2])
-  end
-  mission.speak("queen", "line.founding.here-we-start-again-and", nil, "speaker.aurelith")
-  mission.shot("over", "queen", "raider.1") -- past her onto Tiv (a single from the ring sees moss)
-  mission.speak("raider.1", "line.founding.and-if-the-brood-that", nil, "speaker.tiv")
-  mission.shot("single", "queen", LOOK_DOWN)
-  mission.speak("queen", "line.founding.then-they-find-us-ready", nil, "speaker.aurelith")
-  mission.camera_to("glade-wide", 3)
-  mission.wait(1.5)
-  mission.begin_objective("colony")
-  mission.cinematic(false)
-  mission.camera_reset(1.5, NEST[1], NEST[2] + 16)
+  Camera.FadeIn(2.5)
+  Camera.Pan(at.pan[1], at.pan[2], 6) -- running up the road towards the glade
+  Scene.Wait(3)
+  Camera.Shot(Enum.Shot.Two, {TIV, QUEEN}) -- Tiv running beside her, the glade before them
+  Talk.Speak(TIV, "line.founding.my-queen-the-glade-just", {speaker = "speaker.tiv"})
+  Camera.To("glade-mouth", 3)
+  Scene.WaitArrived(QUEEN)
+  QUEEN:IssueFace(ADDRESS[1], ADDRESS[2])
+  Scene.WaitArrived(TIV)
+  TIV:IssueFace(RISE[1], RISE[2])
+  Scene.WaitFacing()
+  Camera.Shot(Enum.Shot.Wide, {QUEEN}, { height = 22 }) -- on the rise, the glade behind her
+  QUEEN:Animate("spell")
+  Effect.Play("standard", fx.standard_planted, at.standard[1], at.standard[2])
+  Talk.Speak(QUEEN, "line.founding.here-we-start-again-and", {speaker = "speaker.aurelith"})
+  Camera.Shot(Enum.Shot.Over, {QUEEN, TIV}) -- past her onto Tiv (a single from the ring sees moss)
+  Talk.Speak(TIV, "line.founding.and-if-the-brood-that", {speaker = "speaker.tiv"})
+  Camera.Shot(Enum.Shot.Single, {QUEEN}, LOOK_DOWN)
+  Talk.Speak(QUEEN, "line.founding.then-they-find-us-ready", {speaker = "speaker.aurelith"})
+  Camera.To("glade-wide", 3)
+  Scene.Wait(1.5)
+  Objective.Begin("colony")
+  Scene.SetCinematic(false)
+  Camera.Reset(1.5, NEST[1], NEST[2] + 16)
 end
 
 -- After the second wave: Oleander comes along the west road with his porters. The Queen
--- meets him when she is near the glade, else speaks from afar ("queen-near", set before).
-function scenes.oleander()
-  mission.ai_waves(2, false)
-  mission.cinematic(true)
-  mission.fade_out(0.6)
-  mission.wait(0.6)
-  mission.ai_wake(3)
-  mission.camera_to("west-road", 0)
-  mission.move("oleander", MEET.oleander[1], MEET.oleander[2])
-  mission.move("porter.1", MEET.porters[1][1], MEET.porters[1][2])
-  mission.move("porter.2", MEET.porters[2][1], MEET.porters[2][2])
-  if mission.get("queen-near") then
-    mission.move("queen", MEET.queen[1], MEET.queen[2])
+-- meets him when she is near the glade, else speaks from afar ("queen-near", stored before).
+function Scenes.oleander()
+  local near = Store.Get("queen-near")
+  Ai.SetWaves(FERALS, false)
+  Scene.SetCinematic(true)
+  Camera.FadeOut(0.6)
+  Scene.Wait(0.6)
+  Ai.Wake(OLEANDERS)
+  Camera.To("west-road", 0)
+  OLEANDER:IssueMove(MEET.oleander[1], MEET.oleander[2])
+  PORTERS[1]:IssueMove(MEET.porters[1][1], MEET.porters[1][2])
+  PORTERS[2]:IssueMove(MEET.porters[2][1], MEET.porters[2][2])
+  if near then
+    QUEEN:IssueMove(MEET.queen[1], MEET.queen[2])
   end
-  mission.fade_in(1.2)
-  mission.wait(1.5)
+  Camera.FadeIn(1.2)
+  Scene.Wait(1.5)
   -- The shot follows him down the road (the west is unexplored: his own sight lights it).
-  mission.shot("wide", "oleander")
-  mission.speak("oleander", "line.founding.majesty-hold-your-stings-it", nil, "speaker.oleander")
-  mission.wait_arrived("oleander")
-  local near = mission.get("queen-near")
+  Camera.Shot(Enum.Shot.Wide, {OLEANDER})
+  Talk.Speak(OLEANDER, "line.founding.majesty-hold-your-stings-it", {speaker = "speaker.oleander"})
+  Scene.WaitArrived(OLEANDER)
   -- His lines on him (she stands a head taller: over her shoulder looks down on him), hers
   -- over his shoulder; from afar, the Queen speaks over him.
   local function on_oleander(kind)
     if near and kind == "two" then
-      mission.shot("two", "oleander", "queen")
+      Camera.Shot(Enum.Shot.Two, {OLEANDER, QUEEN})
     else
-      mission.shot("single", "oleander", { height = 11 })
+      Camera.Shot(Enum.Shot.Single, {OLEANDER}, { height = 11 })
     end
   end
   if near then
-    mission.wait_arrived("queen")
-    mission.face("queen", MEET.oleander[1], MEET.oleander[2])
-    mission.face("oleander", MEET.queen[1], MEET.queen[2])
-    mission.wait_facing()
+    Scene.WaitArrived(QUEEN)
+    QUEEN:IssueFace(MEET.oleander[1], MEET.oleander[2])
+    OLEANDER:IssueFace(MEET.queen[1], MEET.queen[2])
+    Scene.WaitFacing()
   else
-    mission.face("oleander", NEST[1], NEST[2])
-    mission.wait_facing()
+    OLEANDER:IssueFace(NEST[1], NEST[2])
+    Scene.WaitFacing()
   end
   on_oleander()
-  mission.speak("oleander", "line.founding.i-had-your-letter-i", nil, "speaker.oleander")
+  Talk.Speak(OLEANDER, "line.founding.i-had-your-letter-i", {speaker = "speaker.oleander"})
   if near then
-    mission.shot("over", "oleander", "queen")
-    mission.speak("queen", "line.founding.then-tell-me-it-can", nil, "speaker.aurelith")
+    Camera.Shot(Enum.Shot.Over, {OLEANDER, QUEEN})
+    Talk.Speak(QUEEN, "line.founding.then-tell-me-it-can", {speaker = "speaker.aurelith"})
   else
-    mission.say("speaker.aurelith", QUEEN, "line.founding.then-tell-me-it-can", 5, true)
-    mission.wait_line()
+    aurelith_says("line.founding.then-tell-me-it-can", 5, true)
+    Scene.WaitLine()
   end
   on_oleander("two")
-  mission.speak("oleander", "line.founding.not-by-ants-not-yet", nil, "speaker.oleander")
+  Talk.Speak(OLEANDER, "line.founding.not-by-ants-not-yet", {speaker = "speaker.oleander"})
   if near then
-    mission.shot("single", "queen", LOOK_DOWN)
-    mission.animate("queen", "spell")
-    mission.speak("queen", "line.founding.then-we-will-learn-their", nil, "speaker.aurelith")
+    Camera.Shot(Enum.Shot.Single, {QUEEN}, LOOK_DOWN)
+    QUEEN:Animate("spell")
+    Talk.Speak(QUEEN, "line.founding.then-we-will-learn-their", {speaker = "speaker.aurelith"})
   else
-    mission.say("speaker.aurelith", QUEEN, "line.founding.then-we-will-learn-their", 5, true)
-    mission.wait_line()
+    aurelith_says("line.founding.then-we-will-learn-their", 5, true)
+    Scene.WaitLine()
   end
   -- He answers on his own shot, and the camera goes to the spring as he names it.
   on_oleander()
-  mission.say("speaker.oleander", ALCHEMIST, "line.founding.gladly-and-you-have-a", 7.5, false, "oleander")
-  mission.wait(2)
-  mission.camera_to("spring", 3)
-  mission.wait_line()
-  mission.transfer("oleander", P1)
-  mission.transform("porter.1", "unit.ants.settler", P1)
-  mission.transform("porter.2", "unit.ants.settler", P1)
-  mission.set("oleander-joined", true)
-  mission.ai_waves(2, true)
-  mission.begin_objective("spring")
-  mission.cinematic(false)
-  mission.camera_reset(1.5, MEET.oleander[1], MEET.oleander[2])
+  oleander_says("line.founding.gladly-and-you-have-a", 7.5)
+  Scene.Wait(2)
+  Camera.To("spring", 3)
+  Scene.WaitLine()
+  OLEANDER:SetOwner(P1)
+  for _, porter in ipairs(PORTERS) do
+    porter:Transform("unit.ants.settler", P1)
+  end
+  Store.Set("oleander-joined", true)
+  Ai.SetWaves(FERALS, true)
+  Objective.Begin("spring")
+  Scene.SetCinematic(false)
+  Camera.Reset(1.5, MEET.oleander[1], MEET.oleander[2])
 end
 
 -- Victory: both burrow sites have fallen. Whoever speaks is framed where the fighting left
--- them ("qx"/"ox" set as the scene starts while they live; on_tick sets them).
-function scenes.victory()
-  mission.cinematic(true)
+-- them ("qx"/"ox", stored as the scene starts while they live).
+function Scenes.victory()
+  Scene.SetCinematic(true)
   -- Together when they stand close: turned to each other, she over his shoulder.
   local both = false
-  if mission.get("qx") and mission.get("ox") then
-    local qx, qy, ox, oy = mission.get("qx"), mission.get("qy"), mission.get("ox"), mission.get("oy")
+  if Store.Get("qx") and Store.Get("ox") then
+    local qx, qy, ox, oy = Store.Get("qx"), Store.Get("qy"), Store.Get("ox"), Store.Get("oy")
     both = (qx - ox) * (qx - ox) + (qy - oy) * (qy - oy) < 30 * 30
     if both then
-      mission.face("queen", ox, oy)
-      mission.face("oleander", qx, qy)
-      mission.wait_facing()
+      QUEEN:IssueFace(ox, oy)
+      OLEANDER:IssueFace(qx, qy)
+      Scene.WaitFacing()
     end
   end
-  if mission.get("qx") then
+  if Store.Get("qx") then
     if both then
-      mission.shot("over", "oleander", "queen")
+      Camera.Shot(Enum.Shot.Over, {OLEANDER, QUEEN})
     else
-      mission.shot("single", "queen", LOOK_DOWN)
+      Camera.Shot(Enum.Shot.Single, {QUEEN}, LOOK_DOWN)
     end
-    mission.speak("queen", "line.founding.the-burrows-are-broken-the", nil, "speaker.aurelith")
+    Talk.Speak(QUEEN, "line.founding.the-burrows-are-broken-the", {speaker = "speaker.aurelith"})
   else
-    mission.camera_to("glade-wide", 0)
-    mission.say("speaker.aurelith", QUEEN, "line.founding.the-burrows-are-broken-the", 4, false)
-    mission.wait_line()
+    Camera.To("glade-wide", 0)
+    aurelith_says("line.founding.the-burrows-are-broken-the", 4)
+    Scene.WaitLine()
   end
-  if mission.get("ox") then
+  if Store.Get("ox") then
     if both then
-      mission.shot("two", "oleander", "queen")
+      Camera.Shot(Enum.Shot.Two, {OLEANDER, QUEEN})
     else
-      mission.shot("single", "oleander", { height = 11 })
+      Camera.Shot(Enum.Shot.Single, {OLEANDER}, { height = 11 })
     end
-    mission.speak("oleander", "line.founding.then-the-beetles-are-next", nil, "speaker.oleander")
+    Talk.Speak(OLEANDER, "line.founding.then-the-beetles-are-next", {speaker = "speaker.oleander"})
   end
-  mission.camera_to("victory", 6)
-  mission.wait(4)
-  mission.fade_out(2)
-  mission.wait(2)
-  mission.win()
+  Camera.To("victory", 6)
+  Scene.Wait(4)
+  Camera.FadeOut(2)
+  Scene.Wait(2)
+  Match.Win()
 end
 
+-- The first time the Queen (or Oleander) comes near a place, it speaks.
 local function discoveries()
-  if mission.dialogue_busy() then
+  if Talk.IsBusy() then
     return
   end
-  local joined = mission.get("oleander-joined")
-  for i = 1, #FINDS do
-    local find = FINDS[i]
-    local key = "found-" .. find[1]
-    if not mission.get(key) and (mission.in_region("queen", find[1]) or (joined and mission.in_region("oleander", find[1]))) then
-      mission.set(key, true)
-      if find[1] == "spring" and joined then
-        mission.say("speaker.oleander", ALCHEMIST, "line.founding.look-at-it-shine-raw", 7, false, "oleander")
+  for _, find in ipairs(FINDS) do
+    local id = find[1]
+    local key = "found-" .. id
+    local region = Region.Get(id)
+    if not Store.Get(key) and (QUEEN:IsInRegion(region) or (joined() and OLEANDER:IsInRegion(region))) then
+      Store.Set(key, true)
+      if id == "spring" and joined() then
+        oleander_says("line.founding.look-at-it-shine-raw", 7)
       else
-        mission.say(find[2], find[3], find[4], 7, false)
+        Talk.Say(find[2], find[3], find[4], {seconds = 7})
       end
       return
     end
   end
 end
 
--- An optional objective, begun once (it may be begun by its finding or by its time).
-local function offer(id)
-  local key = "offered-" .. id
-  if not mission.get(key) then
-    mission.set(key, true)
-    mission.begin_objective(id)
-  end
-end
-
--- The Hollow's stragglers: offered a little after the colony is founded; when the Queen
--- (or Oleander) reaches them, they stand and join her.
+-- The Hollow's stragglers: when the Queen (or Oleander) reaches them, they stand and join her.
 local function stragglers()
-  if mission.get("strays-done") then
+  if Store.Get("strays-done") then
     return false
   end
-  if not mission.get("offered-strays") and mission.tick() >= 75 * SECOND then
-    offer("strays")
-    return true
-  end
-  local alive = {}
-  for i = 1, #STRAYS do
-    if mission.alive(STRAYS[i]) then
-      alive[#alive + 1] = STRAYS[i]
-    end
-  end
-  if #alive == 0 then
-    mission.set("strays-done", true)
-    offer("strays")
-    mission.fail_objective("strays")
-    return true
-  end
   local finder = nil
-  if mission.alive("queen") and mission.in_region("queen", "strays") then
-    finder = "queen"
-  elseif mission.get("oleander-joined") and mission.alive("oleander") and mission.in_region("oleander", "strays") then
-    finder = "oleander"
+  if QUEEN:IsAlive() and QUEEN:IsInRegion(STRAYS_SHELL) then
+    finder = QUEEN
+  elseif joined() and OLEANDER:IsAlive() and OLEANDER:IsInRegion(STRAYS_SHELL) then
+    finder = OLEANDER
   end
   if not finder then
     return false
   end
-  mission.set("strays-done", true)
+  Store.Set("strays-done", true)
   offer("strays")
-  local x, y = mission.position(finder)
-  for i = 1, #alive do
-    mission.transfer(alive[i], P1)
-    mission.move(alive[i], x + 4 * i - 8, y + 6)
+  local x, y = finder:GetPosition()
+  local n = 0
+  for _, stray in ipairs(STRAYS) do
+    if stray:IsAlive() then
+      n = n + 1
+      stray:SetOwner(P1)
+      stray:IssueMove(x + 4 * n - 8, y + 6)
+    end
   end
-  mission.complete_objective("strays")
+  Objective.Complete("strays")
   return true
 end
 
 -- The hornets' hoard: offered when the Queen first sees their plateau (or once the colony
 -- stands); when the last hornet falls, its amber goes to the colony (their standard drops).
 local function hoard()
-  if mission.get("hoard-done") then
-    return false
-  end
-  if not mission.get("offered-hoard") and (mission.get("found-hornets") or mission.get("colony-done")) then
+  local state = Objective.GetState("hoard")
+  if not state and (Store.Get("found-hornets") or Store.Get("colony-done")) then
     offer("hoard")
     return true
   end
-  if mission.get("offered-hoard") and not any_alive(HORNETS) then
-    mission.set("hoard-done", true)
-    mission.give_stock(P1, "item.nectar", HOARD)
-    mission.complete_objective("hoard")
+  if state == ACTIVE and not any_alive(HORNETS) then
+    P1:AddStock("item.nectar", HOARD)
+    Objective.Complete("hoard")
     return true
   end
   return false
@@ -345,105 +420,83 @@ end
 
 -- The sleeping Alate in its flower: click it, and it sneezes pollen over everyone near it.
 local function alate()
-  if mission.get("sneezed") or mission.clicks("alate-sleeper") < 3 then
+  if Store.Get("sneezed") or ALATE:GetClicks() < 3 then
     return
   end
-  mission.set("sneezed", true)
-  mission.animate("alate-sleeper", "attack")
-  if fx.alate_sneeze then
-    local x, y = mission.position("alate-sleeper")
-    mission.effect_at("sneeze", fx.alate_sneeze, x, y)
+  Store.Set("sneezed", true)
+  ALATE:Animate("attack")
+  local x, y = ALATE:GetPosition()
+  Effect.Play("sneeze", fx.alate_sneeze, x, y)
+  Talk.Say("speaker.sleeping-alate", "unit.ants.winglancer", "line.founding.hhh-hhhh-haa-choo",
+    {seconds = 4, actor = ALATE})
+  if QUEEN:IsInRegion(ALATE_NEAR) then
+    QUEEN:Recover()
   end
-  mission.say("speaker.sleeping-alate", "unit.ants.winglancer", "line.founding.hhh-hhhh-haa-choo", 4, false, "alate-sleeper")
-  if mission.in_region("queen", "alate-near") then
-    mission.recover("queen")
+  if joined() and OLEANDER:IsInRegion(ALATE_NEAR) then
+    OLEANDER:Recover()
   end
-  if mission.get("oleander-joined") and mission.in_region("oleander", "alate-near") then
-    mission.recover("oleander")
-  end
-  mission.move("alate-sleeper", at.alate_away[1], at.alate_away[2])
+  ALATE:IssueMove(at.alate_away[1], at.alate_away[2])
 end
 
-function on_tick()
-  if mission.get("over") then
+-- The mission's beats, one a run, while no scene plays.
+Event.On(Enum.Event.Tick, function()
+  if Store.Get("over") then
     return
   end
-  -- Defeat, also while a scene plays.
-  if not mission.alive("colony.nest") then
-    mission.set("over", true)
-    mission.objective("line.founding.the-nest-has-fallen")
-    mission.lose()
+  -- Defeat, also while a scene plays: the Queen fallen with no Sanctuary to raise her.
+  if not QUEEN:IsAlive() and P1:CountUnits("building.ants.sanctuary") == 0 then
+    Store.Set("over", true)
+    Objective.SetText("line.founding.aurelith-has-fallen-and-no")
+    Match.Lose()
     return
   end
-  if not mission.alive("queen") and mission.count(P1, "building.ants.sanctuary") == 0 then
-    mission.set("over", true)
-    mission.objective("line.founding.aurelith-has-fallen-and-no")
-    mission.lose()
+  if Scene.GetPlaying() then
     return
   end
-  if mission.playing() then
-    return
-  end
-  local tick = mission.tick()
   -- The colony: a Brood Mound and a War Nest.
-  if not mission.get("colony-done") and tick > 5 * SECOND and mission.count(P1, "building.ants.house") >= 1
-      and mission.count(P1, "building.ants.barracks") >= 1 then
-    mission.set("colony-done", true)
-    mission.complete_objective("colony")
-    mission.begin_objective("burrows")
-    mission.say("speaker.aurelith", QUEEN, "line.founding.the-colony-stands-now-we", 7, false)
+  if not Store.Get("colony-done") and Match.GetTime() > 5 and P1:CountUnits("building.ants.house") >= 1
+      and P1:CountUnits("building.ants.barracks") >= 1 then
+    Store.Set("colony-done", true)
+    Objective.Complete("colony")
+    Objective.Begin("burrows")
+    aurelith_says("line.founding.the-colony-stands-now-we", 7)
     return
   end
   -- The burrows.
-  if not mission.get("ne-down") and not any_alive(BURROWS_NE) then
-    mission.set("ne-down", true)
-    mission.say("speaker.aurelith", QUEEN, "line.founding.the-ridge-burrows-are-broken", 6, false)
+  if not Store.Get("ne-down") and not any_alive(BURROWS_NE) then
+    Store.Set("ne-down", true)
+    aurelith_says("line.founding.the-ridge-burrows-are-broken", 6)
     return
   end
-  if not mission.get("nw-down") and not any_alive(BURROWS_NW) then
-    mission.set("nw-down", true)
-    mission.say("speaker.aurelith", QUEEN, "line.founding.the-den-is-empty-nothing", 6, false)
+  if not Store.Get("nw-down") and not any_alive(BURROWS_NW) then
+    Store.Set("nw-down", true)
+    aurelith_says("line.founding.the-den-is-empty-nothing", 6)
     return
   end
-  if mission.get("ne-down") and mission.get("nw-down") and mission.get("colony-done") then
-    mission.complete_objective("burrows")
-    mission.set("over", true)
-    if mission.alive("queen") then
-      local x, y = mission.position("queen")
-      mission.set("qx", x)
-      mission.set("qy", y)
+  if Store.Get("ne-down") and Store.Get("nw-down") and Store.Get("colony-done") then
+    Objective.Complete("burrows")
+    Store.Set("over", true)
+    if QUEEN:IsAlive() then
+      local x, y = QUEEN:GetPosition()
+      Store.Set("qx", x)
+      Store.Set("qy", y)
     end
-    if mission.get("oleander-joined") and mission.alive("oleander") then
-      local x, y = mission.position("oleander")
-      mission.set("ox", x)
-      mission.set("oy", y)
+    if joined() and OLEANDER:IsAlive() then
+      local x, y = OLEANDER:GetPosition()
+      Store.Set("ox", x)
+      Store.Set("oy", y)
     end
-    mission.play("victory", false)
+    Scene.Play("victory", {skippable = false})
     return
   end
   -- The optional substance spring (Oleander sets it when she arrives).
-  if mission.get("oleander-joined") and not mission.get("spring-done")
-      and mission.count(P1, "building.ants.substance-well") >= 1 and not mission.dialogue_busy() then
-    mission.set("spring-done", true)
-    mission.complete_objective("spring")
-    if fx.siphon_drawn then
-      mission.effect_at("siphon", fx.siphon_drawn, at.spring[1], at.spring[2])
+  if joined() and Objective.GetState("spring") == ACTIVE
+      and P1:CountUnits("building.ants.substance-well") >= 1 and not Talk.IsBusy() then
+    Objective.Complete("spring")
+    Effect.Play("siphon", fx.siphon_drawn, at.spring[1], at.spring[2])
+    if OLEANDER:IsAlive() then
+      oleander_says("line.founding.there-drawn-not-drunk-that", 7)
     end
-    if mission.alive("oleander") then
-      mission.say("speaker.oleander", ALCHEMIST, "line.founding.there-drawn-not-drunk-that", 7, false, "oleander")
-    end
-    return
-  end
-  -- The first wave, then Oleander after the second (waves at 3:00 and 4:40).
-  if tick >= 178 * SECOND and not mission.get("warned") then
-    mission.set("warned", true)
-    mission.say("speaker.aurelith", QUEEN, "line.founding.movement-on-the-ridge-and", 6, false)
-    return
-  end
-  if tick >= 345 * SECOND and not mission.get("oleander-called") and not mission.dialogue_busy() then
-    mission.set("oleander-called", true)
-    mission.set("queen-near", mission.in_region("queen", "glade"))
-    mission.play("oleander")
     return
   end
   if stragglers() or hoard() then
@@ -451,4 +504,4 @@ function on_tick()
   end
   alate()
   discoveries()
-end
+end)

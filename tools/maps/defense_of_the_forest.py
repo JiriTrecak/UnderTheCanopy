@@ -513,6 +513,20 @@ def content():
         'building.lanes.fountain.name': 'Fountain', 'building.lanes.fountain.description': 'Heals all nearby.',
         'item.lanes.glow-of-might.name': 'Glow of Might', 'item.lanes.glow-of-might.description': '+3 damage, forever.',
         'item.lanes.glow-of-life.name': 'Glow of Life', 'item.lanes.glow-of-life.description': '+60 health, forever.',
+        'ui.defense-of-the-forest.next-wave': 'Next wave',
+        'ui.defense-of-the-forest.stats.button': 'Scores (Tab)',
+        'ui.defense-of-the-forest.stats.title': 'Scores',
+        'ui.defense-of-the-forest.stats.tooltip': 'Every hero, their kills and their gear.',
+        'ui.defense-of-the-forest.stats.record': 'Your record: Games {games} · Wins {wins} · Kills {kills} · Deaths {deaths}',
+        'ui.defense-of-the-forest.stats.hero': 'Hero',
+        'ui.defense-of-the-forest.stats.level': 'Level',
+        'ui.defense-of-the-forest.stats.kills': 'Kills',
+        'ui.defense-of-the-forest.stats.deaths': 'Deaths',
+        'ui.defense-of-the-forest.stats.nectar': 'Nectar',
+        'ui.defense-of-the-forest.stats.items': 'Items',
+        'ui.defense-of-the-forest.hero-kills': 'Hero kills',
+        'ui.defense-of-the-forest.west': 'West',
+        'ui.defense-of-the-forest.east': 'East',
         **{f'item.lanes.{name}.{k}': v for name, (title, line) in RECIPE_TEXT.items()
            for k, v in (('name', title), ('description', line))},
     }
@@ -770,15 +784,16 @@ def script(homes):
 
 
 def build(c):
-    # Recorded art and sound (the announcer's voice) outlive a rebuild.
+    # Recorded art and sound (the announcer's voice) and the map's interface outlive a
+    # rebuild.
     keep = os.path.join(os.path.dirname(PACKAGE), '.' + M + '-keep')
     if os.path.isdir(PACKAGE):
-        for sub in ('assets', 'sounds'):
+        for sub in ('assets', 'sounds', 'ui'):
             if os.path.isdir(os.path.join(PACKAGE, sub)):
                 shutil.move(os.path.join(PACKAGE, sub), os.path.join(keep, sub))
         shutil.rmtree(PACKAGE)
     c.call('create_map', id=M, name=NAME, size=SIZE, folder='skirmish')
-    for sub in ('assets', 'sounds'):
+    for sub in ('assets', 'sounds', 'ui'):
         if os.path.isdir(os.path.join(keep, sub)):
             shutil.move(os.path.join(keep, sub), os.path.join(PACKAGE, sub))
     if os.path.isdir(keep):

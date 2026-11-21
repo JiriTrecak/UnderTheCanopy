@@ -17,12 +17,41 @@ pub const MAX_FACING: usize = 32;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MissionState {
-    /// `on_start` has run; later runs call `on_tick`.
+    /// The first run is done: `MatchStart` was heard.
     pub started: bool,
     /// Ticks the game stood still for cinematic dialogue. The lockstep clock is the game
     /// tick plus these.
     pub paused_ticks: u32,
-    pub variables: BTreeMap<String, Variable>,
+    /// What the script keeps between runs (`Store`, D202): typed values by key.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub store: BTreeMap<String, super::sandbox::Scalar>,
+    /// Running timers (`Timer.After`, `Timer.Every`), in creation order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub timers: Vec<TimerState>,
+    /// Timers created so far (each timer's creation number orders same-tick ones).
+    #[serde(default)]
+    pub timers_made: u32,
+    /// Units inside each region at the last run, by region (for `UnitEnteredRegion` and
+    /// `UnitLeftRegion`).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub inside: BTreeMap<String, Vec<String>>,
+    /// The events the script's handlers listened for at its last run: the world notes
+    /// only these.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub listening: Vec<String>,
+    /// Players the script heard were defeated (`PlayerDefeated`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub defeated: Vec<canopy_content::placement::Owner>,
+    /// The map's interface as the script set it (`UI`).
+    #[serde(default, skip_serializing_if = "super::ui::MapUi::is_empty")]
+    pub ui: super::ui::MapUi,
+    /// What the map keeps for each player across matches (`PersistentStore`, D203), by
+    /// zero-based player: loaded before the first tick, written back by the game.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub persistent: BTreeMap<u8, PlayerStore>,
+    /// The script heard that the match was decided (`MatchEnded`): it never runs again.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub ended: bool,
     /// Script-activated placements already spawned, in spawn order.
     pub spawned: Vec<String>,
     pub objective_states: BTreeMap<String, ObjectiveState>,
@@ -39,7 +68,7 @@ pub struct MissionState {
     /// Cinematic mode, shots, fades, animations and the scene in play (`cinema.rs`).
     #[serde(default, skip_serializing_if = "super::cinema::Cinema::is_empty")]
     pub cinema: super::cinema::Cinema,
-    /// How often the campaign player clicked each placed entity (`mission.clicks`).
+    /// How often the campaign player clicked each placed entity (`Unit.GetClicks`).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub clicks: BTreeMap<String, u32>,
     /// `win` and `lose` calls the world has yet to settle (`victory::settle`).
@@ -63,7 +92,7 @@ pub struct MissionState {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", tag = "kind")]
 pub enum MapEvent {
-    /// `on_death(unit, owner, definition, killer, x, y)`: the unit's script name
+    /// `UnitDied {unit, definition, owner, hero, killer, x, y}`: the unit's script name
     /// (placement or `#<n>`), its owner, its definition, the killer's player (nil: none),
     /// where it fell in cells.
     Death {
@@ -71,10 +100,13 @@ pub enum MapEvent {
         owner: canopy_content::placement::Owner,
         definition: Id,
         killer: Option<canopy_content::placement::Owner>,
+        /// The unit whose blow it was, by its script name.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        killer_unit: Option<String>,
         x: f64,
         y: f64,
     },
-    /// `on_sold(ware, buyer, shop, player)`: a shop sold to a player; the ware is the
+    /// `ItemSold {ware, buyer, shop, player}`: a shop sold to a player; the ware is the
     /// hire's name or the item's definition.
     Sold {
         ware: String,
@@ -82,6 +114,80 @@ pub enum MapEvent {
         shop: String,
         player: canopy_content::placement::Owner,
     },
+    /// A unit the script or the map made appeared (`UnitCreated`).
+    Created {
+        unit: String,
+        owner: canopy_content::placement::Owner,
+        definition: Id,
+    },
+    /// An objective started, was completed or failed (`ObjectiveChanged`).
+    Objective { id: String, state: ObjectiveState },
+    /// A hero reached a level (`HeroLeveled`).
+    Leveled {
+        unit: String,
+        owner: canopy_content::placement::Owner,
+        level: u32,
+    },
+    /// A hero picked up an item from the ground (`ItemPickedUp`), a power-up too.
+    PickedUp {
+        unit: String,
+        owner: canopy_content::placement::Owner,
+        item: Id,
+    },
+    /// A player is out of the match (`PlayerDefeated`).
+    Defeated {
+        player: canopy_content::placement::Owner,
+    },
+    /// A player pressed a node of the map's interface (`UIAction`).
+    Interface {
+        player: canopy_content::placement::Owner,
+        node: String,
+        action: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        index: Option<u32>,
+    },
+    /// The match was decided (`MatchEnded`): the winners, the winner's allies with it.
+    Ended {
+        winners: Vec<canopy_content::placement::Owner>,
+    },
+    /// A script's own event (`Event.Raise`, `Custom`).
+    Raised {
+        name: String,
+        data: super::sandbox::Scalar,
+    },
+}
+
+/// A running timer: fires `Timer` with its name and data when due, again every `every`
+/// ticks when it repeats.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TimerState {
+    pub name: String,
+    pub due: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub every: Option<u32>,
+    pub data: super::sandbox::Scalar,
+    pub made: u32,
+}
+
+/// Timers a script may run at once.
+pub const MAX_TIMERS: usize = 64;
+/// Keys the script's store may hold.
+pub const MAX_STORE: usize = 256;
+/// Keys a player's persistent store may hold.
+pub const MAX_PERSISTENT: usize = 256;
+
+/// One player's persistent store (D203).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlayerStore {
+    /// The game loaded it from the player's file and keeps what the match leaves in it;
+    /// a store a script fills without it lasts only the match.
+    #[serde(default)]
+    pub loaded: bool,
+    /// Plain values by key: numbers, text, booleans, lists and tables of them.
+    #[serde(default)]
+    pub entries: BTreeMap<String, super::sandbox::Scalar>,
 }
 
 /// A unit's route: the points it attack-moves to in turn (`walk`).
@@ -106,14 +212,22 @@ pub struct Waypoint {
 }
 
 /// Events kept between runs; later ones are dropped.
-pub const MAX_EVENTS: usize = 64;
+pub const MAX_EVENTS: usize = 256;
 
 impl Default for MissionState {
     fn default() -> Self {
         Self {
             started: false,
             paused_ticks: 0,
-            variables: BTreeMap::new(),
+            store: BTreeMap::new(),
+            timers: Vec::new(),
+            timers_made: 0,
+            inside: BTreeMap::new(),
+            listening: Vec::new(),
+            defeated: Vec::new(),
+            ui: super::ui::MapUi::default(),
+            persistent: BTreeMap::new(),
+            ended: false,
             spawned: Vec::new(),
             objective_states: BTreeMap::new(),
             objective: String::new(),

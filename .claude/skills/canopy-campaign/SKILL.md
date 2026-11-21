@@ -6,7 +6,8 @@ description: How Under the Canopy's campaigns are built and continued: the campa
 # Campaigns
 
 Read first:
-- **docs/campaign.md:** the design (D85), formats, the runtime, the campaign AI and the scene API.
+- **docs/campaign.md:** the design (D85), formats, the runtime, the campaign AI and the scenes.
+- **docs/scripting.md:** the map script API every `mission.lua` is written in (D202): namespaces, handles, `Event.On`, timers, `Store`, `function Scenes.name()`. Every function and argument is in the generated **docs/scripting-reference.md**; the spec is `crates/sim/src/mission/spec.rs`. The shipped missions' scripts are working examples.
 - **docs/story.md:** the story, the characters, the twelve-step outline per race, how missions are built, and each mission's design with "Built" notes.
 
 Load skill **canopy-scenes** for cutscenes; **canopy-maps** for the map format; **canopy-definitions**, **canopy-assets** and **canopy-icons** for new units, props and portraits.
@@ -23,7 +24,7 @@ Design rule (AGENTS.md): a new mission starts as a design in docs/story.md, agre
 | Autoplay | each mission's `autoplay.lua`; `crates/sim/src/autoplay/`; runner `crates/sim/examples/autoplay.rs` (`just autoplay`, `just campaign-test`) |
 | Probes | `crates/sim/examples/mission_walk.rs`, `crates/sim/examples/mission_playtest.rs` |
 | Campaign AI | `crates/sim/src/ai/campaign/` |
-| Mission API (Lua) | `crates/sim/src/mission/` (`api.rs`, `api/scene.rs`, `cinema.rs`) |
+| Map script API (Lua) | `crates/sim/src/mission/` (`spec.rs`, `sandbox.rs`, `api/v1.rs`, `api/scene.rs`, `cinema.rs`) |
 | The biome | `base/landscape/biomes/wood-grave.json` (the one biome, D170), mission scenery `base/scenery/underleaf/`, giants `base/scenery/giants/` |
 | Editor campaign tools | `crates/editor/src/campaign/`; MCP `campaign_steps`, `add_campaign_step`, `set_campaign_step`, `set_mission_tech`, `mission_tech_tree`, `set_mission_players` |
 
@@ -41,7 +42,7 @@ A linear list of steps:
 - Each step's outline is `outlines/<step id>.json` (`canopy_content::outline`): purpose, cast, threads, tension; a mission's kinds, pitch, pillars, objectives, beats and tabletop sketch; a cinematic's shots; concept pictures in `outlines/images/` (D111). Plain words, never text keys. Design a new mission there (and in docs/story.md) with Jiri before building its map; the editor's Outline and Read-through views show them, MCP `campaign_outline`, `campaign_read_through` and `set_campaign_outline` read and write them, `generate_image` paints pictures into them. **Skill canopy-outlines** has the format field by field and how to ideate.
 - The ant campaign's missions 4–11 stand after the line as drafts outlined from docs/story.md's table.
 
-Every word is a text key (D96; docs/campaign.md "Formats"): steps' fields name `campaign.<campaign>.<step>.<field>` in the campaign's `text/en/campaign.json`, speakers `speaker.<name>` there; objectives and script lines name `objective.<mission>.<id>.*` and `line.<mission>.<words>` in the mission's `text/en/mission.json`. Write a new line into the text file first, then name its key in the Lua (`mission.speak("queen", "line.founding.here-we-start", nil, "speaker.aurelith")`); `cargo test -p canopy-content --test campaign_format` catches a key no file holds.
+Every word is a text key (D96; docs/campaign.md "Formats"): steps' fields name `campaign.<campaign>.<step>.<field>` in the campaign's `text/en/campaign.json`, speakers `speaker.<name>` there; objectives and script lines name `objective.<mission>.<id>.*` and `line.<mission>.<words>` in the mission's `text/en/mission.json`. Write a new line into the text file first, then name its key in the Lua (`Talk.Speak(QUEEN, "line.founding.here-we-start", {speaker = "speaker.aurelith"})`); `cargo test -p canopy-content --test campaign_format` catches a key no file holds.
 
 Each step has a stable `id`, and progress records the furthest step by id. Tech is cumulative: each mission lists only what becomes `new` (or `blocked`); everything not yet new is locked. The Tech view (editor, U) shows the race's tree.
 
@@ -79,22 +80,22 @@ A mission map has:
 
 Neutral features (D87): `building.neutral.amber-cache`, `supply-crate`, `seed-pod`, `rubble` (opens a way), `sap-spring`, `dew-spring`, `merchant`. Place them with `initialState.inventory`, `lootPool` or `wares`. Items can lie on the ground as entities whose definition is the item.
 
-Maps of their own carry scripts, players, waves and rules too (D198): docs/campaign.md "Maps of their own" has the map-script functions (`create`, `units`, `walk`, `revive`, `on_death`, `on_sold` …), lobby teams, vital buildings and the hero AI.
+Maps of their own carry scripts, players, waves and rules too (D198): docs/campaign.md "Maps of their own" has what such a script leans on (`Unit.Create`, `Unit.Find`, `unit:IssueRoute`, `unit:Revive`, timers, the `UnitDied` and `ItemSold` events …), lobby teams, vital buildings and the hero AI.
 
 ## Mission players
 
 `mission.players[]`: `{player, race, team: enemy|ally, vision, color?, ai}`.
 - **ai.behaviour:** `passive` (holds its ground), `base` (mans and rebuilds), `waves` (attack lines: `after`, `every`, units, `grow`, `from: trained` or arriving at a region, `target: base | {region}`), or the held-back `skirmish`.
-- **ai options:** `dormant` (wakes with `ai_wake`), `rebuild`. The mission's AI players get free resources.
+- **ai options:** `dormant` (wakes with `Ai.Wake(player)`), `rebuild`. The mission's AI players get free resources.
 - **color:** a player-colour name or `#rrggbb`; the feral brood is `#8a7f96`. Player 1 is blue and slot 2 red by default.
-- **Script control:** `ai_waves(p, on)`, `ai_attack_now`, `ai_target`, `ai_behaviour`, `ai_wake`.
+- **Script control:** `Ai.SetWaves(P, on)`, `Ai.AttackNow(P)`, `Ai.SetTarget(P, Enum.Target.Base | Enum.Target.Nearest | region)`, `Ai.SetBehaviour(P, Enum.Behaviour.Waves)`, `Ai.Wake(P)`, with `P = Player.Get(2)`.
 
 ## Proving a mission
 
 Every change to a mission ends with its autoplay plan winning headless (docs/campaign.md "Autoplay", D93). Each mission map carries `autoplay.lua` beside `mission.lua`: a small plan that steers player 1 to victory with a player's commands (its API is in docs/campaign.md). Add only that file when you write one; it is outside the map's identity.
 - **`just autoplay <mission>`** plays one mission as its campaign starts it and prints the plan's steps, objectives, refused commands, time and outcome. `--talk` adds the mission's lines, `--seed N`, `--plan <file>` tries another plan on the map without touching it, `--verify` replays the commands alone. `AUTOPLAY_COMMANDS=1` prints every command, `AUTOPLAY_WATCH=queen` a unit's order, route and tunnel trip every 10 s.
 - **`just campaign-test`** plays every shipped plan with `--verify` (about 30 s) and fails unless all win. Run it after changing a mission, its waves or the simulation. Check new plans on several seeds (`--seed 1` to `8`): base missions run on the skirmish AI's economy and vary.
-- **Writing a plan.** Missions without a base: `hero{}` with its learn order, heal and shield, then `go`, `attack`, `pickup()` through the side places in order. Base missions: `economy(true)`, then `mass(n)` before every assault and `push`/`attack` on the targets; `keep("queen", x, z)` holds her out of an assault the mission would be lost with. Visit the side places that make the difficulty work and click the easter egg once. Every shipped side place takes the Queen (radius 3; the mission check flags a way she does not fit). A radius-3 hero stops when it brushes a standing ally within about 12 cells of a move's goal, so for an item past the army (the Hollow Brood's lantern) send her alone (`go(x, z, "hero")`, then `pickup`). An army ordered to `attack` a building behind defenders jams under them: attack-move (`go`) through first.
+- **Writing a plan.** Missions without a base: `Hero{}` with its learn order, heal and shield, then `Go`, `Attack`, `Pickup()` through the side places in order. Base missions: `Economy(true)`, then `Mass(n)` before every assault and `Push`/`Attack` on the targets; `Keep("queen", x, z)` holds her out of an assault the mission would be lost with. Visit the side places that make the difficulty work and click the easter egg once. Every shipped side place takes the Queen (radius 3; the mission check flags a way she does not fit). A radius-3 hero stops when it brushes a standing ally within about 12 cells of a move's goal, so for an item past the army (the Hollow Brood's lantern) send her alone (`Go(x, z, "hero")`, then `Pickup`). An army ordered to `Attack` a building behind defenders jams under them: attack-move (`Go`) through first.
 - **As of 2026-10-22**: The Hollow Brood wins in about 10 minutes (every objective, the caches, frog, webs, burrow, the Moonlit Hollow's lantern, wreck, survivors); Founding in 17–18 minutes on seeds 1–12 (Alate clicked); The Glass Road on seeds 1–12 in about 19–40 minutes (outposts, engineer, the parley with 30, the Queen home during the assault, the yard cleared before the Great Bastion). The old tunnel carries armies and heroes between the camp and the yard inside the station's west wall; the station's nearest bolter stands back by the War Lodge, so the far mound isn't broken at once.
 - `mission_walk` and `mission_playtest` (`crates/sim/examples`) remain for probes: `--reach "from:x,y;name:x,y"` (ground reachability only), `--human` (an idle colony against the waves), `PLAYTEST_AI=1` (the skirmish AI's decisions).
 - Don't run `ai_duels`.

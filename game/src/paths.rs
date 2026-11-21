@@ -43,6 +43,9 @@ pub const INSTALL_ID: &str = "install-id";
 pub const MULTIPLAYER_SEAT: &str = "multiplayer-seat.json";
 /// The player's progress through each campaign (`<campaign id>.json`), in the user folder.
 pub const CAMPAIGN_PROGRESS: &str = "campaigns";
+/// What maps keep for the player across matches (`<map id>.json`, D203), in the user
+/// folder.
+pub const PERSISTENT_STORES: &str = "persistent";
 
 impl Paths {
     pub fn resolve(data_override: Option<PathBuf>) -> Result<Self> {
@@ -74,6 +77,22 @@ impl Paths {
     /// The player's progress through campaign `id`.
     pub fn campaign_progress(&self, id: &str) -> PathBuf {
         self.user.join(CAMPAIGN_PROGRESS).join(format!("{id}.json"))
+    }
+
+    /// The player's persistent store for map `map` (D203); `None` for an id that is not a
+    /// plain file name.
+    pub fn persistent_store(&self, map: &str) -> Option<PathBuf> {
+        let plain = !map.is_empty()
+            && map.len() <= 120
+            && !map.starts_with('.')
+            && map
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'));
+        plain.then(|| {
+            self.user
+                .join(PERSISTENT_STORES)
+                .join(format!("{map}.json"))
+        })
     }
 
     /// The kept seat of a networked match under way.

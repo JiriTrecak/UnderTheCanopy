@@ -22,7 +22,7 @@
 //! problem. Nothing here knows any content id.
 
 use super::{
-    CAMPAIGN_PLAYER, MissionEffect, Script, cinema::ScenePlay, effect, sandbox, state::Variable,
+    CAMPAIGN_PLAYER, MissionEffect, Script, cinema::ScenePlay, effect, sandbox, sandbox::Scalar,
     systems,
 };
 use crate::{
@@ -60,36 +60,22 @@ const END_CELLS: i32 = 2;
 const SNAP_CELLS: i32 = 12;
 /// The variable the dry run sets once the cast stands: spawns from then on pass.
 const CAST: &str = "canopy_check_cast";
-/// Appended to a scene's dry run. `on_tick` does nothing, so the scene alone plays; a
+/// Put before the script's first line (on that line, so its line numbers stay) for a
+/// scene's dry run. Only `MatchStart` is heard, so the scene alone plays; a
 /// spawn of a cast member already standing passes; an objective the scene ends that no
 /// earlier scene began here begins first (the objectives start afresh for each scene).
-const DRY_RUN: &str = r#"
--- The mission check's dry run.
-do
-  local spawn = mission.spawn
-  local begin = mission.begin_objective
-  local complete = mission.complete_objective
-  local fail = mission.fail_objective
-  local begun = {}
-  mission.spawn = function(id)
-    if mission.get("canopy_check_cast") then return end
-    return spawn(id)
-  end
-  mission.begin_objective = function(id, ...)
-    begun[id] = true
-    return begin(id, ...)
-  end
-  mission.complete_objective = function(id)
-    if not begun[id] then begun[id] = true; begin(id) end
-    return complete(id)
-  end
-  mission.fail_objective = function(id)
-    if not begun[id] then begun[id] = true; begin(id) end
-    return fail(id)
-  end
-end
-function on_tick() end
-"#;
+const DRY_RUN: &str = concat!(
+    "do ",
+    "local spawn, on = Unit.Spawn, Event.On ",
+    "local begin, complete, fail = Objective.Begin, Objective.Complete, Objective.Fail ",
+    "local begun = {} ",
+    "Unit.Spawn = function(u) if Store.Get('canopy_check_cast') then return end return spawn(u) end ",
+    "Objective.Begin = function(id, ...) begun[id] = true return begin(id, ...) end ",
+    "Objective.Complete = function(id) if not begun[id] then begun[id] = true begin(id) end return complete(id) end ",
+    "Objective.Fail = function(id) if not begun[id] then begun[id] = true begin(id) end return fail(id) end ",
+    "Event.On = function(event, ...) if event == Enum.Event.MatchStart then return on(event, ...) end end ",
+    "end ",
+);
 
 /// A route the check walked.
 #[derive(Debug, Clone, PartialEq)]
@@ -198,7 +184,7 @@ pub fn check(content: &Arc<Content>, map: &UtcMap, name: &str) -> Report {
         .routes
         .sort_by(|a, b| (&a.from, &a.to).cmp(&(&b.from, &b.to)));
     report.routes.dedup();
-    report.scenes = match sandbox::scene_names(&mission.script) {
+    report.scenes = match sandbox::scene_names(&mission.script, &super::shape()) {
         Ok(names) => names,
         Err(e) => {
             report
@@ -889,10 +875,10 @@ fn widest(spatial: &Spatial, clear: &[u16], a: Spot, b: Spot) -> Option<(u32, (i
     ))
 }
 
-/// The variables the script names: `mission.get("<key>")` and `mission.set("<key>", …)`.
+/// The stored values the script names: `Store.Get("<key>")` and `Store.Set("<key>", …)`.
 fn named_variables(script: &str) -> BTreeSet<String> {
     let mut keys = BTreeSet::new();
-    for call in ["mission.get(\"", "mission.set(\""] {
+    for call in ["Store.Get(\"", "Store.Set(\""] {
         let mut rest = script;
         while let Some(at) = rest.find(call) {
             rest = &rest[at + call.len()..];
@@ -905,7 +891,7 @@ fn named_variables(script: &str) -> BTreeSet<String> {
     keys
 }
 
-/// Plays scene `scene` skipped, after `on_start` (and whatever scene it plays, skipped
+/// Plays scene `scene` skipped, after `MatchStart` (and whatever scene it plays, skipped
 /// too), with every scripted placement spawned and the objectives afresh. A variable the
 /// script reads by name that nothing has set yet stands in as player 1's lead unit's x
 /// (names ending in `x`), its y (ending in `y`), or true: what triggers set before they
@@ -917,7 +903,7 @@ fn dry_run(content: &Arc<Content>, map: &UtcMap, name: &str, scene: &str) -> Vec
     let Some(mission) = map.mission.as_mut() else {
         return findings;
     };
-    mission.script.push_str(DRY_RUN);
+    mission.script.insert_str(0, DRY_RUN);
     let keys = named_variables(&mission.script);
     let mut world = match campaign_world(content, &map) {
         Ok(world) => world,
@@ -942,7 +928,7 @@ fn dry_run(content: &Arc<Content>, map: &UtcMap, name: &str, scene: &str) -> Vec
     while let Some(opening) = playing(&world) {
         if ticks == SCENE_TICKS {
             findings.push(format!(
-                "{name}: scene `{opening}`, played by on_start, does not end when skipped."
+                "{name}: scene `{opening}`, played at the match's start, does not end when skipped."
             ));
             return findings;
         }
@@ -951,7 +937,7 @@ fn dry_run(content: &Arc<Content>, map: &UtcMap, name: &str, scene: &str) -> Vec
         ticks += 1;
     }
     if let Some(e) = error(&world) {
-        findings.push(format!("{name}: on_start stops the script: {e}"));
+        findings.push(format!("{name}: the match's start stops the script: {e}"));
         return findings;
     }
     if world.state().outcome.is_some() {
@@ -1004,19 +990,19 @@ fn dry_run(content: &Arc<Content>, map: &UtcMap, name: &str, scene: &str) -> Vec
     let tick = world.tick();
     if let Some(m) = world.state_mut().mission.as_mut() {
         for key in &keys {
-            if m.variables.contains_key(key) {
+            if m.store.contains_key(key) {
                 continue;
             }
             let value = if key.ends_with('x') {
-                Variable::Number(f64::from(lead.x) / 1000.0)
+                Scalar::Number(f64::from(lead.x) / 1000.0)
             } else if key.ends_with('y') {
-                Variable::Number(f64::from(lead.y) / 1000.0)
+                Scalar::Number(f64::from(lead.y) / 1000.0)
             } else {
-                Variable::Boolean(true)
+                Scalar::Boolean(true)
             };
-            m.variables.insert(key.clone(), value);
+            m.store.insert(key.clone(), value);
         }
-        m.variables.insert(CAST.into(), Variable::Boolean(true));
+        m.store.insert(CAST.into(), Scalar::Boolean(true));
         m.objective_states.clear();
         m.cinema.scene = Some(ScenePlay {
             name: scene.to_string(),

@@ -454,7 +454,7 @@ pub fn show(
                     let mut dormant = ai["dormant"].as_bool().unwrap_or(false);
                     if ui
                         .checkbox(&mut dormant, "Dormant")
-                        .on_hover_text("Starts with nothing until the script wakes it (ai_wake)")
+                        .on_hover_text("Starts with nothing until the script wakes it (Ai.Wake)")
                         .changed()
                     {
                         if dormant {
@@ -575,7 +575,7 @@ fn waves(
                     });
                 });
                 ui.vertical(|ui| {
-                    seconds(ui, "After", "The first wave this long after the player is active; without it, the script starts the line (ai_waves)", &mut line["after"], 120.0, drag);
+                    seconds(ui, "After", "The first wave this long after the player is active; without it, the script starts the line (Ai.SetWaves)", &mut line["after"], 120.0, drag);
                     seconds(ui, "Every", "Seconds between waves; without it, one wave only", &mut line["every"], 90.0, drag);
                     seconds(ui, "Until", "The line sends nothing from this time on", &mut line["until"], 600.0, drag);
                 });

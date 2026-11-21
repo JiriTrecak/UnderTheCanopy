@@ -43,7 +43,7 @@ const ARRIVED: f64 = 5.0;
 /// reach it.
 const SHIFTS: u32 = 6;
 const SHIFT: f64 = 4.0;
-/// `pickup()` gathers the items lying this near the hero, asking for each at most so
+/// `Pickup()` gathers the items lying this near the hero, asking for each at most so
 /// often.
 const LOOT_REACH: f64 = 7.0;
 const LOOT_TRIES: u32 = 4;
@@ -96,7 +96,7 @@ struct Standing {
     push: Option<Push>,
     heroes: Vec<HeroPlan>,
     economy: bool,
-    /// `keep(unit, x, z)`: units held apart from the army, waiting at a point.
+    /// `Keep(unit, x, z)`: units held apart from the army, waiting at a point.
     kept: Vec<(String, (f64, f64))>,
     /// Their entity ids this tick, sorted.
     kept_ids: Vec<u32>,
@@ -109,7 +109,7 @@ enum Step {
         x: f64,
         z: f64,
         attack: bool,
-        /// `go(x, z, "hero")`: the leading hero walks alone.
+        /// `Go(x, z, "hero")`: the leading hero walks alone.
         alone: Option<u32>,
         began: u32,
         idle_since: Option<u32>,
@@ -169,7 +169,7 @@ struct Push {
     least: usize,
 }
 
-/// `hero{…}`: what one hero does by itself.
+/// `Hero{…}`: what one hero does by itself.
 #[derive(Debug, Clone, Default)]
 struct HeroPlan {
     unit: String,
@@ -352,7 +352,7 @@ impl Autoplay {
         let Some(brain) = &mut self.brain else {
             return;
         };
-        // The mission may unlock tech as it goes (`mission.allow`).
+        // The mission may unlock tech as it goes (`Campaign.Allow`).
         if world.tick().is_multiple_of(10 * SECOND) {
             brain
                 .brains
@@ -436,7 +436,7 @@ fn line(state: &State, text: &str) -> String {
     format!("{:2}:{:02}  {text}", s / 60, s % 60)
 }
 
-/// The hero the plan leads with: the first of its `hero{}`s alive, else any of its heroes.
+/// The hero the plan leads with: the first of its `Hero{}`s alive, else any of its heroes.
 fn hero_lead<'a>(world: &'a World, standing: &Standing) -> Option<&'a crate::entity::Entity> {
     standing
         .heroes
@@ -1049,7 +1049,7 @@ impl Turn<'_> {
             }
             "hero" => {
                 let Some(Value::Table(spec)) = args.first() else {
-                    return Err(runtime("hero needs a table: hero{\"queen\", learn = {…}}"));
+                    return Err(runtime("Hero needs a table: Hero{\"queen\", learn = {…}}"));
                 };
                 let plan = hero_plan(spec)?;
                 self.standing.heroes.retain(|h| h.unit != plan.unit);
@@ -1057,7 +1057,7 @@ impl Turn<'_> {
                 ().into_lua_multi(lua)
             }
             "keep" => {
-                let unit = need_text(&args, 0, "keep")?;
+                let unit = need_text(&args, 0, "Keep")?;
                 self.standing.kept.retain(|(u, _)| *u != unit);
                 match (number(&args, 1), number(&args, 2)) {
                     (Some(x), Some(z)) => {
@@ -1103,7 +1103,7 @@ impl Turn<'_> {
                 ().into_lua_multi(lua)
             }
             "click" => {
-                let id = need_text(&args, 0, "click")?;
+                let id = need_text(&args, 0, "Click")?;
                 let times = number(&args, 1).unwrap_or(1.0).clamp(1.0, 20.0) as u32;
                 let target = know::placement(world, &id).filter(|e| alive(e));
                 if let Some(e) = target {
@@ -1115,13 +1115,13 @@ impl Turn<'_> {
                 target.is_some().into_lua_multi(lua)
             }
             "train" => {
-                let unit = need_text(&args, 0, "train")?;
+                let unit = need_text(&args, 0, "Train")?;
                 let count = number(&args, 1).unwrap_or(1.0).clamp(1.0, 20.0) as usize;
                 let n = self.train(&unit, count);
                 n.into_lua_multi(lua)
             }
             "research" => {
-                let id = need_text(&args, 0, "research")?;
+                let id = need_text(&args, 0, "Research")?;
                 let catalog = world.catalog();
                 let building = world.state().entities.iter().find(|e| {
                     e.owner == ME
@@ -1143,9 +1143,9 @@ impl Turn<'_> {
                 building.is_some().into_lua_multi(lua)
             }
             "build" => {
-                let definition = need_text(&args, 0, "build")?;
-                let x = need_number(&args, 1, "build")?;
-                let z = need_number(&args, 2, "build")?;
+                let definition = need_text(&args, 0, "Build")?;
+                let x = need_number(&args, 1, "Build")?;
+                let z = need_number(&args, 2, "Build")?;
                 let catalog = world.catalog();
                 let builds = |e: &&crate::entity::Entity| {
                     catalog
@@ -1184,8 +1184,8 @@ impl Turn<'_> {
                 worker.is_some().into_lua_multi(lua)
             }
             "cast" => {
-                let unit = need_text(&args, 0, "cast")?;
-                let binding = need_text(&args, 1, "cast")?;
+                let unit = need_text(&args, 0, "Cast")?;
+                let binding = need_text(&args, 1, "Cast")?;
                 let Some(caster) = know::own(world, &unit) else {
                     return false.into_lua_multi(lua);
                 };
@@ -1215,7 +1215,7 @@ impl Turn<'_> {
                 ok.into_lua_multi(lua)
             }
             "use_item" => {
-                let item = need_text(&args, 0, "use_item")?;
+                let item = need_text(&args, 0, "UseItem")?;
                 let unit = text(&args, 1).or_else(|| self.leader_id());
                 let holder = unit.as_deref().and_then(|u| know::own(world, u));
                 let slot = holder.and_then(|h| {
@@ -1235,8 +1235,8 @@ impl Turn<'_> {
                 slot.is_some().into_lua_multi(lua)
             }
             "learn" => {
-                let unit = need_text(&args, 0, "learn")?;
-                let ability = need_text(&args, 1, "learn")?;
+                let unit = need_text(&args, 0, "Learn")?;
+                let ability = need_text(&args, 1, "Learn")?;
                 let hero = know::own(world, &unit);
                 if let Some(h) = hero {
                     self.out.push(Action::LearnAbility {
@@ -1255,32 +1255,32 @@ impl Turn<'_> {
                 None => ().into_lua_multi(lua),
             },
             "alive" => {
-                let id = need_text(&args, 0, "alive")?;
+                let id = need_text(&args, 0, "IsAlive")?;
                 self.alive(&id).into_lua_multi(lua)
             }
             "position" => {
-                let id = need_text(&args, 0, "position")?;
+                let id = need_text(&args, 0, "GetPosition")?;
                 match know::placement(world, &id).filter(|e| alive(e)) {
                     Some(e) => cells(e).into_lua_multi(lua),
                     None => ().into_lua_multi(lua),
                 }
             }
             "hp" => {
-                let id = need_text(&args, 0, "hp")?;
+                let id = need_text(&args, 0, "GetHealthShare")?;
                 match know::placement(world, &id).filter(|e| alive(e)) {
                     Some(e) => know::health(world, e).into_lua_multi(lua),
                     None => ().into_lua_multi(lua),
                 }
             }
             "level" => {
-                let id = need_text(&args, 0, "level")?;
+                let id = need_text(&args, 0, "GetLevel")?;
                 match know::own(world, &id) {
                     Some(e) => stats::level(world.catalog(), e).into_lua_multi(lua),
                     None => ().into_lua_multi(lua),
                 }
             }
             "objective" => {
-                let id = need_text(&args, 0, "objective")?;
+                let id = need_text(&args, 0, "GetObjective")?;
                 let state = world
                     .state()
                     .mission
@@ -1290,7 +1290,7 @@ impl Turn<'_> {
                 state.into_lua_multi(lua)
             }
             "stock" => {
-                let item = need_text(&args, 0, "stock")?;
+                let item = need_text(&args, 0, "GetStock")?;
                 let amount = world
                     .state()
                     .wallets
@@ -1300,7 +1300,7 @@ impl Turn<'_> {
                 amount.into_lua_multi(lua)
             }
             "count" => {
-                let definition = need_text(&args, 0, "count")?;
+                let definition = need_text(&args, 0, "CountUnits")?;
                 let catalog = world.catalog();
                 let n = world
                     .state()
@@ -1393,8 +1393,8 @@ impl Turn<'_> {
         let tick = world.tick();
         let step = match kind {
             "go" => {
-                let x = need_number(args, 0, "go")?;
-                let z = need_number(args, 1, "go")?;
+                let x = need_number(args, 0, "Go")?;
+                let z = need_number(args, 1, "Go")?;
                 let how = text(args, 2);
                 let attack = how.is_none();
                 let alone = match how.as_deref() {
@@ -1405,7 +1405,7 @@ impl Turn<'_> {
                     }
                     Some(other) => {
                         return Err(runtime(format!(
-                            "go: \"{other}\" is neither \"walk\" nor \"hero\""
+                            "Go: \"{other}\" is neither \"walk\" nor \"hero\""
                         )));
                     }
                 };
@@ -1435,9 +1435,9 @@ impl Turn<'_> {
                 }
             }
             "attack" => {
-                let id = need_text(args, 0, "attack")?;
+                let id = need_text(args, 0, "Attack")?;
                 if !self.places.contains_key(&id) && know::placement(world, &id).is_none() {
-                    return Err(runtime(format!("attack: the map places no {id}")));
+                    return Err(runtime(format!("Attack: the map places no {id}")));
                 }
                 let mut target = None;
                 let kept = self.standing.kept_ids.clone();
@@ -1455,7 +1455,7 @@ impl Turn<'_> {
             "pickup" => {
                 let unit = text(args, 1)
                     .or_else(|| self.leader_id())
-                    .ok_or_else(|| runtime("pickup: no hero to carry it"))?;
+                    .ok_or_else(|| runtime("Pickup: no hero to carry it"))?;
                 match text(args, 0) {
                     Some(id) => {
                         order_pickup(world, self.places, &id, &unit, self.out);
@@ -1479,14 +1479,14 @@ impl Turn<'_> {
                 }
             }
             "wait" => {
-                let seconds = need_number(args, 0, "wait")?;
+                let seconds = need_number(args, 0, "Wait")?;
                 *self.label = format!("wait {seconds} s");
                 Step::Wait {
                     until: tick + ticks(seconds),
                 }
             }
             "objective" => {
-                let id = need_text(args, 0, "wait_objective")?;
+                let id = need_text(args, 0, "WaitObjective")?;
                 *self.label = format!("wait for {id}");
                 Step::Objective {
                     id,
@@ -1494,14 +1494,14 @@ impl Turn<'_> {
                 }
             }
             "clock" => {
-                let minutes = need_number(args, 0, "wait_clock")?;
+                let minutes = need_number(args, 0, "WaitClock")?;
                 *self.label = format!("wait until {minutes} min");
                 Step::Clock {
                     tick: ticks(minutes * 60.0),
                 }
             }
             "mass" => {
-                let n = need_number(args, 0, "mass")?.max(0.0) as usize;
+                let n = need_number(args, 0, "Mass")?.max(0.0) as usize;
                 *self.label = format!("gather {n}");
                 Step::Mass {
                     n,
@@ -1660,12 +1660,12 @@ fn objective_name(state: mission::state::ObjectiveState) -> &'static str {
     }
 }
 
-/// `hero{"queen", learn = {…}, heal = "…", heal_below = 0.6, shield = "…",
+/// `Hero{"queen", learn = {…}, heal = "…", heal_below = 0.6, shield = "…",
 /// shield_below = 0.4, potions = {…}, potion_below = 0.35, fight = {…}}`.
 fn hero_plan(spec: &Table) -> mlua::Result<HeroPlan> {
     let unit: String = spec
         .raw_get::<Option<String>>(1)?
-        .ok_or_else(|| runtime("hero{…} needs the hero's placement first: hero{\"queen\", …}"))?;
+        .ok_or_else(|| runtime("Hero{…} needs the hero's placement first: Hero{\"queen\", …}"))?;
     let list = |key: &str| -> mlua::Result<Vec<String>> {
         Ok(spec
             .raw_get::<Option<Vec<String>>>(key)?

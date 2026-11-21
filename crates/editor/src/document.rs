@@ -1693,13 +1693,17 @@ mod tests {
         let folder = Folder::new("script");
         let script = "maps/m.utcm/mission.lua";
         std::fs::create_dir_all(folder.0.join("maps/m.utcm")).unwrap();
-        std::fs::write(folder.0.join(script), "function on_start()\nend\n").unwrap();
+        std::fs::write(
+            folder.0.join(script),
+            "Event.On(Enum.Event.MatchStart, function()\nend)\n",
+        )
+        .unwrap();
         let mut store = Store::new(&folder.0);
         assert_eq!(
             store.get(script).unwrap(),
-            Some(&json!("function on_start()\nend\n"))
+            Some(&json!("Event.On(Enum.Event.MatchStart, function()\nend)\n"))
         );
-        let text = "-- \"quoted\"\nfunction on_start() end";
+        let text = "-- \"quoted\"\nEvent.On(Enum.Event.MatchStart, function() end)";
         store
             .run(
                 "Edit the script",

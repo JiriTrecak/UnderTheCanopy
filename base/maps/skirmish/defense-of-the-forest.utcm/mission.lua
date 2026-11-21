@@ -6,28 +6,33 @@
 -- that lane come with elite fighters of its kind (melee or ranged) from then on; break all
 -- six and your waves come mega down every lane.
 
-local SECOND = 40
 local FIRST_WAVE = 20
 local WAVE_EVERY = 30
 local GROW_EVERY = 600      -- one more fighter a wave every ten minutes
 local TRICKLE = 2           -- Nectar for each hero player every two seconds
 local WELL_EVERY = 120
 
+local function route(...)
+  local regions = {}
+  for i, id in ipairs({...}) do regions[i] = Region.Get(id) end
+  return regions
+end
+
 local SIDES = {
-  {name = "west", colony = 7, fountain = "w-fountain",
+  {name = "west", colony = Player.Get(7), fountain = Region.Get("w-fountain"),
    melee = "unit.lanes.ant-warrior", ranged = "unit.lanes.ant-spitter",
    elite = {melee = "unit.lanes.ant-warrior-elite", ranged = "unit.lanes.ant-spitter-elite"},
    mega = {melee = "unit.lanes.ant-warrior-mega", ranged = "unit.lanes.ant-spitter-mega"},
-   lanes = {{"w-north", "n-a", "n-b", "n-c", "e-north", "e-heart"},
-            {"w-mid", "m-b", "e-mid", "e-heart"},
-            {"w-south", "s-a", "s-b", "s-c", "e-south", "e-heart"}}},
-  {name = "east", colony = 8, fountain = "e-fountain",
+   lanes = {route("w-north", "n-a", "n-b", "n-c", "e-north", "e-heart"),
+            route("w-mid", "m-b", "e-mid", "e-heart"),
+            route("w-south", "s-a", "s-b", "s-c", "e-south", "e-heart")}},
+  {name = "east", colony = Player.Get(8), fountain = Region.Get("e-fountain"),
    melee = "unit.lanes.beetle-shield", ranged = "unit.lanes.beetle-bolter",
    elite = {melee = "unit.lanes.beetle-shield-elite", ranged = "unit.lanes.beetle-bolter-elite"},
    mega = {melee = "unit.lanes.beetle-shield-mega", ranged = "unit.lanes.beetle-bolter-mega"},
-   lanes = {{"e-north", "n-c", "n-b", "n-a", "w-north", "w-heart"},
-            {"e-mid", "m-b", "w-mid", "w-heart"},
-            {"e-south", "s-c", "s-b", "s-a", "w-south", "w-heart"}}},
+   lanes = {route("e-north", "n-c", "n-b", "n-a", "w-north", "w-heart"),
+            route("e-mid", "m-b", "w-mid", "w-heart"),
+            route("e-south", "s-c", "s-b", "s-a", "w-south", "w-heart")}},
 }
 
 local CAMPS = {
@@ -53,146 +58,226 @@ local CAMPS = {
 local LANES = {"n", "m", "s"}
 local WELLS = {"well-n", "well-s"}
 local GLOWS = {"item.lanes.glow-of-might", "item.lanes.glow-of-life"}
-
-local function seconds()
-  return mission.tick() // SECOND
-end
+local NOBODY = Player.None()
+local ALL = Enum.Audience.All
+local RIVER_QUEEN = "unit.lanes.river-queen"
 
 local function hero_player(p)
-  return p ~= nil and p <= 6
+  local n = p and p:GetNumber() or 0
+  return n >= 1 and n <= 6
 end
 
--- A wave down every lane of a side.
-local function wave(side, n)
-  local melee = 3 + (seconds() // GROW_EVERY)
-  for l, lane in ipairs(side.lanes) do
-    local x, y = mission.region(lane[1])
-    local elite = "elite." .. side.name .. "." .. LANES[l] .. "."
-    for i = 1, melee + 1 do
-      local role = "melee"
-      if i > melee then role = "ranged" end
-      local kind = side[role]
-      if mission.get("mega." .. side.name) then
-        kind = side.mega[role]
-      elseif mission.get(elite .. role) then
-        kind = side.elite[role]
-      end
-      local u = mission.create(kind, side.colony, x + (i % 3) * 2 - 2, y + (i // 3) * 2 - 1)
-      mission.walk(u, table.unpack(lane, 2))
-    end
-  end
-end
-
--- Heroes come back at their side's fountain: 5 seconds and 2 a level.
-local function queue_revival(unit, owner)
-  local level = mission.level(unit) or 1
-  mission.set("rv." .. unit, mission.tick() + (5 + 2 * level) * SECOND)
-  mission.set("rvo." .. unit, owner)
-  mission.set("revivals", (mission.get("revivals") or "") .. unit .. ";")
-end
-
-local function revivals()
-  local list = mission.get("revivals")
-  if not list then return end
-  local left = ""
-  for unit in string.gmatch(list, "([^;]+);") do
-    local at = mission.get("rv." .. unit)
-    if at and mission.tick() >= at then
-      local side = SIDES[mission.team(mission.get("rvo." .. unit))]
-      local x, y = mission.region(side.fountain)
-      mission.revive(unit, x, y)
-      mission.set("rv." .. unit, nil)
-      mission.set("rvo." .. unit, nil)
-    else
-      left = left .. unit .. ";"
-    end
-  end
-  if left == "" then left = nil end
-  mission.set("revivals", left)
-end
-
--- A camp comes back a while after its last member fell.
-local function camps()
-  for _, camp in ipairs(CAMPS) do
-    local due = "cd." .. camp.id
-    if select("#", mission.units("none", camp.id)) == 0 then
-      local at = mission.get(due)
-      if not at then
-        mission.set(due, mission.tick() + camp.every * SECOND)
-      elseif mission.tick() >= at then
-        for _, u in ipairs(camp.units) do
-          mission.create(u[1], "none", u[2], u[3], 0, camp.id)
-        end
-        mission.set(due, nil)
-      end
-    end
-  end
-end
-
--- A glow grows in each well every two minutes, while none lies there.
-local function wells()
-  for i, well in ipairs(WELLS) do
-    local key = "glow." .. well
-    local glow = mission.get(key)
-    if not glow or not mission.alive(glow) then
-      local x, y = mission.region(well)
-      local n = (seconds() // WELL_EVERY + i) % #GLOWS + 1
-      mission.set(key, mission.create(GLOWS[n], "none", x, y))
-    end
-  end
-end
-
-function on_start()
-  mission.set("wave", FIRST_WAVE * SECOND)
-  mission.begin_objective("heart")
-end
-
-function on_tick()
-  local tick = mission.tick()
-  if tick >= mission.get("wave") then
-    for _, side in ipairs(SIDES) do wave(side) end
-    mission.set("wave", tick + WAVE_EVERY * SECOND)
-  end
-  if tick % (2 * SECOND) == 0 then
-    for _, p in ipairs({mission.players()}) do
-      if hero_player(p) then mission.give_stock(p, "item.nectar", TRICKLE) end
-    end
-  end
-  if tick % (5 * SECOND) == 0 then
-    camps()
-  end
-  if tick % (WELL_EVERY * SECOND) == 0 and tick > 0 then
-    wells()
-  end
-  revivals()
+local function side_of(player)
+  return SIDES[player:GetTeam():GetNumber()]
 end
 
 -- The forest calls out what happens, with the face of who did it.
 local function announce(portrait, line, seconds)
-  mission.say("speaker.lanes.forest", portrait, "line.defense-of-the-forest." .. line, seconds or 3)
+  Talk.Say("speaker.lanes.forest", portrait, "line.defense-of-the-forest." .. line,
+    {seconds = seconds or 3})
 end
 
--- A player's first hero (the one who made the kill).
-local function hero_of(player)
-  local heroes = {mission.heroes(player)}
-  return heroes[1]
+-- The kills each side's heroes made, on the scoreboard.
+local function scoreboard()
+  UI.SetList(ALL, "scoreboard/panel/rows", {
+    {name = "ui.defense-of-the-forest.west", score = Store.Get("kills.west") or 0},
+    {name = "ui.defense-of-the-forest.east", score = Store.Get("kills.east") or 0},
+  })
 end
 
-local function side_name(player)
-  if mission.team(player) == 1 then return "west" end
-  return "east"
+-- The scores board (Tab, ui/stats.json): every hero with their level, kills, deaths, Nectar
+-- and items.
+local function stats_row(p)
+  local n = p:GetNumber()
+  local row = {
+    kills = Store.Get("kills.p" .. n) or 0,
+    deaths = Store.Get("deaths.p" .. n) or 0,
+    nectar = p:GetStock("item.nectar"),
+  }
+  for i = 1, 6 do
+    row["items/item" .. i] = {visible = false}
+  end
+  local hero = p:GetHeroes()[1]
+  if not hero then
+    row.hero = "unit.lanes.wisp.name"
+    row.portrait = {image = "unit.lanes.wisp"}
+    return row
+  end
+  local definition = hero:GetDefinition()
+  row.hero = definition .. ".name"
+  row.portrait = {image = definition}
+  row.level = hero:GetLevel() or 1
+  local items = hero:GetItems()
+  for i, item in ipairs(items) do
+    row["items/item" .. i] = {image = item, visible = true}
+  end
+  return row
 end
 
-local function hero_killed(unit, killer)
-  mission.set("k." .. unit, nil)
-  if not hero_player(killer) then return end
-  local hero = hero_of(killer)
+-- Each player's career on this map, kept across matches (PersistentStore): games, wins,
+-- hero kills and deaths, shown to that player alone under the board.
+local CAREER = {"games", "wins", "kills", "deaths"}
+
+local function add_career(p, key)
+  if hero_player(p) then
+    PersistentStore.Set(p, key, (PersistentStore.Get(p, key) or 0) + 1)
+  end
+end
+
+local function career(p)
+  if not PersistentStore.IsAvailable(p) then return end
+  local args = {}
+  for _, key in ipairs(CAREER) do args[key] = PersistentStore.Get(p, key) or 0 end
+  UI.SetText(p, "stats/board/record", "ui.defense-of-the-forest.stats.record", args)
+  UI.SetVisible(p, "stats/board/record", true)
+end
+
+local function stats()
+  local rows = {west = {}, east = {}}
+  for _, p in ipairs(Player.GetAll()) do
+    if hero_player(p) then
+      table.insert(rows[side_of(p).name], stats_row(p))
+      career(p)
+    end
+  end
+  UI.SetList(ALL, "stats/board/west", rows.west)
+  UI.SetList(ALL, "stats/board/east", rows.east)
+end
+
+-- A wave down every lane of a side.
+local function wave(side)
+  local melee = 3 + Match.GetTime() // GROW_EVERY
+  for l, lane in ipairs(side.lanes) do
+    local x, y = lane[1]:GetCenter()
+    local elite = "elite." .. side.name .. "." .. LANES[l] .. "."
+    for i = 1, melee + 1 do
+      local role = i > melee and "ranged" or "melee"
+      local kind = side[role]
+      if Store.Get("mega." .. side.name) then
+        kind = side.mega[role]
+      elseif Store.Get(elite .. role) then
+        kind = side.elite[role]
+      end
+      local u = Unit.Create(kind, side.colony, x + (i % 3) * 2 - 2, y + (i // 3) * 2 - 1)
+      u:IssueRoute({table.unpack(lane, 2)})
+    end
+  end
+end
+
+Event.On(Enum.Event.MatchStart, function()
+  Objective.Begin("heart")
+  UI.Show(ALL, "countdown")
+  UI.SetText(ALL, "countdown/panel/label", "ui.defense-of-the-forest.next-wave")
+  UI.Bind(ALL, "countdown/panel/time", {timer = "first-wave"})
+  UI.Show(ALL, "scoreboard")
+  UI.SetText(ALL, "scoreboard/panel/title", "ui.defense-of-the-forest.hero-kills")
+  scoreboard()
+  for _, p in ipairs(Player.GetAll()) do add_career(p, "games") end
+  -- Half a second off the other timers' beat, so its run is its own.
+  Timer.After(0.5, "stats-start")
+  Timer.After(FIRST_WAVE, "first-wave")
+  Timer.Every(2, "trickle")
+  Timer.Every(5, "camps")
+  Timer.Every(WELL_EVERY, "wells")
+end)
+
+Event.On(Enum.Event.Timer, function()
+  for _, side in ipairs(SIDES) do wave(side) end
+  Timer.Every(WAVE_EVERY, "waves")
+  UI.Bind(ALL, "countdown/panel/time", {timer = "waves"})
+end, {name = "first-wave"})
+
+Event.On(Enum.Event.Timer, function()
+  for _, side in ipairs(SIDES) do wave(side) end
+end, {name = "waves"})
+
+Event.On(Enum.Event.Timer, function()
+  for _, p in ipairs(Player.GetAll()) do
+    if hero_player(p) then p:AddStock("item.nectar", TRICKLE) end
+  end
+end, {name = "trickle"})
+
+Event.On(Enum.Event.Timer, function()
+  Timer.Every(1, "stats")
+end, {name = "stats-start"})
+
+-- The board (each player opens it on their own screen) is refreshed every second.
+Event.On(Enum.Event.Timer, stats, {name = "stats"})
+
+-- The winning side's players count the win.
+Event.On(Enum.Event.MatchEnded, function(e)
+  for _, p in ipairs(e.winners) do add_career(p, "wins") end
+end)
+
+-- A camp comes back a while after its last member fell; the River Queen's health shows
+-- while she is fought.
+Event.On(Enum.Event.Timer, function()
+  local queen = Unit.Find({definitions = {RIVER_QUEEN}, limit = 1})[1]
+  if queen and queen:GetHealth() < queen:GetMaxHealth() then
+    if not Store.Get("boss") then
+      Store.Set("boss", true)
+      UI.Show(ALL, "boss-bar")
+      UI.SetText(ALL, "boss-bar/panel/name", RIVER_QUEEN .. ".name")
+      UI.Bind(ALL, "boss-bar/panel/health", {unit = queen, stat = "health"})
+      UI.Bind(ALL, "boss-bar/panel/health/value", {unit = queen, stat = "health"})
+    end
+  elseif Store.Get("boss") then
+    Store.Set("boss", nil)
+    UI.Hide(ALL, "boss-bar")
+  end
+  for i, camp in ipairs(CAMPS) do
+    local back = "camp." .. camp.id
+    if not Timer.Get(back) and #Region.Get(camp.id):FindUnits({owners = {NOBODY}}) == 0 then
+      Timer.After(camp.every, back, {camp = i})
+    end
+  end
+end, {name = "camps"})
+
+Event.On(Enum.Event.Timer, function(e)
+  if not (e.data and e.data.camp) then return end
+  local camp = CAMPS[e.data.camp]
+  for _, u in ipairs(camp.units) do
+    Unit.Create(u[1], NOBODY, u[2], u[3], {camp = camp.id})
+  end
+end)
+
+-- A glow grows in each well every two minutes, while none lies there.
+Event.On(Enum.Event.Timer, function()
+  for i, well in ipairs(WELLS) do
+    local key = "glow." .. well
+    local glow = Store.Get(key)
+    if not glow or not glow:IsAlive() then
+      local x, y = Region.Get(well):GetCenter()
+      local n = (Match.GetTime() // WELL_EVERY + i) % #GLOWS + 1
+      Store.Set(key, Item.Create(GLOWS[n], x, y))
+    end
+  end
+end, {name = "wells"})
+
+-- Heroes come back at their side's fountain: 5 seconds and 2 a level.
+Event.On(Enum.Event.UnitDied, function(e)
+  if not hero_player(e.owner) then return end
+  local level = e.unit:GetLevel() or 1
+  Timer.After(5 + 2 * level, "revive." .. e.unit:GetName(), {hero = e.unit, side = side_of(e.owner).name})
+  -- The kill streaks the forest calls out, and the scores.
+  Store.Set("k." .. e.unit:GetName(), nil)
+  local deaths = "deaths.p" .. e.owner:GetNumber()
+  Store.Set(deaths, (Store.Get(deaths) or 0) + 1)
+  add_career(e.owner, "deaths")
+  if not hero_player(e.killer) then return end
+  local killer = "kills.p" .. e.killer:GetNumber()
+  Store.Set(killer, (Store.Get(killer) or 0) + 1)
+  add_career(e.killer, "kills")
+  local hero = e.killer:GetHeroes()[1]
   if not hero then return end
-  local n = (mission.get("k." .. hero) or 0) + 1
-  mission.set("k." .. hero, n)
-  local face = mission.definition(hero)
-  if not mission.get("first-blood") then
-    mission.set("first-blood", true)
+  local kills = "kills." .. side_of(e.killer).name
+  Store.Set(kills, (Store.Get(kills) or 0) + 1)
+  scoreboard()
+  local n = (Store.Get("k." .. hero:GetName()) or 0) + 1
+  Store.Set("k." .. hero:GetName(), n)
+  local face = hero:GetDefinition()
+  if not Store.Get("first-blood") then
+    Store.Set("first-blood", true)
     announce(face, "first-blood")
   elseif n == 3 then
     announce(face, "on-the-hunt")
@@ -201,43 +286,50 @@ local function hero_killed(unit, killer)
   elseif n >= 7 and n % 2 == 1 then
     announce(face, "apex-predator")
   end
-end
+end, {heroes = true})
 
-function on_death(unit, owner, definition, killer, x, y)
-  if hero_player(owner) and mission.level(unit) then
-    queue_revival(unit, owner)
-    hero_killed(unit, killer)
-  end
-  local fallen = string.match(unit, "^(%a+)%.tower%.")
+Event.On(Enum.Event.Timer, function(e)
+  if not (e.data and e.data.hero) then return end
+  local fountain = e.data.side == "west" and SIDES[1].fountain or SIDES[2].fountain
+  e.data.hero:Revive(fountain:GetCenter())
+end)
+
+Event.On(Enum.Event.UnitDied, function(e)
+  local name = e.unit:GetName()
+  local fallen = string.match(name, "^(%a+)%.tower%.")
   if fallen then
-    announce(definition, fallen .. "-tower-falls")
-  end
-  -- The River Queen leaves her Pearl where she falls.
-  if definition == "unit.lanes.river-queen" then
-    mission.create("item.lanes.queens-pearl", "none", x, y)
-    if killer then announce(definition, side_name(killer) .. "-slays-the-river-queen", 4) end
+    announce(e.definition, fallen .. "-tower-falls")
   end
   -- A barracks falls: the other side's waves down its lane turn elite of its kind.
-  local side, lane, role = string.match(unit, "^(%a+)%.barracks%.(%a)%.(%a+)$")
+  local side, lane, role = string.match(name, "^(%a+)%.barracks%.(%a)%.(%a+)$")
   if side then
-    local other = "west"
-    if side == "west" then other = "east" end
-    mission.set("elite." .. other .. "." .. lane .. "." .. role, true)
+    local other = side == "west" and "east" or "west"
+    Store.Set("elite." .. other .. "." .. lane .. "." .. role, true)
     -- Every barracks of a side gone: the other side's waves come mega down every lane.
-    local fallen = (mission.get("fallen." .. side) or 0) + 1
-    mission.set("fallen." .. side, fallen)
-    if fallen >= 6 then
-      mission.set("mega." .. other, true)
-      announce(definition, other .. "-mega", 4)
+    local count = (Store.Get("fallen." .. side) or 0) + 1
+    Store.Set("fallen." .. side, count)
+    if count >= 6 then
+      Store.Set("mega." .. other, true)
+      announce(e.definition, other .. "-mega", 4)
     else
-      announce(definition, other .. "-elite")
+      announce(e.definition, other .. "-elite")
     end
   end
-end
+end, {owners = {SIDES[1].colony, SIDES[2].colony}})
+
+-- The River Queen leaves her Pearl where she falls.
+Event.On(Enum.Event.UnitDied, function(e)
+  Item.Create("item.lanes.queens-pearl", e.x, e.y)
+  Store.Set("boss", nil)
+  UI.Hide(ALL, "boss-bar")
+  if e.killer and e.killer ~= NOBODY then
+    announce(e.definition, side_of(e.killer).name .. "-slays-the-river-queen", 4)
+  end
+end, {definitions = {RIVER_QUEEN}})
 
 -- A wisp leaves once it has hired its hero.
-function on_sold(ware, buyer, shop, player)
-  if mission.definition(buyer) == "unit.lanes.wisp" then
-    mission.remove(buyer)
+Event.On(Enum.Event.ItemSold, function(e)
+  if e.buyer:GetDefinition() == "unit.lanes.wisp" then
+    e.buyer:Remove()
   end
-end
+end)

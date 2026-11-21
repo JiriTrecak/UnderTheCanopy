@@ -7,7 +7,7 @@ mod map_fixture;
 use canopy_content::{Content, map::UtcMap};
 use canopy_sim::{
     MatchSetup, Slot, SlotKind, World,
-    mission::{MissionState, state::Variable},
+    mission::{MissionState, sandbox::Scalar},
 };
 use serde_json::{Value, json};
 use std::sync::{Arc, OnceLock};
@@ -262,7 +262,7 @@ pub fn error(world: &World) -> Option<&str> {
     mission(world).error.as_deref()
 }
 
-/// Runs `on_start` and fails on a script error.
+/// Runs the first run (`MatchStart`) and fails on a script error.
 pub fn started(script: &str) -> World {
     let mut world = world(script);
     world.step();
@@ -270,20 +270,25 @@ pub fn started(script: &str) -> World {
     world
 }
 
-pub fn variable(world: &World, key: &str) -> Option<Variable> {
-    mission(world).variables.get(key).cloned()
+/// What the script keeps under `key` (`Store.Set`).
+pub fn variable(world: &World, key: &str) -> Option<Scalar> {
+    mission(world).store.get(key).cloned()
 }
 
-pub fn int(value: i64) -> Option<Variable> {
-    Some(Variable::Integer(value))
+pub fn int(value: i64) -> Option<Scalar> {
+    Some(Scalar::Integer(value))
 }
 
-pub fn boolean(value: bool) -> Option<Variable> {
-    Some(Variable::Boolean(value))
+pub fn number(value: f64) -> Option<Scalar> {
+    Some(Scalar::Number(value))
 }
 
-pub fn string(value: &str) -> Option<Variable> {
-    Some(Variable::String(value.into()))
+pub fn boolean(value: bool) -> Option<Scalar> {
+    Some(Scalar::Boolean(value))
+}
+
+pub fn string(value: &str) -> Option<Scalar> {
+    Some(Scalar::String(value.into()))
 }
 
 pub fn entity<'a>(world: &'a World, placement: &str) -> Option<&'a canopy_sim::entity::Entity> {

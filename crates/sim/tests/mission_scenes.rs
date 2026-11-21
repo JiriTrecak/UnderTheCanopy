@@ -3,7 +3,11 @@
 
 mod mission_fixture;
 
-use canopy_sim::{Action, Queued, World, entity::Milli, mission::sandbox};
+use canopy_sim::{
+    Action, Queued, World,
+    entity::Milli,
+    mission::{self, sandbox, spec},
+};
 use mission_fixture::*;
 use serde_json::json;
 
@@ -11,31 +15,33 @@ use serde_json::json;
 /// gate; at the gate the hero turns to the guard and speaks, the guard salutes, and
 /// after a beat the player gets the game back.
 const INTRO: &str = r#"
-function on_start()
-  mission.play("intro")
-end
+local HERO, GUARD = Unit.Get("hero"), Unit.Get("guard")
 
-function on_tick()
-  if not mission.playing() then mission.set("free", mission.tick()) end
-end
+Event.On(Enum.Event.MatchStart, function()
+  Scene.Play("intro")
+end)
 
-function scenes.intro()
-  mission.cinematic(true)
-  mission.fade_out(0)
-  mission.fade_in(1)
-  mission.camera_to("road", 0)
-  mission.move("hero", 70, 60)
-  mission.camera_to("gate", 2)
-  mission.wait_arrived("hero")
-  mission.set("arrived", mission.tick())
-  mission.face("hero", 70, 66)
-  mission.wait_facing("hero")
-  mission.speak("hero", "Open the gate.", 1)
-  mission.animate("guard", "attack")
-  mission.wait(0.5)
-  mission.cinematic(false)
-  mission.camera_reset(1)
-  mission.set("ended", true)
+Event.On(Enum.Event.Tick, function()
+  if not Scene.GetPlaying() then Store.Set("free", Match.GetTick()) end
+end)
+
+function Scenes.intro()
+  Scene.SetCinematic(true)
+  Camera.FadeOut(0)
+  Camera.FadeIn(1)
+  Camera.To("road", 0)
+  HERO:IssueMove(70, 60)
+  Camera.To("gate", 2)
+  Scene.WaitArrived(HERO)
+  Store.Set("arrived", Match.GetTick())
+  HERO:IssueFace(70, 66)
+  Scene.WaitFacing(HERO)
+  Talk.Speak(HERO, "Open the gate.", {seconds = 1})
+  GUARD:Animate("attack")
+  Scene.Wait(0.5)
+  Scene.SetCinematic(false)
+  Camera.Reset(1)
+  Store.Set("ended", true)
 end
 "#;
 
@@ -219,8 +225,8 @@ fn a_skip_leaves_the_world_as_the_scene_would() {
 #[test]
 fn only_skippable_scenes_skip() {
     let script = INTRO.replace(
-        r#"mission.play("intro")"#,
-        r#"mission.play("intro", false)"#,
+        r#"Scene.Play("intro")"#,
+        r#"Scene.Play("intro", {skippable = false})"#,
     );
     let mut world = cameras(Mission::new(&script)).world();
     steps(&mut world, 10);
@@ -234,65 +240,59 @@ fn only_skippable_scenes_skip() {
 #[test]
 fn scenes_refuse_what_they_cannot_do() {
     let run = |body: &str| {
-        let script =
-            format!("function on_start() mission.play('s') end\nfunction scenes.s()\n{body}\nend");
+        let script = format!(
+            "Event.On(Enum.Event.MatchStart, function() Scene.Play('s') end)\nfunction Scenes.s()\n{body}\nend"
+        );
         let mut world = cameras(Mission::new(&script)).world();
         steps(&mut world, 5);
         error(&world).map(str::to_string)
     };
-    assert_eq!(run("mission.cinematic(true)"), None);
-    assert!(
-        run("mission.camera_to('nowhere')")
-            .unwrap()
-            .ends_with("Unknown camera: nowhere")
-    );
-    assert!(
-        run("mission.camera_pan(10, 10)")
-            .unwrap()
-            .contains("camera_to first")
-    );
-    assert!(
-        run("mission.play('again')")
-            .unwrap()
-            .ends_with("A scene is already playing")
-    );
-    assert!(
-        run("mission.fade_out(1, 'red')")
-            .unwrap()
-            .contains("Fade colour")
-    );
-    assert!(
-        run("mission.animate('hall', 'idle')")
-            .unwrap()
-            .ends_with("Only units play animations")
-    );
-    assert!(
-        run("mission.speak('sleeper', 'Hi')")
-            .unwrap()
-            .ends_with("The speaker must be a living unit")
-    );
-    let mut world = world("function on_start() mission.wait(1) end");
+    assert_eq!(run("Scene.SetCinematic(true)"), None);
+    for (body, refusal) in [
+        ("Camera.To('nowhere')", "Camera.To: Unknown camera: nowhere"),
+        (
+            "Camera.Pan(10, 10)",
+            "Camera.Pan: Pans a saved camera: cut to one with Camera.To first",
+        ),
+        (
+            "Scene.Play('again')",
+            "Scene.Play: A scene is already playing",
+        ),
+        ("Camera.FadeOut(1, 'red')", "Camera.FadeOut: Fade colour"),
+        (
+            "Unit.Get('hall'):Animate('idle')",
+            "Unit.Animate: Only units play animations",
+        ),
+        (
+            "Talk.Speak(Unit.Get('sleeper'), 'Hi')",
+            "Talk.Speak: The speaker must be a living unit",
+        ),
+    ] {
+        let error = run(body).unwrap_or_default();
+        assert!(error.contains(refusal), "{body}: {error}");
+    }
+    let mut world = world("Event.On(Enum.Event.MatchStart, function() Scene.Wait(1) end)");
     world.step();
+    let refusal = error(&world).unwrap();
     assert!(
-        error(&world)
-            .unwrap()
-            .ends_with("mission.wait works only inside a scene")
+        refusal.ends_with("Scene.Wait: works only inside a scene"),
+        "{refusal}"
     );
     let mut world = world_without_scene();
     world.step();
-    assert_eq!(error(&world), Some("scenes.missing must be a function"));
+    assert_eq!(error(&world), Some("Scenes.missing must be a function"));
 }
 
 fn world_without_scene() -> World {
-    world("function on_start() mission.play('missing') end")
+    world("Event.On(Enum.Event.MatchStart, function() Scene.Play('missing') end)")
 }
 
 #[test]
 fn a_script_error_hands_the_game_back() {
     let script = r#"
-function on_start() mission.play("s") end
-function on_tick() if mission.tick() == 8 then mission.alive("nobody") end end
-function scenes.s() mission.cinematic(true) mission.fade_out(0) mission.wait(60) end"#;
+Event.On(Enum.Event.MatchStart, function() Scene.Play("s") end)
+Event.On(Enum.Event.Tick, function(e) if e.tick == 8 then Unit.IsAlive(Unit.Get("nobody")) end end)
+function Scenes.s() Scene.SetCinematic(true) Camera.FadeOut(0) Scene.Wait(60) end"#;
     let mut world = Mission::new(script).world();
     world.step();
     assert!(mission(&world).cinema.on);
@@ -308,11 +308,11 @@ function scenes.s() mission.cinematic(true) mission.fade_out(0) mission.wait(60)
 fn replayed_statements_do_not_spend_the_call_budget() {
     // 200 statements before a long wait, replayed every run.
     let script = r#"
-function on_start() mission.play("s") end
-function scenes.s()
-  for i = 1, 200 do mission.set("v", i) end
-  mission.wait(5)
-  mission.set("done", true)
+Event.On(Enum.Event.MatchStart, function() Scene.Play("s") end)
+function Scenes.s()
+  for i = 1, 200 do Store.Set("v", i) end
+  Scene.Wait(5)
+  Store.Set("done", true)
 end"#;
     let mut world = Mission::new(script).world();
     steps(&mut world, 240);
@@ -325,13 +325,14 @@ end"#;
 fn a_scene_does_not_hang_on_a_walk_that_cannot_go_on() {
     // A crowd the scene holds still stands all round the hero: its walk can never start.
     let script = r#"
-function on_start() mission.play("s") end
-function scenes.s()
-  mission.cinematic(true)
-  mission.move("hero", 80, 60)
-  mission.wait_arrived("hero")
-  mission.cinematic(false)
-  mission.set("over", mission.tick())
+local HERO = Unit.Get("hero")
+Event.On(Enum.Event.MatchStart, function() Scene.Play("s") end)
+function Scenes.s()
+  Scene.SetCinematic(true)
+  HERO:IssueMove(80, 60)
+  Scene.WaitArrived(HERO)
+  Scene.SetCinematic(false)
+  Store.Set("over", Match.GetTick())
 end"#;
     let mut crowded = Mission::new(script);
     crowded.entities.retain(|e| e["id"] == "hero");
@@ -407,38 +408,41 @@ fn a_wait_ends_the_run_without_failing_it() {
             _: Vec<sandbox::Scalar>,
         ) -> Result<Vec<sandbox::Scalar>, String> {
             self.0.push(name.to_string());
-            if name == "wait" {
+            if name == "Scene.Wait" {
                 Err(sandbox::SUSPEND.into())
             } else {
                 Ok(Vec::new())
             }
+        }
+        fn query(&self, name: &str) -> bool {
+            spec::function(name).is_some_and(|f| f.query)
         }
         fn scene(&mut self) -> Option<String> {
             Some("s".into())
         }
     }
     let ran = sandbox::execute(
-        "function scenes.s() mission.a() mission.wait() mission.b() end",
-        None,
-        &["a", "wait", "b"],
+        "function Scenes.s() Store.Set('a', 1) Scene.Wait(1) Store.Set('b', 2) end",
+        &mission::shape(),
         &mut Host(&mut calls),
     )
     .unwrap();
     assert_eq!(ran.scene, Some(false));
-    assert_eq!(calls, ["a", "wait"]);
+    assert_eq!(calls, ["Store.Set", "Scene.Wait"]);
 }
 
 #[test]
 fn clicks_on_placed_units_reach_the_script() {
     let script = r#"
-function on_tick()
-  local n = mission.clicks("volunteer")
-  mission.set("clicks", n)
-  if n >= 3 and not mission.get("said") then
-    mission.set("said", true)
-    mission.say("Volunteer", "unit.settler", "Stop poking me!", 2)
+local VOLUNTEER = Unit.Get("volunteer")
+Event.On(Enum.Event.Tick, function()
+  local n = VOLUNTEER:GetClicks()
+  Store.Set("clicks", n)
+  if n >= 3 and not Store.Get("said") then
+    Store.Set("said", true)
+    Talk.Say("Volunteer", "unit.settler", "Stop poking me!", {seconds = 2})
   end
-end"#;
+end)"#;
     let fixture = Mission::new(script);
     let mut world = fixture.world();
     let volunteer = entity(&world, "volunteer").unwrap().id.0;
@@ -454,7 +458,8 @@ end"#;
     // Saved with the mission; clicks during a cinematic do not count.
     let again = reload(&world, &fixture);
     assert_eq!(mission(&again).clicks.get("volunteer"), Some(&3));
-    let mut world = started("function on_start() mission.cinematic(true) end");
+    let mut world =
+        started("Event.On(Enum.Event.MatchStart, function() Scene.SetCinematic(true) end)");
     let volunteer = entity(&world, "volunteer").unwrap().id.0;
     command(&mut world, Action::Clicked { actor: volunteer });
     world.step();
@@ -464,20 +469,22 @@ end"#;
 /// A bandit beats the hero at the gate; at tick 120 a scene turns cinematic mode on for
 /// five seconds, in which the script walks the guard away.
 const HOLD: &str = r#"
-function on_tick()
-  if mission.tick() >= 120 and not mission.get("began") then
-    mission.set("began", mission.tick())
-    mission.play("hold")
-  end
-end
+local GUARD = Unit.Get("guard")
 
-function scenes.hold()
-  mission.cinematic(true)
-  mission.wait(1)
-  mission.move("guard", 52, 56)
-  mission.wait(4)
-  mission.cinematic(false)
-  mission.set("over", mission.tick())
+Event.On(Enum.Event.Tick, function()
+  if Match.GetTick() >= 120 and not Store.Get("began") then
+    Store.Set("began", Match.GetTick())
+    Scene.Play("hold")
+  end
+end)
+
+function Scenes.hold()
+  Scene.SetCinematic(true)
+  Scene.Wait(1)
+  GUARD:IssueMove(52, 56)
+  Scene.Wait(4)
+  Scene.SetCinematic(false)
+  Store.Set("over", Match.GetTick())
 end
 "#;
 
@@ -567,25 +574,27 @@ fn a_held_battle_is_deterministic_across_saves() {
 /// guard answers; the scene ends on a wide shot of the gate's region and hands the
 /// camera back where that shot looked.
 const PRESETS: &str = r#"
-function on_start()
-  mission.play("talk")
-end
+local HERO, GUARD, GATE = Unit.Get("hero"), Unit.Get("guard"), Region.Get("gate")
 
-function scenes.talk()
-  mission.cinematic(true)
-  mission.shot("wide", "hero", { distance = 30, seconds = 2 })
-  mission.move("hero", 66, 60)
-  mission.wait_arrived("hero")
-  mission.shot("over", "guard", "hero", { side = "left", fov = 28 })
-  mission.speak("hero", "Open the gate.", 1)
-  mission.shot("single", "guard", { height = 1.2, roll = -2 })
-  mission.speak("guard", "Who asks?", 1)
-  mission.shot("two", "hero", "guard")
-  mission.shot("wide", "gate", { seconds = 3 })
-  mission.wait(1)
-  mission.cinematic(false)
-  mission.camera_reset(1)
-  mission.set("ended", true)
+Event.On(Enum.Event.MatchStart, function()
+  Scene.Play("talk")
+end)
+
+function Scenes.talk()
+  Scene.SetCinematic(true)
+  Camera.Shot(Enum.Shot.Wide, {HERO}, { distance = 30, seconds = 2 })
+  HERO:IssueMove(66, 60)
+  Scene.WaitArrived(HERO)
+  Camera.Shot(Enum.Shot.Over, {GUARD, HERO}, { side = Enum.Side.Left, fov = 28 })
+  Talk.Speak(HERO, "Open the gate.", {seconds = 1})
+  Camera.Shot(Enum.Shot.Single, {GUARD}, { height = 1.2, roll = -2 })
+  Talk.Speak(GUARD, "Who asks?", {seconds = 1})
+  Camera.Shot(Enum.Shot.Two, {HERO, GUARD})
+  Camera.Shot(Enum.Shot.Wide, {GATE}, { seconds = 3 })
+  Scene.Wait(1)
+  Scene.SetCinematic(false)
+  Camera.Reset(1)
+  Store.Set("ended", true)
 end
 "#;
 
@@ -686,46 +695,57 @@ fn a_skip_cuts_past_presets_and_presets_resume_alike() {
 #[test]
 fn shot_presets_refuse_what_they_cannot_frame() {
     let run = |body: &str| {
-        let script =
-            format!("function on_start() mission.play('s') end\nfunction scenes.s()\n{body}\nend");
+        let script = format!(
+            "local HERO, GUARD, HALL = Unit.Get('hero'), Unit.Get('guard'), Unit.Get('hall')\n\
+             Event.On(Enum.Event.MatchStart, function() Scene.Play('s') end)\n\
+             function Scenes.s()\n{body}\nend"
+        );
         let mut world = Mission::new(&script).world();
         steps(&mut world, 3);
         error(&world).map(str::to_string)
     };
-    assert_eq!(run("mission.shot('single', 'hero')"), None);
+    assert_eq!(run("Camera.Shot(Enum.Shot.Single, {HERO})"), None);
     assert_eq!(
-        run("mission.shot('over', 'hero', 'guard', {side = 'right'})"),
+        run("Camera.Shot(Enum.Shot.Over, {HERO, GUARD}, {side = Enum.Side.Right})"),
         None
     );
     for (body, refusal) in [
-        ("mission.shot('close', 'hero')", "single, over, two or wide"),
         (
-            "mission.shot('single', 'hall')",
+            "Camera.Shot(Enum.Shot.Close, {HERO})",
+            "Camera.Shot: Takes a kind",
+        ),
+        ("Camera.Shot('close', {HERO})", "single, over, two or wide"),
+        (
+            "Camera.Shot(Enum.Shot.Single, HERO)",
+            "Camera.Shot: Takes a list of subjects",
+        ),
+        (
+            "Camera.Shot(Enum.Shot.Single, {HALL})",
             "A shot frames units: hall",
         ),
+        ("Camera.Shot(Enum.Shot.Single, {})", "Camera.Shot: "),
         (
-            "mission.shot('single', 'nobody')",
-            "Unknown entity ID: nobody",
+            "Camera.Shot(Enum.Shot.Two, {HERO, HERO})",
+            "frames two units",
         ),
-        ("mission.shot('two', 'hero', 'hero')", "frames two units"),
         (
-            "mission.shot('single', 'hero', {zoom = 2})",
+            "Camera.Shot(Enum.Shot.Single, {HERO}, {zoom = 2})",
             "Unknown shot option: zoom",
         ),
         (
-            "mission.shot('single', 'hero', {side = 'up'})",
+            "Camera.Shot(Enum.Shot.Single, {HERO}, {side = 'up'})",
             "left or right",
         ),
         (
-            "mission.shot('single', 'hero', {fov = 5})",
+            "Camera.Shot(Enum.Shot.Single, {HERO}, {fov = 5})",
             "Shot fov must be",
         ),
         (
-            "mission.shot('single', 'hero', 3)",
+            "Camera.Shot(Enum.Shot.Single, {HERO}, 3)",
             "Shot options are a table",
         ),
         (
-            "mission.shot('single', 'hero', {seconds = -1})",
+            "Camera.Shot(Enum.Shot.Single, {HERO}, {seconds = -1})",
             "Expected a number",
         ),
     ] {

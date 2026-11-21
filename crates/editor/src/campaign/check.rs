@@ -147,8 +147,8 @@ pub fn problems(package: &Package, content: Option<&Content>) -> Vec<Problem> {
                             .pointer("/mission/script")
                             .and_then(Value::as_str)
                             .unwrap_or_default();
-                        set_vars.extend(calls(script, "campaign_set"));
-                        read_vars.extend(calls(script, "campaign_get").into_iter().map(|v| (i, v)));
+                        set_vars.extend(calls(script, "Campaign.Set"));
+                        read_vars.extend(calls(script, "Campaign.Get").into_iter().map(|v| (i, v)));
                     }
                 }
                 _ => {}
@@ -202,7 +202,7 @@ fn player_heroes(map: &Value, content: Option<&Content>) -> BTreeSet<String> {
         .collect()
 }
 
-/// The names a script passes to `function` as a string literal (`campaign_get("x")`).
+/// The names a script passes to `function` as a string literal (`Campaign.Get("x")`).
 fn calls(script: &str, function: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut rest = script;
@@ -229,8 +229,8 @@ mod tests {
 
     #[test]
     fn scripts_name_the_variables_they_set_and_read() {
-        let script = "mission.campaign_set(\"spared\", true)\nif mission.campaign_get( 'spared' ) then end\nlocal x = campaign_get(name)";
-        assert_eq!(calls(script, "campaign_set"), ["spared"]);
-        assert_eq!(calls(script, "campaign_get"), ["spared"]);
+        let script = "Campaign.Set(\"spared\", true)\nif Campaign.Get( 'spared' ) then end\nlocal x = Campaign.Get(name)";
+        assert_eq!(calls(script, "Campaign.Set"), ["spared"]);
+        assert_eq!(calls(script, "Campaign.Get"), ["spared"]);
     }
 }

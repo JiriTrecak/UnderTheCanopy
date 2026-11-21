@@ -414,6 +414,8 @@ pub struct State {
     pub memory: toolbar::Memory,
     /// The mission script's view is open (the Map panel's Lua).
     pub script_open: bool,
+    /// The script window's API search.
+    pub script_search: String,
     /// Open the Ground textures window on the next frame (D171).
     pub open_ground: bool,
     /// The kind Paint and Cells lay down.
@@ -607,6 +609,7 @@ impl Default for State {
             category: toolbar::Category::default(),
             memory: toolbar::Memory::default(),
             script_open: false,
+            script_search: String::new(),
             open_ground: false,
             kind: BlockKind::default(),
             ground: 1,

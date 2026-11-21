@@ -10,6 +10,7 @@
 //! | `focus:<text>` | selects the first such entity |
 //! | `cmd:<id>` | presses the command `<id>` of the card (`build:<definition>`, `attack`) |
 //! | `key:<name>` | presses a key (`R`, `Shift+R`, `Ctrl+1`, `F1`) |
+//! | `press:<path>[=<action>]` | presses a node of the map's own interface, its layout action given (`stats/toggle=toggle:stats/board`) |
 //! | `move:x,y` · `click:x,y` · `rclick:x,y` · `drag:x0,y0,x1,y1` | the pointer |
 //! | `world:x,z[,h]` · `rworld:x,z[,h]` · `lworld:x,z[,h]` | moves the pointer over a ground point (cells), or `h` above it, and right- or left-clicks it |
 //! | `ping:x,z` | pings a ground point (cells) for the seat's team |
@@ -134,6 +135,8 @@ pub struct Rig {
     screen: Screen,
     ui: Ui,
     hud: Hud,
+    /// The map's own interface (D202).
+    interface: super::interface::MapInterface,
     /// `--autoplay`: the mission's plan plays player 1 as the match steps.
     autoplay: Option<canopy_sim::autoplay::Autoplay>,
 }
@@ -266,6 +269,16 @@ impl Rig {
             .map(|c| c.map(|v| (super::run::srgb(v) * 255.0).round() as u8))
             .collect();
         hud.attach(&mut ui);
+        let interface = match game.world.mission() {
+            Some(m) if !m.script.mission.interface.is_empty() => {
+                super::interface::MapInterface::build(
+                    &mut ui,
+                    &game.world.catalog().content,
+                    &m.script.mission.interface,
+                )
+            }
+            _ => super::interface::MapInterface::default(),
+        };
         // The minimap and the live portrait, as the window's HUD shows them.
         for (name, id, view) in [
             ("@minimap", 1, renderer.minimap_view().cloned()),
@@ -324,6 +337,7 @@ impl Rig {
             screen,
             ui,
             hud,
+            interface,
             autoplay,
         };
         rig.refresh();
@@ -455,6 +469,27 @@ impl Rig {
                 self.play.select(ids, None);
             }
             "cmd" => self.play.activate_id(arg, mods.shift),
+            // A press of a node of the map's own interface (D202), as a click makes it:
+            // `press:<path>` or `press:<path>=<layout action>` (`toggle:stats/board`).
+            "press" => {
+                let (path, name) = arg.split_once('=').unwrap_or((arg, "press"));
+                let action = canopy_ui::Action {
+                    node: None,
+                    path: Some(path.into()),
+                    name: Some(name.into()),
+                    index: None,
+                    kind: canopy_ui::ActionKind::Click {
+                        button: canopy_ui::PointerButton::Primary,
+                        count: 1,
+                        modifiers: Default::default(),
+                    },
+                };
+                match self.interface.press(&mut self.ui, &action) {
+                    Some(super::interface::Press::Command(command)) => self.play.press(command),
+                    Some(super::interface::Press::Local) => {}
+                    None => bail!("{path} is no node of the map's interface"),
+                }
+            }
             "key" => {
                 let mut m = Mods::default();
                 let mut key = arg;
@@ -698,7 +733,7 @@ impl Rig {
         let terrain = self.loaded.scene.terrain();
         // A saved-camera shot keeps the canopies whole.
         let mut close_camera = false;
-        // A saved-camera shot (`mission.camera_to`) frames the picture at this tick, blends
+        // A saved-camera shot (`Camera.To`) frames the picture at this tick, blends
         // included, while cinematic mode lasts or a blend runs.
         let tick = self.game.world.state().tick as f32;
         let aspect = size[0] as f32 / size[1].max(1) as f32;
@@ -778,6 +813,16 @@ impl Rig {
         // Two passes: the first lists the images the HUD needs.
         for _ in 0..2 {
             hud.update(ui, &self.play);
+            let mut images = Vec::new();
+            self.interface.update(
+                ui,
+                &self.game.world.catalog().content,
+                self.play.knowledge().view.mission.as_ref(),
+                &mut |path| images.push(path.to_string()),
+            );
+            for path in images {
+                hud.request(&path);
+            }
             ui.frame(now.as_secs_f64());
             for name in hud.take_image_requests() {
                 if let Ok(desc) = self.renderer.ui_mut(&self.gpu).load_pack_image(

@@ -200,7 +200,7 @@ fn map() -> UtcMap {
     map["camps"] = json!([{"id": "camp.test", "members": ["beast.1"], "home": {"x": 100, "y": 100},
         "aggroRange": 8, "leash": 14, "aggression": "players", "lootPool": "loot.test.camp"}]);
     map["mission"] = json!({"regions": [], "script":
-        "function on_start()\n  mission.effect_at(\"omen\", \"effect.test.omen\", 10, 12)\nend\n"});
+        "Event.On(Enum.Event.MatchStart, function()\n  Effect.Play(\"omen\", \"effect.test.omen\", 10, 12)\nend)\n"});
     UtcMap::from_value(map, "reach.utcm").unwrap_or_else(|errors| panic!("{errors}"))
 }
 

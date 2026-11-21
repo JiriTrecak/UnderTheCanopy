@@ -1,0 +1,104 @@
+# Map scripting (D202)
+
+Every map's rules, campaign missions and maps of their own alike, are a Lua script, `mission.lua` in the map package, running inside the simulation. This is its API, version 1. Its design follows two studies (2026-11-21): World of Warcraft's Lua API (namespaces, a strict naming grammar, struct returns, enums, documentation kept as data, typed event payloads) and StarCraft II's custom map interface (layouts plus script, audiences instead of a local player, interface input coming back as synchronised events, built-ins for the common needs).
+
+- **The spec** is `crates/sim/src/mission/spec.rs`: every function (whether it only reads, its arguments, what it returns, what it does), the `Enum` tables and the events with their payloads. The sandbox builds its namespaces from it and the API refuses anything else.
+- **The reference** is generated from it: [scripting-reference.md](scripting-reference.md). So are the editor's Lua annotations, `tools/lua/canopy.lua` (LuaLS: completion and checking in any editor; `.luarc.json` at the repository's root points at it) and the editor's API browser beside the script. `just script-docs` writes both files; a test fails while they are stale.
+- **Real scripts**: the three Vanguard missions (`base/campaigns/vanguard.utcc/missions/*/mission.lua`) and Defense of the Forest (`base/maps/skirmish/defense-of-the-forest.utcm/mission.lua`), which also uses the map interface.
+
+## Principles
+
+- **Deterministic.** Scripts see the same world on every machine, run in a fixed order, draw randomness only from `Rng` (the match's seeded generator, drawn per run and call) and get the same budget everywhere: 40,000 instructions and 256 calls a run, never time.
+- **A fresh sandbox every run.** Lua's state does not last between runs (every 4 game ticks, 10 a second). What a script remembers goes in `Store` or in timers; handlers are registered again each run by the script's top level.
+- **Transactions.** A run changes a draft of the script's state and queues checked effects; only a run that finishes is committed. A run that fails stops the script for good and tells the players why: `[string "mission.lua"]:12: Unit.IssueMove: statue cannot move`.
+- **Namespaces, no globals.** Everything is under a namespace (`Unit`, `Player`, `Timer`, …); `Enum` holds the choices. The script's own top-level names are its own.
+- **One naming grammar** (PascalCase): `GetX` reads, `SetX` changes, `IsX`/`HasX` answer booleans, `Create`/`Remove` make and end things, `IssueX` orders a unit, `Find` searches, `AddX` adds to an amount. No synonyms.
+- **Typed handles.** Units, players, teams, regions and timers are handles: values with their namespace's functions as methods (`unit:GetHealth()` is `Unit.GetHealth(unit)`), equal when they name the same thing (`==`, table keys), printing as `Unit(west.heart)`, and storable in `Store` and timer data. A unit is named by its placement id, `created.<n>` when the script made it, or `#<n>`. A handle to something gone answers `IsValid()` false, reads nil, and fails when ordered. Content ids (`"unit.lanes.reaver"`, `"item.nectar"`) are plain strings, never handles.
+- **Lists are lists**, never varargs: `#Unit.Find{…}`, `player:GetHeroes()[1]`, `Player.GetAll()`. `{}` serves as an empty list.
+- **Structs and enums.** More than two values come back as a table with named fields (`unit:GetInfo()`); points are `x, y` in cells. Choices are `Enum.*` values (`Enum.Behaviour.Waves`), each its own name.
+- **Optional arguments last**, and an options table once there are more than two (`{facing = 90, camp = "camp.nw-small"}`). Unknown options are errors.
+- **Text is a key.** What a player reads is a key into the text library (`line.<map>.<words>`), with arguments by name where a function takes them (`UI.SetText`).
+
+## The script's shape
+
+```lua
+-- Runs top to bottom every run. Only reading is allowed here: handles, lookups.
+local QUEEN, NEST = Unit.Get("queen"), Unit.Get("nest.hall")
+local P1 = Player.Get(1)
+
+Event.On(Enum.Event.MatchStart, function()
+  Objective.Begin("heart")
+  Timer.Every(30, "wave")
+  Scene.Play("opening")
+end)
+
+Event.On(Enum.Event.Timer, function(e) SpawnWave() end, {name = "wave"})
+
+Event.On(Enum.Event.UnitDied, function(e)
+  Timer.After(5 + 2 * (e.unit:GetLevel() or 1), "revive." .. e.unit:GetName(), {hero = e.unit})
+end, {heroes = true, owners = {P1}})
+
+Event.On(Enum.Event.UnitDied, function() Match.Lose() end, {units = {NEST}})
+
+function Scenes.opening()
+  Scene.SetCinematic(true)
+  Camera.To("cam.opening")
+  Talk.Speak(QUEEN, "line.founding.here-we-start-again-and")
+  Scene.SetCinematic(false)
+end
+```
+
+Each run, in order:
+
+1. The top level runs, registering handlers (`Event.On`, top level only, declared events only, at most 64). Calls that change the match are refused there: "Unit.Kill changes the match: call it from a handler or a scene".
+2. `MatchStart` (the first run only), the events noted since the last run in the order they happened, the timers due (in the order they fall due), units entering and leaving watched regions, then `Tick`. Each event reaches its handlers in registration order, filters applied first.
+3. The scene in play, if any.
+
+Events raised or noted during a run (`Event.Raise`, objective changes, deaths, units created) are heard in the next run. The world notes only events some handler listens for, at most 256 between runs.
+
+## Events
+
+The payloads are in the reference. Filters: a plural field matches the payload's singular one against a list (`units = {a, b}` → `e.unit`, `owners`, `definitions`, `heroes = true` → `e.hero`, `players`), a singular field compares one value (`region = r`, `name = "wave"`).
+
+- `UnitEnteredRegion` and `UnitLeftRegion` need a `region` or `regions` filter: those regions are watched. A unit already inside when a region is first watched is only noted; it never "enters". Where a condition may already hold, poll it on `Tick` with `unit:IsInRegion(r)`.
+- `Timer` carries the timer, its name and the data given to `Timer.After`/`Timer.Every`. Timers live in game time and in the saved state; a name is unique (a new timer of the same name replaces it); a repeat keeps its own beat.
+- `UIAction` is a press of the map's interface (below): the player, the node path, the layout's action name and the list entry (from 1).
+- `MatchEnded` comes once the match is decided, in one last run (a decided match stands still): `winners` holds the winner and its allies. Count a win in a persistent store there.
+- `Custom` is the script's own (`Event.Raise(name, data)`), filtered by `name`.
+
+## Persistent store
+
+`Store` lasts the match. `PersistentStore` is what a map keeps for each player from one match to the next (D203, StarCraft II's banks): `PersistentStore.Set(player, "wins", n)`, `PersistentStore.Get(player, "wins")`, `GetKeys(player)`. It holds numbers, text, booleans and lists and tables of them, never handles (they name things of one match), 256 keys a player.
+
+- **Where it lives.** The person playing on a machine has one file a map in the user folder, `persistent/<map id>.json`, signed with the installation and the map: a file edited by hand or copied from elsewhere reads as empty (moved aside as `<map id>.rejected.json`).
+- **When.** The game reads it before the match's first tick (so every run of the match, its saves and its replay start with it) and writes it back when the match is decided or left. A surrender or a quit keeps what the script wrote so far: write as things happen, not only at the end.
+- **Whose.** `PersistentStore.IsAvailable(player)` is true for the person playing on this machine in a match played here. Computer players, networked matches (the match server cannot hand the others a player's store yet), replays and tools get a store that lasts the match only: reads and writes work, nothing is kept. Scripts need not branch on it.
+
+Defense of the Forest counts each player's games (at the start), hero kills and deaths (as they happen) and wins (`MatchEnded`), and shows them under the scores board to that player alone.
+
+## Scenes
+
+A scene is a function of the `Scenes` table, started with `Scene.Play(name)`. Since the sandbox is fresh every run, a scene runs from its top each run: every call that is not a reading one (the reference marks those) is a numbered statement, statements done in earlier runs are passed over, and a wait whose time has not come ends the run there. A scene must therefore reach the same statements in the same order each run: branch on `Store`, not on things that change while it plays. Escape skips a skippable scene: walks end where they lead, turns are made, lines dropped, cameras cut and fades jump, and no sound, ping or text of it is sent. The mission check (`check.rs`) plays every scene skipped from the match's start and reports what breaks; skill `canopy-scenes` covers staging.
+
+## Presentation for an audience
+
+`Sound.Play`, `Sound.SetMusic`, `Minimap.Ping` and `FloatingText.Show` take `players` in their options: a Player, a Team or a list of players; everyone when absent. Each plays once where its audience sees it (the game keeps them ten seconds for a view that comes late); a loaded save passes over those more than two seconds old.
+
+## Map interface (UI)
+
+A map may bring its own interface: layout documents in its package, `ui/<name>.json`, in the game's own layout format ([ui](ui.md): nodes with ids, kinds `label`, `image`, `button`, `bar`, classes from the theme, templates, `repeat` lists, `@key` text). The game builds them beside its own screens when the match opens and takes them away when it ends. A map's layout may not take the name of one of the game's.
+
+- **Layouts declare, script directs.** `UI.Show(audience, layout)` and `UI.Hide`; then nodes by path, which joins node ids from the layout's name (`"boss-bar/panel/health"`): `UI.SetText(audience, path, key, args)`, `UI.SetValue` (a bar's fill, 0–1), `UI.SetImage` (an asset), `UI.SetVisible`, `UI.SetEnabled`, `UI.SetList(audience, path, entries)` (a `repeat` list: each entry a table of its children's text, or `{text, image, value, visible, enabled}`).
+- **Every call names its audience**: `Enum.Audience.All`, a Player, a Team or a list of players. There is no "local player" in a script, so no map can show players different worlds by accident (Warcraft III's desync trap). For a node, field and player the latest setting that reaches them holds; an observer sees what everyone is shown.
+- **Bindings keep live values live.** `UI.Bind(audience, path, binding)` with `{unit = u, stat = "health"|"mana"}`, `{player = p, stock = "item.nectar"}`, `{timer = "wave"}` (time left; a repeating timer's fill), `{store = "key"}` or `{clock = true}`: each player's view computes the text (`"1240 / 5000"`, `"0:27"`) and a bar's fill every tick from the state, so a bar follows every hit without the script touching it (StarCraft II maps resize bars by hand on every hit).
+- **What only changes a player's own screen stays on it.** A button whose layout action is `toggle:<path>`, `show:<path>` or `hide:<path>` opens or closes that node for its player at once: no command, nothing sent to others, nothing in the replay, and it holds over the script's settings of that node. Use it for panels players open to look (a scores board).
+- **Input that changes the match comes back as an event.** Any other press of a button in a script's layout travels as the player's command (`Action::Interface`), synchronised and replayed like an order, and arrives as `UIAction`; presses made before the script hears the first are heard once. Single-player matches only for now: the match server's frozen protocol (D10) does not know the command, so a networked match does not send it.
+- **The stock interface** is addressed the same way: `UI.SetVisible(Enum.Audience.All, "hud/…", false)` hides a part of the game's own HUD.
+- **Built-ins**, layouts of the game every map can show and fill: `boss-bar` (`panel/name`, the bar `panel/health` with its label `panel/health/value`), `banner` (`panel/title`, `panel/text`), `countdown` (`panel/label`, `panel/time`), `scoreboard` (`panel/title`, the list `panel/rows` of `name` and `score`) and `hero-pick` (`panel/title`, the list `panel/heroes` of buttons with `portrait` and `name`, action `pick`).
+
+Defense of the Forest shows the next wave's countdown, a hero-kill scoreboard, and the River Queen's boss bar while she is fought; its own layout `ui/stats.json` is a scores board each player opens with Tab (a button with that hotkey and the local action `toggle:stats/board`; a map's hotkey takes precedence over the game's, here next subgroup): every hero's portrait, level, kills, deaths, Nectar and items (`Unit.GetItems`, images given as content ids), filled by the script every second.
+
+## Checking
+
+- `cargo test -p canopy-sim --test script_api` (the API as a script uses it), `mission_api`, `mission_lifecycle`, `mission_scenes`, `mission_staging`, `map_script`; `mission_shipped` checks every shipped mission's scenes; `just campaign-test` plays the campaigns' autoplay plans.
+- `cargo run --release -p canopy-sim --example map_watch -- --data . --map <map> --minutes 20` plays any map headless with computers in every seat and prints the script's lines and errors.

@@ -1,0 +1,18 @@
+{
+  "visible": false,
+  "root": {
+    "class": "mp-screen",
+    "children": [
+      {
+        "id": "panel", "class": "mp-boss",
+        "children": [
+          { "id": "name", "kind": "label", "class": "mp-boss-name" },
+          {
+            "id": "health", "kind": "bar", "class": "vital health mp-boss-bar",
+            "children": [ { "id": "value", "kind": "label", "class": "vital-value" } ]
+          }
+        ]
+      }
+    ]
+  }
+}

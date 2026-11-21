@@ -55,6 +55,10 @@ autoplay *args:
 campaign-test *args:
     cargo run -q --release -p canopy-sim --example autoplay -- --data "{{justfile_directory()}}" --all --verify {{args}}
 
+# The map script reference (docs/scripting-reference.md) and the editor's Lua annotations (tools/lua/canopy.lua), from the API's spec
+script-docs:
+    cd "{{justfile_directory()}}" && cargo run -q -p canopy-sim --example script_docs
+
 # Cook published assets into target/cooked/canopy.pack; `just cook --inspect <asset id>` shows one, `--stats` the whole pack
 cook *args:
     cargo run -q -p canopy-cook -- --data "{{justfile_directory()}}" --out "{{justfile_directory()}}/target/cooked" {{args}}

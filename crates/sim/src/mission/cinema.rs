@@ -40,16 +40,78 @@ pub struct Cinema {
     pub fade: Option<Fade>,
     /// Units playing a named animation, oldest first.
     pub animations: Vec<Animation>,
-    /// Effect definitions played at points (`mission.effect_at`), oldest first.
+    /// Effect definitions played at points (`Effect.Play`), oldest first.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub effects: Vec<PointEffect>,
-    /// Lights held at points (`mission.light_at`), oldest first.
+    /// Lights held at points (`Effect.Light`), oldest first.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub lights: Vec<PointLight>,
     /// The scene the script plays.
     pub scene: Option<ScenePlay>,
     /// Game tick at which the latest scene was skipped (the picture covers the jump).
     pub skipped: Option<u32>,
+    /// Sounds, minimap pings and floating text the script sent its audiences, newest
+    /// last; each plays once where its audience sees it (`Sound`, `Minimap`,
+    /// `FloatingText`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub cues: Vec<Cue>,
+    /// Cues sent so far: each cue's number.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub cues_sent: u32,
+}
+
+fn is_zero(n: &u32) -> bool {
+    *n == 0
+}
+
+/// Cues kept at once; the oldest go first.
+pub const MAX_CUES: usize = 32;
+/// Game ticks a cue is kept for a view that comes late (a loaded save).
+pub const CUE_TICKS: u32 = 10 * super::TICKS_PER_SECOND;
+
+/// Something the script shows or plays once to an audience.
+#[skip_serializing_none]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Cue {
+    /// Its number: a view plays each number once.
+    pub id: u32,
+    pub start: u32,
+    /// Zero-based players it is for; empty: everyone.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub audience: Vec<u8>,
+    pub kind: CueKind,
+}
+
+impl Cue {
+    /// Whether a viewer (`None`: an observer) hears or sees it.
+    pub fn reaches(&self, viewer: Option<canopy_content::placement::Owner>) -> bool {
+        match viewer {
+            None => true,
+            Some(canopy_content::placement::Owner::Player(p)) => {
+                self.audience.is_empty() || self.audience.contains(&p)
+            }
+            Some(canopy_content::placement::Owner::Nobody) => self.audience.is_empty(),
+        }
+    }
+}
+
+#[skip_serializing_none]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", tag = "type")]
+pub enum CueKind {
+    /// A sound event, at a point on the ground or (none) to the listener.
+    Sound { sound: String, at: Option<Milli> },
+    /// The music: a sound event of the music category, in place of the playlist.
+    Music { sound: String },
+    /// A ping on the minimap.
+    Ping { at: Milli, color: [u8; 3] },
+    /// Text rising over a point: a text key or plain words (a number).
+    Text {
+        at: Milli,
+        text: String,
+        color: [u8; 3],
+    },
 }
 
 impl Cinema {
@@ -71,7 +133,8 @@ impl Cinema {
             | E::Attack { placement, .. }
             | E::Face { placement }
             | E::Place { placement, .. }
-            | E::Turn { placement, .. } => Some(placement.as_str()),
+            | E::Turn { placement, .. }
+            | E::Rotate { placement, .. } => Some(placement.as_str()),
             _ => None,
         });
         let animated = self.animations.iter().map(|a| a.placement.as_str());
@@ -103,11 +166,11 @@ pub struct Pose {
     pub camera: Option<String>,
     /// The point looked at instead of the saved camera's own (a pan), milli-cells.
     pub target: Option<Milli>,
-    /// A shot preset (`mission.shot`): the picture frames its actors as it draws them.
+    /// A shot preset (`Camera.Shot`): the picture frames its actors as it draws them.
     pub preset: Option<Preset>,
 }
 
-/// An actor-relative shot (`mission.shot`). The simulation keeps what the script asked
+/// An actor-relative shot (`Camera.Shot`). The simulation keeps what the script asked
 /// for; where the camera stands follows in the picture, from the actors' drawn positions,
 /// facing, pose and model height, so the shot finds its speakers wherever a walk left
 /// them.
@@ -134,7 +197,7 @@ pub struct Preset {
     pub roll: Option<i32>,
 }
 
-/// The framings `mission.shot` knows.
+/// The framings `Camera.Shot` knows (`Enum.Shot`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum PresetKind {
@@ -284,13 +347,13 @@ impl PointLight {
     }
 }
 
-/// A scene in play (`mission.play`). Each run calls the scene's function from its top:
+/// A scene in play (`Scene.Play`). Each run calls the scene's function from its top:
 /// the statements already done are passed over, the next one runs, and a wait that is not
 /// yet over ends the run there. A skip runs the rest at once.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ScenePlay {
-    /// The function in the script's `scenes` table.
+    /// The function in the script's `Scenes` table.
     pub name: String,
     /// Statements done.
     pub done: u32,

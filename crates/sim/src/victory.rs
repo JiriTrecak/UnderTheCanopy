@@ -7,7 +7,7 @@
 //! have fallen, whatever else its players still hold, and its players stay in while one
 //! stands, buildings or not. In a mission, player 1's team losing its vital buildings
 //! loses the mission and the enemies losing theirs wins it. Scripts may end a match for a
-//! player's team (`mission.win(p)`, `mission.lose(p)`: [`Verdict`]).
+//! player's team (`Match.Win(p)`, `Match.Lose(p)`: [`Verdict`]).
 
 use crate::{
     catalog::Catalog,
@@ -63,7 +63,7 @@ impl Vital {
     }
 }
 
-/// What a script decided for a player's team (`mission.win(p)`, `mission.lose(p)`).
+/// What a script decided for a player's team (`Match.Win(p)`, `Match.Lose(p)`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Verdict {
@@ -131,7 +131,7 @@ fn standing(
 
 /// The scripts' verdicts since the last step, settled (D198). Under a mission's rules the
 /// first decides the match: a win for its player, a loss with its player defeated (as
-/// `mission.win()` and `mission.lose()` always did for player 1). Under a skirmish's, a
+/// `Match.Win()` and `Match.Lose()` always did for player 1). Under a skirmish's, a
 /// win ends the match for the player's team and a loss puts the team's players out.
 /// Returns whether anything changed.
 pub fn settle(state: &mut State, rules: Rules, teams: &Teams) -> bool {

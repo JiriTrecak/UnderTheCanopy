@@ -1,0 +1,24 @@
+{
+  "visible": false,
+  "templates": {
+    "mp-pick": {
+      "kind": "button", "class": "mp-pick", "action": "pick",
+      "children": [
+        { "id": "portrait", "kind": "image", "class": "mp-pick-portrait" },
+        { "id": "name", "kind": "label", "class": "mp-pick-name" }
+      ]
+    }
+  },
+  "root": {
+    "class": "mp-screen mp-scrim",
+    "children": [
+      {
+        "id": "panel", "class": "mp-pick-panel",
+        "children": [
+          { "id": "title", "kind": "label", "class": "mp-banner-title" },
+          { "id": "heroes", "class": "mp-pick-grid", "repeat": "mp-pick" }
+        ]
+      }
+    ]
+  }
+}

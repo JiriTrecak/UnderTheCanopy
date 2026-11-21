@@ -244,36 +244,59 @@ pub fn award(
         let amount =
             u64::from(share) * u64::from(multiplier) * (1000 + u64::from(bonus)) / 1_000_000;
         let cap = ceiling(e);
-        let owner = e.owner;
-        let name = canopy_content::text::name(&catalog.get(e.definition).id);
-        let e = state.entities.get_mut(id).expect("hero");
-        let progression = e.progression.as_mut().expect("progression");
-        progression.experience =
-            (u64::from(progression.experience) + amount).min(u64::from(cap)) as u32;
-        let after = {
-            let e = state.entities.get(id).expect("hero");
-            Stats::of(catalog, e, crate::stats::research(state, owner))
-        };
-        // Damage and mana already spent stay spent: levelling is not a refill.
-        let e = state.entities.get_mut(id).expect("hero");
-        if let Some(hp) = &mut e.hp {
-            *hp =
-                (i64::from(*hp) + i64::from(after.max_hp) - i64::from(before.max_hp)).max(0) as u32;
-        }
-        if let Some(c) = &mut e.caster {
-            c.mana = (i64::from(c.mana) + i64::from(after.max_mana) - i64::from(before.max_mana))
-                .max(0) as u32;
-        }
-        if after.level > before.level {
-            state.fact(
-                owner,
-                FactKind::Command,
-                crate::msg!(
-                    "message.reached-level",
-                    name = name.clone(),
-                    level = after.level
-                ),
-            );
-        }
+        gain(state, catalog, id, amount, cap);
     }
+}
+
+/// Adds `amount` experience to a hero, up to `cap`: its health and mana grow with its
+/// levels (damage and mana spent stay spent), and a level reached is told to its player
+/// and to the map script (`HeroLeveled`).
+pub fn gain(state: &mut State, catalog: &Catalog, id: EntityId, amount: u64, cap: u32) {
+    let Some(e) = state.entities.get(id).filter(|e| e.progression.is_some()) else {
+        return;
+    };
+    let owner = e.owner;
+    let before = Stats::of(catalog, e, crate::stats::research(state, owner));
+    let name = canopy_content::text::name(&catalog.get(e.definition).id);
+    let e = state.entities.get_mut(id).expect("hero");
+    let progression = e.progression.as_mut().expect("progression");
+    progression.experience = (u64::from(progression.experience) + amount)
+        .min(u64::from(cap.max(progression.experience))) as u32;
+    let after = {
+        let e = state.entities.get(id).expect("hero");
+        Stats::of(catalog, e, crate::stats::research(state, owner))
+    };
+    let e = state.entities.get_mut(id).expect("hero");
+    if let Some(hp) = &mut e.hp {
+        *hp = (i64::from(*hp) + i64::from(after.max_hp) - i64::from(before.max_hp)).max(0) as u32;
+    }
+    if let Some(c) = &mut e.caster {
+        c.mana = (i64::from(c.mana) + i64::from(after.max_mana) - i64::from(before.max_mana)).max(0)
+            as u32;
+    }
+    if after.level > before.level {
+        state.fact(
+            owner,
+            FactKind::Command,
+            crate::msg!(
+                "message.reached-level",
+                name = name.clone(),
+                level = after.level
+            ),
+        );
+        crate::mission::record_level(state, catalog, id, after.level);
+    }
+}
+
+/// The most experience a hero may reach: its last level's, or the campaign's level cap.
+pub fn experience_cap(state: &State, catalog: &Catalog, e: &Entity) -> u32 {
+    let Some(progression) = catalog.get(e.definition).behaviors.progression.as_ref() else {
+        return 0;
+    };
+    let levels = &progression.levels;
+    let mut top = levels.len();
+    if let Some(cap) = state.campaign.as_ref().and_then(|c| c.hero_level_cap) {
+        top = top.min(cap as usize);
+    }
+    levels.get(top.max(1) - 1).map_or(0, |l| l.experience)
 }

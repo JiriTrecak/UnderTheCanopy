@@ -194,6 +194,8 @@ pub struct Ui {
     /// Resolves layout strings written as text library keys on hot reload
     /// ([`UiConfig::localize`]).
     localizer: Option<Box<Lookup>>,
+    /// Layout documents beside the config's own ([`Ui::set_extra_documents`]).
+    extra: Vec<(String, String)>,
     /// Builds the paths [`Ui::child`] and [`Ui::find_in`] look up, without allocating.
     path: std::cell::RefCell<String>,
     /// The paint's deferred layers, and the layer being painted.
@@ -225,6 +227,7 @@ impl Ui {
             stats: Stats::default(),
             tooltips: true,
             localizer: None,
+            extra: Vec::new(),
             path: std::cell::RefCell::new(String::new()),
             deferred: (Vec::new(), Vec::new()),
         };
@@ -259,13 +262,26 @@ impl Ui {
         let Some(dir) = self.config.dir().map(std::path::Path::to_path_buf) else {
             return Ok(false);
         };
-        let mut config = UiConfig::load(&dir)?;
+        let mut config = UiConfig::load(&dir)?.with_extra(&self.extra)?;
         if let Some(lookup) = &self.localizer {
             config.localize(lookup.as_ref());
         }
         self.reload(config)?;
         tracing::info!("ui reloaded");
         Ok(true)
+    }
+
+    /// Builds `documents` (a map's own interface layouts, by name) beside the config's own,
+    /// in place of those set before; they stay through hot reloads. An empty list takes
+    /// them away. On error the UI stays as it was.
+    pub fn set_extra_documents(&mut self, documents: Vec<(String, String)>) -> Result<(), UiError> {
+        let mut config = self.config.with_extra(&documents)?;
+        if let Some(lookup) = &self.localizer {
+            config.localize(lookup.as_ref());
+        }
+        self.reload(config)?;
+        self.extra = documents;
+        Ok(())
     }
 
     /// Keeps resolving text library keys in layouts when they reload from disk.

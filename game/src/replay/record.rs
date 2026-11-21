@@ -36,9 +36,17 @@ impl Recorder {
         Self(Arc::new(Mutex::new(Recording {
             setup: world.setup().clone(),
             // A campaign mission starts from what its campaign handed it (tech, carried
-            // heroes), which only a save of the world holds.
-            start: (tick > 0 || !world.pending().is_empty() || world.state().campaign.is_some())
-                .then(|| world.save()),
+            // heroes), a map from the player's persistent store (D203): only a save of the
+            // world holds those.
+            start: (tick > 0
+                || !world.pending().is_empty()
+                || world.state().campaign.is_some()
+                || world
+                    .state()
+                    .mission
+                    .as_ref()
+                    .is_some_and(|m| !m.persistent.is_empty()))
+            .then(|| world.save()),
             start_tick: tick,
             commands: Vec::new(),
             fingerprints: Vec::new(),

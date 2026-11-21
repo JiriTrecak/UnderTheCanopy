@@ -1,0 +1,24 @@
+{
+  "visible": false,
+  "templates": {
+    "mp-score-row": {
+      "class": "mp-score-row",
+      "children": [
+        { "id": "name", "kind": "label", "class": "mp-score-name" },
+        { "id": "score", "kind": "label", "class": "mp-score-value" }
+      ]
+    }
+  },
+  "root": {
+    "class": "mp-screen",
+    "children": [
+      {
+        "id": "panel", "class": "mp-scoreboard",
+        "children": [
+          { "id": "title", "kind": "label", "class": "mh-caption" },
+          { "id": "rows", "class": "mp-score-rows", "repeat": "mp-score-row" }
+        ]
+      }
+    ]
+  }
+}

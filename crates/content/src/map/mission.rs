@@ -48,8 +48,8 @@ pub struct Mission {
     /// their vital buildings or their last building, and the script may end it too).
     pub victory: Option<Victory>,
     pub objectives: Option<Vec<Objective>>,
-    /// Lua 5.4 source with `on_start` / `on_tick` callbacks and event functions; empty: the
-    /// map has players or regions but no script (D198).
+    /// Lua 5.4 source in the map script API (docs/scripting.md): handlers registered with
+    /// `Event.On`, and scenes; empty: the map has players or regions but no script (D198).
     #[serde(default)]
     pub script: String,
     pub regions: Vec<Region>,
@@ -63,4 +63,9 @@ pub struct Mission {
     /// of the map's identity: it changes no match, only who plays it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub autoplay: Option<String>,
+    /// The map's own interface (D202): layout documents in the game's layout format
+    /// (`ui/<name>.json`, docs/ui.md) by name, as their JSON text. The script shows them
+    /// and sets their nodes (`UI`); the game builds them beside its own screens.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub interface: std::collections::BTreeMap<String, String>,
 }

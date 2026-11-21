@@ -235,6 +235,8 @@ pub struct UiConfig {
     pub styles: BTreeMap<String, RawStyle>,
     /// Screen and template documents by name (file stem).
     pub documents: BTreeMap<String, RawDocument>,
+    /// The documents [`Self::with_extra`] added.
+    extra: Vec<String>,
     watched: Vec<(PathBuf, Option<SystemTime>)>,
 }
 
@@ -314,8 +316,32 @@ impl UiConfig {
             scroll_line: raw.scroll_line,
             styles,
             documents: docs,
+            extra: Vec::new(),
             watched: Vec::new(),
         })
+    }
+
+    /// This config with `extra` layout documents (a map's own interface) added by name,
+    /// in place of any extras added before. A name the config already has from its own
+    /// files is refused.
+    pub fn with_extra(&self, extra: &[(String, String)]) -> Result<Self, ConfigError> {
+        let mut config = self.clone();
+        for name in std::mem::take(&mut config.extra) {
+            config.documents.remove(&name);
+        }
+        for (name, text) in extra {
+            let file = format!("ui/{name}.json");
+            if config.documents.contains_key(name) {
+                return Err(ConfigError::Parse {
+                    file,
+                    message: format!("the game already has a layout named {name}"),
+                });
+            }
+            let doc: RawDocument = from_json(&file, text)?;
+            config.documents.insert(name.clone(), doc);
+            config.extra.push(name.clone());
+        }
+        Ok(config)
     }
 
     /// Replaces every layout string written as a text library key (`"@ui.menu.campaign"`,

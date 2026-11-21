@@ -5,7 +5,11 @@
 mod mission_fixture;
 
 use canopy_content::placement::Owner;
-use canopy_sim::{MatchSetup, Slot, SlotKind, World, entity::Milli};
+use canopy_sim::{
+    MatchSetup, Slot, SlotKind, World,
+    entity::Milli,
+    mission::sandbox::{Handle, Kind, Scalar},
+};
 use mission_fixture::*;
 use serde_json::json;
 
@@ -20,20 +24,20 @@ fn cell(world: &World, placement: &str) -> (f64, f64) {
 #[test]
 fn created_units_walk_their_route_and_are_listed() {
     let mut mission = Mission::new(
-        r#"function on_start()
-             local w = mission.create("unit.warrior", 1, 60, 70)
-             mission.set("w", w)
-             mission.walk(w, "first", "second")
-           end
-           function on_tick()
-             if mission.tick() == 40 then
-               local n = 0
-               for _, u in ipairs({mission.units(1, nil, "unit.warrior")}) do n = n + 1 end
-               mission.set("warriors", n)
-               mission.set("owner", mission.owner(mission.get("w")))
-               mission.set("definition", mission.definition(mission.get("w")))
+        r#"local P1 = Player.Get(1)
+           Event.On(Enum.Event.MatchStart, function()
+             local w = Unit.Create("unit.warrior", P1, 60, 70)
+             Store.Set("w", w)
+             w:IssueRoute({Region.Get("first"), Region.Get("second")})
+           end)
+           Event.On(Enum.Event.Tick, function(e)
+             if e.tick == 40 then
+               local w = Store.Get("w")
+               Store.Set("warriors", #Unit.Find({owners = {P1}, definitions = {"unit.warrior"}}))
+               Store.Set("owner", w:GetOwner():GetNumber())
+               Store.Set("definition", w:GetDefinition())
              end
-           end"#,
+           end)"#,
     );
     mission
         .regions
@@ -44,7 +48,10 @@ fn created_units_walk_their_route_and_are_listed() {
     let mut world = mission.world();
     steps(&mut world, 41);
     assert_eq!(error(&world), None);
-    assert_eq!(variable(&world, "w"), string("created.1"));
+    assert_eq!(
+        variable(&world, "w"),
+        Some(Scalar::Handle(Handle::new(Kind::Unit, "created.1")))
+    );
     // The map's guard and the created one.
     assert_eq!(variable(&world, "warriors"), int(2));
     assert_eq!(variable(&world, "owner"), int(1));
@@ -65,21 +72,18 @@ fn mission_state(world: &World) -> &canopy_sim::mission::MissionState {
 #[test]
 fn deaths_are_heard_and_fallen_heroes_revive() {
     let mut world = world(
-        r#"function on_start()
-             mission.damage("guard", 1000)
-             mission.damage("hero", 1000)
-           end
-           function on_death(unit, owner, definition, killer, x, y)
-             mission.set("dead." .. unit, definition .. "/" .. owner .. "/" .. tostring(killer))
-             if unit == "hero" then mission.set("revive", mission.tick() + 40) end
-           end
-           function on_tick()
-             local at = mission.get("revive")
-             if at and mission.tick() >= at then
-               mission.revive("hero", 50, 50)
-               mission.set("revive", nil)
-             end
-           end"#,
+        r#"Event.On(Enum.Event.MatchStart, function()
+             Unit.Get("guard"):Damage(1000)
+             Unit.Get("hero"):Damage(1000)
+           end)
+           Event.On(Enum.Event.UnitDied, function(e)
+             local by = e.definition .. "/" .. e.owner:GetNumber() .. "/" .. tostring(e.killer)
+             Store.Set("dead." .. e.unit:GetName(), by)
+             if e.hero then Timer.After(1, "revive", {hero = e.unit}) end
+           end)
+           Event.On(Enum.Event.Timer, function(e)
+             e.data.hero:Revive(50, 50)
+           end, {name = "revive"})"#,
     );
     steps(&mut world, 12);
     assert_eq!(error(&world), None);
@@ -94,7 +98,9 @@ fn deaths_are_heard_and_fallen_heroes_revive() {
 
 #[test]
 fn a_mission_is_lost_with_its_vital_buildings() {
-    let mut mission = Mission::new("function on_start() mission.damage('hall', 100000) end");
+    let mut mission = Mission::new(
+        "Event.On(Enum.Event.MatchStart, function() Unit.Get('hall'):Damage(100000) end)",
+    );
     mission.entities[3]["vital"] = json!(true);
     let mut world = mission.world();
     steps(&mut world, 8);
@@ -136,7 +142,10 @@ fn skirmish(script: &str, vital: bool) -> World {
 #[test]
 fn skirmish_rules_end_when_a_team_loses_its_vital_buildings() {
     let mut world = skirmish(
-        "function on_tick() if mission.tick() == 40 then mission.damage('throne', 100000) end end",
+        r#"Event.On(Enum.Event.MatchStart, function() Timer.After(1, "fall") end)
+           Event.On(Enum.Event.Timer, function()
+             Unit.Get("throne"):Damage(100000)
+           end, {name = "fall"})"#,
         true,
     );
     steps(&mut world, 30);
@@ -150,12 +159,12 @@ fn skirmish_rules_end_when_a_team_loses_its_vital_buildings() {
 #[test]
 fn a_script_puts_a_team_out_of_a_skirmish() {
     let mut world = skirmish(
-        r#"function on_tick()
-             if mission.tick() == 40 then
-               mission.set("team", mission.team(2))
-               mission.lose(2)
-             end
-           end"#,
+        r#"Event.On(Enum.Event.MatchStart, function() Timer.After(1, "out") end)
+           Event.On(Enum.Event.Timer, function()
+             local second = Player.Get(2)
+             Store.Set("team", second:GetTeam():GetNumber())
+             Match.Lose(second)
+           end, {name = "out"})"#,
         false,
     );
     steps(&mut world, 30);
@@ -170,8 +179,8 @@ fn a_script_puts_a_team_out_of_a_skirmish() {
 #[test]
 fn removed_entities_leave_without_dying() {
     let mut world = world(
-        r#"function on_start() mission.remove("statue") end
-           function on_death(unit) mission.set("died", unit) end"#,
+        r#"Event.On(Enum.Event.MatchStart, function() Unit.Get("statue"):Remove() end)
+           Event.On(Enum.Event.UnitDied, function(e) Store.Set("died", e.unit:GetName()) end)"#,
     );
     steps(&mut world, 8);
     assert_eq!(error(&world), None);

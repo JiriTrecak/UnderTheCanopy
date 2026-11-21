@@ -2,7 +2,8 @@
 //! team when the map locks one (D198), with the map's own game data layered over the
 //! base. Every `--every` seconds it prints each player's living units, heroes (with
 //! experience), buildings and goods, and the script's error if it has one; at the end the
-//! outcome.
+//! outcome. `MAP_WATCH_PRESS=<node path>` has player 1 press a node of the map's interface
+//! every minute (from 0:30) and prints the interface's lists after each press.
 //!
 //! ```text
 //! cargo run --release -p canopy-sim --example map_watch -- --data . --map <id> \
@@ -112,9 +113,40 @@ fn main() -> Result<(), String> {
     let end = args.minutes * 60 * ticks_per_second;
     let mut last_error = None;
     let mut last_line = 0;
+    let press = std::env::var("MAP_WATCH_PRESS").ok();
     while world.tick() < end && world.state().outcome.is_none() {
+        if let Some(node) = &press
+            && world.tick() % (60 * ticks_per_second) == 30 * ticks_per_second
+        {
+            let tick = world.tick();
+            world
+                .enqueue(canopy_sim::Queued {
+                    tick,
+                    player: 0,
+                    seq: 0,
+                    action: canopy_sim::action::Action::Interface {
+                        node: node.clone(),
+                        action: "press".into(),
+                        index: None,
+                    },
+                })
+                .map_err(|e| format!("{e:?}"))?;
+        }
         world.step();
         let tick = world.tick();
+        if press.is_some() && tick % (60 * ticks_per_second) == 32 * ticks_per_second {
+            let view = world.view(Owner::Player(0));
+            for s in view.mission.iter().flat_map(|m| m.ui.iter()) {
+                if let canopy_sim::mission::sandbox::Scalar::List(rows) = &s.value {
+                    println!("[{}] ui {} ({} rows)", clock(tick), s.path, rows.len());
+                    for row in rows {
+                        println!("    {row:?}");
+                    }
+                } else if s.field == canopy_sim::mission::ui::Field::Visible {
+                    println!("[{}] ui {} visible {:?}", clock(tick), s.path, s.value);
+                }
+            }
+        }
         let error = world.state().mission.as_ref().and_then(|m| m.error.clone());
         if error.is_some() && error != last_error {
             println!(
@@ -216,13 +248,16 @@ fn report(world: &World) {
     println!("— {} —", clock(state.tick));
     if let Some(m) = &state.mission {
         let flags: Vec<&str> = m
-            .variables
+            .store
             .keys()
-            .filter(|k| k.starts_with("elite."))
+            .filter(|k| k.starts_with("elite.") || k.starts_with("mega."))
             .map(String::as_str)
             .collect();
         if !flags.is_empty() {
             println!("  script: {}", flags.join(", "));
+        }
+        if let Some(e) = &m.error {
+            println!("  SCRIPT ERROR: {e}");
         }
     }
     if std::env::var_os("MAP_WATCH_AI").is_some() {

@@ -1,0 +1,317 @@
+{
+  "visible": true,
+  "templates": {
+    "stats-row": {
+      "style": {
+        "display": "flex",
+        "align-items": "center",
+        "gap": "12px",
+        "padding": "5px 8px",
+        "background": "#0b120ec0",
+        "border-radius": "4px"
+      },
+      "children": [
+        {
+          "id": "portrait",
+          "kind": "image",
+          "style": {
+            "width": "40px",
+            "height": "40px",
+            "border-radius": "4px"
+          }
+        },
+        {
+          "id": "hero",
+          "kind": "label",
+          "class": "mp-score-name",
+          "style": {
+            "width": "150px"
+          }
+        },
+        {
+          "id": "level",
+          "kind": "label",
+          "class": "mp-score-value",
+          "style": {
+            "width": "56px",
+            "text-align": "center"
+          }
+        },
+        {
+          "id": "kills",
+          "kind": "label",
+          "class": "mp-score-value",
+          "style": {
+            "width": "56px",
+            "text-align": "center"
+          }
+        },
+        {
+          "id": "deaths",
+          "kind": "label",
+          "class": "mp-score-value",
+          "style": {
+            "width": "56px",
+            "text-align": "center"
+          }
+        },
+        {
+          "id": "nectar",
+          "kind": "label",
+          "class": "mp-score-value",
+          "style": {
+            "width": "60px",
+            "text-align": "center"
+          }
+        },
+        {
+          "id": "items",
+          "style": {
+            "display": "flex",
+            "gap": "4px"
+          },
+          "children": [
+            {
+              "id": "item1",
+              "kind": "image",
+              "style": {
+                "width": "30px",
+                "height": "30px",
+                "border-radius": "3px",
+                "background": "#0b120e",
+                "border": "1px solid #3d5340"
+              }
+            },
+            {
+              "id": "item2",
+              "kind": "image",
+              "style": {
+                "width": "30px",
+                "height": "30px",
+                "border-radius": "3px",
+                "background": "#0b120e",
+                "border": "1px solid #3d5340"
+              }
+            },
+            {
+              "id": "item3",
+              "kind": "image",
+              "style": {
+                "width": "30px",
+                "height": "30px",
+                "border-radius": "3px",
+                "background": "#0b120e",
+                "border": "1px solid #3d5340"
+              }
+            },
+            {
+              "id": "item4",
+              "kind": "image",
+              "style": {
+                "width": "30px",
+                "height": "30px",
+                "border-radius": "3px",
+                "background": "#0b120e",
+                "border": "1px solid #3d5340"
+              }
+            },
+            {
+              "id": "item5",
+              "kind": "image",
+              "style": {
+                "width": "30px",
+                "height": "30px",
+                "border-radius": "3px",
+                "background": "#0b120e",
+                "border": "1px solid #3d5340"
+              }
+            },
+            {
+              "id": "item6",
+              "kind": "image",
+              "style": {
+                "width": "30px",
+                "height": "30px",
+                "border-radius": "3px",
+                "background": "#0b120e",
+                "border": "1px solid #3d5340"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "root": {
+    "class": "mp-screen",
+    "children": [
+      {
+        "id": "toggle",
+        "kind": "button",
+        "action": "toggle:stats/board",
+        "hotkey": "Tab",
+        "tooltip": {
+          "title": "@ui.defense-of-the-forest.stats.title",
+          "hotkey": "Tab",
+          "body": "@ui.defense-of-the-forest.stats.tooltip"
+        },
+        "style": {
+          "position": "absolute",
+          "top": "12px",
+          "left": "24px",
+          "padding": "5px 12px",
+          "pointer-events": "auto",
+          "background": "#070c0ab0",
+          "border": "1px solid #3d5340",
+          "border-radius": "4px"
+        },
+        "children": [
+          {
+            "kind": "label",
+            "class": "mh-caption",
+            "style": {
+              "padding-bottom": "0",
+              "box-shadow": "none"
+            },
+            "text": "@ui.defense-of-the-forest.stats.button"
+          }
+        ]
+      },
+      {
+        "id": "board",
+        "visible": false,
+        "style": {
+          "position": "absolute",
+          "top": "12%",
+          "left": "50%",
+          "width": "800px",
+          "margin-left": "-400px",
+          "padding": "18px 22px",
+          "display": "flex",
+          "flex-direction": "column",
+          "gap": "6px",
+          "pointer-events": "auto",
+          "background": "#050805eb",
+          "border": "1px solid #746c47",
+          "border-radius": "6px"
+        },
+        "children": [
+          {
+            "style": {
+              "display": "flex",
+              "gap": "12px",
+              "padding": "0 8px 4px 60px"
+            },
+            "children": [
+              {
+                "kind": "label",
+                "class": "mh-caption",
+                "style": {
+                  "width": "150px",
+                  "box-shadow": "none",
+                  "padding-bottom": "0"
+                },
+                "text": "@ui.defense-of-the-forest.stats.hero"
+              },
+              {
+                "kind": "label",
+                "class": "mh-caption",
+                "style": {
+                  "width": "56px",
+                  "text-align": "center",
+                  "box-shadow": "none",
+                  "padding-bottom": "0"
+                },
+                "text": "@ui.defense-of-the-forest.stats.level"
+              },
+              {
+                "kind": "label",
+                "class": "mh-caption",
+                "style": {
+                  "width": "56px",
+                  "text-align": "center",
+                  "box-shadow": "none",
+                  "padding-bottom": "0"
+                },
+                "text": "@ui.defense-of-the-forest.stats.kills"
+              },
+              {
+                "kind": "label",
+                "class": "mh-caption",
+                "style": {
+                  "width": "56px",
+                  "text-align": "center",
+                  "box-shadow": "none",
+                  "padding-bottom": "0"
+                },
+                "text": "@ui.defense-of-the-forest.stats.deaths"
+              },
+              {
+                "kind": "label",
+                "class": "mh-caption",
+                "style": {
+                  "width": "60px",
+                  "text-align": "center",
+                  "box-shadow": "none",
+                  "padding-bottom": "0"
+                },
+                "text": "@ui.defense-of-the-forest.stats.nectar"
+              },
+              {
+                "kind": "label",
+                "class": "mh-caption",
+                "text": "@ui.defense-of-the-forest.stats.items",
+                "style": {
+                  "box-shadow": "none",
+                  "padding-bottom": "0"
+                }
+              }
+            ]
+          },
+          {
+            "id": "west-title",
+            "kind": "label",
+            "class": "mh-title",
+            "text": "@ui.defense-of-the-forest.west"
+          },
+          {
+            "id": "west",
+            "style": {
+              "display": "flex",
+              "flex-direction": "column",
+              "gap": "4px"
+            },
+            "repeat": "stats-row"
+          },
+          {
+            "id": "east-title",
+            "kind": "label",
+            "class": "mh-title",
+            "style": {
+              "margin-top": "8px"
+            },
+            "text": "@ui.defense-of-the-forest.east"
+          },
+          {
+            "id": "east",
+            "style": {
+              "display": "flex",
+              "flex-direction": "column",
+              "gap": "4px"
+            },
+            "repeat": "stats-row"
+          },
+          {
+            "id": "record",
+            "kind": "label",
+            "class": "mh-caption",
+            "visible": false,
+            "style": {
+              "margin-top": "6px"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

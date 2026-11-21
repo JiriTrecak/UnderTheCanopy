@@ -110,6 +110,7 @@ fn credited(
         ctx.senses.catalog,
         id,
         lethal.map(|l| l.owner).filter(|&k| k != Owner::Nobody),
+        lethal.map(|l| l.source),
     );
     // Abilities hear of the death and its casts end; units other than heroes drop items.
     crate::abilities::reactions::death(ctx, state, id);

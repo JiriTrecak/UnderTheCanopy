@@ -1,0 +1,15 @@
+{
+  "visible": false,
+  "root": {
+    "class": "mp-screen",
+    "children": [
+      {
+        "id": "panel", "class": "mp-banner",
+        "children": [
+          { "id": "title", "kind": "label", "class": "mp-banner-title" },
+          { "id": "text", "kind": "label", "class": "mp-banner-text" }
+        ]
+      }
+    ]
+  }
+}

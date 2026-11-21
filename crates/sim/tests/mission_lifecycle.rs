@@ -1,4 +1,4 @@
-//! Mission lifecycle: run timing, transactions, limits, the cinematic pause, saves and
+//! Map script lifecycle: run timing, transactions, limits, the cinematic pause, saves and
 //! determinism.
 
 mod mission_fixture;
@@ -6,36 +6,41 @@ mod mission_fixture;
 use canopy_content::placement::Owner;
 use canopy_sim::{
     Action, Queued, World,
-    mission::{self, sandbox},
+    mission::{
+        self,
+        sandbox::{self, Scalar},
+        spec,
+        state::MAX_STORE,
+    },
     state::FactKind,
 };
 use mission_fixture::*;
 
 const COUNTER: &str = r#"
-function on_start() mission.set("start", mission.tick()) end
-function on_tick()
-  mission.set("runs", (mission.get("runs") or 0) + 1)
-  mission.set("last", mission.tick())
-end"#;
+Event.On(Enum.Event.MatchStart, function() Store.Set("start", Match.GetTick()) end)
+Event.On(Enum.Event.Tick, function(e)
+  Store.Set("runs", (Store.Get("runs") or 0) + 1)
+  Store.Set("last", e.tick)
+end)"#;
 
 #[test]
-fn on_start_runs_once_then_on_tick_every_four_ticks() {
+fn match_start_runs_once_then_tick_closes_every_run() {
     let mut world = world(COUNTER);
     world.step();
     assert_eq!(variable(&world, "start"), int(0));
-    assert_eq!(variable(&world, "runs"), None);
+    assert_eq!(variable(&world, "runs"), int(1));
     assert!(mission(&world).started);
     steps(&mut world, 4);
-    assert_eq!(variable(&world, "runs"), int(1));
+    assert_eq!(variable(&world, "runs"), int(2));
     assert_eq!(variable(&world, "last"), int(4));
     steps(&mut world, 8);
-    assert_eq!(variable(&world, "runs"), int(3));
+    assert_eq!(variable(&world, "runs"), int(4));
     assert_eq!(variable(&world, "last"), int(12));
     assert_eq!(variable(&world, "start"), int(0));
 }
 
 #[test]
-fn a_script_without_callbacks_is_harmless() {
+fn a_script_without_handlers_is_harmless() {
     let mut world = world("local x = 1");
     steps(&mut world, 9);
     assert_eq!(error(&world), None);
@@ -45,30 +50,33 @@ fn a_script_without_callbacks_is_harmless() {
 #[test]
 fn a_failed_run_applies_nothing_and_stops_the_script_for_good() {
     let script = r#"
-function on_start()
-  mission.set("before", true)
-  mission.begin_objective("reach")
-  mission.begin_scene(10, 10)
-  mission.spawn("ambusher")
-  mission.transfer("guard", "none")
-  mission.win()
-  mission.alive("missing")
-end
-function on_tick() mission.set("ran", true) end"#;
+local ambusher, guard = Unit.Get("ambusher"), Unit.Get("guard")
+Event.On(Enum.Event.MatchStart, function()
+  Store.Set("before", true)
+  Objective.Begin("reach")
+  Scene.Begin(10, 10)
+  Scene.SetCinematic(true)
+  ambusher:Spawn()
+  guard:SetOwner(Player.None())
+  Timer.After(1, "later")
+  Match.Win()
+  guard:IssueAttack(Unit.Get("missing"))
+end)
+Event.On(Enum.Event.Tick, function() Store.Set("ran", true) end)"#;
     let mut world = Mission::new(script)
         .entity(serde_json::json!({"id": "ambusher", "definition": "unit.warrior", "position": {"x": 80, "y": 80}, "owner": "none", "activation": "script"}))
         .world();
     let entities = world.state().entities.len();
     steps(&mut world, 12);
     let state = mission(&world);
-    assert_eq!(
-        state.error.as_deref(),
-        Some("[string \"mission.lua\"]:9: Unknown entity ID: missing")
-    );
-    assert!(state.variables.is_empty());
+    let expected = "[string \"mission.lua\"]:12: Unit.IssueAttack: Expected a Unit";
+    assert_eq!(state.error.as_deref(), Some(expected));
+    assert!(state.store.is_empty());
+    assert!(state.timers.is_empty());
     assert!(state.objective_states.is_empty());
     assert!(state.spawned.is_empty());
     assert_eq!(state.scene, None);
+    assert!(!state.cinema.on);
     assert!(!state.started);
     assert_eq!(world.state().entities.len(), entities);
     assert_eq!(entity(&world, "guard").unwrap().owner, Owner::Player(0));
@@ -76,68 +84,105 @@ function on_tick() mission.set("ran", true) end"#;
     let fact = world.state().facts.last().unwrap();
     assert_eq!(fact.kind, FactKind::Error);
     assert_eq!(fact.owner, Owner::Player(0));
-    assert_eq!(
-        fact.message,
-        "Mission script stopped: [string \"mission.lua\"]:9: Unknown entity ID: missing"
-    );
+    assert_eq!(fact.message, format!("Mission script stopped: {expected}"));
     assert_eq!(world.state().facts.len(), 1, "reported once");
 }
 
 #[test]
 fn an_error_clears_the_scene_and_turning_but_keeps_progress() {
     let script = r#"
-function on_start() mission.set("kept", 1) mission.begin_scene(5, 5) mission.face("hero", 70, 60) end
-function on_tick() mission.get(function() end) end"#;
+Event.On(Enum.Event.MatchStart, function()
+  Store.Set("kept", 1)
+  Scene.Begin(5, 5)
+  Scene.SetCinematic(true)
+  Unit.Get("hero"):IssueFace(70, 60)
+end)
+Event.On(Enum.Event.Tick, function(e) if e.tick > 0 then Store.Get(function() end) end end)"#;
     let mut world = world(script);
     world.step();
     assert!(mission(&world).scene.is_some());
+    assert!(mission(&world).cinema.on);
     assert_eq!(mission(&world).facing.len(), 1);
     steps(&mut world, 4);
     let state = mission(&world);
+    let error = state.error.as_deref().unwrap();
     assert!(
-        state
-            .error
-            .as_deref()
-            .unwrap()
-            .ends_with("Mission API accepts only strings, numbers, booleans and tables of options")
+        error
+            .ends_with("The API takes nil, booleans, numbers, strings, handles and tables of them"),
+        "{error}"
     );
     assert_eq!(state.scene, None);
+    assert!(!state.cinema.on, "the player gets the game back");
     assert!(state.facing.is_empty());
     assert_eq!(variable(&world, "kept"), int(1));
 }
 
-#[test]
-fn runs_are_checked_when_they_end() {
-    let many = |count: u32| {
-        format!("function on_start() for i = 1, {count} do mission.set('v' .. i, i) end end")
-    };
-    let world = started(&many(128));
-    assert_eq!(mission(&world).variables.len(), 128);
-    let mut world = world_of(&many(129));
-    world.step();
-    assert_eq!(error(&world), Some("Mission state exceeds 128 variables"));
-    assert!(mission(&world).variables.is_empty());
+/// Keys `1..=first` at the start, then keys up to `last` in the next run.
+fn keys(first: usize, last: usize) -> String {
+    format!(
+        "Event.On(Enum.Event.MatchStart, function() for i = 1, {first} do Store.Set('k' .. i, i) end end)
+         Event.On(Enum.Event.Tick, function(e)
+           if e.tick == 4 then for i = {first} + 1, {last} do Store.Set('k' .. i, i) end Store.Set('k1', 'again') end
+         end)"
+    )
+}
 
+#[test]
+fn the_store_has_limits() {
+    // Two runs, since one run's calls could not fill it.
+    let half = MAX_STORE / 2;
+    let mut world = world(&keys(half, MAX_STORE));
+    steps(&mut world, 5);
+    assert_eq!(error(&world), None);
+    assert_eq!(mission(&world).store.len(), MAX_STORE);
+    assert_eq!(
+        variable(&world, "k1"),
+        string("again"),
+        "a kept key changes"
+    );
+    let mut world = world_of(&keys(half, MAX_STORE + 1));
+    steps(&mut world, 5);
+    let full = error(&world).unwrap();
+    assert!(
+        full.ends_with(&format!(
+            "Store.Set: The store holds at most {MAX_STORE} keys"
+        )),
+        "{full}"
+    );
+    assert_eq!(
+        mission(&world).store.len(),
+        half,
+        "the failed run left nothing"
+    );
+
+    let start = |body: &str| format!("Event.On(Enum.Event.MatchStart, function() {body} end)");
     // A value is judged by what the run leaves behind.
     let long = "local s = 'x' for i = 1, 11 do s = s .. s end";
-    started(&format!(
-        "function on_start() {long} mission.set('s', s) mission.set('s', nil) end"
-    ));
-    let mut world = world_of(&format!(
-        "function on_start() {long} mission.set('s', s) end"
+    started(&start(&format!(
+        "{long} Store.Set('s', s) Store.Set('s', nil)"
+    )));
+    for (body, key) in [
+        (format!("{long} Store.Set('s', s)"), "s"),
+        ("Store.Set('n', 0/0)".to_string(), "n"),
+        ("Store.Set('t', {a = {1, 1/0}})".to_string(), "t"),
+    ] {
+        let mut world = world_of(&start(&body));
+        world.step();
+        let error = error(&world).unwrap_or_default();
+        assert!(
+            error.starts_with(&format!("Stored value {key} must")),
+            "{body}: {error}"
+        );
+        assert!(mission(&world).store.is_empty());
+    }
+    let mut world = world_of(&start(
+        "local a = {} for i = 1, 200 do a[i] = i end Store.Set('big', {a, a, a})",
     ));
     world.step();
+    let error = error(&world).unwrap();
     assert!(
-        error(&world)
-            .unwrap()
-            .starts_with("Mission variable s must be")
-    );
-    let mut world = world_of("function on_start() mission.set('n', 0/0) end");
-    world.step();
-    assert!(
-        error(&world)
-            .unwrap()
-            .starts_with("Mission variable n must be")
+        error.contains("Store.Set: A stored value holds at most"),
+        "{error}"
     );
 }
 
@@ -147,40 +192,59 @@ fn world_of(script: &str) -> World {
 
 #[test]
 fn limits_stop_the_script() {
+    let start = |body: &str| format!("Event.On(Enum.Event.MatchStart, function() {body} end)");
+    let at = "[string \"mission.lua\"]:1: ";
     for (script, expected) in [
         (
-            "function on_start() while true do end end",
-            "Mission exceeded 20,000 instructions".to_string(),
-        ),
-        (
-            "function on_start() local s = 'x' for i = 1, 17 do s = s .. s end end",
+            start("local s = 'x' for i = 1, 17 do s = s .. s end"),
             "Mission string exceeds 64 KiB".to_string(),
         ),
         (
-            "mission.tick()",
-            "[string \"mission.lua\"]:1: Call the mission API inside on_start/on_tick, not at script top level".to_string(),
+            "Match.Win()".to_string(),
+            format!("{at}Match.Win changes the match: call it from a handler or a scene, not the script's top level"),
         ),
         (
-            "function on_start() for i = 1, 257 do mission.tick() end end",
-            "[string \"mission.lua\"]:1: Mission API call budget exceeded".to_string(),
+            start(&format!("for i = 1, {} do Match.GetTick() end", mission::CALL_LIMIT + 1)),
+            format!("{at}Match.GetTick: Mission API call budget exceeded"),
         ),
         (
-            "on_start = 1",
-            "on_start must be a function".to_string(),
+            "Event.On(Enum.Event.MatchStart, 1)".to_string(),
+            format!("{at}Event.On takes the handler function second"),
+        ),
+        (
+            "Event.On(Enum.Event.MatchStart, function() Event.On(Enum.Event.Tick, function() end) end)".to_string(),
+            format!("{at}Event.On belongs at the script's top level"),
+        ),
+        (
+            format!(
+                "for i = 1, {} do Event.On(Enum.Event.Tick, function() end) end",
+                sandbox::HANDLER_LIMIT + 1
+            ),
+            format!("A script registers at most {} handlers", sandbox::HANDLER_LIMIT),
         ),
     ] {
-        let mut world = world(script);
+        let mut world = world(&script);
         world.step();
         assert_eq!(error(&world), Some(expected.as_str()), "{script}");
     }
-    started("function on_start() for i = 1, 256 do mission.tick() end end");
+    let mut world = world(&start("while true do end"));
+    world.step();
+    let error = error(&world).unwrap();
+    assert!(
+        error.ends_with("Mission exceeded 40,000 instructions"),
+        "{error}"
+    );
+    started(&start(&format!(
+        "for i = 1, {} do Match.GetTick() end",
+        mission::CALL_LIMIT
+    )));
 }
 
 #[test]
 fn scripts_must_compile_when_the_map_loads() {
     let error = World::new(
         content(),
-        &Mission::new("function on_start(").map(),
+        &Mission::new("Event.On(Enum.Event.MatchStart, function(").map(),
         setup(),
     )
     .err()
@@ -191,18 +255,35 @@ fn scripts_must_compile_when_the_map_loads() {
     );
 }
 
+/// Takes `Store.Set` calls and hands the script one `Tick`.
+struct Echo(Vec<Vec<Scalar>>);
+
+impl sandbox::Host for Echo {
+    fn call(&mut self, name: &'static str, args: Vec<Scalar>) -> Result<Vec<Scalar>, String> {
+        assert_eq!(name, "Store.Set");
+        self.0.push(args);
+        Ok(Vec::new())
+    }
+    fn query(&self, name: &str) -> bool {
+        spec::function(name).is_some_and(|f| f.query)
+    }
+    fn events(&mut self) -> Vec<(String, Scalar)> {
+        vec![("Tick".into(), Scalar::Table(Vec::new()))]
+    }
+}
+
 #[test]
 fn instruction_counts_are_fixed() {
-    // Pinned: CI runs this on every platform, so the hook count must agree everywhere.
-    let script = "local function f(x) return x * 2 end\nfunction on_tick() local s = 0 for i = 1, 10 do s = s + f(i) end mission.echo(s) end";
-    let mut seen = Vec::new();
-    let ran = sandbox::run(script, "on_tick", &["echo"], &mut |_, args| {
-        seen.push(args);
-        Ok(Vec::new())
-    })
-    .unwrap();
-    assert_eq!(seen, [vec![sandbox::Scalar::Integer(110)]]);
-    assert_eq!(ran.instructions, 84);
+    // Pinned: every platform must count the same instructions.
+    let script = "local function f(x) return x * 2 end
+Event.On(Enum.Event.Tick, function() local s = 0 for i = 1, 10 do s = s + f(i) end Store.Set('s', s) end)";
+    let mut host = Echo(Vec::new());
+    let ran = sandbox::execute(script, &mission::shape(), &mut host).unwrap();
+    assert_eq!(
+        host.0,
+        [vec![Scalar::String("s".into()), Scalar::Integer(110)]]
+    );
+    assert_eq!(ran.instructions, 90);
 }
 
 fn ping(world: &mut World) {
@@ -229,8 +310,11 @@ fn refusals(world: &World) -> usize {
 #[test]
 fn cinematic_dialogue_pauses_the_game_but_not_the_clock() {
     let script = r#"
-function on_start() mission.say("Marshal", "unit.marshal", "Hold.", 2, true, "hero") end
-function on_tick() mission.set("busy", mission.dialogue_busy()) mission.set("at", mission.tick()) end"#;
+local hero = Unit.Get("hero")
+Event.On(Enum.Event.MatchStart, function()
+  Talk.Say("Marshal", "unit.marshal", "Hold.", {seconds = 2, cinematic = true, actor = hero})
+end)
+Event.On(Enum.Event.Tick, function(e) Store.Set("busy", Talk.IsBusy()) Store.Set("at", e.tick) end)"#;
     let mut world = world(script);
     world.step();
     let line = mission(&world).dialogue.clone().unwrap();
@@ -239,6 +323,7 @@ function on_tick() mission.set("busy", mission.dialogue_busy()) mission.set("at"
         (80, 80, 80)
     );
     assert_eq!(line.actor, Some(entity(&world, "hero").unwrap().id));
+    assert_eq!(variable(&world, "busy"), boolean(true));
     for paused in 1..=80 {
         ping(&mut world);
         world.step();
@@ -260,8 +345,11 @@ function on_tick() mission.set("busy", mission.dialogue_busy()) mission.set("at"
 #[test]
 fn ordinary_dialogue_does_not_pause() {
     let script = r#"
-function on_start() mission.say("Guard", "unit.warrior", "Over here.", 1) end
-function on_tick() if not mission.get("first") then mission.set("first", mission.dialogue_busy()) end mission.set("busy", mission.dialogue_busy()) end"#;
+Event.On(Enum.Event.MatchStart, function() Talk.Say("Guard", "unit.warrior", "Over here.", {seconds = 1}) end)
+Event.On(Enum.Event.Tick, function()
+  if Store.Get("first") == nil then Store.Set("first", Talk.IsBusy()) end
+  Store.Set("busy", Talk.IsBusy())
+end)"#;
     let mut world = world(script);
     world.step();
     let line = mission(&world).dialogue.clone().unwrap();
@@ -279,14 +367,15 @@ function on_tick() if not mission.get("first") then mission.set("first", mission
 #[test]
 fn scenes_refuse_commands_until_they_end() {
     let script = r#"
-function on_start() mission.begin_scene(30, 30) end
-function on_tick() if mission.tick() >= 8 then mission.end_scene() end end"#;
+Event.On(Enum.Event.MatchStart, function() Scene.Begin(30, 30) Timer.After(0.2, "cut") end)
+Event.On(Enum.Event.Timer, function() Scene.End() end, {name = "cut"})"#;
     let mut world = world(script);
     world.step();
     ping(&mut world);
     world.step();
     assert_eq!(refusals(&world), 1);
     steps(&mut world, 8);
+    assert_eq!(mission(&world).scene, None);
     ping(&mut world);
     world.step();
     assert_eq!(refusals(&world), 1);
@@ -295,14 +384,17 @@ function on_tick() if mission.tick() >= 8 then mission.end_scene() end end"#;
 #[test]
 fn winning_ends_the_script() {
     let script = r#"
-function on_start() end
-function on_tick() mission.set("ran", mission.tick()) if mission.tick() == 8 then mission.win() end end"#;
+Event.On(Enum.Event.Tick, function(e)
+  Store.Set("ran", e.tick)
+  if e.tick == 8 then Match.Win() end
+end)"#;
     let mut world = world(script);
     steps(&mut world, 20);
     let outcome = world.state().outcome.clone().unwrap();
     assert_eq!(outcome.winner, Some(Owner::Player(0)));
     assert_eq!(variable(&world, "ran"), int(8));
-    let mut world = world_of("function on_start() mission.lose() end");
+    let mut world =
+        world_of("Event.On(Enum.Event.MatchStart, function() Match.Lose(Player.Get(1)) end)");
     world.step();
     let outcome = world.state().outcome.clone().unwrap();
     assert_eq!(
@@ -312,18 +404,25 @@ function on_tick() mission.set("ran", mission.tick()) if mission.tick() == 8 the
 }
 
 const BUSY: &str = r#"
-function on_start()
-  mission.begin_objective("reach")
-  mission.face("hero", 70, 70)
-  mission.set("f", 0.1 + 0.2)
-end
-function on_tick()
-  local t = mission.tick()
-  mission.set("t" .. (t % 3), t / 7)
-  if t == 12 then mission.say("Marshal", "unit.marshal", "Onward.", 1, true) end
-  if t == 40 then mission.complete_objective("reach") mission.begin_objective("hold") mission.spawn("ambusher") end
-  if t == 60 then mission.camera("rts", "hero") end
-end"#;
+local hero, ambusher = Unit.Get("hero"), Unit.Get("ambusher")
+Event.On(Enum.Event.MatchStart, function()
+  Objective.Begin("reach")
+  hero:IssueFace(70, 70)
+  Store.Set("f", 0.1 + 0.2)
+  Store.Set("plan", {hero = hero, path = {"a", "b"}})
+  Timer.Every(0.3, "beat", {step = 2})
+end)
+Event.On(Enum.Event.Tick, function(e)
+  local t = e.tick
+  Store.Set("t" .. (t % 3), t / 7)
+  if t == 12 then Talk.Say("Marshal", "unit.marshal", "Onward.", {seconds = 1, cinematic = true}) end
+  if t == 40 then Objective.Complete("reach") Objective.Begin("hold") ambusher:Spawn() end
+  if t == 60 then Scene.Follow(hero) end
+end)
+Event.On(Enum.Event.Timer, function(e)
+  Store.Set("beats", (Store.Get("beats") or 0) + e.data.step * Rng.Integer(1, 6))
+end, {name = "beat"})
+Event.On(Enum.Event.ObjectiveChanged, function(e) Store.Set(e.id, e.state) end)"#;
 
 fn busy() -> Mission {
     Mission::new(BUSY).entity(serde_json::json!({"id": "ambusher", "definition": "unit.warrior", "position": {"x": 80, "y": 80}, "owner": "none", "activation": "script"}))
@@ -346,6 +445,11 @@ fn missions_are_deterministic_and_survive_save_and_restore() {
     assert_eq!(mission(&reference).paused_ticks, 40);
     assert!(entity(&reference, "ambusher").is_some());
     assert!(mission(&reference).scene.is_some());
+    assert_eq!(variable(&reference, "hold"), string("Active"));
+    assert!(matches!(
+        variable(&reference, "beats"),
+        Some(Scalar::Integer(_))
+    ));
 
     let mut again = fixture.world();
     for expected in &trace {
@@ -353,7 +457,7 @@ fn missions_are_deterministic_and_survive_save_and_restore() {
         assert_eq!(&snapshot(&again), expected);
     }
 
-    // Mid-pause (tick 30), mid-turn (tick 3) and mid-mission (tick 100).
+    // Mid-turn (tick 3), mid-pause (tick 30) and mid-mission (tick 100).
     for at in [3, 30, 100] {
         let mut first = fixture.world();
         steps(&mut first, at);
@@ -377,12 +481,10 @@ fn saves_belong_to_their_map() {
 
 #[test]
 fn the_runtime_reports_its_latest_effects() {
-    let mut world = world("function on_start() mission.win() end");
+    let mut world = world("Event.On(Enum.Event.MatchStart, function() Match.Win() end)");
     world.step();
     assert_eq!(
         world.mission().unwrap().effects(),
-        [mission::MissionEffect::Win(
-            canopy_content::placement::Owner::Player(0)
-        )]
+        [mission::MissionEffect::Win(Owner::Player(0))]
     );
 }

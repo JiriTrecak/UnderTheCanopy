@@ -1,0 +1,483 @@
+//! The map script API (docs/scripting.md, D202) as a script uses it: handles, events and
+//! their filters, timers, the store, randomness, the top level's limits, and saves.
+
+mod mission_fixture;
+
+use canopy_sim::{World, mission::sandbox::Scalar};
+use mission_fixture::*;
+use serde_json::json;
+
+/// The world after the first run of `script`, failing on a script error.
+fn ran(script: &str) -> World {
+    started(script)
+}
+
+fn failed(script: &str) -> String {
+    let mut world = world(script);
+    world.step();
+    error(&world)
+        .unwrap_or_else(|| panic!("{script} succeeded"))
+        .to_string()
+}
+
+#[test]
+fn handles_compare_and_carry_methods() {
+    let world = ran(r#"
+        local hero = Unit.Get("hero")
+        Event.On(Enum.Event.MatchStart, function()
+          Store.Set("same", hero == Unit.Get("hero"))
+          Store.Set("other", hero == Unit.Get("guard"))
+          Store.Set("name", hero:GetName())
+          Store.Set("owner", hero:GetOwner():GetNumber())
+          Store.Set("alive", hero:IsAlive())
+          Store.Set("text", tostring(hero))
+          Store.Set("none", Unit.Get("nobody") == nil)
+          local keyed = {[hero] = 1}
+          Store.Set("keyed", keyed[Unit.Get("hero")])
+          local x, y = Region.Get("gate"):GetCenter()
+          Store.Set("gate", x + y)
+        end)
+    "#);
+    assert_eq!(variable(&world, "same"), boolean(true));
+    assert_eq!(variable(&world, "other"), boolean(false));
+    assert_eq!(variable(&world, "name"), string("hero"));
+    assert_eq!(variable(&world, "owner"), int(1));
+    assert_eq!(variable(&world, "alive"), boolean(true));
+    assert_eq!(variable(&world, "text"), string("Unit(hero)"));
+    assert_eq!(variable(&world, "none"), boolean(true));
+    assert_eq!(variable(&world, "keyed"), int(1));
+    assert_eq!(variable(&world, "gate"), int(124));
+}
+
+#[test]
+fn the_top_level_only_reads() {
+    let error = failed(r#"Unit.Get("hero"):Kill()"#);
+    assert!(error.contains("Unit.Kill changes the match"), "{error}");
+    let error = failed(r#"Event.On("NoSuchEvent", function() end)"#);
+    assert!(error.contains("no event NoSuchEvent"), "{error}");
+    let error = failed(
+        r#"Event.On(Enum.Event.MatchStart, function() Event.On(Enum.Event.Tick, function() end) end)"#,
+    );
+    assert!(error.contains("top level"), "{error}");
+    let error = failed(
+        r#"Event.On(Enum.Event.MatchStart, function() Unit.Get("hero"):IssueMove("x", 1) end)"#,
+    );
+    assert!(
+        error.starts_with("[string \"mission.lua\"]:1: Unit.IssueMove: "),
+        "{error}"
+    );
+}
+
+#[test]
+fn events_reach_the_handlers_that_match() {
+    let mut world = world(
+        r#"
+        local hero, guard = Unit.Get("hero"), Unit.Get("guard")
+        Event.On(Enum.Event.MatchStart, function()
+          guard:Kill()
+          Event.Raise("rang", {by = hero, n = 2})
+        end)
+        Event.On(Enum.Event.UnitDied, function(e)
+          Store.Set("died", e.unit:GetName())
+          Store.Set("dead owner", e.owner:GetNumber())
+        end, {units = {guard}})
+        Event.On(Enum.Event.UnitDied, function(e)
+          Store.Set("wrong", true)
+        end, {units = {hero}})
+        Event.On(Enum.Event.Custom, function(e)
+          Store.Set("rang", e.data.n)
+          Store.Set("by", e.data.by == hero)
+        end, {name = "rang"})
+        Event.On(Enum.Event.Tick, function(e)
+          Store.Set("ticks", (Store.Get("ticks") or 0) + 1)
+        end)
+    "#,
+    );
+    steps(&mut world, 12);
+    assert_eq!(error(&world), None);
+    assert_eq!(variable(&world, "died"), string("guard"));
+    assert_eq!(variable(&world, "dead owner"), int(1));
+    assert_eq!(variable(&world, "wrong"), None);
+    assert_eq!(variable(&world, "rang"), int(2));
+    assert_eq!(variable(&world, "by"), boolean(true));
+    // A run every fourth tick: the first, then ticks 4 and 8 (and 12 when stepped to).
+    assert!(matches!(
+        variable(&world, "ticks"),
+        Some(Scalar::Integer(3 | 4))
+    ));
+}
+
+#[test]
+fn timers_fire_in_game_time_and_repeat() {
+    let mut world = world(
+        r#"
+        Event.On(Enum.Event.MatchStart, function()
+          Timer.After(0.5, "once", {say = "hi"})
+          Timer.Every(0.25, "often")
+          Timer.After(10, "never")
+        end)
+        Event.On(Enum.Event.Timer, function(e)
+          Store.Set("once", e.data.say)
+          Store.Set("once at", Match.GetTick())
+          Timer.Get("never"):Cancel()
+        end, {name = "once"})
+        Event.On(Enum.Event.Timer, function(e)
+          Store.Set("often", (Store.Get("often") or 0) + 1)
+        end, {name = "often"})
+        Event.On(Enum.Event.Timer, function() Store.Set("never", true) end, {name = "never"})
+    "#,
+    );
+    steps(&mut world, 41);
+    assert_eq!(error(&world), None);
+    assert_eq!(variable(&world, "once"), string("hi"));
+    assert!(matches!(
+        variable(&world, "once at"),
+        Some(Scalar::Integer(20..=23))
+    ));
+    assert!(matches!(
+        variable(&world, "often"),
+        Some(Scalar::Integer(4..=5))
+    ));
+    steps(&mut world, 400);
+    assert_eq!(variable(&world, "never"), None);
+    assert!(mission(&world).timers.iter().all(|t| t.name == "often"));
+}
+
+#[test]
+fn the_store_keeps_tables_and_handles_across_saves() {
+    let fixture = Mission::new(
+        r#"
+        Event.On(Enum.Event.MatchStart, function()
+          Store.Set("plan", {hero = Unit.Get("hero"), wave = 3, path = {"a", "b"}})
+          Timer.After(1, "later")
+        end)
+        Event.On(Enum.Event.Timer, function()
+          local plan = Store.Get("plan")
+          Store.Set("seen", plan.hero:GetName() .. plan.wave .. plan.path[2])
+        end, {name = "later"})
+    "#,
+    );
+    let mut world = fixture.world();
+    steps(&mut world, 8);
+    let mut world = reload(&world, &fixture);
+    steps(&mut world, 60);
+    assert_eq!(error(&world), None);
+    assert_eq!(variable(&world, "seen"), string("hero3b"));
+}
+
+#[test]
+fn regions_report_who_enters_and_leaves() {
+    let mut world = world(
+        r#"
+        local hero, gate = Unit.Get("hero"), Region.Get("gate")
+        Event.On(Enum.Event.MatchStart, function() hero:IssueMove(60, 75) end)
+        Event.On(Enum.Event.UnitLeftRegion, function(e)
+          Store.Set("left", e.unit:GetName())
+        end, {region = gate, units = {hero}})
+        Event.On(Enum.Event.UnitEnteredRegion, function(e)
+          Store.Set("entered", e.unit:GetName())
+        end, {region = gate})
+    "#,
+    );
+    steps(&mut world, 40 * 20);
+    assert_eq!(error(&world), None);
+    // The hero stood in the gate when it was first watched: it only left.
+    assert_eq!(variable(&world, "left"), string("hero"));
+    assert_eq!(variable(&world, "entered"), None);
+}
+
+#[test]
+fn created_units_are_heard_and_found() {
+    let mut world = world(
+        r#"
+        Event.On(Enum.Event.MatchStart, function()
+          Store.Set("made", Unit.Create("unit.warrior", Player.Get(1), 70, 70))
+        end)
+        Event.On(Enum.Event.UnitCreated, function(e)
+          Store.Set("heard", e.unit == Store.Get("made"))
+          Store.Set("found", #Unit.Find({definitions = {"unit.warrior"}, owners = {Player.Get(1)}}))
+        end)
+    "#,
+    );
+    steps(&mut world, 12);
+    assert_eq!(error(&world), None);
+    assert_eq!(variable(&world, "heard"), boolean(true));
+    assert_eq!(variable(&world, "found"), int(2));
+}
+
+#[test]
+fn randomness_is_the_matchs_own() {
+    let script = r#"
+        Event.On(Enum.Event.MatchStart, function()
+          Store.Set("a", Rng.Integer(1, 1000))
+          Store.Set("b", Rng.Integer(1, 1000))
+          Store.Set("pick", Rng.Pick({"x", "y", "z"}))
+        end)
+    "#;
+    let one = ran(script);
+    let two = ran(script);
+    assert_eq!(variable(&one, "a"), variable(&two, "a"));
+    assert_ne!(variable(&one, "a"), variable(&one, "b"));
+    assert!(matches!(variable(&one, "pick"), Some(Scalar::String(_))));
+}
+
+#[test]
+fn objectives_announce_their_changes() {
+    let mut world = world(
+        r#"
+        Event.On(Enum.Event.MatchStart, function() Objective.Begin("reach") end)
+        Event.On(Enum.Event.ObjectiveChanged, function(e)
+          Store.Set(e.id, e.state)
+          if e.state == Enum.Objective.Active then Objective.Complete(e.id) end
+        end)
+    "#,
+    );
+    steps(&mut world, 12);
+    assert_eq!(error(&world), None);
+    assert_eq!(variable(&world, "reach"), string("Completed"));
+    let _ = json!(null);
+}
+
+#[test]
+fn scenes_play_their_statements_once_in_order() {
+    let mut world = world(
+        r#"
+        local hero = Unit.Get("hero")
+        Event.On(Enum.Event.MatchStart, function() Scene.Play("walk") end)
+        function Scenes.walk()
+          Store.Set("steps", (Store.Get("steps") or 0) + 1)
+          Scene.SetCinematic(true)
+          hero:IssueMove(62, 60)
+          Scene.Wait(0.5)
+          Store.Set("waited at", Match.GetTick())
+          Store.Set("steps", (Store.Get("steps") or 0) + 1)
+          Scene.WaitArrived(hero)
+          Scene.SetCinematic(false)
+          Store.Set("done", Scene.GetPlaying())
+        end
+    "#,
+    );
+    steps(&mut world, 40 * 15);
+    assert_eq!(error(&world), None);
+    // Each statement once, however often the scene's function ran.
+    assert_eq!(variable(&world, "steps"), int(2));
+    assert!(matches!(
+        variable(&world, "waited at"),
+        Some(Scalar::Integer(20..=24))
+    ));
+    assert_eq!(variable(&world, "done"), string("walk"));
+    assert_eq!(mission(&world).cinema.scene, None);
+    assert!(!mission(&world).cinema.on);
+}
+
+#[test]
+fn units_are_read_and_set_through_their_handles() {
+    let mut world = world(
+        r#"
+        local hero, guard = Unit.Get("hero"), Unit.Get("guard")
+        Event.On(Enum.Event.MatchStart, function()
+          local info = hero:GetInfo()
+          Store.Set("info", info.name .. info.definition .. info.level .. tostring(info.hero))
+          Store.Set("nearest", Unit.FindNearest(64, 60, {definitions = {"unit.warrior"}}):GetName())
+          guard:SetHealth(40)
+          hero:AddExperience(150)
+          guard:SetPosition(70, 70)
+          guard:SetFacing(90)
+        end)
+        Event.On(Enum.Event.HeroLeveled, function(e)
+          Store.Set("leveled", e.unit:GetName() .. e.level)
+        end)
+        Event.On(Enum.Event.Tick, function(e)
+          if e.tick == 4 then
+            Store.Set("health", guard:GetHealth())
+            Store.Set("facing", guard:GetFacing())
+            local x, y = guard:GetPosition()
+            Store.Set("at", x .. "," .. y)
+          end
+        end)
+    "#,
+    );
+    steps(&mut world, 12);
+    assert_eq!(error(&world), None);
+    assert_eq!(variable(&world, "info"), string("herounit.marshal1true"));
+    assert_eq!(variable(&world, "nearest"), string("guard"));
+    assert_eq!(variable(&world, "leveled"), string("hero2"));
+    assert_eq!(variable(&world, "health"), int(40));
+    assert_eq!(variable(&world, "at"), string("70,70"));
+    let facing = match variable(&world, "facing") {
+        Some(Scalar::Integer(n)) => n as f64,
+        Some(Scalar::Number(f)) => f,
+        other => panic!("{other:?}"),
+    };
+    assert!((facing - 90.0).abs() < 0.01, "{facing}");
+}
+
+#[test]
+fn cues_reach_only_their_audience() {
+    let world = ran(r##"
+        Event.On(Enum.Event.MatchStart, function()
+          Minimap.Ping(60, 64, {colour = "#ff0000"})
+          FloatingText.Show(60, 64, 25, {players = {Player.Get(2)}})
+          FloatingText.Show(60, 64, "line.test", {players = Player.Get(1)})
+        end)
+    "##);
+    let cues = &mission(&world).cinema.cues;
+    assert_eq!(cues.len(), 3);
+    let p1 = canopy_content::placement::Owner::Player(0);
+    let seen: Vec<u32> = cues
+        .iter()
+        .filter(|c| c.reaches(Some(p1)))
+        .map(|c| c.id)
+        .collect();
+    assert_eq!(seen, [1, 3]);
+    assert!(cues.iter().all(|c| c.reaches(None)));
+    let error =
+        failed(r#"Event.On(Enum.Event.MatchStart, function() Sound.Play("sound.none") end)"#);
+    assert!(
+        error.contains("Sound.Play: Unknown sound: sound.none"),
+        "{error}"
+    );
+}
+
+#[test]
+fn the_generated_reference_is_current() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    for (file, wanted) in [
+        (
+            "docs/scripting-reference.md",
+            canopy_sim::mission::spec::reference(),
+        ),
+        (
+            "tools/lua/canopy.lua",
+            canopy_sim::mission::spec::annotations(),
+        ),
+    ] {
+        let found = std::fs::read_to_string(root.join(file)).unwrap_or_default();
+        assert!(
+            found == wanted,
+            "{file} is out of date: run `just script-docs`"
+        );
+    }
+}
+
+#[test]
+fn the_interface_reaches_its_audience_and_answers_presses() {
+    use canopy_content::placement::Owner;
+    use canopy_sim::{Queued, action::Action, mission::ui::Field};
+    let mut world = world(
+        r#"
+        local hero = Unit.Get("hero")
+        Event.On(Enum.Event.MatchStart, function()
+          UI.Show(Enum.Audience.All, "boss-bar")
+          UI.SetText(Enum.Audience.All, "boss-bar/panel/name", "unit.marshal.name")
+          UI.SetText(Player.Get(2), "boss-bar/panel/name", "someone else")
+          UI.Bind(Enum.Audience.All, "boss-bar/panel/health", {unit = hero, stat = "health"})
+          UI.SetList(Player.Get(1), "scoreboard/panel/rows", {{name = "a", score = 3}})
+          hero:Damage(25)
+        end)
+        Event.On(Enum.Event.UIAction, function(e)
+          Store.Set("pressed", e.node .. ":" .. e.action .. ":" .. e.index .. ":" .. e.player:GetNumber())
+        end)
+    "#,
+    );
+    world.step();
+    assert_eq!(error(&world), None);
+    let tick = world.tick();
+    for seq in 0..2 {
+        world
+            .enqueue(Queued {
+                tick,
+                player: 0,
+                seq,
+                action: Action::Interface {
+                    node: "hero-pick/panel/heroes/2".into(),
+                    action: "pick".into(),
+                    index: Some(2),
+                },
+            })
+            .unwrap();
+    }
+    steps(&mut world, 12);
+    assert_eq!(error(&world), None);
+    // Pressed twice before the script ran: heard once.
+    assert_eq!(
+        variable(&world, "pressed"),
+        string("hero-pick/panel/heroes/2:pick:3:1")
+    );
+    let view = world.view(Owner::Player(0));
+    let m = view.mission.as_ref().unwrap();
+    let name =
+        m.ui.iter()
+            .find(|s| s.path == "boss-bar/panel/name" && s.field == Field::Text)
+            .unwrap();
+    assert_eq!(name.value, Scalar::String("unit.marshal.name".into()));
+    assert!(m.ui.iter().any(|s| s.field == Field::List));
+    let bar = &m.bound["boss-bar/panel/health"];
+    assert!(bar.fill.is_some_and(|f| f < 1.0 && f > 0.0), "{bar:?}");
+    // An observer sees what everyone is shown, not what one player is.
+    let observer = world.observer_view();
+    let m = observer.mission.as_ref().unwrap();
+    assert!(!m.ui.iter().any(|s| s.field == Field::List));
+    let error = failed(
+        r#"Event.On(Enum.Event.MatchStart, function() UI.Bind(Enum.Audience.All, "x/y", {unit = 3}) end)"#,
+    );
+    assert!(error.contains("UI.Bind: Expected a Unit"), "{error}");
+}
+
+#[test]
+fn a_players_persistent_store_carries_over_and_hears_the_matchs_end() {
+    let fixture = Mission::new(
+        r#"
+        local P1, P2 = Player.Get(1), Player.Get(2)
+        local function add(p, key)
+          PersistentStore.Set(p, key, (PersistentStore.Get(p, key) or 0) + 1)
+        end
+        Event.On(Enum.Event.MatchStart, function()
+          add(P1, "games")
+          add(P2, "games")
+          Store.Set("mine", PersistentStore.IsAvailable(P1))
+          Store.Set("theirs", PersistentStore.IsAvailable(P2))
+          Store.Set("keys", table.concat(PersistentStore.GetKeys(P1), ","))
+          Timer.After(1, "win")
+        end)
+        Event.On(Enum.Event.Timer, function() Match.Win(P1) end, {name = "win"})
+        Event.On(Enum.Event.MatchEnded, function(e)
+          for _, p in ipairs(e.winners) do add(p, "wins") end
+          Store.Set("ended", (Store.Get("ended") or 0) + 1)
+        end)
+    "#,
+    );
+    let mut world = fixture.world();
+    let mut kept = std::collections::BTreeMap::new();
+    kept.insert("games".to_string(), Scalar::Integer(4));
+    kept.insert("best".to_string(), Scalar::String("9 kills".into()));
+    // A handle names something of one match only: it is never kept.
+    let hero =
+        canopy_sim::mission::sandbox::Handle::new(canopy_sim::mission::sandbox::Kind::Unit, "hero");
+    kept.insert("hero".to_string(), Scalar::Handle(hero));
+    assert_eq!(world.load_persistent(0, kept), Ok(1));
+    steps(&mut world, 8);
+    let mut world = reload(&world, &fixture);
+    steps(&mut world, 80);
+    assert_eq!(error(&world), None);
+    assert_eq!(variable(&world, "mine"), boolean(true));
+    assert_eq!(variable(&world, "theirs"), boolean(false));
+    assert_eq!(variable(&world, "keys"), string("best,games"));
+    assert_eq!(variable(&world, "ended"), int(1), "the end is heard once");
+    let store = world.persistent(0).expect("player 1's store");
+    assert_eq!(store.get("games"), Some(&Scalar::Integer(5)));
+    assert_eq!(store.get("wins"), Some(&Scalar::Integer(1)));
+    assert_eq!(store.get("best"), Some(&Scalar::String("9 kills".into())));
+    assert!(
+        world.persistent(1).is_none(),
+        "a store the game never loaded is the match's"
+    );
+    assert!(world.load_persistent(0, Default::default()).is_err());
+
+    let error = failed(
+        r#"Event.On(Enum.Event.MatchStart, function()
+          PersistentStore.Set(Player.Get(1), "hero", Unit.Get("hero"))
+        end)"#,
+    );
+    assert!(error.contains("never handles"), "{error}");
+}

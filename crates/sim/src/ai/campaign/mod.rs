@@ -11,7 +11,7 @@
 //! - **Skirmish** is the skirmish AI ([`super::Brains`]) held back by the mission's limits
 //!   ([`super::Brains::hold_back`]); it mines and pays as usual. Nothing else costs resources.
 //!
-//! A **dormant** player does nothing until the script wakes it (`mission.ai_wake`); its
+//! A **dormant** player does nothing until the script wakes it (`Ai.Wake`); its
 //! script-activated placements appear then and its timers start.
 //!
 //! Like the skirmish AI it runs inside the simulation on every peer: after the mission

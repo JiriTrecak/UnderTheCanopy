@@ -206,7 +206,7 @@ impl Behaviour {
 pub struct PlayerAi {
     #[serde(default)]
     pub behaviour: Behaviour,
-    /// Present but inactive until the script wakes it (`mission.ai_wake`): its placements
+    /// Present but inactive until the script wakes it (`Ai.Wake`): its placements
     /// marked `activation: "script"` appear then, and its behaviour starts.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub dormant: bool,
@@ -232,7 +232,7 @@ impl PlayerAi {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct WaveLine {
     /// The first wave; absent: the line waits until the script turns waves on
-    /// (`mission.ai_waves(player, true)`), which sends its first wave at once.
+    /// (`Ai.SetWaves(player, true)`), which sends its first wave at once.
     pub after: Option<f64>,
     /// Seconds between waves; absent: one wave only.
     pub every: Option<f64>,

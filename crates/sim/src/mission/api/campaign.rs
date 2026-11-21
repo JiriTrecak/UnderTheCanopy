@@ -85,7 +85,7 @@ impl Api<'_> {
             Scalar::Integer(i) => Some(Variable::Integer(*i)),
             Scalar::Number(n) => Some(Variable::Number(*n)),
             Scalar::Boolean(b) => Some(Variable::Boolean(*b)),
-            Scalar::Table(_) => return Err(super::VARIABLE_VALUE.into()),
+            _ => return Err("A campaign value is a string, a number or a boolean".into()),
         };
         if let Some(value) = &value {
             // Count the variables as this run has left them.

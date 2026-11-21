@@ -251,6 +251,8 @@ fn sample_mission(portrait: canopy_content::Id) -> canopy_sim::view::MissionView
         started: true,
         cinema: Default::default(),
         animations: Vec::new(),
+        ui: Vec::new(),
+        bound: Default::default(),
         error: None,
     }
 }

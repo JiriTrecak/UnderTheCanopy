@@ -115,6 +115,11 @@ pub struct InMatch {
     camera: RtsCamera,
     pub play: Play,
     hud: Hud,
+    /// The map's own interface (D202).
+    interface: super::interface::MapInterface,
+    /// Presses of the map's interface reach the script (not over the match server, whose
+    /// frozen protocol does not know them).
+    interface_presses: bool,
     debug: Option<Debug>,
     debug_open: bool,
     content: Arc<canopy_content::Content>,
@@ -280,6 +285,11 @@ impl InMatch {
             loaded.ambience.clone(),
         );
         drop(hud_span);
+        let layouts = game
+            .world
+            .mission()
+            .map(|m| m.script.mission.interface.clone())
+            .unwrap_or_default();
         let sim = SimThread::start_with(
             game.world,
             game.session,
@@ -311,6 +321,11 @@ impl InMatch {
             .map(|c| c.map(|v| (srgb(v) * 255.0).round() as u8))
             .collect();
         hud.attach(ui);
+        let interface = if layouts.is_empty() {
+            super::interface::MapInterface::default()
+        } else {
+            super::interface::MapInterface::build(ui, &content, &layouts)
+        };
         // Effect sounds: the pack's sounds once, the content's layers per match.
         if audio.library().is_empty()
             && let Err(e) = audio.load(&loaded.pack)
@@ -328,6 +343,8 @@ impl InMatch {
             camera,
             play,
             hud,
+            interface,
+            interface_presses: !start.chat_server,
             debug: None,
             // Opens the overlay at start (smoke tests of the window path).
             debug_open: std::env::var_os("CANOPY_DEBUG_OVERLAY").is_some(),
@@ -719,7 +736,7 @@ impl InMatch {
         self.play.cinema_on()
     }
 
-    /// The view of a mission's saved-camera shot (`mission.camera_to`): while cinematic
+    /// The view of a mission's saved-camera shot (`Camera.To`): while cinematic
     /// mode lasts, and while a blend back to the game's camera runs; once that blend
     /// ends, the game's camera looks where it returned to and is the player's again.
     fn shot_view(
@@ -1042,6 +1059,18 @@ impl InMatch {
             ui.register_image(&name, desc);
         }
         self.hud.update(ui, &self.play);
+        {
+            let mut images = Vec::new();
+            self.interface.update(
+                ui,
+                &self.content,
+                self.play.knowledge().view.mission.as_ref(),
+                &mut |path| images.push(path.to_string()),
+            );
+            for path in images {
+                self.hud.request(&path);
+            }
+        }
         // Cinematic mode hides the HUD; the selection stays for when it ends (Jiri,
         // 2026-10-25: unlike Warcraft III, which lets go of it).
         let cinema = self.cinema_on();
@@ -1073,6 +1102,10 @@ impl InMatch {
             .and_then(|m| m.dialogue.as_ref())
             .map(|d| (d.id, d.text.as_str()));
         self.sounds.dialogue(host.audio, line);
+        if let Some(m) = &know.view.mission {
+            self.sounds
+                .script(host.audio, &m.cinema.cues, know.view.tick);
+        }
         if let (Some(outcome), Some(me)) = (&know.view.outcome, self.me) {
             let won = outcome.winner == Some(canopy_content::placement::Owner::Player(me));
             self.sounds.end(host.audio, &self.content, won);
@@ -1149,7 +1182,25 @@ impl InMatch {
     /// chat when its field lost focus). Camera requests are handled here; the rest is
     /// for the screens.
     pub fn act(&mut self, ui: &mut Ui, actions: Vec<canopy_ui::Action>) -> Vec<Event> {
-        let mut events = self.hud.act(ui, &mut self.play, actions);
+        let mut rest = Vec::with_capacity(actions.len());
+        for action in actions {
+            let press = self.interface.press(ui, &action);
+            if press.is_some() {
+                // A map's button keeps no focus: its hotkeys stay its own (Tab).
+                ui.focus(None);
+            }
+            match press {
+                Some(super::interface::Press::Local) => {}
+                Some(super::interface::Press::Command(command)) if self.interface_presses => {
+                    self.play.press(command);
+                }
+                Some(super::interface::Press::Command(_)) => {
+                    tracing::debug!("a map interface press is not sent over the match server");
+                }
+                None => rest.push(action),
+            }
+        }
+        let mut events = self.hud.act(ui, &mut self.play, rest);
         events.extend(self.play.take_events());
         events.retain(|e| match e {
             Event::LookAt([x, z]) => {

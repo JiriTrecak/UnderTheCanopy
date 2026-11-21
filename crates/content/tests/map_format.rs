@@ -84,7 +84,7 @@ fn round_trips() {
     let mut document = with(
         "/mission",
         json!({
-            "script": "function on_start() end",
+            "script": "Event.On(Enum.Event.MatchStart, function() end)",
             "regions": [{"id": "gate", "x": 4, "y": 5, "radius": 3}],
             "objectives": [{"id": "win", "title": "Win", "description": "Win it"}],
         }),
@@ -311,7 +311,7 @@ fn an_autoplay_plan_travels_outside_the_identity() {
     let _ = std::fs::remove_dir_all(&folder);
     let mut document = with(
         "/mission",
-        json!({"script": "function on_start() end", "regions": []}),
+        json!({"script": "Event.On(Enum.Event.MatchStart, function() end)", "regions": []}),
     );
     set(&mut document, "/playerStarts", json!([]));
     let mut parsed = parse(document).unwrap_or_else(|e| panic!("{e}"));

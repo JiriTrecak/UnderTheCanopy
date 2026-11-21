@@ -1702,3 +1702,94 @@ fn the_queue_panel_shows_one_queue_in_the_order_queued() {
         );
     }
 }
+
+#[test]
+fn a_maps_interface_builds_beside_the_games_and_answers_presses() {
+    use super::interface::{BUILT_IN, MapInterface, Press};
+    use canopy_sim::mission::{
+        sandbox::Scalar,
+        ui::{Field, Setting},
+    };
+    let mut ui = shipped_ui();
+    for name in BUILT_IN {
+        assert!(ui.find(name).is_some(), "built-in layout {name}");
+    }
+    let h = Harness::new(vec![]);
+    let content = h.world.catalog().content.clone();
+    let layouts = std::collections::BTreeMap::from([(
+        "relic".to_string(),
+        r#"{"visible": false, "root": {"children": [
+            {"id": "take", "kind": "button", "action": "take", "children": [{"id": "label", "kind": "label"}]},
+            {"id": "open", "kind": "button", "action": "toggle:relic/board"},
+            {"id": "board", "visible": false}
+        ]}}"#
+            .to_string(),
+    )]);
+    let mut interface = MapInterface::build(&mut ui, &content, &layouts);
+    assert!(ui.find("relic/take/label").is_some());
+    let setting = |path: &str, field, value| Setting {
+        path: path.into(),
+        field,
+        audience: Vec::new(),
+        value,
+    };
+    let mission = canopy_sim::view::MissionView {
+        objective: String::new(),
+        objectives: Default::default(),
+        dialogue: None,
+        scene: None,
+        paused: false,
+        started: true,
+        cinema: Default::default(),
+        animations: Vec::new(),
+        ui: vec![
+            setting("relic", Field::Shown, Scalar::Boolean(true)),
+            setting(
+                "relic/take/label",
+                Field::Text,
+                Scalar::String("Take it".into()),
+            ),
+        ],
+        bound: Default::default(),
+        error: None,
+    };
+    interface.update(&mut ui, &content, Some(&mission), &mut |_| {});
+    assert!(ui.is_shown("relic"));
+    let press = canopy_ui::Action {
+        node: None,
+        path: Some("relic/take".into()),
+        name: Some("take".into()),
+        index: None,
+        kind: canopy_ui::ActionKind::Click {
+            button: canopy_ui::PointerButton::Primary,
+            count: 1,
+            modifiers: Default::default(),
+        },
+    };
+    assert!(matches!(
+        interface.press(&mut ui, &press),
+        Some(Press::Command(canopy_sim::action::Action::Interface { node, .. })) if node == "relic/take"
+    ));
+    // A local action changes this screen only: no command, and it holds over the script.
+    let open = canopy_ui::Action {
+        path: Some("relic/open".into()),
+        name: Some("toggle:relic/board".into()),
+        ..press.clone()
+    };
+    assert_eq!(interface.press(&mut ui, &open), Some(Press::Local));
+    interface.update(&mut ui, &content, Some(&mission), &mut |_| {});
+    assert!(ui.is_shown("relic/board"));
+    assert_eq!(interface.press(&mut ui, &open), Some(Press::Local));
+    assert!(!ui.is_shown("relic/board"));
+    let hud = canopy_ui::Action {
+        path: Some("hud/dock".into()),
+        ..press
+    };
+    assert!(interface.press(&mut ui, &hud).is_none());
+    // A map may not take a name of the game's.
+    let clash = std::collections::BTreeMap::from([("hud".to_string(), "{}".to_string())]);
+    MapInterface::build(&mut ui, &content, &clash);
+    assert!(ui.find("hud").is_some());
+    MapInterface::clear(&mut ui);
+    assert!(ui.find("relic").is_none());
+}

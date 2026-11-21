@@ -543,17 +543,27 @@ pub fn prepare(
             (world, session)
         }
         None => {
+            let networked = request.session.is_some();
             let session = request
                 .session
                 .unwrap_or_else(|| Session::local(request.setup.clone(), request.me));
             let setup = session.setup().cloned().unwrap_or(request.setup);
-            let world = match &request.campaign {
+            let mut world = match &request.campaign {
                 Some(campaign) => {
                     canopy_sim::World::new_campaign(content.clone(), &map, setup, campaign)
                 }
                 None => canopy_sim::World::new(content.clone(), &map, setup),
             }
             .map_err(|e| anyhow!("cannot start the match: {}", e.0))?;
+            // The person playing here brings what the map kept for them (D203).
+            if let Some(me) = request.me.filter(|_| !networked && map.mission.is_some()) {
+                let entries = crate::persistent::load(paths, &request.map);
+                match world.load_persistent(me, entries) {
+                    Ok(0) => {}
+                    Ok(dropped) => tracing::warn!(dropped, "persistent values left out"),
+                    Err(error) => tracing::warn!(error, "persistent store not loaded"),
+                }
+            }
             (world, session)
         }
     };

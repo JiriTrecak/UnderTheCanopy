@@ -108,13 +108,14 @@ pub fn scene_map(
         0.0,
     ));
     let script = format!(
-        r#"function on_start()
-  mission.objective("Meet the rival at the ford")
-  mission.begin_scene({x}, {sy})
-  mission.face("scene.hero", {x}, {ry})
-  mission.camera("rts", "scene.hero")
-  mission.say("Marshal", "{hero}", "There they are. Hold the line.", 8, true, "scene.hero")
-end
+        r#"local HERO = Unit.Get("scene.hero")
+Event.On(Enum.Event.MatchStart, function()
+  Objective.SetText("Meet the rival at the ford")
+  Scene.Begin({x}, {sy})
+  HERO:IssueFace({x}, {ry})
+  Scene.Follow(HERO)
+  Talk.Say("Marshal", "{hero}", "There they are. Hold the line.", {{seconds = 8, cinematic = true, actor = HERO}})
+end)
 "#,
         sy = y - 6.0,
         ry = y - 12.0,
@@ -152,7 +153,8 @@ mod tests {
         }
     }
 
-    /// A test-owned mission stages a scene with `begin_scene`, `face`, `camera` and `say`:
+    /// A test-owned mission stages a scene with `Scene.Begin`, `IssueFace`, `Scene.Follow`
+    /// and `Talk.Say`:
     /// the simulation resolves the shot to its unit, the picture reveals the scene's set
     /// without telling the player's view, and the view looks at the hero through the
     /// narrower lens.

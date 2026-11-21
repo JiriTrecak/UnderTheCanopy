@@ -1592,6 +1592,7 @@ pub fn insert(state: &mut State, catalog: &Catalog, spawn: Spawn) -> EntityId {
         &mut entity,
     );
     state.entities.insert(entity);
+    crate::mission::record_created(state, catalog, id);
     id
 }
 

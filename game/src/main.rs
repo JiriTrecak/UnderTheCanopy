@@ -16,6 +16,7 @@ mod light_bake;
 mod live;
 mod options;
 mod paths;
+mod persistent;
 mod play;
 mod previews;
 mod replay;

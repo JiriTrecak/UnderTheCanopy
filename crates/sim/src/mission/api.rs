@@ -11,8 +11,8 @@ use super::{
     entity_by_placement,
     sandbox::Scalar,
     state::{
-        Camera, Dialogue, Facing, MAX_FACING, MAX_VARIABLE_TEXT, MAX_VARIABLES, MissionState,
-        ObjectiveState, Scene, Variable,
+        Camera, Dialogue, Facing, MAX_FACING, MAX_VARIABLE_TEXT, MissionState, ObjectiveState,
+        Scene,
     },
     systems::Systems,
 };
@@ -32,17 +32,14 @@ use std::{borrow::Cow, collections::BTreeMap};
 mod campaign;
 mod map;
 mod scene;
-pub use map::NAMES as MAP_NAMES;
 pub use scene::NAMES as SCENE_NAMES;
 
 /// API calls per run.
 pub const CALL_LIMIT: u32 = 256;
 /// Scripted damage events per run.
 pub const MAX_DAMAGE: usize = 64;
-/// What a variable refuses to hold.
-const VARIABLE_VALUE: &str = "A variable holds a string, a number or a boolean";
 
-pub const NAMES: [&str; 45] = [
+pub const NAMES: [&str; 43] = [
     "has_item",
     "give_item",
     "take_item",
@@ -56,8 +53,6 @@ pub const NAMES: [&str; 45] = [
     "in_region",
     "arrived",
     "facing_done",
-    "get",
-    "set",
     "damage",
     "recover",
     "spawn",
@@ -92,6 +87,7 @@ pub const NAMES: [&str; 45] = [
 ];
 
 mod ai;
+mod v1;
 
 type Reply = Result<Vec<Scalar>, String>;
 
@@ -109,6 +105,12 @@ pub(super) struct Api<'a> {
     cursor: Option<u32>,
     /// What this run created (`create`), so it can order them before they exist.
     created: Vec<Placement>,
+    /// Random numbers drawn this run (`Rng`).
+    draws: u32,
+    /// Regions a handler watches (`UnitEnteredRegion`, `UnitLeftRegion`).
+    watched: Vec<String>,
+    /// The run is due (not a skip between runs): its events are heard.
+    due: bool,
 }
 
 impl<'a> Api<'a> {
@@ -118,6 +120,7 @@ impl<'a> Api<'a> {
         script: &'a Script,
         systems: &'a dyn Systems,
         draft: MissionState,
+        due: bool,
     ) -> Self {
         Self {
             state,
@@ -130,24 +133,19 @@ impl<'a> Api<'a> {
             calls: 0,
             cursor: None,
             created: Vec::new(),
+            draws: 0,
+            watched: Vec::new(),
+            due,
         }
     }
 
     /// The draft and effects of a run whose script finished, once the draft is valid.
     pub(super) fn finish(mut self) -> Result<(MissionState, Vec<MissionEffect>), String> {
         self.draft.started = true;
-        if self.draft.variables.len() > MAX_VARIABLES {
-            return Err(format!("Mission state exceeds {MAX_VARIABLES} variables"));
-        }
-        for (key, value) in &self.draft.variables {
-            let valid = match value {
-                Variable::String(text) => text.encode_utf16().count() <= MAX_VARIABLE_TEXT,
-                Variable::Number(number) => number.is_finite(),
-                Variable::Integer(_) | Variable::Boolean(_) => true,
-            };
-            if !valid {
+        for (key, value) in &self.draft.store {
+            if !store_valid(value) {
                 return Err(format!(
-                    "Mission variable {key} must be a finite number, a boolean or text of at most {MAX_VARIABLE_TEXT} characters"
+                    "Stored value {key} must hold finite numbers and text of at most {MAX_VARIABLE_TEXT} characters"
                 ));
             }
         }
@@ -167,13 +165,6 @@ impl<'a> Api<'a> {
             ));
         }
         Ok((self.draft, self.effects))
-    }
-
-    pub(super) fn call(&mut self, name: &str, args: Vec<Scalar>) -> Reply {
-        if self.cursor.is_some() && !scene::QUERIES.contains(&name) {
-            return self.statement(name, args);
-        }
-        self.dispatch(name, args)
     }
 
     fn dispatch(&mut self, name: &str, args: Vec<Scalar>) -> Reply {
@@ -208,10 +199,26 @@ impl<'a> Api<'a> {
             "in_region" => self.in_region(a),
             "arrived" => self.arrived(a),
             "facing_done" => one(Scalar::Boolean(self.draft.facing.is_empty())),
-            "get" => self.get(a),
-            "set" => self.set(a),
             "damage" => self.damage(a),
             "recover" => self.recover(a),
+            "place" => {
+                let placement = self.placement(a.get(0))?;
+                let destination = milli(self.coordinate(a.get(1))?, self.coordinate(a.get(2))?);
+                if self.placed(&placement)?.kind != Kind::Unit {
+                    return Err("Only a unit is put somewhere".into());
+                }
+                self.effect(MissionEffect::Place {
+                    placement: placement.id.clone(),
+                    destination,
+                    walking: false,
+                })
+            }
+            "stop" => {
+                let placement = self.placement(a.get(0))?;
+                self.effect(MissionEffect::Stop {
+                    placement: placement.id.clone(),
+                })
+            }
             "spawn" => self.spawn(a),
             "move" => self.order_move(a, false),
             "attack_move" => self.order_move(a, true),
@@ -501,37 +508,6 @@ impl<'a> Api<'a> {
                 dx * dx + dy * dy < 250_000.0
             });
         one(Scalar::Boolean(arrived))
-    }
-
-    // Variables.
-
-    fn get(&self, a: &Args) -> Reply {
-        let key = text(a.get(0), 120)?;
-        one(match self.draft.variables.get(key) {
-            None => Scalar::Nil,
-            Some(Variable::String(s)) => Scalar::String(s.clone()),
-            Some(Variable::Integer(i)) => Scalar::Integer(*i),
-            Some(Variable::Number(n)) => Scalar::Number(*n),
-            Some(Variable::Boolean(b)) => Scalar::Boolean(*b),
-        })
-    }
-
-    /// Values are checked when the run ends, so a run may hold a value it later replaces.
-    fn set(&mut self, a: &Args) -> Reply {
-        let key = text(a.get(0), 120)?.to_string();
-        let value = match a.get(1) {
-            Scalar::Nil => {
-                self.draft.variables.remove(&key);
-                return none();
-            }
-            Scalar::String(s) => Variable::String(s.clone()),
-            Scalar::Integer(i) => Variable::Integer(*i),
-            Scalar::Number(n) => Variable::Number(*n),
-            Scalar::Boolean(b) => Variable::Boolean(*b),
-            Scalar::Table(_) => return Err(VARIABLE_VALUE.into()),
-        };
-        self.draft.variables.insert(key, value);
-        none()
     }
 
     // Combat.
@@ -838,6 +814,13 @@ impl<'a> Api<'a> {
         self.draft
             .objective_states
             .insert(objective.id.clone(), ObjectiveState::Active);
+        super::push_event(
+            &mut self.draft,
+            super::state::MapEvent::Objective {
+                id: objective.id.clone(),
+                state: ObjectiveState::Active,
+            },
+        );
         if !objective.optional {
             self.draft.objective = objective.description.clone();
         }
@@ -849,10 +832,39 @@ impl<'a> Api<'a> {
         match self.draft.objective_states.get_mut(&objective.id) {
             Some(state) if *state == ObjectiveState::Active => {
                 *state = end;
+                super::push_event(
+                    &mut self.draft,
+                    super::state::MapEvent::Objective {
+                        id: objective.id.clone(),
+                        state: end,
+                    },
+                );
                 none()
             }
             _ => Err(format!("Objective is not active: {}", objective.id)),
         }
+    }
+}
+
+/// A value a persistent store may keep (D203): a stored value without handles, which
+/// name things of one match only.
+pub(super) fn persistent_valid(value: &Scalar) -> bool {
+    match value {
+        Scalar::Nil | Scalar::Handle(_) => false,
+        Scalar::List(items) => items.iter().all(persistent_valid),
+        Scalar::Table(entries) => entries.iter().all(|(_, v)| persistent_valid(v)),
+        value => store_valid(value),
+    }
+}
+
+/// A stored value's numbers are finite and its text within [`MAX_VARIABLE_TEXT`].
+fn store_valid(value: &Scalar) -> bool {
+    match value {
+        Scalar::Number(n) => n.is_finite(),
+        Scalar::String(s) => s.encode_utf16().count() <= MAX_VARIABLE_TEXT,
+        Scalar::List(items) => items.iter().all(store_valid),
+        Scalar::Table(entries) => entries.iter().all(|(_, v)| store_valid(v)),
+        _ => true,
     }
 }
 

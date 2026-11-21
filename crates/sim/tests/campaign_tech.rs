@@ -1,8 +1,8 @@
 //! A campaign's tech in a mission (docs/campaign.md "Tech"): locked tech is refused for
-//! building, training, research and upgrades; `mission.allow` and `mission.forbid` change
+//! building, training, research and upgrades; `Campaign.Allow` and `Campaign.Forbid` change
 //! it mid-mission; a computer player can be held back the same way; campaign variables
-//! travel through `campaign_get` / `campaign_set`, and the difficulty through
-//! `difficulty()`. Test-owned content only.
+//! travel through `Campaign.Get` / `Campaign.Set`, and the difficulty through
+//! `Match.GetDifficulty()`. Test-owned content only.
 
 mod economy_fixture;
 mod mission_fixture;
@@ -36,6 +36,7 @@ fn mission(script: &str) -> canopy_content::map::UtcMap {
         players: Vec::new(),
         cameras: None,
         autoplay: None,
+        interface: Default::default(),
         victory: None,
     });
     map
@@ -59,7 +60,7 @@ fn produce(building: u32, definition: &str) -> Value {
 
 #[test]
 fn locked_tech_is_refused_everywhere_and_shown_in_the_view() {
-    let mut world = campaign_world("function on_start() end", &[WORKER, TOOLS, HOUSE, KEEP]);
+    let mut world = campaign_world("", &[WORKER, TOOLS, HOUSE, KEEP]);
     let (hall, forge, worker) = (
         id(&world, "hall"),
         id(&world, "forge"),
@@ -109,13 +110,12 @@ fn locked_tech_is_refused_everywhere_and_shown_in_the_view() {
 #[test]
 fn scripts_allow_and_forbid_tech_mid_mission() {
     let script = r#"
-function on_start() end
-function on_tick()
-  if mission.tick() == 8 then
-    mission.allow("unit.test.worker")
-    mission.forbid("research.test.tools")
+Event.On(Enum.Event.Tick, function(e)
+  if e.tick == 8 then
+    Campaign.Allow("unit.test.worker")
+    Campaign.Forbid("research.test.tools")
   end
-end"#;
+end)"#;
     let mut world = campaign_world(script, &[WORKER]);
     let (hall, forge) = (id(&world, "hall"), id(&world, "forge"));
     assert_eq!(
@@ -143,7 +143,7 @@ end"#;
     assert_eq!(restored.state().tech, world.state().tech);
     // An unknown id stops the script.
     let mut broken = campaign_world(
-        "function on_start() mission.allow('unit.test.ghost') end",
+        "Event.On(Enum.Event.MatchStart, function() Campaign.Allow('unit.test.ghost') end)",
         &[],
     );
     broken.step();
@@ -175,13 +175,13 @@ fn a_computer_player_can_be_held_back_to_a_mission_tech() {
 fn campaign_variables_carry_in_and_out_of_a_mission() {
     use mission_fixture::Mission as Fixture;
     let script = r#"
-function on_start()
-  mission.set("before", mission.campaign_get("rescued"))
-  mission.campaign_set("rescued", mission.campaign_get("rescued") + 1)
-  mission.set("after", mission.campaign_get("rescued"))
-  mission.campaign_set("ally", "moths")
-  mission.campaign_set("gone", nil)
-end"#;
+Event.On(Enum.Event.MatchStart, function()
+  Store.Set("before", Campaign.Get("rescued"))
+  Campaign.Set("rescued", Campaign.Get("rescued") + 1)
+  Store.Set("after", Campaign.Get("rescued"))
+  Campaign.Set("ally", "moths")
+  Campaign.Set("gone", nil)
+end)"#;
     let fixture = Fixture::new(script);
     let start = CampaignStart {
         variables: [
@@ -221,8 +221,9 @@ end"#;
     );
     assert!(!campaign.variables.contains_key("gone"));
     // A failed run leaves the campaign as it was.
-    let failing =
-        Fixture::new("function on_start() mission.campaign_set('rescued', 9) error('stop') end");
+    let failing = Fixture::new(
+        "Event.On(Enum.Event.MatchStart, function() Campaign.Set('rescued', 9) error('stop') end)",
+    );
     let mut world = World::new_campaign(
         mission_fixture::content(),
         &failing.map(),
@@ -243,13 +244,15 @@ end"#;
         Some(&Variable::Integer(2))
     );
     // Played on its own, a mission keeps no campaign variables.
-    let alone = mission_fixture::started("function on_start() mission.campaign_set('x', 1) end");
+    let alone = mission_fixture::started(
+        "Event.On(Enum.Event.MatchStart, function() Campaign.Set('x', 1) end)",
+    );
     assert!(alone.state().campaign.is_none());
 }
 
 #[test]
 fn the_campaign_difficulty_reaches_the_script_and_survives_a_save() {
-    let script = r#"function on_start() mission.set("level", mission.difficulty()) end"#;
+    let script = r#"Event.On(Enum.Event.MatchStart, function() Store.Set("level", Match.GetDifficulty()) end)"#;
     let fixture = mission_fixture::Mission::new(script);
     let start = CampaignStart {
         difficulty: canopy_sim::Difficulty::Hard,

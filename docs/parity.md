@@ -302,7 +302,7 @@ No mission maps are mirrored, so missions cannot be played yet; the HUD is shown
 | Dialogue: speaker, portrait, text; lifted clear of a large HUD | `MissionHud` | done | D39 |
 | Letterbox in cinematics | `mission-letterbox` | done | capture `mission-cinematic-sample.png` |
 | Keys and clicks held during cinematics (game menu still opens), selection rings hidden | `blockKey`, `gameSelect([])` | done (added) | `Play::cinematic` |
-| Cinematic camera: jumps to the scene and returns after | `session.tick` | done | `play/cinematic.rs`: jumps to the scene (or the unit of `mission.camera("rts", unit)`) and returns; the −8 % lens; the scene's set revealed. The old third- and first-person unit shots are dropped (the RTS camera only) |
+| Cinematic camera: jumps to the scene and returns after | `session.tick` | done | `play/cinematic.rs`: jumps to the scene (or the unit of `Scene.Follow(unit)`) and returns; the −8 % lens; the scene's set revealed. The old third- and first-person unit shots are dropped (the RTS camera only) |
 | Mission result: "Mission complete" / "Mission failed", next chapter, return to campaign | `MissionHud.result` | done (wording restored in this audit) | `ResultModel::build` |
 | Company carried to the next chapter | `onMissionContinue` | done | D38 |
 | Campaign progress, missions unlock in order | none (old list had no locks) | new | `Progress` |

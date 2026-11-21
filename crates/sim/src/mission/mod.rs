@@ -1,7 +1,7 @@
-//! Campaign missions: the map's Lua script and the `mission` API (docs/simulation.md "Lua").
+//! Campaign missions: the map's Lua script and its API (docs/scripting.md).
 //!
-//! `on_start` runs once, then `on_tick` every [`RUN_EVERY`] ticks, each run in a fresh
-//! sandbox. A run is a transaction: API calls change a draft of the mission state and queue
+//! The script runs every [`RUN_EVERY`] ticks (`MatchStart` heard in the first), each run
+//! in a fresh sandbox. A run is a transaction: API calls change a draft of the mission state and queue
 //! [`MissionEffect`]s; only when the whole run succeeds is the draft committed and the
 //! effects applied. The first failure stops the script for good. A cinematic line of
 //! dialogue pauses the game while the lockstep clock keeps running.
@@ -13,8 +13,10 @@ mod effect;
 mod hook;
 pub mod sandbox;
 mod script;
+pub mod spec;
 pub mod state;
 pub mod systems;
+pub mod ui;
 
 pub use api::{CALL_LIMIT, MAX_DAMAGE, NAMES, SCENE_NAMES};
 pub use effect::{CAMPAIGN_PLAYER, MissionEffect};
@@ -27,21 +29,23 @@ use crate::{
     entity::Entity,
     state::{FactKind, State},
 };
+use std::collections::BTreeMap;
 use std::sync::{Arc, LazyLock};
 
-/// Every function of the `mission` table: the old game's, then the scenes'.
-static API: LazyLock<Vec<&'static str>> = LazyLock::new(|| {
-    NAMES
-        .iter()
-        .chain(SCENE_NAMES.iter())
-        .chain(api::MAP_NAMES.iter())
-        .copied()
-        .collect()
-});
+/// Every function of the script API (D202), qualified `Namespace.Function`.
+static FUNCTIONS: LazyLock<Vec<&'static str>> = LazyLock::new(spec::names);
+
+/// The script API's shape: its functions and `Enum` tables.
+pub fn shape() -> sandbox::Shape<'static> {
+    sandbox::Shape {
+        functions: &FUNCTIONS,
+        enums: spec::ENUMS,
+    }
+}
 
 /// Simulation ticks per second (docs/decisions.md D3).
 pub const TICKS_PER_SECOND: u32 = 40;
-/// `on_tick` runs on game ticks divisible by this.
+/// The script runs on game ticks divisible by this.
 pub const RUN_EVERY: u32 = 4;
 
 /// A match's mission: the compiled script and the effects of its latest run (for tests and
@@ -181,7 +185,7 @@ pub fn skip(state: &mut State, owner: canopy_content::placement::Owner) {
 }
 
 /// The campaign player clicked entity `actor` to select it: a placed entity counts the
-/// click for `mission.clicks`. Ignored during cinematics and from anyone else.
+/// click for `Unit.GetClicks`. Ignored during cinematics and from anyone else.
 pub fn clicked(state: &mut State, owner: canopy_content::placement::Owner, actor: u32) {
     if owner != CAMPAIGN_PLAYER || state.outcome.is_some() || blocks_commands(state).is_some() {
         return;
@@ -209,12 +213,16 @@ pub fn tick(
     systems: &dyn Systems,
 ) -> Option<Vec<MissionEffect>> {
     let mission = state.mission.as_ref()?;
-    if mission.error.is_some() || state.outcome.is_some() {
+    // A decided match runs the script once more, when it listens for `MatchEnded`.
+    let ending = state.outcome.is_some();
+    if mission.error.is_some() || (ending && mission.ended) {
         return None;
     }
-    advance_facing(state, catalog, systems);
+    if !ending {
+        advance_facing(state, catalog, systems);
+    }
     let mission = state.mission.as_ref()?;
-    let due = !mission.started || state.tick.is_multiple_of(RUN_EVERY);
+    let due = ending || !mission.started || state.tick.is_multiple_of(RUN_EVERY);
     if due {
         advance_routes(state, systems);
     }
@@ -231,25 +239,34 @@ pub fn tick(
     if !due && !skipping {
         return None;
     }
-    let callback = match (due, mission.started) {
-        (false, _) => None,
-        (true, true) => Some("on_tick"),
-        (true, false) => Some("on_start"),
-    };
-    let mut api = api::Api::new(state, catalog, script, systems, mission.clone());
-    let result =
-        sandbox::execute(&script.mission.script, callback, &API, &mut api).and_then(|ran| {
-            if ran.scene == Some(true) {
-                api.scene_ended();
-            }
-            api.tidy_cinema();
-            api.finish()
-        });
+    // A skip between runs plays the scene alone: the events wait for the next run.
+    let mut api = api::Api::new(state, catalog, script, systems, mission.clone(), due);
+    let result = sandbox::execute(&script.mission.script, &shape(), &mut api).and_then(|ran| {
+        if ran.scene == Some(true) {
+            api.scene_ended();
+        }
+        api.tidy_cinema();
+        api.finish()
+    });
     match result {
         Ok((mut draft, effects)) => {
             draft.cinema.cast(&effects);
+            // What the effects make is heard as made by a started script.
+            let noted = match state.mission.as_mut() {
+                Some(m) => {
+                    m.started = true;
+                    m.listening.clone_from(&draft.listening);
+                    m.events.len()
+                }
+                None => 0,
+            };
             for effect in &effects {
                 effect::apply(effect, state, catalog, script, systems);
+            }
+            if let Some(m) = state.mission.as_mut() {
+                for event in m.events.drain(noted.min(m.events.len())..) {
+                    push_event(&mut draft, event);
+                }
             }
             // M2.2: rebuild spatial occupancy when effects moved, created or changed units.
             // The run's verdicts are settled from the draft (effects wrote theirs into the
@@ -263,11 +280,13 @@ pub fn tick(
                     });
                 }
             }
+            draft.ended |= ending;
             state.mission = Some(draft);
             Some(effects)
         }
         Err(message) => {
             let mission = state.mission.as_mut()?;
+            mission.ended |= ending;
             mission.scene = None;
             mission.facing.clear();
             // The player gets the game back.
@@ -385,7 +404,7 @@ fn advance_facing(state: &mut State, catalog: &Catalog, systems: &dyn Systems) {
     }
 }
 
-/// A unit given an order leaves the pose a mission scene held it in (`mission.animate`):
+/// A unit given an order leaves the pose a mission scene held it in (`Unit.Animate`):
 /// it walks or fights from here, as Warcraft III's units do.
 pub fn released(state: &mut State, id: crate::entity::EntityId) {
     let Some(placement) = state.entities.get(id).and_then(|e| e.placement.as_deref()) else {
@@ -412,12 +431,64 @@ fn entity_number(name: &str) -> Option<crate::entity::EntityId> {
         .map(crate::entity::EntityId)
 }
 
-/// Notes a death for the script's `on_death` (D198), on maps with a script.
+/// Notes an event for the script's next run, when a handler listens for it and there is
+/// room.
+pub(crate) fn push_event(mission: &mut MissionState, event: state::MapEvent) {
+    let name = match &event {
+        state::MapEvent::Death { .. } => "UnitDied",
+        state::MapEvent::Sold { .. } => "ItemSold",
+        state::MapEvent::Created { .. } => "UnitCreated",
+        state::MapEvent::Objective { .. } => "ObjectiveChanged",
+        state::MapEvent::Raised { .. } => "Custom",
+        state::MapEvent::Leveled { .. } => "HeroLeveled",
+        state::MapEvent::PickedUp { .. } => "ItemPickedUp",
+        state::MapEvent::Defeated { .. } => "PlayerDefeated",
+        state::MapEvent::Interface { .. } => "UIAction",
+        state::MapEvent::Ended { .. } => "MatchEnded",
+    };
+    // The match's end is heard even past a full queue.
+    let room =
+        mission.events.len() < state::MAX_EVENTS || matches!(event, state::MapEvent::Ended { .. });
+    if mission.listening.iter().any(|l| l == name) && room {
+        mission.events.push(event);
+    }
+}
+
+/// Notes a unit or building that came into the match (`UnitCreated`), once the script has
+/// started.
+pub fn record_created(state: &mut State, catalog: &Catalog, id: crate::entity::EntityId) {
+    let Some(m) = state.mission.as_ref() else {
+        return;
+    };
+    if !m.started || !m.listening.iter().any(|l| l == "UnitCreated") {
+        return;
+    }
+    let Some(e) = state.entities.get(id) else {
+        return;
+    };
+    if !matches!(
+        catalog.kind(e.definition),
+        canopy_content::game::Kind::Unit | canopy_content::game::Kind::Building
+    ) {
+        return;
+    }
+    let event = state::MapEvent::Created {
+        unit: script_name(e),
+        owner: e.owner,
+        definition: catalog.id(e.definition).clone(),
+    };
+    if let Some(m) = state.mission.as_mut() {
+        push_event(m, event);
+    }
+}
+
+/// Notes a death for the script's `UnitDied` (D198), on maps with a script.
 pub fn record_death(
     state: &mut State,
     catalog: &Catalog,
     id: crate::entity::EntityId,
     killer: Option<canopy_content::placement::Owner>,
+    killer_unit: Option<crate::entity::EntityId>,
 ) {
     if state.mission.is_none() {
         return;
@@ -431,17 +502,157 @@ pub fn record_death(
         owner: e.owner,
         definition: catalog.id(e.definition).clone(),
         killer,
+        killer_unit: killer_unit
+            .and_then(|k| state.entities.get(k))
+            .map(script_name),
         x: f64::from(e.position.x) / cell,
         y: f64::from(e.position.y) / cell,
     };
-    if let Some(m) = state.mission.as_mut()
-        && m.events.len() < state::MAX_EVENTS
-    {
-        m.events.push(event);
+    if let Some(m) = state.mission.as_mut() {
+        push_event(m, event);
     }
 }
 
-/// Notes a sale for the script's `on_sold` (D198): `ware` is the hire's name, or the item's
+/// Notes a hero's new level for the script (`HeroLeveled`).
+pub fn record_level(
+    state: &mut State,
+    _catalog: &Catalog,
+    id: crate::entity::EntityId,
+    level: u32,
+) {
+    let Some(e) = state.entities.get(id) else {
+        return;
+    };
+    let event = state::MapEvent::Leveled {
+        unit: script_name(e),
+        owner: e.owner,
+        level,
+    };
+    if let Some(m) = state.mission.as_mut() {
+        push_event(m, event);
+    }
+}
+
+/// Notes an item a hero picked up for the script (`ItemPickedUp`).
+pub fn record_pickup(
+    state: &mut State,
+    catalog: &Catalog,
+    hero: crate::entity::EntityId,
+    item: crate::catalog::Def,
+) {
+    let Some(e) = state.entities.get(hero) else {
+        return;
+    };
+    let event = state::MapEvent::PickedUp {
+        unit: script_name(e),
+        owner: e.owner,
+        item: catalog.id(item).clone(),
+    };
+    if let Some(m) = state.mission.as_mut() {
+        push_event(m, event);
+    }
+}
+
+/// Notes the players out of the match the script has not heard of (`PlayerDefeated`).
+pub fn record_defeats(state: &mut State, out: &[canopy_content::placement::Owner]) {
+    let Some(m) = state.mission.as_mut() else {
+        return;
+    };
+    for &player in out {
+        if !m.defeated.contains(&player) {
+            m.defeated.push(player);
+            push_event(m, state::MapEvent::Defeated { player });
+        }
+    }
+}
+
+/// The match was decided: `MatchEnded` for a script that listens, heard in one last run;
+/// a script that does not is done. `winners`: the winner and its allies.
+pub fn match_ended(state: &mut State, winners: Vec<canopy_content::placement::Owner>) {
+    let Some(m) = state.mission.as_mut() else {
+        return;
+    };
+    if m.ended || m.error.is_some() {
+        return;
+    }
+    if m.listening.iter().any(|l| l == "MatchEnded") {
+        push_event(m, state::MapEvent::Ended { winners });
+    } else {
+        m.ended = true;
+    }
+}
+
+/// Hands the script player `player`'s persistent store (D203), read by the game from the
+/// player's file, before the match's first tick: what the match leaves in it is the
+/// player's to keep. Values a store may not hold (handles, oversized text, keys past the
+/// limit) are left out; returns how many.
+pub fn load_persistent(
+    state: &mut State,
+    player: u8,
+    entries: BTreeMap<String, sandbox::Scalar>,
+) -> usize {
+    let Some(m) = state.mission.as_mut() else {
+        return entries.len();
+    };
+    let total = entries.len();
+    let kept: BTreeMap<_, _> = entries
+        .into_iter()
+        .filter(|(k, v)| k.len() <= 120 && api::persistent_valid(v))
+        .take(state::MAX_PERSISTENT)
+        .collect();
+    let dropped = total - kept.len();
+    m.persistent.insert(
+        player,
+        state::PlayerStore {
+            loaded: true,
+            entries: kept,
+        },
+    );
+    dropped
+}
+
+/// Player `player`'s persistent store as the match leaves it, when the game loaded it.
+pub fn persistent(state: &State, player: u8) -> Option<&BTreeMap<String, sandbox::Scalar>> {
+    let store = state.mission.as_ref()?.persistent.get(&player)?;
+    store.loaded.then_some(&store.entries)
+}
+
+/// A player pressed a node of the map's interface (`UIAction`): heard once until the
+/// script's next run, however often it was pressed.
+pub fn interface_action(
+    state: &mut State,
+    owner: canopy_content::placement::Owner,
+    node: &str,
+    action: &str,
+    index: Option<u32>,
+) -> Result<(), String> {
+    if node.is_empty() || node.len() > ui::MAX_PATH || action.len() > 64 {
+        return Err("message.invalid-request".into());
+    }
+    let Some(m) = state.mission.as_mut() else {
+        return Ok(());
+    };
+    let event = state::MapEvent::Interface {
+        player: owner,
+        node: node.to_string(),
+        action: action.to_string(),
+        index,
+    };
+    if !m.events.contains(&event) {
+        push_event(m, event);
+    }
+    Ok(())
+}
+
+/// Whether the script listens for an event (`Enum.Event` name).
+pub fn listens(state: &State, event: &str) -> bool {
+    state
+        .mission
+        .as_ref()
+        .is_some_and(|m| m.listening.iter().any(|l| l == event))
+}
+
+/// Notes a sale for the script's `ItemSold` (D198): `ware` is the hire's name, or the item's
 /// definition.
 pub fn record_sale(
     state: &mut State,
@@ -461,10 +672,8 @@ pub fn record_sale(
         shop: name(shop),
         player: owner,
     };
-    if let Some(m) = state.mission.as_mut()
-        && m.events.len() < state::MAX_EVENTS
-    {
-        m.events.push(event);
+    if let Some(m) = state.mission.as_mut() {
+        push_event(m, event);
     }
 }
 

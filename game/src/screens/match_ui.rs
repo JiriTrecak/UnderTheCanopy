@@ -151,7 +151,7 @@ pub fn cinematic(m: &MissionView, decided: bool) -> bool {
 }
 
 /// The fade filter at `shown` (opacity 0 to 1, colour): the script's fade, black before
-/// `on_start` has run, and a moment of black after a skip.
+/// the script's first run (`MatchStart`), and a moment of black after a skip.
 pub fn fade(m: &MissionView, shown: f32) -> (f32, [u8; 3]) {
     if !m.started {
         return (1.0, [0; 3]);
@@ -902,6 +902,8 @@ mod tests {
             started: true,
             cinema: Default::default(),
             animations: Vec::new(),
+            ui: Vec::new(),
+            bound: Default::default(),
             error: None,
         }
     }

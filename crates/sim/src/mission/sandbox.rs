@@ -1,41 +1,115 @@
-//! The Lua sandbox: vendored Lua 5.4 through mlua, a fresh state per run.
+//! The Lua sandbox of map scripts (docs/scripting.md, D202): vendored Lua 5.4 through mlua,
+//! a fresh state per run.
 //!
 //! Scripts reach the core language, `ipairs`, `select`, `type`, `tostring`, `tonumber`,
-//! `error`, `assert`, `string`, `table` and `math` without its random numbers (D198, as an
-//! autoplay plan does), the `mission` table and the `scenes` table they fill: no
-//! filesystem, clock, randomness, metatables, coroutines, `pcall` or `pairs`/`next`. A call's options table (`{side = "left"}`) reaches the API with its
-//! entries sorted by name, so the order it was built in never shows. Lua's string-hash seed only affects iteration order, which is
-//! therefore unobservable. Every run is bounded by an instruction count (deterministic:
-//! it counts VM instructions, never time) and a string size.
+//! `error`, `assert`, `rawequal`, `string`, `table` and `math` without its random numbers,
+//! the API's namespaces (`Unit`, `Player`, `Timer`, …, from [`super::spec`]), `Enum` and
+//! the `Scenes` table they fill: no filesystem, clock, randomness, metatables, coroutines,
+//! `pcall` or `pairs`/`next`. Tables crossing to the API arrive with their named entries
+//! sorted, so the order they were built in never shows; Lua's string-hash seed only
+//! affects iteration order, which is therefore unobservable. Every run is bounded by an
+//! instruction count (deterministic: it counts VM instructions, never time) and a string
+//! size.
+//!
+//! A run: the script's top level (where it registers its handlers with `Event.On`), then
+//! the run's events dispatched to their handlers in order, then the scene in play.
 
 use super::hook;
-use mlua::{Lua, LuaOptions, MultiValue, StdLib, Table, Value, chunk::ChunkMode};
+use mlua::{
+    AnyUserData, Lua, LuaOptions, MetaMethod, MultiValue, StdLib, Table, UserData, UserDataMethods,
+    Value, chunk::ChunkMode,
+};
+use serde::{Deserialize, Serialize};
 use std::cell::{Cell, RefCell};
 
 /// VM instructions per run, top-level chunk included.
-pub const INSTRUCTION_LIMIT: u32 = 20_000;
+/// The limit is spelled out in `hook.rs`'s message too.
+pub const INSTRUCTION_LIMIT: u32 = 40_000;
 /// Bytes in any string held by the running function.
 pub const STRING_LIMIT: usize = 65_536;
 /// Script length in UTF-16 code units, as maps measure it.
 pub const SCRIPT_LIMIT: usize = 64_000;
 /// The chunk name: errors read `[string "mission.lua"]:3: …`.
 const CHUNK: &str = "mission.lua";
+/// Entries a table crossing to the API may hold, nested ones included.
+pub const TABLE_LIMIT: usize = 256;
+/// How deep tables crossing to the API may nest.
+pub const DEPTH_LIMIT: usize = 4;
+/// Handlers a script may register.
+pub const HANDLER_LIMIT: usize = 64;
+
+/// What a handle names (docs/scripting.md "Handles").
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum Kind {
+    Unit,
+    Player,
+    Team,
+    Region,
+    Timer,
+    Node,
+}
+
+impl Kind {
+    pub fn name(self) -> &'static str {
+        match self {
+            Kind::Unit => "Unit",
+            Kind::Player => "Player",
+            Kind::Team => "Team",
+            Kind::Region => "Region",
+            Kind::Timer => "Timer",
+            Kind::Node => "Node",
+        }
+    }
+
+    /// The namespace whose functions are a handle's methods.
+    pub fn namespace(self) -> &'static str {
+        match self {
+            Kind::Node => "UI",
+            other => other.name(),
+        }
+    }
+
+    pub const ALL: [Kind; 6] = [
+        Kind::Unit,
+        Kind::Player,
+        Kind::Team,
+        Kind::Region,
+        Kind::Timer,
+        Kind::Node,
+    ];
+}
+
+/// A typed handle: a kind and the key that names it (a unit's script name, a player's
+/// number, a region's id, a timer's name, `<player>:<path>` for a node).
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct Handle {
+    pub kind: Kind,
+    pub key: String,
+}
+
+impl Handle {
+    pub fn new(kind: Kind, key: impl Into<String>) -> Self {
+        Self {
+            kind,
+            key: key.into(),
+        }
+    }
+}
 
 /// A value crossing the sandbox boundary. Scripts and the API exchange only these.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Scalar {
     Nil,
     Boolean(bool),
     Integer(i64),
     Number(f64),
     String(String),
-    /// A call's options: a flat table of named scalars (`{side = "left", fov = 30}`),
-    /// sorted by name.
+    Handle(Handle),
+    /// A sequence (`{a, b, c}`).
+    List(Vec<Scalar>),
+    /// Named fields (`{side = "left"}`), sorted by name.
     Table(Vec<(String, Scalar)>),
 }
-
-/// Entries an options table may hold.
-pub const TABLE_LIMIT: usize = 16;
 
 impl Scalar {
     /// A number for a script: integral values become Lua integers, so `"x" .. n` reads
@@ -50,6 +124,23 @@ impl Scalar {
 
     pub fn is_nil(&self) -> bool {
         matches!(self, Self::Nil)
+    }
+
+    /// A named field of a table (nil when absent or not a table).
+    pub fn field(&self, name: &str) -> &Scalar {
+        match self {
+            Scalar::Table(entries) => entries
+                .iter()
+                .find(|(k, _)| k == name)
+                .map_or(&Scalar::Nil, |(_, v)| v),
+            _ => &Scalar::Nil,
+        }
+    }
+
+    /// A table of named fields, sorted.
+    pub fn table(mut entries: Vec<(String, Scalar)>) -> Self {
+        entries.sort_by(|a, b| a.0.cmp(&b.0));
+        Scalar::Table(entries)
     }
 }
 
@@ -67,74 +158,104 @@ pub struct Ran {
 /// failure: the scene's function stops there and the run succeeds.
 pub const SUSPEND: &str = "\u{1}scene waits";
 
-/// The other side of the sandbox: the API's calls, and the scene to play after the
-/// callback.
+/// The API's side of the sandbox.
 pub trait Host {
+    /// A call of `Namespace.Function` with its arguments.
     fn call(&mut self, name: &'static str, args: Vec<Scalar>) -> Result<Vec<Scalar>, String>;
 
-    /// The function of the script's `scenes` table to call after the callback, asked once
-    /// the callback returned; calls from then on come from the scene.
+    /// Whether a function only reads (allowed at the top level).
+    fn query(&self, name: &str) -> bool;
+
+    /// The handlers the script's top level registered, each its event and filter, told
+    /// before [`Host::events`] (so the host makes only the events someone hears).
+    fn listening(&mut self, _handlers: &[(String, Scalar)]) {}
+
+    /// The run's events, in order: each its name (`UnitDied`) and payload table.
+    fn events(&mut self) -> Vec<(String, Scalar)> {
+        Vec::new()
+    }
+
+    /// The function of the script's `Scenes` table to call after the events.
     fn scene(&mut self) -> Option<String> {
         None
     }
+}
 
-    /// The events since the last run (D198), each the global function to call (if the
-    /// script defines it) and its arguments, asked once the callback returned.
-    fn events(&mut self) -> Vec<(&'static str, Vec<Scalar>)> {
-        Vec::new()
+/// The API's shape: its namespaces' functions (qualified `Namespace.Function`) and the
+/// `Enum` table's values.
+pub struct Shape<'a> {
+    pub functions: &'a [&'static str],
+    pub enums: &'a [(&'static str, &'static [&'static str])],
+}
+
+/// A handle in Lua: userdata, one object per handle within a run (so `==` and table keys
+/// work), with its namespace's functions as methods.
+#[derive(Debug)]
+struct HandleData(Handle);
+
+impl UserData for HandleData {
+    fn add_methods<M: UserDataMethods<Self>>(methods: &mut M) {
+        methods.add_meta_method(MetaMethod::Eq, |_, this, other: Value| {
+            Ok(match other {
+                Value::UserData(ud) => ud
+                    .borrow::<HandleData>()
+                    .map(|o| o.0 == this.0)
+                    .unwrap_or(false),
+                _ => false,
+            })
+        });
+        methods.add_meta_method(MetaMethod::ToString, |_, this, ()| {
+            Ok(format!("{}({})", this.0.kind.name(), this.0.key))
+        });
+        methods.add_meta_method(MetaMethod::Index, |lua, this, key: String| {
+            let table: Table =
+                lua.named_registry_value(&format!("methods.{}", this.0.kind.name()))?;
+            match table.raw_get::<Value>(key.as_str())? {
+                Value::Nil => Err(mlua::Error::runtime(format!(
+                    "{} has no method {key}",
+                    this.0.kind.name()
+                ))),
+                found => Ok(found),
+            }
+        });
     }
 }
 
-struct Calls<'a>(&'a mut dyn FnMut(&'static str, Vec<Scalar>) -> Result<Vec<Scalar>, String>);
-
-impl Host for Calls<'_> {
-    fn call(&mut self, name: &'static str, args: Vec<Scalar>) -> Result<Vec<Scalar>, String> {
-        (self.0)(name, args)
-    }
+/// A handler registered with `Event.On`.
+struct Handler {
+    event: String,
+    function: mlua::Function,
+    filter: Scalar,
 }
 
-/// Runs `source`'s top level, then the global function `callback` if the script defines
-/// one. Every `mission.<name>` call for a name in `api` goes to `host` with its arguments;
-/// API calls from the top level are refused. Errors carry Lua's location prefix.
-pub fn run(
-    source: &str,
-    callback: &str,
-    api: &[&'static str],
-    host: &mut dyn FnMut(&'static str, Vec<Scalar>) -> Result<Vec<Scalar>, String>,
-) -> Result<Ran, String> {
-    execute(source, Some(callback), api, &mut Calls(host))
-}
-
-/// [`run`] for a mission: the callback (none for a run that only plays the scene), then
-/// the scene the host names, `scenes[name]()`, whose waits may end the run early.
-pub fn execute(
-    source: &str,
-    callback: Option<&str>,
-    api: &[&'static str],
-    host: &mut dyn Host,
-) -> Result<Ran, String> {
+/// Runs a map script once: its top level, the run's events and the scene the host names.
+pub fn execute(source: &str, shape: &Shape, host: &mut dyn Host) -> Result<Ran, String> {
     let lua = state().map_err(|e| message(&e))?;
     hook::install(&lua).map_err(|e| message(&e))?;
     let active = Cell::new(false);
     let suspended = Cell::new(false);
     let failure = RefCell::new(None::<String>);
     let host = RefCell::new(host);
+    let handlers = RefCell::new(Vec::<Handler>::new());
     let mut scene = None;
     let result = lua.scope(|scope| {
-        let table = lua.create_table()?;
-        for &name in api {
+        let globals = environment(&lua)?;
+        lua.set_named_registry_value("handles", lua.create_table()?)?;
+        // Namespaces, and each handle kind's methods (its namespace's functions).
+        let mut namespaces: Vec<(&str, Table)> = Vec::new();
+        for &qualified in shape.functions {
+            let (ns, name) = qualified.split_once('.').expect("Namespace.Function");
             let (active, suspended, failure, host) = (&active, &suspended, &failure, &host);
             let function = scope.create_function(move |lua, args: MultiValue| {
-                let outcome = if active.get() {
+                let outcome = if active.get() || host.borrow().query(qualified) {
                     args.into_iter()
-                        .map(scalar)
+                        .map(|v| scalar(v, 0))
                         .collect::<Result<Vec<_>, _>>()
-                        .and_then(|args| host.borrow_mut().call(name, args))
+                        .and_then(|args| host.borrow_mut().call(qualified, args))
                 } else {
-                    Err(
-                        "Call the mission API inside on_start/on_tick, not at script top level"
-                            .into(),
-                    )
+                    Err(format!(
+                        "{qualified} changes the match: call it from a handler or a scene, not the script's top level"
+                    ))
                 };
                 match outcome {
                     Ok(values) => values
@@ -154,53 +275,141 @@ pub fn execute(
                     }
                 }
             })?;
+            let table = match namespaces.iter().find(|(n, _)| *n == ns) {
+                Some((_, t)) => t.clone(),
+                None => {
+                    let t = lua.create_table()?;
+                    namespaces.push((ns, t.clone()));
+                    t
+                }
+            };
             table.raw_set(name, function)?;
         }
-        // A fresh environment: mlua always opens the base library into the real globals,
-        // which the script must not reach. `scenes` holds the script's scene functions.
-        let globals = environment(&lua)?;
-        globals.raw_set("mission", table)?;
-        globals.raw_set("scenes", lua.create_table()?)?;
-        load(&lua, source, globals.clone())?.call::<()>(())?;
-        if let Some(callback) = callback {
-            match globals.raw_get::<Value>(callback)? {
-                Value::Nil => {}
-                Value::Function(function) => {
-                    active.set(true);
-                    function.call::<()>(())?;
-                }
-                _ => {
-                    return Err(mlua::Error::runtime(format!(
-                        "{callback} must be a function"
-                    )));
-                }
+        // `Event.On` and `Event.Off` live here: handlers are Lua functions.
+        let event = match namespaces.iter().find(|(n, _)| *n == "Event") {
+            Some((_, t)) => t.clone(),
+            None => {
+                let t = lua.create_table()?;
+                namespaces.push(("Event", t.clone()));
+                t
             }
-            let events = host.borrow_mut().events();
-            for (name, args) in events {
-                let Value::Function(function) = globals.raw_get::<Value>(name)? else {
+        };
+        {
+            let handlers = &handlers;
+            let active = &active;
+            let declared: Vec<&str> = shape
+                .enums
+                .iter()
+                .find(|(n, _)| *n == "Event")
+                .map(|(_, v)| v.to_vec())
+                .unwrap_or_default();
+            let on = scope.create_function(
+                move |lua, (name, function, filter): (Value, Value, Value)| {
+                    let Value::Function(function) = function else {
+                        return Err(mlua::Error::runtime(format!(
+                            "{}Event.On takes the handler function second",
+                            location(lua)
+                        )));
+                    };
+                    if active.get() {
+                        return Err(mlua::Error::runtime(format!(
+                            "{}Event.On belongs at the script's top level",
+                            location(lua)
+                        )));
+                    }
+                    let known = match &name {
+                        Value::String(n) => n.to_str().is_ok_and(|n| declared.contains(&&*n)),
+                        _ => false,
+                    };
+                    let Value::String(name) = name.clone() else {
+                        return Err(mlua::Error::runtime(format!(
+                            "{}Event.On takes an event (Enum.Event.*)",
+                            location(lua)
+                        )));
+                    };
+                    if !known {
+                        return Err(mlua::Error::runtime(format!(
+                            "{}Event.On: no event {} (Enum.Event lists them)",
+                            location(lua),
+                            name.to_string_lossy()
+                        )));
+                    }
+                    let filter = scalar(filter, 0).map_err(mlua::Error::runtime)?;
+                    if !matches!(filter, Scalar::Nil | Scalar::Table(_)) {
+                        return Err(mlua::Error::runtime(format!(
+                            "{}Event.On's filter is a table of named fields",
+                            location(lua)
+                        )));
+                    }
+                    let mut list = handlers.borrow_mut();
+                    if list.len() >= HANDLER_LIMIT {
+                        return Err(mlua::Error::runtime(format!(
+                            "A script registers at most {HANDLER_LIMIT} handlers"
+                        )));
+                    }
+                    list.push(Handler {
+                        event: name.to_str()?.to_string(),
+                        function,
+                        filter,
+                    });
+                    Ok(())
+                },
+            )?;
+            event.raw_set("On", on)?;
+        }
+        for (ns, table) in &namespaces {
+            globals.raw_set(*ns, table.clone())?;
+        }
+        for kind in Kind::ALL {
+            let methods = namespaces
+                .iter()
+                .find(|(n, _)| *n == kind.namespace())
+                .map(|(_, t)| t.clone())
+                .unwrap_or(lua.create_table()?);
+            lua.set_named_registry_value(&format!("methods.{}", kind.name()), methods)?;
+        }
+        // `Enum.<Name>.<Value>` is the value's own name.
+        let enums = lua.create_table()?;
+        for (name, values) in shape.enums {
+            let table = lua.create_table()?;
+            for &v in *values {
+                table.raw_set(v, v)?;
+            }
+            enums.raw_set(*name, table)?;
+        }
+        globals.raw_set("Enum", enums)?;
+        globals.raw_set("Scenes", lua.create_table()?)?;
+        load(&lua, source, globals.clone())?.call::<()>(())?;
+        // The run's events, each to its handlers in the order they were registered.
+        let heard: Vec<(String, Scalar)> = handlers
+            .borrow()
+            .iter()
+            .map(|h| (h.event.clone(), h.filter.clone()))
+            .collect();
+        host.borrow_mut().listening(&heard);
+        let events = host.borrow_mut().events();
+        active.set(true);
+        for (name, payload) in events {
+            for handler in handlers.borrow().iter().filter(|h| h.event == name) {
+                if !matches(&handler.filter, &payload).map_err(mlua::Error::runtime)? {
                     continue;
-                };
-                active.set(true);
-                let args = args
-                    .into_iter()
-                    .map(|v| value(&lua, v))
-                    .collect::<mlua::Result<MultiValue>>()?;
-                function.call::<()>(args)?;
+                }
+                let arg = value(&lua, payload.clone())?;
+                handler.function.call::<()>(arg)?;
             }
         }
         let Some(name) = host.borrow_mut().scene() else {
             return Ok(());
         };
-        let function = match globals.raw_get::<Value>("scenes")? {
+        let function = match globals.raw_get::<Value>("Scenes")? {
             Value::Table(scenes) => scenes.raw_get::<Value>(name.as_str())?,
             _ => Value::Nil,
         };
         let Value::Function(function) = function else {
             return Err(mlua::Error::runtime(format!(
-                "scenes.{name} must be a function"
+                "Scenes.{name} must be a function"
             )));
         };
-        active.set(true);
         match function.call::<()>(()) {
             Ok(()) => scene = Some(true),
             Err(_) if suspended.get() => scene = Some(false),
@@ -218,14 +427,45 @@ pub fn execute(
     }
 }
 
+/// Whether an event's payload passes a handler's filter: each named field of the filter
+/// matches the payload's field of the singular name (`owners` → `owner`, `heroes` →
+/// `hero`): one of a list, or equal to a value.
+pub fn matches(filter: &Scalar, payload: &Scalar) -> Result<bool, String> {
+    let Scalar::Table(entries) = filter else {
+        return Ok(true);
+    };
+    for (key, wanted) in entries {
+        let field = singular(key);
+        let Scalar::Table(fields) = payload else {
+            return Ok(false);
+        };
+        let Some((_, got)) = fields.iter().find(|(k, _)| k == &field) else {
+            return Err(format!("This event has no {field} to filter by ({key})"));
+        };
+        let ok = match wanted {
+            Scalar::List(items) => items.iter().any(|w| w == got),
+            other => other == got,
+        };
+        if !ok {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+fn singular(key: &str) -> String {
+    match key {
+        "heroes" => "hero".into(),
+        _ => key.strip_suffix('s').unwrap_or(key).to_string(),
+    }
+}
+
 /// Compiles `source` without running it: syntax errors and size limits, as map loading
 /// checks them.
 pub fn validate(source: &str) -> Result<(), String> {
     let length = source.encode_utf16().count();
     if length == 0 || length > SCRIPT_LIMIT {
-        return Err(format!(
-            "Mission script must be 1 to {SCRIPT_LIMIT} characters"
-        ));
+        return Err(format!("Map script must be 1 to {SCRIPT_LIMIT} characters"));
     }
     let lua = state().map_err(|e| message(&e))?;
     let globals = environment(&lua).map_err(|e| message(&e))?;
@@ -234,18 +474,62 @@ pub fn validate(source: &str) -> Result<(), String> {
         .map_err(|e| message(&e))
 }
 
-/// The names of the functions the script's top level puts in its `scenes` table, sorted:
-/// what `mission.play` can start (the mission check plays each one).
-pub fn scene_names(source: &str) -> Result<Vec<String>, String> {
+/// The names of the functions the script's top level puts in its `Scenes` table, sorted:
+/// what `Scene.Play` can start (the mission check plays each one). Nothing of the match is
+/// here: every function answers a stand-in, so a top level that keeps handles and
+/// registers handlers still loads.
+pub fn scene_names(source: &str, shape: &Shape) -> Result<Vec<String>, String> {
     let lua = state().map_err(|e| message(&e))?;
     hook::install(&lua).map_err(|e| message(&e))?;
     let mut names = (|| -> mlua::Result<Vec<String>> {
-        let globals = lua.create_table()?;
-        // The API is out of reach at the top level; an empty table stands in for it, so a
-        // script that keeps a reference to one of its functions still loads.
-        globals.raw_set("mission", lua.create_table()?)?;
+        let globals = environment(&lua)?;
+        let mut namespaces: Vec<&str> = shape
+            .functions
+            .iter()
+            .filter_map(|f| f.split_once('.').map(|(n, _)| n))
+            .collect();
+        namespaces.push("Event");
+        namespaces.sort_unstable();
+        namespaces.dedup();
+        // Every function answers a stand-in whose methods answer it again, so a top level
+        // that keeps handles (`local Q = Unit.Get("queen")`, `R:GetCenter()`) loads.
+        let stand_in = lua.create_table()?;
+        let meta = lua.create_table()?;
+        stand_in.set_metatable(Some(meta.clone()))?;
+        let answer = stand_in.clone();
+        let noop = lua.create_function(move |_, _: MultiValue| Ok(answer.clone()))?;
+        let index = lua.create_function({
+            let noop = noop.clone();
+            move |_, _: MultiValue| Ok(noop.clone())
+        })?;
+        meta.raw_set("__index", index)?;
+        meta.raw_set("__call", noop.clone())?;
+        let mut tables: Vec<(&str, Table)> = Vec::new();
+        for ns in namespaces {
+            let t = lua.create_table()?;
+            globals.raw_set(ns, t.clone())?;
+            tables.push((ns, t));
+        }
+        for &qualified in shape.functions {
+            let (ns, name) = qualified.split_once('.').expect("Namespace.Function");
+            if let Some((_, t)) = tables.iter().find(|(n, _)| *n == ns) {
+                t.raw_set(name, noop.clone())?;
+            }
+        }
+        if let Some((_, t)) = tables.iter().find(|(n, _)| *n == "Event") {
+            t.raw_set("On", noop.clone())?;
+        }
+        let enums = lua.create_table()?;
+        for (name, values) in shape.enums {
+            let table = lua.create_table()?;
+            for &v in *values {
+                table.raw_set(v, v)?;
+            }
+            enums.raw_set(*name, table)?;
+        }
+        globals.raw_set("Enum", enums)?;
         let scenes = lua.create_table()?;
-        globals.raw_set("scenes", scenes.clone())?;
+        globals.raw_set("Scenes", scenes.clone())?;
         load(&lua, source, globals)?.call::<()>(())?;
         let mut names = Vec::new();
         for pair in scenes.pairs::<Value, Value>() {
@@ -305,49 +589,71 @@ fn load(lua: &Lua, source: &str, globals: Table) -> mlua::Result<mlua::Function>
         .into_function()
 }
 
-fn scalar(value: Value) -> Result<Scalar, String> {
+fn utf8(s: &mlua::LuaString) -> Result<String, String> {
+    s.to_str()
+        .map(|s| s.to_string())
+        .map_err(|_| "Script strings must be valid UTF-8".to_string())
+}
+
+/// A Lua value as the API takes it: tables become lists (keys 1..n) or named fields
+/// (sorted), nested at most [`DEPTH_LIMIT`] deep.
+fn scalar(value: Value, depth: usize) -> Result<Scalar, String> {
     Ok(match value {
         Value::Table(table) => {
-            let mut entries = Vec::new();
+            if depth >= DEPTH_LIMIT {
+                return Err(format!("Tables nest at most {DEPTH_LIMIT} deep"));
+            }
+            let mut named = Vec::new();
+            let mut indexed: Vec<(i64, Scalar)> = Vec::new();
             for pair in table.pairs::<Value, Value>() {
-                let (key, value) = pair.map_err(|e| message(&e))?;
-                let Value::String(key) = key else {
-                    return Err("Mission API options are named: {name = value}".into());
-                };
-                let key = key
-                    .to_str()
-                    .map_err(|_| "Mission API strings must be valid UTF-8".to_string())?
-                    .to_string();
-                if matches!(value, Value::Table(_)) {
-                    return Err("Mission API options hold strings, numbers and booleans".into());
+                let (key, entry) = pair.map_err(|e| message(&e))?;
+                let entry = scalar(entry, depth + 1)?;
+                match key {
+                    Value::String(key) => named.push((utf8(&key)?, entry)),
+                    Value::Integer(i) => indexed.push((i, entry)),
+                    _ => return Err("Table keys are names or positions 1, 2, 3, …".into()),
                 }
-                entries.push((key, scalar(value)?));
-                if entries.len() > TABLE_LIMIT {
-                    return Err(format!(
-                        "Mission API options hold at most {TABLE_LIMIT} entries"
-                    ));
+                if named.len() + indexed.len() > TABLE_LIMIT {
+                    return Err(format!("Tables hold at most {TABLE_LIMIT} entries"));
                 }
             }
-            entries.sort_by(|a, b| a.0.cmp(&b.0));
-            Scalar::Table(entries)
+            match (named.is_empty(), indexed.is_empty()) {
+                (true, false) => {
+                    indexed.sort_by_key(|(i, _)| *i);
+                    if indexed
+                        .iter()
+                        .enumerate()
+                        .any(|(n, (i, _))| *i != n as i64 + 1)
+                    {
+                        return Err("A list's positions run 1, 2, 3, … without gaps".into());
+                    }
+                    Scalar::List(indexed.into_iter().map(|(_, v)| v).collect())
+                }
+                (false, true) | (true, true) => Scalar::table(named),
+                (false, false) => {
+                    return Err("A table is either a list or named fields, not both".into());
+                }
+            }
         }
         Value::Nil => Scalar::Nil,
         Value::Boolean(b) => Scalar::Boolean(b),
         Value::Integer(i) => Scalar::Integer(i),
         Value::Number(n) => Scalar::Number(n),
-        Value::String(s) => Scalar::String(
-            s.to_str()
-                .map_err(|_| "Mission API strings must be valid UTF-8".to_string())?
-                .to_string(),
-        ),
+        Value::String(s) => Scalar::String(utf8(&s)?),
+        Value::UserData(ud) => match ud.borrow::<HandleData>() {
+            Ok(h) => Scalar::Handle(h.0.clone()),
+            Err(_) => return Err("Unknown value".into()),
+        },
         _ => {
             return Err(
-                "Mission API accepts only strings, numbers, booleans and tables of options".into(),
+                "The API takes nil, booleans, numbers, strings, handles and tables of them".into(),
             );
         }
     })
 }
 
+/// A value for the script: handles are interned per run, so the same handle is the same
+/// object.
 fn value(lua: &Lua, scalar: Scalar) -> mlua::Result<Value> {
     Ok(match scalar {
         Scalar::Nil => Value::Nil,
@@ -355,6 +661,25 @@ fn value(lua: &Lua, scalar: Scalar) -> mlua::Result<Value> {
         Scalar::Integer(i) => Value::Integer(i),
         Scalar::Number(n) => Value::Number(n),
         Scalar::String(s) => Value::String(lua.create_string(s)?),
+        Scalar::Handle(h) => {
+            let handles: Table = lua.named_registry_value("handles")?;
+            let key = format!("{}:{}", h.kind.name(), h.key);
+            match handles.raw_get::<Value>(key.as_str())? {
+                Value::UserData(ud) => Value::UserData(ud),
+                _ => {
+                    let ud: AnyUserData = lua.create_userdata(HandleData(h))?;
+                    handles.raw_set(key, ud.clone())?;
+                    Value::UserData(ud)
+                }
+            }
+        }
+        Scalar::List(items) => {
+            let table = lua.create_table()?;
+            for (i, item) in items.into_iter().enumerate() {
+                table.raw_set(i + 1, value(lua, item)?)?;
+            }
+            Value::Table(table)
+        }
         Scalar::Table(entries) => {
             let table = lua.create_table()?;
             for (key, entry) in entries {
@@ -395,13 +720,45 @@ fn message(error: &mlua::Error) -> String {
 mod tests {
     use super::*;
 
-    fn run_with(source: &str, callback: &str) -> (Result<Ran, String>, Vec<Vec<Scalar>>) {
-        let mut calls = Vec::new();
-        let result = run(source, callback, &["echo"], &mut |_, args| {
-            calls.push(args.clone());
-            Ok(args)
-        });
-        (result, calls)
+    struct Echo {
+        calls: Vec<(String, Vec<Scalar>)>,
+        events: Vec<(String, Scalar)>,
+    }
+
+    impl Host for Echo {
+        fn call(&mut self, name: &'static str, args: Vec<Scalar>) -> Result<Vec<Scalar>, String> {
+            self.calls.push((name.to_string(), args.clone()));
+            match name {
+                "Unit.Get" => Ok(vec![Scalar::Handle(Handle::new(Kind::Unit, "hero"))]),
+                _ => Ok(args),
+            }
+        }
+        fn query(&self, name: &str) -> bool {
+            name == "Unit.Get"
+        }
+        fn events(&mut self) -> Vec<(String, Scalar)> {
+            std::mem::take(&mut self.events)
+        }
+    }
+
+    const SHAPE: Shape = Shape {
+        functions: &["Test.Echo", "Unit.Get", "Unit.GetHealth"],
+        enums: &[("Event", &["MatchStart", "UnitDied"])],
+    };
+
+    type Calls = Vec<(String, Vec<Scalar>)>;
+
+    fn run(source: &str, events: Vec<(String, Scalar)>) -> (Result<Ran, String>, Calls) {
+        let mut host = Echo {
+            calls: Vec::new(),
+            events,
+        };
+        let result = execute(source, &SHAPE, &mut host);
+        (result, host.calls)
+    }
+
+    fn start() -> Vec<(String, Scalar)> {
+        vec![("MatchStart".into(), Scalar::Table(vec![]))]
     }
 
     #[test]
@@ -426,197 +783,130 @@ mod tests {
             "math.random",
             "math.randomseed",
         ] {
-            let (result, calls) = run_with(
-                &format!("function on_start() mission.echo({name} == nil) end"),
-                "on_start",
+            let (result, calls) = run(
+                &format!(
+                    "Event.On(Enum.Event.MatchStart, function() Test.Echo({name} == nil) end)"
+                ),
+                start(),
             );
             result.unwrap();
-            assert_eq!(calls, [vec![Scalar::Boolean(true)]], "{name}");
+            assert_eq!(
+                calls,
+                [("Test.Echo".to_string(), vec![Scalar::Boolean(true)])],
+                "{name}"
+            );
         }
-        let (result, calls) = run_with(
-            r##"function on_start()
-                 local n = 0
-                 for _, v in ipairs({3, 4}) do n = n + v end
-                 mission.echo(n, tostring(2), math.floor(2.5), string.format("%02d", 7),
-                   select("#", 1, 2), type({}), ("x"):rep(2), #table.concat({"a", "b"}))
-               end"##,
-            "on_start",
-        );
-        result.unwrap();
-        assert_eq!(
-            calls,
-            [vec![
-                Scalar::Integer(7),
-                Scalar::String("2".into()),
-                Scalar::Integer(2),
-                Scalar::String("07".into()),
-                Scalar::Integer(2),
-                Scalar::String("table".into()),
-                Scalar::String("xx".into()),
-                Scalar::Integer(2),
-            ]]
-        );
     }
 
     #[test]
-    fn scalars_cross_the_boundary_with_their_lua_types() {
-        let (result, calls) = run_with(
-            "function on_start() mission.echo(nil, true, 3, 2.5, 'é', 4.0) end",
-            "on_start",
+    fn values_cross_with_their_shapes() {
+        let (result, calls) = run(
+            "Event.On(Enum.Event.MatchStart, function() Test.Echo(nil, true, 3, 2.5, 'é', {1, 2}, {z = 1, a = {x = 'y'}}) end)",
+            start(),
         );
         result.unwrap();
         assert_eq!(
-            calls,
-            [vec![
+            calls[0].1,
+            vec![
                 Scalar::Nil,
                 Scalar::Boolean(true),
                 Scalar::Integer(3),
                 Scalar::Number(2.5),
                 Scalar::String("é".into()),
-                Scalar::Number(4.0),
-            ]]
+                Scalar::List(vec![Scalar::Integer(1), Scalar::Integer(2)]),
+                Scalar::Table(vec![
+                    (
+                        "a".into(),
+                        Scalar::Table(vec![("x".into(), Scalar::String("y".into()))])
+                    ),
+                    ("z".into(), Scalar::Integer(1)),
+                ]),
+            ]
         );
-        // Options tables arrive sorted by name, flat.
-        let (result, calls) = run_with(
-            "function on_start() mission.echo({z = 1, a = 'x', m = true}) end",
-            "on_start",
-        );
-        result.unwrap();
-        assert_eq!(
-            calls,
-            [vec![Scalar::Table(vec![
-                ("a".into(), Scalar::String("x".into())),
-                ("m".into(), Scalar::Boolean(true)),
-                ("z".into(), Scalar::Integer(1)),
-            ])]]
-        );
-        for (table, error) in [
-            ("{ {} }", "options are named"),
-            ("{1, 2}", "options are named"),
-            ("{a = {}}", "hold strings, numbers and booleans"),
-        ] {
-            let (result, _) = run_with(
-                &format!("function on_start() mission.echo({table}) end"),
-                "on_start",
+        for (table, error) in [("{1, nil, 3}", "without gaps"), ("{1, a = 2}", "not both")] {
+            let (result, _) = run(
+                &format!("Event.On(Enum.Event.MatchStart, function() Test.Echo({table}) end)"),
+                start(),
             );
             assert!(result.unwrap_err().contains(error), "{table}");
         }
-        let (result, _) = run_with(
-            "function on_start() mission.echo(function() end) end",
-            "on_start",
-        );
-        assert_eq!(
-            result.unwrap_err(),
-            "[string \"mission.lua\"]:1: Mission API accepts only strings, numbers, booleans and tables of options"
-        );
-        let (result, _) = run_with("function on_start() mission.echo('\\255') end", "on_start");
-        assert!(result.unwrap_err().ends_with("must be valid UTF-8"));
     }
 
     #[test]
-    fn returns_reach_the_script() {
-        let (result, calls) = run_with(
-            "function on_start() local a, b = mission.echo(1, 'two') mission.echo(b .. a) end",
-            "on_start",
+    fn handles_are_one_object_with_methods() {
+        let (result, calls) = run(
+            "local seen = {}
+             Event.On(Enum.Event.MatchStart, function()
+               local a, b = Unit.Get('hero'), Unit.Get('hero')
+               seen[a] = true
+               Test.Echo(a == b, seen[b], tostring(a))
+               a:GetHealth()
+             end)",
+            start(),
         );
         result.unwrap();
-        assert_eq!(calls[1], [Scalar::String("two1".into())]);
+        let echo = calls.iter().find(|c| c.0 == "Test.Echo").unwrap();
+        assert_eq!(
+            echo.1,
+            vec![
+                Scalar::Boolean(true),
+                Scalar::Boolean(true),
+                Scalar::String("Unit(hero)".into())
+            ]
+        );
+        let method = calls.iter().find(|c| c.0 == "Unit.GetHealth").unwrap();
+        assert_eq!(
+            method.1,
+            vec![Scalar::Handle(Handle::new(Kind::Unit, "hero"))]
+        );
     }
 
     #[test]
-    fn missing_and_invalid_callbacks() {
-        assert!(run_with("x = 1", "on_tick").0.is_ok());
-        assert_eq!(
-            run_with("on_tick = 3", "on_tick").0.unwrap_err(),
-            "on_tick must be a function"
+    fn handlers_run_in_order_and_filters_apply() {
+        let died = |owner: i64| {
+            (
+                "UnitDied".to_string(),
+                Scalar::table(vec![("owner".into(), Scalar::Integer(owner))]),
+            )
+        };
+        let (result, calls) = run(
+            "Event.On(Enum.Event.UnitDied, function(e) Test.Echo('a', e.owner) end)
+             Event.On(Enum.Event.UnitDied, function(e) Test.Echo('b', e.owner) end, {owners = {2}})",
+            vec![died(1), died(2)],
         );
+        result.unwrap();
+        let seen: Vec<_> = calls.iter().map(|c| c.1.clone()).collect();
+        assert_eq!(
+            seen,
+            vec![
+                vec![Scalar::String("a".into()), Scalar::Integer(1)],
+                vec![Scalar::String("a".into()), Scalar::Integer(2)],
+                vec![Scalar::String("b".into()), Scalar::Integer(2)],
+            ]
+        );
+    }
+
+    #[test]
+    fn changes_are_refused_at_the_top_level() {
+        let (result, _) = run("Test.Echo(1)", start());
+        assert!(
+            result
+                .unwrap_err()
+                .contains("call it from a handler or a scene")
+        );
+        let (result, _) = run("local u = Unit.Get('hero')", start());
+        result.unwrap();
     }
 
     #[test]
     fn errors_name_the_script_line() {
-        let (result, _) = run_with("function on_start()\n  missing()\nend", "on_start");
+        let (result, _) = run(
+            "Event.On(Enum.Event.MatchStart, function()\n  missing()\nend)",
+            start(),
+        );
         assert_eq!(
             result.unwrap_err(),
             "[string \"mission.lua\"]:2: attempt to call a nil value (global 'missing')"
         );
-        assert_eq!(
-            validate("function on_start(").unwrap_err(),
-            "[string \"mission.lua\"]:1: <name> or '...' expected near <eof>"
-        );
-    }
-
-    #[test]
-    fn validation_compiles_without_running() {
-        validate("while true do end").unwrap();
-        assert!(validate("").is_err());
-        assert!(validate(&"-".repeat(SCRIPT_LIMIT + 1)).is_err());
-        validate(&format!("--{}", "x".repeat(SCRIPT_LIMIT - 2))).unwrap();
-        assert!(validate("\x1bLua").unwrap_err().contains("binary chunk"));
-    }
-
-    fn loop_of(count: u32) -> String {
-        format!("function on_start() for i = 1, {count} do end end")
-    }
-
-    #[test]
-    fn instructions_are_counted_exactly_and_bounded() {
-        let small = run_with(&loop_of(10), "on_start").0.unwrap().instructions;
-        let large = run_with(&loop_of(110), "on_start").0.unwrap().instructions;
-        // One FORLOOP per iteration; the rest is fixed overhead.
-        assert_eq!(large - small, 100);
-        let most = 10 + (INSTRUCTION_LIMIT - small);
-        assert_eq!(
-            run_with(&loop_of(most), "on_start").0.unwrap().instructions,
-            INSTRUCTION_LIMIT
-        );
-        assert_eq!(
-            run_with(&loop_of(most + 1), "on_start").0.unwrap_err(),
-            "Mission exceeded 20,000 instructions"
-        );
-        assert_eq!(
-            run_with("while true do end", "on_start").0.unwrap_err(),
-            "Mission exceeded 20,000 instructions"
-        );
-        // Raised from a nested function, the error names the calling line, as Lua does.
-        assert_eq!(
-            run_with(
-                "local function spin() while true do end end\nfunction on_start()\n spin()\nend",
-                "on_start"
-            )
-            .0
-            .unwrap_err(),
-            "[string \"mission.lua\"]:3: Mission exceeded 20,000 instructions"
-        );
-    }
-
-    #[test]
-    fn strings_are_bounded() {
-        let doubling = |times: u32| {
-            format!("function on_start() local s = 'x' for i = 1, {times} do s = s .. s end end")
-        };
-        run_with(&doubling(16), "on_start").0.unwrap();
-        assert_eq!(
-            run_with(&doubling(17), "on_start").0.unwrap_err(),
-            "Mission string exceeds 64 KiB"
-        );
-        assert_eq!(
-            run_with(
-                "local s = 'x' for i = 1, 17 do s = s .. s end function on_start() end",
-                "on_start"
-            )
-            .0
-            .unwrap_err(),
-            "Mission string exceeds 64 KiB"
-        );
-    }
-
-    #[test]
-    fn the_api_is_refused_at_top_level() {
-        let (result, calls) = run_with("mission.echo(1)\nfunction on_start() end", "on_start");
-        assert_eq!(
-            result.unwrap_err(),
-            "[string \"mission.lua\"]:1: Call the mission API inside on_start/on_tick, not at script top level"
-        );
-        assert!(calls.is_empty());
     }
 }

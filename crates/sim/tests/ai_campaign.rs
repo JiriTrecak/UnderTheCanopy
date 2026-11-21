@@ -303,12 +303,13 @@ fn waves_arrive_at_regions_and_go_where_they_are_sent() {
 fn scripts_steer_pause_and_send_waves() {
     let base = json!({"after": 1, "every": 10, "units": [{"unit": SOLDIER, "count": 1}], "from": {"region": "edge"}});
     let script = r#"
-        function on_start() mission.ai_target(2, "gate") end
-        function on_tick()
-          if mission.tick() == 60 then mission.ai_waves("player.2", false) end
-          if mission.tick() == 1000 then mission.ai_waves(2, true) end
-          if mission.tick() == 1200 then mission.ai_attack_now(2) end
-        end"#;
+        local P2 = Player.Get(2)
+        Event.On(Enum.Event.MatchStart, function() Ai.SetTarget(P2, Region.Get("gate")) end)
+        Event.On(Enum.Event.Tick, function(e)
+          if e.tick == 60 then Ai.SetWaves(P2, false) end
+          if e.tick == 1000 then Ai.SetWaves(P2, true) end
+          if e.tick == 1200 then Ai.AttackNow(P2) end
+        end)"#;
     let mut world = start(&map(
         Vec::new(),
         json!([enemy(json!({"behaviour": "waves", "waves": [base]}))]),
@@ -332,12 +333,12 @@ fn scripts_steer_pause_and_send_waves() {
 fn cinematic_mode_holds_the_waves_back() {
     let line = json!({"after": 5, "every": 5, "units": [{"unit": SOLDIER, "count": 1}], "from": {"region": "edge"}});
     let script = r#"
-        function on_start() mission.play("opening") end
-        function on_tick()
-          if mission.tick() == 1100 then mission.play("later") end
-        end
-        function scenes.opening() mission.cinematic(true) mission.wait(10) mission.cinematic(false) end
-        function scenes.later() mission.cinematic(true) mission.wait(20) mission.cinematic(false) end"#;
+        Event.On(Enum.Event.MatchStart, function() Scene.Play("opening") end)
+        Event.On(Enum.Event.Tick, function(e)
+          if e.tick == 1100 then Scene.Play("later") end
+        end)
+        function Scenes.opening() Scene.SetCinematic(true) Scene.Wait(10) Scene.SetCinematic(false) end
+        function Scenes.later() Scene.SetCinematic(true) Scene.Wait(20) Scene.SetCinematic(false) end"#;
     let mut world = start(&map(
         Vec::new(),
         json!([enemy(json!({"behaviour": "waves", "waves": [line]}))]),
@@ -373,7 +374,9 @@ fn cinematic_mode_holds_the_waves_back() {
 #[test]
 fn scripts_switch_behaviours_and_name_only_computer_players() {
     let line = json!({"after": 1, "every": 100, "units": [{"unit": SOLDIER, "count": 1}], "from": {"region": "edge"}});
-    let script = r#"function on_tick() if mission.tick() == 200 then mission.ai_behaviour(2, "waves") end end"#;
+    let script = r#"Event.On(Enum.Event.Tick, function(e)
+          if e.tick == 200 then Ai.SetBehaviour(Player.Get(2), Enum.Behaviour.Waves) end
+        end)"#;
     let mut world = start(&map(
         Vec::new(),
         json!([enemy(json!({"behaviour": "base", "waves": [line]}))]),
@@ -388,7 +391,7 @@ fn scripts_switch_behaviours_and_name_only_computer_players() {
     let mut world = start(&map(
         Vec::new(),
         json!([enemy(json!({}))]),
-        r#"function on_start() mission.ai_waves(1, true) end"#,
+        r#"Event.On(Enum.Event.MatchStart, function() Ai.SetWaves(Player.Get(1), true) end)"#,
     ));
     world.step();
     let error = world.state().mission.as_ref().unwrap().error.clone();
@@ -443,7 +446,7 @@ fn dormant_players_arrive_when_woken() {
     ]);
     let mut arrival = place_for("p4-a", SOLDIER, "player.4", 128.0, 20.0);
     arrival["activation"] = json!("script");
-    let script = r#"function on_tick() if mission.tick() == 100 then mission.ai_wake(4) end end"#;
+    let script = r#"Event.On(Enum.Event.Tick, function(e) if e.tick == 100 then Ai.Wake(Player.Get(4)) end end)"#;
     let mut world = start(&map(vec![arrival], players, script));
     run(&mut world, 100);
     assert!(placed(&world, "p4-a").is_none());
@@ -536,7 +539,8 @@ fn heroes_join_waves_and_revive_at_their_altar() {
     let hero = placed(&world, "p2-hero").unwrap().id;
     assert!(near(heading(&world, hero), 128, 128, 0));
 
-    let script = r#"function on_start() mission.damage("p2-hero", 5000) end"#;
+    let script =
+        r#"Event.On(Enum.Event.MatchStart, function() Unit.Get("p2-hero"):Damage(5000) end)"#;
     let mut world = start(&map(
         extra,
         json!([enemy(json!({"behaviour": "base"}))]),
@@ -608,7 +612,7 @@ fn battle() -> UtcMap {
         place_for("p3-g2", ARCHER, "player.3", 64.0, 100.0),
         arrival,
     ];
-    let script = r#"function on_tick() if mission.tick() == 400 then mission.ai_wake(4) end end"#;
+    let script = r#"Event.On(Enum.Event.Tick, function(e) if e.tick == 400 then Ai.Wake(Player.Get(4)) end end)"#;
     map(extra, players, script)
 }
 

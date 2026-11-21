@@ -43,6 +43,19 @@ pub enum MissionEffect {
     },
     /// Restore a living unit's health and mana.
     Recover { placement: String },
+    /// Set a living unit's health (within 1 and its most) or mana (within its pool).
+    Pools {
+        target: EntityId,
+        hp: Option<u32>,
+        mana: Option<u32>,
+    },
+    /// A unit faces a heading at once, millidegrees clockwise from north
+    /// (`Unit.SetFacing`).
+    Rotate { placement: String, rotation: i32 },
+    /// Experience for a hero, up to its cap (`Unit.AddExperience`).
+    Experience { target: EntityId, amount: u32 },
+    /// A unit stops what it does (`Unit.IssueStop`).
+    Stop { placement: String },
     /// Give a unit to another owner, interrupting its work.
     Transfer { placement: String, owner: Owner },
     /// Turn a unit into another definition, keeping its identity and health fraction.
@@ -204,6 +217,32 @@ pub(super) fn apply(
                 }
             }
         }
+        MissionEffect::Pools { target, hp, mana } => {
+            let Some(e) = state.entities.get(*target).filter(|e| super::alive(e)) else {
+                return;
+            };
+            let stats = crate::stats::Stats::of(catalog, e, crate::stats::research(state, e.owner));
+            let e = state.entities.get_mut(*target).expect("living");
+            if let (Some(want), Some(now)) = (hp, &mut e.hp) {
+                *now = (*want).clamp(1, stats.max_hp.max(1));
+            }
+            if let (Some(want), Some(c)) = (mana, &mut e.caster) {
+                c.mana = (*want).min(stats.max_mana);
+            }
+        }
+        MissionEffect::Experience { target, amount } => {
+            let Some(e) = state.entities.get(*target).filter(|e| super::alive(e)) else {
+                return;
+            };
+            let cap = crate::heroes::experience_cap(state, catalog, e);
+            crate::heroes::gain(state, catalog, *target, u64::from(*amount), cap);
+        }
+        MissionEffect::Stop { placement } => {
+            if let Some(id) = living_unit(state, placement) {
+                crate::economy::interrupt(state, id, None);
+                super::released(state, id);
+            }
+        }
         MissionEffect::Transfer { placement, owner } => {
             if let Some(id) = living_unit(state, placement) {
                 crate::economy::interrupt(state, id, None);
@@ -266,6 +305,17 @@ pub(super) fn apply(
                 u.order = None;
             }
             entity.position = *destination;
+        }
+        MissionEffect::Rotate {
+            placement,
+            rotation,
+        } => {
+            if let Some(entity) = entity_by_placement_mut(state, placement)
+                && entity.unit.is_some()
+                && super::alive(entity)
+            {
+                entity.rotation = rotation.rem_euclid(360_000);
+            }
         }
         MissionEffect::Turn { placement, target } => {
             if let Some(entity) = entity_by_placement_mut(state, placement)

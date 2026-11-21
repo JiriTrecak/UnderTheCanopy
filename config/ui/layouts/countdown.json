@@ -1,0 +1,15 @@
+{
+  "visible": false,
+  "root": {
+    "class": "mp-screen",
+    "children": [
+      {
+        "id": "panel", "class": "mp-countdown",
+        "children": [
+          { "id": "label", "kind": "label", "class": "mh-caption" },
+          { "id": "time", "kind": "label", "class": "mp-countdown-time" }
+        ]
+      }
+    ]
+  }
+}

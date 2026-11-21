@@ -383,7 +383,7 @@ pub struct SceneTarget {
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct SceneTargets {
     pub subject: Option<SceneTarget>,
-    /// The saved-camera shot (`mission.camera_to`), resolved against the map's cameras.
+    /// The saved-camera shot (`Camera.To`), resolved against the map's cameras.
     pub frames: Option<crate::play::shots::Frames>,
 }
 

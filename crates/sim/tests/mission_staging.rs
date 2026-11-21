@@ -4,7 +4,9 @@
 mod mission_fixture;
 
 use canopy_content::placement::Owner;
-use canopy_sim::{Action, Queued, World, action::CellPoint, entity::Milli};
+use canopy_sim::{
+    Action, Queued, World, action::CellPoint, entity::Milli, mission::sandbox::Scalar,
+};
 use mission_fixture::*;
 use serde_json::json;
 
@@ -42,20 +44,21 @@ fn to(world: &mut World, tick: u32) {
 fn a_held_pose_lasts_until_the_unit_is_ordered() {
     let mut world = Mission::new(
         r#"
-function on_start()
-  mission.animate("guard", "kneel", true)
-  mission.animate("scout", "kneel", true)
-  mission.animate("statue", "sleep", true)
-end
+local GUARD, SCOUT, STATUE = Unit.Get("guard"), Unit.Get("scout"), Unit.Get("statue")
 
-function on_tick()
-  local t = mission.tick()
-  if t == 1600 then mission.move("guard", 70, 60) end
-  if t == 1700 then
+Event.On(Enum.Event.MatchStart, function()
+  GUARD:Animate("kneel", true)
+  SCOUT:Animate("kneel", true)
+  STATUE:Animate("sleep", true)
+end)
+
+Event.On(Enum.Event.Tick, function(e)
+  if e.tick == 1600 then GUARD:IssueMove(70, 60) end
+  if e.tick == 1700 then
     -- An animation after the order in the same run stands: it plays once the walk ends.
-    mission.move("statue", 66, 61)
+    STATUE:IssueMove(66, 61)
   end
-end
+end)
 "#,
     )
     .entity(unit("scout", "unit.scout", 58.0, 62.0))
@@ -102,10 +105,12 @@ end
 fn an_animation_given_after_an_order_in_the_same_run_stays() {
     let mut world = started(
         r#"
-function on_start()
-  mission.move("guard", 64, 60)
-  mission.animate("guard", "kneel", true)
-end
+local GUARD = Unit.Get("guard")
+
+Event.On(Enum.Event.MatchStart, function()
+  GUARD:IssueMove(64, 60)
+  GUARD:Animate("kneel", true)
+end)
 "#,
     );
     steps(&mut world, 200);
@@ -114,18 +119,18 @@ end
 }
 
 const LIGHTS: &str = r##"
-function on_start()
-  mission.light_at("dawn", 60, 60, "#8a5cff", 20, 12, 2)
-  mission.effect_at("hum", "effect.glow", 60, 60)
-  mission.effect_at("puff", "effect.burst", 61, 60)
-end
+Event.On(Enum.Event.MatchStart, function()
+  Effect.Light("dawn", 60, 60, "#8a5cff", 20, 12, {seconds = 2})
+  Effect.Play("hum", "effect.glow", 60, 60)
+  Effect.Play("puff", "effect.burst", 61, 60)
+end)
 
-function on_tick()
-  if mission.tick() == 120 then
-    mission.light_at("dawn", 60, 60, "#8a5cff", 0, 12, 1)
-    mission.stop_effect("hum")
+Event.On(Enum.Event.Tick, function(e)
+  if e.tick == 120 then
+    Effect.Light("dawn", 60, 60, "#8a5cff", 0, 12, {seconds = 1})
+    Effect.Stop("hum")
   end
-end
+end)
 "##;
 
 #[test]
@@ -189,13 +194,13 @@ fn lights_ramp_and_effects_play_at_points_until_they_end() {
 fn a_skipped_scene_leaves_its_light_risen() {
     let mut world = started(
         r#"
-function on_start() mission.play("rise") end
+Event.On(Enum.Event.MatchStart, function() Scene.Play("rise") end)
 
-function scenes.rise()
-  mission.wait(1)
-  mission.light_at("glow", 60, 60, "white", 8, 6, 10)
-  mission.wait(20)
-  mission.set("done", true)
+function Scenes.rise()
+  Scene.Wait(1)
+  Effect.Light("glow", 60, 60, "white", 8, 6, {seconds = 10})
+  Scene.Wait(20)
+  Store.Set("done", true)
 end
 "#,
     );
@@ -218,35 +223,42 @@ end
 
 #[test]
 fn scripts_name_effects_that_exist() {
-    let mut world =
-        world(r#"function on_start() mission.effect_at("x", "effect.none", 60, 60) end"#);
+    let mut world = world(
+        r#"Event.On(Enum.Event.MatchStart, function() Effect.Play("x", "effect.none", 60, 60) end)"#,
+    );
     world.step();
-    assert!(error(&world).is_some_and(|e| e.contains("Unknown effect")));
+    assert!(
+        error(&world).is_some_and(|e| e.contains("Effect.Play: Unknown effect: effect.none")),
+        "{:?}",
+        error(&world)
+    );
 }
 
 #[test]
 fn a_script_gives_and_takes_stock_but_never_below_nothing() {
     let mut world = started(
         r#"
-function on_start()
-  mission.set("before", mission.stock("player.1", "item.nectar"))
-  mission.give_stock("player.1", "item.nectar", 40)
-end
+local P1 = Player.Get(1)
 
-function on_tick()
-  if mission.tick() == 4 then
-    mission.set("given", mission.stock("player.1", "item.nectar"))
-    mission.give_stock("player.1", "item.nectar", -100000)
-  elseif mission.tick() == 8 then
-    mission.set("taken", mission.stock("player.1", "item.nectar"))
+Event.On(Enum.Event.MatchStart, function()
+  Store.Set("before", P1:GetStock("item.nectar"))
+  P1:AddStock("item.nectar", 40)
+end)
+
+Event.On(Enum.Event.Tick, function(e)
+  if e.tick == 4 then
+    Store.Set("given", P1:GetStock("item.nectar"))
+    P1:AddStock("item.nectar", -100000)
+  elseif e.tick == 8 then
+    Store.Set("taken", P1:GetStock("item.nectar"))
   end
-end
+end)
 "#,
     );
     steps(&mut world, 12);
     assert_eq!(error(&world), None);
     let before = match variable(&world, "before") {
-        Some(canopy_sim::mission::state::Variable::Integer(n)) => n,
+        Some(Scalar::Integer(n)) => n,
         other => panic!("{other:?}"),
     };
     assert_eq!(variable(&world, "given"), int(before + 40));
@@ -254,17 +266,23 @@ end
     assert_eq!(amber(&world), 0);
 
     let mut world = mission_fixture::world(
-        r#"function on_start() mission.give_stock("player.1", "item.wood", 5) end"#,
+        r#"Event.On(Enum.Event.MatchStart, function() Player.Get(1):AddStock("item.wood", 5) end)"#,
     );
     world.step();
-    assert!(error(&world).is_some_and(|e| e.contains("currency")));
+    assert!(
+        error(&world).is_some_and(|e| e.contains("Player.AddStock: ") && e.contains("currency")),
+        "{:?}",
+        error(&world)
+    );
 }
 
 #[test]
 fn a_kill_pays_the_killers_owner_its_bounty() {
     let mission = Mission::new(
         r#"
-function on_start() mission.attack("hunter", "cart") end
+Event.On(Enum.Event.MatchStart, function()
+  Unit.Get("hunter"):IssueAttack(Unit.Get("cart"))
+end)
 "#,
     )
     .entity(unit("hunter", "unit.hunter", 62.0, 64.0))
@@ -302,7 +320,9 @@ function on_start() mission.attack("hunter", "cart") end
 
 #[test]
 fn a_death_nobody_caused_pays_no_bounty() {
-    let mission = Mission::new(r#"function on_start() mission.damage("cart", 50) end"#)
+    let mission = Mission::new(
+        r#"Event.On(Enum.Event.MatchStart, function() Unit.Get("cart"):Damage(50) end)"#,
+    )
         .entity(json!({"id": "cart", "definition": "unit.cart", "position": {"x": 64, "y": 64}, "owner": "none"}))
         .camp(json!({"id": "camp.road", "members": ["cart"], "home": {"x": 64, "y": 64}, "aggroRange": 6, "leash": 12, "aggression": "players"}));
     let mut world = mission.world();
@@ -312,13 +332,15 @@ fn a_death_nobody_caused_pays_no_bounty() {
     assert_eq!(amber(&world), start);
 }
 
-/// A unit asleep in a scene pose (`animate(unit, "sleep", true)`) picks no fight of its
+/// A unit asleep in a scene pose (`unit:Animate("sleep", true)`) picks no fight of its
 /// own, so an easter egg dozing in its flower stays there when enemies pass; awake, the
 /// same unit goes for the enemy in its aggro range, and an order or a wound wakes it.
 #[test]
 fn a_sleeping_unit_picks_no_fight_until_woken() {
     let mission = |pose: &str| {
-        Mission::new(&format!("function on_start() {pose} end"))
+        Mission::new(&format!(
+            "Event.On(Enum.Event.MatchStart, function() {pose} end)"
+        ))
             .entity(unit("sentry", "unit.soldier", 63.0, 70.0))
             // A camp creature inside the sentry's aggro range that stays home.
             .entity(json!({"id": "bandit", "definition": "unit.bandit", "position": {"x": 67, "y": 70}, "owner": "none"}))
@@ -334,7 +356,7 @@ fn a_sleeping_unit_picks_no_fight_until_woken() {
     );
 
     let asleep = || {
-        let mut world = mission(r#"mission.animate("sentry", "sleep", true)"#).world();
+        let mut world = mission(r#"Unit.Get("sentry"):Animate("sleep", true)"#).world();
         steps(&mut world, 200);
         assert_eq!(error(&world), None);
         assert_eq!(x(&world), 63_000, "asleep, it stays");

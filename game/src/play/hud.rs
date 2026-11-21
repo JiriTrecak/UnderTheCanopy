@@ -332,7 +332,7 @@ impl Hud {
     }
 
     /// Notes that the HUD uses image `path`.
-    fn request(&mut self, path: &str) {
+    pub(crate) fn request(&mut self, path: &str) {
         if !self.requested.contains(path) && !self.requests.contains(path) {
             self.requests.insert(path.to_owned());
         }

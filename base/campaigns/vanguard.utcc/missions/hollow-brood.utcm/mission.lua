@@ -10,7 +10,54 @@
 --
 -- Players: 1 the Queen; 8 the feral brood (enemy, passive posts; white: bled pale); 3 the survivors (ally,
 -- dormant); 4 Tiv's lost patrol (ally, dormant). Scenes follow docs/campaign.md "Scenes":
--- they branch only on variables set before they play.
+-- they branch only on what the store held when they began.
+
+local P1 = Player.Get(1)
+local SURVIVORS = Player.Get(3)
+local PATROL = Player.Get(4)
+
+local QUEEN = Unit.Get("queen")
+local TIV = Unit.Get("tiv")
+local ASHKA = Unit.Get("ashka")
+local SENTRY = Unit.Get("sentry")
+local KESH = Unit.Get("patrol.kesh")
+local PATROL2 = Unit.Get("patrol.2")
+local NURSE = Unit.Get("nurse")
+local SURVIVOR1 = Unit.Get("survivor.1")
+local SURVIVOR2 = Unit.Get("survivor.2")
+local SURVIVOR3 = Unit.Get("survivor.3")
+local RUBBLE = Unit.Get("rubble")
+local FROG = Unit.Get("frog")
+local WHISTLE = Unit.Get("whistle")
+local HEARTSEED = Unit.Get("heartseed")
+
+-- The Queen's column, each a step behind her.
+local COLUMN = {
+  { Unit.Get("raider.1"), -5, 3 },
+  { Unit.Get("raider.2"), -2, 7 },
+  { Unit.Get("raider.3"), -9, 6 },
+  { Unit.Get("raider.4"), -6, 10 },
+  { Unit.Get("needler.1"), -12, 10 },
+  { Unit.Get("needler.2"), -9, 14 },
+}
+
+-- Who stands guard: the webs over the lost patrol, the rim's picket, the Hollow's gate.
+local WEBS = { Unit.Get("webs.0"), Unit.Get("webs.1"), Unit.Get("webs.spitter.0") }
+local RIM_PICKET = { Unit.Get("feral.rim.1"), Unit.Get("feral.rim.2") }
+local GATE = { Unit.Get("feral.gate.1"), Unit.Get("feral.gate.2"), Unit.Get("feral.gate.3") }
+
+local MUSHROOMS = Region.Get("mushrooms")
+local SENTRY_POST = Region.Get("sentry")
+local JUNCTION = Region.Get("junction")
+local WEBS_MOUTH = Region.Get("webs")
+local SICK_POOL = Region.Get("sick")
+local SPRING = Region.Get("spring")
+local HUSK = Region.Get("husk")
+local HORNETS = Region.Get("hornets")
+local GLADE = Region.Get("glade")
+local RIM = Region.Get("rim")
+local HOLLOW = Region.Get("hollow")
+local NEST = Region.Get("nest")
 
 -- Where the scenes stage their actors (written with the map by tools/maps/hollow_brood.py).
 local at = {
@@ -48,12 +95,12 @@ local fx = {
 }
 
 local function near(region)
-  return mission.in_region("queen", region) or mission.in_region("tiv", region)
+  return QUEEN:IsInRegion(region) or TIV:IsInRegion(region)
 end
 
-local function all_dead(ids)
-  for i = 1, #ids do
-    if mission.alive(ids[i]) then
+local function all_dead(units)
+  for _, u in ipairs(units) do
+    if u:IsAlive() then
       return false
     end
   end
@@ -61,425 +108,432 @@ local function all_dead(ids)
 end
 
 -- A line outside the scenes, once, when nobody else is speaking. True once said.
-local function line(flag, unit, text, name)
-  if mission.get(flag) then
+local function line(flag, unit, text, speaker)
+  if Store.Get(flag) then
     return true
   end
-  if mission.dialogue_busy() or not mission.alive(unit) then
+  if Talk.IsBusy() or not unit:IsAlive() then
     return false
   end
-  mission.set(flag, true)
-  mission.speak(unit, text, nil, name)
+  Store.Set(flag, true)
+  Talk.Speak(unit, text, { speaker = speaker })
   return true
+end
+
+-- A line for later: said once its time is up, as soon as nobody else is speaking.
+local function line_after(seconds, flag, unit, text, speaker)
+  Timer.After(seconds, "line." .. flag, { flag = flag, unit = unit, text = text, speaker = speaker })
 end
 
 -- What a scene may branch on, fixed as it starts.
 local function play(name)
-  mission.set("tiv_ok", mission.alive("tiv"))
-  local x, y = mission.position("queen")
-  mission.set("qx", x)
-  mission.set("qy", y)
-  mission.play(name)
+  Store.Set("tiv_ok", TIV:IsAlive())
+  local x, y = QUEEN:GetPosition()
+  Store.Set("qx", x)
+  Store.Set("qy", y)
+  Scene.Play(name)
 end
 
--- A shot on a unit where it stands now: a saved camera's angle, panned onto it (a walk in a
+-- The column walks to a point: the Queen in front, the others a step behind (a walk in a
 -- scene ends short when the army stands in its way).
 local function column(p)
   local x, y = p[1], p[2]
-  mission.move("queen", x, y)
-  mission.move("raider.1", x - 5, y + 3)
-  mission.move("raider.2", x - 2, y + 7)
-  mission.move("raider.3", x - 9, y + 6)
-  mission.move("raider.4", x - 6, y + 10)
-  mission.move("needler.1", x - 12, y + 10)
-  mission.move("needler.2", x - 9, y + 14)
+  QUEEN:IssueMove(x, y)
+  for _, c in ipairs(COLUMN) do
+    c[1]:IssueMove(x + c[2], y + c[3])
+  end
 end
 
-function on_start()
-  mission.fade_out(0)
+Event.On(Enum.Event.MatchStart, function()
+  Camera.FadeOut(0)
   play("opening")
-end
+  Timer.Every(5, "ravenous")
+end)
 
-function on_tick()
-  if not mission.alive("queen") then
-    mission.lose()
+-- The column falls with its Queen.
+Event.On(Enum.Event.UnitDied, function()
+  Match.Lose()
+end, { units = { QUEEN } })
+
+-- A Reaver Queen starves without prey (Ravenous); the deep pool feeds Ashka until the
+-- Queen comes for her.
+Event.On(Enum.Event.Timer, function()
+  if Store.Get("opened") and not Scene.GetPlaying() and not Store.Get("ashka_seen") and ASHKA:IsAlive() then
+    ASHKA:Recover()
+  end
+end, { name = "ravenous" })
+
+Event.On(Enum.Event.Timer, function(e)
+  local l = e.data
+  if not (l and l.flag) or not l.unit:IsAlive() then
     return
   end
-  if mission.playing() then
+  if Scene.GetPlaying() or not line(l.flag, l.unit, l.text, l.speaker) then
+    Timer.After(0.1, e.name, l)
+  end
+end)
+
+-- The webs are cleared: the lost patrol wakes, and Kesh's whistle is the Queen's.
+Event.On(Enum.Event.UnitDied, function()
+  if Store.Get("patrol_woken") or not all_dead(WEBS) then
     return
   end
-  if not mission.get("opened") then
+  Store.Set("patrol_woken", true)
+  Ai.Wake(PATROL)
+  if not QUEEN:GiveItem("item.scout-whistle") then
+    WHISTLE:Spawn()
+  end
+end, { units = WEBS })
+
+-- Mother Ashka falls: the closing plays where she lies (where the Queen stands, when she
+-- was killed before she was ever seen up close).
+Event.On(Enum.Event.UnitDied, function(e)
+  local x, y = e.x, e.y
+  if not Store.Get("ashka_seen") then
+    x, y = QUEEN:GetPosition()
+  end
+  Store.Set("ax", x)
+  Store.Set("ay", y)
+end, { units = { ASHKA } })
+
+-- The road, between scenes.
+Event.On(Enum.Event.Tick, function()
+  if not QUEEN:IsAlive() or Scene.GetPlaying() or not Store.Get("opened") then
     return
   end
 
-  -- A Reaver Queen starves without prey (Ravenous); the deep pool feeds Ashka until the
-  -- Queen comes for her.
-  if not mission.get("ashka_seen") and mission.tick() % 200 == 0 and mission.alive("ashka") then
-    mission.recover("ashka")
-  end
-
-  -- The end: Mother Ashka falls.
-  if mission.get("ashka_seen") then
-    if mission.alive("ashka") then
-      local x, y = mission.position("ashka")
-      mission.set("ax", x)
-      mission.set("ay", y)
-    elseif not mission.get("closing") then
-      mission.set("closing", true)
-      play("closing")
-      return
-    end
-  elseif not mission.alive("ashka") and not mission.get("closing") then
-    -- Killed before she was ever seen up close.
-    local x, y = mission.position("queen")
-    mission.set("ax", x)
-    mission.set("ay", y)
-    mission.set("closing", true)
+  -- The end: Mother Ashka has fallen.
+  if not ASHKA:IsAlive() and not Store.Get("closing") then
+    Store.Set("closing", true)
     play("closing")
     return
   end
 
-  -- 1. The caches by the road.
-  if not mission.get("caches") and mission.tick() > (mission.get("opened_at") or 0) + 40 then
-    line("caches", "tiv", "line.hollow-brood.hollow-caches-my-queen-their", "speaker.tiv")
-  end
-
   -- 2. The mushroom circle.
-  if not mission.get("mushrooms") and mission.get("caches") and mission.in_region("queen", "mushrooms") then
-    line("mushrooms", "tiv", "line.hollow-brood.caplings-they-sleep-in-rings", "speaker.tiv")
+  if not Store.Get("mushrooms") and Store.Get("caches") and QUEEN:IsInRegion(MUSHROOMS) then
+    line("mushrooms", TIV, "line.hollow-brood.caplings-they-sleep-in-rings", "speaker.tiv")
   end
 
   -- 4. The dead sentry: one of the Hollow's watch staggers out of the ferns and falls.
-  if not mission.get("sentry_seen") and mission.in_region("queen", "sentry") then
-    mission.set("sentry_seen", true)
+  if not Store.Get("sentry_seen") and QUEEN:IsInRegion(SENTRY_POST) then
+    Store.Set("sentry_seen", true)
     play("sentry")
     return
   end
 
   -- 5. The lost patrol.
-  if not mission.get("patrol_told") and (near("junction") or near("webs")) then
-    if line("patrol_line", "tiv", "line.hollow-brood.my-queen-my-brother-kesh", "speaker.tiv")
-        or not mission.alive("tiv") then
-      mission.set("patrol_told", true)
-      mission.begin_objective("patrol")
+  if not Store.Get("patrol_told") and (near(JUNCTION) or near(WEBS_MOUTH)) then
+    if line("patrol_line", TIV, "line.hollow-brood.my-queen-my-brother-kesh", "speaker.tiv")
+        or not TIV:IsAlive() then
+      Store.Set("patrol_told", true)
+      Objective.Begin("patrol")
     end
   end
-  if not mission.get("patrol_woken") and all_dead({ "webs.0", "webs.1", "webs.spitter.0" }) then
-    mission.set("patrol_woken", true)
-    mission.ai_wake(4)
-    if not mission.give_item("queen", "item.scout-whistle") then
-      mission.spawn("whistle")
-    end
-    return
-  end
-  if mission.get("patrol_woken") and not mission.get("patrol_freed") then
-    mission.set("patrol_freed", true)
+  if Store.Get("patrol_woken") and not Store.Get("patrol_freed") then
+    Store.Set("patrol_freed", true)
     play("patrol")
     return
   end
 
   -- 6. The sick pool.
-  if not mission.get("sick") and near("sick") then
-    if line("sick", "queen", "line.hollow-brood.it-shouldn-t-glow-like", "speaker.aurelith") then
-      mission.set("sick_at", mission.tick())
+  if not Store.Get("sick") and near(SICK_POOL) then
+    if line("sick", QUEEN, "line.hollow-brood.it-shouldn-t-glow-like", "speaker.aurelith") then
+      line_after(3.5, "sick2", TIV, "line.hollow-brood.those-are-hollow-ants-drinking", "speaker.tiv")
     end
-  end
-  if mission.get("sick_at") and not mission.get("sick2") and mission.tick() > mission.get("sick_at") + 140 then
-    line("sick2", "tiv", "line.hollow-brood.those-are-hollow-ants-drinking", "speaker.tiv")
   end
 
   -- Places along the way.
-  if not mission.get("spring") and near("spring") then
-    line("spring", "tiv", "line.hollow-brood.a-sap-spring-rest-here", "speaker.tiv")
+  if not Store.Get("spring") and near(SPRING) then
+    line("spring", TIV, "line.hollow-brood.a-sap-spring-rest-here", "speaker.tiv")
   end
-  if not mission.get("husk") and near("husk") then
-    line("husk", "queen", "line.hollow-brood.a-beetle-s-husk-and", "speaker.aurelith")
+  if not Store.Get("husk") and near(HUSK) then
+    line("husk", QUEEN, "line.hollow-brood.a-beetle-s-husk-and", "speaker.aurelith")
   end
-  if not mission.get("hornets") and near("hornets") then
-    line("hornets", "tiv", "line.hollow-brood.hornets-unless-you-want-the", "speaker.tiv")
+  if not Store.Get("hornets") and near(HORNETS) then
+    line("hornets", TIV, "line.hollow-brood.hornets-unless-you-want-the", "speaker.tiv")
   end
   -- 9. Secret: the Moonlit Hollow.
-  if not mission.get("glade") and mission.in_region("queen", "glade") then
-    line("glade", "queen", "line.hollow-brood.an-old-broodkeepers-shrine-and", "speaker.aurelith")
+  if not Store.Get("glade") and QUEEN:IsInRegion(GLADE) then
+    line("glade", QUEEN, "line.hollow-brood.an-old-broodkeepers-shrine-and", "speaker.aurelith")
   end
 
   -- 8. The rim: the Hollow comes into view once its picket is down, or the rubble breaks.
-  if not mission.get("rim") then
-    if (near("rim") and all_dead({ "feral.rim.1", "feral.rim.2" })) or not mission.alive("rubble") then
-      mission.set("rim", true)
+  if not Store.Get("rim") then
+    if (near(RIM) and all_dead(RIM_PICKET)) or not RUBBLE:IsAlive() then
+      Store.Set("rim", true)
       play("rim")
       return
     end
-  elseif not mission.get("found") and not mission.alive("rubble") then
-    if not mission.get("survivors_woken") then
-      mission.set("survivors_woken", true)
-      mission.ai_wake(3)
+  elseif not Store.Get("found") and not RUBBLE:IsAlive() then
+    if not Store.Get("survivors_woken") then
+      Store.Set("survivors_woken", true)
+      Ai.Wake(SURVIVORS)
       return
     end
-    mission.set("found", true)
+    Store.Set("found", true)
     play("survivors")
     return
   end
 
   -- 11. Mother Ashka, once the way down is clear.
-  if not mission.get("ashka_seen") and mission.alive("ashka") then
-    if (near("hollow") and all_dead({ "feral.gate.1", "feral.gate.2", "feral.gate.3" })) or near("nest") then
-      mission.set("ashka_seen", true)
-      local x, y = mission.position("ashka")
-      mission.set("ax", x)
-      mission.set("ay", y)
+  if not Store.Get("ashka_seen") and ASHKA:IsAlive() then
+    if (near(HOLLOW) and all_dead(GATE)) or near(NEST) then
+      Store.Set("ashka_seen", true)
       play("ashka")
       return
     end
   end
 
   -- 10. The easter egg: the frog on the lily pool, clicked ten times.
-  if not mission.get("frog") and mission.alive("frog") and mission.clicks("frog") >= 10 then
-    mission.set("frog", true)
+  if not Store.Get("frog") and FROG:IsAlive() and FROG:GetClicks() >= 10 then
+    Store.Set("frog", true)
     play("frog")
   end
-end
+end)
 
 -- The opening: fade in on the column already running along the root path; Tiv runs up.
-function scenes.opening()
-  mission.cinematic(true)
-  mission.camera_to("open-road", 0)
+function Scenes.opening()
+  Scene.SetCinematic(true)
+  Camera.To("open-road", 0)
   column(at.walk1)
-  mission.fade_in(2.5)
-  mission.camera_to("open-follow", 6)
-  mission.wait(1.5)
-  mission.move("tiv", at.tiv_meet[1], at.tiv_meet[2])
-  mission.wait_arrived("queen")
-  mission.wait_arrived("tiv")
-  mission.face("queen", at.tiv_meet[1], at.tiv_meet[2])
-  mission.face("tiv", at.walk1[1], at.walk1[2])
-  mission.wait_facing()
-  mission.shot("over", "queen", "tiv")
-  mission.speak("tiv", "line.hollow-brood.my-queen-the-hollow-s", nil, "speaker.tiv")
-  mission.speak("tiv", "line.hollow-brood.we-sent-scouts-not-one", nil, "speaker.tiv")
-  mission.shot("over", "tiv", "queen")
-  mission.speak("queen", "line.hollow-brood.mother-ashka-would-never-let", nil, "speaker.aurelith")
-  mission.shot("single", "queen")
-  mission.animate("queen", "spell")
-  mission.speak("queen", "line.hollow-brood.then-we-go-and-ask", nil, "speaker.aurelith")
-  mission.camera_to("open-wide", 3)
+  Camera.FadeIn(2.5)
+  Camera.To("open-follow", 6)
+  Scene.Wait(1.5)
+  TIV:IssueMove(at.tiv_meet[1], at.tiv_meet[2])
+  Scene.WaitArrived(QUEEN)
+  Scene.WaitArrived(TIV)
+  QUEEN:IssueFace(at.tiv_meet[1], at.tiv_meet[2])
+  TIV:IssueFace(at.walk1[1], at.walk1[2])
+  Scene.WaitFacing()
+  Camera.Shot(Enum.Shot.Over, { QUEEN, TIV })
+  Talk.Speak(TIV, "line.hollow-brood.my-queen-the-hollow-s", { speaker = "speaker.tiv" })
+  Talk.Speak(TIV, "line.hollow-brood.we-sent-scouts-not-one", { speaker = "speaker.tiv" })
+  Camera.Shot(Enum.Shot.Over, { TIV, QUEEN })
+  Talk.Speak(QUEEN, "line.hollow-brood.mother-ashka-would-never-let", { speaker = "speaker.aurelith" })
+  Camera.Shot(Enum.Shot.Single, { QUEEN })
+  QUEEN:Animate("spell")
+  Talk.Speak(QUEEN, "line.hollow-brood.then-we-go-and-ask", { speaker = "speaker.aurelith" })
+  Camera.To("open-wide", 3)
   column(at.walk2)
-  mission.move("tiv", at.tiv_lead[1], at.tiv_lead[2])
-  mission.wait(2.5)
-  mission.begin_objective("reach")
-  mission.set("opened", true)
-  mission.set("opened_at", mission.tick())
-  mission.cinematic(false)
-  mission.camera_reset(1.5, at.walk2[1], at.walk2[2])
+  TIV:IssueMove(at.tiv_lead[1], at.tiv_lead[2])
+  Scene.Wait(2.5)
+  Objective.Begin("reach")
+  Store.Set("opened", true)
+  -- 1. The caches by the road, a moment after the column sets off.
+  line_after(1, "caches", TIV, "line.hollow-brood.hollow-caches-my-queen-their", "speaker.tiv")
+  Scene.SetCinematic(false)
+  Camera.Reset(1.5, at.walk2[1], at.walk2[2])
 end
 
 -- One of the Hollow's watch staggers out of the ferns towards them and falls.
-function scenes.sentry()
-  mission.cinematic(true)
-  mission.camera_to("sentry", 1.2)
-  mission.move("queen", at.sentry_q[1], at.sentry_q[2])
-  if mission.get("tiv_ok") then
-    mission.move("tiv", at.sentry_t[1], at.sentry_t[2])
+function Scenes.sentry()
+  Scene.SetCinematic(true)
+  Camera.To("sentry", 1.2)
+  QUEEN:IssueMove(at.sentry_q[1], at.sentry_q[2])
+  if Store.Get("tiv_ok") then
+    TIV:IssueMove(at.sentry_t[1], at.sentry_t[2])
   end
-  mission.spawn("sentry")
-  mission.move("sentry", at.sentry_fall[1], at.sentry_fall[2])
-  mission.wait_arrived("queen")
-  mission.face("queen", at.sentry_fall[1], at.sentry_fall[2])
-  mission.wait_arrived("sentry")
-  if mission.get("tiv_ok") then
-    mission.wait_arrived("tiv")
-    mission.face("tiv", at.sentry_fall[1], at.sentry_fall[2])
+  SENTRY:Spawn()
+  SENTRY:IssueMove(at.sentry_fall[1], at.sentry_fall[2])
+  Scene.WaitArrived(QUEEN)
+  QUEEN:IssueFace(at.sentry_fall[1], at.sentry_fall[2])
+  Scene.WaitArrived(SENTRY)
+  if Store.Get("tiv_ok") then
+    Scene.WaitArrived(TIV)
+    TIV:IssueFace(at.sentry_fall[1], at.sentry_fall[2])
   end
   if fx.sentry_falls then
-    mission.effect_at("sentry_falls", fx.sentry_falls, at.sentry_fall[1], at.sentry_fall[2])
+    Effect.Play("sentry_falls", fx.sentry_falls, at.sentry_fall[1], at.sentry_fall[2])
   end
-  mission.damage("sentry", 5000)
-  mission.shot("single", "queen")
-  mission.speak("queen", "line.hollow-brood.this-was-one-of-ashka", nil, "speaker.aurelith")
-  if mission.get("tiv_ok") then
-    mission.shot("over", "queen", "tiv")
-    mission.speak("tiv", "line.hollow-brood.split-open-as-if-something", nil, "speaker.tiv")
-    mission.shot("over", "tiv", "queen")
+  SENTRY:Damage(5000)
+  Camera.Shot(Enum.Shot.Single, { QUEEN })
+  Talk.Speak(QUEEN, "line.hollow-brood.this-was-one-of-ashka", { speaker = "speaker.aurelith" })
+  if Store.Get("tiv_ok") then
+    Camera.Shot(Enum.Shot.Over, { QUEEN, TIV })
+    Talk.Speak(TIV, "line.hollow-brood.split-open-as-if-something", { speaker = "speaker.tiv" })
+    Camera.Shot(Enum.Shot.Over, { TIV, QUEEN })
   end
-  mission.speak("queen", "line.hollow-brood.stay-close-whatever-did-this", nil, "speaker.aurelith")
-  mission.cinematic(false)
-  mission.camera_reset(1.2)
+  Talk.Speak(QUEEN, "line.hollow-brood.stay-close-whatever-did-this", { speaker = "speaker.aurelith" })
+  Scene.SetCinematic(false)
+  Camera.Reset(1.2)
 end
 
 -- The Queen comes to the webs' mouth; Tiv runs to his brother; Kesh turns from one to the other.
-function scenes.patrol()
-  mission.cinematic(true)
-  mission.camera_to("webs", 1.0)
-  mission.move("queen", at.webs_q[1], at.webs_q[2])
-  mission.face("patrol.kesh", at.webs_q[1], at.webs_q[2])
-  mission.face("patrol.2", at.webs_q[1], at.webs_q[2])
-  mission.wait(0.8)
-  if mission.get("tiv_ok") then
-    mission.move("tiv", at.webs_t[1], at.webs_t[2])
-    mission.face("patrol.kesh", at.webs_t[1], at.webs_t[2])
-    mission.shot("single", "patrol.kesh")
-    mission.speak("patrol.kesh", "line.hollow-brood.tiv-tiv-i-knew-you", nil, "speaker.kesh")
-    mission.wait_arrived("tiv")
-    mission.face("tiv", at.kesh[1], at.kesh[2])
-    mission.shot("over", "patrol.kesh", "tiv")
-    mission.speak("tiv", "line.hollow-brood.hold-still-brother-these-webs", nil, "speaker.tiv")
-    mission.face("patrol.kesh", at.webs_q[1], at.webs_q[2])
+function Scenes.patrol()
+  Scene.SetCinematic(true)
+  Camera.To("webs", 1.0)
+  QUEEN:IssueMove(at.webs_q[1], at.webs_q[2])
+  KESH:IssueFace(at.webs_q[1], at.webs_q[2])
+  PATROL2:IssueFace(at.webs_q[1], at.webs_q[2])
+  Scene.Wait(0.8)
+  if Store.Get("tiv_ok") then
+    TIV:IssueMove(at.webs_t[1], at.webs_t[2])
+    KESH:IssueFace(at.webs_t[1], at.webs_t[2])
+    Camera.Shot(Enum.Shot.Single, { KESH })
+    Talk.Speak(KESH, "line.hollow-brood.tiv-tiv-i-knew-you", { speaker = "speaker.kesh" })
+    Scene.WaitArrived(TIV)
+    TIV:IssueFace(at.kesh[1], at.kesh[2])
+    Camera.Shot(Enum.Shot.Over, { KESH, TIV })
+    Talk.Speak(TIV, "line.hollow-brood.hold-still-brother-these-webs", { speaker = "speaker.tiv" })
+    KESH:IssueFace(at.webs_q[1], at.webs_q[2])
   else
-    mission.shot("single", "patrol.kesh")
-    mission.speak("patrol.kesh", "line.hollow-brood.light-the-queen-s-light", nil, "speaker.kesh")
+    Camera.Shot(Enum.Shot.Single, { KESH })
+    Talk.Speak(KESH, "line.hollow-brood.light-the-queen-s-light", { speaker = "speaker.kesh" })
   end
-  mission.shot("single", "patrol.kesh")
-  mission.speak("patrol.kesh", "line.hollow-brood.we-tracked-the-hollow-s", nil, "speaker.kesh")
-  mission.face("queen", at.kesh[1], at.kesh[2])
-  mission.speak("patrol.kesh", "line.hollow-brood.take-my-whistle-it-has", nil, "speaker.kesh")
-  mission.shot("single", "queen")
-  mission.speak("queen", "line.hollow-brood.then-walk-home-with-us", nil, "speaker.aurelith")
-  mission.transfer("patrol.kesh", "player.1")
-  mission.transfer("patrol.2", "player.1")
-  if mission.get("patrol_told") then
-    mission.complete_objective("patrol")
+  Camera.Shot(Enum.Shot.Single, { KESH })
+  Talk.Speak(KESH, "line.hollow-brood.we-tracked-the-hollow-s", { speaker = "speaker.kesh" })
+  QUEEN:IssueFace(at.kesh[1], at.kesh[2])
+  Talk.Speak(KESH, "line.hollow-brood.take-my-whistle-it-has", { speaker = "speaker.kesh" })
+  Camera.Shot(Enum.Shot.Single, { QUEEN })
+  Talk.Speak(QUEEN, "line.hollow-brood.then-walk-home-with-us", { speaker = "speaker.aurelith" })
+  KESH:SetOwner(P1)
+  PATROL2:SetOwner(P1)
+  if Store.Get("patrol_told") then
+    Objective.Complete("patrol")
   end
-  mission.cinematic(false)
-  mission.camera_reset(1.2)
+  Scene.SetCinematic(false)
+  Camera.Reset(1.2)
 end
 
-function scenes.rim()
-  mission.cinematic(true)
-  mission.camera_to("rim-wide", 1.5)
-  mission.move("queen", at.rim_q[1], at.rim_q[2])
-  if mission.get("tiv_ok") then
-    mission.move("tiv", at.rim_t[1], at.rim_t[2])
+-- From the rim the Hollow lies still; someone is digging behind the fallen tunnel.
+function Scenes.rim()
+  Scene.SetCinematic(true)
+  Camera.To("rim-wide", 1.5)
+  QUEEN:IssueMove(at.rim_q[1], at.rim_q[2])
+  if Store.Get("tiv_ok") then
+    TIV:IssueMove(at.rim_t[1], at.rim_t[2])
   end
-  mission.wait(1.0)
-  mission.speak("queen", "line.hollow-brood.the-hollow-its-nest-still", nil, "speaker.aurelith")
-  mission.face("queen", at.hollow_c[1], at.hollow_c[2])
-  mission.shot("single", "queen")
-  mission.speak("queen", "line.hollow-brood.but-nothing-down-there-moves", nil, "speaker.aurelith")
-  if mission.get("tiv_ok") then
-    mission.face("tiv", at.chamber[1], at.chamber[2]) -- towards the fallen tunnel
-    mission.shot("single", "tiv")
-    mission.speak("tiv", "line.hollow-brood.listen-digging-my-queen-behind", nil, "speaker.tiv")
-    mission.shot("single", "queen")
+  Scene.Wait(1.0)
+  Talk.Speak(QUEEN, "line.hollow-brood.the-hollow-its-nest-still", { speaker = "speaker.aurelith" })
+  QUEEN:IssueFace(at.hollow_c[1], at.hollow_c[2])
+  Camera.Shot(Enum.Shot.Single, { QUEEN })
+  Talk.Speak(QUEEN, "line.hollow-brood.but-nothing-down-there-moves", { speaker = "speaker.aurelith" })
+  if Store.Get("tiv_ok") then
+    TIV:IssueFace(at.chamber[1], at.chamber[2]) -- towards the fallen tunnel
+    Camera.Shot(Enum.Shot.Single, { TIV })
+    Talk.Speak(TIV, "line.hollow-brood.listen-digging-my-queen-behind", { speaker = "speaker.tiv" })
+    Camera.Shot(Enum.Shot.Single, { QUEEN })
   else
-    mission.speak("queen", "line.hollow-brood.listen-someone-is-digging-behind", nil, "speaker.aurelith")
+    Talk.Speak(QUEEN, "line.hollow-brood.listen-someone-is-digging-behind", { speaker = "speaker.aurelith" })
   end
-  mission.speak("queen", "line.hollow-brood.survivors-break-through-to-them", nil, "speaker.aurelith")
-  mission.complete_objective("reach")
-  mission.begin_objective("survivors")
-  mission.cinematic(false)
-  mission.camera_reset(1.2, at.rim_q[1], at.rim_q[2])
+  Talk.Speak(QUEEN, "line.hollow-brood.survivors-break-through-to-them", { speaker = "speaker.aurelith" })
+  Objective.Complete("reach")
+  Objective.Begin("survivors")
+  Scene.SetCinematic(false)
+  Camera.Reset(1.2, at.rim_q[1], at.rim_q[2])
 end
 
-function scenes.survivors()
-  mission.cinematic(true)
-  mission.camera_to("chamber", 1.0)
-  mission.move("nurse", at.nurse[1], at.nurse[2])
-  mission.move("survivor.1", at.s1[1], at.s1[2])
-  mission.move("survivor.2", at.s2[1], at.s2[2])
-  mission.move("survivor.3", at.s3[1], at.s3[2])
-  mission.move("queen", at.q_chamber[1], at.q_chamber[2])
-  mission.wait_arrived("nurse")
-  mission.face("nurse", at.q_chamber[1], at.q_chamber[2])
-  mission.face("queen", at.nurse[1], at.nurse[2])
-  mission.face("survivor.1", at.q_chamber[1], at.q_chamber[2])
-  mission.face("survivor.2", at.q_chamber[1], at.q_chamber[2])
-  mission.face("survivor.3", at.q_chamber[1], at.q_chamber[2])
+-- The survivors come out of the chamber, kneel to their Queen, and join her.
+function Scenes.survivors()
+  Scene.SetCinematic(true)
+  Camera.To("chamber", 1.0)
+  NURSE:IssueMove(at.nurse[1], at.nurse[2])
+  SURVIVOR1:IssueMove(at.s1[1], at.s1[2])
+  SURVIVOR2:IssueMove(at.s2[1], at.s2[2])
+  SURVIVOR3:IssueMove(at.s3[1], at.s3[2])
+  QUEEN:IssueMove(at.q_chamber[1], at.q_chamber[2])
+  Scene.WaitArrived(NURSE)
+  NURSE:IssueFace(at.q_chamber[1], at.q_chamber[2])
+  QUEEN:IssueFace(at.nurse[1], at.nurse[2])
+  SURVIVOR1:IssueFace(at.q_chamber[1], at.q_chamber[2])
+  SURVIVOR2:IssueFace(at.q_chamber[1], at.q_chamber[2])
+  SURVIVOR3:IssueFace(at.q_chamber[1], at.q_chamber[2])
   -- They kneel to her where their walks end; the transfers below stand them up.
-  mission.animate("nurse", "kneel", true)
-  mission.animate("survivor.1", "kneel", true)
-  mission.animate("survivor.2", "kneel", true)
-  mission.animate("survivor.3", "kneel", true)
-  mission.shot("over", "queen", "nurse")
-  mission.speak("nurse", "line.hollow-brood.queen-aurelith-you-came-we", nil, "speaker.nurse-ardi")
-  mission.shot("over", "nurse", "queen")
-  mission.speak("queen", "line.hollow-brood.what-happened-here", nil, "speaker.aurelith")
-  mission.shot("single", "nurse")
-  mission.speak("nurse", "line.hollow-brood.they-drank-from-the-deep", nil, "speaker.nurse-ardi")
-  mission.speak("nurse", "line.hollow-brood.mother-ashka-drank-first-and", nil, "speaker.nurse-ardi")
-  mission.shot("single", "survivor.1")
-  mission.speak("survivor.1", "line.hollow-brood.let-us-fight-beside-you", nil, "speaker.hollow-raider")
-  mission.shot("single", "queen")
-  mission.speak("queen", "line.hollow-brood.then-come-all-of-you", nil, "speaker.aurelith")
-  mission.transfer("survivor.1", "player.1")
-  mission.transfer("survivor.2", "player.1")
-  mission.transfer("survivor.3", "player.1")
-  mission.move("nurse", at.nurse_out[1], at.nurse_out[2])
-  mission.complete_objective("survivors")
-  mission.begin_objective("ashka")
-  mission.cinematic(false)
-  mission.camera_reset(1.2, at.q_chamber[1], at.q_chamber[2])
+  NURSE:Animate("kneel", true)
+  SURVIVOR1:Animate("kneel", true)
+  SURVIVOR2:Animate("kneel", true)
+  SURVIVOR3:Animate("kneel", true)
+  Camera.Shot(Enum.Shot.Over, { QUEEN, NURSE })
+  Talk.Speak(NURSE, "line.hollow-brood.queen-aurelith-you-came-we", { speaker = "speaker.nurse-ardi" })
+  Camera.Shot(Enum.Shot.Over, { NURSE, QUEEN })
+  Talk.Speak(QUEEN, "line.hollow-brood.what-happened-here", { speaker = "speaker.aurelith" })
+  Camera.Shot(Enum.Shot.Single, { NURSE })
+  Talk.Speak(NURSE, "line.hollow-brood.they-drank-from-the-deep", { speaker = "speaker.nurse-ardi" })
+  Talk.Speak(NURSE, "line.hollow-brood.mother-ashka-drank-first-and", { speaker = "speaker.nurse-ardi" })
+  Camera.Shot(Enum.Shot.Single, { SURVIVOR1 })
+  Talk.Speak(SURVIVOR1, "line.hollow-brood.let-us-fight-beside-you", { speaker = "speaker.hollow-raider" })
+  Camera.Shot(Enum.Shot.Single, { QUEEN })
+  Talk.Speak(QUEEN, "line.hollow-brood.then-come-all-of-you", { speaker = "speaker.aurelith" })
+  SURVIVOR1:SetOwner(P1)
+  SURVIVOR2:SetOwner(P1)
+  SURVIVOR3:SetOwner(P1)
+  NURSE:IssueMove(at.nurse_out[1], at.nurse_out[2])
+  Objective.Complete("survivors")
+  Objective.Begin("ashka")
+  Scene.SetCinematic(false)
+  Camera.Reset(1.2, at.q_chamber[1], at.q_chamber[2])
 end
 
 -- Ashka rises from the pool and turns to them, and does not know them.
-function scenes.ashka()
-  mission.cinematic(true)
-  mission.camera_to("hollow-wide", 1.0)
-  mission.wait(1.0)
-  mission.camera_to("ashka", 0)
+function Scenes.ashka()
+  Scene.SetCinematic(true)
+  Camera.To("hollow-wide", 1.0)
+  Scene.Wait(1.0)
+  Camera.To("ashka", 0)
   if fx.ashka_rises then
-    mission.effect_at("ashka_rises", fx.ashka_rises, at.pool[1], at.pool[2])
+    Effect.Play("ashka_rises", fx.ashka_rises, at.pool[1], at.pool[2])
   end
-  mission.animate("ashka", "spell")
-  mission.face("queen", at.ashka_meet[1], at.ashka_meet[2])
-  if mission.get("tiv_ok") then
-    mission.face("tiv", at.ashka_meet[1], at.ashka_meet[2])
+  ASHKA:Animate("spell")
+  QUEEN:IssueFace(at.ashka_meet[1], at.ashka_meet[2])
+  if Store.Get("tiv_ok") then
+    TIV:IssueFace(at.ashka_meet[1], at.ashka_meet[2])
   end
-  mission.wait(0.8)
-  mission.move("ashka", at.ashka_meet[1], at.ashka_meet[2])
-  mission.wait_arrived("ashka")
-  mission.face("ashka", mission.get("qx"), mission.get("qy"))
-  mission.wait_facing("ashka")
-  mission.shot("over", "ashka", "queen")
-  mission.speak("queen", "line.hollow-brood.mother-ashka-it-is-aurelith", nil, "speaker.aurelith")
-  mission.shot("two", "queen", "ashka")
-  mission.speak("ashka", "line.hollow-brood.so-loud-the-song-is", nil, "speaker.mother-ashka")
-  if mission.get("tiv_ok") then
-    mission.shot("two", "queen", "tiv")
-    mission.speak("tiv", "line.hollow-brood.she-doesn-t-know-you", 3, "speaker.tiv")
+  Scene.Wait(0.8)
+  ASHKA:IssueMove(at.ashka_meet[1], at.ashka_meet[2])
+  Scene.WaitArrived(ASHKA)
+  ASHKA:IssueFace(Store.Get("qx"), Store.Get("qy"))
+  Scene.WaitFacing(ASHKA)
+  Camera.Shot(Enum.Shot.Over, { ASHKA, QUEEN })
+  Talk.Speak(QUEEN, "line.hollow-brood.mother-ashka-it-is-aurelith", { speaker = "speaker.aurelith" })
+  Camera.Shot(Enum.Shot.Two, { QUEEN, ASHKA })
+  Talk.Speak(ASHKA, "line.hollow-brood.so-loud-the-song-is", { speaker = "speaker.mother-ashka" })
+  if Store.Get("tiv_ok") then
+    Camera.Shot(Enum.Shot.Two, { QUEEN, TIV })
+    Talk.Speak(TIV, "line.hollow-brood.she-doesn-t-know-you", { seconds = 3, speaker = "speaker.tiv" })
   end
-  mission.shot("over", "ashka", "queen")
-  mission.speak("queen", "line.hollow-brood.then-i-will-help-her", nil, "speaker.aurelith")
-  if not mission.get("found") then
-    mission.objective("line.hollow-brood.put-mother-ashka-to-rest")
+  Camera.Shot(Enum.Shot.Over, { ASHKA, QUEEN })
+  Talk.Speak(QUEEN, "line.hollow-brood.then-i-will-help-her", { speaker = "speaker.aurelith" })
+  if not Store.Get("found") then
+    Objective.SetText("line.hollow-brood.put-mother-ashka-to-rest")
   end
-  mission.cinematic(false)
-  mission.camera_reset(1.0)
+  Scene.SetCinematic(false)
+  Camera.Reset(1.0)
   -- Days without sleep have hollowed her: she comes at them already starving.
-  mission.damage("ashka", 1000)
-  mission.attack_move("ashka", mission.get("qx"), mission.get("qy"))
+  ASHKA:Damage(1000)
+  ASHKA:IssueAttackMove(Store.Get("qx"), Store.Get("qy"))
 end
 
 -- Ashka, lucid for a moment as she dies; Aurelith's vow.
-function scenes.closing()
-  mission.cinematic(true)
+function Scenes.closing()
+  Scene.SetCinematic(true)
   -- From the side, the Queen standing over her; then the Queen past her, swearing.
-  mission.camera_to("closing", 0)
-  mission.camera_pan(mission.get("ax") + 1.5, mission.get("ay") + 1.5, 0)
-  mission.move("queen", mission.get("ax") + 3, mission.get("ay") + 3)
-  mission.wait_arrived("queen")
-  mission.face("queen", mission.get("ax"), mission.get("ay"))
-  mission.wait_facing("queen")
+  Camera.To("closing", 0)
+  Camera.Pan(Store.Get("ax") + 1.5, Store.Get("ay") + 1.5, 0)
+  QUEEN:IssueMove(Store.Get("ax") + 3, Store.Get("ay") + 3)
+  Scene.WaitArrived(QUEEN)
+  QUEEN:IssueFace(Store.Get("ax"), Store.Get("ay"))
+  Scene.WaitFacing(QUEEN)
   if fx.ashka_falls then
-    mission.effect_at("ashka_falls", fx.ashka_falls, mission.get("ax"), mission.get("ay"))
+    Effect.Play("ashka_falls", fx.ashka_falls, Store.Get("ax"), Store.Get("ay"))
   end
-  mission.say("speaker.mother-ashka", "unit.ants.reaver-queen", "line.hollow-brood.it-sang-to-us-we", 6)
-  mission.wait_line()
-  mission.shot("single", "queen")
-  mission.speak("queen", "line.hollow-brood.no-ant-will-drink-like", nil, "speaker.aurelith")
-  mission.wait(1.5)
-  mission.fade_out(2.5)
-  mission.wait(2.5)
-  if mission.get("found") then
-    mission.complete_objective("ashka")
+  Talk.Say("speaker.mother-ashka", "unit.ants.reaver-queen", "line.hollow-brood.it-sang-to-us-we", { seconds = 6 })
+  Scene.WaitLine()
+  Camera.Shot(Enum.Shot.Single, { QUEEN })
+  Talk.Speak(QUEEN, "line.hollow-brood.no-ant-will-drink-like", { speaker = "speaker.aurelith" })
+  Scene.Wait(1.5)
+  Camera.FadeOut(2.5)
+  Scene.Wait(2.5)
+  if Store.Get("found") then
+    Objective.Complete("ashka")
   end
-  mission.win()
+  Match.Win()
 end
 
 -- The tree frog, clicked ten times: it croaks, hops away and leaves a Heartseed.
-function scenes.frog()
-  mission.speak("frog", "line.hollow-brood.rrrrribbit", 2, "speaker.tree-frog")
-  mission.animate("frog", "attack")
-  mission.wait(0.6)
-  mission.move("frog", at.frog_hop[1], at.frog_hop[2])
-  mission.spawn("heartseed")
+function Scenes.frog()
+  Talk.Speak(FROG, "line.hollow-brood.rrrrribbit", { seconds = 2, speaker = "speaker.tree-frog" })
+  FROG:Animate("attack")
+  Scene.Wait(0.6)
+  FROG:IssueMove(at.frog_hop[1], at.frog_hop[2])
+  HEARTSEED:Spawn()
 end

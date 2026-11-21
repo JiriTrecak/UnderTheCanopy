@@ -714,10 +714,14 @@ impl Game {
 
     fn end_match(&mut self) {
         self.keep_last_match();
+        if let Some(save) = self.playing.as_ref().and_then(|p| p.save()) {
+            self.keep_persistent(&save.world);
+        }
         self.playing = None;
         self.surrendered = false;
         self.replay_saved = None;
         self.host.ui.show("hud", false);
+        crate::play::interface::MapInterface::clear(&mut self.host.ui);
         self.loading = None;
         self.result = None;
         self.result_hidden = false;
@@ -1871,6 +1875,12 @@ impl Game {
             return;
         };
         let save = playing.save();
+        if let Some(body) = &save {
+            self.keep_persistent(&body.world);
+        }
+        let Some(playing) = &self.playing else {
+            return;
+        };
         let model = ResultModel::build(
             playing,
             &data,
@@ -2645,6 +2655,27 @@ impl Game {
 
     /// Keeps the running match as the last match's replay (overwritten every match), so
     /// it is never lost: when it ends, is left, restarted or the game closes (D60).
+    /// Keeps what the map's script left in the persistent store of the person playing
+    /// here (D203): matches played on this machine only, never networked ones or replays.
+    fn keep_persistent(&self, save: &canopy_sim::Save) {
+        let Some(playing) = &self.playing else {
+            return;
+        };
+        let local = matches!(playing.kind, MatchKind::Skirmish | MatchKind::Campaign);
+        if playing.networked || playing.watching.is_some() || !local {
+            return;
+        }
+        let Some(entries) = playing
+            .me
+            .and_then(|me| canopy_sim::mission::persistent(&save.state, me))
+        else {
+            return;
+        };
+        if let Err(error) = crate::persistent::save(&self.paths, &playing.map_id, entries) {
+            tracing::warn!(error = %format!("{error:#}"), "the persistent store could not be kept");
+        }
+    }
+
     fn keep_last_match(&mut self) {
         let Some(playing) = &self.playing else {
             return;

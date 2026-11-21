@@ -762,6 +762,8 @@ pub struct Presenter {
     levels: BTreeMap<EntityId, u32>,
     rising: Vec<(EntityId, Vec<u32>, u32)>,
     newest_unit: Option<u32>,
+    /// The newest map script text cue shown (`FloatingText.Show`).
+    script_text: Option<u32>,
     sites: BTreeSet<EntityId>,
     heard_deaths: Option<u32>,
     projectiles: BTreeMap<String, Vec<Layer>>,
@@ -984,6 +986,7 @@ impl Presenter {
             levels: BTreeMap::new(),
             rising: Vec::new(),
             newest_unit: None,
+            script_text: None,
             sites: BTreeSet::new(),
             heard_deaths: None,
             projectiles: BTreeMap::new(),
@@ -2344,6 +2347,7 @@ impl Presenter {
         }
         self.scratch.previous = std::mem::replace(&mut self.previous, previous);
         self.deliveries(view, &bodies, tick);
+        self.script_texts(view, tick);
         self.life_sounds(view, catalog);
         Presentation {
             tick,
@@ -2618,6 +2622,46 @@ impl Presenter {
                 tick,
             });
         }
+    }
+
+    /// Text the map script raised over points for this viewer (`FloatingText.Show`), each
+    /// once; the first view passes over what rose more than two seconds before.
+    fn script_texts(&mut self, view: &View, tick: u32) {
+        use canopy_sim::mission::cinema::CueKind;
+        let Some(m) = &view.mission else {
+            return;
+        };
+        let seen = self.script_text.unwrap_or_else(|| {
+            m.cinema
+                .cues
+                .iter()
+                .filter(|c| c.start + 80 < view.tick)
+                .map(|c| c.id)
+                .max()
+                .unwrap_or(0)
+        });
+        let mut newest = seen;
+        for cue in m.cinema.cues.iter().filter(|c| c.id > seen) {
+            newest = newest.max(cue.id);
+            let CueKind::Text { at, text, color } = &cue.kind else {
+                continue;
+            };
+            let srgb = |c: u8| {
+                let c = f32::from(c) / 255.0;
+                if c <= 0.04045 {
+                    c / 12.92
+                } else {
+                    ((c + 0.055) / 1.055).powf(2.4)
+                }
+            };
+            self.pops.push(Pop {
+                position: self.ground(*at) + Vec3::Y * 1.5,
+                text: self.content.text.say(text),
+                color: color.map(srgb),
+                tick,
+            });
+        }
+        self.script_text = Some(newest);
     }
 
     /// What the world UI shows of a unit or building.

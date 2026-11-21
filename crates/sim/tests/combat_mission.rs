@@ -19,7 +19,9 @@ fn hp(world: &canopy_sim::World, placement: &str) -> u32 {
 
 #[test]
 fn scripted_damage_lands_at_the_next_resolution_as_spell_damage() {
-    let mut world = world(r#"function on_start() mission.damage("guard", 30, "hero") end"#);
+    let mut world = world(
+        r#"Event.On(Enum.Event.MatchStart, function() Unit.Get("guard"):Damage(30, Unit.Get("hero")) end)"#,
+    );
     world.step();
     assert_eq!(hp(&world, "guard"), 100);
     assert_eq!(world.state().combat.scripted.len(), 1);
@@ -31,7 +33,8 @@ fn scripted_damage_lands_at_the_next_resolution_as_spell_damage() {
 
 #[test]
 fn scripted_damage_can_kill_and_credits_nobody() {
-    let mut world = world(r#"function on_start() mission.damage("guard", 500) end"#);
+    let mut world =
+        world(r#"Event.On(Enum.Event.MatchStart, function() Unit.Get("guard"):Damage(500) end)"#);
     steps(&mut world, 2);
     assert!(entity(&world, "guard").is_none());
     // A kill credited to nobody pays no experience.
@@ -42,8 +45,9 @@ fn scripted_damage_can_kill_and_credits_nobody() {
 #[test]
 fn recovery_restores_full_health_for_the_level() {
     let mut world = world(
-        r#"function on_start() mission.damage("hero", 40) end
-           function on_tick() if mission.tick() == 4 then mission.recover("hero") end end"#,
+        r#"local HERO = Unit.Get("hero")
+           Event.On(Enum.Event.MatchStart, function() HERO:Damage(40) end)
+           Event.On(Enum.Event.Tick, function(e) if e.tick == 4 then HERO:Recover() end end)"#,
     );
     steps(&mut world, 2);
     assert_eq!(hp(&world, "hero"), 60);
@@ -54,11 +58,11 @@ fn recovery_restores_full_health_for_the_level() {
 #[test]
 fn scripted_orders_become_unit_orders() {
     let mut world = world(
-        r#"function on_start()
-             mission.move("guard", 70, 60)
-             mission.attack_move("hero", 50, 50)
-             mission.follow("volunteer", "hero")
-           end"#,
+        r#"Event.On(Enum.Event.MatchStart, function()
+             Unit.Get("guard"):IssueMove(70, 60)
+             Unit.Get("hero"):IssueAttackMove(50, 50)
+             Unit.Get("volunteer"):IssueFollow(Unit.Get("hero"))
+           end)"#,
     );
     world.step();
     assert_eq!(
@@ -100,7 +104,8 @@ fn scripted_orders_become_unit_orders() {
 
 fn world_with_attack() -> canopy_sim::World {
     world(
-        r#"function on_start() mission.attack("hero", "guard") end
-           function on_tick() if mission.tick() == 4 then mission.face("hero", 60, 70) end end"#,
+        r#"local HERO = Unit.Get("hero")
+           Event.On(Enum.Event.MatchStart, function() HERO:IssueAttack(Unit.Get("guard")) end)
+           Event.On(Enum.Event.Tick, function(e) if e.tick == 4 then HERO:IssueFace(60, 70) end end)"#,
     )
 }
