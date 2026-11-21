@@ -1293,9 +1293,9 @@ def mission_section(c):
     unit('bog.1', 'unit.neutral.young-toad', s([bg[0] - 6, bg[1] + 4]), owner='none', rot=20)
     unit('bog.2', 'unit.neutral.tree-frog', s([bg[0] + 6, bg[1] + 4]), owner='none', rot=340)
     camp('bog', ['bog.0', 'bog.1', 'bog.2'], bg, fixedDrops=['item.restoration-draught'])
-    br = s([BRIAR[0] - 6, BRIAR[1] - 4])
+    br = s([BRIAR[0] - 12, BRIAR[1] - 2])   # clear of the expansion's hall spot
     unit('briar.0', 'unit.neutral.briar-hulk', s([br[0] - 4, br[1]]), owner='none', rot=270)
-    unit('briar.1', 'unit.neutral.bloom-witch', s([br[0] + 6, br[1] - 4]), owner='none', rot=250)
+    unit('briar.1', 'unit.neutral.bloom-witch', s([br[0] + 2, br[1] + 6]), owner='none', rot=250)
     camp('briar', ['briar.0', 'briar.1'], br, lootPool='loot.camp.medium')
     kn = s(KNOLL, 3)
     unit('stag.0', 'unit.neutral.hollow-stag', kn, owner='none', rot=270)
@@ -1327,6 +1327,7 @@ def mission_section(c):
                R('glade', GLADE, 20)]
     cameras = [
         cam('tunnel-out', TUNNEL_OUT, [TUNNEL_OUT[0] - 26, TUNNEL_OUT[1] + 34], 46, 30, height=2),
+        cam('gate-rise', (GATE[0], GATE[1] - 4), [GATE[0] - 4, GATE[1] + 46], 48, 16, height=3),
         cam('cond-rise', CONDENSER, [CONDENSER[0] + 10, CONDENSER[1] + 44], 40, 14, height=6, fov=38),
     ]
     old = c.call('read_document', document=D)['value']['mission']

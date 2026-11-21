@@ -198,7 +198,8 @@ end
 
 function scenes.gate()
   mission.cinematic(true)
-  mission.shot("wide", "station")
+  -- Up the ramp at the shut gate, the station's lamps beyond; then in on the gate.
+  mission.camera_to("gate-rise", 0)
   mission.move("queen", at.gate_q[1], at.gate_q[2])
   mission.move("oleander", at.gate_o[1], at.gate_o[2])
   mission.move("korrath", at.gate_k[1], at.gate_k[2])

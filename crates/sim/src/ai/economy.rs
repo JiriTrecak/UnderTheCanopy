@@ -825,7 +825,34 @@ fn expand(p: &mut Planner, e: Expansion) -> bool {
     let Some(worker) = p.builder(d) else {
         return false;
     };
-    if !f.visible(e.point) {
+    let half = d
+        .footprint
+        .as_ref()
+        .map_or(0.0, |fp| f64::from(fp.width.max(fp.depth)) / 2.0);
+    // A base's hall spot beside the field first (D167): the map says where the hall goes.
+    let mut spots: Vec<Pt> = f
+        .geo
+        .halls
+        .iter()
+        .copied()
+        .filter(|&h| dist(h, e.point) < 3.0 * half + FIELD_RADIUS + 8.0)
+        .collect();
+    spots.sort_by(|a, b| {
+        dist(*a, e.point)
+            .total_cmp(&dist(*b, e.point))
+            .then(a.x.total_cmp(&b.x))
+            .then(a.y.total_cmp(&b.y))
+    });
+    // A hall spot on the far side of the field can stay partly in the fog after the field
+    // is seen, and a site with unexplored cells is never placeable: look at it too.
+    let unexplored = |q: Pt| f.geo.index(q).is_none_or(|i| f.explored(i) == 0);
+    let unseen_spot = spots.first().copied().filter(|&s| {
+        let r = (half - 0.5).max(0.0);
+        [(-r, -r), (r, -r), (-r, r), (r, r)]
+            .iter()
+            .any(|&(dx, dy)| unexplored(Pt::new(s.x + dx, s.y + dy)))
+    });
+    if !f.visible(e.point) || unseen_spot.is_some() {
         if p.b
             .s
             .inspected
@@ -837,7 +864,17 @@ fn expand(p: &mut Planner, e: Expansion) -> bool {
         let Some(index) = f.index_of(worker) else {
             return false;
         };
-        let destination = f.nearest_safe(e.point, &[index]);
+        // Beside the hall spot on the side facing home, not on it: a worker standing in
+        // the footprint would block the site it came to see.
+        let look = match unseen_spot {
+            Some(s) if f.visible(e.point) => {
+                let (dx, dy) = (f.home.x - s.x, f.home.y - s.y);
+                let l = (dx * dx + dy * dy).sqrt().max(1.0);
+                Pt::new(s.x + dx / l * (half + 3.0), s.y + dy / l * (half + 3.0))
+            }
+            _ => e.point,
+        };
+        let destination = f.nearest_safe(look, &[index]);
         if p.emit(
             Action::Move {
                 actors: vec![worker],
@@ -854,25 +891,7 @@ fn expand(p: &mut Planner, e: Expansion) -> bool {
         }
         return false;
     }
-    let half = d
-        .footprint
-        .as_ref()
-        .map_or(0.0, |fp| f64::from(fp.width.max(fp.depth)) / 2.0);
     let compass = f.geo.compass(f.home);
-    // A base's hall spot beside the field first (D167): the map says where the hall goes.
-    let mut spots: Vec<Pt> = f
-        .geo
-        .halls
-        .iter()
-        .copied()
-        .filter(|&h| dist(h, e.point) < 3.0 * half + FIELD_RADIUS + 8.0)
-        .collect();
-    spots.sort_by(|a, b| {
-        dist(*a, e.point)
-            .total_cmp(&dist(*b, e.point))
-            .then(a.x.total_cmp(&b.x))
-            .then(a.y.total_cmp(&b.y))
-    });
     for spot in spots {
         if let Some(action) = p.site(e.hall, worker, spot) {
             return p.emit(action, "Expand to a new field");

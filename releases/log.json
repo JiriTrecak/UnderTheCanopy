@@ -135,7 +135,8 @@
       "Riverbanks and cliff tops beside water no longer show a strip of riverbed.",
       "Map editor: ramps can be selected again; the Ramps tool picks a ramp you click instead of laying another.",
       "Ramps on rounded cliffs meet the cliff cleanly: no low gaps or stray wall stubs beside their top.",
-      "Natural ramps no longer get a wall of rocks across their top."
+      "Natural ramps no longer get a wall of rocks across their top.",
+      "Computer players no longer stall their armies when expanding to a new base."
     ],
     "knownIssues": [
       "Maps no longer grow generated ground cover, rubble or scenery; hand-placed dressing comes next.",

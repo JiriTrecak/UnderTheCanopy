@@ -6,7 +6,8 @@
 -- 3. brings the Queen to the gate with thirty at her back (Vosk's parley);
 -- 4. sends the Queen home while the army breaks the forecourt, the gate and the station,
 --    the War Lodge first so its garrison stops coming back, the Alembic by the
---    condenser, then the Great Bastion (the Engine Yard is left standing);
+--    condenser, then the Great Bastion (the Engine Yard is left standing), the Queen
+--    coming up to the terrace once the lodge is down;
 -- 5. brings her to the condenser.
 
 hero{"queen"}
@@ -62,29 +63,29 @@ while alive("station.lodge") ~= false do
   go(452, 176)
   attack("station.lodge")
 end
+-- The lodge trained the waves: with it broken the road is quiet, and she waits on the terrace.
+keep("queen", 412, 236)
+-- Inside, the army walks through the yard to each building in turn, reinforcements
+-- following behind a standing push.
+push(450, 150, 20)
 while alive("station.alembic") ~= false do
-  mass(24, 2 * 60)
-  go(439, 226)
   go(450, 150)
   go(430, 100)
   attack("station.alembic")
 end
 while alive("station.bastion") ~= false do
-  mass(24, 2 * 60)
-  go(439, 226)
   go(450, 140)
   go(452, 100)
   attack("station.bastion")
 end
 push()
-go(440, 100)
+go(470, 100)
 
--- 5. The condenser: the Queen comes back while the army clears the yard around it.
+-- 5. The condenser: the Queen comes back while the army breaks the Engine Yard east of it,
+--    clear of her way in.
 keep("queen", 430, 86)
+push(476, 100, 6)
 while objective("condenser") ~= "completed" do
-  mass(18, 4 * 60)
-  push(460, 90, 12)
-  wait(60)
-  push(430, 96, 12)
-  wait(30)
+  attack("station.yard")
+  wait(15)
 end
