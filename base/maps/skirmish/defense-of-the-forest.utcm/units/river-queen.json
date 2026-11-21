@@ -1,0 +1,26 @@
+{
+  "id": "unit.lanes.river-queen",
+  "base": "unit.neutral.young-toad",
+  "modelScale": 4.0,
+  "body": {
+    "maxHp": 5000,
+    "armor": 3,
+    "armorType": "heavy"
+  },
+  "dimensions": {
+    "size": "huge",
+    "height": 3.5
+  },
+  "behaviors": {
+    "combat": {
+      "damage": 45,
+      "cooldownTicks": 64
+    }
+  },
+  "bounty": [
+    {
+      "item": "item.nectar",
+      "amount": 400
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 {
-  "id": "asset.audio.line.defense-of-the-forest.east-slays-the-old-root",
-  "name": "Defense of the Forest: east-slays-the-old-root",
+  "id": "asset.audio.line.defense-of-the-forest.east-slays-the-river-queen",
+  "name": "Defense of the Forest: east-slays-the-river-queen",
   "kind": "audio",
   "tags": [
     "line"
@@ -18,5 +18,5 @@
       "format": "json"
     }
   ],
-  "seconds": 3.68
+  "seconds": 4.16
 }

@@ -1,7 +1,7 @@
 """Dresses Defense of the Forest (D198) after `defense_of_the_forest.py` built it: groves
 through the forest floor, trees and clumps crowding the lanes' and jungles' edges, ferns,
 roots and rubble along the plateaus' cliffs, reeds and flowers along the brook and the lily
-lake, glow plants by the wells and the Old Root's hollow, worn earth down the lanes, and
+lake, glow plants by the wells and the River Queen's pool, worn earth down the lanes, and
 grass. The play keeps its open ground: nothing stands on a lane, in a base or at a camp.
 
 Run with your own server up, after the build:
@@ -74,8 +74,8 @@ CLEAR_SPOTS = [(h, r + 2) for (c0, r) in dotf.CLEARINGS for h in mirrors4(c0)]
 RAMP_SPOTS = ([q for p in dotf.RIVER_RAMPS for q in mirrors4(p)]
               + [q for p in dotf.LAKE_RAMPS for q in (p, mx(p))]
               + [q for p in dotf.BASE_RAMPS for q in (p, mx(p))]
-              + [[k[0] + (dotf.KNOLL_RAMP[0] - dotf.KNOLL[0]) * (1 if k[0] < SIZE / 2 else -1), k[1]]
-                 for k in KNOLLS])
+              + [[k[0] + (dotf.KNOLL_RAMP[0] - dotf.KNOLL[0] + d) * (1 if k[0] < SIZE / 2 else -1), k[1]]
+                 for k in KNOLLS for d in (0, -12)])   # a knoll ramp's top and its foot
 
 
 def kept_clear(x, z, extra=0.0):
@@ -217,31 +217,24 @@ def edges(c):
             scatter('scatter.ancient-roots', run, radius=8, density=0.14, mode='foot', reach=5, seed=seed + 1)
             scatter('scatter.ancient-ferns', run, radius=8, density=0.5, mode='foot', reach=6, seed=seed + 2)
             scatter('scatter.ancient-rubble', run, radius=8, density=0.3, mode='foot', reach=5, seed=seed + 3)
-    # The brook, off the fords where the lanes cross it.
+    # The river's banks: reeds and ferns along the water's edge under the valley's cliffs,
+    # the ramps left open.
+    ring = dotf.valley_ring()
     runs, run = [], []
-    for k in range(0, 160):
-        t = k / 159
-        i = min(int(t * (len(dotf.BROOK) - 1)), len(dotf.BROOK) - 2)
-        f = t * (len(dotf.BROOK) - 1) - i
-        (ax, az), (bx, bz) = dotf.BROOK[i], dotf.BROOK[i + 1]
-        p = [ax + (bx - ax) * f, az + (bz - az) * f]
-        if near_line(p[0], p[1], LANES, 14) or any(math.hypot(p[0] - a, p[1] - b) < 10 for a, b in WELLS):
+    for p in ring + ring[:1]:
+        if any(math.hypot(p[0] - a, p[1] - b) < 14 for a, b in RAMP_SPOTS) or near_line(p[0], p[1], LANES, 12):
             if len(run) > 1:
                 runs.append(run)
             run = []
         else:
-            run.append([round(p[0], 1), round(p[1], 1)])
+            run.append(p)
     if len(run) > 1:
         runs.append(run)
     for run in runs:
         seed += 7
-        scatter('scatter.ancient-ferns', run, radius=16, density=0.7, mode='bank', reach=6, seed=seed)
-        scatter('scatter.ancient-reeds', run, radius=12, density=0.85, mode='bank', reach=2, seed=seed + 1)
-        scatter('scatter.ancient-rubble', run, radius=14, density=0.2, mode='bank', reach=3, seed=seed + 2)
-    shore = dotf.LAKE_SHALLOW + [dotf.LAKE_SHALLOW[0]]
-    scatter('scatter.ancient-reeds', shore, radius=6, density=0.9, mode='bank', reach=2, seed=seed + 10)
-    scatter('scatter.ancient-ferns', shore, radius=8, density=0.6, mode='bank', reach=6, seed=seed + 11)
-    scatter('scatter.ancient-flowers', shore, radius=10, density=0.25, mode='bank', reach=7, seed=seed + 12)
+        scatter('scatter.ancient-reeds', run, radius=5, density=0.85, mode='bank', reach=3, seed=seed + 1)
+        scatter('scatter.ancient-ferns', run, radius=6, density=0.5, mode='bank', reach=5, seed=seed)
+        scatter('scatter.ancient-flowers', run, radius=6, density=0.15, mode='bank', reach=6, seed=seed + 2)
 
 
 def clumps(c, ground):
@@ -350,15 +343,31 @@ def places():
     for w in WELLS:
         for side in (-1, 1):
             glow([w[0] + side * 9, w[1]], 5, 3, pr)
-    glow(dotf.HOLLOW, 10, 14, pr)
+    # The Queen's pool: glowing lilies round her, glow on its rim above.
+    for k in range(6):
+        a = k / 6 * TAU + 0.3
+        put('glow-lily-pads', dotf.PIT[0] + 9 * math.cos(a), dotf.PIT[1] + 9 * math.sin(a), scale=pr.uniform(2.4, 3.2),
+            elevation=dotf.SURFACE + 0.04, heightMode='absolute', tint='#a8e8dc')
+    for k in range(8):
+        a = k / 8 * TAU
+        if math.sin(a) > 0.6:
+            continue   # the neck to the river stays open
+        glow([dotf.PIT[0] + 18 * math.cos(a), dotf.PIT[1] + 18 * math.sin(a)], 3, 1.5, pr)
     for cx, cz in BASE_CENTRES:
         back = -1 if cx < SIZE / 2 else 1
         glow([cx + back * 40, cz - 34], 6, 5, pr)
         glow([cx + back * 40, cz + 34], 6, 5, pr)
-    # Rafts of lily pads on the lake, the odd one glowing.
+    # Rafts of lily pads down the river and on the lake, the odd one glowing.
+    rafts = []
     for k in range(14):
         a, d = pr.uniform(0, TAU), 0.55 + 0.4 * pr.random()
-        px, pz = 224 + 32 * d * math.cos(a), 338 + 9 * d * math.sin(a)
+        rafts.append((224 + 32 * d * math.cos(a), 338 + 9 * d * math.sin(a)))
+    for k in range(16):
+        z = pr.uniform(156, 312)
+        if any(abs(z - lz) < 14 for lz in (176, 224, 272)):
+            continue
+        rafts.append((dotf.river_x(z) + pr.choice((-1, 1)) * pr.uniform(8, 15), z))
+    for px, pz in rafts:
         for j in range(pr.randint(2, 5)):
             put(pr.choice(['lily-pad-a', 'lily-pad-b', 'lily-pad-c', 'lily-pad-d']), px + pr.uniform(-2.5, 2.5),
                 pz + pr.uniform(-2.5, 2.5), scale=pr.uniform(1.4, 2.8), elevation=dotf.SURFACE + 0.03,

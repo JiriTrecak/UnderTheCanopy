@@ -1,5 +1,5 @@
 -- Defense of the Forest: lane waves, heroes coming back at their fountain, the wisps that
--- hire them, a little Nectar for everyone, the jungle camps and the Old Root coming back,
+-- hire them, a little Nectar for everyone, the jungle camps and the River Queen coming back,
 -- and the glow wells. West is team 1 (seats 1-3, its colony player 7), East team 2
 -- (seats 4-6, its colony player 8). The Hearts are vital: lose yours and your side is out.
 -- Each lane has two barracks a side behind its last tower: break one and your waves down
@@ -189,10 +189,10 @@ function on_death(unit, owner, definition, killer, x, y)
   if fallen then
     announce(definition, fallen .. "-tower-falls")
   end
-  -- The Old Root leaves its Heart where it falls.
-  if definition == "unit.lanes.old-root" then
-    mission.create("item.lanes.heart-of-the-old-root", "none", x, y)
-    if killer then announce(definition, side_name(killer) .. "-slays-the-old-root", 4) end
+  -- The River Queen leaves her Pearl where she falls.
+  if definition == "unit.lanes.river-queen" then
+    mission.create("item.lanes.queens-pearl", "none", x, y)
+    if killer then announce(definition, side_name(killer) .. "-slays-the-river-queen", 4) end
   end
   -- A barracks falls: the other side's waves down its lane turn elite of its kind.
   local side, lane, role = string.match(unit, "^(%a+)%.barracks%.(%a)%.(%a+)$")

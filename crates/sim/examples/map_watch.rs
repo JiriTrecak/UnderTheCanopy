@@ -91,6 +91,23 @@ fn main() -> Result<(), String> {
         slots,
     };
     let mut world = World::new(Arc::new(content), &map, setup).map_err(|e| e.0)?;
+    // MAP_WATCH_PATH=x0,z0,x1,z1 prints the walkable cells in that box (`.` open, `#` not).
+    if let Ok(b) = std::env::var("MAP_WATCH_PATH") {
+        let v: Vec<i64> = b.split(',').filter_map(|n| n.trim().parse().ok()).collect();
+        if let [x0, z0, x1, z1] = v[..] {
+            let t = world.terrain();
+            for z in z0..=z1 {
+                let row: String = (x0..=x1)
+                    .map(|x| match t.cell(x, z) {
+                        Some(c) if t.walkable(c) => '.',
+                        _ => '#',
+                    })
+                    .collect();
+                println!("{z:4} {row}");
+            }
+            return Ok(());
+        }
+    }
     let ticks_per_second = 40;
     let end = args.minutes * 60 * ticks_per_second;
     let mut last_error = None;

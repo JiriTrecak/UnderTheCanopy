@@ -353,7 +353,9 @@ pub fn edge_fit(
     let f = laid.frame;
     let high = ramp::block_at(blocks, f.world(-1.0, 0.0));
     let low = ramp::block_at(blocks, f.world(f.front() + 1.0, 0.0));
-    if !open(high.kind) || !open(low.kind) || low.depth() >= high.depth() {
+    // A ramp may run down into shallow water (a river's bank, as block ramps may).
+    let foot = open(low.kind) || low.kind == BlockKind::Shallow;
+    if !open(high.kind) || !foot || low.depth() >= high.depth() {
         return Err(match r.direction {
             Direction::Out => "Needs lower open ground outside the outline".into(),
             Direction::In => "Needs lower open ground inside the outline".into(),

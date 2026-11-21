@@ -258,9 +258,9 @@
       "lootPool": "loot.camp.medium"
     },
     {
-      "id": "camp.old-root",
+      "id": "camp.river-queen",
       "members": [
-        "camp.old-root/1"
+        "camp.river-queen/1"
       ],
       "home": {
         "x": 224,
@@ -1688,8 +1688,8 @@
       "owner": "none"
     },
     {
-      "id": "camp.old-root/1",
-      "definition": "unit.lanes.old-root",
+      "id": "camp.river-queen/1",
+      "definition": "unit.lanes.river-queen",
       "position": {
         "x": 224,
         "y": 122
@@ -1813,7 +1813,7 @@
         "radius": 9
       },
       {
-        "id": "camp.old-root",
+        "id": "camp.river-queen",
         "x": 224,
         "y": 122,
         "radius": 9

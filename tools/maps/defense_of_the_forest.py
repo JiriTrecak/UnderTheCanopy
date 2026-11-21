@@ -8,8 +8,8 @@ The map (448 cells, x east, z south, playable 32–416, mirrored west and east):
   the side is out), two Heart towers, a fountain, a shop and a tavern;
 - three lanes: the Root Road along the north edge, the Ford straight across the middle,
   the Lily Walk under the lily lake in the south; three towers a lane a side;
-- a brook rising in the Old Root's hollow north of the middle, down the middle into the
-  lake, two glow wells in it;
+- a shallow river down the middle in its valley, from the River Queen's pool at its head
+  into the lily lake, two glow wells in it;
 - four jungles between the lanes, three camps each.
 
 Seats 1–3 play West (team 1), 4–6 East (team 2); the map's own players 7 (the West
@@ -77,7 +77,7 @@ JUNGLE_WAYS = [[[132, 214], [128, 186], [128, 176]], [[140, 128], [128, 166]], [
                [[176, 160], [196, 166]], [[176, 160], [170, 186], [164, 212]],
                # the pull camp by the side lane
                [[118, 148], [140, 128]], [[118, 148], [104, 150]]]
-# The river valley: the Old Root's pit at its head (open only to the river), the channel, the
+# The river valley: the River Queen's pool at its head (open only to the river), the channel, the
 # lily lake's basin; ramps down from the mid lane (both banks), each jungle and the lake shore.
 PIT = [224, 122]
 HOLLOW = PIT
@@ -86,7 +86,7 @@ BROOK = [[224, 150], [222, 176], [226, 224], [222, 272], [226, 300], [224, 322]]
 LAKE_BASIN = (224, 340, 50, 25)
 LAKE_SHALLOW = blob(224, 338, 38, 12, wobble=0.08, seed=4)
 LAKE_DEEP = blob(224, 339, 22, 7, wobble=0.1, seed=5)
-SURFACE = 2.6
+SURFACE = 3.4   # the river's surface: 0.4 m over the valley floor (level 1, 3 m)
 
 # Regions: lanes' waypoints west to east, spawn points, Hearts, fountains, wells.
 REGIONS = {
@@ -124,7 +124,7 @@ MEDIUM = [('unit.neutral.bloom-witch', 0, 0), ('unit.neutral.twigcaster', -2, 2)
 LARGE = [('unit.neutral.briar-hulk', -2, 0), ('unit.neutral.nest-mother', 2, 0), ('unit.neutral.briar-hulk', 0, 3)]
 CAMPS = [('small', [140, 128], SMALL, 'easy'), ('medium', [182, 128], MEDIUM, 'medium'),
          ('large', [152, 176], LARGE, 'hard'), ('pull', [118, 148], MEDIUM, 'medium')]
-BOSS = ('old-root', HOLLOW, [('unit.lanes.old-root', 0, 0)], 'hard')
+BOSS = ('river-queen', HOLLOW, [('unit.lanes.river-queen', 0, 0)], 'hard')
 
 # ---------------------------------------------------------------------------------------
 # The map's own game data (D198): written into the package as files.
@@ -409,15 +409,16 @@ def content():
             'stackLimit': 1, 'behaviors': {},
             'itemEffect': {'type': 'consumable', 'heal': 0, 'onPickup': True,
                            'permanent': dict({'maxHp': 0, 'damage': 0, 'armor': 0}, **bonus)}}
-    # The Old Root, the boss in the pit; each time it falls it leaves its Heart (once, a
-    # lethal blow is survived, whole).
-    files['units/old-root.json'] = {
-        'id': 'unit.lanes.old-root', 'base': 'unit.neutral.rotwood-ancient',
-        'modelScale': round(base_value('unit.neutral.rotwood-ancient', 'modelScale', 1.0) * 1.5, 3),
-        'body': {'maxHp': 4500, 'armor': 6, 'armorType': 'heavy'},
-        'behaviors': {'combat': {'damage': 70}}, 'bounty': nectar(400)}
-    files['items/heart-of-the-old-root.json'] = {
-        'id': 'item.lanes.heart-of-the-old-root', 'base': 'item.phoenix-chrysalis', 'itemTier': 3,
+    # The River Queen, the boss in her pool at the river's head; each time she falls she
+    # leaves her Pearl (once, a lethal blow is survived, whole).
+    files['units/river-queen.json'] = {
+        'id': 'unit.lanes.river-queen', 'base': 'unit.neutral.young-toad',
+        'modelScale': round(base_value('unit.neutral.young-toad', 'modelScale', 1.0) * 3.2, 3),
+        'body': {'maxHp': 5000, 'armor': 3, 'armorType': 'heavy'},
+        'dimensions': {'size': 'huge', 'height': 3.5},
+        'behaviors': {'combat': {'damage': 45, 'cooldownTicks': 64}}, 'bounty': nectar(400)}
+    files['items/queens-pearl.json'] = {
+        'id': 'item.lanes.queens-pearl', 'base': 'item.phoenix-chrysalis', 'itemTier': 3,
         'itemEffect': {'type': 'equipment', 'damage': 0, 'armor': 0, 'maxHp': 0,
                        'rescue': {'healMaxPermille': 1000, 'invulnerableTicks': 80, 'charges': 1}}}
     # Recipes: carry the parts (the base shops sell them) and they become one.
@@ -450,11 +451,11 @@ def content():
         'line.defense-of-the-forest.east-tower-falls': 'An eastern hornwatch has fallen.',
         'line.defense-of-the-forest.west-elite': 'The West marches elite.',
         'line.defense-of-the-forest.east-elite': 'The East marches elite.',
-        'line.defense-of-the-forest.west-slays-the-old-root': 'The West has felled the Old Root!',
-        'line.defense-of-the-forest.east-slays-the-old-root': 'The East has felled the Old Root!',
-        'unit.lanes.old-root.name': 'The Old Root', 'unit.lanes.old-root.description': 'Ancient guardian of the pit.',
-        'item.lanes.heart-of-the-old-root.name': 'Heart of the Old Root',
-        'item.lanes.heart-of-the-old-root.description': 'Once: survive a lethal blow, fully healed.',
+        'line.defense-of-the-forest.west-slays-the-river-queen': 'The West has felled the River Queen!',
+        'line.defense-of-the-forest.east-slays-the-river-queen': 'The East has felled the River Queen!',
+        'unit.lanes.river-queen.name': 'The River Queen', 'unit.lanes.river-queen.description': 'Queen of the river. Guards her pool.',
+        'item.lanes.queens-pearl.name': "The Queen's Pearl",
+        'item.lanes.queens-pearl.description': 'Once: survive a lethal blow, fully healed.',
         'building.lanes.west-melee-barracks.name': 'Warrior Nest',
         'building.lanes.west-melee-barracks.description': 'Break it: your melee fighters in this lane turn elite.',
         'building.lanes.west-ranged-barracks.name': 'Spitter Nest',
@@ -503,7 +504,7 @@ def in_valley(x, z):
     """The river valley (level 1): the pit, its neck, the channel and the lake's basin."""
     if math.hypot(x - PIT[0], z - PIT[1]) < 15:
         return True
-    if abs(x - PIT[0]) < 6 and PIT[1] < z < 152:
+    if abs(x - PIT[0]) < 8 and PIT[1] < z < 152:
         return True
     if 150 <= z <= 330 and abs(x - river_x(z)) < 20:
         return True
@@ -515,12 +516,12 @@ def valley_ring():
     """The valley's edge as a curve: round the pit, down the neck and the west bank, round the
     lake's basin, up the east bank."""
     px, pz = PIT
-    a0 = math.degrees(math.acos(6 / 15))
+    a0 = math.degrees(math.acos(8 / 15))
     ring = []
     for k in range(0, 15):   # the pit, from its east neck round the north to its west neck
         t = math.radians(a0 - k * (180 + 2 * a0) / 14)
         ring.append([px + 15 * math.cos(t), pz + 15 * math.sin(t)])
-    ring.append([px - 6, 150])
+    ring.append([px - 8, 150])
     cx, cz, rx, rz = LAKE_BASIN
     for z in range(152, 316, 12):
         ring.append([river_x(z) - 20, z])
@@ -529,7 +530,7 @@ def valley_ring():
         ring.append([cx + rx * math.cos(t), cz - rz * math.sin(t) * -1])
     for z in range(304, 151, -12):
         ring.append([river_x(z) + 20, z])
-    ring.append([px + 6, 150])
+    ring.append([px + 8, 150])
     return [[round(x, 1), round(z, 1)] for x, z in ring]
 
 
@@ -621,6 +622,19 @@ def terrain(c):
                 print('valley ramp', at, error)
         else:
             raise RuntimeError(f'no valley ramp fits near {q}')
+    # The river: shallow water over the whole valley floor but the ramps (each runs down to
+    # its edge), the Queen's pool and the lake wadable but for the lake's deep middle.
+    laid = next(o for o in call('map_outlines', op='list')['outlines'] if o['id'] == valley)['ramps']
+    def dry(x, z):
+        for r in laid:
+            (ax, az), (fx, fz) = r['at'], r['falls']
+            along = (x - ax) * fx + (z - az) * fz
+            across = abs(-(x - ax) * fz + (z - az) * fx)
+            if -2 <= along <= 11 and across <= 8.5:
+                return True
+        return False
+    water = max(mask_rings(lambda x, z: in_valley(x, z) and not dry(x, z), step=1, tolerance=0.6), key=len)
+    call('map_outlines', op='create', points=water, level=1, kind='water', surface=SURFACE, depth=0.4)
     # The bases on their plateaus, three ramps each.
     for q, at in ((BASE, BASE_RAMPS), ([mx(p) for p in BASE], [mx(p) for p in BASE_RAMPS])):
         oid = call('map_outlines', op='create', points=q, level=3, kind='ground')['id']
@@ -632,12 +646,7 @@ def terrain(c):
         oid = call('map_outlines', op='create', points=blob(k[0], k[1], 13, 12, n=18, wobble=0.08, seed=11),
                    level=3, kind='ground')['id']
         call('map_outlines', op='add_ramp', id=oid, at=ramp, width=10, length=12, edges='straight')
-    # The lily lake and the river into it.
-    call('map_outlines', op='create', points=LAKE_SHALLOW, level=1, kind='water', surface=SURFACE, depth=0.4)
     call('map_outlines', op='create', points=LAKE_DEEP, level=1, kind='water', surface=SURFACE, depth=1.8)
-    n = len(BROOK)
-    call('map_rivers', op='create', points=BROOK, width=[9], depth=[0.4],
-         surface=[round(2.9 - 0.3 * i / (n - 1), 3) for i in range(n)])
 
 
 # ---------------------------------------------------------------------------------------
@@ -683,7 +692,7 @@ def camps_and_members():
     for name, home, units, tier in CAMPS:
         for tag, h in (('nw', home), ('sw', mz(home)), ('ne', mx(home)), ('se', mx(mz(home)))):
             homes.append((f'camp.{tag}-{name}', h, units, tier))
-    homes.append(('camp.old-root', BOSS[1], BOSS[2], BOSS[3]))
+    homes.append(('camp.river-queen', BOSS[1], BOSS[2], BOSS[3]))
     for cid, h, units, tier in homes:
         ids = []
         for k, (definition, dx, dz) in enumerate(units):
@@ -716,7 +725,7 @@ def script(homes):
     camp_lines = []
     for cid, h, units, _ in homes:
         members = ', '.join('{"%s", %d, %d}' % (d, h[0] + dx, h[1] + dz) for d, dx, dz in units)
-        respawn = 300 if cid == 'camp.old-root' else 60
+        respawn = 300 if cid == 'camp.river-queen' else 60
         camp_lines.append('  {id = "%s", every = %d, units = {%s}},' % (cid, respawn, members))
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'defense_of_the_forest.lua')) as f:
         source = f.read()
