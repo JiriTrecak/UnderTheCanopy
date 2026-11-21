@@ -3063,6 +3063,8 @@ impl Game {
         self.host
             .ui
             .set_tooltips(self.settings.hud.tooltips || !hud_active);
+        // In play, Tab and Space belong to the game and the map's hotkeys, not to focus.
+        self.host.ui.set_keyboard_navigation(!hud_active);
         if let Some(fade) = self.host.ui.find("fade") {
             self.host.ui.set_opacity(fade, self.fade);
         }

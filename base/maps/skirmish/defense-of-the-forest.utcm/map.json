@@ -647,19 +647,6 @@
       }
     },
     {
-      "id": "west.tavern",
-      "definition": "building.lanes.tavern",
-      "position": {
-        "x": 52.5,
-        "y": 246.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete"
-      }
-    },
-    {
       "id": "west.lake-shop",
       "definition": "building.neutral.merchant",
       "position": {
@@ -1144,19 +1131,6 @@
             "restockTicks": 2400
           }
         ]
-      }
-    },
-    {
-      "id": "east.tavern",
-      "definition": "building.lanes.tavern",
-      "position": {
-        "x": 394.5,
-        "y": 246.5
-      },
-      "rotation": 0.0,
-      "owner": "none",
-      "initialState": {
-        "construction": "complete"
       }
     },
     {

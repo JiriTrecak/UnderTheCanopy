@@ -554,7 +554,8 @@ impl Ui {
             });
             return true;
         };
-        if button == PointerButton::Primary && self.tree.node(t).spec.focusable() {
+        let takes = self.navigation || self.tree.node(t).kind() == Kind::TextField;
+        if button == PointerButton::Primary && self.tree.node(t).spec.focusable() && takes {
             self.set_focus(Some(t), false);
         } else if self.focused_field().is_some() {
             self.set_focus(None, false);
@@ -770,7 +771,7 @@ impl Ui {
         if let Some(f) = self.input.focus {
             let kind = self.tree.node(f).kind();
             match key {
-                Key::Tab => {
+                Key::Tab if self.navigation => {
                     self.focus_next(f, m.shift);
                     return true;
                 }
@@ -904,7 +905,8 @@ impl Ui {
             Key::Escape => {
                 self.set_focus(None, false);
             }
-            Key::Tab => self.focus_next(f, m.shift),
+            Key::Tab if self.navigation => self.focus_next(f, m.shift),
+            Key::Tab => {}
             Key::Enter => self.action(f, ActionKind::Submitted(text.clone())),
             Key::Left => {
                 let to = if cursor != anchor && !m.shift {

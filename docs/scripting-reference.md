@@ -95,6 +95,8 @@ Units, buildings and items lying on the ground: reading, changing and ordering t
 | `Unit.Revive(unit: Unit, x: number, y: number)` | — | A fallen hero stands again there, whole. |
 | `Unit.Transform(unit: Unit, definition: id, owner: Player, camp?: string)` | boolean | Turns an ordinary unit into another. |
 | `Unit.GetItems(unit: Unit)` | {id} | The items a hero carries, in slot order. *(reads)* |
+| `Unit.GetWareStock(unit: Unit, item: id)` | integer | How many of a ware a shop has left. *(reads)* |
+| `Unit.SetWareStock(unit: Unit, item: id, count: integer)` | — | How many of a ware a shop has left; 0 sells it out until it restocks. |
 | `Unit.HasItem(unit: Unit, item: id)` | boolean | Whether a hero carries the item. *(reads)* |
 | `Unit.GiveItem(unit: Unit, item: id)` | boolean | Puts the item in a free slot. |
 | `Unit.TakeItem(unit: Unit, item: id)` | boolean | Takes the item away. |
@@ -107,6 +109,7 @@ Units, buildings and items lying on the ground: reading, changing and ordering t
 | `Unit.IssueStop(unit: Unit)` | — | Stops what it does. |
 | `Unit.IssueRoute(unit: Unit, regions: {Region})` | — | Attack-moves through the regions in turn (a lane). |
 | `Unit.IssueCast(unit: Unit, binding: string, target?: Unit\|number, y?: number)` | — | Orders an ability by its binding on the unit: at a unit, a point (x, y), or itself when no target; the unit walks into range first. |
+| `Unit.GetAbilities(unit: Unit)` | {table} | Its abilities in order, each {binding, ability, rank, cooldown}: rank 0 is not learned, cooldown the seconds until ready. *(reads)* |
 | `Unit.GetAbilityRank(unit: Unit, binding: string)` | integer | The rank learned of the ability (0: not learned). *(reads)* |
 | `Unit.SetAbilityRank(unit: Unit, binding: string, rank: integer)` | — | Sets the rank learned of the ability, 0 to its last. |
 | `Unit.GetCooldown(unit: Unit, ability: id)` | number | Seconds until the ability is ready again (0: ready). *(reads)* |

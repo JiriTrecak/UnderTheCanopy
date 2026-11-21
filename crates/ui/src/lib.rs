@@ -191,6 +191,8 @@ pub struct Ui {
     stats: Stats,
     /// Tooltips show (a player setting).
     tooltips: bool,
+    /// Buttons take keyboard focus and Tab moves it ([`Ui::set_keyboard_navigation`]).
+    navigation: bool,
     /// Resolves layout strings written as text library keys on hot reload
     /// ([`UiConfig::localize`]).
     localizer: Option<Box<Lookup>>,
@@ -226,6 +228,7 @@ impl Ui {
             hits: Vec::new(),
             stats: Stats::default(),
             tooltips: true,
+            navigation: true,
             localizer: None,
             extra: Vec::new(),
             path: std::cell::RefCell::new(String::new()),
@@ -366,6 +369,23 @@ impl Ui {
     /// Turns tooltips on or off (on by default); off hides the one showing.
     pub fn set_tooltips(&mut self, on: bool) {
         self.tooltips = on;
+    }
+
+    /// Keyboard navigation (on by default, for menus): a click gives a button keyboard
+    /// focus and Tab moves it. Off (a match's HUD), only text fields take focus, so Tab,
+    /// Enter and Space reach the hotkeys and the game.
+    pub fn set_keyboard_navigation(&mut self, on: bool) {
+        if self.navigation != on {
+            self.navigation = on;
+            if !on
+                && self
+                    .input
+                    .focus
+                    .is_some_and(|f| self.tree.node(f).kind() != Kind::TextField)
+            {
+                self.input.focus = None;
+            }
+        }
     }
 
     /// The last frame's draw list.

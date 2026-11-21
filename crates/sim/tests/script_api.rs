@@ -560,6 +560,9 @@ fn scripts_cast_grant_statuses_research_reveal_and_realign() {
         Event.On(Enum.Event.AbilityCast, function(e)
           Store.Set("cast", e.unit:GetName() .. ":" .. e.ability)
           Store.Set("cooling", GUARD:GetCooldown("ability.test.ward") > 0)
+          local listed = GUARD:GetAbilities()[1]
+          Store.Set("listed", listed.binding .. ":" .. listed.ability .. ":" .. listed.rank
+            .. ":" .. tostring(listed.cooldown > 0))
         end)
         Event.On(Enum.Event.UnitDamaged, function(e)
           Store.Set("hurt", e.unit:GetName() .. ":" .. e.amount)
@@ -602,6 +605,10 @@ fn scripts_cast_grant_statuses_research_reveal_and_realign() {
     assert_eq!(variable(&world, "still"), boolean(false));
     // The research's health reached the warrior (100 + 20, less the blow).
     assert_eq!(entity(&world, "warden").and_then(|e| e.hp), Some(113));
+    assert_eq!(
+        variable(&world, "listed"),
+        string("ward:ability.test.ward:2:true")
+    );
     let state = world.state();
     assert!(state.knowledge.spells.iter().any(|v| v.detect_invisible));
     assert_eq!(state.shared_vision, [(0, 1)]);
@@ -665,4 +672,55 @@ fn libraries_are_required_from_the_content() {
     // The library's own handler ran first: it registered before the script's.
     assert_eq!(variable(&world, "score"), int(11));
     assert_eq!(variable(&world, "same"), boolean(true));
+}
+
+#[test]
+fn scripts_read_and_set_a_shops_stock() {
+    let fixture = Mission::new(
+        r#"
+        local STALL = Unit.Get("stall")
+        Event.On(Enum.Event.MatchStart, function()
+          Store.Set("before", STALL:GetWareStock("item.charm"))
+          STALL:SetWareStock("item.charm", 0)
+          Timer.After(0.5, "look")
+        end)
+        Event.On(Enum.Event.Timer, function()
+          Store.Set("after", STALL:GetWareStock("item.charm"))
+          Timer.After(0.75, "later")
+        end, {name = "look"})
+        Event.On(Enum.Event.Timer, function()
+          Store.Set("later", STALL:GetWareStock("item.charm"))
+        end, {name = "later"})
+    "#,
+    )
+    .entity(json!({"id": "stall", "definition": "building.stall", "position": {"x": 81.5, "y": 81.5}, "owner": "none", "initialState": {"construction": "complete"}}));
+    let mut world = fixture.world();
+    steps(&mut world, 120);
+    assert_eq!(error(&world), None);
+    assert_eq!(variable(&world, "before"), int(2));
+    assert_eq!(variable(&world, "after"), int(0));
+    // Sold out, it grows back one at a time.
+    assert_eq!(variable(&world, "later"), int(1));
+}
+
+#[test]
+fn a_fallen_heros_return_is_read_from_its_timer() {
+    let mut world = started(
+        r#"
+        local HERO = Unit.Get("hero")
+        Event.On(Enum.Event.MatchStart, function() HERO:Kill() end)
+        Event.On(Enum.Event.UnitDied, function(e)
+          Timer.After(9, "revive." .. e.unit:GetName(), {hero = e.unit})
+          Timer.After(2, "look")
+        end, {heroes = true})
+        Event.On(Enum.Event.Timer, function()
+          Store.Set("alive", HERO:IsAlive())
+          Store.Set("left", math.ceil(Timer.Get("revive." .. HERO:GetName()):GetRemaining()))
+        end, {name = "look"})
+    "#,
+    );
+    steps(&mut world, 120);
+    assert_eq!(error(&world), None);
+    assert_eq!(variable(&world, "alive"), boolean(false));
+    assert_eq!(variable(&world, "left"), int(7));
 }

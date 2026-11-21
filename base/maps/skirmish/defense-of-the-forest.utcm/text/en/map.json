@@ -9,8 +9,6 @@
   "building.lanes.east-tower.name": "Hornwatch",
   "building.lanes.fountain.description": "Heals all nearby.",
   "building.lanes.fountain.name": "Fountain",
-  "building.lanes.tavern.description": "Hire a hero.",
-  "building.lanes.tavern.name": "Tavern",
   "building.lanes.west-heart.description": "Destroy it to win.",
   "building.lanes.west-heart.name": "Heart of the West",
   "building.lanes.west-melee-barracks.description": "Break it: your melee fighters in this lane turn elite.",
@@ -63,8 +61,14 @@
   "option.defense-of-the-forest.heroes.random": "Random",
   "speaker.lanes.forest": "The Forest",
   "ui.defense-of-the-forest.east": "East",
-  "ui.defense-of-the-forest.hero-kills": "Hero kills",
   "ui.defense-of-the-forest.next-wave": "Next wave",
+  "ui.defense-of-the-forest.pick.choosing": "Choosing…",
+  "ui.defense-of-the-forest.pick.confirm": "Pick",
+  "ui.defense-of-the-forest.pick.random": "Random",
+  "ui.defense-of-the-forest.pick.random-in": "Random pick in",
+  "ui.defense-of-the-forest.pick.taken": "Taken",
+  "ui.defense-of-the-forest.pick.team": "Your team",
+  "ui.defense-of-the-forest.pick.title": "Choose your hero",
   "ui.defense-of-the-forest.stats.button": "Scores (Tab)",
   "ui.defense-of-the-forest.stats.deaths": "Deaths",
   "ui.defense-of-the-forest.stats.hero": "Hero",
@@ -117,7 +121,5 @@
   "unit.lanes.thornblade.description": "Assassin. Poisons, scatters and hunts the mighty.",
   "unit.lanes.thornblade.name": "Thornblade",
   "unit.lanes.west-tower-crew.description": "Spits from the spire.",
-  "unit.lanes.west-tower-crew.name": "Spire Spitter",
-  "unit.lanes.wisp.description": "Hires a hero at the tavern.",
-  "unit.lanes.wisp.name": "Wisp"
+  "unit.lanes.west-tower-crew.name": "Spire Spitter"
 }

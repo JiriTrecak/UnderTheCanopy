@@ -2297,6 +2297,9 @@ The match server's protocol opens a third time (after D10's freeze and D107's pr
 - **Camera and selection** per audience (`Camera.Focus`, `Selection.Set`), as cues.
 - **Doodads**: scenery objects are `Doodad` handles; hiding one stops drawing it and opens the ground its blockers closed (a cell opens when every stamp closing it is hidden), through saves. Doodads that fight or animate are buildings owned by nobody.
 - **Not done**: regions made at run time (Jiri: not now); shared script libraries came next (D205).
+- **Defense of the Forest's heroes are picked on a screen** (2026-11-21, Jiri: "It would also be fantastic if you could create the hero selection UI at the beginning"; "We don't need tavern when you have hero selection at the beginning"): twelve heroes, each once a side, 30 seconds then random; computers and the lobby's Random pick at random; the taverns and wisps are gone and the waves begin once everyone has a hero. Shops' stock is the script's too (`Unit.GetWareStock`, `Unit.SetWareStock`, Jiri: "getwarestock, setwarestock make sense").
+- **Defense of the Forest's top bar** (2026-11-21, Jiri, after Dota's: "Except the sun/moon; It should be 0 : 0 (kills) and you can remove the kills from the side"; the ultimate's dot "hides when unlearned. Red when on cd, green when ready"): each side's heroes with its colour above them, a fallen hero dimmed with its seconds to return, the kills between and the clock under them; the side panel of hero kills is gone. `Unit.GetAbilities` lists a unit's abilities with rank and cooldown in one call; the map's ultimate is a hero's last ability.
+- **During a match, buttons take no keyboard focus**: Tab, Enter and Space belong to the game and the map's hotkeys (a clicked button kept focus and Tab moved it, so a map's Tab never fired).
 
 ## D205. Script libraries: `require` loads Lua from any package's `scripts/` (2026-11-21, Jiri: "it should be trivial to add, no?"; review: technical)
 

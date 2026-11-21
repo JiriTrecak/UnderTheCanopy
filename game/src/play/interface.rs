@@ -120,6 +120,16 @@ impl MapInterface {
                             continue;
                         };
                         for (child, value) in fields {
+                            // `enabled` and `visible` as booleans are the entry's own.
+                            if let Scalar::Boolean(_) = value {
+                                let field = match child.as_str() {
+                                    "enabled" => Field::Enabled,
+                                    "visible" => Field::Visible,
+                                    _ => continue,
+                                };
+                                one(ui, content, item, field, value, request);
+                                continue;
+                            }
                             if let Some(node) = ui.find_in(item, child) {
                                 apply(ui, content, node, value, request);
                             }

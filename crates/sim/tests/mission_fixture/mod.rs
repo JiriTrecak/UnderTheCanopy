@@ -104,6 +104,8 @@ fn game() -> Value {
         },
         "definitions": [
             definition("building.hall", "building", hall),
+            definition("building.stall", "building", json!({"body": body, "footprint": {"width": 4, "depth": 4}, "entrance": {"x": 0.5, "y": 2.5},
+                "shop": {"range": 4, "wares": [{"item": "item.charm", "price": [], "stock": 2, "restockTicks": 40}]}})),
             definition("item.nectar", "item", json!({"stackLimit": 100, "currency": true})),
             definition("item.charm", "item", json!({"stackLimit": 1, "itemTier": 1, "itemEffect": equipment})),
             definition("item.wood", "item", json!({"stackLimit": 100})),

@@ -145,6 +145,12 @@ pub enum MissionEffect {
         research: Id,
         add: bool,
     },
+    /// A shop's stock of one ware (`Unit.SetWareStock`), by stall index.
+    WareStock {
+        shop: EntityId,
+        stall: usize,
+        count: u32,
+    },
     /// Two players become allies or enemies whatever their teams, or (`allied` none) go
     /// back to the lobby's (`Player.SetAlliance`); the world realigns after the run.
     Alliance { a: u8, b: u8, allied: Option<bool> },
@@ -342,6 +348,19 @@ pub(super) fn apply(
                 .and_then(|c| c.ranks.get_mut(*binding))
             {
                 *slot = *rank;
+            }
+        }
+        MissionEffect::WareStock { shop, stall, count } => {
+            let tick = state.tick;
+            if let Some(s) = state
+                .entities
+                .get_mut(*shop)
+                .and_then(|e| e.shop.as_mut())
+                .and_then(|s| s.stalls.get_mut(*stall))
+            {
+                s.stock = *count;
+                s.restock_at = (s.stock < s.ware.stock && s.ware.restock_ticks > 0)
+                    .then(|| s.restock_at.unwrap_or(tick + s.ware.restock_ticks));
             }
         }
         MissionEffect::Research {

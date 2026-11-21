@@ -5,7 +5,7 @@ game data (layered over the base), and its rules are its Lua script (mission.lua
 
 The map (448 cells, x east, z south, playable 32–416, mirrored west and east):
 - each side's base on a plateau (level 2) with three ramps, its Heart (vital: lose it and
-  the side is out), two Heart towers, a fountain, a shop and a tavern;
+  the side is out), two Heart towers, a fountain and a shop;
 - three lanes: the Root Road along the north edge, the Ford straight across the middle,
   the Lily Walk under the lily lake in the south; three towers a lane a side;
 - a shallow river down the middle in its valley, from the River Queen's pool at its head
@@ -363,15 +363,9 @@ def heroes_of_its_own(files):
 def content():
     files = {}
     setup = {'fort': None, 'hero': None, 'gathering': None, 'inventory': {NECTAR: 600},
-             'units': [{'definition': 'unit.lanes.wisp', 'offset': {'x': 0, 'y': 0}}]}
+             'units': []}
     for race in ('ants', 'beetles'):
         files[f'races/{race}.json'] = {'id': race, 'startingSetup': setup}
-    files['units/wisp.json'] = {
-        'id': 'unit.lanes.wisp', 'base': 'unit.neutral.willow-wisp', 'behaviorSets': [],
-        'behaviors': {'combat': None, 'movement': {'speed': 9}, 'playerControl': {}},
-        'level': None, 'heroCapacity': 1, 'supplyCost': 0, 'vision': 12,
-        'body': {'maxHp': 100, 'armor': 0, 'armorType': 'light'}, 'modelScale': 1.6,
-        'presentation': {'projectileSocket': None, 'launchEffect': None, 'impactEffect': None, 'sounds': []}}
     creeps = {'unit.lanes.ant-warrior': ('unit.ants.warrior', 22),
               'unit.lanes.ant-spitter': ('unit.ants.spitter', 30),
               'unit.lanes.beetle-shield': ('unit.beetles.shieldbearer', 22),
@@ -429,9 +423,6 @@ def content():
                                           'body': {'maxHp': 6000, 'armor': 5}, 'upgrade': None,
                                           **HEART_ONLY}
     heroes_of_its_own(files)
-    wares = [{'item': h, 'price': [], 'stock': 1, 'restockTicks': 0} for h in list(HEROES) + [h[0] for h in NEW_HEROES]]
-    files['buildings/tavern.json'] = {'id': 'building.lanes.tavern', 'base': 'building.neutral.merchant',
-                                      'shop': {'range': 4, 'wares': wares}}
     files['buildings/fountain.json'] = {'id': 'building.lanes.fountain', 'base': 'building.neutral.sap-spring',
                                         'restoration': {'radius': 10, 'intervalTicks': 40,
                                                         'healthPermille': 60, 'manaPermille': 60}}
@@ -461,14 +452,12 @@ def content():
     for artifact, parts in UPGRADES:
         files[f'items/upgrades/{artifact.split(".")[-1]}.json'] = {'id': artifact, 'recipe': parts}
     text = {
-        'unit.lanes.wisp.name': 'Wisp', 'unit.lanes.wisp.description': 'Hires a hero at the tavern.',
         'unit.lanes.ant-warrior.name': 'Colony Warrior', 'unit.lanes.ant-warrior.description': 'Lane fighter.',
         'unit.lanes.ant-spitter.name': 'Colony Spitter', 'unit.lanes.ant-spitter.description': 'Lane archer.',
         'unit.lanes.beetle-shield.name': 'Colony Shieldbearer', 'unit.lanes.beetle-shield.description': 'Lane fighter.',
         'unit.lanes.beetle-bolter.name': 'Colony Bolter', 'unit.lanes.beetle-bolter.description': 'Lane archer.',
         'building.lanes.west-heart.name': 'Heart of the West', 'building.lanes.west-heart.description': 'Destroy it to win.',
         'building.lanes.east-heart.name': 'Heart of the East', 'building.lanes.east-heart.description': 'Destroy it to win.',
-        'building.lanes.tavern.name': 'Tavern', 'building.lanes.tavern.description': 'Hire a hero.',
         'building.lanes.west-tower.name': 'Acid Spire', 'building.lanes.west-tower.description': 'Guards the lane.',
         'building.lanes.east-tower.name': 'Hornwatch', 'building.lanes.east-tower.description': 'Guards the lane.',
         **{f'{h}.{k}': v for h, (name, line) in NEW_HERO_TEXT.items() for k, v in (('name', name), ('description', line))},
@@ -514,6 +503,13 @@ def content():
         'item.lanes.glow-of-might.name': 'Glow of Might', 'item.lanes.glow-of-might.description': '+3 damage, forever.',
         'item.lanes.glow-of-life.name': 'Glow of Life', 'item.lanes.glow-of-life.description': '+60 health, forever.',
         'ui.defense-of-the-forest.next-wave': 'Next wave',
+        'ui.defense-of-the-forest.pick.title': 'Choose your hero',
+        'ui.defense-of-the-forest.pick.random-in': 'Random pick in',
+        'ui.defense-of-the-forest.pick.taken': 'Taken',
+        'ui.defense-of-the-forest.pick.confirm': 'Pick',
+        'ui.defense-of-the-forest.pick.random': 'Random',
+        'ui.defense-of-the-forest.pick.team': 'Your team',
+        'ui.defense-of-the-forest.pick.choosing': 'Choosing…',
         'ui.defense-of-the-forest.stats.button': 'Scores (Tab)',
         'ui.defense-of-the-forest.stats.title': 'Scores',
         'ui.defense-of-the-forest.stats.tooltip': 'Every hero, their kills and their gear.',
@@ -527,7 +523,6 @@ def content():
         'ui.defense-of-the-forest.stats.deaths': 'Deaths',
         'ui.defense-of-the-forest.stats.nectar': 'Nectar',
         'ui.defense-of-the-forest.stats.items': 'Items',
-        'ui.defense-of-the-forest.hero-kills': 'Hero kills',
         'ui.defense-of-the-forest.west': 'West',
         'ui.defense-of-the-forest.east': 'East',
         **{f'item.lanes.{name}.{k}': v for name, (title, line) in RECIPE_TEXT.items()
@@ -732,7 +727,6 @@ def entities():
                              initialState={'construction': 'complete', 'wares': [
                                  {'item': i, 'price': nectar(p), 'stock': 3, 'restockTicks': 2400}
                                  for i, p in BASE_WARES]}))
-        out.append(placement(f'{side}.tavern', 'building.lanes.tavern', mirror(TAVERN), 'none', **complete))
         out.append(placement(f'{side}.lake-shop', 'building.neutral.merchant', mirror(LAKE_SHOP), 'none',
                              initialState={'construction': 'complete', 'wares': [
                                  {'item': i, 'price': nectar(p), 'stock': 2, 'restockTicks': 4800}
@@ -834,7 +828,7 @@ def build(c):
                      {'op': 'create', 'document': lua, 'value': script(homes)}])
     c.call('edit', label='Defense of the Forest: description', commands=[
         {'op': 'set', 'document': f'maps/skirmish/{M}.utcm/package.json', 'pointer': '/description',
-         'value': 'Three lanes, two Hearts. Hire a hero, push with the waves, break the enemy Heart.'}])
+         'value': 'Three lanes, two Hearts. Pick a hero, push with the waves, break the enemy Heart.'}])
     print(json.dumps(c.call('problems'), indent=1)[:3000])
     c.call('save', force=True)
 

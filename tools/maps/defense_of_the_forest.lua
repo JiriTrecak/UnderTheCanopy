@@ -1,5 +1,5 @@
--- Defense of the Forest: lane waves, heroes coming back at their fountain, the wisps that
--- hire them, a little Nectar for everyone, the jungle camps and the River Queen coming back,
+-- Defense of the Forest: the hero pick at the start, lane waves, heroes coming back at
+-- their fountain, a little Nectar for everyone, the jungle camps and the River Queen coming back,
 -- and the glow wells. West is team 1 (seats 1-3, its colony player 7), East team 2
 -- (seats 4-6, its colony player 8). The Hearts are vital: lose yours and your side is out.
 -- Each lane has two barracks a side behind its last tower: break one and your waves down
@@ -11,6 +11,7 @@ local WAVE_EVERY = 30
 local GROW_EVERY = 600      -- one more fighter a wave every ten minutes
 local TRICKLE = 2           -- Nectar for each hero player every two seconds
 local WELL_EVERY = 120
+local PICK_TIME = 30        -- then whoever has not chosen gets a random hero
 
 local function route(...)
   local regions = {}
@@ -46,13 +47,30 @@ local NOBODY = Player.None()
 local ALL = Enum.Audience.All
 local RIVER_QUEEN = "unit.lanes.river-queen"
 
+-- Each player's number and side, asked once a run (a run has 256 API calls).
+local NUMBER, SIDE = {}, {}
+
+local function number_of(p)
+  local n = NUMBER[p]
+  if not n then
+    n = p:GetNumber()
+    NUMBER[p] = n
+  end
+  return n
+end
+
 local function hero_player(p)
-  local n = p and p:GetNumber() or 0
+  local n = p and number_of(p) or 0
   return n >= 1 and n <= 6
 end
 
 local function side_of(player)
-  return SIDES[player:GetTeam():GetNumber()]
+  local side = SIDE[player]
+  if not side then
+    side = SIDES[player:GetTeam():GetNumber()]
+    SIDE[player] = side
+  end
+  return side
 end
 
 -- The forest calls out what happens, with the face of who did it.
@@ -61,12 +79,36 @@ local function announce(portrait, line, seconds)
     {seconds = seconds or 3})
 end
 
--- The kills each side's heroes made, on the scoreboard.
+-- The kills each side's heroes made, in the middle of the bar at the top.
 local function scoreboard()
-  UI.SetList(ALL, "scoreboard/panel/rows", {
-    {name = "ui.defense-of-the-forest.west", score = Store.Get("kills.west") or 0},
-    {name = "ui.defense-of-the-forest.east", score = Store.Get("kills.east") or 0},
-  })
+  UI.SetText(ALL, "topbar/bar/center/west-kills", Store.Get("kills.west") or 0)
+  UI.SetText(ALL, "topbar/bar/center/east-kills", Store.Get("kills.east") or 0)
+end
+
+-- A hero's place in the bar at the top (ui/topbar.json): its portrait, dimmed with the
+-- seconds to its return while fallen, and a dot for its ultimate (its last ability):
+-- hidden until learned, red while it cools down, green when ready.
+local function top_slot(hero, definition)
+  if not hero then
+    return {portrait = {visible = false}, dead = {visible = false}, time = {visible = false},
+            ready = {visible = false}, cooling = {visible = false}}
+  end
+  local slot = {portrait = {image = definition, visible = true}}
+  local alive = hero:IsAlive()
+  slot.dead = {visible = not alive}
+  slot.time = {visible = false}
+  if not alive then
+    local back = Timer.Get("revive." .. hero:GetName())
+    if back then
+      slot.time = {text = math.ceil(back:GetRemaining()), visible = true}
+    end
+  end
+  local abilities = alive and hero:GetAbilities() or {}
+  local ultimate = abilities[#abilities]
+  local learned = ultimate ~= nil and ultimate.rank > 0
+  slot.ready = {visible = learned and ultimate.cooldown == 0}
+  slot.cooling = {visible = learned and ultimate.cooldown > 0}
+  return slot
 end
 
 -- The scores board (Tab, ui/stats.json): every hero with their level, kills, deaths, Nectar
@@ -83,19 +125,19 @@ local function stats_row(p)
   end
   local hero = p:GetHeroes()[1]
   if not hero then
-    row.hero = "unit.lanes.wisp.name"
-    row.portrait = {image = "unit.lanes.wisp"}
-    return row
+    row.hero = "ui.defense-of-the-forest.pick.choosing"
+    row.portrait = {visible = false}
+    return row, top_slot(nil)
   end
   local definition = hero:GetDefinition()
   row.hero = definition .. ".name"
-  row.portrait = {image = definition}
+  row.portrait = {image = definition, visible = true}
   row.level = hero:GetLevel() or 1
   local items = hero:GetItems()
   for i, item in ipairs(items) do
     row["items/item" .. i] = {image = item, visible = true}
   end
-  return row
+  return row, top_slot(hero, definition)
 end
 
 -- Each player's career on this map, kept across matches (PersistentStore): games, wins,
@@ -117,15 +159,20 @@ local function career(p)
 end
 
 local function stats()
-  local rows = {west = {}, east = {}}
+  local rows, slots = {west = {}, east = {}}, {west = {}, east = {}}
   for _, p in ipairs(Player.GetAll()) do
     if hero_player(p) then
-      table.insert(rows[side_of(p).name], stats_row(p))
+      local side = side_of(p).name
+      local row, slot = stats_row(p)
+      table.insert(rows[side], row)
+      table.insert(slots[side], slot)
       career(p)
     end
   end
   UI.SetList(ALL, "stats/board/west", rows.west)
   UI.SetList(ALL, "stats/board/east", rows.east)
+  UI.SetList(ALL, "topbar/bar/west", slots.west)
+  UI.SetList(ALL, "topbar/bar/east", slots.east)
 end
 
 -- A wave down every lane of a side.
@@ -148,18 +195,24 @@ local function wave(side)
   end
 end
 
-Event.On(Enum.Event.MatchStart, function()
-  Objective.Begin("heart")
+-- The waves begin once every hero player has a hero.
+local function begin_waves()
+  if Store.Get("waves-begun") then return end
+  Store.Set("waves-begun", true)
+  Timer.After(FIRST_WAVE, "first-wave")
   UI.Show(ALL, "countdown")
   UI.SetText(ALL, "countdown/panel/label", "ui.defense-of-the-forest.next-wave")
   UI.Bind(ALL, "countdown/panel/time", {timer = "first-wave"})
-  UI.Show(ALL, "scoreboard")
-  UI.SetText(ALL, "scoreboard/panel/title", "ui.defense-of-the-forest.hero-kills")
+end
+
+Event.On(Enum.Event.MatchStart, function()
+  Objective.Begin("heart")
+  UI.Show(ALL, "topbar")
+  UI.Bind(ALL, "topbar/bar/center/clock", {clock = true})
   scoreboard()
   for _, p in ipairs(Player.GetAll()) do add_career(p, "games") end
   -- Half a second off the other timers' beat, so its run is its own.
   Timer.After(0.5, "stats-start")
-  Timer.After(FIRST_WAVE, "first-wave")
   Timer.Every(2, "trickle")
   Timer.Every(5, "camps")
   Timer.Every(WELL_EVERY, "wells")
@@ -311,8 +364,9 @@ Event.On(Enum.Event.UnitDied, function(e)
   end
 end, {definitions = {RIVER_QUEEN}})
 
--- Random heroes (the lobby's Heroes option, or "-random" typed while choosing): a wisp
--- leaves and a random hero comes at its side's fountain.
+-- The hero pick (ui/pick.json): each hero player chooses one of the heroes, each once a
+-- side; the lobby's Heroes option Random, "-random", computer players and the end of the
+-- pick time choose at random. A hero comes at its side's fountain.
 local HEROES = {
   "unit.lanes.reaver", "unit.lanes.thornblade", "unit.lanes.arcwright",
   "unit.lanes.root-seer", "unit.lanes.herald", "unit.lanes.shellwarden",
@@ -320,28 +374,148 @@ local HEROES = {
   "unit.beetles.coilkeeper", "unit.beetles.forgemaster", "unit.beetles.hornbreaker",
 }
 
+local function hero_players()
+  local out = {}
+  for _, p in ipairs(Player.GetAll()) do
+    if hero_player(p) then table.insert(out, p) end
+  end
+  return out
+end
+
+-- The heroes each side has, by the number of the player who took them.
+local TAKEN
+
+local function taken(side, hero)
+  TAKEN = TAKEN or Store.Get("taken") or {west = {}, east = {}}
+  return TAKEN[side.name][hero]
+end
+
+local HAS_HERO = {}
+
+local function choosing(p)
+  if HAS_HERO[p] == nil then HAS_HERO[p] = #p:GetHeroes() > 0 end
+  return not HAS_HERO[p]
+end
+
+-- What one player sees: the heroes, theirs ringed and their side's taken ones marked, the
+-- chosen hero's portrait and words, and their side's picks.
+local function pick_view(p)
+  local side = side_of(p)
+  local choice = HEROES[Store.Get("choice.p" .. number_of(p)) or 0]
+  local cards = {}
+  for i, hero in ipairs(HEROES) do
+    local gone = taken(side, hero) ~= nil
+    cards[i] = {portrait = {image = hero}, name = hero .. ".name", enabled = not gone,
+                ring = {visible = hero == choice}, taken = {visible = gone}}
+  end
+  UI.SetList(p, "pick/panel/heroes", cards)
+  local shown = choice or HEROES[1]
+  UI.SetImage(p, "pick/panel/details/portrait", shown)
+  UI.SetText(p, "pick/panel/details/name", shown .. ".name")
+  UI.SetText(p, "pick/panel/details/description", shown .. ".description")
+  UI.SetEnabled(p, "pick/panel/details/confirm", choice ~= nil and not taken(side, choice))
+  -- Each teammate's hero, by who took it (a hero made this run is not yet found).
+  local theirs = {}
+  for _, hero in ipairs(HEROES) do
+    local n = taken(side, hero)
+    if n then theirs[n] = hero end
+  end
+  local team = {}
+  for _, q in ipairs(hero_players()) do
+    if side_of(q) == side then
+      local definition = theirs[number_of(q)]
+      table.insert(team, {
+        portrait = definition and {image = definition, visible = true} or {visible = false},
+        hero = definition and definition .. ".name" or "ui.defense-of-the-forest.pick.choosing"})
+    end
+  end
+  UI.SetList(p, "pick/panel/team", team)
+end
+
+local function pick_views()
+  for _, p in ipairs(hero_players()) do
+    if choosing(p) and not p:IsComputer() then pick_view(p) end
+  end
+end
+
+local function all_chosen()
+  for _, p in ipairs(hero_players()) do
+    if choosing(p) then return false end
+  end
+  return true
+end
+
+local function give_hero(p, hero)
+  local side = side_of(p)
+  if not choosing(p) or taken(side, hero) then return false end
+  TAKEN[side.name][hero] = number_of(p)
+  Store.Set("taken", TAKEN)
+  HAS_HERO[p] = true
+  local x, y = side.fountain:GetCenter()
+  Unit.Create(hero, p, x, y)
+  UI.Hide(p, "pick")
+  return true
+end
+
 local function random_hero(p)
-  local wisps = p:FindUnits({definitions = {"unit.lanes.wisp"}})
-  if #wisps == 0 or #p:GetHeroes() > 0 then return end
-  for _, wisp in ipairs(wisps) do wisp:Remove() end
-  local x, y = side_of(p).fountain:GetCenter()
-  Unit.Create(Rng.Pick(HEROES), p, x, y)
+  local free = {}
+  for _, hero in ipairs(HEROES) do
+    if not taken(side_of(p), hero) then table.insert(free, hero) end
+  end
+  if #free > 0 then give_hero(p, Rng.Pick(free)) end
+end
+
+-- After any pick: everyone still choosing sees it, and the waves begin when none is left.
+local function picked()
+  if all_chosen() then
+    local timer = Timer.Get("pick")
+    if timer then timer:Cancel() end
+    begin_waves()
+  else
+    pick_views()
+  end
 end
 
 Event.On(Enum.Event.Timer, function()
-  if Match.GetOption("heroes") ~= "random" then return end
-  for _, p in ipairs(Player.GetAll()) do
-    if hero_player(p) then random_hero(p) end
+  local random = Match.GetOption("heroes") == "random"
+  for _, p in ipairs(hero_players()) do
+    if random or p:IsComputer() then
+      random_hero(p)
+    else
+      UI.Show(p, "pick")
+      UI.Bind(p, "pick/panel/time", {timer = "pick"})
+    end
   end
+  if not all_chosen() then Timer.After(PICK_TIME, "pick") end
+  picked()
 end, {name = "stats-start"})
 
-Event.On(Enum.Event.ChatMessage, function(e)
-  if e.text == "-random" and hero_player(e.player) then random_hero(e.player) end
+Event.On(Enum.Event.Timer, function()
+  for _, p in ipairs(hero_players()) do
+    if choosing(p) then random_hero(p) end
+  end
+  picked()
+end, {name = "pick"})
+
+Event.On(Enum.Event.UIAction, function(e)
+  local p = e.player
+  if not (hero_player(p) and choosing(p)) then return end
+  if e.action == "select" and e.index then
+    Store.Set("choice.p" .. number_of(p), e.index)
+    pick_view(p)
+  elseif e.action == "confirm" then
+    local hero = HEROES[Store.Get("choice.p" .. number_of(p)) or 0]
+    if hero then give_hero(p, hero) end
+    picked()
+  elseif e.action == "random" then
+    random_hero(p)
+    picked()
+  end
 end)
 
--- A wisp leaves once it has hired its hero.
-Event.On(Enum.Event.ItemSold, function(e)
-  if e.buyer:GetDefinition() == "unit.lanes.wisp" then
-    e.buyer:Remove()
+Event.On(Enum.Event.ChatMessage, function(e)
+  if e.text == "-random" and hero_player(e.player) and choosing(e.player) then
+    random_hero(e.player)
+    picked()
   end
 end)

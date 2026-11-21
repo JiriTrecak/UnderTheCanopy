@@ -1046,11 +1046,69 @@ impl<'a> Api<'a> {
                 });
                 none()
             }
+            "Unit.GetAbilities" => {
+                let e = self.living(a.get(0))?;
+                let Some(policy) = self.catalog.spells.caster(e.definition) else {
+                    return one(Scalar::List(Vec::new()));
+                };
+                let tick = self.state.tick;
+                let list = policy
+                    .bindings
+                    .iter()
+                    .enumerate()
+                    .map(|(i, b)| {
+                        let caster = e.caster.as_ref();
+                        let rank = caster.and_then(|c| c.ranks.get(i).copied()).unwrap_or(0);
+                        let ready = caster
+                            .and_then(|c| c.cooldowns.get(&b.ability).copied())
+                            .unwrap_or(0);
+                        let id =
+                            &self.catalog.content.abilities.abilities[usize::from(b.ability.0)].id;
+                        Scalar::Table(vec![
+                            ("ability".into(), Scalar::String(id.to_string())),
+                            ("binding".into(), Scalar::String(b.id.clone())),
+                            (
+                                "cooldown".into(),
+                                Scalar::number(
+                                    f64::from(ready.saturating_sub(tick))
+                                        / f64::from(TICKS_PER_SECOND),
+                                ),
+                            ),
+                            ("rank".into(), Scalar::Integer(i64::from(rank))),
+                        ])
+                    })
+                    .collect();
+                one(Scalar::List(list))
+            }
             "Unit.IssueCast" | "Unit.GetAbilityRank" | "Unit.SetAbilityRank" => {
                 self.abilities(name, a)
             }
             "Unit.GetCooldown" | "Unit.ResetCooldown" | "Unit.AddStatus" | "Unit.RemoveStatus"
             | "Unit.HasStatus" => self.statuses(name, a),
+            "Unit.GetWareStock" | "Unit.SetWareStock" => {
+                let e = self.living(a.get(0))?;
+                let item = text(a.get(1), 120)?;
+                let Some(shop) = e.shop.as_ref() else {
+                    return Err("The unit is not a shop".into());
+                };
+                let Some(stall) = shop
+                    .stalls
+                    .iter()
+                    .position(|s| s.ware.item.as_str() == item)
+                else {
+                    return Err(format!("The shop sells no {item}"));
+                };
+                if name == "Unit.GetWareStock" {
+                    return one(Scalar::Integer(i64::from(shop.stalls[stall].stock)));
+                }
+                let count = number(a.get(2), 0.0, 999.0)? as u32;
+                self.effects.push(crate::mission::MissionEffect::WareStock {
+                    shop: e.id,
+                    stall,
+                    count,
+                });
+                none()
+            }
             "Unit.GetItems" => {
                 let raw = unit(a.get(0))?;
                 let Some(entity) = self.inventory(&raw)? else {
@@ -1428,7 +1486,17 @@ impl<'a> Api<'a> {
                                 }
                                 Scalar::Table(out)
                             }
-                            _ => return Err(format!("{child}: a text, a number or a table")),
+                            // The entry's own state (`enabled = false`, `visible = true`).
+                            Scalar::Boolean(_)
+                                if matches!(child.as_str(), "enabled" | "visible") =>
+                            {
+                                value.clone()
+                            }
+                            _ => {
+                                return Err(format!(
+                                    "{child}: a text, a number or a table (or the entry's own enabled or visible)"
+                                ));
+                            }
                         };
                         entry.push((child.clone(), value));
                     }

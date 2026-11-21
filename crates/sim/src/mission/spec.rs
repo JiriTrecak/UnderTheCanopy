@@ -477,6 +477,20 @@ pub const FUNCTIONS: &[Function] = &[
         "The items a hero carries, in slot order.",
     ),
     f(
+        "Unit.GetWareStock",
+        Q,
+        "unit: Unit, item: id",
+        "integer",
+        "How many of a ware a shop has left.",
+    ),
+    f(
+        "Unit.SetWareStock",
+        S,
+        "unit: Unit, item: id, count: integer",
+        "",
+        "How many of a ware a shop has left; 0 sells it out until it restocks.",
+    ),
+    f(
         "Unit.HasItem",
         Q,
         "unit: Unit, item: id",
@@ -553,6 +567,13 @@ pub const FUNCTIONS: &[Function] = &[
         "unit: Unit, binding: string, target?: Unit|number, y?: number",
         "",
         "Orders an ability by its binding on the unit: at a unit, a point (x, y), or itself when no target; the unit walks into range first.",
+    ),
+    f(
+        "Unit.GetAbilities",
+        Q,
+        "unit: Unit",
+        "{table}",
+        "Its abilities in order, each {binding, ability, rank, cooldown}: rank 0 is not learned, cooldown the seconds until ready.",
     ),
     f(
         "Unit.GetAbilityRank",

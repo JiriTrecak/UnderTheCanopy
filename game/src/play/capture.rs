@@ -10,7 +10,7 @@
 //! | `focus:<text>` | selects the first such entity |
 //! | `cmd:<id>` | presses the command `<id>` of the card (`build:<definition>`, `attack`) |
 //! | `key:<name>` | presses a key (`R`, `Shift+R`, `Ctrl+1`, `F1`) |
-//! | `press:<path>[=<action>]` | presses a node of the map's own interface, its layout action given (`stats/toggle=toggle:stats/board`) |
+//! | `press:<path>[=<action>]` | presses a node of the map's own interface, its layout action given (`stats/toggle=toggle:stats/board`); a list entry by its number (`pick/panel/heroes/3=select`) |
 //! | `move:x,y` · `click:x,y` · `rclick:x,y` · `drag:x0,y0,x1,y1` | the pointer |
 //! | `world:x,z[,h]` · `rworld:x,z[,h]` · `lworld:x,z[,h]` | moves the pointer over a ground point (cells), or `h` above it, and right- or left-clicks it |
 //! | `ping:x,z` | pings a ground point (cells) for the seat's team |
@@ -473,11 +473,13 @@ impl Rig {
             // `press:<path>` or `press:<path>=<layout action>` (`toggle:stats/board`).
             "press" => {
                 let (path, name) = arg.split_once('=').unwrap_or((arg, "press"));
+                // A list entry's path ends in its number (`pick/panel/heroes/3`).
+                let index = path.rsplit('/').next().and_then(|n| n.parse().ok());
                 let action = canopy_ui::Action {
                     node: None,
                     path: Some(path.into()),
                     name: Some(name.into()),
-                    index: None,
+                    index,
                     kind: canopy_ui::ActionKind::Click {
                         button: canopy_ui::PointerButton::Primary,
                         count: 1,

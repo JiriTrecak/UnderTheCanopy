@@ -269,6 +269,24 @@ fn hotkeys_trigger_visible_enabled_nodes() {
 }
 
 #[test]
+fn without_keyboard_navigation_a_clicked_button_leaves_tab_to_its_hotkey() {
+    let mut ui = ui();
+    let grid = ui.find("test/grid").unwrap();
+    let cell = ui.child(grid, 2).unwrap();
+    ui.set_hotkey(cell, Some("Tab"));
+    ui.set_keyboard_navigation(false);
+    ui.frame(0.0);
+    let at = center(rect(&ui, "test/grid/5"));
+    click(&mut ui, at);
+    ui.take_actions();
+    assert!(key(&mut ui, Key::Tab));
+    let actions = ui.take_actions();
+    assert_eq!(actions.len(), 1, "{actions:?}");
+    assert_eq!(actions[0].index, Some(2));
+    assert!(matches!(actions[0].kind, ActionKind::Hotkey { .. }));
+}
+
+#[test]
 fn text_fields_edit_and_submit() {
     let mut ui = ui();
     let field = ui.find("test/field").unwrap();

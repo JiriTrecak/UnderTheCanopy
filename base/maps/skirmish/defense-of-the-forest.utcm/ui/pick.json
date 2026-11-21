@@ -1,0 +1,338 @@
+{
+  "visible": false,
+  "templates": {
+    "pick-card": {
+      "kind": "button",
+      "action": "select",
+      "style": {
+        "position": "relative",
+        "display": "flex",
+        "flex-direction": "column",
+        "align-items": "center",
+        "gap": "6px",
+        "padding": "6px 4px 8px",
+        "background": "#0b120e",
+        "border": "1px solid #3d5340",
+        "border-radius": "4px",
+        ":hover": {
+          "border-color": "#d8c58c",
+          "background": "#142019"
+        },
+        ":disabled": {
+          "opacity": "0.55"
+        }
+      },
+      "children": [
+        {
+          "id": "portrait",
+          "kind": "image",
+          "style": {
+            "width": "84px",
+            "height": "84px",
+            "border-radius": "3px"
+          }
+        },
+        {
+          "kind": "label",
+          "id": "name",
+          "class": "mp-pick-name",
+          "style": {
+            "width": "96px",
+            "font": "12px/1.2 ui"
+          }
+        },
+        {
+          "id": "ring",
+          "visible": false,
+          "style": {
+            "position": "absolute",
+            "top": "-2px",
+            "left": "-2px",
+            "right": "-2px",
+            "bottom": "-2px",
+            "border": "2px solid #e8cf7a",
+            "border-radius": "5px",
+            "pointer-events": "none"
+          }
+        },
+        {
+          "kind": "label",
+          "id": "taken",
+          "class": "mp-caption",
+          "text": "@ui.defense-of-the-forest.pick.taken",
+          "style": {
+            "position": "absolute",
+            "top": "34px",
+            "left": "0",
+            "right": "0",
+            "text-align": "center",
+            "color": "#f0e3c3",
+            "background": "#050805e0",
+            "padding": "4px 0",
+            "font": "600 11px/1.2 ui",
+            "letter-spacing": "0.14em",
+            "box-shadow": "inset 0 1px #746c47, inset 0 -1px #746c47"
+          },
+          "visible": false
+        }
+      ]
+    },
+    "pick-slot": {
+      "style": {
+        "display": "flex",
+        "align-items": "center",
+        "gap": "8px",
+        "padding": "4px 10px 4px 4px",
+        "background": "#0b120ec0",
+        "border": "1px solid #3d5340",
+        "border-radius": "4px"
+      },
+      "children": [
+        {
+          "id": "portrait",
+          "kind": "image",
+          "style": {
+            "width": "36px",
+            "height": "36px",
+            "border-radius": "3px"
+          }
+        },
+        {
+          "style": {
+            "display": "flex",
+            "flex-direction": "column"
+          },
+          "children": [
+            {
+              "kind": "label",
+              "id": "player",
+              "class": "mp-caption"
+            },
+            {
+              "kind": "label",
+              "id": "hero",
+              "class": "mp-score-name"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "root": {
+    "class": "mp-screen mp-scrim",
+    "children": [
+      {
+        "id": "panel",
+        "style": {
+          "display": "flex",
+          "flex-direction": "column",
+          "gap": "16px",
+          "padding": "22px 28px 24px",
+          "width": "1020px",
+          "background": "#050805f2",
+          "border": "1px solid #746c47",
+          "border-radius": "8px"
+        },
+        "children": [
+          {
+            "style": {
+              "display": "flex",
+              "align-items": "flex-end",
+              "justify-content": "space-between"
+            },
+            "children": [
+              {
+                "kind": "label",
+                "id": "title",
+                "class": "mp-banner-title",
+                "text": "@ui.defense-of-the-forest.pick.title"
+              },
+              {
+                "style": {
+                  "display": "flex",
+                  "align-items": "baseline",
+                  "gap": "8px",
+                  "padding-bottom": "4px"
+                },
+                "children": [
+                  {
+                    "kind": "label",
+                    "class": "mp-caption",
+                    "text": "@ui.defense-of-the-forest.pick.random-in"
+                  },
+                  {
+                    "kind": "label",
+                    "id": "time",
+                    "class": "mp-banner-title",
+                    "style": {
+                      "font": "600 22px/1 serif",
+                      "font-variant-numeric": "tabular-nums"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "style": {
+              "display": "flex",
+              "gap": "22px"
+            },
+            "children": [
+              {
+                "id": "heroes",
+                "repeat": "pick-card",
+                "style": {
+                  "display": "grid",
+                  "grid-template-columns": "repeat(6, 104px)",
+                  "gap": "10px"
+                }
+              },
+              {
+                "id": "details",
+                "style": {
+                  "display": "flex",
+                  "flex-direction": "column",
+                  "gap": "10px",
+                  "flex-grow": "1",
+                  "padding": "12px 14px",
+                  "background": "#0b120ea0",
+                  "border": "1px solid #3d5340",
+                  "border-radius": "6px"
+                },
+                "children": [
+                  {
+                    "id": "portrait",
+                    "kind": "image",
+                    "style": {
+                      "width": "132px",
+                      "height": "132px",
+                      "border-radius": "4px",
+                      "border": "1px solid #746c47",
+                      "align-self": "center"
+                    }
+                  },
+                  {
+                    "kind": "label",
+                    "id": "name",
+                    "class": "mh-title",
+                    "style": {
+                      "font": "600 20px/1.2 serif",
+                      "text-align": "center"
+                    }
+                  },
+                  {
+                    "kind": "label",
+                    "id": "description",
+                    "class": "mp-banner-text",
+                    "style": {
+                      "font": "14px/1.45 ui",
+                      "text-align": "center"
+                    }
+                  },
+                  {
+                    "style": {
+                      "flex-grow": "1"
+                    }
+                  },
+                  {
+                    "style": {
+                      "display": "flex",
+                      "gap": "10px"
+                    },
+                    "children": [
+                      {
+                        "id": "confirm",
+                        "kind": "button",
+                        "action": "confirm",
+                        "style": {
+                          "flex-grow": "1",
+                          "padding": "9px 0",
+                          "display": "flex",
+                          "justify-content": "center",
+                          "background": "#2c3a22",
+                          "border": "1px solid #b7a565",
+                          "border-radius": "4px",
+                          ":hover": {
+                            "border-color": "#e8cf7a",
+                            "background": "#3a4a2c"
+                          },
+                          ":disabled": {
+                            "opacity": "0.4"
+                          }
+                        },
+                        "children": [
+                          {
+                            "kind": "label",
+                            "class": "mp-boss-name",
+                            "text": "@ui.defense-of-the-forest.pick.confirm",
+                            "style": {
+                              "font": "600 14px/1.2 serif"
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "id": "random",
+                        "kind": "button",
+                        "action": "random",
+                        "style": {
+                          "flex-grow": "1",
+                          "padding": "9px 0",
+                          "display": "flex",
+                          "justify-content": "center",
+                          "background": "#0b120ed0",
+                          "border": "1px solid #3d5340",
+                          "border-radius": "4px",
+                          ":hover": {
+                            "border-color": "#e8cf7a",
+                            "background": "#142019"
+                          },
+                          ":disabled": {
+                            "opacity": "0.4"
+                          }
+                        },
+                        "children": [
+                          {
+                            "kind": "label",
+                            "class": "mp-boss-name",
+                            "text": "@ui.defense-of-the-forest.pick.random",
+                            "style": {
+                              "font": "600 14px/1.2 serif"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "style": {
+              "display": "flex",
+              "flex-direction": "column",
+              "gap": "8px"
+            },
+            "children": [
+              {
+                "kind": "label",
+                "class": "mp-caption",
+                "text": "@ui.defense-of-the-forest.pick.team"
+              },
+              {
+                "id": "team",
+                "repeat": "pick-slot",
+                "style": {
+                  "display": "flex",
+                  "gap": "10px"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

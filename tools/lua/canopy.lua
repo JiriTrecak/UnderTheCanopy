@@ -535,6 +535,18 @@ function Unit.Transform(self, definition, owner, camp) end
 ---@return string[]
 function Unit.GetItems(self) end
 
+--- How many of a ware a shop has left.
+---@param self Unit
+---@param item string
+---@return integer
+function Unit.GetWareStock(self, item) end
+
+--- How many of a ware a shop has left; 0 sells it out until it restocks.
+---@param self Unit
+---@param item string
+---@param count integer
+function Unit.SetWareStock(self, item, count) end
+
 --- Whether a hero carries the item.
 ---@param self Unit
 ---@param item string
@@ -603,6 +615,11 @@ function Unit.IssueRoute(self, regions) end
 ---@param target? Unit|number
 ---@param y? number
 function Unit.IssueCast(self, binding, target, y) end
+
+--- Its abilities in order, each {binding, ability, rank, cooldown}: rank 0 is not learned, cooldown the seconds until ready.
+---@param self Unit
+---@return table[]
+function Unit.GetAbilities(self) end
 
 --- The rank learned of the ability (0: not learned).
 ---@param self Unit

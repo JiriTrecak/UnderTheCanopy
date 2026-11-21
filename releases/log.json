@@ -50,13 +50,15 @@
       "Taverns: hire a hero from a neutral building.",
       "Item recipes: carry the parts and they combine.",
       "Computer players can play hero maps: hire, push lanes, retreat, shop.",
-      "Defense of the Forest: four new heroes in the tavern, upgrade lines for recipes, and the forest calls out first blood, kill streaks and fallen towers.",
+      "Defense of the Forest: four new heroes, upgrade lines for recipes, and the forest calls out first blood, kill streaks and fallen towers.",
       "Defense of the Forest: a voiced announcer, an objective, and the whole map surveyed from the start.",
       "Defense of the Forest shows the next wave, each side's hero kills and the River Queen's health.",
       "Defense of the Forest: press Tab for the scores of every hero, with their level, kills, deaths and items.",
       "Maps can keep a record for you across matches. Defense of the Forest shows your games, wins, kills and deaths under the scores board.",
       "Custom maps play fully online: map buttons, chat commands, lobby options and your saved records.",
-      "Defense of the Forest: a Heroes option (Choose or Random) and a -random chat command."
+      "Defense of the Forest: a Heroes option (Choose or Random) and a -random chat command.",
+      "Defense of the Forest opens with a hero selection screen.",
+      "Defense of the Forest: a bar at the top shows every hero, who is down, ultimates ready, the kills and the clock."
     ],
     "improved": [
       "Big battles run steadier: the simulation and falling bodies get priority, and settled bodies cost nothing",
@@ -132,7 +134,8 @@
       "Defense of the Forest: a river valley, a boss pit, jungles of trees, barracks and elite waves, and a warm afternoon light.",
       "Defense of the Forest: a shallow river fills the valley, and the River Queen waits in her pool at its head.",
       "Map scripting rebuilt for custom maps: events, timers and an interface of their own.",
-      "Defense of the Forest has a painted map picture."
+      "Defense of the Forest has a painted map picture.",
+      "Map countdowns no longer sit under the hero portraits."
     ],
     "fixed": [
       "Changing a map's weather or time of day in the editor no longer resets its atmosphere.",
@@ -154,7 +157,8 @@
       "Map editor: ramps can be selected again; the Ramps tool picks a ramp you click instead of laying another.",
       "Ramps on rounded cliffs meet the cliff cleanly: no low gaps or stray wall stubs beside their top.",
       "Natural ramps no longer get a wall of rocks across their top.",
-      "Computer players no longer stall their armies when expanding to a new base."
+      "Computer players no longer stall their armies when expanding to a new base.",
+      "Tab opens Defense of the Forest's scores board again after clicking the interface."
     ],
     "knownIssues": [
       "Maps no longer grow generated ground cover, rubble or scenery; hand-placed dressing comes next.",
