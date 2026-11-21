@@ -536,6 +536,8 @@ pub struct Setup {
     pub colors: Vec<[f32; 3]>,
     /// The static instance index of each tree entity (`statics::build`).
     pub tree_slots: BTreeMap<EntityId, usize>,
+    /// The static instance index of each scenery object (D204).
+    pub doodad_slots: BTreeMap<String, usize>,
     /// Static instances in all.
     pub statics: usize,
     /// The ground as drawn (D122): what everything stands on.
@@ -768,6 +770,9 @@ pub struct Presenter {
     heard_deaths: Option<u32>,
     projectiles: BTreeMap<String, Vec<Layer>>,
     tree_slots: BTreeMap<EntityId, usize>,
+    doodad_slots: BTreeMap<String, usize>,
+    /// The doodads hidden as of the last view.
+    doodads_hidden: Vec<String>,
     hidden: HiddenStatics,
     felling: BTreeMap<EntityId, Sighting>,
     chunks: Option<Arc<[Arc<[Sighting]>]>>,
@@ -991,6 +996,8 @@ impl Presenter {
             heard_deaths: None,
             projectiles: BTreeMap::new(),
             tree_slots: setup.tree_slots,
+            doodad_slots: setup.doodad_slots,
+            doodads_hidden: Vec::new(),
             hidden: HiddenStatics {
                 revision: 0,
                 bits: Arc::new(vec![0; words]),
@@ -3033,6 +3040,19 @@ impl Presenter {
             }
         };
         let base = self.hidden.bits.clone();
+        // Doodads the script hid or showed (D204).
+        let hidden_now: &[String] = view
+            .mission
+            .as_ref()
+            .map_or(&[], |m| m.hidden_doodads.as_slice());
+        if hidden_now != self.doodads_hidden.as_slice() {
+            for id in self.doodads_hidden.iter().chain(hidden_now) {
+                if let Some(&slot) = self.doodad_slots.get(id) {
+                    set(&mut bits, slot, hidden_now.contains(id), &base);
+                }
+            }
+            self.doodads_hidden = hidden_now.to_vec();
+        }
         for &i in &changed {
             if let Some(old) = &self.chunks
                 && let Some(old_chunk) = old.get(i)

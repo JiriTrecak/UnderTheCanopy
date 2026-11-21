@@ -904,6 +904,7 @@ mod tests {
             animations: Vec::new(),
             ui: Vec::new(),
             bound: Default::default(),
+            hidden_doodads: Vec::new(),
             error: None,
         }
     }

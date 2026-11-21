@@ -266,7 +266,11 @@ pub fn spectator_setup(map: &UtcMap, players: Option<usize>) -> MatchSetup {
     if map.mission.is_some() && !slots.iter().any(|s| s.player == 0) {
         slots.insert(0, slot(0));
     }
-    MatchSetup { seed: 1, slots }
+    MatchSetup {
+        seed: 1,
+        slots,
+        ..Default::default()
+    }
 }
 
 /// A map as the renderer draws it at match start.
@@ -289,6 +293,8 @@ pub struct MapScene {
     pub colors: Vec<[f32; 3]>,
     /// Static instance of each tree entity.
     pub tree_slots: BTreeMap<canopy_sim::entity::EntityId, usize>,
+    /// Static instance of each scenery object (D204).
+    pub doodad_slots: BTreeMap<String, usize>,
     /// The simulation's terrain (its bridge decks).
     pub sim_terrain: Arc<canopy_sim::terrain::Terrain>,
     /// The scenery's looping effects (D118), which the presenter hands the render thread.
@@ -330,6 +336,7 @@ impl MapScene {
             live::Setup {
                 colors: self.colors.clone(),
                 tree_slots: self.tree_slots.clone(),
+                doodad_slots: self.doodad_slots.clone(),
                 statics: self.world.statics.len(),
                 surface: self.surface.clone(),
             },
@@ -490,6 +497,7 @@ pub fn build(
         missing: scene.missing,
         colors,
         tree_slots: scene.tree_slots,
+        doodad_slots: scene.doodad_slots,
         sim_terrain: world.terrain().clone(),
         scenery_effects: scene.effects,
         surface,

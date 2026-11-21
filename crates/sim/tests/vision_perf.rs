@@ -53,6 +53,7 @@ fn vision_cost_with_400_moving_sensors() {
                 race: None,
             })
             .collect(),
+        ..Default::default()
     };
     let mut world = World::new(content.clone(), &map, setup).unwrap_or_else(|e| panic!("{e}"));
     let catalog = Catalog::new(content.clone());

@@ -363,7 +363,7 @@ fn the_generated_reference_is_current() {
 #[test]
 fn the_interface_reaches_its_audience_and_answers_presses() {
     use canopy_content::placement::Owner;
-    use canopy_sim::{Queued, action::Action, mission::ui::Field};
+    use canopy_sim::{action::Action, mission::ui::Field};
     let mut world = world(
         r#"
         local hero = Unit.Get("hero")
@@ -385,7 +385,7 @@ fn the_interface_reaches_its_audience_and_answers_presses() {
     let tick = world.tick();
     for seq in 0..2 {
         world
-            .enqueue(Queued {
+            .enqueue(canopy_sim::Queued {
                 tick,
                 player: 0,
                 seq,
@@ -447,7 +447,6 @@ fn a_players_persistent_store_carries_over_and_hears_the_matchs_end() {
         end)
     "#,
     );
-    let mut world = fixture.world();
     let mut kept = std::collections::BTreeMap::new();
     kept.insert("games".to_string(), Scalar::Integer(4));
     kept.insert("best".to_string(), Scalar::String("9 kills".into()));
@@ -455,7 +454,9 @@ fn a_players_persistent_store_carries_over_and_hears_the_matchs_end() {
     let hero =
         canopy_sim::mission::sandbox::Handle::new(canopy_sim::mission::sandbox::Kind::Unit, "hero");
     kept.insert("hero".to_string(), Scalar::Handle(hero));
-    assert_eq!(world.load_persistent(0, kept), Ok(1));
+    let mut setup = setup();
+    setup.stores.insert(0, kept);
+    let mut world = World::new(content(), &fixture.map(), setup).unwrap();
     steps(&mut world, 8);
     let mut world = reload(&world, &fixture);
     steps(&mut world, 80);
@@ -472,7 +473,6 @@ fn a_players_persistent_store_carries_over_and_hears_the_matchs_end() {
         world.persistent(1).is_none(),
         "a store the game never loaded is the match's"
     );
-    assert!(world.load_persistent(0, Default::default()).is_err());
 
     let error = failed(
         r#"Event.On(Enum.Event.MatchStart, function()
@@ -480,4 +480,189 @@ fn a_players_persistent_store_carries_over_and_hears_the_matchs_end() {
         end)"#,
     );
     assert!(error.contains("never handles"), "{error}");
+}
+
+#[test]
+fn chat_lines_and_the_lobbys_options_reach_the_script() {
+    let fixture = Mission::new(
+        r#"
+        Event.On(Enum.Event.MatchStart, function()
+          Store.Set("mode", Match.GetOption("mode"))
+          Store.Set("rounds", Match.GetOption("rounds"))
+          Store.Set("other", Match.GetOption("nothing") == nil)
+        end)
+        Event.On(Enum.Event.ChatMessage, function(e)
+          Store.Set("said", e.player:GetNumber() .. ":" .. e.text)
+        end)
+    "#,
+    );
+    let mut map = fixture.map();
+    let option = |id: &str, choices: &[&str]| canopy_content::map::MapOption {
+        id: id.into(),
+        name: format!("option.{id}"),
+        choices: choices
+            .iter()
+            .map(|c| canopy_content::map::OptionChoice {
+                id: (*c).into(),
+                name: format!("option.{id}.{c}"),
+            })
+            .collect(),
+    };
+    let mission = map.mission.as_mut().unwrap();
+    mission.options = vec![
+        option("mode", &["all-pick", "random"]),
+        option("rounds", &["three", "five"]),
+    ];
+    let mut setup = setup();
+    setup.options.insert("mode".into(), "random".into());
+    // A choice the map does not offer plays its default.
+    setup.options.insert("rounds".into(), "ninety".into());
+    let mut world = World::new(content(), &map, setup).unwrap();
+    world.step();
+    let tick = world.tick();
+    world
+        .enqueue(canopy_sim::Queued {
+            tick,
+            player: 0,
+            seq: 0,
+            action: canopy_sim::Action::Say {
+                text: "-repick".into(),
+            },
+        })
+        .unwrap();
+    steps(&mut world, 12);
+    assert_eq!(error(&world), None);
+    assert_eq!(variable(&world, "mode"), string("random"));
+    assert_eq!(variable(&world, "rounds"), string("three"));
+    assert_eq!(variable(&world, "other"), boolean(true));
+    assert_eq!(variable(&world, "said"), string("1:-repick"));
+}
+
+#[test]
+fn scripts_cast_grant_statuses_research_reveal_and_realign() {
+    let fixture = Mission::new(
+        r#"
+        local GUARD, HERO = Unit.Get("warden"), Unit.Get("hero")
+        local P1, P2 = Player.Get(1), Player.Get(2)
+        Event.On(Enum.Event.MatchStart, function()
+          GUARD:IssueCast("ward")
+          HERO:AddStatus("ability.test.ward", "blessed", {seconds = 30})
+          GUARD:SetAbilityRank("ward", 2)
+          P1:AddResearch("research.test.plating")
+          GUARD:Damage(7)
+          Vision.Reveal(P1, 100, 100, 6, 10, {detect = true})
+          Camera.Focus(P1, 80, 90)
+          Selection.Set(P1, {HERO, GUARD})
+          P1:SetAlliance(P2, Enum.Alliance.Ally)
+          P1:ShareVision(P2, true)
+          Timer.After(1, "later")
+        end)
+        Event.On(Enum.Event.AbilityCast, function(e)
+          Store.Set("cast", e.unit:GetName() .. ":" .. e.ability)
+          Store.Set("cooling", GUARD:GetCooldown("ability.test.ward") > 0)
+        end)
+        Event.On(Enum.Event.UnitDamaged, function(e)
+          Store.Set("hurt", e.unit:GetName() .. ":" .. e.amount)
+        end, {units = {GUARD}})
+        Event.On(Enum.Event.Timer, function()
+          Store.Set("rank", GUARD:GetAbilityRank("ward"))
+          Store.Set("blessed", HERO:HasStatus("ability.test.ward", "blessed"))
+          Store.Set("researched", P1:HasResearch("research.test.plating"))
+          Store.Set("allied", P1:GetAlliance(P2))
+          GUARD:ResetCooldown()
+          HERO:RemoveStatus("ability.test.ward")
+          Timer.After(1, "last")
+        end, {name = "later"})
+        Event.On(Enum.Event.Timer, function()
+          Store.Set("ready", GUARD:GetCooldown("ability.test.ward"))
+          Store.Set("still", HERO:HasStatus("ability.test.ward"))
+        end, {name = "last"})
+    "#,
+    )
+    .entity(unit("warden", "unit.warden", 58.0, 60.0));
+    let mut setup = setup();
+    let mut second = setup.slots[0].clone();
+    second.player = 1;
+    setup.slots.push(second);
+    // Player 2 plays from its start, moved onto the building grid.
+    let mut map = fixture.map();
+    map.player_starts[0].x = 141.5;
+    map.player_starts[0].z = 141.5;
+    let mut world = World::new(content(), &map, setup).unwrap();
+    steps(&mut world, 120);
+    assert_eq!(error(&world), None);
+    assert_eq!(variable(&world, "cast"), string("warden:ability.test.ward"));
+    assert_eq!(variable(&world, "cooling"), boolean(true));
+    assert_eq!(variable(&world, "hurt"), string("warden:7"));
+    assert_eq!(variable(&world, "rank"), int(2));
+    assert_eq!(variable(&world, "blessed"), boolean(true));
+    assert_eq!(variable(&world, "researched"), boolean(true));
+    assert_eq!(variable(&world, "allied"), string("Ally"));
+    assert_eq!(variable(&world, "ready"), int(0));
+    assert_eq!(variable(&world, "still"), boolean(false));
+    // The research's health reached the warrior (100 + 20, less the blow).
+    assert_eq!(entity(&world, "warden").and_then(|e| e.hp), Some(113));
+    let state = world.state();
+    assert!(state.knowledge.spells.iter().any(|v| v.detect_invisible));
+    assert_eq!(state.shared_vision, [(0, 1)]);
+    use canopy_content::placement::Owner;
+    use canopy_sim::{mission::cinema::CueKind, teams::Relation};
+    assert_eq!(
+        world
+            .combat_teams()
+            .relation(Owner::Player(0), Owner::Player(1)),
+        Relation::Ally,
+        "the script's alliance reaches combat"
+    );
+    let mine = world.view(Owner::Player(0));
+    let kinds: Vec<&CueKind> = mine
+        .mission
+        .as_ref()
+        .unwrap()
+        .cinema
+        .cues
+        .iter()
+        .map(|c| &c.kind)
+        .collect();
+    assert!(kinds.iter().any(|k| matches!(k, CueKind::Look { .. })));
+    assert!(
+        kinds
+            .iter()
+            .any(|k| matches!(k, CueKind::Select { units } if units.len() == 2))
+    );
+    let theirs = world.view(Owner::Player(1));
+    assert!(
+        theirs.mission.as_ref().unwrap().cinema.cues.is_empty(),
+        "player 1's alone"
+    );
+}
+
+#[test]
+fn libraries_are_required_from_the_content() {
+    let mut content = (*content()).clone();
+    content.scripts.insert(
+        "lanes.score".into(),
+        r#"
+        local Score = {}
+        function Score.Add(n) Store.Set("score", (Store.Get("score") or 0) + n) end
+        Event.On(Enum.Event.MatchStart, function() Score.Add(10) end)
+        return Score
+        "#
+        .into(),
+    );
+    let fixture = Mission::new(
+        r#"
+        local Score = require("lanes.score")
+        Event.On(Enum.Event.MatchStart, function()
+          Score.Add(1)
+          Store.Set("same", rawequal(Score, require("lanes.score")))
+        end)
+    "#,
+    );
+    let mut world = World::new(std::sync::Arc::new(content), &fixture.map(), setup()).unwrap();
+    world.step();
+    assert_eq!(error(&world), None);
+    // The library's own handler ran first: it registered before the script's.
+    assert_eq!(variable(&world, "score"), int(11));
+    assert_eq!(variable(&world, "same"), boolean(true));
 }

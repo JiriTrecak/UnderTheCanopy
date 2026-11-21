@@ -83,5 +83,6 @@ pub fn mission_setup(map: &UtcMap, mut setup: MatchSetup) -> MatchSetup {
     MatchSetup {
         seed: setup.seed,
         slots,
+        ..Default::default()
     }
 }

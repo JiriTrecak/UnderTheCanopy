@@ -49,6 +49,10 @@ pub struct MissionState {
     /// zero-based player: loaded before the first tick, written back by the game.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub persistent: BTreeMap<u8, PlayerStore>,
+    /// The map's options as this match plays them (`Match.GetOption`, D204): the lobby's
+    /// choice, else the default, for every option the map declares.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub options: BTreeMap<String, String>,
     /// The script heard that the match was decided (`MatchEnded`): it never runs again.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub ended: bool,
@@ -146,6 +150,51 @@ pub enum MapEvent {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         index: Option<u32>,
     },
+    /// A unit or building took damage (`UnitDamaged`).
+    Damaged {
+        unit: String,
+        owner: canopy_content::placement::Owner,
+        definition: Id,
+        amount: u32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        source: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        source_owner: Option<canopy_content::placement::Owner>,
+    },
+    /// A unit released an ability (`AbilityCast`).
+    Cast {
+        unit: String,
+        owner: canopy_content::placement::Owner,
+        ability: Id,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        target: Option<String>,
+        x: f64,
+        y: f64,
+    },
+    /// A player's research finished (`ResearchCompleted`).
+    Researched {
+        player: canopy_content::placement::Owner,
+        research: Id,
+        building: String,
+    },
+    /// A building trained a unit (`UnitTrained`).
+    Trained {
+        unit: String,
+        owner: canopy_content::placement::Owner,
+        definition: Id,
+        building: String,
+    },
+    /// A building's construction finished (`ConstructionFinished`).
+    Constructed {
+        unit: String,
+        owner: canopy_content::placement::Owner,
+        definition: Id,
+    },
+    /// A player typed a chat line (`ChatMessage`).
+    Said {
+        player: canopy_content::placement::Owner,
+        text: String,
+    },
     /// The match was decided (`MatchEnded`): the winners, the winner's allies with it.
     Ended {
         winners: Vec<canopy_content::placement::Owner>,
@@ -227,6 +276,7 @@ impl Default for MissionState {
             defeated: Vec::new(),
             ui: super::ui::MapUi::default(),
             persistent: BTreeMap::new(),
+            options: BTreeMap::new(),
             ended: false,
             spawned: Vec::new(),
             objective_states: BTreeMap::new(),

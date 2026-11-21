@@ -2282,3 +2282,25 @@ Researched in WoW's Lua API and StarCraft II's map interface (notes, 2026-11-21)
 - **Local, per map, signed.** The person playing on a machine has one file a map in the user folder (`persistent/<map id>.json`), signed with the installation's id and the map the way StarCraft II signs banks: a file edited by hand or copied from another machine reads as empty and is moved aside, never lost. Against casual editing only.
 - **Deterministic.** The game reads the file before the match's first tick, so the store is in the saved state and in replays (which then start from a save); the game writes it back when the match is decided or left. Only matches played here keep it: networked matches, replays and tools play with in-match stores (`IsAvailable` false), since the match server cannot hand the others a player's store without a protocol change (D10). A server-side store is for later.
 - **`MatchEnded`**: a decided match stands still, so a script that listens hears the end once more with the winners (the winner and its allies), to count a win. Defense of the Forest keeps each player's games, wins, hero kills and deaths and shows them under the scores board, to that player alone.
+
+## D204. Custom maps work online: protocol 3, and the script API grows to StarCraft II's reach (2026-11-21, Jiri: "Everything must work online! Custom games make no sense without this. So implement 1 fully, including protocol, chat etc. Then do 2 3 4 5 6. Terrain and pathing changes — interacting with doodads should be doable. … Changing stats … you can do it also"; review: technical, the lobby's option dropdowns visible)
+
+The match server's protocol opens a third time (after D10's freeze and D107's protocol 2): [server](server.md) "Protocol 3" is the contract; protocol-2 games still play on the new server.
+
+- **Online input**: a press of a map's interface (`interface`) and a chat line for its script (`say`, heard as `ChatMessage`) are lockstep actions like orders. Every line a player types in a scripted match goes to the script too.
+- **Map options** (`mission.options` in `map.json`): the host picks them in the lobby (`setOption`), the config carries them, `Match.GetOption` reads them. The skirmish screen offers them too.
+- **Persistent stores online** (amends D203): each player's game sends its own store in the lobby (`setStore`); the config hands every player's to every game (`stores`, per slot) and the setup carries them into the world, so saves and replays have them. Each game writes back its own player's.
+- **Events**: `UnitDamaged`, `AbilityCast`, `ResearchCompleted`, `UnitTrained`, `ConstructionFinished`, noted only while listened for.
+- **Abilities and statuses by script**: `IssueCast`, cooldowns and ranks; `AddStatus`/`RemoveStatus` place an ability's status templates on anyone, past relation and immunity (the script's authority).
+- **Stats are research** (StarCraft II's upgrades, Claude's call): `Player.AddResearch`/`RemoveResearch` grant or take map-defined research with any stat effects; single units change through statuses. Direct per-field edits of definitions are not offered: they would duplicate research.
+- **Vision and alliances**: `Vision.Reveal`; `Player.SetAlliance` overrides how two players stand (kept in the state; every copy of the teams follows; sight groups and victory keep the lobby's teams, so a map that rearranges sides decides its own end); `Player.ShareVision` lends one player's sight to another.
+- **Camera and selection** per audience (`Camera.Focus`, `Selection.Set`), as cues.
+- **Doodads**: scenery objects are `Doodad` handles; hiding one stops drawing it and opens the ground its blockers closed (a cell opens when every stamp closing it is hidden), through saves. Doodads that fight or animate are buildings owned by nobody.
+- **Not done**: regions made at run time (Jiri: not now); shared script libraries came next (D205).
+
+## D205. Script libraries: `require` loads Lua from any package's `scripts/` (2026-11-21, Jiri: "it should be trivial to add, no?"; review: technical)
+
+- **Where**: `scripts/<folders>/<name>.lua` in any package (base, a mod, the map itself); `require("lanes.waves")` loads `scripts/lanes/waves.lua`. Names are lowercase letters, digits, `-` and `_`. A later package's file replaces an earlier one's, so a map can carry its own copy of a library it wants pinned.
+- **How it runs**: like Lua's own `require`, once per run, in the script's environment (it sees the API and registers handlers like the script's top level), its return value (true when nothing) kept for every later `require`; a library that requires itself through others is an error. Its instructions count to the run's limit; each file has the script's size limit.
+- **Online and replays**: libraries are content, like units; every game in a match has the same base (one version online). A base update that changes a library changes every map that uses it, saved games and replays included: shipped libraries keep their behaviour or take a new name.
+- **Checking**: the map check compiles every library and loads the script with them.

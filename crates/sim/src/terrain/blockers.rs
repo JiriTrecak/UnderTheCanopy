@@ -22,11 +22,20 @@ pub fn apply<'a>(
     blockers: impl Fn(&str) -> &'a [Blocker],
     walkable: &mut [bool],
 ) {
-    let n = size as usize;
     for stamp in stamps {
-        let list = blockers(&stamp.asset);
+        cells(size, stamp, blockers(&stamp.asset), &mut |cell| {
+            walkable[cell] = false;
+        });
+    }
+}
+
+/// Calls `closed` with each cell one stamp's blockers close (a cell may come more than
+/// once).
+pub fn cells(size: u32, stamp: &Stamp, list: &[Blocker], closed: &mut dyn FnMut(usize)) {
+    let n = size as usize;
+    {
         if list.is_empty() {
-            continue;
+            return;
         }
         let scale = stamp.scale.unwrap_or(1.0);
         let sx = scale * stamp.width_scale.unwrap_or(1.0);
@@ -83,7 +92,7 @@ pub fn apply<'a>(
                         None => lx.abs() <= hw && lz.abs() <= hd,
                     };
                     if inside {
-                        walkable[y * n + x] = false;
+                        closed(y * n + x);
                     }
                 }
             }

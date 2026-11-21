@@ -14,6 +14,7 @@ The match itself: its clock, its end, how it is played.
 | `Match.GetTick()` | integer | The game tick (40 a second). *(reads)* |
 | `Match.Win(who?: Player\|Team)` | — | The player's (or team's) side wins; player 1's when absent. |
 | `Match.Lose(who?: Player\|Team)` | — | The player's (or team's) side loses; player 1's when absent. |
+| `Match.GetOption(id: string)` | string? | The choice the lobby made for one of the map's options (its default when none); nil for an option the map does not declare. *(reads)* |
 | `Match.IsCampaign()` | boolean | Whether this is a campaign mission. *(reads)* |
 | `Match.GetDifficulty()` | string | The campaign's difficulty (easy, normal, hard). *(reads)* |
 
@@ -37,6 +38,12 @@ The seats: their stock, heroes, units and sides.
 | `Player.GetHeroes(player: Player)` | {Unit} | The player's heroes, fallen ones too. *(reads)* |
 | `Player.CountUnits(player: Player, definition: id)` | integer | Living, finished units or buildings of a definition. *(reads)* |
 | `Player.FindUnits(player: Player, filter?: table)` | {Unit} | The player's units matching a filter (see Unit.Find). *(reads)* |
+| `Player.AddResearch(player: Player, research: id)` | — | The player knows a research as if finished: its stat bonuses and ranks apply to their units. Maps change stats this way. |
+| `Player.RemoveResearch(player: Player, research: id)` | — | The player loses a research and its bonuses. |
+| `Player.HasResearch(player: Player, research: id)` | boolean | Whether the player knows the research. *(reads)* |
+| `Player.SetAlliance(player: Player, other: Player, alliance: Enum.Alliance)` | — | Makes two players allies or enemies whatever their teams, or (Team) as the lobby set them. Victory still counts the lobby's teams. |
+| `Player.GetAlliance(player: Player, other: Player)` | Enum.Alliance | How two players stand: Ally (or the same player), Enemy or Neutral. *(reads)* |
+| `Player.ShareVision(player: Player, other: Player, on: boolean)` | — | The other player sees what the player sees, or stops. |
 
 ## Team
 
@@ -99,6 +106,14 @@ Units, buildings and items lying on the ground: reading, changing and ordering t
 | `Unit.IssueFollow(unit: Unit, target: Unit)` | — | Orders it to follow a unit. |
 | `Unit.IssueStop(unit: Unit)` | — | Stops what it does. |
 | `Unit.IssueRoute(unit: Unit, regions: {Region})` | — | Attack-moves through the regions in turn (a lane). |
+| `Unit.IssueCast(unit: Unit, binding: string, target?: Unit\|number, y?: number)` | — | Orders an ability by its binding on the unit: at a unit, a point (x, y), or itself when no target; the unit walks into range first. |
+| `Unit.GetAbilityRank(unit: Unit, binding: string)` | integer | The rank learned of the ability (0: not learned). *(reads)* |
+| `Unit.SetAbilityRank(unit: Unit, binding: string, rank: integer)` | — | Sets the rank learned of the ability, 0 to its last. |
+| `Unit.GetCooldown(unit: Unit, ability: id)` | number | Seconds until the ability is ready again (0: ready). *(reads)* |
+| `Unit.ResetCooldown(unit: Unit, ability?: id)` | — | Makes the ability ready again, or all of the unit's. |
+| `Unit.AddStatus(unit: Unit, ability: id, status: string, options?: table)` | — | Puts one of an ability's statuses on the unit, friend or foe (options seconds, rank, source). |
+| `Unit.RemoveStatus(unit: Unit, ability: id, status?: string)` | — | Takes the ability's status off the unit, or all of its statuses. |
+| `Unit.HasStatus(unit: Unit, ability: id, status?: string)` | boolean | Whether the unit holds the ability's status, or any of its statuses. *(reads)* |
 | `Unit.IsTurning(unit?: Unit)` | boolean | Whether the unit (any unit when absent) still turns toward a scripted facing. *(reads)* |
 | `Unit.IssueFace(unit: Unit, x: number, y: number)` | — | Turns it toward a point. |
 | `Unit.Animate(unit: Unit, animation: string, loop?: boolean)` | — | Plays a clip of its model (held with loop). |
@@ -154,6 +169,35 @@ What the script keeps between runs.
 |---|---|---|
 | `Store.Get(key: string)` | any | What the script kept under the key. *(reads)* |
 | `Store.Set(key: string, value: any)` | — | Keeps a value (nil removes it): numbers, text, booleans, handles, lists and tables of them. |
+
+## Vision
+
+What players see.
+
+| Function | Returns | |
+|---|---|---|
+| `Vision.Reveal(audience: Audience, x: number, y: number, radius: number, seconds: number, options?: table)` | — | Shows an area to players for a while (options detect: concealed units too; terrain = false: see over cliffs). |
+
+## Doodad
+
+The map's scenery objects.
+
+| Function | Returns | |
+|---|---|---|
+| `Doodad.Get(id: string)` | Doodad? | A scenery object of the map by its id; nil when there is none. *(reads)* |
+| `Doodad.Find(filter?: table)` | {Doodad} | Scenery objects: filter near {x, y, radius} (nearest first), assets, limit (at most 100). *(reads)* |
+| `Doodad.GetPosition(doodad: Doodad)` | number, number | Its cell, x and y. *(reads)* |
+| `Doodad.GetAsset(doodad: Doodad)` | id | Its scenery asset. *(reads)* |
+| `Doodad.IsVisible(doodad: Doodad)` | boolean | Whether it shows. *(reads)* |
+| `Doodad.SetVisible(doodad: Doodad, visible: boolean)` | — | Shows or hides it; hidden, the ground it blocked is open (a fallen gate, a cleared rockslide). |
+
+## Selection
+
+What players have selected.
+
+| Function | Returns | |
+|---|---|---|
+| `Selection.Set(players: Player\|Team\|{Player}, units: {Unit})` | — | Selects the units for those players, once ({} clears their selection). |
 
 ## PersistentStore
 
@@ -221,6 +265,7 @@ Saved cameras, shot presets, pans and fades.
 
 | Function | Returns | |
 |---|---|---|
+| `Camera.Focus(players: Player\|Team\|{Player}, x: number, y: number)` | — | Moves those players' cameras to a point, once (during play, not a scene's shot). |
 | `Camera.To(camera: string, seconds?: number)` | — | Cuts or blends to a saved camera. |
 | `Camera.Shot(kind: Enum.Shot, subjects: {Unit\|Region}, options?: table)` | — | A shot preset on actors (options side (Enum.Side), distance, height, fov, roll, seconds). |
 | `Camera.Pan(x: number, y: number, seconds?: number)` | — | The saved camera looks at another point. |
@@ -308,13 +353,14 @@ Each value is its own name (`Enum.Shot.Over == "Over"`).
 
 | Enum | Values |
 |---|---|
-| `Enum.Event` | MatchStart, Tick, Timer, UnitDied, UnitCreated, UnitEnteredRegion, UnitLeftRegion, ItemSold, ItemPickedUp, HeroLeveled, PlayerDefeated, UIAction, ObjectiveChanged, MatchEnded, Custom |
+| `Enum.Event` | MatchStart, Tick, Timer, UnitDied, UnitCreated, UnitEnteredRegion, UnitLeftRegion, ItemSold, ItemPickedUp, HeroLeveled, PlayerDefeated, UIAction, ObjectiveChanged, MatchEnded, ChatMessage, UnitDamaged, AbilityCast, ResearchCompleted, UnitTrained, ConstructionFinished, Custom |
 | `Enum.Objective` | Active, Completed, Failed |
 | `Enum.Behaviour` | Passive, Base, Waves, Skirmish |
 | `Enum.Target` | Base, Nearest |
 | `Enum.Shot` | Single, Over, Two, Wide |
 | `Enum.Side` | Left, Right |
 | `Enum.Audience` | All |
+| `Enum.Alliance` | Ally, Enemy, Team, Neutral |
 
 ## Events
 
@@ -336,4 +382,10 @@ Each value is its own name (`Enum.Shot.Over == "Over"`).
 | `UIAction` | player: Player, node: string, action: string, index?: integer |
 | `ObjectiveChanged` | id: string, state: Enum.Objective |
 | `MatchEnded` | winners: {Player} |
+| `ChatMessage` | player: Player, text: string |
+| `UnitDamaged` | unit: Unit, owner: Player, definition: id, amount: integer, source?: Unit, sourceOwner?: Player |
+| `AbilityCast` | unit: Unit, owner: Player, ability: id, target?: Unit, x: number, y: number |
+| `ResearchCompleted` | player: Player, research: id, building: Unit |
+| `UnitTrained` | unit: Unit, owner: Player, definition: id, building: Unit |
+| `ConstructionFinished` | unit: Unit, owner: Player, definition: id |
 | `Custom` | name: string, data: any |

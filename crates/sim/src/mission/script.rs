@@ -7,8 +7,8 @@ use canopy_content::{
     placement::{Camp, Owner, Placement},
 };
 
-/// Immutable for the match; rebuilt from the map on restore.
-#[derive(Debug)]
+/// Immutable for the match but for its teams' alliances; rebuilt from the map on restore.
+#[derive(Debug, Clone)]
 pub struct Script {
     pub mission: Mission,
     /// The map's placements, script-activated ones included, sorted by id. Scripts address
@@ -22,6 +22,16 @@ pub struct Script {
     pub size: u32,
     /// The match's teams (`team`, `players`).
     pub teams: crate::teams::Teams,
+    /// Scenery objects scripts may hide (`Doodad`, D204) by id: asset and cell.
+    pub doodads: std::collections::BTreeMap<String, Doodad>,
+}
+
+/// A scenery object as scripts see it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Doodad {
+    pub asset: String,
+    pub x: f64,
+    pub y: f64,
 }
 
 impl Script {
@@ -53,7 +63,24 @@ impl Script {
                 .collect(),
             size: map.size,
             teams: crate::teams::Teams::new(setup),
+            doodads: Default::default(),
         }))
+    }
+
+    /// The scenery objects scripts may hide, from the compiled terrain.
+    pub fn with_doodads(mut self, stamps: &[canopy_content::map::Stamp]) -> Self {
+        self.doodads = stamps
+            .iter()
+            .map(|s| {
+                let d = Doodad {
+                    asset: s.asset.clone(),
+                    x: s.x,
+                    y: s.y,
+                };
+                (s.id.clone(), d)
+            })
+            .collect();
+        self
     }
 
     pub fn placement(&self, id: &str) -> Option<&Placement> {

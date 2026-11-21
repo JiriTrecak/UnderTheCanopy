@@ -2066,6 +2066,22 @@
           "behaviour": "passive"
         }
       }
+    ],
+    "options": [
+      {
+        "id": "heroes",
+        "name": "option.defense-of-the-forest.heroes",
+        "choices": [
+          {
+            "id": "choose",
+            "name": "option.defense-of-the-forest.heroes.choose"
+          },
+          {
+            "id": "random",
+            "name": "option.defense-of-the-forest.heroes.random"
+          }
+        ]
+      }
     ]
   }
 }

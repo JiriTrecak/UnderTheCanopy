@@ -25,6 +25,53 @@ pub struct Objective {
     pub optional: bool,
 }
 
+/// A choice the map offers before the match (D204), such as a game mode: the host picks
+/// it in the lobby (the first choice by default) and the script reads it with
+/// `Match.GetOption(id)`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MapOption {
+    /// `A–Z a–z 0–9 . _ -`, at most 64 characters (the match server's rule).
+    pub id: String,
+    /// A text key of the map's text library.
+    pub name: String,
+    /// At least one; the first is the default.
+    pub choices: Vec<OptionChoice>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct OptionChoice {
+    /// As an option's id.
+    pub id: String,
+    /// A text key of the map's text library.
+    pub name: String,
+}
+
+impl MapOption {
+    /// The choice `chosen` names when it is one of this option's, else the default.
+    pub fn resolve<'a>(&'a self, chosen: Option<&str>) -> &'a str {
+        self.choices
+            .iter()
+            .find(|c| Some(c.id.as_str()) == chosen)
+            .or(self.choices.first())
+            .map_or("", |c| c.id.as_str())
+    }
+}
+
+/// Most options a map offers, and choices an option has.
+pub const MAX_OPTIONS: usize = 32;
+pub const MAX_CHOICES: usize = 16;
+
+/// Whether `id` may name an option or a choice (the match server's rule).
+pub fn option_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 64
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
+}
+
 /// How a map with a `mission` section ends.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -68,4 +115,7 @@ pub struct Mission {
     /// and sets their nodes (`UI`); the game builds them beside its own screens.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub interface: std::collections::BTreeMap<String, String>,
+    /// Choices the map offers before the match (D204).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub options: Vec<MapOption>,
 }

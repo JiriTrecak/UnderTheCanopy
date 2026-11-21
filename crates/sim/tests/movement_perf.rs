@@ -111,6 +111,7 @@ fn four_hundred_units_cross_the_largest_shipped_map() {
                 race: None,
             })
             .collect(),
+        ..Default::default()
     };
     let created = Instant::now();
     let mut world = World::new(content.clone(), &map, setup).unwrap_or_else(|e| panic!("{e}"));
@@ -346,6 +347,7 @@ fn a_group_sent_deep_into_water_on_mushroom_grove() {
             hero: None,
             race: None,
         }],
+        ..Default::default()
     };
     let fresh =
         || World::new(content.clone(), &map, setup.clone()).unwrap_or_else(|e| panic!("{e}"));

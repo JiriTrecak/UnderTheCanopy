@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 use serde_with::skip_serializing_none;
+use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -71,9 +72,29 @@ pub struct Slot {
     pub difficulty: Difficulty,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MatchSetup {
     pub seed: u32,
     pub slots: Vec<Slot>,
+    /// The map's options as the lobby chose them (`Match.GetOption`, D204); the map's
+    /// defaults for the rest.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub options: BTreeMap<String, String>,
+    /// Each player's persistent store as their own game read it (D203), by zero-based
+    /// player: every machine starts the match with all of them.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub stores: BTreeMap<u8, BTreeMap<String, crate::mission::sandbox::Scalar>>,
+}
+
+impl MatchSetup {
+    /// A match of `slots` with no options and no stores.
+    pub fn new(seed: u32, slots: Vec<Slot>) -> Self {
+        Self {
+            seed,
+            slots,
+            options: BTreeMap::new(),
+            stores: BTreeMap::new(),
+        }
+    }
 }

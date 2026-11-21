@@ -26,6 +26,7 @@ fn setup(players: usize) -> MatchSetup {
     MatchSetup {
         seed: 0x5eed,
         slots,
+        ..Default::default()
     }
 }
 

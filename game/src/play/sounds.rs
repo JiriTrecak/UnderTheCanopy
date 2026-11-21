@@ -180,7 +180,10 @@ impl MatchSounds {
                         audio.play_music(playlist);
                     }
                 }
-                CueKind::Ping { .. } | CueKind::Text { .. } => {}
+                CueKind::Ping { .. }
+                | CueKind::Text { .. }
+                | CueKind::Look { .. }
+                | CueKind::Select { .. } => {}
             }
         }
         self.cue = newest.max(Some(seen));

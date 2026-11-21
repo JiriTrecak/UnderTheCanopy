@@ -860,6 +860,7 @@ fn every_function_of_the_spec_is_exposed() {
         let mut host = Recorder(Vec::new());
         let result = sandbox::execute(
             &format!("{}()", function.name),
+            &Default::default(),
             &mission::shape(),
             &mut host,
         );

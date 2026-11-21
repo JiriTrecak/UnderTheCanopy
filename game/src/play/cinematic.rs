@@ -150,6 +150,7 @@ mod tests {
                     race: None,
                 })
                 .collect(),
+            ..Default::default()
         }
     }
 

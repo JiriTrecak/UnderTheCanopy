@@ -217,6 +217,7 @@ fn play(args: &Args, base: &Arc<Content>, mission: &Mission) -> Result<Played, S
     let setup = MatchSetup {
         seed: args.seed,
         slots,
+        ..Default::default()
     };
     let map = Arc::new(mission.map.clone());
     let mut world = World::new_campaign(content.clone(), &map, setup.clone(), &start)

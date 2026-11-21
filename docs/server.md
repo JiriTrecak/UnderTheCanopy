@@ -2,7 +2,7 @@
 
 `server/` is the multiplayer match server: the lobby (`/api/…`) and the lockstep relay (`/match/:id`, WebSocket). It also takes players' feedback reports and files them as issues in Linear ([Feedback](#feedback), D59). It never runs the game; it collects each player's commands and sends every tick's commands to all players. Players need the same game version (`ContentIdentity`), which the server checks before a match starts.
 
-It is the old game's TypeScript server moved here in the smallest form (D48): its own code (`index.ts`, `host.ts`, `room.ts`, `latency.ts`) unchanged apart from imports, plus `protocol.ts` and `rules.ts` with the few pieces of the old game it used. The protocol was frozen (D10) and is reopened once by D107 ([Protocol 2](#protocol-2)); `crates/net` is its client.
+It is the old game's TypeScript server moved here in the smallest form (D48): its own code (`index.ts`, `host.ts`, `room.ts`, `latency.ts`) unchanged apart from imports, plus `protocol.ts` and `rules.ts` with the few pieces of the old game it used. The protocol was frozen (D10), reopened by D107 ([Protocol 2](#protocol-2)) and by D204 for custom maps online ([Protocol 3](#protocol-3)); `crates/net` is its client.
 
 | File | What |
 |---|---|
@@ -23,7 +23,7 @@ just server          # installs node_modules and serves 127.0.0.1:8787 (PORT, BI
 
 `CANOPY_MATCH_SERVER=http://127.0.0.1:8787 just play` points the game at it. `npm run check` in `server/` type-checks it and `npm test` runs its tests; `just check` does both once `node_modules` exists. The network tests (`crates/net/tests/match_server.rs`, the game's `screens/net_tests.rs`) start this server and play matches against it. `old_lockstep.rs` checks the lockstep messages byte for byte against the old game's TypeScript code when the old repository is checked out beside this one.
 
-The server knows no content (D53): it passes each seat's race and hero on as chosen, checking only that they look like ids, and a seat without a choice plays the content's default race and its default hero. Clients list races and heroes from their own content and agree on content before a match starts. New action types need `protocol.ts` changed (and the protocol is frozen, D10).
+The server knows no content (D53): it passes each seat's race and hero on as chosen, checking only that they look like ids, and a seat without a choice plays the content's default race and its default hero. Clients list races and heroes from their own content and agree on content before a match starts. New action types need `protocol.ts` changed, and changing the protocol needs Jiri's agreement (it stays frozen between passes, D10).
 
 ## Lobby seats
 
@@ -52,7 +52,7 @@ The room view gives each seat `kind` (`open`, `closed`, `ai` or `human`), `team`
 D107 reopened the protocol for one pass; this is its contract. The Rust client is `crates/net` (`wire.rs`, `session.rs`); the server is `src/`. Everything not named here stays as it was.
 
 **Version and identity**
-- `POST /api/rooms` and `POST /api/rooms/:id/join` bodies carry `protocol: 2` and `playerId` (1–32 of `A–Z a–z 0–9 . _ -`). A body without `protocol: 2` is refused with **426** `{"error": "update_required", "message": "Update Under the Canopy to play online."}`; a bad `playerId` with 400 `bad_player_id`. `GET /api/health` adds `protocol: 2`.
+- `POST /api/rooms` and `POST /api/rooms/:id/join` bodies carry `protocol: 2` and `playerId` (1–32 of `A–Z a–z 0–9 . _ -`). A body without `protocol: 2` (or 3, [Protocol 3](#protocol-3)) is refused with **426** `{"error": "update_required", "message": "Update Under the Canopy to play online."}`; a bad `playerId` with 400 `bad_player_id`. `GET /api/health` adds `protocol: 2`.
 - The server logs the player id with every create, join, leave, drop and result. Room views show it on human seats (`playerId`).
 
 **Lobby**
@@ -94,6 +94,32 @@ D107 reopened the protocol for one pass; this is its contract. The Rust client i
 - Refusals are `error` messages: `INVALID_SEAT`, `INVALID_SPECTATOR_PLACES`, `INVALID_OBSERVER_DELAY`, `INVALID_KICK`, `SPECTATORS_FULL`, `DROP_REFUSED`, `PAUSE_REFUSED`, `RESUME_REFUSED`.
 - The game keeps the seat of a match under way in the user folder (`multiplayer-seat.json`) and offers **Rejoin your match** in Multiplayer while that match still plays; a deliberate leave or the match's end forgets it.
 
+## Protocol 3
+
+D204 reopened the protocol so custom maps with scripts play fully online; this is its contract. The Rust client is `crates/net`; the server is `src/`. Everything not named here stays as in protocol 2, and protocol 2 games keep playing on this server.
+
+**Version**
+- Create, join and `POST /api/queue` bodies carry `protocol: 3` or `protocol: 2`; anything else is refused with **426** `update_required` as before. `GET /api/health` reports `protocol: 3`.
+
+**Actions** (players' bundles may hold them; relayed like any action)
+- `{type: "interface", node, action, index?}`: a press in a map's own interface. `node` 1–160 characters, `action` 1–64, `index` an integer 0–1000.
+- `{type: "say", text}`: a chat line the map's script hears (chat commands such as `-repick`), 1–200 characters, relayed byte for byte. Plain `chat` is unchanged.
+
+**Lobby options** (a map's game options, chosen before the match)
+- `setOption {key, value}`, host only, while the lobby waits: `key` 1–64 and `value` 0–64 of `A–Z a–z 0–9 . _ -`; an empty value removes the option; at most 32. Everyone gets a `room` view.
+- Room view: `options` (key to value; absent when none). During a match it shows the config's.
+- Config: `options`, absent when none; frozen at start, kept by a restart. The server never checks options against the map.
+
+**Persistent stores** (what a map keeps for each player across matches, D203)
+- `setStore {store}` from any member while the lobby waits: any JSON object of at most 32768 bytes serialized, opaque to the server, or `null` to clear it. It stays with the member when they take another seat and is dropped when they spectate. Stores are never in the room view.
+- Config: `stores`, one per slot in slot order, the store of the human in that slot and `null` for computers and humans who sent none; absent when every one is null. Kept out of the slots (0.3.1 reads them strictly).
+- Rejoining players and spectators receive the same frozen config; a restart keeps the stores; a loaded save's config keeps the options and stores it had.
+
+**As built** (where the contract left room):
+- Refusals are `error` messages: `INVALID_OPTION` (a bad key or value, a 33rd key, a sender other than the host, a match under way) and `INVALID_STORE` (not an object or null, too large, a match under way). A queue's room refuses both as lobby messages (`LOBBY_REFUSED`); its configs carry neither.
+- Options are listed in key order. A spectator may send a store too; it counts once they take a seat, until they spectate again.
+- The config stays `v: 2`; the save parser keeps a saved config's `options` and `stores` only when they are well formed (`stores` one per slot).
+
 ## Ladder
 
 The public face of ranked play ([D107](decisions.md)): a website under `/ladder` with the season, the best players of each race, the league distribution, per-race leaderboards, player profiles and recent matches with their replays. The pages are rendered on the server (no scripts) and styled with Tailwind's zinc palette; race accents come from the races table, leagues have cool neutral colours.
@@ -126,7 +152,7 @@ D107's ranked and unranked 1v1 queues. The Rust client is `crates/net` (`queue.r
 
 **Routes**
 - `GET /api/queue`: `{pool: [{id, name}], races: [{id, name}], searching: {ranked, unranked}}`. The pool is the ladder's maps marked for it (`npm run ladder-pool -- <map ids>`; the seed marks its maps); races are the ladder's.
-- `POST /api/queue` with `{protocol: 2, playerId, name, mode: "ranked" | "unranked", race: <race id> | "random", veto?: <map id>}` → `{ticket}`. Version and Player ID are checked as for rooms (426, 400 `bad_player_id`); 400 `bad_mode`, `bad_race`, `bad_veto` (not in the pool), 503 `no_pool` (an empty pool). A Player ID already searching replaces its old ticket.
+- `POST /api/queue` with `{protocol: 2 | 3, playerId, name, mode: "ranked" | "unranked", race: <race id> | "random", veto?: <map id>}` → `{ticket}`. Version and Player ID are checked as for rooms (426, 400 `bad_player_id`); 400 `bad_mode`, `bad_race`, `bad_veto` (not in the pool), 503 `no_pool` (an empty pool). A Player ID already searching replaces its old ticket.
 - `GET /api/queue/:ticket` → `{state: "searching", seconds, range}` (`range`: the rating difference accepted now), or `{state: "matched", token, room, you}` (the same as joining a room). 404 once the ticket is unknown. Clients poll about once a second; a searching ticket not asked for 15 s is dropped; a matched one stays readable 60 s.
 - `DELETE /api/queue/:ticket` → 204: stops searching (a matched ticket is not undone).
 

@@ -90,6 +90,7 @@ fn setup_for(players: u8) -> MatchSetup {
                 race: None,
             })
             .collect(),
+        ..Default::default()
     }
 }
 

@@ -167,6 +167,7 @@ fn play(
                 race: Some(races[i].to_string()),
             })
             .collect(),
+        ..Default::default()
     };
     let mut world =
         World::new(content, &map, setup).unwrap_or_else(|e| panic!("{}: {e}", map.name));

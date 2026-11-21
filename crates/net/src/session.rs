@@ -77,7 +77,7 @@ pub enum Event {
     Room(RoomView),
     /// The match is set: build the world from [`MatchConfig::setup`].
     Started {
-        config: MatchConfig,
+        config: Box<MatchConfig>,
         you: ClientIdentity,
     },
     /// Every player is loaded; commits follow from `tick`.
@@ -554,6 +554,20 @@ impl Session {
         self.message(ClientMsg::DropPlayer { player });
     }
 
+    /// `setOption` (host, lobby): one of the map's options; an empty value removes it.
+    pub fn set_option(&self, key: &str, value: &str) {
+        self.message(ClientMsg::SetOption {
+            key: key.into(),
+            value: value.into(),
+        });
+    }
+
+    /// `setStore` (lobby): this player's persistent store for the room's map, sent again
+    /// whenever the seat changes.
+    pub fn set_store(&self, store: Option<serde_json::Value>) {
+        self.message(ClientMsg::SetStore { store });
+    }
+
     /// `startMatch` (host): over the socket, behind this seat's last selection.
     pub fn start_match(&self) {
         self.message(ClientMsg::StartMatch);
@@ -922,7 +936,10 @@ impl Session {
                 self.empty_through = 0;
                 self.identity = None;
                 self.phase = Phase::Loading;
-                self.events.push(Event::Started { config, you });
+                self.events.push(Event::Started {
+                    config: Box::new(config),
+                    you,
+                });
             }
             ServerMsg::Go { tick } => {
                 if matches!(self.phase, Phase::Loading | Phase::Starting) {
@@ -1066,6 +1083,7 @@ mod tests {
                     race: None,
                 })
                 .collect(),
+            ..Default::default()
         }
     }
 
@@ -1159,6 +1177,8 @@ mod tests {
             company: None,
             observer_delay: 0,
             queue: None,
+            options: Default::default(),
+            stores: None,
         };
         let send = |message: ServerMsg| from.send(FromIo::Message(Box::new(message))).unwrap();
         send(ServerMsg::Start {
@@ -1227,6 +1247,8 @@ mod tests {
             company: None,
             observer_delay: 0,
             queue: None,
+            options: Default::default(),
+            stores: None,
         };
         let send = |message: ServerMsg| from.send(FromIo::Message(Box::new(message))).unwrap();
         send(ServerMsg::Start {

@@ -132,9 +132,22 @@ impl World {
         let terrain = Arc::new(compile(map, &catalog)?);
         let mut combat = combat::Runtime::new(&catalog, map, &setup).map_err(SetupError)?;
         let mut state = State::new(setup.seed);
-        let mission = mission_runtime(map, &setup)?;
+        let mission = mission_runtime(map, &setup, &terrain)?;
         if mission.is_some() {
-            state.mission = Some(mission::MissionState::default());
+            let mut m = mission::MissionState::default();
+            for option in map.mission.iter().flat_map(|m| &m.options) {
+                let chosen = setup.options.get(&option.id).map(String::as_str);
+                m.options
+                    .insert(option.id.clone(), option.resolve(chosen).to_string());
+            }
+            state.mission = Some(m);
+            // Every player's persistent store, as their own game read it (D203).
+            for (&player, entries) in &setup.stores {
+                let dropped = mission::load_persistent(&mut state, player, entries.clone());
+                if dropped > 0 {
+                    tracing::warn!(player, dropped, "persistent values left out");
+                }
+            }
         }
         let placements = spawn::placements(map, &catalog, &terrain, &setup).map_err(SetupError)?;
         spawn::validate(&catalog, &terrain, &setup, &placements.list).map_err(SetupError)?;
@@ -479,6 +492,25 @@ impl World {
         &self.terrain
     }
 
+    /// Every copy of the teams follows the script's alliances (D204): combat, movement,
+    /// vision's alliance and the script's own.
+    fn apply_alliances(&mut self) {
+        let teams = crate::teams::Teams::new(&self.setup).with_alliances(&self.state.alliances);
+        self.combat.teams = teams.clone();
+        self.motion.teams = teams.clone();
+        self.vision.set_alliance(teams.clone());
+        if let Some(m) = &mut self.mission {
+            let mut script = (*m.script).clone();
+            script.teams = teams;
+            m.script = Arc::new(script);
+        }
+    }
+
+    /// Who is allied now: the lobby's teams with a script's alliances (D204).
+    pub fn combat_teams(&self) -> &crate::teams::Teams {
+        &self.combat.teams
+    }
+
     pub fn setup(&self) -> &MatchSetup {
         &self.setup
     }
@@ -545,20 +577,6 @@ impl World {
                 self.ai.forbid(player, locked.iter().cloned().collect());
             }
         }
-    }
-
-    /// Hands the script player `player`'s persistent store (D203) before the first tick:
-    /// the game read it from the player's file. Returns how many values it left out.
-    /// Refused once the match has begun, when every machine must already hold it.
-    pub fn load_persistent(
-        &mut self,
-        player: u8,
-        entries: BTreeMap<String, crate::mission::sandbox::Scalar>,
-    ) -> Result<usize, &'static str> {
-        if self.state.tick > 0 {
-            return Err("the match has begun");
-        }
-        Ok(mission::load_persistent(&mut self.state, player, entries))
     }
 
     /// Player `player`'s persistent store as the match leaves it, when one was loaded.
@@ -783,6 +801,54 @@ impl World {
         if let Some(mission) = &mut self.mission {
             let _s = step!("mission");
             let placed = mission.tick(&mut self.state, &self.catalog);
+            let realigned = mission
+                .effects()
+                .iter()
+                .any(|e| matches!(e, mission::MissionEffect::Alliance { .. }));
+            // Doodads the script hid or showed open or close their ground (D204).
+            if mission
+                .effects()
+                .iter()
+                .any(|e| matches!(e, mission::MissionEffect::Doodad { .. }))
+            {
+                self.motion.spatial.hide_doodads(&self.state.hidden_doodads);
+            }
+            // Statuses the script gave or took (D204) need the abilities' context.
+            for effect in mission.effects() {
+                match effect {
+                    mission::MissionEffect::Status {
+                        target,
+                        source,
+                        ability,
+                        status,
+                        rank,
+                        ticks,
+                    } => {
+                        abilities::program::script_status(
+                            &mut ctx!(),
+                            &mut self.state,
+                            *source,
+                            *target,
+                            *ability,
+                            *rank,
+                            status,
+                            *ticks,
+                        );
+                    }
+                    mission::MissionEffect::Unstatus {
+                        target,
+                        ability,
+                        status,
+                    } => abilities::program::script_unstatus(
+                        &mut ctx!(),
+                        &mut self.state,
+                        *target,
+                        *ability,
+                        status.as_deref(),
+                    ),
+                    _ => {}
+                }
+            }
             // Entities the script removed (`remove`, D198) leave as a defeated player's do.
             let removed: Vec<String> = mission
                 .effects()
@@ -805,6 +871,9 @@ impl World {
             self.motion.spatial.sync_static(&self.state);
             if placed {
                 self.motion.spatial.sync_bodies(&self.state);
+            }
+            if realigned {
+                self.apply_alliances();
             }
         }
         // Step 10b: the mission's computer players (campaign AI); cinematic mode holds
@@ -980,6 +1049,7 @@ impl World {
             } => {
                 return mission::interface_action(&mut self.state, owner, node, action, *index);
             }
+            Action::Say { text } => return mission::said(&mut self.state, owner, text),
             _ => {}
         }
         if let Some(reason) = mission::blocks_commands(&self.state) {
@@ -1363,7 +1433,7 @@ impl World {
         let terrain = Arc::new(compile(map, &catalog)?);
         let mut combat = combat::Runtime::new(&catalog, map, &save.setup).map_err(SetupError)?;
         combat.limits.level_cap = level_cap(&save.state);
-        let mission = mission_runtime(map, &save.setup)?;
+        let mission = mission_runtime(map, &save.setup, &terrain)?;
         if mission.is_some() != save.state.mission.is_some() {
             return Err(SetupError(
                 "the save does not match the map's mission".into(),
@@ -1421,6 +1491,14 @@ impl World {
             campaign,
             applied: Vec::new(),
         };
+        // A script's alliances and hidden doodads hold (D204).
+        if !world.state.alliances.is_empty() {
+            world.apply_alliances();
+        }
+        world
+            .motion
+            .spatial
+            .hide_doodads(&world.state.hidden_doodads);
         world.sync_ai_tech();
         world.prepare_ai();
         Ok(world)
@@ -1547,9 +1625,10 @@ fn level_cap(state: &State) -> Option<u32> {
 fn mission_runtime(
     map: &UtcMap,
     setup: &MatchSetup,
+    terrain: &crate::terrain::Terrain,
 ) -> Result<Option<mission::Runtime>, SetupError> {
     let script = mission::Script::new(map, setup).map_err(SetupError)?;
-    Ok(script.map(|s| mission::Runtime::new(Arc::new(s))))
+    Ok(script.map(|s| mission::Runtime::new(Arc::new(s.with_doodads(terrain.doodads())))))
 }
 
 pub const SAVE_VERSION: u32 = 1;

@@ -22,6 +22,9 @@ pub struct Scene {
     pub stamps: Vec<Stamp>,
     /// Resource placements from harvestable objects, in object order.
     pub resources: Vec<Placement>,
+    /// Where the stamps projected from scenery objects begin in `stamps` (the doodads
+    /// scripts may hide, D204).
+    pub first_object: usize,
 }
 
 /// Projects the map's visible scenery objects. Fails on an object whose asset has no
@@ -34,6 +37,7 @@ pub fn project(map: &UtcMap, landscape: &[LandscapeAsset]) -> Result<Scene, Stri
     let mut scene = Scene {
         stamps: map.stamps.clone(),
         resources: Vec::new(),
+        first_object: map.stamps.len(),
     };
     for object in map.authoring.objects.iter().filter(|o| o.visible) {
         let asset = index

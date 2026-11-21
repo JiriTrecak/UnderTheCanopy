@@ -106,7 +106,7 @@ mod tests {
         );
         assert_eq!(
             serde_json::to_value(&body).unwrap(),
-            json!({"protocol": 2, "playerId": "Jiri1", "name": "Jiri", "mode": "ranked", "race": "random", "veto": "test-match"})
+            json!({"protocol": 3, "playerId": "Jiri1", "name": "Jiri", "mode": "ranked", "race": "random", "veto": "test-match"})
         );
         let info: QueueInfo = serde_json::from_value(json!({
             "pool": [{"id": "test-match", "name": "Frozen Dream"}],

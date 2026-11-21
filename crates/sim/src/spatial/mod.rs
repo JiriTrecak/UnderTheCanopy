@@ -229,6 +229,8 @@ pub struct Spatial {
     pub tuning: crate::movement::tuning::Tuning,
     /// Per node: walkable terrain (or deck) not covered by a building or resource.
     walk: Vec<bool>,
+    /// Ground cells hidden doodads no longer close (D204); empty when none.
+    opened: Vec<bool>,
     occupancy: Occupancy,
     /// Static blocker signatures by entity id, to detect changes (ids are dense, so a
     /// vector beats a map when every tree on a forest map is checked several times a tick).
@@ -313,6 +315,7 @@ impl Spatial {
             size,
             profiles,
             walk,
+            opened: Vec::new(),
             occupancy,
             statics: Vec::new(),
             static_count: 0,
@@ -750,6 +753,42 @@ impl Spatial {
         }
     }
 
+    /// Opens the ground hidden doodads closed and closes again what shown ones close
+    /// (D204): a cell opens when every stamp closing it is hidden.
+    pub fn hide_doodads(&mut self, hidden: &std::collections::BTreeSet<String>) {
+        if hidden.is_empty() && self.opened.is_empty() {
+            return;
+        }
+        let d = self.terrain.doodad_cells();
+        let cells = (self.size * self.size) as usize;
+        let mut counts: BTreeMap<u32, u8> = BTreeMap::new();
+        for id in hidden {
+            for &c in d.closes.get(id).into_iter().flatten() {
+                let n = counts.entry(c).or_default();
+                *n = n.saturating_add(1);
+            }
+        }
+        let mut open = if counts.is_empty() {
+            Vec::new()
+        } else {
+            vec![false; cells]
+        };
+        for (&c, &n) in &counts {
+            let i = c as usize;
+            open[i] = d.open.get(i).copied().unwrap_or(false) && d.closers[i] <= n;
+        }
+        let was = |i: usize| self.opened.get(i).copied().unwrap_or(false);
+        let now = |i: usize| open.get(i).copied().unwrap_or(false);
+        let changed: Vec<u32> = (0..cells)
+            .filter(|&i| was(i) != now(i))
+            .map(|i| i as u32)
+            .collect();
+        self.opened = open;
+        if !changed.is_empty() {
+            self.invalidate(&changed);
+        }
+    }
+
     /// Whether two nodes lie in one walkable region (old `sectors.connected`).
     pub fn connected(&mut self, a: u32, b: u32) -> bool {
         let topo = Topo {
@@ -769,6 +808,7 @@ impl Spatial {
                 Some(s) => s.walkable(node),
                 None => self.terrain.walkable(node as usize),
             };
+            let base = base || self.opened.get(node as usize).copied().unwrap_or(false);
             let walk = base && !self.occupancy.blocked(node);
             opened |= walk && !self.walk[node as usize];
             self.walk[node as usize] = walk;

@@ -121,6 +121,31 @@ pub fn options(ui: &mut Ui, path: &str, options: &[String], selected: usize) {
     }
 }
 
+/// A map's options (D204) under `path` (a list of `name` and `choice`): each showing the
+/// choice `chosen` holds, else its default; changeable when `enabled`.
+pub fn map_options(
+    ui: &mut Ui,
+    path: &str,
+    options: &[canopy_content::map::package::SummaryOption],
+    chosen: &std::collections::BTreeMap<String, String>,
+    enabled: bool,
+) {
+    if let Some(list) = find(ui, path) {
+        ui.set_count(list, options.len());
+    }
+    for (i, option) in options.iter().enumerate() {
+        let base = format!("{path}/{i}");
+        text(ui, &format!("{base}/name"), &option.name);
+        let names: Vec<String> = option.choices.iter().map(|c| c.1.clone()).collect();
+        let at = chosen
+            .get(&option.id)
+            .and_then(|c| option.choices.iter().position(|x| &x.0 == c))
+            .unwrap_or(0);
+        self::options(ui, &format!("{base}/choice"), &names, at);
+        self::enabled(ui, &format!("{base}/choice"), enabled && names.len() > 1);
+    }
+}
+
 /// `"{w} × {h} C · {n} players"` (old map meta).
 /// A map's side in squares of 4 m (Warcraft's cells), as the menus show sizes
 /// (`160 × 160 C`).

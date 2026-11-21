@@ -253,6 +253,7 @@ fn sample_mission(portrait: canopy_content::Id) -> canopy_sim::view::MissionView
         animations: Vec::new(),
         ui: Vec::new(),
         bound: Default::default(),
+        hidden_doodads: Vec::new(),
         error: None,
     }
 }
@@ -317,6 +318,7 @@ pub fn run(
     if let Some(group) = only {
         match group {
             "main-menu" => rig.shoot("main-menu")?,
+            "skirmish" => skirmish(&mut rig)?,
             "releases" => releases(&mut rig)?,
             "multiplayer" => multiplayer(&mut rig)?,
             "editor" => editor(&mut rig, &paths)?,
@@ -2499,6 +2501,12 @@ fn skirmish(rig: &mut Rig) -> Result<()> {
                 repeat: false,
             });
         }
+    }
+    // A map with options (D204): their dropdowns under the players.
+    if let Some(i) = maps.iter().position(|m| !m.options.is_empty()) {
+        rig.game.skirmish.choose_map(&data, i);
+        rig.settle(0.4);
+        rig.shoot("skirmish-options")?;
     }
     rig.game.apply(Intent::Back);
     Ok(())

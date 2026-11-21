@@ -134,7 +134,7 @@ pub struct Motion {
     /// Statuses and items decide stuns, roots and speed.
     catalog: Arc<Catalog>,
     /// Who cooperates in traffic: same-team units negotiate and yield to each other.
-    teams: Teams,
+    pub teams: Teams,
     units: Vec<EntityId>,
     ground: CellSet,
     air: CellSet,

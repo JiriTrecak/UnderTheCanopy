@@ -150,6 +150,7 @@ pub fn setup(lab: &Lab) -> MatchSetup {
                 race: None,
             })
             .collect(),
+        ..Default::default()
     }
 }
 

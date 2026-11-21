@@ -415,6 +415,7 @@ impl Session {
             canopy_scene::live::Setup {
                 colors,
                 tree_slots: Default::default(),
+                doodad_slots: Default::default(),
                 statics: 0,
                 surface: Default::default(),
             },

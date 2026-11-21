@@ -286,6 +286,9 @@ pub struct Play {
     pub chat_open: bool,
     /// The player's own lines show at once (no chat server echoes them: single player).
     pub echo_chat: bool,
+    /// The map has a script: the player's chat lines go to it too, as commands
+    /// (`ChatMessage`, D204).
+    pub scripted: bool,
     /// The player's name in the chat.
     pub name: Option<String>,
     /// The engine's shortcuts as the player bound them.
@@ -351,6 +354,7 @@ impl Play {
             chat: Vec::new(),
             chat_open: false,
             echo_chat: true,
+            scripted: false,
             name: None,
             keymap: Keymap::default(),
             always_health_bars: false,
@@ -2055,6 +2059,12 @@ impl Play {
                 )
             });
             self.hear(name, [0xcc, 0xcc, 0xcc], &text);
+        }
+        if self.scripted && self.know.me.is_some() {
+            let said = canopy_sim::mission::MAX_SAID;
+            self.press(Action::Say {
+                text: text.chars().take(said).collect(),
+            });
         }
         self.events.push(Event::Chat(text));
     }

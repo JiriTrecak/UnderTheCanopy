@@ -139,6 +139,17 @@ pub struct State {
     /// their human allies command their colony.
     #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
     pub away: std::collections::BTreeSet<u8>,
+    /// Scenery objects a script hid (`Doodad.SetVisible`, D204), by id: not drawn, and the
+    /// ground they closed is open.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
+    pub hidden_doodads: std::collections::BTreeSet<String>,
+    /// Alliances a script set over the lobby's teams (`Player.SetAlliance`, D204).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub alliances: Vec<crate::teams::Alliance>,
+    /// Players who see what another sees (`Player.ShareVision`, D204): `(giver, receiver)`,
+    /// ascending.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub shared_vision: Vec<(u8, u8)>,
 }
 
 /// A player's ping on the map, seen by their team.
@@ -179,6 +190,9 @@ impl State {
             campaign: None,
             tech: BTreeMap::new(),
             away: Default::default(),
+            hidden_doodads: Default::default(),
+            alliances: Vec::new(),
+            shared_vision: Vec::new(),
         }
     }
 

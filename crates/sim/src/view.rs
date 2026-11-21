@@ -181,6 +181,8 @@ pub struct MissionView {
     pub ui: Vec<crate::mission::ui::Setting>,
     /// What each bound node shows now (`UI.Bind`), by its path.
     pub bound: BTreeMap<String, Bound>,
+    /// Scenery objects the script hid (`Doodad.SetVisible`), sorted.
+    pub hidden_doodads: Vec<String>,
 }
 
 /// A bound node's live value: its text (a key or words) and a bar's fill.
@@ -680,6 +682,7 @@ fn mission(
         animations,
         ui,
         bound,
+        hidden_doodads: state.hidden_doodads.iter().cloned().collect(),
         objective: m.objective.clone(),
         objectives: m.objective_states.clone(),
         dialogue: m.dialogue.clone(),

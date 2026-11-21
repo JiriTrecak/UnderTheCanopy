@@ -79,6 +79,7 @@ base/
 │  └─ water/
 ├─ assets/                 one folder per asset (see Assets)
 ├─ text/en/                every player-facing string, keyed (D96; skill canopy-packages)
+├─ scripts/                Lua libraries map scripts `require` (D205)
 ├─ campaigns/              <name>.utcc
 └─ maps/                   e.g. skirmish/frozen-dream.utcm
 ```

@@ -169,6 +169,7 @@ fn world(content: &Arc<Content>, race: &str, worker: &Id, extra: usize) -> World
             hero: None,
             race: Some(race.to_string()),
         }],
+        ..Default::default()
     };
     World::new(content.clone(), &map, setup).unwrap_or_else(|e| panic!("{e}"))
 }

@@ -30,6 +30,20 @@ pub struct Teams {
     teams: Vec<u8>,
     /// Slot owners, ascending.
     owners: Vec<Owner>,
+    /// Pairs of players a map script made allies (`true`) or enemies whatever their teams
+    /// (D204), `(lower, higher)`, ascending.
+    overrides: Vec<(u8, u8, bool)>,
+}
+
+/// A map script's alliance between two players (`Player.SetAlliance`, D204), kept in the
+/// state; `a` below `b`.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
+pub struct Alliance {
+    pub a: u8,
+    pub b: u8,
+    pub allied: bool,
 }
 
 impl Teams {
@@ -62,7 +76,15 @@ impl Teams {
             slots,
             teams,
             owners,
+            overrides: Vec::new(),
         }
+    }
+
+    /// These teams with a map script's alliances over them (D204): sight groups stay.
+    pub fn with_alliances(mut self, alliances: &[Alliance]) -> Self {
+        self.overrides = alliances.iter().map(|a| (a.a, a.b, a.allied)).collect();
+        self.overrides.sort_unstable();
+        self
     }
 
     /// Sight groups: these teams, except that each of `private` (players) sees on its own,
@@ -92,6 +114,7 @@ impl Teams {
             slots,
             teams,
             owners: self.owners.clone(),
+            overrides: self.overrides.clone(),
         }
     }
 
@@ -125,6 +148,19 @@ impl Teams {
         if a == b {
             return Relation::Own;
         }
+        if let (Owner::Player(x), Owner::Player(y)) = (a, b)
+            && let Ok(i) = self
+                .overrides
+                .binary_search_by_key(&(x.min(y), x.max(y)), |o| (o.0, o.1))
+            && self.team_of(a).is_some()
+            && self.team_of(b).is_some()
+        {
+            return if self.overrides[i].2 {
+                Relation::Ally
+            } else {
+                Relation::Enemy
+            };
+        }
         match (self.team_of(a), self.team_of(b)) {
             (Some(x), Some(y)) if x == y => Relation::Ally,
             (Some(_), Some(_)) => Relation::Enemy,
@@ -157,7 +193,11 @@ mod tests {
                 race: None,
             })
             .collect();
-        MatchSetup { seed: 1, slots }
+        MatchSetup {
+            seed: 1,
+            slots,
+            ..Default::default()
+        }
     }
 
     #[test]

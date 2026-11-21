@@ -816,6 +816,10 @@ pub fn resolve_casters(ctx: &mut Ctx, state: &mut State) {
                 c.cooldowns.insert(p.ability, tick + p.cooldown_ticks);
             }
             set_pending(state, id, p.clone());
+            if ctx.suppress == 0 {
+                let ability = &ctx.ability(p.ability).id;
+                crate::mission::record_cast(state, id, ability, p.target, p.point);
+            }
             let mark = mark_of(ctx, state, &p, &access.actor);
             super::emit(
                 ctx,

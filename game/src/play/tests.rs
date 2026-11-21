@@ -1751,6 +1751,7 @@ fn a_maps_interface_builds_beside_the_games_and_answers_presses() {
             ),
         ],
         bound: Default::default(),
+        hidden_doodads: Vec::new(),
         error: None,
     };
     interface.update(&mut ui, &content, Some(&mission), &mut |_| {});

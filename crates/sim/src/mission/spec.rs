@@ -72,6 +72,13 @@ pub const FUNCTIONS: &[Function] = &[
         "The player's (or team's) side loses; player 1's when absent.",
     ),
     f(
+        "Match.GetOption",
+        Q,
+        "id: string",
+        "string?",
+        "The choice the lobby made for one of the map's options (its default when none); nil for an option the map does not declare.",
+    ),
+    f(
         "Match.IsCampaign",
         Q,
         "",
@@ -177,6 +184,48 @@ pub const FUNCTIONS: &[Function] = &[
         "player: Player, filter?: table",
         "{Unit}",
         "The player's units matching a filter (see Unit.Find).",
+    ),
+    f(
+        "Player.AddResearch",
+        S,
+        "player: Player, research: id",
+        "",
+        "The player knows a research as if finished: its stat bonuses and ranks apply to their units. Maps change stats this way.",
+    ),
+    f(
+        "Player.RemoveResearch",
+        S,
+        "player: Player, research: id",
+        "",
+        "The player loses a research and its bonuses.",
+    ),
+    f(
+        "Player.HasResearch",
+        Q,
+        "player: Player, research: id",
+        "boolean",
+        "Whether the player knows the research.",
+    ),
+    f(
+        "Player.SetAlliance",
+        S,
+        "player: Player, other: Player, alliance: Enum.Alliance",
+        "",
+        "Makes two players allies or enemies whatever their teams, or (Team) as the lobby set them. Victory still counts the lobby's teams.",
+    ),
+    f(
+        "Player.GetAlliance",
+        Q,
+        "player: Player, other: Player",
+        "Enum.Alliance",
+        "How two players stand: Ally (or the same player), Enemy or Neutral.",
+    ),
+    f(
+        "Player.ShareVision",
+        S,
+        "player: Player, other: Player, on: boolean",
+        "",
+        "The other player sees what the player sees, or stops.",
     ),
     // Team.
     f(
@@ -499,6 +548,62 @@ pub const FUNCTIONS: &[Function] = &[
         "Attack-moves through the regions in turn (a lane).",
     ),
     f(
+        "Unit.IssueCast",
+        S,
+        "unit: Unit, binding: string, target?: Unit|number, y?: number",
+        "",
+        "Orders an ability by its binding on the unit: at a unit, a point (x, y), or itself when no target; the unit walks into range first.",
+    ),
+    f(
+        "Unit.GetAbilityRank",
+        Q,
+        "unit: Unit, binding: string",
+        "integer",
+        "The rank learned of the ability (0: not learned).",
+    ),
+    f(
+        "Unit.SetAbilityRank",
+        S,
+        "unit: Unit, binding: string, rank: integer",
+        "",
+        "Sets the rank learned of the ability, 0 to its last.",
+    ),
+    f(
+        "Unit.GetCooldown",
+        Q,
+        "unit: Unit, ability: id",
+        "number",
+        "Seconds until the ability is ready again (0: ready).",
+    ),
+    f(
+        "Unit.ResetCooldown",
+        S,
+        "unit: Unit, ability?: id",
+        "",
+        "Makes the ability ready again, or all of the unit's.",
+    ),
+    f(
+        "Unit.AddStatus",
+        S,
+        "unit: Unit, ability: id, status: string, options?: table",
+        "",
+        "Puts one of an ability's statuses on the unit, friend or foe (options seconds, rank, source).",
+    ),
+    f(
+        "Unit.RemoveStatus",
+        S,
+        "unit: Unit, ability: id, status?: string",
+        "",
+        "Takes the ability's status off the unit, or all of its statuses.",
+    ),
+    f(
+        "Unit.HasStatus",
+        Q,
+        "unit: Unit, ability: id, status?: string",
+        "boolean",
+        "Whether the unit holds the ability's status, or any of its statuses.",
+    ),
+    f(
         "Unit.IsTurning",
         Q,
         "unit?: Unit",
@@ -624,6 +729,71 @@ pub const FUNCTIONS: &[Function] = &[
         "key: string, value: any",
         "",
         "Keeps a value (nil removes it): numbers, text, booleans, handles, lists and tables of them.",
+    ),
+    f(
+        "Camera.Focus",
+        S,
+        "players: Player|Team|{Player}, x: number, y: number",
+        "",
+        "Moves those players' cameras to a point, once (during play, not a scene's shot).",
+    ),
+    f(
+        "Selection.Set",
+        S,
+        "players: Player|Team|{Player}, units: {Unit}",
+        "",
+        "Selects the units for those players, once ({} clears their selection).",
+    ),
+    // Doodad.
+    f(
+        "Doodad.Get",
+        Q,
+        "id: string",
+        "Doodad?",
+        "A scenery object of the map by its id; nil when there is none.",
+    ),
+    f(
+        "Doodad.Find",
+        Q,
+        "filter?: table",
+        "{Doodad}",
+        "Scenery objects: filter near {x, y, radius} (nearest first), assets, limit (at most 100).",
+    ),
+    f(
+        "Doodad.GetPosition",
+        Q,
+        "doodad: Doodad",
+        "number, number",
+        "Its cell, x and y.",
+    ),
+    f(
+        "Doodad.GetAsset",
+        Q,
+        "doodad: Doodad",
+        "id",
+        "Its scenery asset.",
+    ),
+    f(
+        "Doodad.IsVisible",
+        Q,
+        "doodad: Doodad",
+        "boolean",
+        "Whether it shows.",
+    ),
+    f(
+        "Doodad.SetVisible",
+        S,
+        "doodad: Doodad, visible: boolean",
+        "",
+        "Shows or hides it; hidden, the ground it blocked is open (a fallen gate, a cleared rockslide).",
+    ),
+    // Vision.
+    f(
+        "Vision.Reveal",
+        S,
+        "audience: Audience, x: number, y: number, radius: number, seconds: number, options?: table",
+        "",
+        "Shows an area to players for a while (options detect: concealed units too; terrain = false: see over cliffs).",
     ),
     // PersistentStore.
     f(
@@ -1028,6 +1198,12 @@ pub const ENUMS: &[(&str, &[&str])] = &[
             "UIAction",
             "ObjectiveChanged",
             "MatchEnded",
+            "ChatMessage",
+            "UnitDamaged",
+            "AbilityCast",
+            "ResearchCompleted",
+            "UnitTrained",
+            "ConstructionFinished",
             "Custom",
         ],
     ),
@@ -1037,6 +1213,7 @@ pub const ENUMS: &[(&str, &[&str])] = &[
     ("Shot", &["Single", "Over", "Two", "Wide"]),
     ("Side", &["Left", "Right"]),
     ("Audience", &["All"]),
+    ("Alliance", &["Ally", "Enemy", "Team", "Neutral"]),
 ];
 
 /// The events and their payload fields (docs, the editor's completion).
@@ -1070,6 +1247,27 @@ pub const EVENTS: &[(&str, &str)] = &[
     ),
     ("ObjectiveChanged", "id: string, state: Enum.Objective"),
     ("MatchEnded", "winners: {Player}"),
+    ("ChatMessage", "player: Player, text: string"),
+    (
+        "UnitDamaged",
+        "unit: Unit, owner: Player, definition: id, amount: integer, source?: Unit, sourceOwner?: Player",
+    ),
+    (
+        "AbilityCast",
+        "unit: Unit, owner: Player, ability: id, target?: Unit, x: number, y: number",
+    ),
+    (
+        "ResearchCompleted",
+        "player: Player, research: id, building: Unit",
+    ),
+    (
+        "UnitTrained",
+        "unit: Unit, owner: Player, definition: id, building: Unit",
+    ),
+    (
+        "ConstructionFinished",
+        "unit: Unit, owner: Player, definition: id",
+    ),
     ("Custom", "name: string, data: any"),
 ];
 
@@ -1103,6 +1301,9 @@ pub const NAMESPACES: &[(&str, &str)] = &[
         "Handlers (`Event.On`, the script's top level only) and the script's own events.",
     ),
     ("Store", "What the script keeps between runs."),
+    ("Vision", "What players see."),
+    ("Doodad", "The map's scenery objects."),
+    ("Selection", "What players have selected."),
     (
         "PersistentStore",
         "What the map keeps for each player across matches.",
@@ -1131,7 +1332,7 @@ pub const NAMESPACES: &[(&str, &str)] = &[
 ];
 
 /// The handle kinds whose namespace's functions are their methods.
-const HANDLES: [&str; 5] = ["Unit", "Player", "Team", "Region", "Timer"];
+const HANDLES: [&str; 6] = ["Unit", "Player", "Team", "Region", "Timer", "Doodad"];
 
 /// One `name: Type` (or `name?: Type`) of a signature.
 fn fields(signature: &str) -> Vec<(&str, bool, &str)> {

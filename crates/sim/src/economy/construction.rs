@@ -757,6 +757,7 @@ pub fn advance_construct(ctx: &mut Ctx, id: u32) {
     let b = ctx.state.entities.get_mut(site).expect("site");
     b.construction = None;
     b.ready_tick = tick + 1;
+    crate::mission::record_constructed(ctx.state, ctx.catalog, site);
     if let Some(u) = ctx
         .state
         .entities

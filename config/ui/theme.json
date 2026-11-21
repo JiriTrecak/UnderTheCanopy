@@ -490,6 +490,7 @@
     "sk-player-name": { "font": "14px/1.2 serif", "color": "#e6dcc5" },
     "sk-player-sub": { "font": "11px/1.2 ui", "color": "#8f9f9a" },
     "sk-selects": { "display": "grid", "grid-template-columns": "repeat(2, minmax(0, 1fr))", "gap": "6px" },
+    "sk-option": { "display": "flex", "flex-direction": "column", "gap": "2px" },
     "sk-select": {
       "padding": "5px 8px", "background": "#101a1c", "color": "#e6dcc5", "border": "1px solid #65727377", "font": "12px/1.2 ui", "gap": "6px",
       ":hover": { "border-color": "#a58d5f" }, ":focus": { "outline": "2px solid #dcc295", "outline-offset": "1px" }, ":disabled": { "opacity": "0.45" }

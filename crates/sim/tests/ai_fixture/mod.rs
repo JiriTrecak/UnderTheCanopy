@@ -604,6 +604,7 @@ pub fn setup(both: bool) -> MatchSetup {
                 race: None,
             })
             .collect(),
+        ..Default::default()
     }
 }
 

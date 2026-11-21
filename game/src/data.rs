@@ -42,6 +42,8 @@ pub struct MapEntry {
     /// Pack entry of the preview image.
     pub preview: Option<String>,
     pub playable: bool,
+    /// Choices the map offers before the match (D204).
+    pub options: Vec<canopy_content::map::package::SummaryOption>,
 }
 
 impl MapEntry {
@@ -86,6 +88,7 @@ impl MapEntry {
             mission: false,
             campaign: None,
             autoplay: s.autoplay,
+            options: s.options.clone(),
             preview,
             playable,
             file,

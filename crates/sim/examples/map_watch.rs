@@ -23,6 +23,8 @@ struct Args {
     seed: u32,
     races: Vec<String>,
     seats: Option<usize>,
+    /// The map's options (`--option heroes=random`).
+    options: std::collections::BTreeMap<String, String>,
 }
 
 fn args() -> Result<Args, String> {
@@ -34,6 +36,7 @@ fn args() -> Result<Args, String> {
         seed: 1,
         races: Vec::new(),
         seats: None,
+        options: Default::default(),
     };
     let mut it = std::env::args().skip(1);
     while let Some(flag) = it.next() {
@@ -46,6 +49,11 @@ fn args() -> Result<Args, String> {
             "--seed" => a.seed = value()?.parse().map_err(|e| format!("{e}"))?,
             "--races" => a.races = value()?.split(',').map(str::to_string).collect(),
             "--seats" => a.seats = Some(value()?.parse().map_err(|e| format!("{e}"))?),
+            "--option" => {
+                let v = value()?;
+                let (key, choice) = v.split_once('=').ok_or("--option takes key=choice")?;
+                a.options.insert(key.into(), choice.into());
+            }
             other => return Err(format!("unknown option {other}")),
         }
     }
@@ -90,6 +98,8 @@ fn main() -> Result<(), String> {
     let setup = MatchSetup {
         seed: args.seed,
         slots,
+        options: args.options.clone(),
+        ..Default::default()
     };
     let mut world = World::new(Arc::new(content), &map, setup).map_err(|e| e.0)?;
     // MAP_WATCH_PATH=x0,z0,x1,z1 prints the walkable cells in that box (`.` open, `#` not).

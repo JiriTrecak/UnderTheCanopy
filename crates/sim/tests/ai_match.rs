@@ -71,6 +71,7 @@ fn setup(map: &UtcMap) -> MatchSetup {
                 race: None,
             })
             .collect(),
+        ..Default::default()
     }
 }
 

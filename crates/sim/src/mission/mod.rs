@@ -241,7 +241,13 @@ pub fn tick(
     }
     // A skip between runs plays the scene alone: the events wait for the next run.
     let mut api = api::Api::new(state, catalog, script, systems, mission.clone(), due);
-    let result = sandbox::execute(&script.mission.script, &shape(), &mut api).and_then(|ran| {
+    let result = sandbox::execute(
+        &script.mission.script,
+        &catalog.content.scripts,
+        &shape(),
+        &mut api,
+    )
+    .and_then(|ran| {
         if ran.scene == Some(true) {
             api.scene_ended();
         }
@@ -445,6 +451,12 @@ pub(crate) fn push_event(mission: &mut MissionState, event: state::MapEvent) {
         state::MapEvent::Defeated { .. } => "PlayerDefeated",
         state::MapEvent::Interface { .. } => "UIAction",
         state::MapEvent::Ended { .. } => "MatchEnded",
+        state::MapEvent::Said { .. } => "ChatMessage",
+        state::MapEvent::Damaged { .. } => "UnitDamaged",
+        state::MapEvent::Cast { .. } => "AbilityCast",
+        state::MapEvent::Researched { .. } => "ResearchCompleted",
+        state::MapEvent::Trained { .. } => "UnitTrained",
+        state::MapEvent::Constructed { .. } => "ConstructionFinished",
     };
     // The match's end is heard even past a full queue.
     let room =
@@ -507,6 +519,130 @@ pub fn record_death(
             .map(script_name),
         x: f64::from(e.position.x) / cell,
         y: f64::from(e.position.y) / cell,
+    };
+    if let Some(m) = state.mission.as_mut() {
+        push_event(m, event);
+    }
+}
+
+/// Notes damage a unit took (`UnitDamaged`), when the script listens: the amount dealt and
+/// who dealt it.
+pub fn record_damage(
+    state: &mut State,
+    catalog: &Catalog,
+    source: Option<crate::entity::EntityId>,
+    target: crate::entity::EntityId,
+    amount: u32,
+) {
+    if amount == 0 || !listens(state, "UnitDamaged") {
+        return;
+    }
+    let Some(e) = state.entities.get(target) else {
+        return;
+    };
+    let source = source.and_then(|s| state.entities.get(s));
+    let event = state::MapEvent::Damaged {
+        unit: script_name(e),
+        owner: e.owner,
+        definition: catalog.id(e.definition).clone(),
+        amount,
+        source: source.map(script_name),
+        source_owner: source.map(|s| s.owner),
+    };
+    if let Some(m) = state.mission.as_mut() {
+        push_event(m, event);
+    }
+}
+
+/// Notes an ability a unit released (`AbilityCast`), at its target or point.
+pub fn record_cast(
+    state: &mut State,
+    caster: crate::entity::EntityId,
+    ability: &canopy_content::Id,
+    target: Option<crate::entity::EntityId>,
+    point: Option<crate::entity::Milli>,
+) {
+    if !listens(state, "AbilityCast") {
+        return;
+    }
+    let Some(e) = state.entities.get(caster) else {
+        return;
+    };
+    let target = target.and_then(|t| state.entities.get(t));
+    let at = target.map(|t| t.position).or(point).unwrap_or(e.position);
+    let cell = f64::from(crate::entity::Milli::CELL);
+    let event = state::MapEvent::Cast {
+        unit: script_name(e),
+        owner: e.owner,
+        ability: ability.clone(),
+        target: target.map(script_name),
+        x: f64::from(at.x) / cell,
+        y: f64::from(at.y) / cell,
+    };
+    if let Some(m) = state.mission.as_mut() {
+        push_event(m, event);
+    }
+}
+
+/// Notes a finished research (`ResearchCompleted`).
+pub fn record_research(
+    state: &mut State,
+    owner: canopy_content::placement::Owner,
+    research: &canopy_content::Id,
+    building: crate::entity::EntityId,
+) {
+    if !listens(state, "ResearchCompleted") {
+        return;
+    }
+    let Some(b) = state.entities.get(building) else {
+        return;
+    };
+    let event = state::MapEvent::Researched {
+        player: owner,
+        research: research.clone(),
+        building: script_name(b),
+    };
+    if let Some(m) = state.mission.as_mut() {
+        push_event(m, event);
+    }
+}
+
+/// Notes a unit a building trained (`UnitTrained`).
+pub fn record_trained(
+    state: &mut State,
+    catalog: &Catalog,
+    unit: crate::entity::EntityId,
+    building: crate::entity::EntityId,
+) {
+    if !listens(state, "UnitTrained") {
+        return;
+    }
+    let (Some(u), Some(b)) = (state.entities.get(unit), state.entities.get(building)) else {
+        return;
+    };
+    let event = state::MapEvent::Trained {
+        unit: script_name(u),
+        owner: u.owner,
+        definition: catalog.id(u.definition).clone(),
+        building: script_name(b),
+    };
+    if let Some(m) = state.mission.as_mut() {
+        push_event(m, event);
+    }
+}
+
+/// Notes a building whose construction finished (`ConstructionFinished`).
+pub fn record_constructed(state: &mut State, catalog: &Catalog, id: crate::entity::EntityId) {
+    if !listens(state, "ConstructionFinished") {
+        return;
+    }
+    let Some(e) = state.entities.get(id) else {
+        return;
+    };
+    let event = state::MapEvent::Constructed {
+        unit: script_name(e),
+        owner: e.owner,
+        definition: catalog.id(e.definition).clone(),
     };
     if let Some(m) = state.mission.as_mut() {
         push_event(m, event);
@@ -640,6 +776,30 @@ pub fn interface_action(
     };
     if !m.events.contains(&event) {
         push_event(m, event);
+    }
+    Ok(())
+}
+
+/// Longest chat line a script hears.
+pub const MAX_SAID: usize = 200;
+
+/// A player typed a chat line (`ChatMessage`, D204).
+pub fn said(
+    state: &mut State,
+    owner: canopy_content::placement::Owner,
+    text: &str,
+) -> Result<(), String> {
+    if text.is_empty() || text.chars().count() > MAX_SAID {
+        return Err("message.invalid-request".into());
+    }
+    if let Some(m) = state.mission.as_mut() {
+        push_event(
+            m,
+            state::MapEvent::Said {
+                player: owner,
+                text: text.to_string(),
+            },
+        );
     }
     Ok(())
 }

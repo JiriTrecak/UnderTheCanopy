@@ -143,7 +143,7 @@ fn count_entries(value: &Scalar) -> usize {
     }
 }
 
-impl Api<'_> {
+impl<'a> Api<'a> {
     /// What a call of `name` becomes.
     pub(super) fn translate(&self, name: &str, a: &Args) -> Result<Op, String> {
         use Ret::*;
@@ -797,6 +797,260 @@ impl Api<'_> {
             | "UI.SetVisible" | "UI.SetEnabled" | "UI.SetList" | "UI.Bind" => {
                 self.interface(name, a)
             }
+            "Camera.Focus" | "Selection.Set" => {
+                use crate::mission::cinema::{Cue, CueKind};
+                let audience = self.audience(a.get(0))?;
+                if audience.is_empty() {
+                    return Err("Takes a Player, a Team or a list of players".into());
+                }
+                let kind = if name == "Camera.Focus" {
+                    let cell = f64::from(crate::entity::Milli::CELL);
+                    CueKind::Look {
+                        at: crate::entity::Milli {
+                            x: (self.coordinate(a.get(1))? * cell) as i32,
+                            y: (self.coordinate(a.get(2))? * cell) as i32,
+                        },
+                    }
+                } else {
+                    let Scalar::List(list) = a.get(1) else {
+                        return Err("Takes a list of units".into());
+                    };
+                    let mut units = Vec::new();
+                    for raw in list.iter().take(crate::action::MAX_ACTORS) {
+                        units.push(self.living(raw)?.id.0);
+                    }
+                    CueKind::Select { units }
+                };
+                if self.skipping() {
+                    return none();
+                }
+                let cinema = &mut self.draft.cinema;
+                cinema.cues_sent += 1;
+                cinema.cues.push(Cue {
+                    id: cinema.cues_sent,
+                    start: self.state.tick,
+                    audience,
+                    kind,
+                });
+                none()
+            }
+            "Player.AddResearch" | "Player.RemoveResearch" | "Player.HasResearch" => {
+                let owner = owner_of(a.get(0))?;
+                let id = text(a.get(1), 120)?;
+                let Some((research, _)) = self.catalog.content.rules.research.get_key_value(id)
+                else {
+                    return Err(format!("No research {id}"));
+                };
+                let research = research.clone();
+                if name == "Player.HasResearch" {
+                    return one(Scalar::Boolean(
+                        self.state.economy.researched(owner).contains(&research),
+                    ));
+                }
+                self.effects.push(crate::mission::MissionEffect::Research {
+                    owner,
+                    research,
+                    add: name == "Player.AddResearch",
+                });
+                none()
+            }
+            "Player.SetAlliance" | "Player.ShareVision" => {
+                let (Owner::Player(p), Owner::Player(q)) =
+                    (owner_of(a.get(0))?, owner_of(a.get(1))?)
+                else {
+                    return Err("Takes two players".into());
+                };
+                if p == q {
+                    return Err("Takes two different players".into());
+                }
+                let effect = if name == "Player.ShareVision" {
+                    let Scalar::Boolean(on) = *a.get(2) else {
+                        return Err("Takes true or false".into());
+                    };
+                    crate::mission::MissionEffect::ShareVision {
+                        giver: p,
+                        receiver: q,
+                        on,
+                    }
+                } else {
+                    let allied = match a.get(2) {
+                        Scalar::String(s) if s == "Ally" => Some(true),
+                        Scalar::String(s) if s == "Enemy" => Some(false),
+                        Scalar::String(s) if s == "Team" => None,
+                        _ => return Err("Takes Enum.Alliance.Ally, Enemy or Team".into()),
+                    };
+                    crate::mission::MissionEffect::Alliance { a: p, b: q, allied }
+                };
+                self.effects.push(effect);
+                none()
+            }
+            "Player.GetAlliance" => {
+                let (x, y) = (owner_of(a.get(0))?, owner_of(a.get(1))?);
+                use crate::teams::Relation;
+                // This run's own changes first, then the match's.
+                let pending = self.effects.iter().rev().find_map(|e| match e {
+                    crate::mission::MissionEffect::Alliance { a, b, allied }
+                        if (Owner::Player(*a), Owner::Player(*b)) == (x, y)
+                            || (Owner::Player(*b), Owner::Player(*a)) == (x, y) =>
+                    {
+                        Some(*allied)
+                    }
+                    _ => None,
+                });
+                let relation = match pending {
+                    Some(Some(true)) => Relation::Ally,
+                    Some(Some(false)) => Relation::Enemy,
+                    Some(None) => self.script.teams.clone().with_alliances(&[]).relation(x, y),
+                    None => self.script.teams.relation(x, y),
+                };
+                one(Scalar::String(
+                    match relation {
+                        Relation::Own | Relation::Ally => "Ally",
+                        Relation::Enemy => "Enemy",
+                        Relation::Neutral => "Neutral",
+                    }
+                    .into(),
+                ))
+            }
+            "Doodad.Get" => {
+                let id = text(a.get(0), 120)?;
+                one(if self.script.doodads.contains_key(id) {
+                    Scalar::Handle(Handle::new(Kind::Doodad, id))
+                } else {
+                    Scalar::Nil
+                })
+            }
+            "Doodad.Find" => {
+                let known = ["near", "assets", "limit"];
+                let near = option(a.get(0), "near", &known)?;
+                let near = match near {
+                    Scalar::Nil => None,
+                    raw => Some((
+                        number(raw.field("x"), -1e6, 1e6)?,
+                        number(raw.field("y"), -1e6, 1e6)?,
+                        number(raw.field("radius"), 0.0, 4096.0)?,
+                    )),
+                };
+                let assets: Vec<String> = match option(a.get(0), "assets", &known)? {
+                    Scalar::Nil => Vec::new(),
+                    Scalar::List(list) => list
+                        .iter()
+                        .map(|s| text(s, 120).map(str::to_string))
+                        .collect::<Result<_, _>>()?,
+                    raw => vec![text(raw, 120)?.to_string()],
+                };
+                let limit = match option(a.get(0), "limit", &known)? {
+                    Scalar::Nil => MOST_FOUND,
+                    raw => number(raw, 1.0, MOST_FOUND as f64)? as usize,
+                };
+                let mut found: Vec<(f64, &String)> = self
+                    .script
+                    .doodads
+                    .iter()
+                    .filter(|(_, d)| assets.is_empty() || assets.contains(&d.asset))
+                    .filter_map(|(id, d)| match near {
+                        None => Some((0.0, id)),
+                        Some((x, y, r)) => {
+                            let dist = ((d.x - x).powi(2) + (d.y - y).powi(2)).sqrt();
+                            (dist <= r).then_some((dist, id))
+                        }
+                    })
+                    .collect();
+                found.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(b.1)));
+                one(Scalar::List(
+                    found
+                        .into_iter()
+                        .take(limit)
+                        .map(|(_, id)| Scalar::Handle(Handle::new(Kind::Doodad, id.clone())))
+                        .collect(),
+                ))
+            }
+            "Doodad.GetPosition" | "Doodad.GetAsset" | "Doodad.IsVisible" | "Doodad.SetVisible" => {
+                let id = match a.get(0) {
+                    Scalar::Handle(Handle {
+                        kind: Kind::Doodad,
+                        key,
+                    }) => key.clone(),
+                    _ => return Err("Expected a Doodad".into()),
+                };
+                let d = self
+                    .script
+                    .doodads
+                    .get(&id)
+                    .ok_or_else(|| format!("No doodad {id}"))?;
+                // This run's own changes first, then the match's.
+                let hidden = self
+                    .effects
+                    .iter()
+                    .rev()
+                    .find_map(|e| match e {
+                        crate::mission::MissionEffect::Doodad { id: i, visible } if *i == id => {
+                            Some(!visible)
+                        }
+                        _ => None,
+                    })
+                    .unwrap_or_else(|| self.state.hidden_doodads.contains(&id));
+                match name {
+                    "Doodad.GetPosition" => Ok(vec![Scalar::number(d.x), Scalar::number(d.y)]),
+                    "Doodad.GetAsset" => one(Scalar::String(d.asset.clone())),
+                    "Doodad.IsVisible" => one(Scalar::Boolean(!hidden)),
+                    _ => {
+                        let Scalar::Boolean(visible) = *a.get(1) else {
+                            return Err("Takes true or false".into());
+                        };
+                        self.effects
+                            .push(crate::mission::MissionEffect::Doodad { id, visible });
+                        none()
+                    }
+                }
+            }
+            "Vision.Reveal" => {
+                let players = match a.get(0) {
+                    Scalar::String(s) if s == "All" => self
+                        .script
+                        .teams
+                        .owners()
+                        .iter()
+                        .filter_map(|o| match o {
+                            Owner::Player(p) => Some(*p),
+                            Owner::Nobody => None,
+                        })
+                        .collect(),
+                    raw => self.audience(raw)?,
+                };
+                if players.is_empty() {
+                    return Err("Reveals to Enum.Audience.All, a Player, a Team or a list".into());
+                }
+                let cell = f64::from(crate::entity::Milli::CELL);
+                let x = self.coordinate(a.get(1))?;
+                let y = self.coordinate(a.get(2))?;
+                let radius = number(a.get(3), 0.5, 64.0)?;
+                let ticks = seconds_to_ticks(a.get(4))?;
+                let known = ["detect", "terrain"];
+                let flag = |raw: &Scalar| matches!(raw, Scalar::Boolean(true));
+                let detect = flag(option(a.get(5), "detect", &known)?);
+                let ignore_terrain = !matches!(
+                    option(a.get(5), "terrain", &known)?,
+                    Scalar::Nil | Scalar::Boolean(true)
+                );
+                self.effects.push(crate::mission::MissionEffect::Reveal {
+                    players,
+                    point: crate::entity::Milli {
+                        x: (x * cell) as i32,
+                        y: (y * cell) as i32,
+                    },
+                    radius: (radius * cell) as u32,
+                    ticks,
+                    detect,
+                    ignore_terrain,
+                });
+                none()
+            }
+            "Unit.IssueCast" | "Unit.GetAbilityRank" | "Unit.SetAbilityRank" => {
+                self.abilities(name, a)
+            }
+            "Unit.GetCooldown" | "Unit.ResetCooldown" | "Unit.AddStatus" | "Unit.RemoveStatus"
+            | "Unit.HasStatus" => self.statuses(name, a),
             "Unit.GetItems" => {
                 let raw = unit(a.get(0))?;
                 let Some(entity) = self.inventory(&raw)? else {
@@ -932,6 +1186,14 @@ impl Api<'_> {
                 }
                 self.draft.store.insert(key, value);
                 none()
+            }
+            "Match.GetOption" => {
+                let key = text(a.get(0), 64)?;
+                one(self
+                    .draft
+                    .options
+                    .get(key)
+                    .map_or(Scalar::Nil, |v| Scalar::String(v.clone())))
             }
             "PersistentStore.Get" => {
                 let slot = self.store_player(a.get(0))?;
@@ -1299,6 +1561,170 @@ impl Api<'_> {
         players.sort_unstable();
         players.dedup();
         Ok(players)
+    }
+
+    /// A living unit a call names, refused when it is gone.
+    fn living(&self, raw: &Scalar) -> Result<&'a crate::entity::Entity, String> {
+        let raw = unit(raw)?;
+        self.entity(&raw)?
+            .filter(|e| alive(e))
+            .ok_or_else(|| "The unit is gone".to_string())
+    }
+
+    /// An ability content id a call names.
+    fn ability_id(&self, raw: &Scalar) -> Result<crate::abilities::AbilityId, String> {
+        let id = text(raw, 120)?;
+        self.catalog
+            .spells
+            .find(id)
+            .ok_or_else(|| format!("No ability {id}"))
+    }
+
+    /// Casts and ranks by binding (`Unit.IssueCast`, `GetAbilityRank`, `SetAbilityRank`).
+    fn abilities(&mut self, name: &str, a: &Args) -> Reply {
+        let e = self.living(a.get(0))?;
+        let binding = text(a.get(1), 64)?;
+        let policy = self
+            .catalog
+            .spells
+            .caster(e.definition)
+            .ok_or("The unit has no abilities")?;
+        let (index, decl) = policy
+            .binding(binding)
+            .ok_or_else(|| format!("The unit has no ability {binding}"))?;
+        match name {
+            "Unit.GetAbilityRank" => one(Scalar::Integer(i64::from(
+                e.caster
+                    .as_ref()
+                    .and_then(|c| c.ranks.get(index).copied())
+                    .unwrap_or(0),
+            ))),
+            "Unit.SetAbilityRank" => {
+                let ranks = self.catalog.content.abilities.abilities[usize::from(decl.ability.0)]
+                    .ranks
+                    .len();
+                let rank = number(a.get(2), 0.0, ranks as f64)? as u8;
+                self.effects.push(crate::mission::MissionEffect::Rank {
+                    target: e.id,
+                    binding: index,
+                    rank,
+                });
+                none()
+            }
+            _ => {
+                use crate::action::{CastTarget, PlainPoint};
+                let aim = match a.get(2) {
+                    Scalar::Nil => CastTarget::Unit { entity: e.id.0 },
+                    raw @ Scalar::Handle(_) => CastTarget::Unit {
+                        entity: self.living(raw)?.id.0,
+                    },
+                    raw => CastTarget::Point {
+                        position: PlainPoint {
+                            x: self.coordinate(raw)? as u32,
+                            y: self.coordinate(a.get(3))? as u32,
+                        },
+                    },
+                };
+                use canopy_content::abilities::Control;
+                let control = [Control::Scenario, Control::Ai, Control::Player]
+                    .into_iter()
+                    .find(|c| decl.allows(*c))
+                    .ok_or("The ability cannot be ordered")?;
+                self.effects.push(crate::mission::MissionEffect::Cast {
+                    target: e.id,
+                    binding: binding.to_string(),
+                    aim,
+                    control,
+                });
+                none()
+            }
+        }
+    }
+
+    /// Cooldowns and statuses (`Unit.GetCooldown`, `ResetCooldown`, `AddStatus`,
+    /// `RemoveStatus`, `HasStatus`).
+    fn statuses(&mut self, name: &str, a: &Args) -> Reply {
+        let e = self.living(a.get(0))?;
+        let ability = match (name, a.get(1)) {
+            ("Unit.ResetCooldown", Scalar::Nil) => None,
+            (_, raw) => Some(self.ability_id(raw)?),
+        };
+        let tick = self.state.tick;
+        match name {
+            "Unit.GetCooldown" => {
+                let ready = e
+                    .caster
+                    .as_ref()
+                    .and_then(|c| c.cooldowns.get(&ability.expect("an ability")).copied())
+                    .unwrap_or(0);
+                one(Scalar::number(
+                    f64::from(ready.saturating_sub(tick)) / f64::from(TICKS_PER_SECOND),
+                ))
+            }
+            "Unit.ResetCooldown" => {
+                self.effects.push(crate::mission::MissionEffect::Cooldown {
+                    target: e.id,
+                    ability,
+                });
+                none()
+            }
+            "Unit.HasStatus" | "Unit.RemoveStatus" => {
+                let ability = ability.expect("an ability");
+                let status = match a.get(2) {
+                    Scalar::Nil => None,
+                    raw => Some(text(raw, 64)?.to_string()),
+                };
+                let key = match &status {
+                    Some(s) => Some(
+                        self.catalog
+                            .spells
+                            .status_named(ability, s)
+                            .ok_or_else(|| format!("The ability has no status {s}"))?,
+                    ),
+                    None => None,
+                };
+                if name == "Unit.HasStatus" {
+                    return one(Scalar::Boolean(e.statuses.iter().any(|s| {
+                        s.key.ability == ability && key.is_none_or(|k| s.key == k)
+                    })));
+                }
+                self.effects.push(crate::mission::MissionEffect::Unstatus {
+                    target: e.id,
+                    ability,
+                    status,
+                });
+                none()
+            }
+            _ => {
+                let ability = ability.expect("an ability");
+                let status = text(a.get(2), 64)?.to_string();
+                if self.catalog.spells.status_named(ability, &status).is_none() {
+                    return Err(format!("The ability has no status {status}"));
+                }
+                let known = ["seconds", "rank", "source"];
+                let ticks = match option(a.get(3), "seconds", &known)? {
+                    Scalar::Nil => None,
+                    raw => Some(seconds_to_ticks(raw)?),
+                };
+                let rank = match option(a.get(3), "rank", &known)? {
+                    Scalar::Nil => 1,
+                    raw => number(raw, 1.0, 20.0)? as u8,
+                };
+                let source = match option(a.get(3), "source", &known)? {
+                    Scalar::Nil => None,
+                    raw => Some(self.living(raw)?.id),
+                };
+                self.effects.push(crate::mission::MissionEffect::Status {
+                    target: e.id,
+                    source,
+                    ability,
+                    status,
+                    rank,
+                    ticks,
+                });
+                none()
+            }
+        }
     }
 
     /// The zero-based player whose persistent store a call names.
@@ -1707,6 +2133,90 @@ impl Api<'_> {
                         "index",
                         index.map_or(Scalar::Nil, |i| Scalar::Integer(i64::from(i) + 1)),
                     ),
+                ]),
+            ),
+            MapEvent::Damaged {
+                unit,
+                owner,
+                definition,
+                amount,
+                source,
+                source_owner,
+            } => (
+                "UnitDamaged".into(),
+                t(vec![
+                    ("unit", unit_handle(unit)),
+                    ("owner", player_handle(owner)),
+                    ("definition", Scalar::String(definition.to_string())),
+                    ("amount", Scalar::Integer(i64::from(amount))),
+                    ("source", source.map_or(Scalar::Nil, unit_handle)),
+                    (
+                        "sourceOwner",
+                        source_owner.map_or(Scalar::Nil, player_handle),
+                    ),
+                ]),
+            ),
+            MapEvent::Cast {
+                unit,
+                owner,
+                ability,
+                target,
+                x,
+                y,
+            } => (
+                "AbilityCast".into(),
+                t(vec![
+                    ("unit", unit_handle(unit)),
+                    ("owner", player_handle(owner)),
+                    ("ability", Scalar::String(ability.to_string())),
+                    ("target", target.map_or(Scalar::Nil, unit_handle)),
+                    ("x", Scalar::number(x)),
+                    ("y", Scalar::number(y)),
+                ]),
+            ),
+            MapEvent::Researched {
+                player,
+                research,
+                building,
+            } => (
+                "ResearchCompleted".into(),
+                t(vec![
+                    ("player", player_handle(player)),
+                    ("research", Scalar::String(research.to_string())),
+                    ("building", unit_handle(building)),
+                ]),
+            ),
+            MapEvent::Trained {
+                unit,
+                owner,
+                definition,
+                building,
+            } => (
+                "UnitTrained".into(),
+                t(vec![
+                    ("unit", unit_handle(unit)),
+                    ("owner", player_handle(owner)),
+                    ("definition", Scalar::String(definition.to_string())),
+                    ("building", unit_handle(building)),
+                ]),
+            ),
+            MapEvent::Constructed {
+                unit,
+                owner,
+                definition,
+            } => (
+                "ConstructionFinished".into(),
+                t(vec![
+                    ("unit", unit_handle(unit)),
+                    ("owner", player_handle(owner)),
+                    ("definition", Scalar::String(definition.to_string())),
+                ]),
+            ),
+            MapEvent::Said { player, text } => (
+                "ChatMessage".into(),
+                t(vec![
+                    ("player", player_handle(player)),
+                    ("text", Scalar::String(text)),
                 ]),
             ),
             MapEvent::Ended { winners } => (

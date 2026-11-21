@@ -1173,6 +1173,7 @@ impl Game {
         let setup = canopy_sim::MatchSetup {
             seed: seed(),
             slots,
+            ..Default::default()
         };
         self.play_step_music(data, &c.campaign.steps[step]);
         self.start_rerun(Rerun {
@@ -1746,6 +1747,9 @@ impl Game {
         let Some(data) = self.data.clone() else {
             return;
         };
+        if self.mp.paths.is_none() {
+            self.mp.paths = Some(self.paths.clone());
+        }
         match self.mp.poll(screen == Screen::Multiplayer) {
             Some(multiplayer::Outcome::EnterLobby) => self.apply(Intent::Open(Screen::Lobby)),
             Some(multiplayer::Outcome::Start { config, session }) => {
@@ -2135,6 +2139,16 @@ impl Game {
                     let field = name.trim_start_matches("skirmish.");
                     let colors = self.palette.len();
                     self.skirmish.choose(&data, field, slot, option, colors);
+                }
+            }
+            "skirmish.option" => {
+                if let (Some(row), Some(option)) = (action.index, selected) {
+                    self.skirmish.choose_option(&data, row, option);
+                }
+            }
+            "lobby.option" => {
+                if let (Some(row), Some(option)) = (action.index, selected) {
+                    self.mp.choose_option(&data, row, option);
                 }
             }
             "skirmish.start" if clicked => self.start_skirmish(),
@@ -2656,13 +2670,12 @@ impl Game {
     /// Keeps the running match as the last match's replay (overwritten every match), so
     /// it is never lost: when it ends, is left, restarted or the game closes (D60).
     /// Keeps what the map's script left in the persistent store of the person playing
-    /// here (D203): matches played on this machine only, never networked ones or replays.
+    /// here (D203): their own seat's, in any match they play (never a replay).
     fn keep_persistent(&self, save: &canopy_sim::Save) {
         let Some(playing) = &self.playing else {
             return;
         };
-        let local = matches!(playing.kind, MatchKind::Skirmish | MatchKind::Campaign);
-        if playing.networked || playing.watching.is_some() || !local {
+        if playing.watching.is_some() || playing.kind == MatchKind::Replay {
             return;
         }
         let Some(entries) = playing

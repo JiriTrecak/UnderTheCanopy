@@ -33,6 +33,9 @@ pub fn combat_event(
     weapon: bool,
     melee: bool,
 ) {
+    if damage > 0 && ctx.suppress == 0 {
+        crate::mission::record_damage(state, ctx.senses.catalog, Some(source), target, damage);
+    }
     if damage > 0 && ctx.suppress == 0 && state.abilities.combat_events.len() < MAX_COMBAT_EVENTS {
         state.abilities.combat_events.push(CombatEvent {
             source,

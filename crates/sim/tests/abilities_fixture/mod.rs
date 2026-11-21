@@ -421,6 +421,7 @@ pub fn setup(allied: bool) -> MatchSetup {
     MatchSetup {
         seed: 7,
         slots: vec![slot(0), slot(1)],
+        ..Default::default()
     }
 }
 

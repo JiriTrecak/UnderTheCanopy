@@ -54,7 +54,9 @@
       "Defense of the Forest: a voiced announcer, an objective, and the whole map surveyed from the start.",
       "Defense of the Forest shows the next wave, each side's hero kills and the River Queen's health.",
       "Defense of the Forest: press Tab for the scores of every hero, with their level, kills, deaths and items.",
-      "Maps can keep a record for you across matches. Defense of the Forest shows your games, wins, kills and deaths under the scores board."
+      "Maps can keep a record for you across matches. Defense of the Forest shows your games, wins, kills and deaths under the scores board.",
+      "Custom maps play fully online: map buttons, chat commands, lobby options and your saved records.",
+      "Defense of the Forest: a Heroes option (Choose or Random) and a -random chat command."
     ],
     "improved": [
       "Big battles run steadier: the simulation and falling bodies get priority, and settled bodies cost nothing",
@@ -129,7 +131,8 @@
       "Large stones and boulders now block movement; pebbles and small stones don't.",
       "Defense of the Forest: a river valley, a boss pit, jungles of trees, barracks and elite waves, and a warm afternoon light.",
       "Defense of the Forest: a shallow river fills the valley, and the River Queen waits in her pool at its head.",
-      "Map scripting rebuilt for custom maps: events, timers and an interface of their own."
+      "Map scripting rebuilt for custom maps: events, timers and an interface of their own.",
+      "Defense of the Forest has a painted map picture."
     ],
     "fixed": [
       "Changing a map's weather or time of day in the editor no longer resets its atmosphere.",

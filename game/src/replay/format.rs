@@ -272,6 +272,7 @@ pub(crate) mod tests_support {
                 setup: MatchSetup {
                     seed: 7,
                     slots: Vec::new(),
+                    ..Default::default()
                 },
                 start: None,
                 colors: None,

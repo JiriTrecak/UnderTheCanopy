@@ -206,6 +206,7 @@ pub fn crowd_of(
                 race: races.get(usize::from(player)).cloned(),
             })
             .collect(),
+        ..Default::default()
     })
 }
 
@@ -319,6 +320,7 @@ pub fn gallery(
             hero: None,
             race: None,
         }],
+        ..Default::default()
     })
 }
 
@@ -453,5 +455,6 @@ pub fn encounter(map: &mut UtcMap, content: &Content, caster: &str) -> Result<Ma
             hero: None,
             race: None,
         }],
+        ..Default::default()
     })
 }

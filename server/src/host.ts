@@ -3,6 +3,7 @@
  * HTTP/WS bind `ingest` / `bind`. `discard` kills a room (tests + `/end`). Tests call the same methods with fake sends.
  * Protocol 2 (docs/server.md#protocol-2): spectator places and the observer delay, moving
  * between seats, kicks, rejoining from the commit log, waiting, dropping and pausing.
+ * Protocol 3 (docs/server.md#protocol-3): a map's lobby options and each player's persistent store.
  */
 import {ConnectionLatency,connectionDelay} from './latency';
 import {
@@ -10,6 +11,7 @@ import {
   COLORS,
   DEFAULT_SPECTATOR_PLACES,
   DIFFICULTIES,
+  MAX_OPTIONS,
   MAX_SPECTATOR_PLACES,
   OBSERVER_DELAYS,
   TEAMS,
@@ -21,6 +23,9 @@ import {
   namedMatch,
   parseSaveForHost,
   validClientAction,
+  validOptionKey,
+  validOptionValue,
+  validStore,
   type ClientIdentity,
   type ClientMsg,
   type CreateRoom,
@@ -31,6 +36,7 @@ import {
   type RoomView,
   type ServerMsg,
   type Slot,
+  type Store,
   type WireOutcome,
 } from "./protocol";
 import { Room } from "./room";
@@ -56,7 +62,7 @@ export const QUEUE_OBSERVER_DELAY: Record<QueueMode, number> = { ranked: 120, un
 /** Lobby messages, which a queue's room refuses: it has no lobby. */
 const LOBBY_MESSAGES = new Set<ClientMsg["type"]>([
   "startMatch", "selectRace", "selectHero", "selectTeam", "selectColor", "setSeat", "setSpectatorPlaces",
-  "setObserverDelay", "kick", "takeSeat", "spectate", "loadSave", "restart",
+  "setObserverDelay", "kick", "takeSeat", "spectate", "loadSave", "restart", "setOption", "setStore",
 ]);
 
 /** A player a queue seats in a room, with the race already resolved. */
@@ -102,6 +108,8 @@ type Member = {
   latency: ConnectionLatency;
   /** Spectators: the last tick whose commit they have been sent. */
   sentThrough: number;
+  /** The map's persistent store this member sent in the lobby (protocol 3). */
+  store?: Store;
 };
 
 /** A lobby seat: what holds it, its team and colour, and a computer's race, hero and difficulty. */
@@ -140,6 +148,8 @@ export class HostedMatch {
   private spectatorPlaces = DEFAULT_SPECTATOR_PLACES;
   /** Seconds. */
   private observerDelay = 0;
+  /** The map's lobby options (protocol 3); the server never checks them against the map. */
+  private readonly options = new Map<string, string>();
   /** Player ids of the match's human seats, kept for seats whose player left. */
   private seatIds = new Map<number, string>();
   private pausesLeft = new Map<number, number>();
@@ -290,7 +300,15 @@ export class HostedMatch {
       tick: this.mailbox?.tick,
       inputDelayMs: (this.config?.delay ?? this.chooseDelay())*TICK_MS,
       ...(this.queue ? { queue: this.queue } : {}),
+      // A match under way shows the options it plays with (a loaded save's own).
+      ...(live ? (live.options ? { options: live.options } : {}) : this.lobbyOptions()),
     };
+  }
+
+  /** The lobby's options in key order, or nothing when there are none. */
+  private lobbyOptions(): { options?: Record<string, string> } {
+    if (!this.options.size) return {};
+    return { options: Object.fromEntries([...this.options].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) };
   }
 
   you(token: string): ClientIdentity | null {
@@ -397,13 +415,14 @@ export class HostedMatch {
       .sort((a, b) => (a.player ?? 0) - (b.player ?? 0));
     if (players.length < 1) return { error: "empty" };
     // Seats nobody joined, and closed ones, stay out of the match: no base is built there.
-    const slots: Slot[] = [], colors: number[] = [];
+    const slots: Slot[] = [], colors: number[] = [], stores: (Store | null)[] = [];
     for (let i = 0; i < this.slotCount; i++) {
       const m = this.seated(i), s = this.seats[i]!;
       if (m) slots.push({ player: i, kind: "human", name: m.name, ...this.choices(m), team: s.team });
       else if (s.seat === "ai") slots.push({ player: i, kind: "ai", name: "Computer", ...this.choices(s), team: s.team, ...(s.difficulty ? { difficulty: s.difficulty } : {}) });
       else continue;
       colors.push(s.color);
+      stores.push(m?.store ?? null);
     }
     const config: MatchConfig = {
       v: 2,
@@ -418,6 +437,8 @@ export class HostedMatch {
       observerDelay: beatsOf(this.observerDelay),
       colors,
       ...(this.queue ? { queue: this.queue } : {}),
+      ...this.lobbyOptions(),
+      ...(stores.some((x) => x !== null) ? { stores } : {}),
     };
     this.seatIds = new Map(players.map((m) => [m.player!, m.playerId]));
     this.begin(config);
@@ -708,9 +729,26 @@ export class HostedMatch {
     if(msg.type==='spectate') {
       if(!waiting||m.role!=='player')return;
       if(this.spectators().length>=this.spectatorPlaces){refuse('SPECTATORS_FULL','No spectator place is free.');return;}
-      m.role='spectator';m.player=undefined;m.race=undefined;m.hero=undefined;
+      // A spectator has no store.
+      m.role='spectator';m.player=undefined;m.race=undefined;m.hero=undefined;m.store=undefined;
       m.send?.({type:'welcome',you:this.you(auth)!,room:this.view()});
       this.fanout({type:'room',room:this.view()});return;
+    }
+    if(msg.type==='setOption') {
+      // The host sets a map's option before the match; an empty value removes it.
+      const {key,value}=msg;
+      if(!waiting||!host||!validOptionKey(key)||!validOptionValue(value)||(value!==''&&!this.options.has(key)&&this.options.size>=MAX_OPTIONS)){
+        refuse('INVALID_OPTION','That option cannot be set.');return;
+      }
+      if(value==='')this.options.delete(key);else this.options.set(key,value);
+      this.fanout({type:'room',room:this.view()});return;
+    }
+    if(msg.type==='setStore') {
+      // A member's store for this map, sent in the lobby; it follows the member to its seat.
+      if(!waiting||(msg.store!==null&&!validStore(msg.store))){
+        refuse('INVALID_STORE','That store cannot be kept.');return;
+      }
+      m.store=msg.store??undefined;return;
     }
     if(msg.type==='latencyReply'){
       if(m.send&&typeof msg.id==='string'&&m.latency.reply(msg.id,this.now())){

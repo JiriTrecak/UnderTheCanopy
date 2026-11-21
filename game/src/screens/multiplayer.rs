@@ -84,7 +84,7 @@ pub enum Outcome {
     EnterLobby,
     /// The server started the match: load it with this seat.
     Start {
-        config: MatchConfig,
+        config: Box<MatchConfig>,
         session: Box<Session>,
     },
     /// The room is gone (closed socket, an error before the start).
@@ -128,6 +128,10 @@ pub struct Multiplayer {
     entering: Option<Pending<Ticket>>,
     asking: Option<Pending<TicketState>>,
     asked: Option<Instant>,
+    /// Where this player's persistent stores are (D203); the room and seat whose store
+    /// the server has.
+    pub paths: Option<crate::paths::Paths>,
+    store_sent: Option<(String, u8)>,
 }
 
 impl Default for Multiplayer {
@@ -162,6 +166,8 @@ impl Default for Multiplayer {
             entering: None,
             asking: None,
             asked: None,
+            paths: None,
+            store_sent: None,
         }
     }
 }
@@ -448,6 +454,30 @@ impl Multiplayer {
                     left = true;
                 }
                 _ => {}
+            }
+        }
+        // The seat's persistent store for the room's map goes to the server, which hands
+        // every player's to every game at the start (D203, D204); again after a move, which
+        // drops it.
+        let seat = session
+            .player()
+            .zip(session.room().filter(|r| r.state == RoomState::Waiting))
+            .map(|(p, r)| (r.id.clone(), p, r.map_id.clone()));
+        match seat {
+            Some((room, player, map)) if self.store_sent != Some((room.clone(), player)) => {
+                let entries = self
+                    .paths
+                    .as_ref()
+                    .map(|p| crate::persistent::load(p, &map))
+                    .unwrap_or_default();
+                session.set_store(serde_json::to_value(entries).ok());
+                self.store_sent = Some((room, player));
+            }
+            Some(_) => {}
+            None => {
+                if session.player().is_none() {
+                    self.store_sent = None;
+                }
             }
         }
         if let Some(config) = started {
@@ -1069,6 +1099,10 @@ impl Multiplayer {
         for id in ["lobby/places", "lobby/delay"] {
             widgets::enabled(ui, id, host_seat && waiting);
         }
+        let empty = std::collections::BTreeMap::new();
+        let options = map.map_or(&[][..], |m| m.options.as_slice());
+        let chosen = room.map_or(&empty, |r| &r.options);
+        widgets::map_options(ui, "lobby/options", options, chosen, host_seat && waiting);
         let spectating = me.is_none();
         let open_seat = seats.iter().any(|s| seat_kind(s) == SeatKind::Open);
         let free_place = (observers.len() as u32) < places;
@@ -1167,6 +1201,21 @@ impl Multiplayer {
                 }
             }
             _ => {}
+        }
+    }
+
+    /// The host chooses choice `choice` of the room map's option `row` (D204).
+    pub fn choose_option(&self, data: &GameData, row: usize, choice: usize) {
+        let Some(session) = &self.session else {
+            return;
+        };
+        let Some(map) = session.room().and_then(|r| data.map(&r.map_id)) else {
+            return;
+        };
+        if let Some(option) = map.options.get(row)
+            && let Some((id, _)) = option.choices.get(choice)
+        {
+            session.set_option(&option.id, id);
         }
     }
 

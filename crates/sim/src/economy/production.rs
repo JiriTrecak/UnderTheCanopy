@@ -482,7 +482,7 @@ fn complete_unit(ctx: &mut Ctx, b: EntityId) -> bool {
         let Some(exit) = sites::deployment_avoiding(ctx, b, toward, def, 8, &taken) else {
             break;
         };
-        hatch(ctx, owner, def, exit, rally.as_ref());
+        hatch(ctx, b, owner, def, exit, rally.as_ref());
         taken.push(exit);
     }
     if taken.is_empty() {
@@ -497,6 +497,7 @@ fn complete_unit(ctx: &mut Ctx, b: EntityId) -> bool {
 /// One trained unit appears at `exit` and takes its building's rally order.
 fn hatch(
     ctx: &mut Ctx,
+    building: EntityId,
     owner: canopy_content::placement::Owner,
     def: Def,
     exit: crate::spatial::Spot,
@@ -521,6 +522,7 @@ fn hatch(
         },
     );
     ctx.index.sync(ctx.state, ctx.catalog);
+    crate::mission::record_trained(ctx.state, ctx.catalog, unit, building);
     let target = rally.and_then(|r| r.target);
     let order = {
         let u = ctx.state.entities.get(unit).expect("unit");

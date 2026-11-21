@@ -25,6 +25,7 @@ fn presenter(world: &canopy_sim::World) -> Presenter {
         Setup {
             colors: vec![[1.0, 0.0, 0.0], [0.0, 0.0, 1.0]],
             tree_slots: Default::default(),
+            doodad_slots: Default::default(),
             statics: 0,
             surface: Default::default(),
         },

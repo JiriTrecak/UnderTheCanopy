@@ -63,6 +63,7 @@ fn start(map: &UtcMap) -> World {
             hero: None,
             race: None,
         }],
+        ..Default::default()
     };
     World::new(campaign_content(), map, setup).unwrap_or_else(|e| panic!("{e}"))
 }

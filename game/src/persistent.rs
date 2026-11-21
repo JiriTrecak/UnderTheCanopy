@@ -6,10 +6,11 @@
 //! hand or copied from another machine reads as empty (the file is kept aside, never
 //! lost). It guards against casual editing only; anyone with the game can sign a file.
 //!
-//! The match reads the store before its first tick (every machine must start with it,
-//! D4) and writes it back when it is decided or left, so it is kept only by matches the
-//! player plays here: never networked ones (the match server cannot hand the others a
-//! player's store yet), replays or tools.
+//! A match starts with every player's store (every machine must, D4): a local match
+//! reads this player's before its first tick; online, each game sends its own in the
+//! lobby and the match server hands them all to every game (protocol 3, D204). Each game
+//! writes back its own player's when the match is decided or left; replays and tools
+//! keep nothing.
 
 use crate::{paths::Paths, settings::write_atomic};
 use anyhow::{Context as _, Result};

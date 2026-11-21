@@ -227,6 +227,7 @@ fn duel(content: Arc<Content>, map: &UtcMap, seed: u32, cap: u32, args: &Args) -
                 race: races[i].clone(),
             })
             .collect(),
+        ..Default::default()
     };
     let mut world = World::new(content, &map, setup).unwrap_or_else(|e| panic!("{e}"));
     for (i, &p) in players.iter().enumerate() {

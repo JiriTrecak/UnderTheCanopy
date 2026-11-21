@@ -117,9 +117,8 @@ pub struct InMatch {
     hud: Hud,
     /// The map's own interface (D202).
     interface: super::interface::MapInterface,
-    /// Presses of the map's interface reach the script (not over the match server, whose
-    /// frozen protocol does not know them).
-    interface_presses: bool,
+    /// The last script cue that moved this player's camera or selection (D204).
+    script_cue: Option<u32>,
     debug: Option<Debug>,
     debug_open: bool,
     content: Arc<canopy_content::Content>,
@@ -290,6 +289,10 @@ impl InMatch {
             .mission()
             .map(|m| m.script.mission.interface.clone())
             .unwrap_or_default();
+        let scripted = game
+            .world
+            .mission()
+            .is_some_and(|m| !m.script.mission.script.is_empty());
         let sim = SimThread::start_with(
             game.world,
             game.session,
@@ -308,6 +311,7 @@ impl InMatch {
             &loaded.scene.tree_slots,
         )));
         play.echo_chat = !start.chat_server;
+        play.scripted = scripted;
         play.name = start.name;
         for (slot, ids) in start.groups.iter().flatten().enumerate() {
             play.groups.assign(slot, ids);
@@ -344,7 +348,7 @@ impl InMatch {
             play,
             hud,
             interface,
-            interface_presses: !start.chat_server,
+            script_cue: None,
             debug: None,
             // Opens the overlay at start (smoke tests of the window path).
             debug_open: std::env::var_os("CANOPY_DEBUG_OVERLAY").is_some(),
@@ -1091,6 +1095,40 @@ impl InMatch {
         }
         self.stats.ui_ms = ui_started.elapsed().as_secs_f32() * 1000.0;
 
+        // The script's camera and selection for this player (D204), each once; a loaded
+        // save passes over those more than two seconds old.
+        let mut looks = Vec::new();
+        let mut selects = Vec::new();
+        if let Some(m) = self.play.knowledge().view.mission.as_ref() {
+            use canopy_sim::mission::cinema::CueKind;
+            let tick = self.play.knowledge().view.tick;
+            let seen = self.script_cue.unwrap_or_else(|| {
+                let old = m.cinema.cues.iter().filter(|c| c.start + 80 < tick);
+                old.map(|c| c.id).max().unwrap_or(0)
+            });
+            for cue in m.cinema.cues.iter().filter(|c| c.id > seen) {
+                match &cue.kind {
+                    CueKind::Look { at } => {
+                        looks.push([at.x as f32 / 1000.0, at.y as f32 / 1000.0])
+                    }
+                    CueKind::Select { units } => selects.push(units.clone()),
+                    _ => {}
+                }
+            }
+            self.script_cue = m.cinema.cues.iter().map(|c| c.id).max().or(Some(seen));
+        }
+        for [x, z] in looks {
+            self.camera.look_at(x, z);
+        }
+        for units in selects {
+            let know = self.play.knowledge();
+            let ids: Vec<u32> = units
+                .into_iter()
+                .filter(|&id| know.entity(id).is_some())
+                .collect();
+            self.play.select(ids, None);
+        }
+
         // Sounds.
         let cues = self.play.take_cues();
         let know = self.play.knowledge();
@@ -1191,12 +1229,7 @@ impl InMatch {
             }
             match press {
                 Some(super::interface::Press::Local) => {}
-                Some(super::interface::Press::Command(command)) if self.interface_presses => {
-                    self.play.press(command);
-                }
-                Some(super::interface::Press::Command(_)) => {
-                    tracing::debug!("a map interface press is not sent over the match server");
-                }
+                Some(super::interface::Press::Command(command)) => self.play.press(command),
                 None => rest.push(action),
             }
         }

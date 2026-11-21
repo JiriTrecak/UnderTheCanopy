@@ -544,6 +544,10 @@ pub fn release(
             .expect("caster");
         c.cooldowns.insert(ability, tick + ticks);
         c.weapon_order = None;
+        if ctx.suppress == 0 {
+            let id = &ctx.ability(ability).id;
+            crate::mission::record_cast(state, source, id, Some(target), None);
+        }
         weapon_event(
             ctx,
             state,

@@ -112,6 +112,10 @@ pub enum CueKind {
         text: String,
         color: [u8; 3],
     },
+    /// The player's camera moves to a point (`Camera.Focus`).
+    Look { at: Milli },
+    /// The player's selection becomes these entities (`Selection.Set`).
+    Select { units: Vec<u32> },
 }
 
 impl Cinema {

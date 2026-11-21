@@ -83,7 +83,10 @@ fn game() -> Value {
             "armorTypes": {"armor.plain": {"name": "Plain", "icon": "asset.icon"}},
             "maxUnits": 100, "maxSupply": 100, "supplyIcon": "asset.icon", "maxBuildings": 100,
             "constructionHpPermille": 100, "constructionRefundPermille": 500, "repairTicks": 10,
-            "research": {},
+            "research": {
+                "research.test.plating": {"name": "Plating", "description": "", "icon": "asset.icon", "priority": 1,
+                    "items": [], "workTicks": 10, "effects": [{"units": ["unit.warden"], "armor": 3, "maxHp": 20}]},
+            },
             "lootPools": {},
             "armorCoefficient": 0.06,
             "damageTypes": {"damage.plain": {"name": "Plain", "appliesArmor": true}, "spell": {"name": "Spell", "appliesArmor": false}},
@@ -115,6 +118,9 @@ fn game() -> Value {
             definition("unit.settler", "unit", unit(json!({"movement": movement, "work": {"carryCapacity": 1, "builds": []}}))),
             definition("unit.statue", "unit", unit(json!({}))),
             definition("unit.warrior", "unit", unit(json!({"movement": movement, "combat": combat}))),
+            definition("unit.warden", "unit", unit(json!({"movement": movement, "combat": combat,
+                "abilities": {"maxMana": 10, "manaRegenPerSecond": 0, "bindings": [
+                    {"id": "ward", "ability": "ability.test.ward", "initialRank": 1, "controls": ["player", "ai", "scenario"]}]}}))),
         ],
     })
 }
@@ -129,6 +135,7 @@ pub fn content() -> Arc<Content> {
             ];
             let mut folder = canopy_content::testing::DataFolder::new(game(), records);
             folder.effects = effects();
+            folder.abilities = abilities();
             Arc::new(
                 folder
                     .load("sim-missions")
@@ -136,6 +143,27 @@ pub fn content() -> Arc<Content> {
             )
         })
         .clone()
+}
+
+/// A warding self-cast (a status template the script may give anyone) with a cooldown.
+fn abilities() -> Value {
+    let ward = json!({"op": "status", "target": "caster", "id": "warded", "amount": 200, "polarity": "positive", "dispel": true, "modifiers": {"armor": 5}});
+    let mut template = ward.clone();
+    template["target"] = json!("target");
+    template["id"] = json!("blessed");
+    json!({"schemaVersion": 1, "abilities": [{
+        "schemaVersion": 1, "id": "ability.test.ward", "name": "Ward", "description": "", "activation": "targeted",
+        "ranks": [{}, {}],
+        "targeting": {"kind": "self", "relations": ["ally"], "allowSelf": true, "alive": true, "visible": true, "range": 0, "outOfRange": "reject"},
+        "cast": {"prepareTicks": 0, "recoverTicks": 0,
+            "cost": {"resource": "mana", "amount": 0, "commit": "release"},
+            "cooldown": {"ticks": 400, "start": "release", "scope": "ability"},
+            "cancelBeforeRelease": "refund", "revalidateAtRelease": ["caster", "target", "range", "visibility", "relationship"]},
+        "onRelease": [ward],
+        "statuses": [template],
+        "presentation": "presentation.test.ward",
+    }], "presentations": [{"schemaVersion": 1, "id": "presentation.test.ward",
+        "animations": {"prepare": "attack", "release": "attack", "recover": "idle", "fallback": "idle"}, "effects": []}]})
 }
 
 /// A held glow (looping) and a burst (once) for `mission.effect_at`.
@@ -240,6 +268,7 @@ pub fn setup() -> MatchSetup {
             hero: None,
             race: None,
         }],
+        ..Default::default()
     }
 }
 

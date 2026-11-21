@@ -327,6 +327,34 @@ Event.On(Enum.Event.UnitDied, function(e)
   end
 end, {definitions = {RIVER_QUEEN}})
 
+-- Random heroes (the lobby's Heroes option, or "-random" typed while choosing): a wisp
+-- leaves and a random hero comes at its side's fountain.
+local HEROES = {
+  "unit.lanes.reaver", "unit.lanes.thornblade", "unit.lanes.arcwright",
+  "unit.lanes.root-seer", "unit.lanes.herald", "unit.lanes.shellwarden",
+  "unit.ants.marshal", "unit.ants.queen", "unit.ants.royal-alchemist",
+  "unit.beetles.coilkeeper", "unit.beetles.forgemaster", "unit.beetles.hornbreaker",
+}
+
+local function random_hero(p)
+  local wisps = p:FindUnits({definitions = {"unit.lanes.wisp"}})
+  if #wisps == 0 or #p:GetHeroes() > 0 then return end
+  for _, wisp in ipairs(wisps) do wisp:Remove() end
+  local x, y = side_of(p).fountain:GetCenter()
+  Unit.Create(Rng.Pick(HEROES), p, x, y)
+end
+
+Event.On(Enum.Event.Timer, function()
+  if Match.GetOption("heroes") ~= "random" then return end
+  for _, p in ipairs(Player.GetAll()) do
+    if hero_player(p) then random_hero(p) end
+  end
+end, {name = "stats-start"})
+
+Event.On(Enum.Event.ChatMessage, function(e)
+  if e.text == "-random" and hero_player(e.player) then random_hero(e.player) end
+end)
+
 -- A wisp leaves once it has hired its hero.
 Event.On(Enum.Event.ItemSold, function(e)
   if e.buyer:GetDefinition() == "unit.lanes.wisp" then

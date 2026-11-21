@@ -1,5 +1,12 @@
 {
   "templates": {
+    "lb-option": {
+      "class": "sk-option",
+      "children": [
+        { "id": "name", "kind": "label", "class": "sk-rules-caption" },
+        { "id": "choice", "kind": "dropdown", "class": "sk-select", "action": "lobby.option", "options": [] }
+      ]
+    },
     "lb-observer": {
       "class": "lb-observer",
       "children": [
@@ -91,6 +98,7 @@
                 "children": [
                   { "kind": "label", "class": "sk-section", "text": "@ui.lobby.players" },
                   { "id": "seats", "class": "mp-roster", "repeat": "lb-seat" },
+                  { "id": "options", "class": "sk-selects", "repeat": "lb-option" },
                   { "kind": "label", "class": "sk-section", "text": "@ui.lobby.spectators" },
                   { "id": "observers", "class": "lb-observers", "repeat": "lb-observer" },
                   { "id": "observers-empty", "kind": "label", "class": "sk-hint" },

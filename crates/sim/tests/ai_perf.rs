@@ -136,6 +136,7 @@ fn setup(players: usize) -> MatchSetup {
                 race: None,
             })
             .collect(),
+        ..Default::default()
     }
 }
 

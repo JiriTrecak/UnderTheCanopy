@@ -423,6 +423,7 @@ fn a_wait_ends_the_run_without_failing_it() {
     }
     let ran = sandbox::execute(
         "function Scenes.s() Store.Set('a', 1) Scene.Wait(1) Store.Set('b', 2) end",
+        &Default::default(),
         &mission::shape(),
         &mut Host(&mut calls),
     )

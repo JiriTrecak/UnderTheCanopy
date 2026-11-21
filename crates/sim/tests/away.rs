@@ -38,6 +38,7 @@ fn three(teams: [Option<u8>; 3], kinds: [SlotKind; 3]) -> World {
                 race: None,
             })
             .collect(),
+        ..Default::default()
     };
     World::new(content(), &map, setup).unwrap_or_else(|e| panic!("{e}"))
 }

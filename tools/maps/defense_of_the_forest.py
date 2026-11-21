@@ -517,6 +517,9 @@ def content():
         'ui.defense-of-the-forest.stats.button': 'Scores (Tab)',
         'ui.defense-of-the-forest.stats.title': 'Scores',
         'ui.defense-of-the-forest.stats.tooltip': 'Every hero, their kills and their gear.',
+        'option.defense-of-the-forest.heroes': 'Heroes',
+        'option.defense-of-the-forest.heroes.choose': 'Choose',
+        'option.defense-of-the-forest.heroes.random': 'Random',
         'ui.defense-of-the-forest.stats.record': 'Your record: Games {games} · Wins {wins} · Kills {kills} · Deaths {deaths}',
         'ui.defense-of-the-forest.stats.hero': 'Hero',
         'ui.defense-of-the-forest.stats.level': 'Level',
@@ -821,6 +824,9 @@ def build(c):
             {'player': 7, 'race': 'ants', 'team': 1, 'color': 'teal', 'ai': {'behaviour': 'passive'}},
             {'player': 8, 'race': 'beetles', 'team': 2, 'color': 'orange', 'ai': {'behaviour': 'passive'}},
         ],
+        'options': [{'id': 'heroes', 'name': 'option.defense-of-the-forest.heroes', 'choices': [
+            {'id': 'choose', 'name': 'option.defense-of-the-forest.heroes.choose'},
+            {'id': 'random', 'name': 'option.defense-of-the-forest.heroes.random'}]}],
     }
     lua = f'maps/skirmish/{M}.utcm/mission.lua'
     c.call('edit', label='Defense of the Forest: starts, players, buildings, camps, script',

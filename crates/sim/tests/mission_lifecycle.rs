@@ -278,7 +278,7 @@ fn instruction_counts_are_fixed() {
     let script = "local function f(x) return x * 2 end
 Event.On(Enum.Event.Tick, function() local s = 0 for i = 1, 10 do s = s + f(i) end Store.Set('s', s) end)";
     let mut host = Echo(Vec::new());
-    let ran = sandbox::execute(script, &mission::shape(), &mut host).unwrap();
+    let ran = sandbox::execute(script, &Default::default(), &mission::shape(), &mut host).unwrap();
     assert_eq!(
         host.0,
         [vec![Scalar::String("s".into()), Scalar::Integer(110)]]

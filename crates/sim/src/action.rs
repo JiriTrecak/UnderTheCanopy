@@ -219,12 +219,16 @@ pub enum Action {
     },
     /// The player pressed a node of the map's own interface (`{"type": "interface",
     /// "node": "hero-pick/grid/3", "action": "pick", "index": 3}`): the script hears
-    /// `UIAction`. Single-player matches only for now: the match server's frozen protocol
-    /// (D10) does not know it.
+    /// `UIAction` (protocol 3, D204).
     Interface {
         node: String,
         action: String,
         index: Option<u32>,
+    },
+    /// A chat line the player typed during a map with a script (`{"type": "say", "text":
+    /// "-repick"}`): the script hears `ChatMessage` (protocol 3, D204).
+    Say {
+        text: String,
     },
     /// The match server's notice that this player has left the match (D107: left, or
     /// dropped after the others waited): their allies take control of their colony, or
@@ -291,6 +295,7 @@ impl Action {
             | Self::SkipScene
             | Self::Clicked { .. }
             | Self::Interface { .. }
+            | Self::Say { .. }
             | Self::Away
             | Self::Back => Vec::new(),
         }

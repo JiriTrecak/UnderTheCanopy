@@ -56,6 +56,22 @@ Each run, in order:
 
 Events raised or noted during a run (`Event.Raise`, objective changes, deaths, units created) are heard in the next run. The world notes only events some handler listens for, at most 256 between runs.
 
+## Libraries
+
+Code shared by maps lives in a package's `scripts/` folder (D205): `scripts/lanes/waves.lua` in the base game, a mod or the map itself. `require("lanes.waves")` runs it once per run, in the script's environment, and returns what it returns:
+
+```lua
+-- scripts/lanes/waves.lua
+local Waves = {}
+function Waves.Send(owner, units, route) ... end
+return Waves
+
+-- mission.lua
+local Waves = require("lanes.waves")
+```
+
+A map's own file of the same name replaces the base game's. A library can register handlers as the script's top level does; its instructions count toward the run's limit.
+
 ## Events
 
 The payloads are in the reference. Filters: a plural field matches the payload's singular one against a list (`units = {a, b}` → `e.unit`, `owners`, `definitions`, `heroes = true` → `e.hero`, `players`), a singular field compares one value (`region = r`, `name = "wave"`).
@@ -63,6 +79,8 @@ The payloads are in the reference. Filters: a plural field matches the payload's
 - `UnitEnteredRegion` and `UnitLeftRegion` need a `region` or `regions` filter: those regions are watched. A unit already inside when a region is first watched is only noted; it never "enters". Where a condition may already hold, poll it on `Tick` with `unit:IsInRegion(r)`.
 - `Timer` carries the timer, its name and the data given to `Timer.After`/`Timer.Every`. Timers live in game time and in the saved state; a name is unique (a new timer of the same name replaces it); a repeat keeps its own beat.
 - `UIAction` is a press of the map's interface (below): the player, the node path, the layout's action name and the list entry (from 1).
+- `ChatMessage` is a line a player typed in chat (`-repick`): every line a player types in a match whose map has a script travels as that player's command too (D204), so every machine hears it at the same tick and replays keep it.
+- `UnitDamaged` (the amount dealt, who dealt it), `AbilityCast` (when an ability takes effect: the ability, its target unit or point), `ResearchCompleted`, `UnitTrained` (with the building) and `ConstructionFinished`. The world notes them only while a handler listens; filter `UnitDamaged` by `units` or `owners` where you can, since a battle deals many blows.
 - `MatchEnded` comes once the match is decided, in one last run (a decided match stands still): `winners` holds the winner and its allies. Count a win in a persistent store there.
 - `Custom` is the script's own (`Event.Raise(name, data)`), filtered by `name`.
 
@@ -72,7 +90,7 @@ The payloads are in the reference. Filters: a plural field matches the payload's
 
 - **Where it lives.** The person playing on a machine has one file a map in the user folder, `persistent/<map id>.json`, signed with the installation and the map: a file edited by hand or copied from elsewhere reads as empty (moved aside as `<map id>.rejected.json`).
 - **When.** The game reads it before the match's first tick (so every run of the match, its saves and its replay start with it) and writes it back when the match is decided or left. A surrender or a quit keeps what the script wrote so far: write as things happen, not only at the end.
-- **Whose.** `PersistentStore.IsAvailable(player)` is true for the person playing on this machine in a match played here. Computer players, networked matches (the match server cannot hand the others a player's store yet), replays and tools get a store that lasts the match only: reads and writes work, nothing is kept. Scripts need not branch on it.
+- **Whose.** `PersistentStore.IsAvailable(player)` is true for every person playing, on this machine or online: each player's game sends its own store to the match server in the lobby, which hands every player's to every game at the start (protocol 3, D204), and each game writes back its own player's. Computer players, replays and tools get a store that lasts the match only: reads and writes work, nothing is kept. Scripts need not branch on it.
 
 Defense of the Forest counts each player's games (at the start), hero kills and deaths (as they happen) and wins (`MatchEnded`), and shows them under the scores board to that player alone.
 
@@ -92,13 +110,37 @@ A map may bring its own interface: layout documents in its package, `ui/<name>.j
 - **Every call names its audience**: `Enum.Audience.All`, a Player, a Team or a list of players. There is no "local player" in a script, so no map can show players different worlds by accident (Warcraft III's desync trap). For a node, field and player the latest setting that reaches them holds; an observer sees what everyone is shown.
 - **Bindings keep live values live.** `UI.Bind(audience, path, binding)` with `{unit = u, stat = "health"|"mana"}`, `{player = p, stock = "item.nectar"}`, `{timer = "wave"}` (time left; a repeating timer's fill), `{store = "key"}` or `{clock = true}`: each player's view computes the text (`"1240 / 5000"`, `"0:27"`) and a bar's fill every tick from the state, so a bar follows every hit without the script touching it (StarCraft II maps resize bars by hand on every hit).
 - **What only changes a player's own screen stays on it.** A button whose layout action is `toggle:<path>`, `show:<path>` or `hide:<path>` opens or closes that node for its player at once: no command, nothing sent to others, nothing in the replay, and it holds over the script's settings of that node. Use it for panels players open to look (a scores board).
-- **Input that changes the match comes back as an event.** Any other press of a button in a script's layout travels as the player's command (`Action::Interface`), synchronised and replayed like an order, and arrives as `UIAction`; presses made before the script hears the first are heard once. Single-player matches only for now: the match server's frozen protocol (D10) does not know the command, so a networked match does not send it.
+- **Input that changes the match comes back as an event.** Any other press of a button in a script's layout travels as the player's command (`Action::Interface`), synchronised and replayed like an order, online too (protocol 3, D204), and arrives as `UIAction`; presses made before the script hears the first are heard once.
 - **The stock interface** is addressed the same way: `UI.SetVisible(Enum.Audience.All, "hud/…", false)` hides a part of the game's own HUD.
 - **Built-ins**, layouts of the game every map can show and fill: `boss-bar` (`panel/name`, the bar `panel/health` with its label `panel/health/value`), `banner` (`panel/title`, `panel/text`), `countdown` (`panel/label`, `panel/time`), `scoreboard` (`panel/title`, the list `panel/rows` of `name` and `score`) and `hero-pick` (`panel/title`, the list `panel/heroes` of buttons with `portrait` and `name`, action `pick`).
 
 Defense of the Forest shows the next wave's countdown, a hero-kill scoreboard, and the River Queen's boss bar while she is fought; its own layout `ui/stats.json` is a scores board each player opens with Tab (a button with that hotkey and the local action `toggle:stats/board`; a map's hotkey takes precedence over the game's, here next subgroup): every hero's portrait, level, kills, deaths, Nectar and items (`Unit.GetItems`, images given as content ids), filled by the script every second.
 
+## Map options
+
+A map may offer choices before the match (D204), declared in `map.json` under `mission.options`: each with an `id`, a `name` text key and its `choices` (each an `id` and a `name` key; the first is the default). The skirmish screen and the multiplayer lobby show them as dropdowns, the lobby's set by its host; the match server carries the choice to every player (protocol 3). The script reads `Match.GetOption("heroes")`; a choice the map does not offer plays the default. Defense of the Forest offers Heroes: Choose or Random.
+
+## Abilities, statuses and stats
+
+- `unit:IssueCast(binding, target)` orders one of the unit's abilities by its binding id, at a unit, a point or itself; the unit walks into range as a player's order would. `GetCooldown`/`ResetCooldown`, `GetAbilityRank`/`SetAbilityRank`.
+- `unit:AddStatus(ability, status, {seconds, rank, source})` puts one of an ability's status templates on any unit, friend or foe, past spell immunity (the script's authority); `RemoveStatus`, `HasStatus`. A buff, a stun, a curse: the ability defines it, the script places it.
+- **Stats change through research**, StarCraft II's upgrades: a map defines research with the stat effects it wants (armour, health, damage, speeds, ability ranks) and the script grants or takes it, `player:AddResearch(id)`, `RemoveResearch`, `HasResearch`. A single unit's stats change through statuses.
+
+## Vision and alliances
+
+- `Vision.Reveal(audience, x, y, radius, seconds, {detect, terrain})` shows an area to players for a while.
+- `player:SetAlliance(other, Enum.Alliance.Ally|Enemy|Team)` makes two players allies or enemies whatever their teams, or returns them to the lobby's; combat, spells, auras and movement follow at once, and saves keep it. Victory still counts the lobby's teams: a map that rearranges sides decides its end with `Match.Win`/`Match.Lose`. `player:GetAlliance(other)`.
+- `player:ShareVision(other, true)` lets the other player see what the player sees.
+
+## Camera and selection
+
+`Camera.Focus(players, x, y)` moves those players' cameras once, during play (scenes keep `Camera.To` and the shots). `Selection.Set(players, {units})` selects units for them. Both are cues for their audience: each plays once on that player's screen.
+
+## Doodads
+
+The map's scenery objects are `Doodad` handles, by their id in `scenery.json`: `Doodad.Get(id)`, `Doodad.Find({near = {x, y, radius}, assets})`, `GetPosition`, `GetAsset`, `IsVisible`. `doodad:SetVisible(false)` hides one and opens the ground it closed (a fallen gate, a cleared rockslide); showing it closes that ground again. Harvestable scenery (trees) are units already: `Unit.Get("<object id>")`. A doodad that should fight, be attacked or animate is better a building owned by nobody, placed as an entity: scripts remove, kill or animate it, and pathing follows.
+
 ## Checking
 
-- `cargo test -p canopy-sim --test script_api` (the API as a script uses it), `mission_api`, `mission_lifecycle`, `mission_scenes`, `mission_staging`, `map_script`; `mission_shipped` checks every shipped mission's scenes; `just campaign-test` plays the campaigns' autoplay plans.
+- `cargo test -p canopy-sim --test script_api` (the API as a script uses it), `script_doodads`, `cargo test -p canopy-net --test match_server` (options, stores, presses and chat through the real match server), `mission_api`, `mission_lifecycle`, `mission_scenes`, `mission_staging`, `map_script`; `mission_shipped` checks every shipped mission's scenes; `just campaign-test` plays the campaigns' autoplay plans.
 - `cargo run --release -p canopy-sim --example map_watch -- --data . --map <map> --minutes 20` plays any map headless with computers in every seat and prints the script's lines and errors.

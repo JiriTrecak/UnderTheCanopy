@@ -525,6 +525,18 @@ pub struct MapSummary {
     pub preview: bool,
     /// A mission with an autoplay plan ([`AUTOPLAY_SCRIPT`]).
     pub autoplay: bool,
+    /// The choices the map offers before the match (D204), their names in the package's
+    /// own text.
+    pub options: Vec<SummaryOption>,
+}
+
+/// A map option as a lobby shows it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SummaryOption {
+    pub id: String,
+    pub name: String,
+    /// Each choice's id and name; the first is the default.
+    pub choices: Vec<(String, String)>,
 }
 
 /// Reads [`MapSummary`] of the map package at `dir`: its manifest and `map.json`, not the
@@ -553,7 +565,12 @@ pub fn summary(dir: &Path) -> Result<MapSummary, Errors> {
         camps: Vec<serde::de::IgnoredAny>,
         #[serde(default)]
         entities: Vec<Placed>,
-        mission: Option<serde::de::IgnoredAny>,
+        mission: Option<MissionPart>,
+    }
+    #[derive(serde::Deserialize)]
+    struct MissionPart {
+        #[serde(default)]
+        options: Vec<super::mission::MapOption>,
     }
     #[derive(serde::Deserialize)]
     struct Base {
@@ -574,7 +591,35 @@ pub fn summary(dir: &Path) -> Result<MapSummary, Errors> {
     let document: Document =
         parse(value, &package.label(MAP_FILE), "").map_err(|e| Errors(vec![e]))?;
     let manifest = &package.manifest;
+    let declared = document
+        .mission
+        .as_ref()
+        .map(|m| m.options.as_slice())
+        .unwrap_or_default();
+    let options = if declared.is_empty() {
+        Vec::new()
+    } else {
+        let mut errors = Vec::new();
+        let text = crate::text::Text::read(
+            std::slice::from_ref(&package),
+            crate::text::SOURCE_LANGUAGE,
+            &mut errors,
+        );
+        declared
+            .iter()
+            .map(|o| SummaryOption {
+                id: o.id.clone(),
+                name: text.text(&o.name).to_string(),
+                choices: o
+                    .choices
+                    .iter()
+                    .map(|c| (c.id.clone(), text.text(&c.name).to_string()))
+                    .collect(),
+            })
+            .collect()
+    };
     Ok(MapSummary {
+        options,
         name: manifest.name.clone(),
         size: document.size,
         description: (!manifest.description.is_empty()).then(|| manifest.description.clone()),

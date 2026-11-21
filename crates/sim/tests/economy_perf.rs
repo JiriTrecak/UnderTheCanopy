@@ -331,6 +331,7 @@ fn eight_colonies_run_a_full_economy() {
                 race: None,
             })
             .collect(),
+        ..Default::default()
     };
     let mut world = World::new(content.clone(), &map, setup).unwrap_or_else(|e| panic!("{e}"));
     // Anchors: the map's starts, then mines far from every anchor so far.

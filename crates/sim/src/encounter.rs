@@ -629,6 +629,7 @@ impl Fixture {
             setup: MatchSetup {
                 seed: settings.seed,
                 slots: vec![slot(0), slot(1)],
+                ..Default::default()
             },
             settings: Settings {
                 targets,

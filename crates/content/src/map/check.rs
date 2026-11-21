@@ -573,6 +573,34 @@ fn mission(r: &mut Report, m: &Mission) {
     for (at, message) in super::players::check(m) {
         r.fail(at, message);
     }
+    use super::mission::{MAX_CHOICES, MAX_OPTIONS, option_id};
+    r.count("mission.options", m.options.len(), 0, MAX_OPTIONS);
+    for (i, option) in m.options.iter().enumerate() {
+        let at = format!("mission.options[{i}]");
+        r.expect(option_id(&option.id), format!("{at}.id"), "invalid id");
+        r.text(&format!("{at}.name"), &option.name, 1, 120);
+        r.count(
+            &format!("{at}.choices"),
+            option.choices.len(),
+            1,
+            MAX_CHOICES,
+        );
+        for (j, choice) in option.choices.iter().enumerate() {
+            let at = format!("{at}.choices[{j}]");
+            r.expect(option_id(&choice.id), format!("{at}.id"), "invalid id");
+            r.text(&format!("{at}.name"), &choice.name, 1, 120);
+        }
+        r.expect(
+            unique(option.choices.iter().map(|c| c.id.as_str())),
+            &at,
+            "Choice IDs must be unique",
+        );
+    }
+    r.expect(
+        unique(m.options.iter().map(|o| o.id.as_str())),
+        "mission",
+        "Option IDs must be unique",
+    );
 }
 
 fn authoring(r: &mut Report, scene: &SavedScene) {

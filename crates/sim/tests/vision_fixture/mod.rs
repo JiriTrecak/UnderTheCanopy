@@ -205,6 +205,7 @@ pub fn setup(teams: &[Option<u8>]) -> MatchSetup {
                 race: None,
             })
             .collect(),
+        ..Default::default()
     }
 }
 

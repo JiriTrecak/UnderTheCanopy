@@ -11,6 +11,9 @@
 //! instruction count (deterministic: it counts VM instructions, never time) and a string
 //! size.
 //!
+//! `require("name")` loads a script library (D205): `scripts/<name>.lua` of a package,
+//! folders joined with `.`, run once per run in the script's environment.
+//!
 //! A run: the script's top level (where it registers its handlers with `Event.On`), then
 //! the run's events dispatched to their handlers in order, then the scene in play.
 
@@ -47,6 +50,7 @@ pub enum Kind {
     Region,
     Timer,
     Node,
+    Doodad,
 }
 
 impl Kind {
@@ -58,6 +62,7 @@ impl Kind {
             Kind::Region => "Region",
             Kind::Timer => "Timer",
             Kind::Node => "Node",
+            Kind::Doodad => "Doodad",
         }
     }
 
@@ -69,13 +74,14 @@ impl Kind {
         }
     }
 
-    pub const ALL: [Kind; 6] = [
+    pub const ALL: [Kind; 7] = [
         Kind::Unit,
         Kind::Player,
         Kind::Team,
         Kind::Region,
         Kind::Timer,
         Kind::Node,
+        Kind::Doodad,
     ];
 }
 
@@ -228,8 +234,17 @@ struct Handler {
     filter: Scalar,
 }
 
+/// Script libraries by module name (D205): what `require` loads.
+pub type Libraries = std::collections::BTreeMap<String, String>;
+
 /// Runs a map script once: its top level, the run's events and the scene the host names.
-pub fn execute(source: &str, shape: &Shape, host: &mut dyn Host) -> Result<Ran, String> {
+/// `require` loads from `libraries`.
+pub fn execute(
+    source: &str,
+    libraries: &Libraries,
+    shape: &Shape,
+    host: &mut dyn Host,
+) -> Result<Ran, String> {
     let lua = state().map_err(|e| message(&e))?;
     hook::install(&lua).map_err(|e| message(&e))?;
     let active = Cell::new(false);
@@ -379,6 +394,12 @@ pub fn execute(source: &str, shape: &Shape, host: &mut dyn Host) -> Result<Ran, 
         }
         globals.raw_set("Enum", enums)?;
         globals.raw_set("Scenes", lua.create_table()?)?;
+        let loaded = lua.create_table()?;
+        let env = globals.clone();
+        let require = scope.create_function(move |lua, name: Value| {
+            required(lua, &env, &loaded, libraries, name)
+        })?;
+        globals.raw_set("require", require)?;
         load(&lua, source, globals.clone())?.call::<()>(())?;
         // The run's events, each to its handlers in the order they were registered.
         let heard: Vec<(String, Scalar)> = handlers
@@ -478,7 +499,11 @@ pub fn validate(source: &str) -> Result<(), String> {
 /// what `Scene.Play` can start (the mission check plays each one). Nothing of the match is
 /// here: every function answers a stand-in, so a top level that keeps handles and
 /// registers handlers still loads.
-pub fn scene_names(source: &str, shape: &Shape) -> Result<Vec<String>, String> {
+pub fn scene_names(
+    source: &str,
+    libraries: &Libraries,
+    shape: &Shape,
+) -> Result<Vec<String>, String> {
     let lua = state().map_err(|e| message(&e))?;
     hook::install(&lua).map_err(|e| message(&e))?;
     let mut names = (|| -> mlua::Result<Vec<String>> {
@@ -530,6 +555,13 @@ pub fn scene_names(source: &str, shape: &Shape) -> Result<Vec<String>, String> {
         globals.raw_set("Enum", enums)?;
         let scenes = lua.create_table()?;
         globals.raw_set("Scenes", scenes.clone())?;
+        let loaded = lua.create_table()?;
+        let env = globals.clone();
+        let libraries = libraries.clone();
+        let require = lua.create_function(move |lua, name: Value| {
+            required(lua, &env, &loaded, &libraries, name)
+        })?;
+        globals.raw_set("require", require)?;
         load(&lua, source, globals)?.call::<()>(())?;
         let mut names = Vec::new();
         for pair in scenes.pairs::<Value, Value>() {
@@ -580,10 +612,88 @@ fn environment(lua: &Lua) -> mlua::Result<Table> {
     Ok(env)
 }
 
+/// `require(name)` (D205): library `name` runs once per run, in the script's environment,
+/// and what it returns (true when nothing) is kept for every later `require` of it.
+fn required(
+    lua: &Lua,
+    globals: &Table,
+    loaded: &Table,
+    libraries: &Libraries,
+    name: Value,
+) -> mlua::Result<Value> {
+    let Value::String(name) = name else {
+        return Err(mlua::Error::runtime(format!(
+            "{}require takes a library's name",
+            location(lua)
+        )));
+    };
+    let name = name.to_str()?.to_string();
+    match loaded.raw_get::<Value>(name.as_str())? {
+        Value::Nil => {}
+        // Still running its own top level: it requires itself through another library.
+        Value::LightUserData(_) => {
+            return Err(mlua::Error::runtime(format!(
+                "{}require: library {name} requires itself",
+                location(lua)
+            )));
+        }
+        value => return Ok(value),
+    }
+    let Some(source) = libraries.get(&name) else {
+        return Err(mlua::Error::runtime(format!(
+            "{}require: no library {name} (scripts/{}.lua in a package)",
+            location(lua),
+            name.replace('.', "/")
+        )));
+    };
+    loaded.raw_set(
+        name.as_str(),
+        Value::LightUserData(mlua::LightUserData(std::ptr::null_mut())),
+    )?;
+    let chunk = library_chunk(&name);
+    let value = load_named(lua, source, &chunk, globals.clone())?.call::<Value>(())?;
+    let value = if value.is_nil() {
+        Value::Boolean(true)
+    } else {
+        value
+    };
+    loaded.raw_set(name.as_str(), value.clone())?;
+    Ok(value)
+}
+
+/// A library's chunk name: errors read `[string "scripts/lanes/waves.lua"]:3: …`.
+fn library_chunk(name: &str) -> String {
+    format!("scripts/{}.lua", name.replace('.', "/"))
+}
+
+/// Compiles library `name` without running it, as [`validate`] does a map's script.
+pub fn validate_library(name: &str, source: &str) -> Result<(), String> {
+    let length = source.encode_utf16().count();
+    if length == 0 || length > SCRIPT_LIMIT {
+        return Err(format!(
+            "Script library must be 1 to {SCRIPT_LIMIT} characters"
+        ));
+    }
+    let lua = state().map_err(|e| message(&e))?;
+    let globals = environment(&lua).map_err(|e| message(&e))?;
+    load_named(&lua, source, &library_chunk(name), globals)
+        .map(drop)
+        .map_err(|e| message(&e))
+}
+
 /// Text chunks only: precompiled bytecode is refused.
 fn load(lua: &Lua, source: &str, globals: Table) -> mlua::Result<mlua::Function> {
+    load_named(lua, source, CHUNK, globals)
+}
+
+fn load_named(
+    lua: &Lua,
+    source: &str,
+    chunk: &str,
+    globals: Table,
+) -> mlua::Result<mlua::Function> {
     lua.load(source)
-        .set_name(CHUNK)
+        .set_name(chunk)
         .set_mode(ChunkMode::Text)
         .set_environment(globals)
         .into_function()
@@ -749,12 +859,57 @@ mod tests {
     type Calls = Vec<(String, Vec<Scalar>)>;
 
     fn run(source: &str, events: Vec<(String, Scalar)>) -> (Result<Ran, String>, Calls) {
+        run_with(source, &Libraries::new(), events)
+    }
+
+    fn run_with(
+        source: &str,
+        libraries: &Libraries,
+        events: Vec<(String, Scalar)>,
+    ) -> (Result<Ran, String>, Calls) {
         let mut host = Echo {
             calls: Vec::new(),
             events,
         };
-        let result = execute(source, &SHAPE, &mut host);
+        let result = execute(source, libraries, &SHAPE, &mut host);
         (result, host.calls)
+    }
+
+    #[test]
+    fn libraries_load_once_and_name_their_errors() {
+        let libraries: Libraries = [
+            (
+                "lanes.count".to_string(),
+                "Loads = (Loads or 0) + 1\nlocal M = {}\nfunction M.Twice(n) return n * 2 end\nreturn M"
+                    .to_string(),
+            ),
+            ("quiet".to_string(), "local x = 1".to_string()),
+            ("loop.a".to_string(), "require('loop.b')".to_string()),
+            ("loop.b".to_string(), "require('loop.a')".to_string()),
+            ("broken".to_string(), "\nmissing()".to_string()),
+        ]
+        .into_iter()
+        .collect();
+        let (result, calls) = run_with(
+            "local C = require('lanes.count')\nlocal D = require('lanes.count')\n\
+             Event.On(Enum.Event.MatchStart, function() Test.Echo(C.Twice(4), rawequal(C, D), Loads, require('quiet')) end)",
+            &libraries,
+            start(),
+        );
+        result.unwrap();
+        assert_eq!(
+            calls[0].1,
+            vec![
+                Scalar::number(8.0),
+                Scalar::Boolean(true),
+                Scalar::number(1.0),
+                Scalar::Boolean(true)
+            ]
+        );
+        let error = |source: &str| run_with(source, &libraries, start()).0.unwrap_err();
+        assert!(error("require('loop.a')").contains("library loop.a requires itself"));
+        assert!(error("require('nowhere')").contains("no library nowhere (scripts/nowhere.lua"));
+        assert!(error("require('broken')").starts_with("[string \"scripts/broken.lua\"]:2:"));
     }
 
     fn start() -> Vec<(String, Scalar)> {
@@ -769,7 +924,6 @@ mod tests {
             "next",
             "pcall",
             "load",
-            "require",
             "setmetatable",
             "getmetatable",
             "rawget",

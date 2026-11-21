@@ -189,6 +189,7 @@ fn main() {
             hero: None,
             race: None,
         }],
+        ..Default::default()
     };
     let start = CampaignStart {
         difficulty: Default::default(),

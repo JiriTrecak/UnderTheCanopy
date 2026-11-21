@@ -240,6 +240,8 @@ pub struct StaticScene {
     pub missing: Vec<String>,
     /// The instance index of each tree entity, for hiding felled ones.
     pub tree_slots: BTreeMap<EntityId, usize>,
+    /// The instance index of each scenery object, for the doodads scripts hide (D204).
+    pub doodad_slots: BTreeMap<String, usize>,
 }
 
 /// Every static instance of a freshly started match. `sockets` finds a model's sockets
@@ -318,6 +320,11 @@ pub fn build(
                         position: transform.transform_point3(base + Vec3::new(x, y, z)),
                         seed: seed_of(&stamp.id, 1000 + k as u32),
                     });
+                }
+                if object.is_some() {
+                    scene
+                        .doodad_slots
+                        .insert(stamp.id.clone(), scene.instances.len());
                 }
                 scene.instances.push(StaticInstance {
                     model: prototype.model.clone(),

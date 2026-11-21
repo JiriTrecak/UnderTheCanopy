@@ -1,6 +1,6 @@
 /**
- * The lobby and lockstep protocol (D10, reopened once by D107 as protocol 2,
- * docs/server.md#protocol-2): wire messages, the match config, the action shapes, chat
+ * The lobby and lockstep protocol (D10, reopened by D107 as protocol 2, docs/server.md#protocol-2,
+ * and by D204 as protocol 3 for custom maps online, docs/server.md#protocol-3): wire messages, the match config, the action shapes, chat
  * clean-up and the parts of a multiplayer save the host reads. The game client in
  * `crates/net` mirrors it.
  */
@@ -10,19 +10,35 @@ export const COMMAND_DELAY = 8;
 export const CHECKSUM_EVERY = 8;
 export const TICK_MS = 25;
 
-/** The protocol this server speaks; create and join bodies must name it. */
-export const PROTOCOL = 2;
+/** The protocol this server speaks; create and join bodies must name it or an older one it
+ * still serves. */
+export const PROTOCOL = 3;
+/** Protocols admitted: protocol 2 games keep playing on a protocol 3 server. */
+export const PROTOCOLS: readonly number[] = [2, 3];
 /** A player's chosen identifier (D107): letters, digits, `.`, `_`, `-`, up to 32. */
 export const validPlayerId = (x: unknown): x is string => typeof x === "string" && /^[A-Za-z0-9._-]{1,32}$/.test(x);
 
-/** Whether a create or join body may enter: the right protocol and a well-formed player id. */
+/** Whether a create or join body may enter: a served protocol and a well-formed player id. */
 export function admit(body: unknown): { status: number; body: { error: string; message?: string } } | null {
   const o = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
-  if (o.protocol !== PROTOCOL)
+  if (typeof o.protocol !== "number" || !PROTOCOLS.includes(o.protocol))
     return { status: 426, body: { error: "update_required", message: "Update Under the Canopy to play online." } };
   if (!validPlayerId(o.playerId)) return { status: 400, body: { error: "bad_player_id" } };
   return null;
 }
+
+/** A map's lobby options (protocol 3): at most 32, keys 1–64 and values 0–64 of `A–Z a–z 0–9 . _ -`
+ * (an empty value removes the option). The server never checks them against the map. */
+export const MAX_OPTIONS = 32;
+export const validOptionKey = (x: unknown): x is string => typeof x === "string" && /^[A-Za-z0-9._-]{1,64}$/.test(x);
+export const validOptionValue = (x: unknown): x is string => typeof x === "string" && /^[A-Za-z0-9._-]{0,64}$/.test(x);
+/** A map's persistent store of one player (protocol 3): any JSON object, opaque to the server. */
+export type Store = Record<string, unknown>;
+/** The largest store, as serialized JSON. */
+export const MAX_STORE_BYTES = 32768;
+/** Whether `x` may be a player's store: an object (not an array) of at most `MAX_STORE_BYTES`. */
+export const validStore = (x: unknown): x is Store =>
+  !!x && typeof x === "object" && !Array.isArray(x) && Buffer.byteLength(JSON.stringify(x), "utf8") <= MAX_STORE_BYTES;
 
 /** A computer seat's difficulty; Normal travels as no difficulty at all. */
 export type Difficulty = "easy" | "hard";
@@ -76,6 +92,11 @@ export type MatchConfig = {
   company?: unknown[];
   /** The queue that matched the players; absent for a lobby's match. */
   queue?: QueueMode;
+  /** The map's lobby options (protocol 3); absent when none were chosen. */
+  options?: Record<string, string>;
+  /** Each slot's persistent store, in slot order (protocol 3): the store of the human in that
+   * slot, null for computers and humans who sent none; absent when every one is null. */
+  stores?: (Store | null)[];
 };
 
 const idSchema = z.string().regex(/^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/);
@@ -146,6 +167,14 @@ export const actionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("noop") }).strict(),
   // A map ping for the sender's team; without a position (older games) it marks nothing.
   z.object({ type: z.literal("ping"), position: pointSchema.optional() }).strict(),
+  // Protocol 3: a press in a map's own interface, and a chat line the map's script hears.
+  z.object({
+    type: z.literal("interface"),
+    node: z.string().min(1).max(160),
+    action: z.string().min(1).max(64),
+    index: z.number().int().min(0).max(1000).optional(),
+  }).strict(),
+  z.object({ type: z.literal("say"), text: z.string().min(1).max(200) }).strict(),
   z.object({ type: z.literal("away") }).strict(),
   z.object({ type: z.literal("back") }).strict(),
 ]);
@@ -199,6 +228,8 @@ export type RoomView = {
   inputDelayMs?: number;
   /** The queue that matched the players: no lobby, the match starts by itself. */
   queue?: QueueMode;
+  /** The map's lobby options (protocol 3); absent when none are set. */
+  options?: Record<string, string>;
 };
 
 export type CreateRoom = { name: string; mapId: string; mapRevision: string; slotCount: number; guestName: string; playerId: string; protocol?: number };
@@ -221,6 +252,8 @@ export type ClientMsg =
   | { type: "resume" }
   | { type: "selectTeam"; team: number; player?: number }
   | { type: "selectColor"; color: number; player?: number }
+  | { type: "setOption"; key: string; value: string }
+  | { type: "setStore"; store: Store | null }
   | { type: "startMatch" }
   | { type: "hello"; token: string }
   | { type: "ready"; content: { abi: string; sha256: string }; build: string }
@@ -326,7 +359,20 @@ function parseMatchConfig(raw: unknown): MatchConfig | null {
       ? { colors: o.colors as number[] }
       : {}),
     ...(company !== undefined ? { company: company as unknown[] } : {}),
+    ...(parseOptions(o.options) ?? {}),
+    ...(Array.isArray(o.stores) && o.stores.length === slots.length && o.stores.every((x) => x === null || validStore(x))
+      ? { stores: o.stores as (Store | null)[] }
+      : {}),
   };
+}
+
+/** A saved config's lobby options, if they are well formed and not empty. */
+function parseOptions(raw: unknown): { options: Record<string, string> } | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const entries = Object.entries(raw);
+  if (entries.length < 1 || entries.length > MAX_OPTIONS) return null;
+  if (!entries.every(([k, v]) => validOptionKey(k) && validOptionValue(v) && v !== "")) return null;
+  return { options: Object.fromEntries(entries) as Record<string, string> };
 }
 
 /** What the host needs from a save to resume the mailbox; the world stays opaque. */

@@ -32,6 +32,8 @@ pub struct Skirmish {
     /// Map id.
     pub map: Option<String>,
     pub slots: Vec<SlotChoice>,
+    /// The map's options as chosen (D204); defaults for the rest.
+    pub options: std::collections::BTreeMap<String, String>,
 }
 
 impl Skirmish {
@@ -90,7 +92,23 @@ impl Skirmish {
         {
             first.human = human.is_none();
         }
+        if self.map.as_deref() != Some(map.id()) {
+            self.options.clear();
+        }
         self.map = Some(map.id().to_string());
+    }
+
+    /// Chooses choice `choice` of the map's option `row`.
+    pub fn choose_option(&mut self, data: &GameData, row: usize, choice: usize) {
+        let maps = Self::maps(data);
+        let Some(map) = self.map_index(data).and_then(|i| maps.get(i)) else {
+            return;
+        };
+        if let Some(option) = map.options.get(row)
+            && let Some((id, _)) = option.choices.get(choice)
+        {
+            self.options.insert(option.id.clone(), id.clone());
+        }
     }
 
     /// Makes slot `i` the human (every other slot becomes a computer) or a computer.
@@ -188,6 +206,8 @@ impl Skirmish {
                     race: Some(s.race.clone()),
                 })
                 .collect(),
+            options: self.options.clone(),
+            ..Default::default()
         }
     }
 
@@ -278,6 +298,8 @@ impl Skirmish {
             widgets::enabled(ui, &format!("{base}/hero"), hero_names.len() > 1);
         }
         let ui = &mut host.ui;
+        let options = map.map_or(&[][..], |m| m.options.as_slice());
+        widgets::map_options(ui, "skirmish/options", options, &self.options, true);
         widgets::text(
             ui,
             "skirmish/status",
@@ -403,6 +425,7 @@ mod tests {
         let mut s = Skirmish {
             map: Some("m".into()),
             slots: vec![slot(1, true), slot(2, false), slot(3, false)],
+            ..Default::default()
         };
         s.set_human(2, true);
         assert_eq!(s.human(), Some(2));
@@ -436,6 +459,7 @@ mod tests {
         let mut s = Skirmish {
             map: Some("m".into()),
             slots: vec![slot(1, true), slot(2, false)],
+            ..Default::default()
         };
         assert_eq!(s.colors(), None, "own colours: nothing to pass on");
         // Slot 2 may not take slot 1's colour (0).

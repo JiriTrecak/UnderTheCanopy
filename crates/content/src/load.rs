@@ -108,12 +108,82 @@ pub struct Content {
     pub scatter: BTreeMap<String, crate::scatter::ScatterSet>,
     /// The Patch tool's recipes (D169, [`crate::patch`]) by id.
     pub patches: BTreeMap<String, crate::patch::PatchRecipe>,
+    /// Script libraries (D205): `scripts/<folders>/<name>.lua` of every package by module
+    /// name (`lanes.waves`), the latest package's file winning; map scripts `require` them.
+    pub scripts: BTreeMap<String, String>,
     definition_index: BTreeMap<String, usize>,
     asset_index: BTreeMap<String, usize>,
 }
 
 /// Where biomes live in a package.
 pub const BIOMES_DIR: &str = "landscape/biomes";
+
+/// Where script libraries live in a package (D205).
+pub const SCRIPTS_DIR: &str = "scripts";
+
+/// The script libraries of `packages` by module name: folders join with `.`, names are
+/// lowercase letters, digits, `-` and `_`. A later package's library replaces an earlier one.
+fn scripts(packages: &[Package], errors: &mut Vec<Error>) -> BTreeMap<String, String> {
+    fn walk(
+        package: &Package,
+        dir: &str,
+        module: &str,
+        out: &mut BTreeMap<String, String>,
+        errors: &mut Vec<Error>,
+    ) {
+        let mut entries = match package.entries(dir) {
+            Ok(entries) => entries,
+            Err(e) => {
+                errors.push(Error::new(&package.label(dir), "", e.to_string()));
+                return;
+            }
+        };
+        entries.sort();
+        for (name, is_dir) in entries {
+            let path = format!("{dir}/{name}");
+            let stem = if is_dir {
+                Some(name.as_str())
+            } else {
+                name.strip_suffix(".lua")
+            };
+            let Some(stem) = stem.filter(|s| {
+                !s.is_empty()
+                    && s.chars().all(|c| {
+                        c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_'
+                    })
+            }) else {
+                errors.push(Error::new(
+                    &package.label(&path),
+                    "",
+                    "only script libraries (<name>.lua, lowercase) belong here",
+                ));
+                continue;
+            };
+            let id = if module.is_empty() {
+                stem.to_string()
+            } else {
+                format!("{module}.{stem}")
+            };
+            if is_dir {
+                walk(package, &path, &id, out, errors);
+                continue;
+            }
+            match package.read_text(&path) {
+                Ok(source) => {
+                    out.insert(id, source);
+                }
+                Err(e) => errors.push(Error::new(&package.label(&path), "", e.to_string())),
+            }
+        }
+    }
+    let mut out = BTreeMap::new();
+    for package in packages {
+        if package.is_dir(SCRIPTS_DIR) {
+            walk(package, SCRIPTS_DIR, "", &mut out, errors);
+        }
+    }
+    out
+}
 
 /// Where atmospheres live in a package.
 pub const ATMOSPHERES: Collection = Collection::files("landscape/atmospheres");
@@ -695,6 +765,7 @@ impl Content {
         check_biomes(&biomes, &atmospheres, errors);
         let scatter = crate::scatter::read(packages, &index.scenery, &mut files, errors);
         let patches = crate::patch::read(packages, &index.scenery, &scatter, &mut files, errors);
+        let scripts = scripts(packages, errors);
         Some(Self {
             definitions,
             rules: rules?,
@@ -714,6 +785,7 @@ impl Content {
             atmospheres,
             scatter,
             patches,
+            scripts,
             definition_index,
             asset_index,
         })
@@ -827,5 +899,54 @@ impl Content {
                 _ => return self.file_of(""),
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A package at a fresh folder holding `files` (path from the root, text).
+    fn package(name: &str, kind: &str, files: &[(&str, &str)]) -> Package {
+        let root =
+            std::env::temp_dir().join(format!("canopy-scripts-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let manifest = format!(
+            r#"{{"format": 1, "id": "{name}", "kind": "{kind}", "name": "{name}", "version": "1.0.0"}}"#
+        );
+        for (path, text) in [("package.json", manifest.as_str())]
+            .into_iter()
+            .chain(files.iter().copied())
+        {
+            let path = root.join(path);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        }
+        Package::open(&root).unwrap()
+    }
+
+    #[test]
+    fn libraries_are_named_by_folder_and_later_packages_replace_them() {
+        let base = package(
+            "base",
+            "base",
+            &[
+                ("scripts/lanes/waves.lua", "return 1"),
+                ("scripts/score.lua", "return 2"),
+                ("scripts/Notes.txt", "no"),
+            ],
+        );
+        let map = package("lanes", "map", &[("scripts/score.lua", "return 3")]);
+        let mut errors = Vec::new();
+        let found = scripts(&[base, map], &mut errors);
+        assert_eq!(
+            found.into_iter().collect::<Vec<_>>(),
+            [
+                ("lanes.waves".to_string(), "return 1".to_string()),
+                ("score".to_string(), "return 3".to_string())
+            ]
+        );
+        assert_eq!(errors.len(), 1);
+        assert!(errors[0].to_string().contains("only script libraries"));
     }
 }

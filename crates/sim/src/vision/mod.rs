@@ -272,6 +272,11 @@ impl Vision {
         &self.alliance
     }
 
+    /// The match's teams with a script's alliances (D204); sight groups stay.
+    pub fn set_alliance(&mut self, alliance: Teams) {
+        self.alliance = alliance;
+    }
+
     /// The sight groups knowledge is kept by: the teams, except allies that keep their
     /// vision to themselves see as teams of one.
     pub fn sight_teams(&self) -> &Teams {
@@ -403,7 +408,7 @@ impl Vision {
             if let Some(flight) = rules.flight_cm(catalog, e) {
                 elevation += flight + air_gap_cm(terrain, origin, deck);
             }
-            let mut teams = team_bit(&self.sight, e.owner);
+            let mut teams = team_bit(&self.sight, e.owner) | shared(state, &self.sight, e.owner);
             rules.lends_sight(e, &mut |owner| teams |= team_bit(&self.sight, owner));
             let spec = Spec {
                 owner: e.owner,
@@ -429,7 +434,7 @@ impl Vision {
                 elevation: v.elevation,
                 radius: v.radius,
                 ignore_terrain: v.ignore_terrain,
-                teams: team_bit(&self.sight, v.owner),
+                teams: team_bit(&self.sight, v.owner) | shared(state, &self.sight, v.owner),
             };
             self.follow(SensorKey::Spell(v.id), spec, &mut old, &mut next, terrain);
         }
@@ -965,6 +970,19 @@ pub fn add_spell_vision(state: &mut State, mut spell: SpellVision) -> Option<u32
 /// Ends the sight sources that end with `caster` (it died or was removed).
 pub fn end_spell_visions(state: &mut State, caster: EntityId) {
     state.knowledge.spells.retain(|v| v.caster != Some(caster));
+}
+
+/// The sight groups of the players `owner` shares its vision with (`Player.ShareVision`,
+/// D204).
+fn shared(state: &State, teams: &Teams, owner: Owner) -> u16 {
+    let Owner::Player(giver) = owner else {
+        return 0;
+    };
+    state
+        .shared_vision
+        .iter()
+        .filter(|(g, _)| *g == giver)
+        .fold(0, |bits, (_, r)| bits | team_bit(teams, Owner::Player(*r)))
 }
 
 /// The owner's team as a bit in a sensor's team mask.

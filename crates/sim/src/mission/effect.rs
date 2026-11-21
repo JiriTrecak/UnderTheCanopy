@@ -102,6 +102,67 @@ pub enum MissionEffect {
         placement: String,
         destination: Milli,
     },
+    /// A unit casts one of its abilities (`Unit.IssueCast`): an order, as a player's, that
+    /// waits until it is in range.
+    Cast {
+        target: EntityId,
+        binding: String,
+        aim: crate::action::CastTarget,
+        control: canopy_content::abilities::Control,
+    },
+    /// A unit's ability is ready again, or all of them (`Unit.ResetCooldown`).
+    Cooldown {
+        target: EntityId,
+        ability: Option<crate::abilities::AbilityId>,
+    },
+    /// A binding's learned rank (`Unit.SetAbilityRank`).
+    Rank {
+        target: EntityId,
+        binding: usize,
+        rank: u8,
+    },
+    /// A status from an ability's templates on a unit, by the script's authority
+    /// (`Unit.AddStatus`); the world applies it after the run.
+    Status {
+        target: EntityId,
+        source: Option<EntityId>,
+        ability: crate::abilities::AbilityId,
+        status: String,
+        rank: u8,
+        ticks: Option<u32>,
+    },
+    /// A unit loses an ability's status, or all of its statuses (`Unit.RemoveStatus`); the
+    /// world removes them after the run.
+    Unstatus {
+        target: EntityId,
+        ability: crate::abilities::AbilityId,
+        status: Option<String>,
+    },
+    /// A player gains or loses a research by the script's authority (`Player.AddResearch`,
+    /// `Player.RemoveResearch`).
+    Research {
+        owner: Owner,
+        research: Id,
+        add: bool,
+    },
+    /// Two players become allies or enemies whatever their teams, or (`allied` none) go
+    /// back to the lobby's (`Player.SetAlliance`); the world realigns after the run.
+    Alliance { a: u8, b: u8, allied: Option<bool> },
+    /// A player shares its vision with another, or stops (`Player.ShareVision`).
+    ShareVision { giver: u8, receiver: u8, on: bool },
+    /// A scenery object shows or hides (`Doodad.SetVisible`); the world opens or closes
+    /// its ground after the run.
+    Doodad { id: String, visible: bool },
+    /// An area shows to players for a while (`Vision.Reveal`): one revealer each.
+    Reveal {
+        players: Vec<u8>,
+        point: Milli,
+        /// Milli-cells.
+        radius: u32,
+        ticks: u32,
+        detect: bool,
+        ignore_terrain: bool,
+    },
     /// The player's team wins (player 1 in a mission).
     Win(Owner),
     /// The player's team loses (player 1 in a mission).
@@ -237,6 +298,120 @@ pub(super) fn apply(
             let cap = crate::heroes::experience_cap(state, catalog, e);
             crate::heroes::gain(state, catalog, *target, u64::from(*amount), cap);
         }
+        MissionEffect::Cast {
+            target,
+            binding,
+            aim,
+            control,
+        } => {
+            let Some(e) = state.entities.get(*target).filter(|e| super::alive(e)) else {
+                return;
+            };
+            let order = crate::orders::Order::CastAbility {
+                binding: binding.clone(),
+                target: aim.clone(),
+                owner: e.owner,
+                control: *control,
+            };
+            crate::orders::issue(state, *target, order, false);
+        }
+        MissionEffect::Cooldown { target, ability } => {
+            let tick = state.tick;
+            if let Some(c) = state
+                .entities
+                .get_mut(*target)
+                .and_then(|e| e.caster.as_mut())
+            {
+                match ability {
+                    Some(a) => {
+                        c.cooldowns.remove(a);
+                    }
+                    None => c.cooldowns.retain(|_, ready| *ready <= tick),
+                }
+            }
+        }
+        MissionEffect::Rank {
+            target,
+            binding,
+            rank,
+        } => {
+            if let Some(slot) = state
+                .entities
+                .get_mut(*target)
+                .and_then(|e| e.caster.as_mut())
+                .and_then(|c| c.ranks.get_mut(*binding))
+            {
+                *slot = *rank;
+            }
+        }
+        MissionEffect::Research {
+            owner,
+            research,
+            add,
+        } => {
+            if *add {
+                crate::economy::research::grant(state, catalog, *owner, research);
+            } else {
+                crate::economy::research::revoke(state, catalog, *owner, research);
+            }
+        }
+        MissionEffect::Alliance { a, b, allied } => {
+            let (a, b) = ((*a).min(*b), (*a).max(*b));
+            state.alliances.retain(|x| (x.a, x.b) != (a, b));
+            if let Some(allied) = allied {
+                state.alliances.push(crate::teams::Alliance {
+                    a,
+                    b,
+                    allied: *allied,
+                });
+                state.alliances.sort_unstable();
+            }
+        }
+        MissionEffect::ShareVision {
+            giver,
+            receiver,
+            on,
+        } => {
+            let pair = (*giver, *receiver);
+            state.shared_vision.retain(|p| *p != pair);
+            if *on && giver != receiver {
+                state.shared_vision.push(pair);
+                state.shared_vision.sort_unstable();
+            }
+        }
+        MissionEffect::Doodad { id, visible } => {
+            if *visible {
+                state.hidden_doodads.remove(id);
+            } else {
+                state.hidden_doodads.insert(id.clone());
+            }
+        }
+        MissionEffect::Reveal {
+            players,
+            point,
+            radius,
+            ticks,
+            detect,
+            ignore_terrain,
+        } => {
+            for &p in players {
+                let vision = crate::vision::SpellVision {
+                    id: 0,
+                    owner: Owner::Player(p),
+                    point: *point,
+                    surface: None,
+                    elevation: 0,
+                    radius: *radius,
+                    ignore_terrain: *ignore_terrain,
+                    detect_invisible: *detect,
+                    expires: state.tick + ticks,
+                    caster: None,
+                };
+                crate::vision::add_spell_vision(state, vision);
+            }
+        }
+        // Statuses need the abilities' context: the world applies them after the run.
+        MissionEffect::Status { .. } | MissionEffect::Unstatus { .. } => {}
         MissionEffect::Stop { placement } => {
             if let Some(id) = living_unit(state, placement) {
                 crate::economy::interrupt(state, id, None);

@@ -1162,6 +1162,95 @@ pub fn template(
     );
 }
 
+/// Puts an ability's template status on `target` by a map script's authority (D204):
+/// friend or foe, past spell immunity; from `source` (else the target itself) at `rank`,
+/// for `ticks` when given instead of the template's duration. Returns whether it took.
+#[allow(clippy::too_many_arguments)]
+pub fn script_status(
+    ctx: &mut Ctx,
+    state: &mut State,
+    source: Option<EntityId>,
+    target: EntityId,
+    ability: AbilityId,
+    rank: u8,
+    status: &str,
+    ticks: Option<u32>,
+) -> bool {
+    let spell = ctx.ability(ability);
+    let Some(mark) = spell.statuses.iter().flatten().find(|s| s.id == status) else {
+        return false;
+    };
+    let rank = rank.clamp(1, spell.ranks.len().max(1) as u8);
+    if library::parameters(spell, rank).is_none() {
+        return false;
+    }
+    let Some(victim) = actor::get(&ctx.senses, state, target).filter(|t| t.alive) else {
+        return false;
+    };
+    let caster = source
+        .and_then(|s| actor::get(&ctx.senses, state, s))
+        .unwrap_or_else(|| victim.clone());
+    let op = Operation::Effect(Effect::Status(Box::new(mark.clone())));
+    run(
+        ctx,
+        state,
+        Run {
+            caster,
+            aim: Aim::Unit(Box::new(victim)),
+            cast: 0,
+            ability,
+            rank,
+            power: 1000,
+            aura: false,
+            area_defaults: false,
+            operations: Ops::List(vec![Cow::Owned(op)]),
+            origin_viewers: None,
+            visual_origin: None,
+            creation_grant: true,
+            carry: None,
+            live: None,
+        },
+    );
+    let Some(key) = ctx.catalog().spells.status_named(ability, status) else {
+        return false;
+    };
+    let tick = state.tick;
+    let Some(held) = state
+        .entities
+        .get_mut(target)
+        .and_then(|e| e.statuses.iter_mut().find(|s| s.key == key))
+    else {
+        return false;
+    };
+    if let Some(ticks) = ticks {
+        held.expires = tick + ticks.max(1);
+    }
+    true
+}
+
+/// Takes an ability's status (`status`), or all of its statuses, off `target` (D204).
+pub fn script_unstatus(
+    ctx: &mut Ctx,
+    state: &mut State,
+    target: EntityId,
+    ability: AbilityId,
+    status: Option<&str>,
+) {
+    let key = status.and_then(|s| ctx.catalog().spells.status_named(ability, s));
+    if status.is_some() && key.is_none() {
+        return;
+    }
+    let Some(e) = state.entities.get_mut(target) else {
+        return;
+    };
+    let before = e.statuses.len();
+    e.statuses
+        .retain(|s| s.key.ability != ability || key.is_some_and(|k| s.key != k));
+    if e.statuses.len() != before {
+        super::status_ops::after_status_change(ctx, state, target, true);
+    }
+}
+
 /// The subject of a [`Subject`] recipient field.
 pub fn subject_anchor(s: canopy_content::conditions::Subject) -> Anchor {
     s.into()

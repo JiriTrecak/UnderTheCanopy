@@ -39,7 +39,10 @@ pub use camera::{
     CAMERA_DISTANCE, CAMERA_FOV, CAMERA_HEIGHT, CAMERA_PITCH, CAMERA_ROLL, MapCamera,
 };
 pub use library::{MAP_GROUPS, MAPS_FOLDER, MapFile, folder, library};
-pub use mission::{Mission, Objective, Region, Victory};
+pub use mission::{
+    MAX_CHOICES, MAX_OPTIONS, MapOption, Mission, Objective, OptionChoice, Region, Victory,
+    option_id,
+};
 pub use patch::Patch;
 pub use players::{
     Behaviour, COLOR_NAMES, Grow, MissionPlayer, PlayerAi, PlayerColor, SkirmishLimits, Team,

@@ -241,5 +241,6 @@ pub fn setup(players: u8) -> MatchSetup {
                 race: None,
             })
             .collect(),
+        ..Default::default()
     }
 }

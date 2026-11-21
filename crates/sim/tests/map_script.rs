@@ -135,6 +135,7 @@ fn skirmish(script: &str, vital: bool) -> World {
     let setup = MatchSetup {
         seed: 7,
         slots: vec![slot(0), slot(1)],
+        ..Default::default()
     };
     World::new(content(), &map, setup).unwrap_or_else(|e| panic!("{e}"))
 }

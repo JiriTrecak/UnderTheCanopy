@@ -184,7 +184,14 @@ pub fn check(content: &Arc<Content>, map: &UtcMap, name: &str) -> Report {
         .routes
         .sort_by(|a, b| (&a.from, &a.to).cmp(&(&b.from, &b.to)));
     report.routes.dedup();
-    report.scenes = match sandbox::scene_names(&mission.script, &super::shape()) {
+    for (library, source) in &content.scripts {
+        if let Err(e) = sandbox::validate_library(library, source) {
+            report.findings.push(format!(
+                "{name}: script library {library} does not load: {e}."
+            ));
+        }
+    }
+    report.scenes = match sandbox::scene_names(&mission.script, &content.scripts, &super::shape()) {
         Ok(names) => names,
         Err(e) => {
             report
@@ -231,6 +238,7 @@ fn campaign_world(content: &Arc<Content>, map: &UtcMap) -> Result<World, String>
             hero: None,
             race: None,
         }],
+        ..Default::default()
     };
     let start = CampaignStart {
         player: 0,

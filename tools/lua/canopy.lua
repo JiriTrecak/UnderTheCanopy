@@ -2,7 +2,7 @@
 -- Under the Canopy's map script API, generated from crates/sim/src/mission/spec.rs
 -- by `just script-docs`; do not edit.
 
----@alias Enum.Event "MatchStart"|"Tick"|"Timer"|"UnitDied"|"UnitCreated"|"UnitEnteredRegion"|"UnitLeftRegion"|"ItemSold"|"ItemPickedUp"|"HeroLeveled"|"PlayerDefeated"|"UIAction"|"ObjectiveChanged"|"MatchEnded"|"Custom"
+---@alias Enum.Event "MatchStart"|"Tick"|"Timer"|"UnitDied"|"UnitCreated"|"UnitEnteredRegion"|"UnitLeftRegion"|"ItemSold"|"ItemPickedUp"|"HeroLeveled"|"PlayerDefeated"|"UIAction"|"ObjectiveChanged"|"MatchEnded"|"ChatMessage"|"UnitDamaged"|"AbilityCast"|"ResearchCompleted"|"UnitTrained"|"ConstructionFinished"|"Custom"
 
 ---@alias Enum.Objective "Active"|"Completed"|"Failed"
 
@@ -15,6 +15,8 @@
 ---@alias Enum.Side "Left"|"Right"
 
 ---@alias Enum.Audience "All"
+
+---@alias Enum.Alliance "Ally"|"Enemy"|"Team"|"Neutral"
 
 Enum = {
   Event = {
@@ -32,6 +34,12 @@ Enum = {
     UIAction = "UIAction", ---@type Enum.Event
     ObjectiveChanged = "ObjectiveChanged", ---@type Enum.Event
     MatchEnded = "MatchEnded", ---@type Enum.Event
+    ChatMessage = "ChatMessage", ---@type Enum.Event
+    UnitDamaged = "UnitDamaged", ---@type Enum.Event
+    AbilityCast = "AbilityCast", ---@type Enum.Event
+    ResearchCompleted = "ResearchCompleted", ---@type Enum.Event
+    UnitTrained = "UnitTrained", ---@type Enum.Event
+    ConstructionFinished = "ConstructionFinished", ---@type Enum.Event
     Custom = "Custom", ---@type Enum.Event
   },
   Objective = {
@@ -61,6 +69,12 @@ Enum = {
   },
   Audience = {
     All = "All", ---@type Enum.Audience
+  },
+  Alliance = {
+    Ally = "Ally", ---@type Enum.Alliance
+    Enemy = "Enemy", ---@type Enum.Alliance
+    Team = "Team", ---@type Enum.Alliance
+    Neutral = "Neutral", ---@type Enum.Alliance
   },
 }
 
@@ -132,6 +146,42 @@ Enum = {
 ---@class MatchEndedEvent
 ---@field winners Player[]
 
+---@class ChatMessageEvent
+---@field player Player
+---@field text string
+
+---@class UnitDamagedEvent
+---@field unit Unit
+---@field owner Player
+---@field definition string
+---@field amount integer
+---@field source Unit?
+---@field sourceOwner Player?
+
+---@class AbilityCastEvent
+---@field unit Unit
+---@field owner Player
+---@field ability string
+---@field target Unit?
+---@field x number
+---@field y number
+
+---@class ResearchCompletedEvent
+---@field player Player
+---@field research string
+---@field building Unit
+
+---@class UnitTrainedEvent
+---@field unit Unit
+---@field owner Player
+---@field definition string
+---@field building Unit
+
+---@class ConstructionFinishedEvent
+---@field unit Unit
+---@field owner Player
+---@field definition string
+
 ---@class CustomEvent
 ---@field name string
 ---@field data any
@@ -154,6 +204,11 @@ function Match.Win(who) end
 --- The player's (or team's) side loses; player 1's when absent.
 ---@param who? Player|Team
 function Match.Lose(who) end
+
+--- The choice the lobby made for one of the map's options (its default when none); nil for an option the map does not declare.
+---@param id string
+---@return string?
+function Match.GetOption(id) end
 
 --- Whether this is a campaign mission.
 ---@return boolean
@@ -241,6 +296,40 @@ function Player.CountUnits(self, definition) end
 ---@param filter? table
 ---@return Unit[]
 function Player.FindUnits(self, filter) end
+
+--- The player knows a research as if finished: its stat bonuses and ranks apply to their units. Maps change stats this way.
+---@param self Player
+---@param research string
+function Player.AddResearch(self, research) end
+
+--- The player loses a research and its bonuses.
+---@param self Player
+---@param research string
+function Player.RemoveResearch(self, research) end
+
+--- Whether the player knows the research.
+---@param self Player
+---@param research string
+---@return boolean
+function Player.HasResearch(self, research) end
+
+--- Makes two players allies or enemies whatever their teams, or (Team) as the lobby set them. Victory still counts the lobby's teams.
+---@param self Player
+---@param other Player
+---@param alliance Enum.Alliance
+function Player.SetAlliance(self, other, alliance) end
+
+--- How two players stand: Ally (or the same player), Enemy or Neutral.
+---@param self Player
+---@param other Player
+---@return Enum.Alliance
+function Player.GetAlliance(self, other) end
+
+--- The other player sees what the player sees, or stops.
+---@param self Player
+---@param other Player
+---@param on boolean
+function Player.ShareVision(self, other, on) end
 
 -- The sides players play on.
 ---@class Team
@@ -508,6 +597,56 @@ function Unit.IssueStop(self) end
 ---@param regions Region[]
 function Unit.IssueRoute(self, regions) end
 
+--- Orders an ability by its binding on the unit: at a unit, a point (x, y), or itself when no target; the unit walks into range first.
+---@param self Unit
+---@param binding string
+---@param target? Unit|number
+---@param y? number
+function Unit.IssueCast(self, binding, target, y) end
+
+--- The rank learned of the ability (0: not learned).
+---@param self Unit
+---@param binding string
+---@return integer
+function Unit.GetAbilityRank(self, binding) end
+
+--- Sets the rank learned of the ability, 0 to its last.
+---@param self Unit
+---@param binding string
+---@param rank integer
+function Unit.SetAbilityRank(self, binding, rank) end
+
+--- Seconds until the ability is ready again (0: ready).
+---@param self Unit
+---@param ability string
+---@return number
+function Unit.GetCooldown(self, ability) end
+
+--- Makes the ability ready again, or all of the unit's.
+---@param self Unit
+---@param ability? string
+function Unit.ResetCooldown(self, ability) end
+
+--- Puts one of an ability's statuses on the unit, friend or foe (options seconds, rank, source).
+---@param self Unit
+---@param ability string
+---@param status string
+---@param options? table
+function Unit.AddStatus(self, ability, status, options) end
+
+--- Takes the ability's status off the unit, or all of its statuses.
+---@param self Unit
+---@param ability string
+---@param status? string
+function Unit.RemoveStatus(self, ability, status) end
+
+--- Whether the unit holds the ability's status, or any of its statuses.
+---@param self Unit
+---@param ability string
+---@param status? string
+---@return boolean
+function Unit.HasStatus(self, ability, status) end
+
 --- Whether the unit (any unit when absent) still turns toward a scripted facing.
 ---@param self? Unit
 ---@return boolean
@@ -635,6 +774,61 @@ function Store.Get(key) end
 ---@param key string
 ---@param value any
 function Store.Set(key, value) end
+
+-- What players see.
+Vision = {}
+
+--- Shows an area to players for a while (options detect: concealed units too; terrain = false: see over cliffs).
+---@param audience Player|Team|Player[]|Enum.Audience
+---@param x number
+---@param y number
+---@param radius number
+---@param seconds number
+---@param options? table
+function Vision.Reveal(audience, x, y, radius, seconds, options) end
+
+-- The map's scenery objects.
+---@class Doodad
+Doodad = {}
+
+--- A scenery object of the map by its id; nil when there is none.
+---@param id string
+---@return Doodad?
+function Doodad.Get(id) end
+
+--- Scenery objects: filter near {x, y, radius} (nearest first), assets, limit (at most 100).
+---@param filter? table
+---@return Doodad[]
+function Doodad.Find(filter) end
+
+--- Its cell, x and y.
+---@param self Doodad
+---@return number
+---@return number
+function Doodad.GetPosition(self) end
+
+--- Its scenery asset.
+---@param self Doodad
+---@return string
+function Doodad.GetAsset(self) end
+
+--- Whether it shows.
+---@param self Doodad
+---@return boolean
+function Doodad.IsVisible(self) end
+
+--- Shows or hides it; hidden, the ground it blocked is open (a fallen gate, a cleared rockslide).
+---@param self Doodad
+---@param visible boolean
+function Doodad.SetVisible(self, visible) end
+
+-- What players have selected.
+Selection = {}
+
+--- Selects the units for those players, once ({} clears their selection).
+---@param players Player|Team|Player[]
+---@param units Unit[]
+function Selection.Set(players, units) end
 
 -- What the map keeps for each player across matches.
 PersistentStore = {}
@@ -768,6 +962,12 @@ function Scene.End() end
 
 -- Saved cameras, shot presets, pans and fades.
 Camera = {}
+
+--- Moves those players' cameras to a point, once (during play, not a scene's shot).
+---@param players Player|Team|Player[]
+---@param x number
+---@param y number
+function Camera.Focus(players, x, y) end
 
 --- Cuts or blends to a saved camera.
 ---@param camera string
@@ -977,6 +1177,12 @@ function Campaign.Forbid(id) end
 ---@overload fun(event: "UIAction", handler: fun(e: UIActionEvent), filter?: table)
 ---@overload fun(event: "ObjectiveChanged", handler: fun(e: ObjectiveChangedEvent), filter?: table)
 ---@overload fun(event: "MatchEnded", handler: fun(e: MatchEndedEvent), filter?: table)
+---@overload fun(event: "ChatMessage", handler: fun(e: ChatMessageEvent), filter?: table)
+---@overload fun(event: "UnitDamaged", handler: fun(e: UnitDamagedEvent), filter?: table)
+---@overload fun(event: "AbilityCast", handler: fun(e: AbilityCastEvent), filter?: table)
+---@overload fun(event: "ResearchCompleted", handler: fun(e: ResearchCompletedEvent), filter?: table)
+---@overload fun(event: "UnitTrained", handler: fun(e: UnitTrainedEvent), filter?: table)
+---@overload fun(event: "ConstructionFinished", handler: fun(e: ConstructionFinishedEvent), filter?: table)
 ---@overload fun(event: "Custom", handler: fun(e: CustomEvent), filter?: table)
 ---@param event Enum.Event
 ---@param handler fun(e: table)

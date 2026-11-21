@@ -224,6 +224,7 @@ pub fn setup() -> MatchSetup {
             hero: None,
             race: None,
         }],
+        ..Default::default()
     }
 }
 

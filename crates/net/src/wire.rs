@@ -25,9 +25,11 @@
 use canopy_sim::{Action, Slot};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
+use std::collections::BTreeMap;
 
-/// The protocol this client speaks (D107); the server refuses rooms to older games.
-pub const PROTOCOL: u32 = 2;
+/// The protocol this client speaks (D107, D204: custom maps online); the server refuses
+/// rooms to older games.
+pub const PROTOCOL: u32 = 3;
 /// Most spectator places a lobby offers.
 pub const SPECTATOR_PLACES: u32 = 4;
 /// The observer delays a host may choose, seconds.
@@ -220,6 +222,9 @@ pub struct RoomView {
     /// The queue that matched this room's players (no lobby: it starts by itself).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub queue: Option<crate::queue::QueueMode>,
+    /// The map's options the host chose (D204).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub options: BTreeMap<String, String>,
 }
 
 /// The frozen start of a networked match (`MatchConfig`), identical on every peer.
@@ -250,14 +255,33 @@ pub struct MatchConfig {
     /// The queue that matched the players, if one did.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub queue: Option<crate::queue::QueueMode>,
+    /// The map's options the host chose (D204).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub options: BTreeMap<String, String>,
+    /// Each slot's persistent store as its player's game sent it (D203, D204), in slot
+    /// order; `None` for computers and players who sent none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stores: Option<Vec<Option<Value>>>,
 }
 
 impl MatchConfig {
-    /// The simulation's start: seed and slots, exactly as the server froze them.
+    /// The simulation's start: seed, slots, options and stores, exactly as the server froze
+    /// them. A store that is not one is left out (every peer reads the same bytes alike).
     pub fn setup(&self) -> canopy_sim::MatchSetup {
+        let stores = self
+            .slots
+            .iter()
+            .zip(self.stores.iter().flatten())
+            .filter_map(|(slot, store)| {
+                let entries = serde_json::from_value(store.clone()?).ok()?;
+                Some((slot.player, entries))
+            })
+            .collect();
         canopy_sim::MatchSetup {
             seed: self.seed,
             slots: self.slots.clone(),
+            options: self.options.clone(),
+            stores,
         }
     }
 }
@@ -421,6 +445,16 @@ pub enum ClientMsg {
     /// Drops a seat the match has waited 30 s for.
     DropPlayer {
         player: u8,
+    },
+    /// Host, in the lobby: sets one of the map's options (an empty value removes it).
+    SetOption {
+        key: String,
+        value: String,
+    },
+    /// In the lobby: this player's persistent store for the room's map (D203), handed to
+    /// every player's game at the start.
+    SetStore {
+        store: Option<Value>,
     },
     StartMatch,
     /// Declared by the protocol; the server ignores it and the old client never sends it.
@@ -899,7 +933,7 @@ mod tests {
         };
         assert_eq!(
             serde_json::to_string(&create).unwrap(),
-            r#"{"name":"Ann's room","mapId":"map.a","mapRevision":"r1","slotCount":2,"guestName":"Ann","playerId":"Ann1","protocol":2}"#
+            r#"{"name":"Ann's room","mapId":"map.a","mapRevision":"r1","slotCount":2,"guestName":"Ann","playerId":"Ann1","protocol":3}"#
         );
         let join = JoinRoom {
             guest_name: "Bo".into(),
@@ -909,7 +943,7 @@ mod tests {
         };
         assert_eq!(
             serde_json::to_string(&join).unwrap(),
-            r#"{"guestName":"Bo","role":"spectator","playerId":"Bo","protocol":2}"#
+            r#"{"guestName":"Bo","role":"spectator","playerId":"Bo","protocol":3}"#
         );
         let joined: Joined = serde_json::from_value(
             json!({"token": "t", "room": room_json(), "you": {"role": "player", "player": 0, "name": "Ann"}}),

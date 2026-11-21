@@ -694,3 +694,83 @@ fn two_players_are_matched_in_the_ranked_queue_and_the_result_is_rated() {
     }
     a.assert_no_trouble();
 }
+
+/// Protocol 3 (D204): the host's map options and every player's persistent store reach
+/// every game in the frozen config, and presses of a map's interface and chat lines for its
+/// script travel in the lockstep like orders.
+#[test]
+fn options_stores_presses_and_chat_lines_reach_every_game() {
+    let Some(server) = MatchServer::start() else {
+        return;
+    };
+    let net = server.net();
+    let host = create(&net, "Ann");
+    let guest = join(&net, &host.room.id, "Bo", Role::Player);
+    let mut a = Peer::new("Ann", &net, &host);
+    let mut b = Peer::new("Bo", &net, &guest);
+    a.session.set_option("mode", "random");
+    a.session
+        .set_store(Some(serde_json::json!({"wins": {"Integer": 3}})));
+    b.session
+        .set_store(Some(serde_json::json!({"games": {"Integer": 9}})));
+    // Only the host sets options.
+    b.session.set_option("mode", "all-pick");
+    wait_for(&mut b.session, &mut b.events, "the option", |e| match e {
+        Event::Room(room) => {
+            (room.options.get("mode").map(String::as_str) == Some("random")).then_some(())
+        }
+        _ => None,
+    });
+    // Bo's store is in before the start: his team change after it shows on Ann's side
+    // (one socket keeps its order; Ann's own store goes before her start).
+    b.session.select_team(None, 2);
+    wait_for(&mut a.session, &mut a.events, "Bo's team", |e| match e {
+        Event::Room(room) => room
+            .slots
+            .iter()
+            .any(|s| s.player == 1 && s.team == Some(2))
+            .then_some(()),
+        _ => None,
+    });
+    let refused = |e: &Event| matches!(e, Event::Error { code, .. } if code == "INVALID_OPTION");
+    assert!(b.events.iter().any(refused), "only the host sets options");
+    b.events.retain(|e| !refused(e));
+    start(&mut [&mut a, &mut b]);
+    let setup = a.session.config().unwrap().setup();
+    assert_eq!(setup, b.session.config().unwrap().setup(), "one start");
+    assert_eq!(
+        setup.options.get("mode").map(String::as_str),
+        Some("random")
+    );
+    let int = |n| canopy_sim::mission::sandbox::Scalar::Integer(n);
+    assert_eq!(setup.stores[&0].get("wins"), Some(&int(3)));
+    assert_eq!(setup.stores[&1].get("games"), Some(&int(9)));
+
+    let press = canopy_sim::Action::Interface {
+        node: "hero-pick/panel/heroes".into(),
+        action: "pick".into(),
+        index: Some(2),
+    };
+    let say = canopy_sim::Action::Say {
+        text: "-repick".into(),
+    };
+    let mut sent = false;
+    run(&mut [&mut a, &mut b], 80, |peers| {
+        if peers[1].tick() >= 10 && !sent {
+            sent = true;
+            assert!(peers[1].session.send(press.clone()));
+            assert!(peers[1].session.send(say.clone()));
+        }
+    });
+    for peer in [&a, &b] {
+        let heard: Vec<&canopy_sim::Action> = peer
+            .turns
+            .values()
+            .flatten()
+            .filter(|q| q.player == 1)
+            .map(|q| &q.action)
+            .collect();
+        assert_eq!(heard, [&press, &say], "{}", peer.name);
+        peer.assert_no_trouble();
+    }
+}

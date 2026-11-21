@@ -162,6 +162,7 @@ fn main() {
                     race: None,
                 })
                 .collect(),
+            ..Default::default()
         };
         let mut world = World::new(content.clone(), &map, setup).unwrap_or_else(|e| panic!("{e}"));
         for (side, list) in args.research.iter().enumerate() {

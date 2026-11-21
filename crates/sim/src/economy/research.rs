@@ -6,8 +6,12 @@ use super::{
     lane::{self, Lane},
     ready, stock, supply,
 };
-use crate::{catalog::Catalog, entity::EntityId, state::FactKind};
-use canopy_content::Id;
+use crate::{
+    catalog::Catalog,
+    entity::EntityId,
+    state::{FactKind, State},
+};
+use canopy_content::{Id, placement::Owner};
 
 /// The `research` command (old `Research.enqueue`).
 pub fn enqueue(ctx: &mut Ctx, b: EntityId, id: &Id) -> Result<(), String> {
@@ -112,6 +116,50 @@ fn hp_bonus(catalog: &Catalog, research: &Id, unit: &Id) -> u32 {
         })
 }
 
+/// A map script grants `owner` research `id` as if finished (D204): the colony knows it
+/// and its living units gain its ranks and health. False when already known or unknown.
+pub fn grant(state: &mut State, catalog: &Catalog, owner: Owner, id: &Id) -> bool {
+    if !catalog.content.rules.research.contains_key(id.as_str())
+        || state.economy.researched(owner).contains(id)
+    {
+        return false;
+    }
+    let list = state.economy.research.entry(owner).or_default();
+    list.push(id.clone());
+    list.sort();
+    for e in state.entities.iter_mut().filter(|e| e.owner == owner) {
+        crate::abilities::research_ranks(catalog, std::slice::from_ref(id), e);
+        let bonus = hp_bonus(catalog, id, catalog.id(e.definition));
+        if let Some(hp) = e.hp.as_mut()
+            && *hp > 0
+        {
+            *hp += bonus;
+        }
+    }
+    true
+}
+
+/// A map script takes research `id` from `owner` (D204): its bonuses end and health over
+/// the new most is lost; ranks it raised stay.
+pub fn revoke(state: &mut State, catalog: &Catalog, owner: Owner, id: &Id) -> bool {
+    let Some(list) = state.economy.research.get_mut(&owner) else {
+        return false;
+    };
+    let before = list.len();
+    list.retain(|r| r != id);
+    if list.len() == before {
+        return false;
+    }
+    let research = state.economy.researched(owner).to_vec();
+    for e in state.entities.iter_mut().filter(|e| e.owner == owner) {
+        let most = crate::stats::Stats::pools(catalog, e, &research).max_hp;
+        if let Some(hp) = e.hp.as_mut() {
+            *hp = (*hp).min(most);
+        }
+    }
+    true
+}
+
 /// Step 9 (old `Research.tick`): each building's first research advances when it leads the
 /// building's queue (D72); on completion the colony learns it and living units gain its
 /// health.
@@ -162,6 +210,7 @@ pub fn advance(ctx: &mut Ctx) {
         let list = ctx.state.economy.research.entry(owner).or_default();
         list.push(entry.id.clone());
         list.sort();
+        crate::mission::record_research(ctx.state, owner, &entry.id, b);
         for &u in &ctx.index.units {
             let Some(e) = ctx.state.entities.get_mut(u) else {
                 continue;

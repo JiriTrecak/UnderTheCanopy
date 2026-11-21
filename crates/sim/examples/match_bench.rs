@@ -281,6 +281,7 @@ fn main() -> Result<(), String> {
                         .then(|| args.races[i % args.races.len()].clone()),
                 })
                 .collect(),
+            ..Default::default()
         },
     };
     let spans: &'static Spans = Box::leak(Box::default());

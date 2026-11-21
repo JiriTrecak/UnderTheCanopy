@@ -1,5 +1,12 @@
 {
   "templates": {
+    "sk-option": {
+      "class": "sk-option",
+      "children": [
+        { "id": "name", "kind": "label", "class": "sk-rules-caption" },
+        { "id": "choice", "kind": "dropdown", "class": "sk-select", "action": "skirmish.option", "options": [] }
+      ]
+    },
     "sk-map": {
       "kind": "button", "class": "sk-map", "action": "skirmish.map",
       "children": [
@@ -104,6 +111,7 @@
                   { "id": "players", "class": "sk-players", "repeat": "sk-player" },
                   { "kind": "label", "class": "sk-hint", "text": "@ui.skirmish.choose-your-starting-position-or" },
                   { "id": "status", "kind": "label", "class": "sk-status" },
+                  { "id": "options", "class": "sk-selects", "repeat": "sk-option" },
                   { "id": "rules-caption", "kind": "label", "class": "sk-rules-caption", "text": "@ui.skirmish.victory" },
                   { "id": "rules", "kind": "label", "class": "sk-rules", "text": "@ui.skirmish.destroy-all-rival-buildings-the" }
                 ]

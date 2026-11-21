@@ -46,6 +46,7 @@ fn shipped_maps_are_playable_and_armies_reach_everything() {
                     race: None,
                 })
                 .collect(),
+            ..Default::default()
         };
         let world = World::new(content.clone(), &map, setup)
             .unwrap_or_else(|error| panic!("{}: {}", file.file, error.0));

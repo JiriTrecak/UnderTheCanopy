@@ -82,6 +82,17 @@ pub struct Terrain {
     /// The sculpted ground's corners (D122), centimetres, when the map has a shape: read
     /// only for building placement.
     shape: Option<Vec<i16>>,
+    /// Scenery a script may hide (D204): the cells each doodad's blockers close, by object
+    /// id, how many stamps close each cell, and the ground's walkability before them.
+    doodads: Doodads,
+}
+
+/// What hiding doodads opens (D204).
+#[derive(Debug, Clone, Default)]
+pub struct Doodads {
+    pub closes: std::collections::BTreeMap<String, Vec<u32>>,
+    pub closers: Vec<u8>,
+    pub open: Vec<bool>,
 }
 
 impl Terrain {
@@ -128,12 +139,33 @@ impl Terrain {
             |id| collision.decks.get(id).copied(),
             |x, z| field.sample(x, z),
         );
-        blockers::apply(
-            map.size,
-            &scene.stamps,
-            |id| collision.blockers.get(id).map_or(&[][..], Vec::as_slice),
-            &mut walkable,
-        );
+        let mut doodads = Doodads {
+            open: walkable.clone(),
+            closers: vec![0; walkable.len()],
+            ..Default::default()
+        };
+        for (i, stamp) in scene.stamps.iter().enumerate() {
+            let list = collision.blockers.get(stamp.asset.as_str());
+            let mut cells = Vec::new();
+            blockers::cells(
+                map.size,
+                stamp,
+                list.map_or(&[][..], Vec::as_slice),
+                &mut |c| {
+                    cells.push(c as u32);
+                },
+            );
+            cells.sort_unstable();
+            cells.dedup();
+            for &c in &cells {
+                let n = &mut doodads.closers[c as usize];
+                *n = n.saturating_add(1);
+                walkable[c as usize] = false;
+            }
+            if i >= scene.first_object && !cells.is_empty() {
+                doodads.closes.insert(stamp.id.clone(), cells);
+            }
+        }
         let ground = Arc::new(TacticalTerrain::new(map.size, heights));
         let surfaces = if decks.is_empty() {
             None
@@ -167,7 +199,18 @@ impl Terrain {
             steep,
             scene,
             shape,
+            doodads,
         })
+    }
+
+    /// The scenery objects scripts may hide (D204), as stamps.
+    pub fn doodads(&self) -> &[canopy_content::map::Stamp] {
+        &self.scene.stamps[self.scene.first_object.min(self.scene.stamps.len())..]
+    }
+
+    /// What hiding doodads opens.
+    pub fn doodad_cells(&self) -> &Doodads {
+        &self.doodads
     }
 
     /// Playable cells per side.
