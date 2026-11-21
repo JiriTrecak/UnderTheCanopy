@@ -6,6 +6,7 @@
 //!   heroes and hires one the roster admits, chosen from the player and the match seed.
 //! - **Heal**: a hero under a third of its health walks home (its start) and waits there
 //!   until nearly whole.
+//! - **Power-ups**: a hero walks to an item taken on pickup (a map's rune) within reach.
 //! - **Shop**: a hero buys the most valuable equipment it can afford from a shop within
 //!   reach, while it has a free slot: a recipe's part is worth its share of the recipe, a
 //!   second of what it holds less.
@@ -33,6 +34,8 @@ const RETREAT_BELOW: f64 = 0.33;
 const HEALED_AT: f64 = 0.9;
 /// A hero with a free slot and the price walks to a shop this near (cells).
 const SHOP_REACH: f64 = 36.0;
+/// A hero walks to a power-up (a rune) this near (cells).
+const POWER_UP_REACH: f64 = 40.0;
 /// An order is given again once its goal is this far from where it should be (cells).
 const DRIFT: f64 = 6.0;
 /// tan(25°): allies within this bearing of the line toward the enemy are the middle lane.
@@ -98,6 +101,9 @@ pub fn play(b: &mut Beat) {
             continue;
         }
         b.s.heroes.healing.retain(|&h| h != hero.id);
+        if power_up(b, hero) {
+            continue;
+        }
         if shop(b, hero) {
             continue;
         }
@@ -282,6 +288,45 @@ fn hire(b: &mut Beat) {
         },
         "Hire a hero",
     );
+}
+
+/// Walks a hero to a power-up lying within reach (an item taken on pickup, a map's rune):
+/// true when it goes for one.
+fn power_up(b: &mut Beat, hero: &Known) -> bool {
+    let f = b.f;
+    let target = f
+        .all
+        .iter()
+        .filter(|k| k.item && !k.remembered && dist(k.p, hero.p) <= POWER_UP_REACH)
+        .filter(|k| {
+            matches!(
+                f.catalog().items.get(k.def).map(|d| &d.effect),
+                Some(canopy_content::items::ItemEffect::Consumable {
+                    on_pickup: Some(true),
+                    ..
+                })
+            )
+        })
+        .min_by(|a, b| {
+            dist(a.p, hero.p)
+                .total_cmp(&dist(b.p, hero.p))
+                .then(a.id.cmp(&b.id))
+        });
+    let Some(target) = target else {
+        return false;
+    };
+    if matches!(f.order(hero), Some(crate::orders::Order::Pickup { target: t }) if t.0 == target.id)
+    {
+        return true;
+    }
+    b.emit(
+        Action::Pickup {
+            actor: hero.id,
+            target: target.id,
+            append: None,
+        },
+        "Take the power-up",
+    )
 }
 
 /// What `item` is worth to a hero holding `held`: its own value, less for a second of one

@@ -147,9 +147,23 @@ impl Inputs {
             Ok(campaigns) => packages.extend(campaigns.into_iter().map(|c| c.package)),
             Err(e) => errors.extend(e.0),
         }
+        // A map with art or sound of its own (a map's announcer, D198) cooks it too.
+        let maps = canopy_content::map::library(data);
+        if let Ok(maps) = &maps {
+            for map in maps {
+                if map.path.join("assets").is_dir() {
+                    match canopy_content::package::Package::open(&map.path) {
+                        Ok(package) => packages.push(package),
+                        Err(e) => {
+                            errors.push(canopy_content::Error::new(&map.file, "", e.to_string()))
+                        }
+                    }
+                }
+            }
+        }
         let mut index = assets::package::index(&packages, assets::Files::Check, &mut errors);
         let mut previews = Vec::new();
-        match canopy_content::map::library(data) {
+        match maps {
             Ok(maps) => {
                 for map in maps {
                     let file = map.path.join(canopy_content::map::package::PREVIEW_FILE);

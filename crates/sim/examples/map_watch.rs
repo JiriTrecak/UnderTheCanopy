@@ -179,9 +179,13 @@ fn report(world: &World) {
                 })
                 .unwrap_or_default();
             t.heroes.push(format!(
-                "{name}{} xp {} at {:.0},{:.0} [{}]",
+                "{name}{} xp {} ranks {:?} at {:.0},{:.0} [{}]",
                 if e.fallen { " (fallen)" } else { "" },
                 p.experience,
+                e.caster
+                    .as_ref()
+                    .map(|c| c.ranks.clone())
+                    .unwrap_or_default(),
                 f64::from(e.position.x) / f64::from(canopy_sim::entity::Milli::CELL),
                 f64::from(e.position.y) / f64::from(canopy_sim::entity::Milli::CELL),
                 items.join(", "),

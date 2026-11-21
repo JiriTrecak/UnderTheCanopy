@@ -47,6 +47,12 @@
     "preview": "take-1-1.mp3",
     "voice_id": "b89nqPMRuQk8ptZ2ByN5"
   },
+  "speaker.lanes.forest": {
+    "description": "The voice of an ancient forest calling out a battle: a deep, resonant, warm bass with a slow, grand delivery, as if old trees themselves spoke; a soft earthy rasp, breath like wind in leaves; delighted by bloodshed but never cruel, an announcer in a fantasy strategy game. Clear English, neutral accent, close to the microphone.",
+    "model": "eleven_ttv_v3",
+    "preview": "take-1-2.mp3",
+    "voice_id": "YLJdQl0XcNruzdUjWMsX"
+  },
   "speaker.mother-ashka": {
     "description": "An ancient matron who was once warm and motherly, now changed and lost in a dream: an old woman's low, cracked voice, rasping and wet, drifting between whispers and sudden loud cries, dazed and haunted, as if hearing a song no one else can hear. Slow, uneven, unsettling but sad rather than evil. She speaks English with a soft, neutral accent, close to the microphone in a quiet room, performing a character in a fantasy game.",
     "model": "eleven_ttv_v3",

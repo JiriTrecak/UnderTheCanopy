@@ -1,0 +1,188 @@
+{
+ "items": [
+  {
+   "name": "voice-forest",
+   "kind": "voice",
+   "speaker": "speaker.lanes.forest",
+   "description": "The voice of an ancient forest calling out a battle: a deep, resonant, warm bass with a slow, grand delivery, as if old trees themselves spoke; a soft earthy rasp, breath like wind in leaves; delighted by bloodshed but never cruel, an announcer in a fantasy strategy game. Clear English, neutral accent, close to the microphone.",
+   "text": "First blood! On the hunt! Feeding frenzy! Apex predator! A western spire has fallen. An eastern hornwatch has fallen. The West marches elite. The East has felled the Old Root! Listen, little ones. The forest is watching, and the forest remembers every root you break."
+  },
+  {
+   "name": "dotf-first-blood",
+   "kind": "line",
+   "line": "line.defense-of-the-forest.first-blood",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/audio/lines/first-blood",
+   "id": "asset.audio.line.defense-of-the-forest.first-blood",
+   "title": "Defense of the Forest: first-blood",
+   "speaker": "speaker.lanes.forest",
+   "tags": "[excited]",
+   "model": "eleven_v3",
+   "settings": {
+    "stability": 0.5,
+    "speed": 1.1
+   },
+   "takes": 1
+  },
+  {
+   "name": "dotf-on-the-hunt",
+   "kind": "line",
+   "line": "line.defense-of-the-forest.on-the-hunt",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/audio/lines/on-the-hunt",
+   "id": "asset.audio.line.defense-of-the-forest.on-the-hunt",
+   "title": "Defense of the Forest: on-the-hunt",
+   "speaker": "speaker.lanes.forest",
+   "tags": "[intense]",
+   "model": "eleven_v3",
+   "settings": {
+    "stability": 0.5,
+    "speed": 1.1
+   },
+   "takes": 1
+  },
+  {
+   "name": "dotf-feeding-frenzy",
+   "kind": "line",
+   "line": "line.defense-of-the-forest.feeding-frenzy",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/audio/lines/feeding-frenzy",
+   "id": "asset.audio.line.defense-of-the-forest.feeding-frenzy",
+   "title": "Defense of the Forest: feeding-frenzy",
+   "speaker": "speaker.lanes.forest",
+   "tags": "[excited]",
+   "model": "eleven_v3",
+   "settings": {
+    "stability": 0.5,
+    "speed": 1.1
+   },
+   "takes": 1
+  },
+  {
+   "name": "dotf-apex-predator",
+   "kind": "line",
+   "line": "line.defense-of-the-forest.apex-predator",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/audio/lines/apex-predator",
+   "id": "asset.audio.line.defense-of-the-forest.apex-predator",
+   "title": "Defense of the Forest: apex-predator",
+   "speaker": "speaker.lanes.forest",
+   "tags": "[awed]",
+   "model": "eleven_v3",
+   "settings": {
+    "stability": 0.5,
+    "speed": 1.1
+   },
+   "takes": 1
+  },
+  {
+   "name": "dotf-west-tower-falls",
+   "kind": "line",
+   "line": "line.defense-of-the-forest.west-tower-falls",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/audio/lines/west-tower-falls",
+   "id": "asset.audio.line.defense-of-the-forest.west-tower-falls",
+   "title": "Defense of the Forest: west-tower-falls",
+   "speaker": "speaker.lanes.forest",
+   "tags": "[grave]",
+   "model": "eleven_v3",
+   "settings": {
+    "stability": 0.5,
+    "speed": 1.1
+   },
+   "takes": 1
+  },
+  {
+   "name": "dotf-east-tower-falls",
+   "kind": "line",
+   "line": "line.defense-of-the-forest.east-tower-falls",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/audio/lines/east-tower-falls",
+   "id": "asset.audio.line.defense-of-the-forest.east-tower-falls",
+   "title": "Defense of the Forest: east-tower-falls",
+   "speaker": "speaker.lanes.forest",
+   "tags": "[grave]",
+   "model": "eleven_v3",
+   "settings": {
+    "stability": 0.5,
+    "speed": 1.1
+   },
+   "takes": 1
+  },
+  {
+   "name": "dotf-west-elite",
+   "kind": "line",
+   "line": "line.defense-of-the-forest.west-elite",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/audio/lines/west-elite",
+   "id": "asset.audio.line.defense-of-the-forest.west-elite",
+   "title": "Defense of the Forest: west-elite",
+   "speaker": "speaker.lanes.forest",
+   "tags": "[determined]",
+   "model": "eleven_v3",
+   "settings": {
+    "stability": 0.5,
+    "speed": 1.1
+   },
+   "takes": 1
+  },
+  {
+   "name": "dotf-east-elite",
+   "kind": "line",
+   "line": "line.defense-of-the-forest.east-elite",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/audio/lines/east-elite",
+   "id": "asset.audio.line.defense-of-the-forest.east-elite",
+   "title": "Defense of the Forest: east-elite",
+   "speaker": "speaker.lanes.forest",
+   "tags": "[determined]",
+   "model": "eleven_v3",
+   "settings": {
+    "stability": 0.5,
+    "speed": 1.1
+   },
+   "takes": 1
+  },
+  {
+   "name": "dotf-west-slays-the-old-root",
+   "kind": "line",
+   "line": "line.defense-of-the-forest.west-slays-the-old-root",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/audio/lines/west-slays-the-old-root",
+   "id": "asset.audio.line.defense-of-the-forest.west-slays-the-old-root",
+   "title": "Defense of the Forest: west-slays-the-old-root",
+   "speaker": "speaker.lanes.forest",
+   "tags": "[awed]",
+   "model": "eleven_v3",
+   "settings": {
+    "stability": 0.5,
+    "speed": 1.1
+   },
+   "takes": 1
+  },
+  {
+   "name": "dotf-east-slays-the-old-root",
+   "kind": "line",
+   "line": "line.defense-of-the-forest.east-slays-the-old-root",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/audio/lines/east-slays-the-old-root",
+   "id": "asset.audio.line.defense-of-the-forest.east-slays-the-old-root",
+   "title": "Defense of the Forest: east-slays-the-old-root",
+   "speaker": "speaker.lanes.forest",
+   "tags": "[awed]",
+   "model": "eleven_v3",
+   "settings": {
+    "stability": 0.5,
+    "speed": 1.1
+   },
+   "takes": 1
+  },
+  {
+   "name": "dotf-music-battle",
+   "kind": "music",
+   "prompt": "Fantasy strategy game battle music for an enchanted forest at golden hour: a warm orchestral piece, driving taiko and frame drums under plucked strings, bold french horns and a soaring wooden flute melody, playful and heroic, steady 112 bpm, building in waves with calmer bridges; magical, warm, adventurous, never dark or grim. No vocals.",
+   "seconds": 150,
+   "instrumental": true,
+   "takes": 1,
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/audio/music/heartwood-clash",
+   "id": "asset.audio.music.defense-of-the-forest.heartwood-clash",
+   "title": "Heartwood Clash",
+   "event": {
+    "id": "sound.music.defense-of-the-forest.heartwood-clash",
+    "category": "music",
+    "note": "Heartwood Clash",
+    "file": "base/maps/skirmish/defense-of-the-forest.utcm/sounds/music/heartwood-clash.json"
+   }
+  }
+ ]
+}

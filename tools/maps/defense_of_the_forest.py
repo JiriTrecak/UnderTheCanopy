@@ -440,6 +440,8 @@ def content():
         **{f'{h}.{k}': v for h, (name, line) in NEW_HERO_TEXT.items() for k, v in (('name', name), ('description', line))},
         **{f'{a}.description': UPGRADE_TEXT[a] for a, _ in UPGRADES},
         'speaker.lanes.forest': 'The Forest',
+        'objective.defense-of-the-forest.heart.title': 'Break the enemy Heart',
+        'objective.defense-of-the-forest.heart.description': 'Push with your waves, topple their towers, break their Heart. Guard yours.',
         'line.defense-of-the-forest.first-blood': 'First blood!',
         'line.defense-of-the-forest.on-the-hunt': 'On the hunt!',
         'line.defense-of-the-forest.feeding-frenzy': 'Feeding frenzy!',
@@ -722,9 +724,19 @@ def script(homes):
 
 
 def build(c):
+    # Recorded art and sound (the announcer's voice) outlive a rebuild.
+    keep = os.path.join(os.path.dirname(PACKAGE), '.' + M + '-keep')
     if os.path.isdir(PACKAGE):
+        for sub in ('assets', 'sounds'):
+            if os.path.isdir(os.path.join(PACKAGE, sub)):
+                shutil.move(os.path.join(PACKAGE, sub), os.path.join(keep, sub))
         shutil.rmtree(PACKAGE)
     c.call('create_map', id=M, name=NAME, size=SIZE, folder='skirmish')
+    for sub in ('assets', 'sounds'):
+        if os.path.isdir(os.path.join(keep, sub)):
+            shutil.move(os.path.join(keep, sub), os.path.join(PACKAGE, sub))
+    if os.path.isdir(keep):
+        shutil.rmtree(keep)
     c.call('problems')
     c.call('save', force=True)
     content()
@@ -741,6 +753,8 @@ def build(c):
     value['camps'] = camps
     value['mission'] = {
         'victory': 'skirmish',
+        'objectives': [{'id': 'heart', 'title': 'objective.defense-of-the-forest.heart.title',
+                        'description': 'objective.defense-of-the-forest.heart.description'}],
         'regions': regions(homes),
         'players': [
             {'player': 7, 'race': 'ants', 'team': 1, 'color': 'teal', 'ai': {'behaviour': 'passive'}},

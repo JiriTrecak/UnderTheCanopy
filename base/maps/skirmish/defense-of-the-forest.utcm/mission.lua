@@ -137,6 +137,7 @@ end
 
 function on_start()
   mission.set("wave", FIRST_WAVE * SECOND)
+  mission.begin_objective("heart")
 end
 
 function on_tick()

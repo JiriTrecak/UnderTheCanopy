@@ -375,14 +375,18 @@ impl UtcMap {
         self
     }
 
-    /// Skirmishes start surveyed; campaign missions keep discovery unless overridden.
+    /// Skirmishes start surveyed, maps of their own playing by skirmish rules too (D198);
+    /// campaign missions keep discovery unless overridden.
     pub fn exploration(&self) -> Exploration {
-        self.initial_exploration
-            .unwrap_or(if self.mission.is_some() {
-                Exploration::Hidden
-            } else {
-                Exploration::Explored
-            })
+        let mission = self
+            .mission
+            .as_ref()
+            .is_some_and(|m| m.victory != Some(Victory::Skirmish));
+        self.initial_exploration.unwrap_or(if mission {
+            Exploration::Hidden
+        } else {
+            Exploration::Explored
+        })
     }
 
     /// The biome id; [`DEFAULT_BIOME`] when the map names none.

@@ -50,6 +50,8 @@
   "line.defense-of-the-forest.west-elite": "The West marches elite.",
   "line.defense-of-the-forest.west-slays-the-old-root": "The West has felled the Old Root!",
   "line.defense-of-the-forest.west-tower-falls": "A western spire has fallen.",
+  "objective.defense-of-the-forest.heart.description": "Push with your waves, topple their towers, break their Heart. Guard yours.",
+  "objective.defense-of-the-forest.heart.title": "Break the enemy Heart",
   "speaker.lanes.forest": "The Forest",
   "unit.lanes.ant-spitter-elite.description": "Lane archer.",
   "unit.lanes.ant-spitter-elite.name": "Elite Spitter",

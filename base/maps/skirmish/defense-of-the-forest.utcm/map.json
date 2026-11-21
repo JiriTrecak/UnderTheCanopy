@@ -1756,6 +1756,13 @@
   ],
   "mission": {
     "victory": "skirmish",
+    "objectives": [
+      {
+        "id": "heart",
+        "title": "objective.defense-of-the-forest.heart.title",
+        "description": "objective.defense-of-the-forest.heart.description"
+      }
+    ],
     "regions": [
       {
         "id": "camp.ne-large",
