@@ -1,0 +1,21 @@
+{
+  "id": "unit.lanes.ant-spitter-elite",
+  "base": "unit.lanes.ant-spitter",
+  "bounty": [
+    {
+      "item": "item.nectar",
+      "amount": 15
+    }
+  ],
+  "modelScale": 3.45,
+  "body": {
+    "maxHp": 450,
+    "armor": 1,
+    "armorType": "light"
+  },
+  "behaviors": {
+    "combat": {
+      "damage": 30
+    }
+  }
+}

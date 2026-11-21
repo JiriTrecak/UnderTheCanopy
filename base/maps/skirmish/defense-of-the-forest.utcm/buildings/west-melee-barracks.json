@@ -1,0 +1,17 @@
+{
+  "id": "building.lanes.west-melee-barracks",
+  "base": "building.ants.barracks",
+  "creation": null,
+  "upgrade": null,
+  "power": null,
+  "behaviors": {
+    "storage": null,
+    "production": null,
+    "research": null
+  },
+  "body": {
+    "maxHp": 1800,
+    "armor": 5,
+    "armorType": "structure"
+  }
+}

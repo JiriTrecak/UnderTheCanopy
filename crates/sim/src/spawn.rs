@@ -35,6 +35,9 @@ pub struct Placements {
     pub list: Vec<Placement>,
     /// The placements of players' starting units (not the fort): who starts gathering.
     pub starting_units: BTreeSet<String>,
+    /// The starting goods of starts whose setup has no fort: straight into their owners'
+    /// stock (D198).
+    pub stock: Vec<(Owner, BTreeMap<Id, u32>)>,
 }
 
 /// Every placement the match starts with.
@@ -74,6 +77,7 @@ fn expand(
     }
     let mut result = map.entities.clone();
     let mut started = BTreeSet::new();
+    let mut stock = Vec::new();
     if bases(map) {
         // A seat nobody plays (left open or closed in the lobby) is not in the match: its
         // start gets no base and the map's own placements for it are left out.
@@ -106,26 +110,31 @@ fn expand(
             }
             let owner = start.owner();
             let prefix = format!("start.player.{}", start.player);
-            result.push(Placement {
-                activation: None,
-                id: format!("{prefix}/main-fort"),
-                map_knowledge: None,
-                definition: setup.fort.clone(),
-                position: Point {
-                    x: start.x,
-                    y: start.z,
-                    surface: None,
-                },
-                rotation: f64::from(start.rotation.unwrap_or(0)),
-                owner,
-                initial_state: Some(InitialState {
-                    construction: Some(InitialConstruction::Complete),
-                    inventory: Some(setup.inventory.clone()),
-                    ..InitialState::default()
-                }),
-                appearance: None,
-                locked: None,
-            });
+            if let Some(fort) = &setup.fort {
+                result.push(Placement {
+                    activation: None,
+                    id: format!("{prefix}/main-fort"),
+                    map_knowledge: None,
+                    definition: fort.clone(),
+                    position: Point {
+                        x: start.x,
+                        y: start.z,
+                        surface: None,
+                    },
+                    rotation: f64::from(start.rotation.unwrap_or(0)),
+                    owner,
+                    initial_state: Some(InitialState {
+                        construction: Some(InitialConstruction::Complete),
+                        inventory: Some(setup.inventory.clone()),
+                        ..InitialState::default()
+                    }),
+                    appearance: None,
+                    locked: None,
+                    vital: None,
+                });
+            } else {
+                stock.push((owner, setup.inventory.clone()));
+            }
             let rotation = formation_rotation(start, setup, &resources, content);
             let hero = slot.and_then(|s| {
                 s.hero.as_deref().or_else(|| {
@@ -153,6 +162,7 @@ fn expand(
                     initial_state: None,
                     appearance: None,
                     locked: None,
+                    vital: None,
                 });
             }
         }
@@ -162,6 +172,7 @@ fn expand(
     Ok(Placements {
         list: result,
         starting_units: started,
+        stock,
     })
 }
 
@@ -198,8 +209,9 @@ fn starting_units<'s>(
     selected: Option<&str>,
 ) -> Result<impl Iterator<Item = (&'s Id, (i32, i32))>, String> {
     let hero = match (&setup.hero, selected) {
-        (None, Some(_)) => return Err("This setup has no starting hero choice".into()),
-        (None, None) => None,
+        // A map whose own setup starts without a hero (a tavern map, D198) passes over the
+        // lobby's pick, which offers the base game's heroes.
+        (None, _) => None,
         (Some(policy), selected) => {
             let id = selected.unwrap_or(policy.default.as_str());
             let choice = policy
@@ -252,7 +264,7 @@ fn formation_rotation(
 ) -> f64 {
     let rotation = f64::from(start.rotation.unwrap_or(0));
     let base = content
-        .definition(setup.fort.as_str())
+        .definition(setup.hall())
         .and_then(|fort| fort.behaviors.storage.as_ref()?.gathering.as_ref())
         .map(|g| (&g.item, g.radius));
     let gathering = base.or_else(|| {
@@ -377,9 +389,11 @@ pub fn start_problem(
     terrain: &Terrain,
     start: &PlayerStart,
 ) -> Result<(), String> {
-    let fort = content
-        .definition(content.rules.starting_setup.fort.as_str())
-        .ok_or("unknown starting fort")?;
+    let hall = content.rules.starting_setup.hall();
+    if hall.is_empty() {
+        return fortless_start_problem(map, terrain, start);
+    }
+    let fort = content.definition(hall).ok_or("unknown starting fort")?;
     let area = map.playable_area();
     let (x0, z0) = (f64::from(area.x), f64::from(area.z));
     let (x1, z1) = (
@@ -500,6 +514,33 @@ pub fn site_problem(
 /// room, dry and gentle ground for every race's fort and formation; starting halls clear
 /// of resources; nothing overlapping at the start. Checked for the default setups, as
 /// the map is authored.
+/// Why a start without a fort (a hero map's spawn, D198) cannot stand on `map`: inside the
+/// playable area, on open ground.
+fn fortless_start_problem(
+    map: &UtcMap,
+    terrain: &Terrain,
+    start: &PlayerStart,
+) -> Result<(), String> {
+    let area = map.playable_area();
+    let player = start.player;
+    let inside = start.x >= f64::from(area.x) + 4.0
+        && start.z >= f64::from(area.z) + 4.0
+        && start.x <= f64::from(area.x + area.width) - 5.0
+        && start.z <= f64::from(area.z + area.height) - 5.0;
+    if !inside {
+        return Err(format!(
+            "Player {player} needs a start at least 4 navigation cells inside the map."
+        ));
+    }
+    let open = terrain
+        .cell(start.x.floor() as i64, start.z.floor() as i64)
+        .is_some_and(|c| terrain.walkable(c));
+    if !open {
+        return Err(format!("Player {player} needs open ground at its start."));
+    }
+    Ok(())
+}
+
 pub fn playable(map: &UtcMap, catalog: &Catalog, terrain: &Terrain) -> Result<(), String> {
     let content = &catalog.content;
     let resources = resources(map, terrain);
@@ -541,7 +582,7 @@ pub fn base_problem_among(
     use canopy_content::map::bases::{self, FRUIT_SITE, HALL_SPOT};
     let name = &base.id;
     let fort = content
-        .definition(content.rules.starting_setup.fort.as_str())
+        .definition(content.rules.starting_setup.hall())
         .ok_or("unknown starting fort")?;
     let rotation = f64::from(base.turn.hall_rotation());
     if let Some(problem) = site_problem(map, terrain, fort, base.x, base.z, rotation) {
@@ -1000,10 +1041,16 @@ fn starting_area(
         f64::NEG_INFINITY,
     );
     for setup in setups {
-        let fort = content
-            .definition(setup.fort.as_str())
-            .ok_or_else(|| format!("unknown fort {}", setup.fort))?;
-        let half = half_extents(Extent::of(fort.footprint.as_ref()), rotation);
+        // A setup without a fort takes only its units' room (D198).
+        let half = match &setup.fort {
+            Some(id) => {
+                let fort = content
+                    .definition(id.as_str())
+                    .ok_or_else(|| format!("unknown fort {id}"))?;
+                half_extents(Extent::of(fort.footprint.as_ref()), rotation)
+            }
+            None => (0.0, 0.0),
+        };
         lo_x = lo_x.min(start.x - half.0);
         hi_x = hi_x.max(start.x + half.0);
         lo_z = lo_z.min(start.z - half.1);
@@ -1049,8 +1096,11 @@ fn resource_clearance(
     if !bases(map) {
         return Ok(());
     }
+    if content.rules.starting_setup.hall().is_empty() {
+        return Ok(());
+    }
     let hall = content
-        .definition(content.rules.starting_setup.fort.as_str())
+        .definition(content.rules.starting_setup.hall())
         .ok_or("unknown starting fort")?;
     for s in &map.player_starts {
         for resource in resources {

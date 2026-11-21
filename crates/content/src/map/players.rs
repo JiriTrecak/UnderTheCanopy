@@ -17,11 +17,13 @@ use serde_with::skip_serializing_none;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct MissionPlayer {
-    /// 2 to 8 (player 1 is the campaign's player).
+    /// 2 to 8 (player 1 is the campaign's player). On a skirmish map, a seat no start
+    /// offers, so the lobby never seats anyone else there.
     pub player: u8,
     /// A race id; the rules' default race when absent.
     pub race: Option<String>,
-    /// `ally` joins player 1's team; every `enemy` shares the other team.
+    /// `ally` joins player 1's team and every `enemy` shares the other team (a mission);
+    /// a number joins that lobby team (a skirmish map, D198).
     pub team: Team,
     /// An ally shares its sight with player 1 (the default for allies). Enemies never do.
     pub vision: Option<bool>,
@@ -65,9 +67,10 @@ impl PlayerColor {
 }
 
 impl MissionPlayer {
-    /// Whether player 1's team sees what this player sees.
+    /// Whether its team sees what this player sees (allies and lobby teams by default;
+    /// enemies of player 1 never share with player 1).
     pub fn shares_vision(&self) -> bool {
-        self.team == Team::Ally && self.vision.unwrap_or(true)
+        self.team != Team::Enemy && self.vision.unwrap_or(true)
     }
 
     /// Its own colour, when the map gives it one (and it is well formed).
@@ -76,13 +79,81 @@ impl MissionPlayer {
     }
 }
 
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, schemars::JsonSchema,
-)]
-#[serde(rename_all = "camelCase")]
+/// A map player's side: `"ally"` (player 1's team) or `"enemy"` in a mission, or a lobby
+/// team `1` to [`LOBBY_TEAMS`] on a skirmish map whose seats play in teams (D198): the
+/// player joins the seats of that team and the lobby's other seats stay as they are.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Team {
     Ally,
     Enemy,
+    /// A lobby team, 1 to [`LOBBY_TEAMS`].
+    Side(u8),
+}
+
+/// The lobby's teams (the skirmish screen offers this many).
+pub const LOBBY_TEAMS: u8 = 4;
+
+#[derive(Serialize, Deserialize)]
+#[serde(untagged)]
+enum TeamRepr {
+    Name(TeamName),
+    Number(u8),
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+enum TeamName {
+    Ally,
+    Enemy,
+}
+
+impl Serialize for Team {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        match *self {
+            Team::Ally => TeamRepr::Name(TeamName::Ally),
+            Team::Enemy => TeamRepr::Name(TeamName::Enemy),
+            Team::Side(n) => TeamRepr::Number(n),
+        }
+        .serialize(s)
+    }
+}
+
+impl<'de> Deserialize<'de> for Team {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        Ok(
+            match TeamRepr::deserialize(d)
+                .map_err(|_| serde::de::Error::custom("team: \"ally\", \"enemy\" or 1 to 4"))?
+            {
+                TeamRepr::Name(TeamName::Ally) => Team::Ally,
+                TeamRepr::Name(TeamName::Enemy) => Team::Enemy,
+                TeamRepr::Number(n) => Team::Side(n),
+            },
+        )
+    }
+}
+
+impl schemars::JsonSchema for Team {
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        "Team".into()
+    }
+
+    fn json_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        let _ = &generator;
+        schemars::json_schema!({"oneOf": [
+            {"type": "string", "enum": ["ally", "enemy"]},
+            {"type": "integer", "minimum": 1, "maximum": LOBBY_TEAMS}
+        ]})
+    }
+}
+
+impl Team {
+    /// The lobby team (0-based, as setup slots count them) of a skirmish map's player.
+    pub fn lobby(self) -> Option<u8> {
+        match self {
+            Team::Side(n) => Some(n.saturating_sub(1)),
+            _ => None,
+        }
+    }
 }
 
 /// How the campaign AI plays a computer player.
@@ -175,6 +246,10 @@ pub struct WaveLine {
     pub hero: bool,
     #[serde(default)]
     pub from: WaveSource,
+    /// Regions the wave walks through in turn, fighting on its way (a lane), before it
+    /// heads for its target (D198). Empty: straight to the target.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub path: Vec<String>,
     #[serde(default)]
     pub target: WaveTarget,
 }
@@ -243,6 +318,17 @@ pub(super) fn check(m: &Mission) -> Vec<(String, String)> {
     let mut out = Vec::new();
     let mut fail = |at: String, message: &str| out.push((at, message.to_string()));
     let mut seen = Vec::new();
+    let sides = m
+        .players
+        .iter()
+        .filter(|p| p.team.lobby().is_some())
+        .count();
+    if sides > 0 && sides < m.players.len() {
+        fail(
+            "mission.players".into(),
+            "Players either all join lobby teams (a skirmish map) or are all ally or enemy (a mission)",
+        );
+    }
     for (i, p) in m.players.iter().enumerate() {
         let at = format!("mission.players[{i}]");
         if !(2..=8).contains(&p.player) {
@@ -254,6 +340,11 @@ pub(super) fn check(m: &Mission) -> Vec<(String, String)> {
         seen.push(p.player);
         if p.vision == Some(true) && p.team == Team::Enemy {
             fail(format!("{at}.vision"), "Only allies share their vision");
+        }
+        if let Team::Side(n) = p.team
+            && !(1..=LOBBY_TEAMS).contains(&n)
+        {
+            fail(format!("{at}.team"), "must be ally, enemy or a team 1 to 4");
         }
         if p.color
             .as_deref()
@@ -283,6 +374,9 @@ pub(super) fn check(m: &Mission) -> Vec<(String, String)> {
                 .is_some_and(|v| !(v.is_finite() && (1.0..=36_000.0).contains(&v)))
             {
                 fail(format!("{at}.every"), "must be 1 to 36000 seconds");
+            }
+            if line.path.len() > 16 {
+                fail(format!("{at}.path"), "must have at most 16 regions");
             }
             if line.units.is_empty() || line.units.len() > 16 {
                 fail(format!("{at}.units"), "must have 1 to 16 entries");
@@ -377,6 +471,11 @@ pub(super) fn validate(map: &UtcMap, content: &Content) -> Vec<(String, String)>
                 && !region(id)
             {
                 out.push((format!("{at}.target"), format!("Unknown region: {id}")));
+            }
+            for (k, id) in line.path.iter().enumerate() {
+                if !region(id) {
+                    out.push((format!("{at}.path[{k}]"), format!("Unknown region: {id}")));
+                }
             }
         }
     }

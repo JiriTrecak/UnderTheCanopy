@@ -168,6 +168,13 @@ pub struct Wave {
     pub pending: u32,
     pub launched: bool,
     pub target: WaveTarget,
+    /// How many regions of its line's `path` it has passed (D198).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub leg: u32,
+}
+
+fn is_zero(n: &u32) -> bool {
+    *n == 0
 }
 
 impl Memory {
@@ -318,6 +325,14 @@ impl Campaign {
             .iter()
             .find(|r| r.id == id)
             .map(|r| milli_cell(r.x as i32, r.y as i32))
+    }
+
+    /// A region's middle and radius in cells.
+    fn area(&self, id: &str) -> Option<(Milli, f64)> {
+        self.regions
+            .iter()
+            .find(|r| r.id == id)
+            .map(|r| (milli_cell(r.x as i32, r.y as i32), r.radius))
     }
 }
 
@@ -566,7 +581,7 @@ impl Play<'_, '_> {
                 .filter_map(|r| r.starting_setup.as_ref()),
         );
         for setup in setups {
-            let mut next = Some(&setup.fort);
+            let mut next = setup.fort.as_ref();
             while let Some(id) = next.filter(|id| !out.contains(id)) {
                 out.push(id);
                 next = content

@@ -35,6 +35,8 @@ fn vision_cost_with_400_moving_sensors() {
     let map = maps
         .iter()
         .map(|file| file.load().unwrap_or_else(|errors| panic!("{errors}")))
+        // Ordinary skirmish maps: one with rules of its own may play other content (D198).
+        .filter(|m| m.mission.is_none())
         .max_by_key(|m| (m.size, m.authoring.objects.len()))
         .expect("a shipped map");
     let setup = MatchSetup {
@@ -80,6 +82,7 @@ fn vision_cost_with_400_moving_sensors() {
                 initial_state: None,
                 appearance: None,
                 locked: None,
+                vital: None,
             };
             let id = spawn::create(world.state_mut(), &catalog, &placement).unwrap();
             let p = world.state().entities.get(id).unwrap().position;

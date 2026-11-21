@@ -68,6 +68,8 @@ pub struct World {
     economy: Economy,
     /// How the match ends.
     rules: victory::Rules,
+    /// The map's vital buildings (D198), from the map.
+    vital: victory::Vital,
     /// What vision asks of abilities: forms, concealment, detection, lent sight.
     sight: SpellSight,
     /// Recent ability events for views (cosmetic, never saved).
@@ -170,13 +172,21 @@ impl World {
         }
         combat.limits.level_cap = level_cap(&state);
         let rules = match_rules(map);
+        for (owner, goods) in &placements.stock {
+            let wallet = state.wallets.entry(*owner).or_default();
+            for (item, &amount) in goods {
+                crate::economy::stock::add(wallet, item, amount);
+            }
+        }
         if rules == victory::Rules::Skirmish {
             for start in &map.player_starts {
                 let seated = setup
                     .slots
                     .iter()
                     .any(|s| Owner::Player(s.player) == start.owner());
-                if !seated {
+                // A start of only units (D198) has no fort to hold.
+                let fortless = placements.stock.iter().any(|(o, _)| *o == start.owner());
+                if !seated || fortless {
                     continue;
                 }
                 let fort = state
@@ -237,6 +247,7 @@ impl World {
             combat,
             economy,
             rules,
+            vital: victory::Vital::of(map),
             sight,
             events: abilities::Events::default(),
             ai: brains,
@@ -722,11 +733,31 @@ impl World {
             economy::advance(&mut ctx);
         }
         crate::items::inventory::advance(&mut ctx!(), &mut self.state);
+        crate::items::inventory::combine(&self.catalog, &mut self.state);
         drop(s);
         // Step 10: the mission script.
         if let Some(mission) = &mut self.mission {
             let _s = step!("mission");
             let placed = mission.tick(&mut self.state, &self.catalog);
+            // Entities the script removed (`remove`, D198) leave as a defeated player's do.
+            let removed: Vec<String> = mission
+                .effects()
+                .iter()
+                .filter_map(|e| match e {
+                    mission::MissionEffect::Remove { placement } => Some(placement.clone()),
+                    _ => None,
+                })
+                .collect();
+            if !removed.is_empty() {
+                let mut ctx =
+                    self.economy
+                        .ctx(&mut self.state, &self.catalog, &mut self.motion.spatial);
+                for name in removed {
+                    if let Some(id) = mission::entity_named(ctx.state, &name) {
+                        economy::work::remove(&mut ctx, id, false);
+                    }
+                }
+            }
             self.motion.spatial.sync_static(&self.state);
             if placed {
                 self.motion.spatial.sync_bodies(&self.state);
@@ -744,11 +775,16 @@ impl World {
             self.campaign.step(&mut ctx, &self.combat.teams);
             self.motion.spatial.sync_static(&self.state);
         }
-        // Step 11: fog and knowledge, then defeat and victory.
+        // Step 11: fog and knowledge, then defeat and victory: the scripts' verdicts, a
+        // mission's vital buildings (D198), then a skirmish's players.
         let s = step!("vision");
         self.observe();
         drop(s);
         let _s = step!("victory");
+        victory::settle(&mut self.state, self.rules, &self.combat.teams);
+        if self.rules == victory::Rules::Mission {
+            victory::mission_vital(&mut self.state, &self.vital, &self.combat.teams);
+        }
         if self.rules == victory::Rules::Skirmish {
             let teams = self.vision.teams().clone();
             let present: BTreeSet<u8> = self
@@ -762,7 +798,7 @@ impl World {
             let mut ctx =
                 self.economy
                     .ctx(&mut self.state, &self.catalog, &mut self.motion.spatial);
-            if victory::advance(&mut ctx, &teams, &present) {
+            if victory::advance(&mut ctx, &teams, &self.vital, &present) {
                 self.motion.spatial.sync_static(&self.state);
                 self.observe();
             }
@@ -1056,7 +1092,14 @@ impl World {
     /// Whether `owner` is out of the match (old `isDefeated`).
     pub fn defeated(&mut self, owner: Owner) -> bool {
         let index = self.economy.index(&self.state, &self.catalog);
-        victory::defeated(self.rules, &self.state, &self.catalog, index, owner)
+        victory::defeated(
+            self.rules,
+            &self.state,
+            &self.catalog,
+            index,
+            (&self.vital, &self.combat.teams),
+            owner,
+        )
     }
 
     /// Why `owner` may not place `definition` at `point` with `builder`, if it may not
@@ -1152,6 +1195,7 @@ impl World {
                     &self.state,
                     &self.catalog,
                     &self.economy.index,
+                    (&self.vital, &self.combat.teams),
                     o,
                 )
             })
@@ -1319,6 +1363,7 @@ impl World {
             combat,
             economy,
             rules: match_rules(map),
+            vital: victory::Vital::of(map),
             sight,
             events: abilities::Events::default(),
             ai: brains,
@@ -1413,8 +1458,12 @@ fn income(campaign: &ai::campaign::Campaign, economy: &mut Economy) {
 
 /// How the map decides its outcome.
 fn match_rules(map: &UtcMap) -> victory::Rules {
-    if map.mission.is_some() {
-        victory::Rules::Mission
+    use canopy_content::map::Victory;
+    if let Some(mission) = &map.mission {
+        match mission.victory {
+            Some(Victory::Skirmish) => victory::Rules::Skirmish,
+            Some(Victory::Script) | None => victory::Rules::Mission,
+        }
     } else if map.sandbox {
         victory::Rules::Sandbox
     } else {

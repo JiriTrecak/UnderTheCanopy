@@ -20,6 +20,8 @@ pub struct Script {
     owners: Vec<Owner>,
     /// Cells per side.
     pub size: u32,
+    /// The match's teams (`team`, `players`).
+    pub teams: crate::teams::Teams,
 }
 
 impl Script {
@@ -28,7 +30,9 @@ impl Script {
         let Some(mission) = &map.mission else {
             return Ok(None);
         };
-        sandbox::validate(&mission.script)?;
+        if !mission.script.is_empty() {
+            sandbox::validate(&mission.script)?;
+        }
         let mut placements = map.entities.clone();
         placements.sort_by(|a, b| a.id.cmp(&b.id));
         Ok(Some(Self {
@@ -48,6 +52,7 @@ impl Script {
                 .chain(setup.slots.iter().map(|s| Owner::Player(s.player)))
                 .collect(),
             size: map.size,
+            teams: crate::teams::Teams::new(setup),
         }))
     }
 

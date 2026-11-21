@@ -1,0 +1,45 @@
+{
+  "id": "building.lanes.tavern",
+  "base": "building.neutral.merchant",
+  "shop": {
+    "range": 4,
+    "wares": [
+      {
+        "item": "unit.ants.queen",
+        "price": [],
+        "stock": 1,
+        "restockTicks": 0
+      },
+      {
+        "item": "unit.ants.royal-alchemist",
+        "price": [],
+        "stock": 1,
+        "restockTicks": 0
+      },
+      {
+        "item": "unit.ants.marshal",
+        "price": [],
+        "stock": 1,
+        "restockTicks": 0
+      },
+      {
+        "item": "unit.beetles.hornbreaker",
+        "price": [],
+        "stock": 1,
+        "restockTicks": 0
+      },
+      {
+        "item": "unit.beetles.forgemaster",
+        "price": [],
+        "stock": 1,
+        "restockTicks": 0
+      },
+      {
+        "item": "unit.beetles.coilkeeper",
+        "price": [],
+        "stock": 1,
+        "restockTicks": 0
+      }
+    ]
+  }
+}

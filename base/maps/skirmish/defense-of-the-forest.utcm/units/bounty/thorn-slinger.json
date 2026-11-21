@@ -1,0 +1,9 @@
+{
+  "id": "unit.neutral.thorn-slinger",
+  "bounty": [
+    {
+      "item": "item.nectar",
+      "amount": 12
+    }
+  ]
+}

@@ -241,6 +241,7 @@ pub fn bases_for(
                 nectar: nectar(home.map(|i| &clusters[i])),
                 decal: decal.clone(),
                 locked: None,
+                team: None,
             };
             match fits(&base, &others, &made) {
                 Ok(()) => {
@@ -344,6 +345,7 @@ pub fn bases_for(
                 nectar: nectar(Some(&clusters[i])),
                 decal: decal.clone(),
                 locked: None,
+                team: None,
             };
             match fits(&base, &others, &made) {
                 Ok(()) => {

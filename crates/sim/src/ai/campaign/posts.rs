@@ -28,7 +28,10 @@ impl Play<'_, '_> {
             .filter(|e| e.owner == self.me && living(e))
             .filter_map(|e| {
                 let placement = e.placement.as_ref()?;
-                if m.posts.iter().any(|p| &p.placement == placement) {
+                // What a script creates is the script's to command (D198), never a post.
+                if placement.starts_with(crate::mission::CREATED)
+                    || m.posts.iter().any(|p| &p.placement == placement)
+                {
                     return None;
                 }
                 let d = catalog.get(e.definition);

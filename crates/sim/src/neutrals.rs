@@ -7,8 +7,10 @@
 //! - **Springs** restore health and mana to every living unit near them, of any owner, on a
 //!   fixed pulse.
 //! - **Shops** sell their wares to a player for a hero of theirs standing near: goods from
-//!   the player's stock, the item straight into the hero's inventory. Each ware has a
-//!   limited stock that grows back one at a time. A purchase is the protocol's `produce`
+//!   the player's stock, the item straight into the hero's inventory. A ware that is a unit
+//!   is a hire (a tavern, D198): it appears by the shop for any unit of the player's near
+//!   it, heroes within the player's hero roster. Each ware has a limited stock that grows
+//!   back one at a time. A purchase is the protocol's `produce`
 //!   with the shop as the actor and the item as the definition (the protocol is frozen,
 //!   D10).
 
@@ -129,6 +131,7 @@ pub fn on_death(state: &mut State, catalog: &Catalog, spatial: &Spatial, dead: E
                 }),
                 appearance: None,
                 locked: None,
+                vital: None,
             };
             if let Ok(id) = crate::spawn::create(state, catalog, &placement) {
                 let e = state.entities.get_mut(id).expect("created");
@@ -308,6 +311,9 @@ pub fn buy(
     }
     let def = catalog.find(item.as_str()).ok_or("message.not-sold-here")?;
     let price = stall.ware.price.clone();
+    if catalog.kind(def) == canopy_content::game::Kind::Unit {
+        return hire(ctx, state, owner, shop, slot, def, price);
+    }
     let candidates = buyers(catalog, state, owner, s);
     if candidates.is_empty() {
         return Err("A hero must stand near the shop".into());
@@ -342,17 +348,8 @@ pub fn buy(
             );
         }
     }
-    let tick = state.tick;
-    let stall = &mut state
-        .entities
-        .get_mut(shop)
-        .and_then(|e| e.shop.as_mut())
-        .expect("a shop")
-        .stalls[slot];
-    stall.stock -= 1;
-    if stall.restock_at.is_none() {
-        stall.restock_at = Some(tick + stall.ware.restock_ticks);
-    }
+    sold(state, shop, slot);
+    crate::mission::record_sale(state, catalog, catalog.id(def).as_str(), hero, shop, owner);
     let on_pickup = matches!(
         catalog.items.get(def).map(|d| &d.effect),
         Some(ItemEffect::Consumable {
@@ -372,6 +369,120 @@ pub fn buy(
         q.runtime.resize(q.slots.len(), None);
     }
     q.runtime[free] = None;
+    Ok(())
+}
+
+/// One fewer of stall `slot`'s ware; it starts growing back.
+fn sold(state: &mut State, shop: EntityId, slot: usize) {
+    let tick = state.tick;
+    let stall = &mut state
+        .entities
+        .get_mut(shop)
+        .and_then(|e| e.shop.as_mut())
+        .expect("a shop")
+        .stalls[slot];
+    stall.stock -= 1;
+    // A ware that never restocks (0) stays sold.
+    if stall.restock_at.is_none() && stall.ware.restock_ticks > 0 {
+        stall.restock_at = Some(tick + stall.ware.restock_ticks);
+    }
+}
+
+/// The units of `owner` near a shop who can hire from it: any unit standing within its
+/// range, nearest first (then by id).
+fn hirers(catalog: &Catalog, state: &State, owner: Owner, shop: &Entity) -> Vec<EntityId> {
+    let Some(range) = catalog.get(shop.definition).shop.as_ref().map(|s| s.range) else {
+        return Vec::new();
+    };
+    let tick = state.tick;
+    let mut near: Vec<(u64, EntityId)> = state
+        .entities
+        .iter()
+        .filter(|e| {
+            e.owner == owner
+                && e.ready_tick <= tick
+                && !e.fallen
+                && e.unit.is_some()
+                && crate::spatial::present(e)
+        })
+        .filter_map(|e| {
+            let radius = catalog
+                .get(e.definition)
+                .dimensions
+                .as_ref()
+                .map_or(0.0, |d| d.radius);
+            let reach = range + radius;
+            let d2 = footprint_distance2(catalog, shop, e.position);
+            (d2 <= reach * reach).then_some(((d2 * 1000.0) as u64, e.id))
+        })
+        .collect();
+    near.sort_unstable();
+    near.into_iter().map(|(_, id)| id).collect()
+}
+
+/// Hires unit `def` from stall `slot` of `shop` for `owner` (D198): a hero only while the
+/// player's roster has room; it appears at the shop's nearest free spot toward the buyer.
+fn hire(
+    ctx: &mut Ctx,
+    state: &mut State,
+    owner: Owner,
+    shop: EntityId,
+    slot: usize,
+    def: Def,
+    price: Vec<canopy_content::game::Cost>,
+) -> Result<(), String> {
+    let catalog = ctx.catalog();
+    let s = state.entities.get(shop).expect("a shop");
+    let Some(&buyer) = hirers(catalog, state, owner, s).first() else {
+        return Err("message.a-unit-must-stand-near-the-shop".into());
+    };
+    let roster = crate::heroes::Roster::of(state, catalog, owner);
+    if let Some(problem) = crate::economy::supply::hero_admission(catalog, def, &roster) {
+        return Err(problem);
+    }
+    let toward = state.entities.get(buyer).expect("buyer").position;
+    let mut ectx = ctx.economy.ctx(state, catalog, ctx.spatial);
+    let exit = crate::economy::sites::deployment_avoiding(&mut ectx, shop, toward, def, 8, &[])
+        .ok_or("message.no-room-to-deploy")?;
+    let reservation =
+        crate::economy::stock::reserve(ectx.state, catalog, ectx.index, owner, &price)
+            .ok_or("message.insufficient-resources")?;
+    crate::economy::stock::pay(ectx.state, &reservation);
+    for cost in &price {
+        crate::economy::stock::record(
+            ectx.state,
+            owner,
+            FactKind::Consumed,
+            format!("Hired {}", catalog.get(def).name),
+            Some((&cost.item, cost.amount)),
+        );
+    }
+    let unit = crate::spawn::insert(
+        ectx.state,
+        catalog,
+        crate::spawn::Spawn {
+            definition: def,
+            owner,
+            position: crate::entity::Milli {
+                x: exit.x * 1000,
+                y: exit.y * 1000,
+            },
+            surface: None,
+            rotation: 0,
+            placement: None,
+            initial: Default::default(),
+            complete: true,
+            ready_tick: ectx.state.tick + 1,
+        },
+    );
+    ectx.index.sync(ectx.state, catalog);
+    sold(state, shop, slot);
+    let name = state
+        .entities
+        .get(unit)
+        .map(crate::mission::script_name)
+        .unwrap_or_default();
+    crate::mission::record_sale(state, catalog, &name, buyer, shop, owner);
     Ok(())
 }
 

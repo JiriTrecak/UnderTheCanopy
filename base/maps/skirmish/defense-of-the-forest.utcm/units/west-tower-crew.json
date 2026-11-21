@@ -1,0 +1,12 @@
+{
+  "id": "unit.lanes.west-tower-crew",
+  "base": "unit.ants.spire-spitter",
+  "behaviors": {
+    "combat": {
+      "damage": 42,
+      "range": 10,
+      "cooldownTicks": 44,
+      "aggroRange": 11
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "id": "building.lanes.fountain",
+  "base": "building.neutral.sap-spring",
+  "restoration": {
+    "radius": 10,
+    "intervalTicks": 40,
+    "healthPermille": 60,
+    "manaPermille": 60
+  }
+}

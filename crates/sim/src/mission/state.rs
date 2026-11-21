@@ -42,7 +42,71 @@ pub struct MissionState {
     /// How often the campaign player clicked each placed entity (`mission.clicks`).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub clicks: BTreeMap<String, u32>,
+    /// `win` and `lose` calls the world has yet to settle (`victory::settle`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub verdicts: Vec<crate::victory::Verdict>,
+    /// Players a script put out of a skirmish (`lose(p)`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub out: Vec<canopy_content::placement::Owner>,
+    /// How many placements the script created (`create`, D198), named `created.<n>`.
+    #[serde(default)]
+    pub created: u32,
+    /// Units walking a route of regions (`walk`, D198).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub routes: Vec<Route>,
+    /// What happened since the last run, for the script's event functions (D198).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub events: Vec<MapEvent>,
 }
+
+/// Events a script hears of in its next run, at most [`MAX_EVENTS`] (D198).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", tag = "kind")]
+pub enum MapEvent {
+    /// `on_death(unit, owner, definition, killer, x, y)`: the unit's script name
+    /// (placement or `#<n>`), its owner, its definition, the killer's player (nil: none),
+    /// where it fell in cells.
+    Death {
+        unit: String,
+        owner: canopy_content::placement::Owner,
+        definition: Id,
+        killer: Option<canopy_content::placement::Owner>,
+        x: f64,
+        y: f64,
+    },
+    /// `on_sold(ware, buyer, shop, player)`: a shop sold to a player; the ware is the
+    /// hire's name or the item's definition.
+    Sold {
+        ware: String,
+        buyer: String,
+        shop: String,
+        player: canopy_content::placement::Owner,
+    },
+}
+
+/// A unit's route: the points it attack-moves to in turn (`walk`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Route {
+    pub unit: String,
+    /// The unit's entity once found (a unit created in the same run is found later).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub entity: Option<EntityId>,
+    /// The tick the script set it.
+    pub since: u32,
+    pub points: Vec<Waypoint>,
+}
+
+/// A region's middle and how near counts as there.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Waypoint {
+    pub at: Milli,
+    pub radius: f64,
+}
+
+/// Events kept between runs; later ones are dropped.
+pub const MAX_EVENTS: usize = 64;
 
 impl Default for MissionState {
     fn default() -> Self {
@@ -60,6 +124,11 @@ impl Default for MissionState {
             error: None,
             cinema: super::cinema::Cinema::default(),
             clicks: BTreeMap::new(),
+            verdicts: Vec::new(),
+            out: Vec::new(),
+            created: 0,
+            routes: Vec::new(),
+            events: Vec::new(),
         }
     }
 }

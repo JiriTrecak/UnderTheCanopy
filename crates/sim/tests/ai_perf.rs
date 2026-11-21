@@ -107,6 +107,7 @@ fn add_starts(map: &mut map::UtcMap, catalog: &Catalog, terrain: &Terrain, count
                     rotation: None,
                     setup: template.setup.clone(),
                     main_fort: format!("start.player.{player}/main-fort"),
+                    team: None,
                 });
                 let setup = setup(candidate.player_starts.len());
                 let valid = spawn::placements(&candidate, catalog, terrain, &setup)
@@ -147,6 +148,8 @@ fn seven_ai_players_over_twenty_thousand_ticks() {
         .unwrap_or_else(|errors| panic!("{errors}"))
         .iter()
         .map(|file| file.load().unwrap_or_else(|errors| panic!("{errors}")))
+        // Ordinary skirmish maps: one with rules of its own may play other content (D198).
+        .filter(|m| m.mission.is_none())
         .max_by_key(|m| (m.player_starts.len(), m.size))
         .expect("a shipped map");
     let terrain = Terrain::compile(&map, &content).unwrap();

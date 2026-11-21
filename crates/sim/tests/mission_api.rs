@@ -89,7 +89,7 @@ fn count_alive_and_position() {
     );
     assert_eq!(
         fails("mission.count('player.9', 'unit.warrior')"),
-        "Expected an owner: none or player.1 to player.8"
+        "Expected an owner: none, 1 to 8 or player.1 to player.8"
     );
     assert_eq!(
         fails("mission.alive('missing')"),
@@ -624,7 +624,12 @@ fn objectives() {
 fn win_and_lose_return_nothing() {
     let world = on_start(r#"mission.set("n", mission.win() == nil)"#);
     assert_eq!(variable(&world, "n"), boolean(true));
-    assert_eq!(effects(&world), [MissionEffect::Win]);
+    assert_eq!(
+        effects(&world),
+        [MissionEffect::Win(
+            canopy_content::placement::Owner::Player(0)
+        )]
+    );
 }
 
 /// Systems with a two-slot hero inventory, as M2.6 will provide.

@@ -188,6 +188,8 @@ pub struct Base {
     pub nectar: Option<u32>,
     /// The ground detail under its hall spot; none when absent.
     pub decal: Option<BaseDecal>,
+    /// A main base's lobby team (1 to 4), locked; the lobby's choice when absent (D198).
+    pub team: Option<u8>,
     /// The map editor's Lock (D175): a click there passes over it. Nothing else reads it.
     pub locked: Option<bool>,
 }
@@ -232,6 +234,7 @@ impl Base {
             rotation: Some(self.turn.hall_rotation()),
             setup: String::new(),
             main_fort: format!("start.player.{player}/main-fort"),
+            team: self.team,
         })
     }
 
@@ -257,6 +260,7 @@ impl Base {
             }),
             appearance: None,
             locked: None,
+            vital: None,
         }
     }
 

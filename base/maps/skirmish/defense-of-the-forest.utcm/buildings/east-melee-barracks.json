@@ -1,0 +1,17 @@
+{
+  "id": "building.lanes.east-melee-barracks",
+  "base": "building.beetles.war-lodge",
+  "creation": null,
+  "upgrade": null,
+  "power": null,
+  "behaviors": {
+    "storage": null,
+    "production": null,
+    "research": null
+  },
+  "body": {
+    "maxHp": 1800,
+    "armor": 5,
+    "armorType": "structure"
+  }
+}

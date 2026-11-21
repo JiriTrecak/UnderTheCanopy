@@ -1,0 +1,9 @@
+{
+  "id": "unit.neutral.nest-mother",
+  "bounty": [
+    {
+      "item": "item.nectar",
+      "amount": 40
+    }
+  ]
+}

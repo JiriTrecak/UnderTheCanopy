@@ -1,0 +1,30 @@
+{
+  "id": "unit.lanes.ant-spitter",
+  "base": "unit.ants.spitter",
+  "creation": null,
+  "supplyCost": 0,
+  "bounty": [
+    {
+      "item": "item.nectar",
+      "amount": 30
+    }
+  ],
+  "body": {
+    "maxHp": 300,
+    "armor": 0,
+    "armorType": "light"
+  },
+  "behaviors": {
+    "combat": {
+      "damage": 21,
+      "damageType": "piercing",
+      "range": 8,
+      "cooldownTicks": 52,
+      "aggroRange": 11
+    },
+    "movement": {
+      "speed": 7
+    },
+    "abilities": null
+  }
+}

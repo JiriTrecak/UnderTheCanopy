@@ -480,7 +480,7 @@ pub fn convert(
         let (x, z) = ours(*start);
         let (x, z) = crate::map::tools::start_position(x, z);
         let player = i + 1;
-        let rotation = crate::map::tools::facing_middle(content, setup.fort.as_str(), x, z, size);
+        let rotation = crate::map::tools::facing_middle(content, setup.hall(), x, z, size);
         map.player_starts.push(
             serde_json::from_value(json!({
                 "mainFort": format!("start.player.{player}/main-fort"),

@@ -108,6 +108,10 @@ pub struct Placement {
     pub appearance: Option<Appearance>,
     /// The map editor's Lock (D175): a click there passes over it. Nothing else reads it.
     pub locked: Option<bool>,
+    /// A building its owner's team cannot lose (D198): on a map that marks any, a team is
+    /// out once every vital building of its players has fallen (a Heart, a throne), and a
+    /// player without buildings is not out while its team has one standing.
+    pub vital: Option<bool>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]

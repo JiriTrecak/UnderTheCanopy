@@ -1,0 +1,21 @@
+{
+  "id": "unit.lanes.ant-warrior-elite",
+  "base": "unit.lanes.ant-warrior",
+  "bounty": [
+    {
+      "item": "item.nectar",
+      "amount": 11
+    }
+  ],
+  "modelScale": 3.68,
+  "body": {
+    "maxHp": 675,
+    "armor": 3,
+    "armorType": "heavy"
+  },
+  "behaviors": {
+    "combat": {
+      "damage": 28
+    }
+  }
+}

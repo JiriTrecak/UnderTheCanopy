@@ -2,6 +2,12 @@
 //! `Game.tick`, `colony.ts`). A colony without buildings, finished or not, is defeated and
 //! its remaining units leave the match; the match ends when at most one team remains.
 //! Missions decide their outcome by script; sandboxes never end.
+//!
+//! Maps may mark buildings **vital** (D198): a team that has some is out once all of them
+//! have fallen, whatever else its players still hold, and its players stay in while one
+//! stands, buildings or not. In a mission, player 1's team losing its vital buildings
+//! loses the mission and the enemies losing theirs wins it. Scripts may end a match for a
+//! player's team (`mission.win(p)`, `mission.lose(p)`: [`Verdict`]).
 
 use crate::{
     catalog::Catalog,
@@ -23,6 +29,48 @@ pub enum Rules {
     Sandbox,
 }
 
+/// The map's vital buildings (D198): their placement ids and the players owning them.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Vital {
+    pub placements: BTreeSet<String>,
+    pub owners: BTreeSet<Owner>,
+}
+
+impl Vital {
+    pub fn of(map: &canopy_content::map::UtcMap) -> Self {
+        let mut vital = Self::default();
+        for p in map.entities.iter().filter(|p| p.vital == Some(true)) {
+            vital.placements.insert(p.id.clone());
+            vital.owners.insert(p.owner);
+        }
+        vital
+    }
+
+    /// Whether `team` holds vital buildings on this map (it is judged by them).
+    fn judges(&self, teams: &Teams, team: u8) -> bool {
+        self.owners.iter().any(|&o| teams.team_of(o) == Some(team))
+    }
+
+    /// Whether a vital building of `team` still stands.
+    fn standing(&self, state: &State, teams: &Teams, team: u8) -> bool {
+        state.entities.iter().any(|e| {
+            economy::alive(e)
+                && teams.team_of(e.owner) == Some(team)
+                && e.placement
+                    .as_deref()
+                    .is_some_and(|p| self.placements.contains(p))
+        })
+    }
+}
+
+/// What a script decided for a player's team (`mission.win(p)`, `mission.lose(p)`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Verdict {
+    pub owner: Owner,
+    pub won: bool,
+}
+
 /// Whether `owner` still has a building (old `hasColonyBuildings`).
 pub fn has_buildings(state: &State, catalog: &Catalog, index: &Index, owner: Owner) -> bool {
     index.buildings.iter().any(|&id| {
@@ -38,6 +86,7 @@ pub fn defeated(
     state: &State,
     catalog: &Catalog,
     index: &Index,
+    (vital, teams): (&Vital, &Teams),
     owner: Owner,
 ) -> bool {
     match rules {
@@ -46,8 +95,137 @@ pub fn defeated(
             .outcome
             .as_ref()
             .is_some_and(|o| o.defeated.contains(&owner)),
-        Rules::Skirmish => !has_buildings(state, catalog, index, owner),
+        Rules::Skirmish => {
+            state
+                .outcome
+                .as_ref()
+                .is_some_and(|o| o.defeated.contains(&owner))
+                || !standing(state, catalog, index, vital, teams, owner)
+        }
     }
+}
+
+/// Whether `owner` is still in a skirmish: not put out by a script, and its team's vital
+/// buildings standing (on a map whose vital buildings judge its team), else a building of
+/// its own.
+fn standing(
+    state: &State,
+    catalog: &Catalog,
+    index: &Index,
+    vital: &Vital,
+    teams: &Teams,
+    owner: Owner,
+) -> bool {
+    if state
+        .mission
+        .as_ref()
+        .is_some_and(|m| m.out.contains(&owner))
+    {
+        return false;
+    }
+    match teams.team_of(owner) {
+        Some(team) if vital.judges(teams, team) => vital.standing(state, teams, team),
+        _ => has_buildings(state, catalog, index, owner),
+    }
+}
+
+/// The scripts' verdicts since the last step, settled (D198). Under a mission's rules the
+/// first decides the match: a win for its player, a loss with its player defeated (as
+/// `mission.win()` and `mission.lose()` always did for player 1). Under a skirmish's, a
+/// win ends the match for the player's team and a loss puts the team's players out.
+/// Returns whether anything changed.
+pub fn settle(state: &mut State, rules: Rules, teams: &Teams) -> bool {
+    let Some(verdicts) = state
+        .mission
+        .as_mut()
+        .map(|m| std::mem::take(&mut m.verdicts))
+        .filter(|v| !v.is_empty())
+    else {
+        return false;
+    };
+    for v in verdicts {
+        if state.outcome.is_some() {
+            break;
+        }
+        let team = teams.team_of(v.owner);
+        let team_of = |o: &Owner| team.is_some() && teams.team_of(*o) == team;
+        match (rules, v.won) {
+            (Rules::Sandbox, _) => {}
+            (Rules::Mission, true) => {
+                state.outcome = Some(Outcome {
+                    winner: Some(v.owner),
+                    defeated: Vec::new(),
+                });
+            }
+            (Rules::Mission, false) => {
+                state.outcome = Some(Outcome {
+                    winner: None,
+                    defeated: vec![v.owner],
+                });
+            }
+            (Rules::Skirmish, true) => {
+                state.outcome = Some(Outcome {
+                    winner: Some(v.owner),
+                    defeated: teams
+                        .owners()
+                        .iter()
+                        .filter(|o| !team_of(o))
+                        .copied()
+                        .collect(),
+                });
+            }
+            (Rules::Skirmish, false) => {
+                let out: Vec<Owner> = teams
+                    .owners()
+                    .iter()
+                    .filter(|o| team_of(o))
+                    .copied()
+                    .collect();
+                if let Some(m) = state.mission.as_mut() {
+                    for o in out {
+                        if !m.out.contains(&o) {
+                            m.out.push(o);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    true
+}
+
+/// A mission's vital buildings (D198): player 1's team has lost when every one of its
+/// vital buildings has fallen, and has won when every enemy team judged by vital
+/// buildings has lost all of its own. Returns whether the match was decided.
+pub fn mission_vital(state: &mut State, vital: &Vital, teams: &Teams) -> bool {
+    if state.outcome.is_some() || vital.placements.is_empty() {
+        return false;
+    }
+    let player = Owner::Player(0);
+    let Some(own) = teams.team_of(player) else {
+        return false;
+    };
+    if vital.judges(teams, own) && !vital.standing(state, teams, own) {
+        state.outcome = Some(Outcome {
+            winner: None,
+            defeated: vec![player],
+        });
+        return true;
+    }
+    let enemies: Vec<u8> = teams
+        .teams()
+        .iter()
+        .copied()
+        .filter(|&t| t != own && vital.judges(teams, t))
+        .collect();
+    if !enemies.is_empty() && enemies.iter().all(|&t| !vital.standing(state, teams, t)) {
+        state.outcome = Some(Outcome {
+            winner: Some(player),
+            defeated: Vec::new(),
+        });
+        return true;
+    }
+    false
 }
 
 /// Step 11 (skirmish): defeated colonies are cleared away and the match ends when at most
@@ -56,9 +234,12 @@ pub fn defeated(
 /// A player who left a networked match (`State::away`) is defeated too unless a human
 /// ally still plays on (`present`: the human players not away), who then commands the
 /// colony (D107).
-pub fn advance(ctx: &mut Ctx, teams: &Teams, present: &BTreeSet<u8>) -> bool {
+pub fn advance(ctx: &mut Ctx, teams: &Teams, vital: &Vital, present: &BTreeSet<u8>) -> bool {
+    if ctx.state.outcome.is_some() {
+        return false;
+    }
     let owners = teams.owners().to_vec();
-    let standing = |o: Owner| has_buildings(ctx.state, ctx.catalog, ctx.index, o);
+    let standing = |o: Owner| standing(ctx.state, ctx.catalog, ctx.index, vital, teams, o);
     let deserted = |o: Owner| {
         let Owner::Player(p) = o else {
             return false;

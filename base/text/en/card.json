@@ -11,6 +11,7 @@
   "card.hero-near-shop": "A hero must stand near the shop",
   "card.hero-returning": "Hero is returning",
   "card.hero-roster-full": "Hero roster full ({count}/{capacity}). Upgrade a Hall.",
+  "card.hire": "Hire {name}",
   "card.insufficient-resources": "Insufficient resources",
   "card.learn-description": "{description}\nRank {rank}/{max} · Requires level {level}",
   "card.learned-description": "{description}\nRank {rank}/{max} · Fully learned",
@@ -32,6 +33,7 @@
   "card.revive": "Revive {name}",
   "card.revive-description": "Level {level} · {seconds}s",
   "card.sold-out": "Sold out",
+  "card.unit-near-shop": "A unit must stand near the shop",
   "card.upgrade-description": "{description}\n{seconds}s. Pauses training.",
   "card.upgrade-to": "Upgrade to {name}"
 }

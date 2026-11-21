@@ -1,0 +1,15 @@
+{
+  "id": "building.lanes.west-tower",
+  "base": "building.ants.tower",
+  "creation": null,
+  "upgrade": null,
+  "power": null,
+  "body": {
+    "maxHp": 1500,
+    "armor": 4,
+    "armorType": "structure"
+  },
+  "garrison": {
+    "crew": "unit.lanes.west-tower-crew"
+  }
+}

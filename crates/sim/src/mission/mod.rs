@@ -30,8 +30,14 @@ use crate::{
 use std::sync::{Arc, LazyLock};
 
 /// Every function of the `mission` table: the old game's, then the scenes'.
-static API: LazyLock<Vec<&'static str>> =
-    LazyLock::new(|| NAMES.iter().chain(SCENE_NAMES.iter()).copied().collect());
+static API: LazyLock<Vec<&'static str>> = LazyLock::new(|| {
+    NAMES
+        .iter()
+        .chain(SCENE_NAMES.iter())
+        .chain(api::MAP_NAMES.iter())
+        .copied()
+        .collect()
+});
 
 /// Simulation ticks per second (docs/decisions.md D3).
 pub const TICKS_PER_SECOND: u32 = 40;
@@ -67,9 +73,14 @@ impl Runtime {
             return false;
         };
         self.effects = effects;
-        self.effects
-            .iter()
-            .any(|e| matches!(e, MissionEffect::Place { .. }))
+        self.effects.iter().any(|e| {
+            matches!(
+                e,
+                MissionEffect::Place { .. }
+                    | MissionEffect::Create { .. }
+                    | MissionEffect::Revive { .. }
+            )
+        })
     }
 }
 
@@ -204,6 +215,17 @@ pub fn tick(
     advance_facing(state, catalog, systems);
     let mission = state.mission.as_ref()?;
     let due = !mission.started || state.tick.is_multiple_of(RUN_EVERY);
+    if due {
+        advance_routes(state, systems);
+    }
+    // A map without a script (only players or regions, D198) runs nothing.
+    if script.mission.script.is_empty() {
+        if let Some(m) = state.mission.as_mut() {
+            m.events.clear();
+        }
+        return None;
+    }
+    let mission = state.mission.as_ref()?;
     // A skip plays out at once rather than at the next run.
     let skipping = mission.cinema.scene.as_ref().is_some_and(|s| s.skipping);
     if !due && !skipping {
@@ -230,6 +252,17 @@ pub fn tick(
                 effect::apply(effect, state, catalog, script, systems);
             }
             // M2.2: rebuild spatial occupancy when effects moved, created or changed units.
+            // The run's verdicts are settled from the draft (effects wrote theirs into the
+            // state the draft replaces).
+            let mut draft = draft;
+            for effect in &effects {
+                if let MissionEffect::Win(owner) | MissionEffect::Lose(owner) = effect {
+                    draft.verdicts.push(crate::victory::Verdict {
+                        owner: *owner,
+                        won: matches!(effect, MissionEffect::Win(_)),
+                    });
+                }
+            }
             state.mission = Some(draft);
             Some(effects)
         }
@@ -270,6 +303,58 @@ pub fn apply_effects(
             mission.spawned.push(placement.clone());
         }
         effect::apply(effect, state, catalog, script, &systems::Live { catalog });
+    }
+}
+
+/// Walks units along their routes (`walk`, D198): one inside its next region heads for the
+/// one after; one that stopped short (its fight over, its way blocked) is sent on again; a
+/// route ends at its last region, or when its unit is gone.
+fn advance_routes(state: &mut State, systems: &dyn Systems) {
+    use crate::entity::Milli;
+    let Some(mission) = state.mission.as_mut() else {
+        return;
+    };
+    if mission.routes.is_empty() {
+        return;
+    }
+    let mut routes = std::mem::take(&mut mission.routes);
+    let mut orders = Vec::new();
+    routes.retain_mut(|route| {
+        let entity = match route.entity {
+            Some(id) => state.entities.get(id),
+            None => entity_by_placement(state, &route.unit),
+        };
+        let Some(e) = entity.filter(|e| e.unit.is_some() && alive(e)) else {
+            // Not there yet (created by the run that set the route, it appears from the
+            // next tick), or gone.
+            return route.entity.is_none() && state.tick <= route.since + RUN_EVERY * 2;
+        };
+        route.entity = Some(e.id);
+        let head = route.points[0];
+        let (dx, dy) = (
+            f64::from(e.position.x - head.at.x) / f64::from(Milli::CELL),
+            f64::from(e.position.y - head.at.y) / f64::from(Milli::CELL),
+        );
+        if dx * dx + dy * dy <= head.radius * head.radius {
+            route.points.remove(0);
+            let Some(next) = route.points.first() else {
+                return false;
+            };
+            orders.push((e.id, next.at));
+        } else if !systems.has_order(e) {
+            orders.push((e.id, head.at));
+        }
+        true
+    });
+    if let Some(mission) = state.mission.as_mut() {
+        mission.routes = routes;
+    }
+    for (id, at) in orders {
+        let order = crate::orders::Order::Move {
+            destination: crate::entity::Place::new(at.x / Milli::CELL, at.y / Milli::CELL),
+            attack_move: true,
+        };
+        crate::orders::issue(state, id, order, false);
     }
 }
 
@@ -319,7 +404,90 @@ fn alive(entity: &Entity) -> bool {
 }
 
 /// The entity created from a placement (the first, in id order).
+/// `#<n>` names entity `n` itself (D198): what a script calls an entity without a placement.
+fn entity_number(name: &str) -> Option<crate::entity::EntityId> {
+    name.strip_prefix('#')?
+        .parse::<u32>()
+        .ok()
+        .map(crate::entity::EntityId)
+}
+
+/// Notes a death for the script's `on_death` (D198), on maps with a script.
+pub fn record_death(
+    state: &mut State,
+    catalog: &Catalog,
+    id: crate::entity::EntityId,
+    killer: Option<canopy_content::placement::Owner>,
+) {
+    if state.mission.is_none() {
+        return;
+    }
+    let Some(e) = state.entities.get(id) else {
+        return;
+    };
+    let cell = f64::from(crate::entity::Milli::CELL);
+    let event = state::MapEvent::Death {
+        unit: script_name(e),
+        owner: e.owner,
+        definition: catalog.id(e.definition).clone(),
+        killer,
+        x: f64::from(e.position.x) / cell,
+        y: f64::from(e.position.y) / cell,
+    };
+    if let Some(m) = state.mission.as_mut()
+        && m.events.len() < state::MAX_EVENTS
+    {
+        m.events.push(event);
+    }
+}
+
+/// Notes a sale for the script's `on_sold` (D198): `ware` is the hire's name, or the item's
+/// definition.
+pub fn record_sale(
+    state: &mut State,
+    _catalog: &Catalog,
+    ware: &str,
+    buyer: crate::entity::EntityId,
+    shop: crate::entity::EntityId,
+    owner: canopy_content::placement::Owner,
+) {
+    if state.mission.is_none() {
+        return;
+    }
+    let name = |id| state.entities.get(id).map(script_name).unwrap_or_default();
+    let event = state::MapEvent::Sold {
+        ware: ware.to_string(),
+        buyer: name(buyer),
+        shop: name(shop),
+        player: owner,
+    };
+    if let Some(m) = state.mission.as_mut()
+        && m.events.len() < state::MAX_EVENTS
+    {
+        m.events.push(event);
+    }
+}
+
+/// The prefix of the names of what a script creates (`created.<n>`, D198).
+pub const CREATED: &str = "created.";
+
+/// The entity a script names (a placement or `#<n>`).
+pub fn entity_named(state: &State, name: &str) -> Option<crate::entity::EntityId> {
+    entity_by_placement(state, name).map(|e| e.id)
+}
+
+/// The script's name for an entity: its placement, else `#<n>`.
+pub fn script_name(entity: &Entity) -> String {
+    entity
+        .placement
+        .clone()
+        .unwrap_or_else(|| format!("#{}", entity.id.0))
+}
+
 fn entity_by_placement<'a>(state: &'a State, placement: &str) -> Option<&'a Entity> {
+    if let Some(id) = entity_number(placement) {
+        return state.entities.get(id);
+    }
     state
         .entities
         .iter()
@@ -327,6 +495,9 @@ fn entity_by_placement<'a>(state: &'a State, placement: &str) -> Option<&'a Enti
 }
 
 fn entity_by_placement_mut<'a>(state: &'a mut State, placement: &str) -> Option<&'a mut Entity> {
+    if let Some(id) = entity_number(placement) {
+        return state.entities.get_mut(id);
+    }
     state
         .entities
         .iter_mut()

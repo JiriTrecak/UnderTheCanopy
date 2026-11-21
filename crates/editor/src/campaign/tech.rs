@@ -165,8 +165,11 @@ impl Source {
         Source {
             items,
             research,
-            fort: setup.fort.to_string(),
-            placed: std::iter::once(setup.fort.to_string())
+            fort: setup.hall().to_string(),
+            placed: setup
+                .fort
+                .iter()
+                .map(|f| f.to_string())
                 .chain(setup.units.iter().map(|u| u.definition.to_string()))
                 .collect(),
         }

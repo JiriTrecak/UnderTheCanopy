@@ -227,6 +227,9 @@ pub struct Memory {
     pub plan: Plan,
     pub metrics: Metrics,
     pub trace: Vec<Trace>,
+    /// Hero play, for a seat without a colony (D198).
+    #[serde(default)]
+    pub heroes: super::heroes::HeroPlay,
 }
 
 impl Memory {
@@ -264,6 +267,7 @@ impl Memory {
             },
             metrics: Metrics::default(),
             trace: Vec::new(),
+            heroes: Default::default(),
         }
     }
 

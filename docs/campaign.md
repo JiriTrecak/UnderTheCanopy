@@ -323,6 +323,45 @@ wait_objective("ashka", 240)
 
 **In the game.** Play with AI beside Play on the campaign screen (a mission whose map has a plan; the run's following missions play with theirs too), the editor's Test with AI beside Test in game, and `just play --map <mission> --autoplay` (a campaign's mission plays as its step). The match starts at 4× (1×, 2×, 4×, 8× at the top, or = and −); a cinematic drops it to 1× by itself and it returns after; Take over (F7) ends the plan and hands the match back at 1×. The camera follows the plan's fight, else its leading hero, else its army, until the viewer moves it (then six seconds). Refused commands show no red message while the plan plays; the plan's log goes to the game's log (`autoplay` target). Captures: `just shot --play --map <mission> --autoplay --tick <t>` plays the plan up to `t` and shows its line.
 
+## Maps of their own: scripts, players and rules beyond a campaign (D198)
+
+Everything a mission's map holds (a script, regions, computer players, waves, cameras) any map may hold, as Warcraft III's maps do with triggers, object data and their own players. A map is a mission only inside a campaign's `missions/`; a map of its own with a `mission` section stays in the skirmish lobby. Nothing changes for a map that uses none of this: default skirmish plays exactly as before.
+
+**Rules.** `mission.victory`: `script` (the default, a campaign mission's: only `win` and `lose` decide) or `skirmish` (players are out as in a skirmish, and the script may end it too). On either, a placement marked **`vital: true`** (a building) judges its owner's team: a team holding vital buildings is out once all of them have fallen, whatever else its players hold, and none of its players is out while one stands, buildings or not (a hero map's players own no buildings). In a mission, player 1's team losing its vital buildings loses the mission and the enemies losing theirs wins it (`victory::Vital`).
+
+**Players.** `mission.players[].team` is `ally`/`enemy` in a mission, or a lobby team `1`–`4` on a map of its own: the lobby's seats stay as they are and the map's players take their own seats (numbers no start offers) on their teams, playing a campaign-AI behaviour (Passive for towers and a core; Waves for data-driven waves). A start (`playerStarts[]`, or a main base) may lock its seat's lobby team with `team`; the lobby shows it fixed (`ai::campaign::mission_setup`). A wave line's **`path`** (regions) is walked in turn before its target, the wave moving on once its middle is inside each region.
+
+**Starts without a base.** A race's starting setup may have no `fort`: the start is only its units (a hero, a tavern's selector) and its goods go straight to the player's stock. `heroCapacity` may sit on a unit (a selector's room for one hero). A map overrides its races' setups as its own game data (below).
+
+**Game data of its own.** Any map package may carry units, buildings, items, abilities, effects, races and text, layered over the base when it is played (`GameData::content_for`): new heroes, creeps with `bounty`, a Heart, a tavern, power-ups. Shops may sell units (`wares[].item` naming a unit: a hire that appears by the shop for a unit of the buyer's near it, a hero only while the roster has room), and items may have a **`recipe`** (the hero items that make it: a hero holding them all has them replaced by it; where recipes share parts, the one with the most parts is made first).
+
+**The script** (`mission.lua`, optional: an empty one runs nothing). The sandbox reaches the core language, `ipairs`, `select`, `type`, `tostring`, `tonumber`, `error`, `assert`, `string`, `table` and `math` without random numbers. Besides the mission API:
+
+| Function | Does |
+|---|---|
+| `create(definition, owner, x, y[, facing][, camp])` | A unit, a complete building or an item on the ground (owner `none`), from the next tick; a unit of nobody's may join one of the map's camps. Answers its name, `created.<n>` |
+| `remove(unit)` | Takes it out of the match without a death |
+| `units([owner][, region][, definition])` | The names of the living units and buildings that match (at most 100); an entity without a placement is `#<n>` |
+| `heroes(player)`, `level(unit)` | A player's heroes, fallen ones too (`alive` tells); a hero's level |
+| `owner(unit)`, `definition(unit)`, `team(player)`, `players()`, `region(id)` | Who holds it (a number, nil for nobody); its definition; a player's lobby team; the seated players; a region's middle and radius |
+| `walk(unit, region, …)` | Attack-moves through the regions in turn (a lane), on to the next once inside one |
+| `revive(hero, x, y)` | A fallen hero stands again there, whole |
+| `win([player])`, `lose([player])` | The player's team wins or loses (player 1 when absent) |
+
+Events call the script's functions after `on_tick`, when it defines them: **`on_death(unit, owner, definition, killer, x, y)`** (the killer is a player, or nil) and **`on_sold(ware, buyer, shop, player)`** (the ware is a hire's name or an item's definition). At most 64 events wait between runs.
+
+**Computer seats.** A computer player with neither workers nor buildings plays its heroes (`ai::heroes`): it hires one at the nearest tavern, falls back home below a third of its health, buys equipment at any shop within 36 cells while it has a free slot (a purchase is the shop's `produce`, so the AI may address a shop it does not own), valuing a part of a recipe by the share of the recipe it completes and a second of what it holds less, and pushes its lane (allied units sorted by their bearing toward the enemy, its lane by its seat) with the skirmish AI's spells, potions and pickups.
+
+**The editor.** The map panel's Players show on any map: a mission's are allies and enemies, a map of its own's join lobby teams (and adding one makes its section, with skirmish rules and no script). The script view edits `mission.lua`.
+
+**Starts without a fort.** When the races' setups (the map's own) have no fort, a start is a spawn: the checks ask only that it stands inside the playable area on open ground, and spawns may stand side by side.
+
+**Everywhere it plays.** The game, `canopy shot`, the editor's check and its map view, and the shipped-map tests all layer a map's own data over the base. Perf tests that pick "the largest shipped map" keep to ordinary skirmish maps (no mission section).
+
+**Watching one headless.** `cargo run --release -p canopy-sim --example map_watch -- --data . --map <id> [--minutes 25] [--every 60]` puts a computer player in every start (on its locked team) and prints each player's units, heroes, buildings and goods every so often, any script error, and the outcome; `MAP_WATCH_AI=1` adds each computer player's latest decision and every hero seat's units.
+
+**Defense of the Forest** (`maps/skirmish/defense-of-the-forest.utcm`, `tools/maps/defense_of_the_forest.py`, dressed by `tools/maps/defense_of_the_forest_dress.py`) is the first map built on all of it.
+
 ## Research: how Warcraft III and StarCraft II do it
 
 - **Warcraft III.** A custom campaign is one `.w3n` archive made in the Campaign Editor: `war3campaign.w3f` (name, difficulty text, author, description, race, the menu's background scene and sound, and the mission buttons: chapter, title, visible at start, which map), the maps, and campaign-wide object data and imports every map shares. The Campaign Editor packages and lays out the menu; the logic lives in each map's triggers: `SetNextLevelBJ` stores the next map and `ChangeLevel` loads it after the score screen; `SetMissionAvailable` unlocks a menu button; heroes travel through a game cache (`StoreUnit`, `SaveGameCache`, `RestoreUnit`). Cutscenes are trigger scripts in the mission map itself: saved cameras, cinematic mode, transmissions (portrait, voice, subtitle), unit animations, fades and waits. Opponents run small campaign AI scripts: defenders kept at home, attack groups (`CampaignAttackerEx`) sent after a wait (`SuicideOnPlayerEx`), every number given for Easy, Normal and Hard.

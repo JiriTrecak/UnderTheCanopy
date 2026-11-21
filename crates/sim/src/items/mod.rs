@@ -31,11 +31,39 @@ pub struct ItemDecl {
 #[derive(Debug, Clone, Default)]
 pub struct Items {
     by_def: Vec<Option<ItemDecl>>,
+    /// Items with a recipe (D198) and their parts, in definition order.
+    pub recipes: Vec<(Def, Vec<Def>)>,
 }
 
 impl Items {
     pub fn new(content: &Content) -> Self {
+        let def = |id: &canopy_content::Id| {
+            content
+                .definitions
+                .iter()
+                .position(|d| &d.id == id)
+                .and_then(|i| u16::try_from(i).ok())
+                .map(Def)
+        };
+        let recipes = content
+            .definitions
+            .iter()
+            .enumerate()
+            .filter_map(|(i, d)| {
+                let parts = d
+                    .recipe
+                    .as_ref()?
+                    .iter()
+                    .map(def)
+                    .collect::<Option<Vec<_>>>()?;
+                Some((Def(u16::try_from(i).ok()?), parts))
+            })
+            .collect::<Vec<_>>();
+        // Where recipes share parts, the one with the most parts is made first.
+        let mut recipes = recipes;
+        recipes.sort_by(|a: &(Def, Vec<Def>), b| b.1.len().cmp(&a.1.len()).then(a.0.0.cmp(&b.0.0)));
         Self {
+            recipes,
             by_def: content
                 .definitions
                 .iter()

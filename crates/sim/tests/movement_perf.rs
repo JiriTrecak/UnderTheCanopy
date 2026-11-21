@@ -93,6 +93,8 @@ fn four_hundred_units_cross_the_largest_shipped_map() {
     let map = maps
         .iter()
         .map(|file| file.load().unwrap_or_else(|errors| panic!("{errors}")))
+        // Ordinary skirmish maps: one with rules of its own may play other content (D198).
+        .filter(|m| m.mission.is_none())
         .max_by_key(|m| (m.size, m.authoring.objects.len()))
         .expect("a shipped map");
     let players = 4u8;
@@ -169,6 +171,7 @@ fn four_hundred_units_cross_the_largest_shipped_map() {
                 initial_state: None,
                 appearance: None,
                 locked: None,
+                vital: None,
             };
             ids.push(
                 spawn::create(world.state_mut(), &catalog, &placement)
@@ -426,6 +429,7 @@ fn a_group_sent_deep_into_water_on_mushroom_grove() {
             initial_state: None,
             appearance: None,
             locked: None,
+            vital: None,
         };
         ids.push(
             spawn::create(world.state_mut(), &catalog, &placement)
@@ -517,6 +521,7 @@ fn a_group_sent_deep_into_water_on_mushroom_grove() {
                 initial_state: None,
                 appearance: None,
                 locked: None,
+                vital: None,
             };
             spawn::create(direct.state_mut(), &catalog, &placement)
                 .unwrap()

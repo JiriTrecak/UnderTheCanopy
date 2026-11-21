@@ -3,5 +3,10 @@
   "name": "Ancient stone 02 v7",
   "category": "terrain",
   "type": "prop",
-  "model": "asset.models.ancient.stone-02-v7"
+  "model": "asset.models.ancient.stone-02-v7",
+  "blocker": {
+    "width": 1.53,
+    "depth": 1.69,
+    "shape": "ellipse"
+  }
 }

@@ -105,6 +105,12 @@ fn credited(
         killer: lethal.map(|l| l.owner).filter(|&k| k != Owner::Nobody),
         source: lethal.map(|l| l.source),
     });
+    crate::mission::record_death(
+        state,
+        ctx.senses.catalog,
+        id,
+        lethal.map(|l| l.owner).filter(|&k| k != Owner::Nobody),
+    );
     // Abilities hear of the death and its casts end; units other than heroes drop items.
     crate::abilities::reactions::death(ctx, state, id);
     crate::abilities::cast::cancel(ctx, state, id, "message.caster-died");

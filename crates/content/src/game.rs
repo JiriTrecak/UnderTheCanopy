@@ -671,13 +671,16 @@ pub struct Restoration {
 }
 
 /// One kind of item a shop sells: its price, the most it holds, and how long it takes to
-/// grow back by one after a sale. A shop starts with every ware fully stocked.
+/// grow back by one after a sale. A shop starts with every ware fully stocked. `item` may
+/// name a unit too: a hire (a tavern's hero, a mercenary, D198), which appears by the shop
+/// for a unit of the buyer's standing near it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Ware {
     pub item: Id,
     pub price: Vec<Cost>,
     pub stock: u32,
+    /// Ticks until one more is in stock; 0 never restocks (a tavern's unique hero).
     pub restock_ticks: u32,
 }
 
@@ -734,6 +737,9 @@ pub struct Definition {
     pub experience_yield: Option<u32>,
     pub item_tier: Option<u32>,
     pub item_effect: Option<ItemEffect>,
+    /// The hero items that make this one (D198, Warcraft III maps' recipes): a hero holding
+    /// all of them (an id twice needs two) has them replaced by this item at once.
+    pub recipe: Option<Vec<Id>>,
     pub selectable: Option<bool>,
     pub selection_class: Option<SelectionClass>,
     pub vision: Option<u32>,
@@ -1085,11 +1091,19 @@ pub struct StartingUnit {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct StartingSetup {
     pub id: Id,
-    pub fort: Id,
+    /// The hall a start gets; none: the start is only its units (a hero, a selector, D198).
+    pub fort: Option<Id>,
     pub hero: Option<StartingHero>,
     pub gathering: Option<Vec<StartingGathering>>,
     pub inventory: BTreeMap<Id, u32>,
     pub units: Vec<StartingUnit>,
+}
+
+impl StartingSetup {
+    /// Its fort's id; empty when the setup has none (no definition answers to it).
+    pub fn hall(&self) -> &str {
+        self.fort.as_ref().map_or("", Id::as_str)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]

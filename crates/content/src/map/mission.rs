@@ -25,6 +25,17 @@ pub struct Objective {
     pub optional: bool,
 }
 
+/// How a map with a `mission` section ends.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum Victory {
+    /// The script's `win` and `lose` decide (a campaign mission).
+    Script,
+    /// As a skirmish: a player is out when its vital buildings or, on maps that mark none,
+    /// its last building fall, and the match ends when one team is left.
+    Skirmish,
+}
+
 /// A mission: objectives, regions and the Lua scenario script. Its campaign, its place
 /// in it, its presentation, the player's race and the hero level cap are the campaign's
 /// (`campaign.json`, docs/campaign.md); a mission map plays on its own too.
@@ -32,8 +43,14 @@ pub struct Objective {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Mission {
+    /// How the match ends (D198): `script` (the script's `win` and `lose` alone, the
+    /// default: a campaign mission) or `skirmish` (players are out as in a skirmish, by
+    /// their vital buildings or their last building, and the script may end it too).
+    pub victory: Option<Victory>,
     pub objectives: Option<Vec<Objective>>,
-    /// Lua 5.3 source with `on_start` / `on_tick` callbacks.
+    /// Lua 5.4 source with `on_start` / `on_tick` callbacks and event functions; empty: the
+    /// map has players or regions but no script (D198).
+    #[serde(default)]
     pub script: String,
     pub regions: Vec<Region>,
     /// The computer players and the campaign AI that plays them (`players`).

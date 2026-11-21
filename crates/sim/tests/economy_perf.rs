@@ -88,6 +88,7 @@ fn place(
         initial_state: None,
         appearance: None,
         locked: None,
+        vital: None,
     };
     spawn::create(world.state_mut(), catalog, &placement)
         .unwrap()
@@ -220,10 +221,12 @@ fn eight_colonies_run_a_full_economy() {
     let map = maps
         .iter()
         .map(|file| file.load().unwrap_or_else(|errors| panic!("{errors}")))
+        // Ordinary skirmish maps: one with rules of its own may play other content (D198).
+        .filter(|m| m.mission.is_none())
         .max_by_key(|m| (m.player_starts.len(), m.size))
         .expect("a shipped map");
     let rules = &content.rules;
-    let fort = rules.starting_setup.fort.clone();
+    let fort = rules.starting_setup.fort.clone().expect("a fort");
     let worker = rules
         .starting_setup
         .units

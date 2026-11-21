@@ -3,5 +3,10 @@
   "name": "woodland rock ledge",
   "category": "landmark",
   "type": "prop",
-  "model": "asset.models.environment.woodland-rock-ledge"
+  "model": "asset.models.environment.woodland-rock-ledge",
+  "blocker": {
+    "width": 4.09,
+    "depth": 1.2,
+    "shape": "ellipse"
+  }
 }

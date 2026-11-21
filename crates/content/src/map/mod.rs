@@ -39,7 +39,7 @@ pub use camera::{
     CAMERA_DISTANCE, CAMERA_FOV, CAMERA_HEIGHT, CAMERA_PITCH, CAMERA_ROLL, MapCamera,
 };
 pub use library::{MAP_GROUPS, MAPS_FOLDER, MapFile, folder, library};
-pub use mission::{Mission, Objective, Region};
+pub use mission::{Mission, Objective, Region, Victory};
 pub use patch::Patch;
 pub use players::{
     Behaviour, COLOR_NAMES, Grow, MissionPlayer, PlayerAi, PlayerColor, SkirmishLimits, Team,
@@ -133,10 +133,16 @@ pub struct PlayerStart {
     pub z: f64,
     /// Degrees: 0, 90, 180 or 270.
     pub rotation: Option<u32>,
-    /// Starting setup id (`rules.startingSetup` or a race's setup).
+    /// Starting setup id (`rules.startingSetup` or a race's setup); any when empty.
+    #[serde(default)]
     pub setup: String,
-    /// Placement id of the fort whose loss defeats the player.
+    /// Placement id of the fort whose loss defeats the player; empty when its setup has
+    /// no fort (a start of only units, D198).
+    #[serde(default)]
     pub main_fort: String,
+    /// The lobby team (1 to 4) this seat plays on, locked; the lobby's choice when absent
+    /// (D198).
+    pub team: Option<u8>,
 }
 
 impl PlayerStart {

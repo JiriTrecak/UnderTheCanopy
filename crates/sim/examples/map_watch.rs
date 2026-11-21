@@ -1,0 +1,257 @@
+//! Watches a map play itself headless: a computer player in every start, on the start's
+//! team when the map locks one (D198), with the map's own game data layered over the
+//! base. Every `--every` seconds it prints each player's living units, heroes (with
+//! experience), buildings and goods, and the script's error if it has one; at the end the
+//! outcome.
+//!
+//! ```text
+//! cargo run --release -p canopy-sim --example map_watch -- --data . --map <id> \
+//!     [--minutes 20] [--every 60] [--seed 1] [--races ants,beetles] [--seats 6]
+//! ```
+#![allow(clippy::disallowed_methods)]
+
+use canopy_content::{Content, map, package::Package, placement::Owner};
+use canopy_sim::{MatchSetup, Slot, SlotKind, World};
+use std::{collections::BTreeMap, path::PathBuf, sync::Arc};
+
+struct Args {
+    data: PathBuf,
+    map: String,
+    minutes: u32,
+    every: u32,
+    seed: u32,
+    races: Vec<String>,
+    seats: Option<usize>,
+}
+
+fn args() -> Result<Args, String> {
+    let mut a = Args {
+        data: PathBuf::from("."),
+        map: String::new(),
+        minutes: 20,
+        every: 60,
+        seed: 1,
+        races: Vec::new(),
+        seats: None,
+    };
+    let mut it = std::env::args().skip(1);
+    while let Some(flag) = it.next() {
+        let mut value = || it.next().ok_or(format!("{flag} needs a value"));
+        match flag.as_str() {
+            "--data" => a.data = PathBuf::from(value()?),
+            "--map" => a.map = value()?,
+            "--minutes" => a.minutes = value()?.parse().map_err(|e| format!("{e}"))?,
+            "--every" => a.every = value()?.parse().map_err(|e| format!("{e}"))?,
+            "--seed" => a.seed = value()?.parse().map_err(|e| format!("{e}"))?,
+            "--races" => a.races = value()?.split(',').map(str::to_string).collect(),
+            "--seats" => a.seats = Some(value()?.parse().map_err(|e| format!("{e}"))?),
+            other => return Err(format!("unknown option {other}")),
+        }
+    }
+    if a.map.is_empty() {
+        return Err("--map <id> is required".into());
+    }
+    Ok(a)
+}
+
+fn main() -> Result<(), String> {
+    let args = args()?;
+    let library = map::library(&args.data).map_err(|e| format!("maps: {e}"))?;
+    let file = library
+        .iter()
+        .find(|m| m.id == args.map)
+        .ok_or(format!("no map {}", args.map))?;
+    let map = file.load().map_err(|e| format!("{}: {e}", file.file))?;
+    let package = Package::open(&file.path).map_err(|e| format!("{}: {e}", file.file))?;
+    let content = if canopy_content::campaign::has_content(&package) {
+        let base = Package::open(&args.data.join(canopy_content::BASE_DIR))
+            .map_err(|e| format!("base: {e}"))?;
+        Content::from_packages(&[base, package], canopy_content::assets::Files::Check)
+    } else {
+        Content::load(&args.data)
+    }
+    .map_err(|e| format!("content: {e}"))?;
+    let slots = map
+        .player_starts
+        .iter()
+        .take(args.seats.unwrap_or(usize::MAX))
+        .enumerate()
+        .map(|(i, start)| Slot {
+            difficulty: Default::default(),
+            player: start.player.saturating_sub(1),
+            kind: SlotKind::Ai,
+            name: None,
+            team: start.team.map(|t| t.saturating_sub(1)),
+            hero: None,
+            race: (!args.races.is_empty()).then(|| args.races[i % args.races.len()].clone()),
+        })
+        .collect();
+    let setup = MatchSetup {
+        seed: args.seed,
+        slots,
+    };
+    let mut world = World::new(Arc::new(content), &map, setup).map_err(|e| e.0)?;
+    let ticks_per_second = 40;
+    let end = args.minutes * 60 * ticks_per_second;
+    let mut last_error = None;
+    while world.tick() < end && world.state().outcome.is_none() {
+        world.step();
+        let tick = world.tick();
+        let error = world.state().mission.as_ref().and_then(|m| m.error.clone());
+        if error.is_some() && error != last_error {
+            println!(
+                "[{}] script error: {}",
+                clock(tick),
+                error.as_deref().unwrap_or("")
+            );
+            last_error = error;
+        }
+        if tick % (args.every * ticks_per_second) == 0 {
+            report(&world);
+        }
+    }
+    report(&world);
+    match &world.state().outcome {
+        Some(o) => println!(
+            "outcome at {}: winner {:?}, defeated {:?}",
+            clock(world.tick()),
+            o.winner,
+            o.defeated
+        ),
+        None => println!("no outcome after {}", clock(world.tick())),
+    }
+    Ok(())
+}
+
+fn clock(tick: u32) -> String {
+    let s = tick / 40;
+    format!("{}:{:02}", s / 60, s % 60)
+}
+
+#[derive(Default)]
+struct Tally {
+    units: u32,
+    buildings: u32,
+    heroes: Vec<String>,
+}
+
+fn report(world: &World) {
+    let state = world.state();
+    let catalog = world.catalog();
+    let mut by: BTreeMap<Owner, Tally> = BTreeMap::new();
+    for e in state.entities.iter() {
+        if e.hp.is_none_or(|hp| hp == 0) && !e.fallen {
+            continue;
+        }
+        let t = by.entry(e.owner).or_default();
+        let id = catalog.id(e.definition).as_str();
+        if let Some(p) = &e.progression {
+            let name = id.rsplit('.').next().unwrap_or(id);
+            let items: Vec<&str> = e
+                .equipment
+                .as_ref()
+                .map(|q| {
+                    q.slots
+                        .iter()
+                        .flatten()
+                        .map(|&d| {
+                            let id = catalog.id(d).as_str();
+                            id.rsplit('.').next().unwrap_or(id)
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            t.heroes.push(format!(
+                "{name}{} xp {} at {:.0},{:.0} [{}]",
+                if e.fallen { " (fallen)" } else { "" },
+                p.experience,
+                f64::from(e.position.x) / f64::from(canopy_sim::entity::Milli::CELL),
+                f64::from(e.position.y) / f64::from(canopy_sim::entity::Milli::CELL),
+                items.join(", "),
+            ));
+        } else if e.unit.is_some() {
+            t.units += 1;
+        } else if e.construction.is_some() || e.production.is_some() || e.shop.is_some() {
+            t.buildings += 1;
+        }
+    }
+    println!("— {} —", clock(state.tick));
+    if let Some(m) = &state.mission {
+        let flags: Vec<&str> = m
+            .variables
+            .keys()
+            .filter(|k| k.starts_with("elite."))
+            .map(String::as_str)
+            .collect();
+        if !flags.is_empty() {
+            println!("  script: {}", flags.join(", "));
+        }
+    }
+    if std::env::var_os("MAP_WATCH_AI").is_some() {
+        for s in world.ai_summaries() {
+            println!("  ai {}: {} {:?}", s.player + 1, s.mission, s.trace.last());
+        }
+        let mut cells: BTreeMap<(Owner, i32, i32), u32> = BTreeMap::new();
+        for e in world.state().entities.iter() {
+            if e.unit.is_some()
+                && e.progression.is_none()
+                && e.hp.is_some_and(|h| h > 0)
+                && matches!(e.owner, Owner::Player(p) if p >= 6)
+            {
+                let c = canopy_sim::entity::Milli::CELL;
+                *cells
+                    .entry((
+                        e.owner,
+                        e.position.x / c / 32 * 32,
+                        e.position.y / c / 32 * 32,
+                    ))
+                    .or_default() += 1;
+            }
+        }
+        for ((o, x, y), n) in cells {
+            println!("    {o:?} {n} near {x},{y}");
+        }
+        for e in world.state().entities.iter() {
+            if e.unit.is_some() && matches!(e.owner, Owner::Player(p) if p < 6) {
+                println!(
+                    "    {:?} {} at {:.1},{:.1} order {:?}",
+                    e.owner,
+                    world.catalog().id(e.definition).as_str(),
+                    f64::from(e.position.x) / f64::from(canopy_sim::entity::Milli::CELL),
+                    f64::from(e.position.y) / f64::from(canopy_sim::entity::Milli::CELL),
+                    e.unit.as_ref().map(|u| format!("{:?}", u.order)
+                        .chars()
+                        .take(120)
+                        .collect::<String>())
+                );
+            }
+        }
+    }
+    for (owner, t) in by {
+        let goods = state
+            .wallets
+            .get(&owner)
+            .map(|w| {
+                w.iter()
+                    .map(|(k, v)| format!("{} {v}", k.as_str().rsplit('.').next().unwrap_or("")))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            })
+            .unwrap_or_default();
+        println!(
+            "  {owner:?}: {} units, {} buildings{}{}",
+            t.units,
+            t.buildings,
+            if goods.is_empty() {
+                String::new()
+            } else {
+                format!(", {goods}")
+            },
+            if t.heroes.is_empty() {
+                String::new()
+            } else {
+                format!("\n      heroes: {}", t.heroes.join("; "))
+            }
+        );
+    }
+}

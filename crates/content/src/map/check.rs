@@ -552,7 +552,7 @@ fn mission(r: &mut Report, m: &Mission) {
             "Objective IDs must be unique",
         );
     }
-    r.text("mission.script", &m.script, 1, 64000);
+    r.text("mission.script", &m.script, 0, 64000);
     r.count("mission.regions", m.regions.len(), 0, 128);
     for (i, region) in m.regions.iter().enumerate() {
         let at = format!("mission.regions[{i}]");

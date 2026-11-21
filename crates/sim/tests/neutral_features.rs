@@ -77,6 +77,28 @@ fn spec() -> Spec {
                 {"item": "item.sword", "price": [{"item": "item.gold", "amount": 100}], "stock": 1, "restockTicks": 200},
                 {"item": "item.tome", "price": [{"item": "item.gold", "amount": 50}], "stock": 2, "restockTicks": 100}]}}),
         ),
+        // A tavern hiring heroes for a selector standing near (D198).
+        neutral(
+            "building.tavern",
+            8,
+            8,
+            json!({"shop": {"range": 3, "wares": [
+                {"item": "unit.hero", "price": [{"item": "item.gold", "amount": 30}], "stock": 1, "restockTicks": 200}]}}),
+        ),
+        definition(
+            "unit.selector",
+            "unit",
+            json!({"heroCapacity": 1, "supplyCost": 0, "vision": 10, "dimensions": {"radius": 0.4, "height": 1, "formationSpacing": 1},
+                "body": {"maxHp": 10, "armor": 0, "armorType": "armor.light"},
+                "behaviors": {"movement": {"speed": 4, "turnRate": 360}, "playerControl": {}}}),
+        ),
+        with(
+            item(
+                "item.band",
+                json!({"type": "equipment", "damage": 6, "armor": 2, "maxHp": 0}),
+            ),
+            json!({"recipe": ["item.sword", "item.ring"]}),
+        ),
     ]);
     spec.loot_pools.insert(
         "loot.swords".into(),
@@ -409,4 +431,56 @@ fn shops_sell_to_heroes_in_range_with_limited_stock_that_grows_back() {
         serde_json::to_string(&played.world.save()).unwrap(),
         serde_json::to_string(&again.world.save()).unwrap()
     );
+}
+
+#[test]
+fn taverns_hire_heroes_for_a_unit_near_and_recipes_combine() {
+    let mut world = world(
+        "neutral-tavern",
+        &spec(),
+        vec![
+            placed("tavern", "building.tavern", 111.5, 103.5, 0),
+            placed("wisp", "unit.selector", 117.0, 103.0, 1),
+            initial(
+                placed("s", "building.shop", 141.5, 103.5, 0),
+                json!({"wares": [
+                    {"item": "item.sword", "price": [{"item": "item.gold", "amount": 10}], "stock": 1, "restockTicks": 50},
+                    {"item": "item.ring", "price": [{"item": "item.gold", "amount": 10}], "stock": 1, "restockTicks": 50}]}),
+            ),
+            placed("h", "unit.hero", 136.0, 103.0, 2),
+        ],
+    );
+    let gold = canopy_content::Id::new("item.gold").unwrap();
+    for p in [1, 2] {
+        world
+            .state_mut()
+            .wallets
+            .entry(player(p))
+            .or_default()
+            .insert(gold.clone(), 100);
+    }
+    let tavern = id(&world, "tavern");
+    command(&mut world, 1, buy(tavern, "unit.hero"));
+    run(&mut world, 2);
+    assert!(errors(&world).is_empty(), "{:?}", errors(&world));
+    let hired = world
+        .state()
+        .entities
+        .iter()
+        .filter(|e| {
+            e.owner == player(1) && world.catalog().id(e.definition).as_str() == "unit.hero"
+        })
+        .count();
+    assert_eq!(hired, 1, "hired by the tavern for the selector");
+    assert_eq!(world.state().wallets[&player(1)][&gold], 70);
+    // The selector's room for one hero is taken.
+    command(&mut world, 1, buy(tavern, "unit.hero"));
+    run(&mut world, 2);
+    assert!(!errors(&world).is_empty(), "the roster is full");
+    // A hero buying both parts holds the band they make.
+    let shop = id(&world, "s");
+    command(&mut world, 2, buy(shop, "item.sword"));
+    command(&mut world, 2, buy(shop, "item.ring"));
+    run(&mut world, 2);
+    assert_eq!(slots(&world, "h"), ["item.band"]);
 }

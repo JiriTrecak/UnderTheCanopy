@@ -3,5 +3,11 @@
   "name": "frost boulder",
   "category": "landmark",
   "type": "prop",
-  "model": "asset.models.environment.frost-boulder"
+  "model": "asset.models.environment.frost-boulder",
+  "blocker": {
+    "width": 2.95,
+    "depth": 1.8,
+    "shape": "ellipse",
+    "x": -0.36
+  }
 }

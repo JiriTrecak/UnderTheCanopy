@@ -34,6 +34,7 @@ pub mod continuity;
 pub mod economy;
 pub mod frame;
 pub mod geography;
+pub mod heroes;
 pub mod navigation;
 pub mod operations;
 pub mod placement;
@@ -236,6 +237,8 @@ impl<'f, 'a> Beat<'f, 'a> {
         for &id in &ids {
             match f.get(id) {
                 Some(e) if e.owner == f.me => units.push(e),
+                // A purchase is addressed to the shop, whoever owns it.
+                Some(_) if crate::neutrals::buys(f.input.state, &action) => {}
                 _ => return false,
             }
         }
@@ -625,6 +628,14 @@ impl Brains {
 fn think(f: &Frame, s: &mut Memory) -> Vec<Command> {
     let tick = f.tick;
     let rules = f.rules;
+    // A seat with neither workers nor buildings plays its heroes (D198).
+    if heroes::hero_only(f) {
+        let mut beat = Beat::new(f, s);
+        powers::ability_actions(&mut beat);
+        tactics::hero_actions(&mut beat);
+        heroes::play(&mut beat);
+        return beat.finish();
+    }
     operations::observe(f, s);
     let mut beat = Beat::new(f, s);
     // Skill and item management and immediate survival claim their actors first.

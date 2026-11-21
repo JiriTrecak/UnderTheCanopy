@@ -721,8 +721,9 @@ fn definition_rules(check: &mut Checker, d: &Definition) {
             "felling requires a resource yield and animated scenery asset",
         );
     }
-    if d.hero_capacity.is_some_and(|c| c != 0) && d.kind != Kind::Building {
-        check.fail(at, "hero capacity requires a building");
+    // A unit may hold the room for heroes too: a map's selector that hires one (D198).
+    if d.hero_capacity.is_some_and(|c| c != 0) && !matches!(d.kind, Kind::Building | Kind::Unit) {
+        check.fail(at, "hero capacity requires a building or a unit");
     }
     if d.kind != Kind::Unit && d.is_hero() {
         check.fail(at, "hero flag requires a unit");
@@ -1023,17 +1024,20 @@ pub(crate) fn hero_item(content: &Content, id: &str) -> bool {
 pub(crate) fn ware_problem(content: &Content, wares: &[crate::game::Ware]) -> Option<String> {
     let mut seen = BTreeSet::new();
     for ware in wares {
-        if !hero_item(content, ware.item.as_str()) {
-            return Some(format!("a ware must be a hero item: {}", ware.item));
+        let hire = content
+            .definition(ware.item.as_str())
+            .is_some_and(|d| d.kind == Kind::Unit);
+        if !hire && !hero_item(content, ware.item.as_str()) {
+            return Some(format!(
+                "a ware must be a hero item or a unit: {}",
+                ware.item
+            ));
         }
         if !seen.insert(ware.item.as_str()) {
             return Some(format!("duplicate ware {}", ware.item));
         }
-        if ware.stock == 0 || ware.restock_ticks == 0 {
-            return Some(format!(
-                "{}: a ware needs stock and a restock time",
-                ware.item
-            ));
+        if ware.stock == 0 {
+            return Some(format!("{}: a ware needs stock", ware.item));
         }
         let currencies = ware.price.iter().all(|c| {
             content
@@ -1050,6 +1054,23 @@ pub(crate) fn ware_problem(content: &Content, wares: &[crate::game::Ware]) -> Op
 /// Breakables, springs and shops: neutral buildings a map places.
 fn neutral_rules(check: &mut Checker, d: &Definition) {
     let content = check.content;
+    if let Some(recipe) = &d.recipe {
+        let at = d.id.as_str();
+        if d.item_effect.is_none() {
+            check.fail(at, "only a hero item has a recipe");
+        }
+        if !(2..=6).contains(&recipe.len()) {
+            check.fail(at, "a recipe takes 2 to 6 items");
+        }
+        for part in recipe {
+            if part == &d.id || !hero_item(content, part.as_str()) {
+                check.fail(
+                    at,
+                    format!("a recipe's part must be another hero item: {part}"),
+                );
+            }
+        }
+    }
     let at = d.id.as_str();
     let roles = [
         d.breakable.is_some(),
@@ -1414,7 +1435,9 @@ fn races(check: &mut Checker) {
             );
         }
         let setup = profile.starting_setup;
-        let setup_ids = std::iter::once(&setup.fort)
+        let setup_ids = setup
+            .fort
+            .iter()
             .chain(setup.units.iter().map(|u| &u.definition))
             .chain(setup.hero.iter().flat_map(|h| &h.choices));
         for id in setup_ids {
@@ -1431,18 +1454,27 @@ fn races(check: &mut Checker) {
     };
     for (race, setup) in setups {
         let location = format!("rules.races.{race}");
-        let Some(fort) = check.definition(&location, setup.fort.as_str(), Kind::Building) else {
-            continue;
+        // A setup without a fort starts its goods in the player's stock (D198).
+        let fort = match &setup.fort {
+            Some(id) => match check.definition(&location, id.as_str(), Kind::Building) {
+                Some(fort) => Some(fort),
+                None => continue,
+            },
+            None => None,
         };
-        let storage = fort.behaviors.storage.clone();
-        for (item, amount) in &setup.inventory {
-            check.definition(&location, item.as_str(), Kind::Item);
-            if *amount != 0 && !storage.as_ref().is_some_and(|s| s.accepts.contains(item)) {
-                check.fail(&location, format!("starting store cannot accept {item}"));
+        if let Some(fort) = fort {
+            let storage = fort.behaviors.storage.clone();
+            for (item, amount) in &setup.inventory {
+                if *amount != 0 && !storage.as_ref().is_some_and(|s| s.accepts.contains(item)) {
+                    check.fail(&location, format!("starting store cannot accept {item}"));
+                }
+            }
+            if setup.inventory.values().sum::<u32>() > storage.as_ref().map_or(0, |s| s.capacity) {
+                check.fail(&location, "starting inventory exceeds fort capacity");
             }
         }
-        if setup.inventory.values().sum::<u32>() > storage.as_ref().map_or(0, |s| s.capacity) {
-            check.fail(&location, "starting inventory exceeds fort capacity");
+        for item in setup.inventory.keys() {
+            check.definition(&location, item.as_str(), Kind::Item);
         }
         for unit in &setup.units {
             check.definition(&location, unit.definition.as_str(), Kind::Unit);

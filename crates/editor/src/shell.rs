@@ -1137,7 +1137,11 @@ impl Shell {
                 .min();
             return;
         }
-        let Some(content) = self.checker.as_ref().and_then(|c| c.content().cloned()) else {
+        let Some(content) = self
+            .checker
+            .as_ref()
+            .and_then(|c| c.content_for(root).cloned())
+        else {
             return;
         };
         let Some(map) = &session.map else {
@@ -2673,6 +2677,9 @@ impl Shell {
                 .iter()
                 .filter_map(|d| d.find(".utcm/").map(|i| d[..i + 5].to_string()))
                 .collect();
+            // Open maps too: one with game data of its own (D198) is shown with it.
+            maps.extend(self.maps.keys().cloned());
+            maps.sort();
             maps.dedup();
             let overlay = if maps.is_empty() {
                 store.document_overlay()

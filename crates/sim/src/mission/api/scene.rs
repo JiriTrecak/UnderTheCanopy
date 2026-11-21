@@ -100,6 +100,51 @@ impl Host for Api<'_> {
         Api::call(self, name, args)
     }
 
+    fn events(&mut self) -> Vec<(&'static str, Vec<Scalar>)> {
+        use crate::mission::state::MapEvent;
+        let player = |o: canopy_content::placement::Owner| match o {
+            canopy_content::placement::Owner::Player(p) => Scalar::Integer(i64::from(p) + 1),
+            canopy_content::placement::Owner::Nobody => Scalar::Nil,
+        };
+        std::mem::take(&mut self.draft.events)
+            .into_iter()
+            .map(|event| match event {
+                MapEvent::Death {
+                    unit,
+                    owner,
+                    definition,
+                    killer,
+                    x,
+                    y,
+                } => (
+                    "on_death",
+                    vec![
+                        Scalar::String(unit),
+                        player(owner),
+                        Scalar::String(definition.to_string()),
+                        killer.map_or(Scalar::Nil, player),
+                        Scalar::Number(x),
+                        Scalar::Number(y),
+                    ],
+                ),
+                MapEvent::Sold {
+                    ware,
+                    buyer,
+                    shop,
+                    player: owner,
+                } => (
+                    "on_sold",
+                    vec![
+                        Scalar::String(ware),
+                        Scalar::String(buyer),
+                        Scalar::String(shop),
+                        player(owner),
+                    ],
+                ),
+            })
+            .collect()
+    }
+
     fn scene(&mut self) -> Option<String> {
         let play = self.draft.cinema.scene.as_mut()?;
         let name = play.name.clone();
@@ -290,7 +335,7 @@ impl Api<'_> {
                 // hangs: twice the straight walk at the unit's speed, and three seconds.
                 let placement = self.placement(a.get(0))?;
                 let speed = self
-                    .placed(placement)?
+                    .placed(&placement)?
                     .behaviors
                     .movement
                     .as_ref()
@@ -494,7 +539,7 @@ impl Api<'_> {
             }
             "animate" => {
                 let placement = self.placement(a.get(0))?;
-                if self.placed(placement)?.kind != Kind::Unit {
+                if self.placed(&placement)?.kind != Kind::Unit {
                     return Err("Only units play animations".into());
                 }
                 let animation = identifier(a.get(1), 32, "Animation")?;
@@ -625,7 +670,7 @@ impl Api<'_> {
         .ok_or("A shot is single, over, two or wide")?;
         let unit = |raw: &Scalar| -> Result<String, String> {
             let placement = self.placement(raw)?;
-            if self.placed(placement)?.kind != Kind::Unit {
+            if self.placed(&placement)?.kind != Kind::Unit {
                 return Err(format!("A shot frames units: {}", placement.id));
             }
             Ok(placement.id.clone())

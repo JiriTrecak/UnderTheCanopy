@@ -1188,9 +1188,10 @@ fn spells(
     }
 }
 
-/// Whether one of the player's heroes (a unit with an inventory) stands within the
-/// shop's range of its footprint, as the simulation judges a purchase.
-pub fn hero_at_shop(k: &Knowledge, shop: &canopy_sim::view::EntityView) -> bool {
+/// Whether one of the player's heroes (a unit with an inventory), or for a hire any unit
+/// of theirs, stands within the shop's range of its footprint, as the simulation judges a
+/// purchase.
+pub fn unit_at_shop(k: &Knowledge, shop: &canopy_sim::view::EntityView, hire: bool) -> bool {
     let d = k.def(shop);
     let Some(range) = d.shop.as_ref().map(|s| s.range) else {
         return false;
@@ -1207,7 +1208,15 @@ pub fn hero_at_shop(k: &Knowledge, shop: &canopy_sim::view::EntityView) -> bool 
     };
     k.view.entities.iter().any(|e| {
         let ed = k.def(e);
-        if !k.own(e) || !k.alive(e) || k.held(e.id().0) || ed.behaviors.inventory.is_none() {
+        if !k.own(e) || !k.alive(e) || k.held(e.id().0) {
+            return false;
+        }
+        let able = if hire {
+            ed.kind == canopy_content::game::Kind::Unit
+        } else {
+            ed.behaviors.inventory.is_some()
+        };
+        if !able {
             return false;
         }
         let reach = range + ed.dimensions.as_ref().map_or(0.0, |d| d.radius);
@@ -1220,7 +1229,8 @@ pub fn hero_at_shop(k: &Knowledge, shop: &canopy_sim::view::EntityView) -> bool 
 
 /// A shop's wares (Warcraft III's Goblin Merchant): one button per ware, its price, the
 /// stock on the icon and the restock sweep while it is sold out. Buying sends `produce`
-/// to the shop; the simulation picks the player's nearest hero in range.
+/// to the shop; the simulation picks the player's nearest hero in range (for a hire, a
+/// tavern's hero, any unit of theirs, D198).
 fn shop(
     k: &Knowledge,
     focus: &canopy_sim::view::EntityView,
@@ -1229,15 +1239,23 @@ fn shop(
     if k.owner().is_none() {
         return Vec::new();
     }
-    let near = hero_at_shop(k, focus);
+    let near_hero = unit_at_shop(k, focus, false);
+    let near_unit = unit_at_shop(k, focus, true);
     wares
         .iter()
         .enumerate()
         .map(|(index, ware)| {
             let item = k.catalog.get(ware.item);
+            let hire = item.kind == canopy_content::game::Kind::Unit;
+            let near = if hire { near_unit } else { near_hero };
+            let label = if hire {
+                tr!("card.hire", name = &item.name)
+            } else {
+                tr!("card.buy", name = &item.name)
+            };
             let mut c = Command::new(
                 format!("buy:{}", item.id),
-                &tr!("card.buy", name = &item.name),
+                &label,
                 &tr!(
                     "card.buy-description",
                     description = &item.description,
@@ -1263,7 +1281,11 @@ fn shop(
             c.reason = if ware.stock == 0 {
                 Some(tr!("card.sold-out"))
             } else if !near {
-                Some(tr!("card.hero-near-shop"))
+                Some(if hire {
+                    tr!("card.unit-near-shop")
+                } else {
+                    tr!("card.hero-near-shop")
+                })
             } else if !affordable(k, &ware.price) {
                 Some(tr!("card.insufficient-resources"))
             } else {

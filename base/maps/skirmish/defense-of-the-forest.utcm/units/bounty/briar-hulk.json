@@ -1,0 +1,9 @@
+{
+  "id": "unit.neutral.briar-hulk",
+  "bounty": [
+    {
+      "item": "item.nectar",
+      "amount": 40
+    }
+  ]
+}

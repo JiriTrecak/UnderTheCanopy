@@ -256,29 +256,32 @@ fn declared_placements<'a>(v: &mut Validator<'a>) -> Vec<Declared<'a>> {
         };
         let prefix = format!("start.player.{}", start.player);
         let owner = start.owner();
-        declared.push(Declared {
-            placement: Cow::Owned(Placement {
-                activation: None,
-                id: format!("{prefix}/main-fort"),
-                map_knowledge: None,
-                definition: setup.fort.clone(),
-                position: Point {
-                    x: start.x,
-                    y: start.z,
-                    surface: None,
-                },
-                rotation: f64::from(start.rotation.unwrap_or(0)),
-                owner,
-                initial_state: Some(InitialState {
-                    construction: Some(InitialConstruction::Complete),
-                    inventory: Some(setup.inventory.clone()),
-                    ..InitialState::default()
+        if let Some(fort) = &setup.fort {
+            declared.push(Declared {
+                placement: Cow::Owned(Placement {
+                    activation: None,
+                    id: format!("{prefix}/main-fort"),
+                    map_knowledge: None,
+                    definition: fort.clone(),
+                    position: Point {
+                        x: start.x,
+                        y: start.z,
+                        surface: None,
+                    },
+                    rotation: f64::from(start.rotation.unwrap_or(0)),
+                    owner,
+                    initial_state: Some(InitialState {
+                        construction: Some(InitialConstruction::Complete),
+                        inventory: Some(setup.inventory.clone()),
+                        ..InitialState::default()
+                    }),
+                    appearance: None,
+                    locked: None,
+                    vital: None,
                 }),
-                appearance: None,
-                locked: None,
-            }),
-            positioned: true,
-        });
+                positioned: true,
+            });
+        }
         let hero = setup.hero.as_ref().map(|h| &h.default);
         let units = setup.units.iter().map(|u| &u.definition).chain(hero);
         for (i, definition) in units.enumerate() {
@@ -298,6 +301,7 @@ fn declared_placements<'a>(v: &mut Validator<'a>) -> Vec<Declared<'a>> {
                     initial_state: None,
                     appearance: None,
                     locked: None,
+                    vital: None,
                 }),
                 positioned: false,
             });
@@ -607,7 +611,8 @@ fn main_forts(v: &mut Validator, declared: &[Declared]) {
     if map.sandbox {
         return;
     }
-    for start in &map.player_starts {
+    // A start without a main fort (a map whose races start without one) has none to check.
+    for start in map.player_starts.iter().filter(|s| !s.main_fort.is_empty()) {
         let valid = declared
             .iter()
             .map(|e| e.placement.as_ref())
@@ -690,9 +695,12 @@ fn playable(v: &mut Validator) {
             );
         }
     }
-    let crowded = starts.iter().any(|s| {
+    // Forts need room; fortless starts (a hero's spawn) may stand side by side.
+    let fort = |s: &&crate::map::PlayerStart| !s.main_fort.is_empty();
+    let crowded = starts.iter().filter(fort).any(|s| {
         starts
             .iter()
+            .filter(fort)
             .any(|t| t.player != s.player && (t.x - s.x).hypot(t.z - s.z) < 10.0)
     });
     if crowded {

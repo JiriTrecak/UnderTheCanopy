@@ -381,6 +381,8 @@ fn the_runtime_reports_its_latest_effects() {
     world.step();
     assert_eq!(
         world.mission().unwrap().effects(),
-        [mission::MissionEffect::Win]
+        [mission::MissionEffect::Win(
+            canopy_content::placement::Owner::Player(0)
+        )]
     );
 }

@@ -28,9 +28,12 @@ pub struct MapEntry {
     pub starts: Vec<u8>,
     /// Start positions in cells (x, z), for preview markers.
     pub start_cells: Vec<[f32; 2]>,
+    /// Starts that lock their team (D198): player (1-based) and team (0-based, as slots).
+    pub locked_teams: Vec<(u8, u8)>,
     pub camps: u32,
     pub sandbox: bool,
-    /// A mission map (it has a `mission` section).
+    /// A campaign's mission map (in a campaign's `missions/`). A map of its own may carry a
+    /// script, regions and players too and stays a skirmish map (D198).
     pub mission: bool,
     /// The campaign whose `missions/` hold the map.
     pub campaign: Option<String>,
@@ -65,24 +68,22 @@ impl MapEntry {
         let preview =
             Some(Self::preview_entry(&file.id)).filter(|e| s.preview && pack.entry(e).is_some());
         // A skirmish needs two starts, a testbed one; a mission may have none (its
-        // players begin with what the map places).
-        let playable = s.starts.len()
-            >= if s.mission {
-                0
-            } else if s.sandbox {
-                1
-            } else {
-                2
-            };
+        // players begin with what the map places; `add_missions` marks missions).
+        let playable = s.starts.len() >= if s.sandbox { 1 } else { 2 };
         Ok(Self {
             name: s.name,
             size: s.size,
             description: s.description,
             starts: s.starts.iter().map(|s| s.0).collect(),
             start_cells: s.starts.iter().map(|s| [s.1 as f32, s.2 as f32]).collect(),
+            locked_teams: s
+                .teams
+                .iter()
+                .map(|&(p, t)| (p, t.saturating_sub(1)))
+                .collect(),
             camps: s.camps,
             sandbox: s.sandbox,
-            mission: s.mission,
+            mission: false,
             campaign: None,
             autoplay: s.autoplay,
             preview,
@@ -303,15 +304,22 @@ impl GameData {
     /// The packages a map's match layers over the base, when its campaign or the map
     /// itself changes game data (docs/campaign.md: base, campaign, map). `None`: the
     /// base content plays it.
+    /// Any map may carry game data of its own (D198, Warcraft III's object data): a map of
+    /// its own layers only itself.
     fn layers(&self, map: &MapEntry) -> Option<Vec<canopy_content::package::Package>> {
-        let campaign = map.campaign.as_deref().and_then(|c| self.campaign(c))?;
         let package = canopy_content::package::Package::open(&map.file.path).ok()?;
-        (campaign.has_content() || canopy_content::campaign::has_content(&package))
-            .then(|| vec![campaign.package.clone(), package])
+        let own = canopy_content::campaign::has_content(&package);
+        match map.campaign.as_deref() {
+            Some(c) => {
+                let campaign = self.campaign(c)?;
+                (campaign.has_content() || own).then(|| vec![campaign.package.clone(), package])
+            }
+            None => own.then(|| vec![package]),
+        }
     }
 
-    /// The content a match on `map` plays: the base's, or the base with its campaign and
-    /// the map layered on top.
+    /// The content a match on `map` plays: the base's, or the base with its campaign (if
+    /// any) and the map layered on top.
     pub fn content_for(&self, paths: &Paths, map: &str) -> Result<Arc<Content>> {
         let Some(layers) = self.map(map).and_then(|m| self.layers(m)) else {
             return Ok(self.content.clone());
@@ -333,7 +341,7 @@ impl GameData {
 
     /// The identity a save of this map must match; `map_identity` is the map package's
     /// digest (`MapFile::digest`). A map played with its campaign's layer also names the
-    /// campaign package.
+    /// campaign package (a map's own layer is in its digest already).
     pub fn match_identity(&self, map: &MapEntry, map_identity: &[u8]) -> saves::MatchIdentity {
         let content_digest = match self.layers(map).and_then(|l| l[0].digest().ok()) {
             Some(campaign) => {
@@ -461,6 +469,8 @@ fn add_missions(maps: &mut Vec<MapEntry>, campaigns: &[Arc<CampaignPackage>], pa
             match MapEntry::from_package(file.clone(), pack) {
                 Ok(mut entry) => {
                     entry.campaign = Some(campaign.id().to_string());
+                    entry.mission = true;
+                    entry.playable = true;
                     maps.push(entry);
                 }
                 Err(error) => tracing::warn!(%error, "mission skipped"),

@@ -1,0 +1,16 @@
+{
+  "id": "building.lanes.east-heart",
+  "base": "building.beetles.great-bastion",
+  "body": {
+    "maxHp": 6000,
+    "armor": 5
+  },
+  "upgrade": null,
+  "behaviors": {
+    "storage": null,
+    "production": null
+  },
+  "supplyProvided": null,
+  "heroCapacity": null,
+  "tunnel": null
+}

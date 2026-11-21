@@ -1,0 +1,20 @@
+{
+  "id": "ants",
+  "startingSetup": {
+    "fort": null,
+    "hero": null,
+    "gathering": null,
+    "inventory": {
+      "item.nectar": 600
+    },
+    "units": [
+      {
+        "definition": "unit.lanes.wisp",
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      }
+    ]
+  }
+}

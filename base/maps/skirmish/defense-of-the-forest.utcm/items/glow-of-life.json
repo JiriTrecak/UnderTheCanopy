@@ -1,0 +1,17 @@
+{
+  "id": "item.lanes.glow-of-life",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.item-heartseed",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "consumable",
+    "heal": 0,
+    "onPickup": true,
+    "permanent": {
+      "maxHp": 60,
+      "damage": 0,
+      "armor": 0
+    }
+  }
+}

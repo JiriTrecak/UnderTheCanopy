@@ -34,6 +34,9 @@ pub struct Report {
     pub ms: f32,
     /// The loaded game data when the check passed.
     pub content: Option<Arc<Content>>,
+    /// The game data of each checked map with game data of its own (D198), layered over
+    /// the package's, when it loaded.
+    pub layered: Vec<(String, Arc<Content>)>,
 }
 
 pub struct Checker {
@@ -48,6 +51,8 @@ pub struct Checker {
     report: Option<Report>,
     /// The game data of the last check that passed.
     content: Option<Arc<Content>>,
+    /// Maps' own game data layered over it, by map root, from the last checks.
+    layered: std::collections::BTreeMap<String, Arc<Content>>,
 }
 
 impl Checker {
@@ -62,6 +67,7 @@ impl Checker {
             waiting: None,
             report: None,
             content: None,
+            layered: Default::default(),
         }
     }
 
@@ -89,6 +95,7 @@ impl Checker {
                 let started = Instant::now();
                 let prefix = format!("{}/", package.id());
                 let mut content = None;
+                let mut layered_maps = Vec::new();
                 let problems =
                     match Content::from_packages(std::slice::from_ref(&package), Files::Check) {
                         Ok(loaded) => {
@@ -126,21 +133,45 @@ impl Checker {
                                 warning: false,
                             })
                         };
-                        let loaded = canopy_content::package::Package::open_overlaid(
+                        let opened = canopy_content::package::Package::open_overlaid(
                             &package.root.join(root),
                             Some(Arc::new(overlay.below(root))),
                         )
-                        .map_err(|e| e.to_string())
-                        .and_then(|p| {
-                            canopy_content::map::package::load_package(&p)
-                                .map_err(|e| e.to_string())
+                        .map_err(|e| e.to_string());
+                        let loaded = opened.and_then(|p| {
+                            let map = canopy_content::map::package::load_package(&p)
+                                .map_err(|e| e.to_string())?;
+                            Ok((map, p))
                         });
-                        let map = match loaded {
-                            Ok(map) => map,
+                        let (map, map_package) = match loaded {
+                            Ok(loaded) => loaded,
                             Err(error) => {
                                 fail(error);
                                 continue;
                             }
+                        };
+                        // A map with game data of its own (D198) plays with it layered
+                        // over the base.
+                        let layered;
+                        let content = if canopy_content::campaign::has_content(&map_package) {
+                            match Content::from_packages(
+                                &[package.clone(), map_package],
+                                Files::Check,
+                            ) {
+                                Ok(loaded) => {
+                                    layered = Arc::new(loaded);
+                                    layered_maps.push((root.clone(), layered.clone()));
+                                    &layered
+                                }
+                                Err(errors) => {
+                                    for e in errors.0 {
+                                        fail(format!("{}: {}", e.file, e.message));
+                                    }
+                                    continue;
+                                }
+                            }
+                        } else {
+                            content
                         };
                         for error in canopy_content::map::validate(&map, content) {
                             fail(format!("{}: {}", error.location, error.message));
@@ -175,6 +206,7 @@ impl Checker {
                     problems,
                     ms: started.elapsed().as_secs_f32() * 1000.0,
                     content,
+                    layered: layered_maps,
                 });
             });
         match spawned {
@@ -196,6 +228,9 @@ impl Checker {
             self.running = false;
             if let Some(content) = &report.content {
                 self.content = Some(content.clone());
+            }
+            for (root, content) in &report.layered {
+                self.layered.insert(root.clone(), content.clone());
             }
             self.report = Some(report);
         }
@@ -222,6 +257,7 @@ impl Checker {
                     }],
                     ms: 0.0,
                     content: None,
+                    layered: Vec::new(),
                 });
             }
         }
@@ -236,6 +272,12 @@ impl Checker {
     /// The game data of the last check that passed (previews draw from it).
     pub fn content(&self) -> Option<&Arc<Content>> {
         self.content.as_ref()
+    }
+
+    /// The game data the map at `root` plays with: its own layered over the package's
+    /// when it has some (D198), else the package's.
+    pub fn content_for(&self, root: &str) -> Option<&Arc<Content>> {
+        self.layered.get(root).or(self.content.as_ref())
     }
 
     /// Whether a check is running or waiting.

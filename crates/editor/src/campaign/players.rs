@@ -292,7 +292,9 @@ fn portrait(
     ))
 }
 
-/// The Players section of a mission map's panel; pushes its edits.
+/// The Players section of a map's panel; pushes its edits. A campaign mission's players
+/// are player 1's allies or enemies; any other map's join the lobby's teams and take
+/// seats no start offers (D198).
 pub fn show(
     ui: &mut Ui,
     session: &mut Session,
@@ -300,17 +302,23 @@ pub fn show(
     content: Option<&Content>,
     edits: &mut Vec<Edit>,
 ) {
-    let Some(link) = session.mission.clone() else {
-        return;
-    };
+    let link = session.mission.clone();
+    let default_race = link.as_ref().map_or_else(
+        || content.map_or_else(|| "ants".to_string(), |c| c.rules.default_race.clone()),
+        |l| l.race().to_string(),
+    );
     ui.add_space(14.0);
     ui.horizontal(|ui| {
         ui.label(eyebrow("Players"));
     });
     ui.label(
-        RichText::new("Computer players of this mission; player 1 is the campaign's player.")
-            .size(11.0)
-            .color(FAINT),
+        RichText::new(if link.is_some() {
+            "Computer players of this mission; player 1 is the campaign's player."
+        } else {
+            "The map's own computer players, beside the lobby's seats: towers, waves, a core."
+        })
+        .size(11.0)
+        .color(FAINT),
     );
     ui.add_space(4.0);
     let before = docs
@@ -362,7 +370,7 @@ pub fn show(
                             .color(TEXT)
                             .strong(),
                     );
-                    let race = player["race"].as_str().unwrap_or(link.race()).to_string();
+                    let race = player["race"].as_str().unwrap_or(&default_race).to_string();
                     let shown = races
                         .iter()
                         .find(|(id, _)| *id == race)
@@ -389,6 +397,22 @@ pub fn show(
                 ui.add_space(4.0);
                 ui.horizontal(|ui| {
                     ui.label(RichText::new("Team").size(11.0).color(MUTED));
+                    if link.is_none() {
+                        let team = player["team"].as_u64().unwrap_or(1).to_string();
+                        if let Some(t) = segments(
+                            ui,
+                            &team,
+                            &[
+                                ("1", "1", "Lobby team 1"),
+                                ("2", "2", "Lobby team 2"),
+                                ("3", "3", "Lobby team 3"),
+                                ("4", "4", "Lobby team 4"),
+                            ],
+                        ) {
+                            player["team"] = json!(t.parse::<u8>().unwrap_or(1));
+                        }
+                        return;
+                    }
                     let team = player["team"].as_str().unwrap_or("enemy").to_string();
                     if let Some(t) = segments(
                         ui,
@@ -450,7 +474,7 @@ pub fn show(
                         }
                     }
                 });
-                let race = player["race"].as_str().unwrap_or(link.race()).to_string();
+                let race = player["race"].as_str().unwrap_or(&default_race).to_string();
                 let ai = &mut player["ai"];
                 if behaviour == "waves" || ai["waves"].as_array().is_some_and(|w| !w.is_empty()) {
                     waves(ui, session, ai, &race, content, &regions, i, &mut drag);
@@ -464,8 +488,26 @@ pub fn show(
     if let Some(i) = remove {
         list.remove(i);
     }
-    let taken: Vec<u64> = list.iter().filter_map(|p| p["player"].as_u64()).collect();
-    let free = (2..=8).find(|n| !taken.contains(n));
+    let mut taken: Vec<u64> = list.iter().filter_map(|p| p["player"].as_u64()).collect();
+    if link.is_none() {
+        // The lobby's seats are the map's starts.
+        for pointer in ["/bases", "/playerStarts"] {
+            taken.extend(
+                docs.map
+                    .pointer(pointer)
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|b| b["player"].as_u64()),
+            );
+        }
+    }
+    let free = (2..=8).rev().find(|n| !taken.contains(n));
+    let free = if link.is_some() {
+        (2..=8).find(|n| !taken.contains(n))
+    } else {
+        free
+    };
     if ui
         .add_enabled(free.is_some(), egui::Button::new("+ Add player"))
         .on_hover_text("A computer player: an enemy base of the campaign's race")
@@ -473,12 +515,17 @@ pub fn show(
         .clicked()
         && let Some(n) = free
     {
-        list.push(
-            json!({"player": n, "race": link.race(), "team": "enemy", "ai": {"behaviour": "base"}}),
-        );
+        list.push(match &link {
+            Some(link) => {
+                json!({"player": n, "race": link.race(), "team": "enemy", "ai": {"behaviour": "base"}})
+            }
+            None => {
+                json!({"player": n, "race": default_race, "team": 1, "ai": {"behaviour": "passive"}})
+            }
+        });
     }
     if players != before {
-        edits.push(write(session, &link, docs, players, drag));
+        edits.push(write(session, link.as_ref(), docs, players, drag));
     }
 }
 
@@ -810,7 +857,13 @@ fn skirmish(ui: &mut Ui, ai: &mut Value, drag: &mut bool) {
 
 /// The step that writes `players` into the map's mission (making the section when the
 /// map has none).
-fn write(session: &Session, link: &MissionLink, docs: &Docs, players: Value, drag: bool) -> Edit {
+fn write(
+    session: &Session,
+    link: Option<&MissionLink>,
+    docs: &Docs,
+    players: Value,
+    drag: bool,
+) -> Edit {
     let document = session.path("map.json");
     let command = if docs.map.get("mission").is_some_and(Value::is_object) {
         crate::document::Command::Set {
@@ -819,7 +872,7 @@ fn write(session: &Session, link: &MissionLink, docs: &Docs, players: Value, dra
             value: players,
             at: None,
         }
-    } else {
+    } else if let Some(link) = link {
         let step = link.step.and_then(|s| super::steps(&link.value).get(s));
         let title = step.map_or("", |s| link.title(s));
         let order = link
@@ -839,8 +892,16 @@ fn write(session: &Session, link: &MissionLink, docs: &Docs, players: Value, dra
             value: section,
             at: None,
         }
+    } else {
+        // A map of its own: its section plays by skirmish rules, with no script yet.
+        crate::document::Command::Set {
+            document,
+            pointer: "/mission".into(),
+            value: json!({"victory": "skirmish", "regions": [], "players": players}),
+            at: None,
+        }
     };
-    let mut edit = step(session, "Mission players", vec![command]);
+    let mut edit = step(session, "Map players", vec![command]);
     if drag {
         edit.merge = Some(format!("{}/mission/players", session.root));
     }

@@ -1,0 +1,12 @@
+{
+  "id": "scenery.ancient.jungle-tree",
+  "name": "Jungle tree",
+  "category": "foliage",
+  "type": "prop",
+  "model": "asset.models.ancient.bush-01",
+  "blocker": {
+    "width": 1.5,
+    "depth": 1.5,
+    "shape": "ellipse"
+  }
+}

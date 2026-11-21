@@ -153,6 +153,33 @@ impl Match {
     }
 }
 
+/// The base content with map `id`'s own game data layered over it (D198), when the map
+/// has some.
+fn own_content(paths: &Paths, id: &str) -> Option<Result<Content, canopy_content::Errors>> {
+    let path = std::path::Path::new(id);
+    let root = if path
+        .extension()
+        .is_some_and(|e| e == canopy_content::package::MAP_EXTENSION)
+    {
+        path.to_path_buf()
+    } else {
+        let library = crate::data::map_files(paths).ok()?;
+        library.into_iter().find(|m| m.id == id)?.path
+    };
+    let package = canopy_content::package::Package::open(&root).ok()?;
+    if !canopy_content::campaign::has_content(&package) {
+        return None;
+    }
+    let base =
+        canopy_content::package::Package::open(&paths.data.join(canopy_content::BASE_DIR)).ok()?;
+    let files = if crate::data::is_packaged(&paths.data) {
+        canopy_content::assets::Files::Skip
+    } else {
+        canopy_content::assets::Files::Check
+    };
+    Some(Content::from_packages(&[base, package], files))
+}
+
 /// Reads map `id`: a map of the library, or a map package's path (tests and captures of
 /// maps the game does not ship).
 pub fn read_map(paths: &Paths, id: &str) -> Result<map::UtcMap> {
@@ -179,6 +206,7 @@ pub fn load(paths: &Paths, spec: &MatchSpec<'_>) -> Result<(Loaded, Match)> {
     // A packaged game ships the cooked pack instead of `assets/library` (D26).
     let content = match &spec.content {
         Some(content) => Ok((**content).clone()),
+        None if let Some(own) = own_content(paths, id) => own,
         None if crate::data::is_packaged(&paths.data) => Content::load_packaged(&paths.data),
         None => Content::load(&paths.data),
     };

@@ -3,5 +3,12 @@
   "name": "shore boulder b",
   "category": "landmark",
   "type": "prop",
-  "model": "asset.models.environment.shore-boulder-b"
+  "model": "asset.models.environment.shore-boulder-b",
+  "blocker": {
+    "width": 1.52,
+    "depth": 1.11,
+    "shape": "ellipse",
+    "x": 0.15,
+    "z": 0.06
+  }
 }

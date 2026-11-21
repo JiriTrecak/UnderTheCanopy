@@ -1,0 +1,21 @@
+{
+  "id": "unit.lanes.beetle-shield-elite",
+  "base": "unit.lanes.beetle-shield",
+  "bounty": [
+    {
+      "item": "item.nectar",
+      "amount": 11
+    }
+  ],
+  "modelScale": 2.472,
+  "body": {
+    "maxHp": 675,
+    "armor": 3,
+    "armorType": "heavy"
+  },
+  "behaviors": {
+    "combat": {
+      "damage": 28
+    }
+  }
+}

@@ -98,6 +98,7 @@ fn resource(
             scale: Some(object.scale),
         }),
         locked: None,
+        vital: None,
     })
 }
 

@@ -1,0 +1,11 @@
+{
+  "format": 1,
+  "id": "defense-of-the-forest",
+  "kind": "map",
+  "name": "Defense of the Forest",
+  "version": "1.0.0",
+  "dependencies": {
+    "base": ">=0.5.2"
+  },
+  "description": "Three lanes, two Hearts. Hire a hero, push with the waves, break the enemy Heart."
+}

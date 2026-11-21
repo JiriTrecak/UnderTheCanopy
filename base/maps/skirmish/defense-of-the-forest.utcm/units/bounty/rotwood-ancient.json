@@ -1,0 +1,9 @@
+{
+  "id": "unit.neutral.rotwood-ancient",
+  "bounty": [
+    {
+      "item": "item.nectar",
+      "amount": 300
+    }
+  ]
+}

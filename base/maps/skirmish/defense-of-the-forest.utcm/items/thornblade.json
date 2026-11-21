@@ -1,0 +1,8 @@
+{
+  "id": "item.lanes.thornblade",
+  "base": "item.predator-talon",
+  "recipe": [
+    "item.thornband",
+    "item.barkguard"
+  ]
+}

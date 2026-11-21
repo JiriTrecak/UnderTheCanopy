@@ -68,6 +68,7 @@ pub fn map(lab: &Lab) -> UtcMap {
             initial_state: None,
             appearance: None,
             locked: None,
+            vital: None,
         })
         .collect();
     UtcMap {

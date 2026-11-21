@@ -79,6 +79,8 @@ A mission map has:
 
 Neutral features (D87): `building.neutral.amber-cache`, `supply-crate`, `seed-pod`, `rubble` (opens a way), `sap-spring`, `dew-spring`, `merchant`. Place them with `initialState.inventory`, `lootPool` or `wares`. Items can lie on the ground as entities whose definition is the item.
 
+Maps of their own carry scripts, players, waves and rules too (D198): docs/campaign.md "Maps of their own" has the map-script functions (`create`, `units`, `walk`, `revive`, `on_death`, `on_sold` …), lobby teams, vital buildings and the hero AI.
+
 ## Mission players
 
 `mission.players[]`: `{player, race, team: enemy|ally, vision, color?, ai}`.

@@ -141,6 +141,7 @@ pub fn build(
             },
         },
         locked: None,
+        team: None,
     })
 }
 

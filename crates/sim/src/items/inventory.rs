@@ -234,6 +234,48 @@ pub fn advance(ctx: &mut Ctx, state: &mut State) {
     }
 }
 
+/// Heroes holding every part of a recipe have them replaced by its item (D198), the item
+/// in the first part's slot; one recipe after another until none applies.
+pub fn combine(catalog: &crate::catalog::Catalog, state: &mut State) {
+    if catalog.items.recipes.is_empty() {
+        return;
+    }
+    let holders: Vec<EntityId> = state
+        .entities
+        .iter()
+        .filter(|e| e.equipment.is_some() && e.unit.is_some() && !e.fallen)
+        .map(|e| e.id)
+        .collect();
+    for hero in holders {
+        // Each combination takes at least two items out, so this ends.
+        for _ in 0..8 {
+            let slots = state
+                .entities
+                .get(hero)
+                .and_then(|e| e.equipment.as_ref())
+                .map(|q| q.slots.clone())
+                .unwrap_or_default();
+            let found = catalog.items.recipes.iter().find_map(|(result, parts)| {
+                let mut free = slots.clone();
+                let mut used = Vec::new();
+                for part in parts {
+                    let at = free.iter().position(|s| *s == Some(*part))?;
+                    free[at] = None;
+                    used.push(at);
+                }
+                Some((*result, used))
+            });
+            let Some((result, used)) = found else {
+                break;
+            };
+            for &slot in &used {
+                set_slot(catalog, state, hero, slot, None);
+            }
+            set_slot(catalog, state, hero, used[0], Some(result));
+        }
+    }
+}
+
 fn remove(ctx: &mut Ctx, state: &mut State, id: EntityId) {
     let mut ectx = ctx.economy.ctx(state, ctx.senses.catalog, ctx.spatial);
     crate::economy::work::remove(&mut ectx, id, false);
@@ -277,6 +319,7 @@ pub fn drop(
         }),
         appearance: None,
         locked: None,
+        vital: None,
     };
     let dropped = crate::spawn::create(state, ctx.catalog(), &placement).expect("item definition");
     let tick = state.tick;

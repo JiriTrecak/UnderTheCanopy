@@ -1,0 +1,1994 @@
+{
+  "biome": "enchanted-forest",
+  "camps": [
+    {
+      "id": "camp.nw-small",
+      "members": [
+        "camp.nw-small/1",
+        "camp.nw-small/2",
+        "camp.nw-small/3"
+      ],
+      "home": {
+        "x": 140,
+        "y": 128
+      },
+      "aggroRange": 6,
+      "leash": 12,
+      "aggression": "players",
+      "lootPool": "loot.camp.easy"
+    },
+    {
+      "id": "camp.sw-small",
+      "members": [
+        "camp.sw-small/1",
+        "camp.sw-small/2",
+        "camp.sw-small/3"
+      ],
+      "home": {
+        "x": 140,
+        "y": 320
+      },
+      "aggroRange": 6,
+      "leash": 12,
+      "aggression": "players",
+      "lootPool": "loot.camp.easy"
+    },
+    {
+      "id": "camp.ne-small",
+      "members": [
+        "camp.ne-small/1",
+        "camp.ne-small/2",
+        "camp.ne-small/3"
+      ],
+      "home": {
+        "x": 308,
+        "y": 128
+      },
+      "aggroRange": 6,
+      "leash": 12,
+      "aggression": "players",
+      "lootPool": "loot.camp.easy"
+    },
+    {
+      "id": "camp.se-small",
+      "members": [
+        "camp.se-small/1",
+        "camp.se-small/2",
+        "camp.se-small/3"
+      ],
+      "home": {
+        "x": 308,
+        "y": 320
+      },
+      "aggroRange": 6,
+      "leash": 12,
+      "aggression": "players",
+      "lootPool": "loot.camp.easy"
+    },
+    {
+      "id": "camp.nw-medium",
+      "members": [
+        "camp.nw-medium/1",
+        "camp.nw-medium/2",
+        "camp.nw-medium/3"
+      ],
+      "home": {
+        "x": 182,
+        "y": 128
+      },
+      "aggroRange": 6,
+      "leash": 12,
+      "aggression": "players",
+      "lootPool": "loot.camp.medium"
+    },
+    {
+      "id": "camp.sw-medium",
+      "members": [
+        "camp.sw-medium/1",
+        "camp.sw-medium/2",
+        "camp.sw-medium/3"
+      ],
+      "home": {
+        "x": 182,
+        "y": 320
+      },
+      "aggroRange": 6,
+      "leash": 12,
+      "aggression": "players",
+      "lootPool": "loot.camp.medium"
+    },
+    {
+      "id": "camp.ne-medium",
+      "members": [
+        "camp.ne-medium/1",
+        "camp.ne-medium/2",
+        "camp.ne-medium/3"
+      ],
+      "home": {
+        "x": 266,
+        "y": 128
+      },
+      "aggroRange": 6,
+      "leash": 12,
+      "aggression": "players",
+      "lootPool": "loot.camp.medium"
+    },
+    {
+      "id": "camp.se-medium",
+      "members": [
+        "camp.se-medium/1",
+        "camp.se-medium/2",
+        "camp.se-medium/3"
+      ],
+      "home": {
+        "x": 266,
+        "y": 320
+      },
+      "aggroRange": 6,
+      "leash": 12,
+      "aggression": "players",
+      "lootPool": "loot.camp.medium"
+    },
+    {
+      "id": "camp.nw-large",
+      "members": [
+        "camp.nw-large/1",
+        "camp.nw-large/2",
+        "camp.nw-large/3"
+      ],
+      "home": {
+        "x": 152,
+        "y": 176
+      },
+      "aggroRange": 6,
+      "leash": 12,
+      "aggression": "players",
+      "lootPool": "loot.camp.hard"
+    },
+    {
+      "id": "camp.sw-large",
+      "members": [
+        "camp.sw-large/1",
+        "camp.sw-large/2",
+        "camp.sw-large/3"
+      ],
+      "home": {
+        "x": 152,
+        "y": 272
+      },
+      "aggroRange": 6,
+      "leash": 12,
+      "aggression": "players",
+      "lootPool": "loot.camp.hard"
+    },
+    {
+      "id": "camp.ne-large",
+      "members": [
+        "camp.ne-large/1",
+        "camp.ne-large/2",
+        "camp.ne-large/3"
+      ],
+      "home": {
+        "x": 296,
+        "y": 176
+      },
+      "aggroRange": 6,
+      "leash": 12,
+      "aggression": "players",
+      "lootPool": "loot.camp.hard"
+    },
+    {
+      "id": "camp.se-large",
+      "members": [
+        "camp.se-large/1",
+        "camp.se-large/2",
+        "camp.se-large/3"
+      ],
+      "home": {
+        "x": 296,
+        "y": 272
+      },
+      "aggroRange": 6,
+      "leash": 12,
+      "aggression": "players",
+      "lootPool": "loot.camp.hard"
+    },
+    {
+      "id": "camp.nw-pull",
+      "members": [
+        "camp.nw-pull/1",
+        "camp.nw-pull/2",
+        "camp.nw-pull/3"
+      ],
+      "home": {
+        "x": 118,
+        "y": 148
+      },
+      "aggroRange": 6,
+      "leash": 12,
+      "aggression": "players",
+      "lootPool": "loot.camp.medium"
+    },
+    {
+      "id": "camp.sw-pull",
+      "members": [
+        "camp.sw-pull/1",
+        "camp.sw-pull/2",
+        "camp.sw-pull/3"
+      ],
+      "home": {
+        "x": 118,
+        "y": 300
+      },
+      "aggroRange": 6,
+      "leash": 12,
+      "aggression": "players",
+      "lootPool": "loot.camp.medium"
+    },
+    {
+      "id": "camp.ne-pull",
+      "members": [
+        "camp.ne-pull/1",
+        "camp.ne-pull/2",
+        "camp.ne-pull/3"
+      ],
+      "home": {
+        "x": 330,
+        "y": 148
+      },
+      "aggroRange": 6,
+      "leash": 12,
+      "aggression": "players",
+      "lootPool": "loot.camp.medium"
+    },
+    {
+      "id": "camp.se-pull",
+      "members": [
+        "camp.se-pull/1",
+        "camp.se-pull/2",
+        "camp.se-pull/3"
+      ],
+      "home": {
+        "x": 330,
+        "y": 300
+      },
+      "aggroRange": 6,
+      "leash": 12,
+      "aggression": "players",
+      "lootPool": "loot.camp.medium"
+    },
+    {
+      "id": "camp.old-root",
+      "members": [
+        "camp.old-root/1"
+      ],
+      "home": {
+        "x": 224,
+        "y": 122
+      },
+      "aggroRange": 6,
+      "leash": 12,
+      "aggression": "players",
+      "lootPool": "loot.camp.hard"
+    }
+  ],
+  "entities": [
+    {
+      "id": "west.heart",
+      "definition": "building.lanes.west-heart",
+      "position": {
+        "x": 66.5,
+        "y": 224.5
+      },
+      "rotation": 0.0,
+      "owner": "player.7",
+      "vital": true,
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "west.barracks.n.melee",
+      "definition": "building.lanes.west-melee-barracks",
+      "position": {
+        "x": 95.5,
+        "y": 185.5
+      },
+      "rotation": 0.0,
+      "owner": "player.7",
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "west.barracks.n.ranged",
+      "definition": "building.lanes.west-ranged-barracks",
+      "position": {
+        "x": 79.5,
+        "y": 177.5
+      },
+      "rotation": 0.0,
+      "owner": "player.7",
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "west.barracks.m.melee",
+      "definition": "building.lanes.west-melee-barracks",
+      "position": {
+        "x": 105.5,
+        "y": 213.5
+      },
+      "rotation": 0.0,
+      "owner": "player.7",
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "west.barracks.m.ranged",
+      "definition": "building.lanes.west-ranged-barracks",
+      "position": {
+        "x": 105.5,
+        "y": 235.5
+      },
+      "rotation": 0.0,
+      "owner": "player.7",
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "west.barracks.s.melee",
+      "definition": "building.lanes.west-melee-barracks",
+      "position": {
+        "x": 95.5,
+        "y": 261.5
+      },
+      "rotation": 0.0,
+      "owner": "player.7",
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "west.barracks.s.ranged",
+      "definition": "building.lanes.west-ranged-barracks",
+      "position": {
+        "x": 79.5,
+        "y": 269.5
+      },
+      "rotation": 0.0,
+      "owner": "player.7",
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "west.tower.1",
+      "definition": "building.lanes.west-tower",
+      "position": {
+        "x": 73.5,
+        "y": 205.5
+      },
+      "rotation": 0.0,
+      "owner": "player.7",
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "west.tower.2",
+      "definition": "building.lanes.west-tower",
+      "position": {
+        "x": 73.5,
+        "y": 243.5
+      },
+      "rotation": 0.0,
+      "owner": "player.7",
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "west.tower.3",
+      "definition": "building.lanes.west-tower",
+      "position": {
+        "x": 95.5,
+        "y": 177.5
+      },
+      "rotation": 0.0,
+      "owner": "player.7",
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "west.tower.4",
+      "definition": "building.lanes.west-tower",
+      "position": {
+        "x": 117.5,
+        "y": 225.5
+      },
+      "rotation": 0.0,
+      "owner": "player.7",
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "west.tower.5",
+      "definition": "building.lanes.west-tower",
+      "position": {
+        "x": 95.5,
+        "y": 271.5
+      },
+      "rotation": 0.0,
+      "owner": "player.7",
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "west.tower.6",
+      "definition": "building.lanes.west-tower",
+      "position": {
+        "x": 99.5,
+        "y": 121.5
+      },
+      "rotation": 0.0,
+      "owner": "player.7",
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "west.tower.7",
+      "definition": "building.lanes.west-tower",
+      "position": {
+        "x": 159.5,
+        "y": 225.5
+      },
+      "rotation": 0.0,
+      "owner": "player.7",
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "west.tower.8",
+      "definition": "building.lanes.west-tower",
+      "position": {
+        "x": 99.5,
+        "y": 327.5
+      },
+      "rotation": 0.0,
+      "owner": "player.7",
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "west.tower.9",
+      "definition": "building.lanes.west-tower",
+      "position": {
+        "x": 141.5,
+        "y": 73.5
+      },
+      "rotation": 0.0,
+      "owner": "player.7",
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "west.tower.10",
+      "definition": "building.lanes.west-tower",
+      "position": {
+        "x": 191.5,
+        "y": 225.5
+      },
+      "rotation": 0.0,
+      "owner": "player.7",
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "west.tower.11",
+      "definition": "building.lanes.west-tower",
+      "position": {
+        "x": 141.5,
+        "y": 375.5
+      },
+      "rotation": 0.0,
+      "owner": "player.7",
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "west.fountain",
+      "definition": "building.lanes.fountain",
+      "position": {
+        "x": 42.5,
+        "y": 224.5
+      },
+      "rotation": 0.0,
+      "owner": "none",
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "west.shop",
+      "definition": "building.neutral.merchant",
+      "position": {
+        "x": 52.5,
+        "y": 202.5
+      },
+      "rotation": 0.0,
+      "owner": "none",
+      "initialState": {
+        "construction": "complete",
+        "wares": [
+          {
+            "item": "item.resin-salve",
+            "price": [
+              {
+                "item": "item.nectar",
+                "amount": 75
+              }
+            ],
+            "stock": 3,
+            "restockTicks": 2400
+          },
+          {
+            "item": "item.moon-dew",
+            "price": [
+              {
+                "item": "item.nectar",
+                "amount": 75
+              }
+            ],
+            "stock": 3,
+            "restockTicks": 2400
+          },
+          {
+            "item": "item.restoration-draught",
+            "price": [
+              {
+                "item": "item.nectar",
+                "amount": 250
+              }
+            ],
+            "stock": 3,
+            "restockTicks": 2400
+          },
+          {
+            "item": "item.thornband",
+            "price": [
+              {
+                "item": "item.nectar",
+                "amount": 150
+              }
+            ],
+            "stock": 3,
+            "restockTicks": 2400
+          },
+          {
+            "item": "item.barkguard",
+            "price": [
+              {
+                "item": "item.nectar",
+                "amount": 150
+              }
+            ],
+            "stock": 3,
+            "restockTicks": 2400
+          },
+          {
+            "item": "item.heartseed",
+            "price": [
+              {
+                "item": "item.nectar",
+                "amount": 175
+              }
+            ],
+            "stock": 3,
+            "restockTicks": 2400
+          },
+          {
+            "item": "item.mossweave-wraps",
+            "price": [
+              {
+                "item": "item.nectar",
+                "amount": 150
+              }
+            ],
+            "stock": 3,
+            "restockTicks": 2400
+          },
+          {
+            "item": "item.firefly-pendant",
+            "price": [
+              {
+                "item": "item.nectar",
+                "amount": 150
+              }
+            ],
+            "stock": 3,
+            "restockTicks": 2400
+          },
+          {
+            "item": "item.quickstep-spurs",
+            "price": [
+              {
+                "item": "item.nectar",
+                "amount": 150
+              }
+            ],
+            "stock": 3,
+            "restockTicks": 2400
+          },
+          {
+            "item": "item.scout-whistle",
+            "price": [
+              {
+                "item": "item.nectar",
+                "amount": 100
+              }
+            ],
+            "stock": 3,
+            "restockTicks": 2400
+          }
+        ]
+      }
+    },
+    {
+      "id": "west.tavern",
+      "definition": "building.lanes.tavern",
+      "position": {
+        "x": 52.5,
+        "y": 246.5
+      },
+      "rotation": 0.0,
+      "owner": "none",
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "west.lake-shop",
+      "definition": "building.neutral.merchant",
+      "position": {
+        "x": 176.5,
+        "y": 288.5
+      },
+      "rotation": 0.0,
+      "owner": "none",
+      "initialState": {
+        "construction": "complete",
+        "wares": [
+          {
+            "item": "item.predator-talon",
+            "price": [
+              {
+                "item": "item.nectar",
+                "amount": 400
+              }
+            ],
+            "stock": 2,
+            "restockTicks": 4800
+          },
+          {
+            "item": "item.ancient-heartwood",
+            "price": [
+              {
+                "item": "item.nectar",
+                "amount": 400
+              }
+            ],
+            "stock": 2,
+            "restockTicks": 4800
+          },
+          {
+            "item": "item.amber-carapace",
+            "price": [
+              {
+                "item": "item.nectar",
+                "amount": 450
+              }
+            ],
+            "stock": 2,
+            "restockTicks": 4800
+          },
+          {
+            "item": "item.stormwing-spurs",
+            "price": [
+              {
+                "item": "item.nectar",
+                "amount": 450
+              }
+            ],
+            "stock": 2,
+            "restockTicks": 4800
+          },
+          {
+            "item": "item.reaper-mandible",
+            "price": [
+              {
+                "item": "item.nectar",
+                "amount": 900
+              }
+            ],
+            "stock": 2,
+            "restockTicks": 4800
+          },
+          {
+            "item": "item.canopy-aegis",
+            "price": [
+              {
+                "item": "item.nectar",
+                "amount": 900
+              }
+            ],
+            "stock": 2,
+            "restockTicks": 4800
+          }
+        ]
+      }
+    },
+    {
+      "id": "east.heart",
+      "definition": "building.lanes.east-heart",
+      "position": {
+        "x": 380.5,
+        "y": 224.5
+      },
+      "rotation": 0.0,
+      "owner": "player.8",
+      "vital": true,
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "east.barracks.n.melee",
+      "definition": "building.lanes.east-melee-barracks",
+      "position": {
+        "x": 351.5,
+        "y": 185.5
+      },
+      "rotation": 0.0,
+      "owner": "player.8",
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "east.barracks.n.ranged",
+      "definition": "building.lanes.east-ranged-barracks",
+      "position": {
+        "x": 367.5,
+        "y": 177.5
+      },
+      "rotation": 0.0,
+      "owner": "player.8",
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "east.barracks.m.melee",
+      "definition": "building.lanes.east-melee-barracks",
+      "position": {
+        "x": 341.5,
+        "y": 213.5
+      },
+      "rotation": 0.0,
+      "owner": "player.8",
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "east.barracks.m.ranged",
+      "definition": "building.lanes.east-ranged-barracks",
+      "position": {
+        "x": 341.5,
+        "y": 235.5
+      },
+      "rotation": 0.0,
+      "owner": "player.8",
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "east.barracks.s.melee",
+      "definition": "building.lanes.east-melee-barracks",
+      "position": {
+        "x": 351.5,
+        "y": 261.5
+      },
+      "rotation": 0.0,
+      "owner": "player.8",
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "east.barracks.s.ranged",
+      "definition": "building.lanes.east-ranged-barracks",
+      "position": {
+        "x": 367.5,
+        "y": 269.5
+      },
+      "rotation": 0.0,
+      "owner": "player.8",
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "east.tower.1",
+      "definition": "building.lanes.east-tower",
+      "position": {
+        "x": 373.5,
+        "y": 205.5
+      },
+      "rotation": 0.0,
+      "owner": "player.8",
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "east.tower.2",
+      "definition": "building.lanes.east-tower",
+      "position": {
+        "x": 373.5,
+        "y": 243.5
+      },
+      "rotation": 0.0,
+      "owner": "player.8",
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "east.tower.3",
+      "definition": "building.lanes.east-tower",
+      "position": {
+        "x": 351.5,
+        "y": 177.5
+      },
+      "rotation": 0.0,
+      "owner": "player.8",
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "east.tower.4",
+      "definition": "building.lanes.east-tower",
+      "position": {
+        "x": 329.5,
+        "y": 225.5
+      },
+      "rotation": 0.0,
+      "owner": "player.8",
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "east.tower.5",
+      "definition": "building.lanes.east-tower",
+      "position": {
+        "x": 351.5,
+        "y": 271.5
+      },
+      "rotation": 0.0,
+      "owner": "player.8",
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "east.tower.6",
+      "definition": "building.lanes.east-tower",
+      "position": {
+        "x": 347.5,
+        "y": 121.5
+      },
+      "rotation": 0.0,
+      "owner": "player.8",
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "east.tower.7",
+      "definition": "building.lanes.east-tower",
+      "position": {
+        "x": 287.5,
+        "y": 225.5
+      },
+      "rotation": 0.0,
+      "owner": "player.8",
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "east.tower.8",
+      "definition": "building.lanes.east-tower",
+      "position": {
+        "x": 347.5,
+        "y": 327.5
+      },
+      "rotation": 0.0,
+      "owner": "player.8",
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "east.tower.9",
+      "definition": "building.lanes.east-tower",
+      "position": {
+        "x": 305.5,
+        "y": 73.5
+      },
+      "rotation": 0.0,
+      "owner": "player.8",
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "east.tower.10",
+      "definition": "building.lanes.east-tower",
+      "position": {
+        "x": 255.5,
+        "y": 225.5
+      },
+      "rotation": 0.0,
+      "owner": "player.8",
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "east.tower.11",
+      "definition": "building.lanes.east-tower",
+      "position": {
+        "x": 305.5,
+        "y": 375.5
+      },
+      "rotation": 0.0,
+      "owner": "player.8",
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "east.fountain",
+      "definition": "building.lanes.fountain",
+      "position": {
+        "x": 404.5,
+        "y": 224.5
+      },
+      "rotation": 0.0,
+      "owner": "none",
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "east.shop",
+      "definition": "building.neutral.merchant",
+      "position": {
+        "x": 394.5,
+        "y": 202.5
+      },
+      "rotation": 0.0,
+      "owner": "none",
+      "initialState": {
+        "construction": "complete",
+        "wares": [
+          {
+            "item": "item.resin-salve",
+            "price": [
+              {
+                "item": "item.nectar",
+                "amount": 75
+              }
+            ],
+            "stock": 3,
+            "restockTicks": 2400
+          },
+          {
+            "item": "item.moon-dew",
+            "price": [
+              {
+                "item": "item.nectar",
+                "amount": 75
+              }
+            ],
+            "stock": 3,
+            "restockTicks": 2400
+          },
+          {
+            "item": "item.restoration-draught",
+            "price": [
+              {
+                "item": "item.nectar",
+                "amount": 250
+              }
+            ],
+            "stock": 3,
+            "restockTicks": 2400
+          },
+          {
+            "item": "item.thornband",
+            "price": [
+              {
+                "item": "item.nectar",
+                "amount": 150
+              }
+            ],
+            "stock": 3,
+            "restockTicks": 2400
+          },
+          {
+            "item": "item.barkguard",
+            "price": [
+              {
+                "item": "item.nectar",
+                "amount": 150
+              }
+            ],
+            "stock": 3,
+            "restockTicks": 2400
+          },
+          {
+            "item": "item.heartseed",
+            "price": [
+              {
+                "item": "item.nectar",
+                "amount": 175
+              }
+            ],
+            "stock": 3,
+            "restockTicks": 2400
+          },
+          {
+            "item": "item.mossweave-wraps",
+            "price": [
+              {
+                "item": "item.nectar",
+                "amount": 150
+              }
+            ],
+            "stock": 3,
+            "restockTicks": 2400
+          },
+          {
+            "item": "item.firefly-pendant",
+            "price": [
+              {
+                "item": "item.nectar",
+                "amount": 150
+              }
+            ],
+            "stock": 3,
+            "restockTicks": 2400
+          },
+          {
+            "item": "item.quickstep-spurs",
+            "price": [
+              {
+                "item": "item.nectar",
+                "amount": 150
+              }
+            ],
+            "stock": 3,
+            "restockTicks": 2400
+          },
+          {
+            "item": "item.scout-whistle",
+            "price": [
+              {
+                "item": "item.nectar",
+                "amount": 100
+              }
+            ],
+            "stock": 3,
+            "restockTicks": 2400
+          }
+        ]
+      }
+    },
+    {
+      "id": "east.tavern",
+      "definition": "building.lanes.tavern",
+      "position": {
+        "x": 394.5,
+        "y": 246.5
+      },
+      "rotation": 0.0,
+      "owner": "none",
+      "initialState": {
+        "construction": "complete"
+      }
+    },
+    {
+      "id": "east.lake-shop",
+      "definition": "building.neutral.merchant",
+      "position": {
+        "x": 270.5,
+        "y": 288.5
+      },
+      "rotation": 0.0,
+      "owner": "none",
+      "initialState": {
+        "construction": "complete",
+        "wares": [
+          {
+            "item": "item.predator-talon",
+            "price": [
+              {
+                "item": "item.nectar",
+                "amount": 400
+              }
+            ],
+            "stock": 2,
+            "restockTicks": 4800
+          },
+          {
+            "item": "item.ancient-heartwood",
+            "price": [
+              {
+                "item": "item.nectar",
+                "amount": 400
+              }
+            ],
+            "stock": 2,
+            "restockTicks": 4800
+          },
+          {
+            "item": "item.amber-carapace",
+            "price": [
+              {
+                "item": "item.nectar",
+                "amount": 450
+              }
+            ],
+            "stock": 2,
+            "restockTicks": 4800
+          },
+          {
+            "item": "item.stormwing-spurs",
+            "price": [
+              {
+                "item": "item.nectar",
+                "amount": 450
+              }
+            ],
+            "stock": 2,
+            "restockTicks": 4800
+          },
+          {
+            "item": "item.reaper-mandible",
+            "price": [
+              {
+                "item": "item.nectar",
+                "amount": 900
+              }
+            ],
+            "stock": 2,
+            "restockTicks": 4800
+          },
+          {
+            "item": "item.canopy-aegis",
+            "price": [
+              {
+                "item": "item.nectar",
+                "amount": 900
+              }
+            ],
+            "stock": 2,
+            "restockTicks": 4800
+          }
+        ]
+      }
+    },
+    {
+      "id": "camp.nw-small/1",
+      "definition": "unit.neutral.capling",
+      "position": {
+        "x": 138,
+        "y": 128
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.nw-small/2",
+      "definition": "unit.neutral.capling",
+      "position": {
+        "x": 142,
+        "y": 128
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.nw-small/3",
+      "definition": "unit.neutral.thorn-slinger",
+      "position": {
+        "x": 140,
+        "y": 130
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.sw-small/1",
+      "definition": "unit.neutral.capling",
+      "position": {
+        "x": 138,
+        "y": 320
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.sw-small/2",
+      "definition": "unit.neutral.capling",
+      "position": {
+        "x": 142,
+        "y": 320
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.sw-small/3",
+      "definition": "unit.neutral.thorn-slinger",
+      "position": {
+        "x": 140,
+        "y": 322
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.ne-small/1",
+      "definition": "unit.neutral.capling",
+      "position": {
+        "x": 306,
+        "y": 128
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.ne-small/2",
+      "definition": "unit.neutral.capling",
+      "position": {
+        "x": 310,
+        "y": 128
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.ne-small/3",
+      "definition": "unit.neutral.thorn-slinger",
+      "position": {
+        "x": 308,
+        "y": 130
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.se-small/1",
+      "definition": "unit.neutral.capling",
+      "position": {
+        "x": 306,
+        "y": 320
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.se-small/2",
+      "definition": "unit.neutral.capling",
+      "position": {
+        "x": 310,
+        "y": 320
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.se-small/3",
+      "definition": "unit.neutral.thorn-slinger",
+      "position": {
+        "x": 308,
+        "y": 322
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.nw-medium/1",
+      "definition": "unit.neutral.bloom-witch",
+      "position": {
+        "x": 182,
+        "y": 128
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.nw-medium/2",
+      "definition": "unit.neutral.twigcaster",
+      "position": {
+        "x": 180,
+        "y": 130
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.nw-medium/3",
+      "definition": "unit.neutral.twigcaster",
+      "position": {
+        "x": 184,
+        "y": 130
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.sw-medium/1",
+      "definition": "unit.neutral.bloom-witch",
+      "position": {
+        "x": 182,
+        "y": 320
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.sw-medium/2",
+      "definition": "unit.neutral.twigcaster",
+      "position": {
+        "x": 180,
+        "y": 322
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.sw-medium/3",
+      "definition": "unit.neutral.twigcaster",
+      "position": {
+        "x": 184,
+        "y": 322
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.ne-medium/1",
+      "definition": "unit.neutral.bloom-witch",
+      "position": {
+        "x": 266,
+        "y": 128
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.ne-medium/2",
+      "definition": "unit.neutral.twigcaster",
+      "position": {
+        "x": 264,
+        "y": 130
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.ne-medium/3",
+      "definition": "unit.neutral.twigcaster",
+      "position": {
+        "x": 268,
+        "y": 130
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.se-medium/1",
+      "definition": "unit.neutral.bloom-witch",
+      "position": {
+        "x": 266,
+        "y": 320
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.se-medium/2",
+      "definition": "unit.neutral.twigcaster",
+      "position": {
+        "x": 264,
+        "y": 322
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.se-medium/3",
+      "definition": "unit.neutral.twigcaster",
+      "position": {
+        "x": 268,
+        "y": 322
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.nw-large/1",
+      "definition": "unit.neutral.briar-hulk",
+      "position": {
+        "x": 150,
+        "y": 176
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.nw-large/2",
+      "definition": "unit.neutral.nest-mother",
+      "position": {
+        "x": 154,
+        "y": 176
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.nw-large/3",
+      "definition": "unit.neutral.briar-hulk",
+      "position": {
+        "x": 152,
+        "y": 179
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.sw-large/1",
+      "definition": "unit.neutral.briar-hulk",
+      "position": {
+        "x": 150,
+        "y": 272
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.sw-large/2",
+      "definition": "unit.neutral.nest-mother",
+      "position": {
+        "x": 154,
+        "y": 272
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.sw-large/3",
+      "definition": "unit.neutral.briar-hulk",
+      "position": {
+        "x": 152,
+        "y": 275
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.ne-large/1",
+      "definition": "unit.neutral.briar-hulk",
+      "position": {
+        "x": 294,
+        "y": 176
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.ne-large/2",
+      "definition": "unit.neutral.nest-mother",
+      "position": {
+        "x": 298,
+        "y": 176
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.ne-large/3",
+      "definition": "unit.neutral.briar-hulk",
+      "position": {
+        "x": 296,
+        "y": 179
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.se-large/1",
+      "definition": "unit.neutral.briar-hulk",
+      "position": {
+        "x": 294,
+        "y": 272
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.se-large/2",
+      "definition": "unit.neutral.nest-mother",
+      "position": {
+        "x": 298,
+        "y": 272
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.se-large/3",
+      "definition": "unit.neutral.briar-hulk",
+      "position": {
+        "x": 296,
+        "y": 275
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.nw-pull/1",
+      "definition": "unit.neutral.bloom-witch",
+      "position": {
+        "x": 118,
+        "y": 148
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.nw-pull/2",
+      "definition": "unit.neutral.twigcaster",
+      "position": {
+        "x": 116,
+        "y": 150
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.nw-pull/3",
+      "definition": "unit.neutral.twigcaster",
+      "position": {
+        "x": 120,
+        "y": 150
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.sw-pull/1",
+      "definition": "unit.neutral.bloom-witch",
+      "position": {
+        "x": 118,
+        "y": 300
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.sw-pull/2",
+      "definition": "unit.neutral.twigcaster",
+      "position": {
+        "x": 116,
+        "y": 302
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.sw-pull/3",
+      "definition": "unit.neutral.twigcaster",
+      "position": {
+        "x": 120,
+        "y": 302
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.ne-pull/1",
+      "definition": "unit.neutral.bloom-witch",
+      "position": {
+        "x": 330,
+        "y": 148
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.ne-pull/2",
+      "definition": "unit.neutral.twigcaster",
+      "position": {
+        "x": 328,
+        "y": 150
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.ne-pull/3",
+      "definition": "unit.neutral.twigcaster",
+      "position": {
+        "x": 332,
+        "y": 150
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.se-pull/1",
+      "definition": "unit.neutral.bloom-witch",
+      "position": {
+        "x": 330,
+        "y": 300
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.se-pull/2",
+      "definition": "unit.neutral.twigcaster",
+      "position": {
+        "x": 328,
+        "y": 302
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.se-pull/3",
+      "definition": "unit.neutral.twigcaster",
+      "position": {
+        "x": 332,
+        "y": 302
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    },
+    {
+      "id": "camp.old-root/1",
+      "definition": "unit.lanes.old-root",
+      "position": {
+        "x": 224,
+        "y": 122
+      },
+      "rotation": 0.0,
+      "owner": "none"
+    }
+  ],
+  "size": 448,
+  "bases": [],
+  "playable": {
+    "x": 32,
+    "z": 32,
+    "width": 384,
+    "height": 384
+  },
+  "landscape": {
+    "environment": {
+      "hour": 15.5,
+      "playing": false
+    }
+  },
+  "playerStarts": [
+    {
+      "player": 1,
+      "x": 52,
+      "z": 216,
+      "team": 1
+    },
+    {
+      "player": 2,
+      "x": 52,
+      "z": 224,
+      "team": 1
+    },
+    {
+      "player": 3,
+      "x": 52,
+      "z": 232,
+      "team": 1
+    },
+    {
+      "player": 4,
+      "x": 396,
+      "z": 216,
+      "team": 2
+    },
+    {
+      "player": 5,
+      "x": 396,
+      "z": 224,
+      "team": 2
+    },
+    {
+      "player": 6,
+      "x": 396,
+      "z": 232,
+      "team": 2
+    }
+  ],
+  "mission": {
+    "victory": "skirmish",
+    "regions": [
+      {
+        "id": "camp.ne-large",
+        "x": 296,
+        "y": 176,
+        "radius": 9
+      },
+      {
+        "id": "camp.ne-medium",
+        "x": 266,
+        "y": 128,
+        "radius": 9
+      },
+      {
+        "id": "camp.ne-pull",
+        "x": 330,
+        "y": 148,
+        "radius": 9
+      },
+      {
+        "id": "camp.ne-small",
+        "x": 308,
+        "y": 128,
+        "radius": 9
+      },
+      {
+        "id": "camp.nw-large",
+        "x": 152,
+        "y": 176,
+        "radius": 9
+      },
+      {
+        "id": "camp.nw-medium",
+        "x": 182,
+        "y": 128,
+        "radius": 9
+      },
+      {
+        "id": "camp.nw-pull",
+        "x": 118,
+        "y": 148,
+        "radius": 9
+      },
+      {
+        "id": "camp.nw-small",
+        "x": 140,
+        "y": 128,
+        "radius": 9
+      },
+      {
+        "id": "camp.old-root",
+        "x": 224,
+        "y": 122,
+        "radius": 9
+      },
+      {
+        "id": "camp.se-large",
+        "x": 296,
+        "y": 272,
+        "radius": 9
+      },
+      {
+        "id": "camp.se-medium",
+        "x": 266,
+        "y": 320,
+        "radius": 9
+      },
+      {
+        "id": "camp.se-pull",
+        "x": 330,
+        "y": 300,
+        "radius": 9
+      },
+      {
+        "id": "camp.se-small",
+        "x": 308,
+        "y": 320,
+        "radius": 9
+      },
+      {
+        "id": "camp.sw-large",
+        "x": 152,
+        "y": 272,
+        "radius": 9
+      },
+      {
+        "id": "camp.sw-medium",
+        "x": 182,
+        "y": 320,
+        "radius": 9
+      },
+      {
+        "id": "camp.sw-pull",
+        "x": 118,
+        "y": 300,
+        "radius": 9
+      },
+      {
+        "id": "camp.sw-small",
+        "x": 140,
+        "y": 320,
+        "radius": 9
+      },
+      {
+        "id": "e-fountain",
+        "x": 396,
+        "y": 224,
+        "radius": 6
+      },
+      {
+        "id": "e-heart",
+        "x": 382,
+        "y": 224,
+        "radius": 10
+      },
+      {
+        "id": "e-mid",
+        "x": 308,
+        "y": 224,
+        "radius": 6
+      },
+      {
+        "id": "e-north",
+        "x": 352,
+        "y": 150,
+        "radius": 6
+      },
+      {
+        "id": "e-south",
+        "x": 352,
+        "y": 298,
+        "radius": 6
+      },
+      {
+        "id": "m-b",
+        "x": 224,
+        "y": 224,
+        "radius": 8
+      },
+      {
+        "id": "n-a",
+        "x": 104,
+        "y": 88,
+        "radius": 8
+      },
+      {
+        "id": "n-b",
+        "x": 224,
+        "y": 62,
+        "radius": 8
+      },
+      {
+        "id": "n-c",
+        "x": 344,
+        "y": 88,
+        "radius": 8
+      },
+      {
+        "id": "s-a",
+        "x": 104,
+        "y": 360,
+        "radius": 8
+      },
+      {
+        "id": "s-b",
+        "x": 224,
+        "y": 386,
+        "radius": 8
+      },
+      {
+        "id": "s-c",
+        "x": 344,
+        "y": 360,
+        "radius": 8
+      },
+      {
+        "id": "w-fountain",
+        "x": 52,
+        "y": 224,
+        "radius": 6
+      },
+      {
+        "id": "w-heart",
+        "x": 66,
+        "y": 224,
+        "radius": 10
+      },
+      {
+        "id": "w-mid",
+        "x": 140,
+        "y": 224,
+        "radius": 6
+      },
+      {
+        "id": "w-north",
+        "x": 96,
+        "y": 150,
+        "radius": 6
+      },
+      {
+        "id": "w-south",
+        "x": 96,
+        "y": 298,
+        "radius": 6
+      },
+      {
+        "id": "well-n",
+        "x": 224,
+        "y": 176,
+        "radius": 3
+      },
+      {
+        "id": "well-s",
+        "x": 224,
+        "y": 272,
+        "radius": 3
+      }
+    ],
+    "players": [
+      {
+        "player": 7,
+        "race": "ants",
+        "team": 1,
+        "color": "teal",
+        "ai": {
+          "behaviour": "passive"
+        }
+      },
+      {
+        "player": 8,
+        "race": "beetles",
+        "team": 2,
+        "color": "orange",
+        "ai": {
+          "behaviour": "passive"
+        }
+      }
+    ]
+  }
+}

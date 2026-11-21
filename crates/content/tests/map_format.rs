@@ -573,8 +573,33 @@ fn mission_rules() {
     let text = serde_json::to_string(read).unwrap();
     let back: Vec<canopy_content::map::MissionPlayer> = serde_json::from_str(&text).unwrap();
     assert_eq!(&back, read);
+    // A map of its own (D198): no script, players on lobby teams, waves down a path, its
+    // victory as a skirmish's.
+    let mut own = base.clone();
+    set(&mut own, "/mission/script", json!(""));
+    set(&mut own, "/mission/victory", json!("skirmish"));
+    set(
+        &mut own,
+        "/mission/players",
+        json!([
+            {"player": 7, "team": 1, "ai": {"behaviour": "waves", "waves": [{"after": 30, "units": [{"unit": "unit.a", "count": 2}],
+                "from": {"region": "edge"}, "path": ["edge", "gate"], "target": "base"}]}},
+            {"player": 8, "team": 2},
+        ]),
+    );
+    let parsed = parse(own.clone()).unwrap_or_else(|e| panic!("{e}"));
+    let read = &parsed.mission.as_ref().unwrap().players;
+    assert_eq!(read[0].team.lobby(), Some(0));
+    assert_eq!(read[0].ai.waves[0].path, ["edge", "gate"]);
+    for players in [
+        json!([{"player": 7, "team": 5}]),
+        json!([{"player": 7, "team": 1}, {"player": 8, "team": "enemy"}]),
+    ] {
+        let mut document = own.clone();
+        set(&mut document, "/mission/players", players.clone());
+        assert!(parse(document).is_err(), "accepted {players}");
+    }
     for (pointer, value) in [
-        ("/mission/script", json!("")),
         // Campaign fields moved to campaign.json (D85).
         ("/mission/campaign", json!("c")),
         ("/mission/order", json!(1)),

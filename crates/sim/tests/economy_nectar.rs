@@ -187,7 +187,8 @@ fn halls_keep_the_base_gap_from_fruit() {
         .as_ref()
         .expect("a starting setup")
         .fort
-        .clone();
+        .clone()
+        .expect("a fort");
     let mut world = world(&content, &race, &worker, 0);
     economy_fixture::fund(&mut world, Owner::Player(0), good.as_str(), 100_000);
     let builder = workers_of(&world, &worker)[0].0;

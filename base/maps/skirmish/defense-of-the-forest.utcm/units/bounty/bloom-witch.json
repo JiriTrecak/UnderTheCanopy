@@ -1,0 +1,9 @@
+{
+  "id": "unit.neutral.bloom-witch",
+  "bounty": [
+    {
+      "item": "item.nectar",
+      "amount": 26
+    }
+  ]
+}

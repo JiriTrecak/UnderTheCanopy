@@ -1882,7 +1882,7 @@ fn start_at(
         .and_then(|own| setups().find(|s| s.id.as_str() == own.setup))
         .or_else(|| setups().next())
         .unwrap_or(&content.rules.starting_setup);
-    let rotation = crate::map::tools::facing_middle(content, setup.fort.as_str(), x, z, map.size);
+    let rotation = crate::map::tools::facing_middle(content, setup.hall(), x, z, map.size);
     canopy_content::map::PlayerStart {
         player,
         x,
@@ -1893,6 +1893,7 @@ fn start_at(
             || format!("start.player.{player}/main-fort"),
             |s| s.main_fort.clone(),
         ),
+        team: None,
     }
 }
 
@@ -2354,7 +2355,7 @@ pub fn ghost_look(content: &canopy_content::Content, placing: &Placing) -> Optio
                 .filter_map(|r| r.starting_setup.as_ref())
                 .next()
                 .unwrap_or(&content.rules.starting_setup);
-            crate::map::look_of(content, setup.fort.as_str())
+            crate::map::look_of(content, setup.hall())
         }
         Placing::Camp(_) | Placing::Scenery(_) | Placing::Camera => None,
     }
@@ -2467,7 +2468,7 @@ fn landing(
                 x,
                 z,
                 footprint: content
-                    .definition(setup.fort.as_str())
+                    .definition(setup.hall())
                     .and_then(|d| d.footprint.as_ref())
                     .map(|f| (f.width, f.depth)),
                 rotation: 0.0,

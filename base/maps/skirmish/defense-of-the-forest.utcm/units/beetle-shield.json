@@ -1,0 +1,30 @@
+{
+  "id": "unit.lanes.beetle-shield",
+  "base": "unit.beetles.shieldbearer",
+  "creation": null,
+  "supplyCost": 0,
+  "bounty": [
+    {
+      "item": "item.nectar",
+      "amount": 22
+    }
+  ],
+  "body": {
+    "maxHp": 450,
+    "armor": 2,
+    "armorType": "heavy"
+  },
+  "behaviors": {
+    "combat": {
+      "damage": 19,
+      "damageType": "melee",
+      "range": 0.4,
+      "cooldownTicks": 60,
+      "aggroRange": 10
+    },
+    "movement": {
+      "speed": 7
+    },
+    "abilities": null
+  }
+}

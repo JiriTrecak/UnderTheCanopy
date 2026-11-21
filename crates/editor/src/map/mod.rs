@@ -507,10 +507,9 @@ pub fn place(
             .filter_map(|r| r.starting_setup.as_ref())
             .find(|s| s.id.as_str() == start.setup)
             .unwrap_or(&content.rules.starting_setup);
-        let (Some(look), Some(fort)) = (
-            content.look(setup.fort.as_str()),
-            content.definition(setup.fort.as_str()),
-        ) else {
+        let (Some(look), Some(fort)) =
+            (content.look(setup.hall()), content.definition(setup.hall()))
+        else {
             continue;
         };
         let Some(file) = &look.file else {
@@ -885,6 +884,7 @@ fn new_map_of(
                     nectar: None,
                     decal: None,
                     locked: None,
+                    team: None,
                 };
                 bases.push(crate::world::bases::json_of(&base));
             }

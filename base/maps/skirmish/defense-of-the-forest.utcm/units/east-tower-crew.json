@@ -1,0 +1,12 @@
+{
+  "id": "unit.lanes.east-tower-crew",
+  "base": "unit.beetles.hornwatch-gunner",
+  "behaviors": {
+    "combat": {
+      "damage": 42,
+      "range": 10,
+      "cooldownTicks": 44,
+      "aggroRange": 11
+    }
+  }
+}

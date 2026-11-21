@@ -118,6 +118,7 @@ pub fn crowd_of(
                 initial_state: None,
                 appearance: None,
                 locked: None,
+                vital: None,
             });
         };
         building(
@@ -188,6 +189,7 @@ pub fn crowd_of(
                 initial_state: None,
                 appearance: None,
                 locked: None,
+                vital: None,
             });
         }
     }
@@ -280,6 +282,7 @@ pub fn gallery(
                 initial_state: None,
                 appearance: None,
                 locked: None,
+                vital: None,
             });
             x += room(d) / 2.0;
         }
@@ -302,6 +305,7 @@ pub fn gallery(
             initial_state: None,
             appearance: None,
             locked: None,
+            vital: None,
         });
     }
     Ok(MatchSetup {
@@ -376,6 +380,7 @@ pub fn encounter(map: &mut UtcMap, content: &Content, caster: &str) -> Result<Ma
         }),
         appearance: None,
         locked: None,
+        vital: None,
     };
     map.entities.push(place(
         "encounter-caster".into(),

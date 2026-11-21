@@ -10,6 +10,10 @@ use canopy_content::{
 /// Padding around every blocker, in world units before the stamp's scale.
 const MARGIN: f64 = 0.35;
 
+/// A blocker narrower than this once placed (metres, its wider side) closes no cells:
+/// units step round a pebble or a small stone, as Warcraft's ground rubble.
+pub const SMALLEST: f64 = 2.0;
+
 /// Marks the cells under each stamp's blockers as not walkable. Stamp positions are cell
 /// centres, yaws radians; blockers are rectangles or ellipses in asset-local metres.
 pub fn apply<'a>(
@@ -30,6 +34,9 @@ pub fn apply<'a>(
         let yaw = stamp.yaw.unwrap_or(0.0);
         let (c, s) = (math::cos(yaw), math::sin(yaw));
         for b in list {
+            if (b.width * sx.abs()).max(b.depth * sz.abs()) < SMALLEST {
+                continue;
+            }
             let byaw = b.yaw.unwrap_or(0.0);
             let (bc, bs) = (math::cos(byaw), math::sin(byaw));
             let (bx, bz) = (b.x.unwrap_or(0.0), b.z.unwrap_or(0.0));

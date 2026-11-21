@@ -83,6 +83,7 @@ impl Play<'_, '_> {
             pending: 0,
             launched: false,
             target: m.target.clone().unwrap_or_else(|| line.target.clone()),
+            leg: 0,
         };
         match &line.from {
             WaveSource::Trained => {
@@ -145,7 +146,29 @@ impl Play<'_, '_> {
                 wave.heroes.clear();
             } else {
                 let centre = self.centre(&wave.units);
-                let target = self.resolve(&wave.target, centre);
+                // A line's path (D198): the wave walks its regions in turn, on to the next
+                // once its middle is inside one, then to its target.
+                let path = &self.plan.ai.waves[wave.line as usize].path;
+                let mut advanced = false;
+                let waypoint = loop {
+                    let Some((at, radius)) = path
+                        .get(wave.leg as usize)
+                        .and_then(|id| self.campaign.area(id))
+                    else {
+                        break None;
+                    };
+                    let reach = (radius * f64::from(Milli::CELL)) as i64;
+                    if crate::ai::campaign::distance2(centre, at) <= reach * reach {
+                        wave.leg += 1;
+                        advanced = true;
+                        continue;
+                    }
+                    break Some(at);
+                };
+                let target = match waypoint {
+                    Some(at) => Some(at),
+                    None => self.resolve(&wave.target, centre),
+                };
                 for &id in wave.units.iter().chain(&wave.heroes) {
                     let Some(e) = self.own_unit(id) else {
                         continue;
@@ -155,11 +178,12 @@ impl Play<'_, '_> {
                         .as_ref()
                         .is_some_and(|u| u.order.is_none() && u.target.is_none());
                     let from = e.position;
-                    if !idle {
+                    if !idle && !advanced {
                         continue;
                     }
-                    let to = match wave.target {
-                        canopy_content::map::WaveTarget::Nearest => {
+                    let to = match (&wave.target, waypoint) {
+                        (_, Some(at)) => Some(at),
+                        (canopy_content::map::WaveTarget::Nearest, None) => {
                             self.resolve(&wave.target, from)
                         }
                         _ => target,

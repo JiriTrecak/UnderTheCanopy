@@ -27,10 +27,12 @@ use canopy_content::{
     map::Objective,
     placement::{Activation, Owner, Placement},
 };
-use std::collections::BTreeMap;
+use std::{borrow::Cow, collections::BTreeMap};
 
 mod campaign;
+mod map;
 mod scene;
+pub use map::NAMES as MAP_NAMES;
 pub use scene::NAMES as SCENE_NAMES;
 
 /// API calls per run.
@@ -105,6 +107,8 @@ pub(super) struct Api<'a> {
     calls: u32,
     /// While the scene plays: the index of the next statement it reaches.
     cursor: Option<u32>,
+    /// What this run created (`create`), so it can order them before they exist.
+    created: Vec<Placement>,
 }
 
 impl<'a> Api<'a> {
@@ -125,6 +129,7 @@ impl<'a> Api<'a> {
             equipment: BTreeMap::new(),
             calls: 0,
             cursor: None,
+            created: Vec::new(),
         }
     }
 
@@ -232,8 +237,15 @@ impl<'a> Api<'a> {
             "ai_waves" | "ai_attack_now" | "ai_target" | "ai_behaviour" | "ai_wake" => {
                 self.ai(name, a)
             }
-            "win" => self.effect(MissionEffect::Win),
-            "lose" => self.effect(MissionEffect::Lose),
+            name if map::NAMES.contains(&name) => self.map_call(name, a),
+            "win" => {
+                let owner = player_or_first(a.get(0))?;
+                self.effect(MissionEffect::Win(owner))
+            }
+            "lose" => {
+                let owner = player_or_first(a.get(0))?;
+                self.effect(MissionEffect::Lose(owner))
+            }
             _ if campaign::NAMES.contains(&name) => self.campaign(name, a),
             name if scene::NAMES.contains(&name) => self.scene_call(name, a),
             _ => Err(format!("Unknown mission function {name}")),
@@ -246,11 +258,36 @@ impl<'a> Api<'a> {
         self.catalog.find(id).map(|def| self.catalog.get(def))
     }
 
-    fn placement(&self, raw: &Scalar) -> Result<&'a Placement, String> {
+    /// What a script names a unit, building or item by (D198): a map placement's id, a
+    /// placement the script created (`create`), or `#<n>` for any other entity (`units`,
+    /// `on_death`): the last two stand in as placements of their own.
+    fn placement(&self, raw: &Scalar) -> Result<Cow<'a, Placement>, String> {
         let id = text(raw, 120)?;
-        self.script
-            .placement(id)
-            .ok_or_else(|| format!("Unknown entity ID: {id}"))
+        if let Some(p) = self.script.placement(id) {
+            return Ok(Cow::Borrowed(p));
+        }
+        if let Some(p) = self.created.iter().find(|p| p.id == id) {
+            return Ok(Cow::Owned(p.clone()));
+        }
+        let entity = super::entity_by_placement(self.state, id)
+            .ok_or_else(|| format!("Unknown entity ID: {id}"))?;
+        Ok(Cow::Owned(Placement {
+            activation: None,
+            id: id.to_string(),
+            map_knowledge: None,
+            definition: self.catalog.id(entity.definition).clone(),
+            position: canopy_content::placement::Point {
+                x: f64::from(entity.position.x) / f64::from(Milli::CELL),
+                y: f64::from(entity.position.y) / f64::from(Milli::CELL),
+                surface: None,
+            },
+            rotation: 0.0,
+            owner: entity.owner,
+            initial_state: None,
+            appearance: None,
+            locked: None,
+            vital: None,
+        }))
     }
 
     /// The placement's definition (validated when the map loaded).
@@ -261,6 +298,14 @@ impl<'a> Api<'a> {
 
     /// The entity created from a placement: none before a scripted spawn.
     fn entity(&self, raw: &Scalar) -> Result<Option<&'a Entity>, String> {
+        let id = text(raw, 120)?;
+        if (id.starts_with(super::CREATED) || id.starts_with('#'))
+            && self.script.placement(id).is_none()
+            && !self.created.iter().any(|p| p.id == id)
+        {
+            // A scripted unit or entity that has gone is simply not there.
+            return Ok(entity_by_placement(self.state, id));
+        }
         let placement = self.placement(raw)?;
         Ok(entity_by_placement(self.state, &placement.id))
     }
@@ -519,7 +564,7 @@ impl<'a> Api<'a> {
 
     fn recover(&mut self, a: &Args) -> Reply {
         let placement = self.placement(a.get(0))?;
-        if self.placed(placement)?.kind != Kind::Unit {
+        if self.placed(&placement)?.kind != Kind::Unit {
             return Err("Recovery requires a unit".into());
         }
         self.effect(MissionEffect::Recover {
@@ -538,7 +583,7 @@ impl<'a> Api<'a> {
         if self.draft.spawned.contains(id) {
             return Err(format!("{id} was already spawned"));
         }
-        self.placed(placement)?;
+        self.placed(&placement)?;
         self.draft.spawned.push(id.clone());
         let camp = self.script.camp_of(id).map(|c| c.id.clone());
         self.effect(MissionEffect::Spawn {
@@ -553,7 +598,7 @@ impl<'a> Api<'a> {
             x: round(self.coordinate(a.get(1))?) * Milli::CELL,
             y: round(self.coordinate(a.get(2))?) * Milli::CELL,
         };
-        let behaviors = &self.placed(placement)?.behaviors;
+        let behaviors = &self.placed(&placement)?.behaviors;
         if attack_move {
             if behaviors.combat.is_none() || behaviors.movement.is_none() {
                 return Err(format!("{} cannot attack-move", placement.id));
@@ -571,7 +616,7 @@ impl<'a> Api<'a> {
     fn follow(&mut self, a: &Args) -> Reply {
         let placement = self.placement(a.get(0))?;
         let target = self.placement(a.get(1))?;
-        if self.placed(placement)?.behaviors.movement.is_none() {
+        if self.placed(&placement)?.behaviors.movement.is_none() {
             return Err(format!("{} cannot follow", placement.id));
         }
         self.effect(MissionEffect::Follow {
@@ -595,7 +640,7 @@ impl<'a> Api<'a> {
         let entity = entity_by_placement(self.state, &placement.id);
         let definition = match entity {
             Some(e) => self.catalog.get(e.definition),
-            None => self.placed(placement)?,
+            None => self.placed(&placement)?,
         };
         if !self.script.seats(owner) {
             return Err("Missing owner slot".into());
@@ -692,7 +737,7 @@ impl<'a> Api<'a> {
         }
         let placement = self.placement(a.get(1))?;
         let subject = entity_by_placement(self.state, &placement.id);
-        if self.placed(placement)?.kind != Kind::Unit {
+        if self.placed(&placement)?.kind != Kind::Unit {
             return Err("Camera subject must be a unit".into());
         }
         let camera = Camera {
@@ -715,7 +760,7 @@ impl<'a> Api<'a> {
     fn face(&mut self, a: &Args) -> Reply {
         let placement = self.placement(a.get(0))?;
         let target = milli(self.coordinate(a.get(1))?, self.coordinate(a.get(2))?);
-        if self.placed(placement)?.behaviors.movement.is_none() {
+        if self.placed(&placement)?.behaviors.movement.is_none() {
             return Err(format!("{} cannot turn", placement.id));
         }
         let id = placement.id.clone();
@@ -849,6 +894,20 @@ fn number(raw: &Scalar, min: f64, max: f64) -> Result<f64, String> {
     }
 }
 
+/// A player, as `2` or `"player.2"`; player 1 when absent.
+fn player_or_first(raw: &Scalar) -> Result<Owner, String> {
+    let number = match raw {
+        Scalar::Nil => Some(1),
+        Scalar::Integer(n) => u8::try_from(*n).ok(),
+        Scalar::String(s) => s.strip_prefix("player.").and_then(|n| n.parse::<u8>().ok()),
+        _ => None,
+    };
+    number
+        .filter(|n| (1..=8).contains(n))
+        .map(|n| Owner::Player(n - 1))
+        .ok_or_else(|| "Expected a player: 1 to 8 or player.1 to player.8".into())
+}
+
 fn owner(raw: &Scalar) -> Result<Owner, String> {
     let parsed = match raw {
         Scalar::String(s) if s == "none" => Some(Owner::Nobody),
@@ -858,9 +917,11 @@ fn owner(raw: &Scalar) -> Result<Owner, String> {
             .and_then(|n| n.parse::<u8>().ok())
             .filter(|n| (1..=8).contains(n))
             .map(|n| Owner::Player(n - 1)),
+        // As `owner`, `players` and the events give them.
+        Scalar::Integer(n) if (1..=8).contains(n) => Some(Owner::Player(*n as u8 - 1)),
         _ => None,
     };
-    parsed.ok_or_else(|| "Expected an owner: none or player.1 to player.8".into())
+    parsed.ok_or_else(|| "Expected an owner: none, 1 to 8 or player.1 to player.8".into())
 }
 
 /// Half up, as the old game's `Math.round`.

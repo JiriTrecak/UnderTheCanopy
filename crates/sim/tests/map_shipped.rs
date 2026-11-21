@@ -15,6 +15,20 @@ fn shipped_maps_are_playable_and_armies_reach_everything() {
     let content = Arc::new(Content::load(data()).unwrap_or_else(|errors| panic!("{errors}")));
     for file in map::library(data()).unwrap_or_else(|errors| panic!("{errors}")) {
         let map = file.load().unwrap_or_else(|errors| panic!("{errors}"));
+        // A map with game data of its own (D198) plays with it layered over the base.
+        let package = canopy_content::package::Package::open(&file.path)
+            .unwrap_or_else(|e| panic!("{}: {e}", file.file));
+        let content = if canopy_content::campaign::has_content(&package) {
+            let base =
+                canopy_content::package::Package::open(&data().join(canopy_content::BASE_DIR))
+                    .unwrap_or_else(|e| panic!("{e}"));
+            Arc::new(
+                Content::from_packages(&[base, package], canopy_content::assets::Files::Check)
+                    .unwrap_or_else(|errors| panic!("{}: {errors}", file.file)),
+            )
+        } else {
+            content.clone()
+        };
         // Human seats: the computer players' navigation (built per player on load) is not
         // what this checks, and on large forest maps it is most of the time.
         let setup = MatchSetup {

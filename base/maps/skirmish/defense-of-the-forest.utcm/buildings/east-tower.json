@@ -1,0 +1,15 @@
+{
+  "id": "building.lanes.east-tower",
+  "base": "building.beetles.hornwatch",
+  "creation": null,
+  "upgrade": null,
+  "power": null,
+  "body": {
+    "maxHp": 1500,
+    "armor": 4,
+    "armorType": "structure"
+  },
+  "garrison": {
+    "crew": "unit.lanes.east-tower-crew"
+  }
+}

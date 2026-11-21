@@ -1,0 +1,8 @@
+{
+  "id": "item.lanes.heartwood-ward",
+  "base": "item.ancient-heartwood",
+  "recipe": [
+    "item.heartseed",
+    "item.mossweave-wraps"
+  ]
+}

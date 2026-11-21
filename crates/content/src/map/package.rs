@@ -13,7 +13,7 @@
 //! │                    D191), and what they make: heights,
 //! │                    water-heights, water-flow and (blocked)
 //! │                    (.grid, see [`super::grid`])
-//! ├─ mission.lua       the mission script, when there is a mission
+//! ├─ mission.lua       the map's script, when it has one
 //! ├─ autoplay.lua      a mission's autoplay plan, when it has one (not in the identity)
 //! └─ preview.webp      the menus' picture
 //! ```
@@ -145,7 +145,13 @@ pub fn load_package(package: &Package) -> Result<UtcMap, Errors> {
     terrain.insert("waterProfiles".into(), json!([]));
     terrain.insert("paint".into(), json!([]));
     if let Some(Value::Object(mission)) = document.get_mut("mission") {
-        let script = package.read_text(MISSION_SCRIPT).map_err(|e| {
+        // A map's players and regions need no script (D198): none is an empty one.
+        let script = if package.is_file(MISSION_SCRIPT) {
+            package.read_text(MISSION_SCRIPT)
+        } else {
+            Ok(String::new())
+        };
+        let script = script.map_err(|e| {
             one(Error::new(
                 &package.label(MISSION_SCRIPT),
                 "",
@@ -335,6 +341,7 @@ pub fn write(map: &UtcMap, id: &str, version: &str, dir: &Path) -> std::io::Resu
     }
     if let Some(Value::Object(mission)) = document.get_mut("mission")
         && let Some(Value::String(script)) = mission.remove("script")
+        && !script.is_empty()
     {
         std::fs::write(dir.join(MISSION_SCRIPT), script)?;
     }
@@ -470,6 +477,8 @@ pub struct MapSummary {
     pub description: Option<String>,
     /// Player (1-based) and start cell (x, z).
     pub starts: Vec<(u8, f64, f64)>,
+    /// Starts that lock their lobby team (D198): player and team, both 1-based.
+    pub teams: Vec<(u8, u8)>,
     pub camps: u32,
     pub sandbox: bool,
     /// A mission map (it has a `mission` section).
@@ -491,6 +500,8 @@ pub fn summary(dir: &Path) -> Result<MapSummary, Errors> {
         player: u8,
         x: f64,
         z: f64,
+        #[serde(default)]
+        team: Option<u8>,
     }
     #[derive(serde::Deserialize)]
     #[serde(rename_all = "camelCase")]
@@ -514,6 +525,8 @@ pub fn summary(dir: &Path) -> Result<MapSummary, Errors> {
         player: Option<u8>,
         x: f64,
         z: f64,
+        #[serde(default)]
+        team: Option<u8>,
     }
     #[derive(serde::Deserialize)]
     struct Placed {
@@ -544,6 +557,17 @@ pub fn summary(dir: &Path) -> Result<MapSummary, Errors> {
             starts.sort_by_key(|s| s.0);
             starts
         },
+        teams: document
+            .player_starts
+            .iter()
+            .filter_map(|s| Some((s.player, s.team?)))
+            .chain(
+                document
+                    .bases
+                    .iter()
+                    .filter_map(|b| Some((b.player?, b.team?))),
+            )
+            .collect(),
         camps: document.camps.len() as u32,
         sandbox: document.sandbox,
         mission: document.mission.is_some(),

@@ -1,8 +1,9 @@
-//! The Lua sandbox: vendored Lua 5.4 through mlua, a fresh library-free state per run.
+//! The Lua sandbox: vendored Lua 5.4 through mlua, a fresh state per run.
 //!
-//! No standard library is opened, so scripts reach nothing but the core language, the
-//! `mission` table and the `scenes` table they fill: no filesystem, clock, randomness, metatables, coroutines, `pcall` or
-//! table iteration. A call's options table (`{side = "left"}`) reaches the API with its
+//! Scripts reach the core language, `ipairs`, `select`, `type`, `tostring`, `tonumber`,
+//! `error`, `assert`, `string`, `table` and `math` without its random numbers (D198, as an
+//! autoplay plan does), the `mission` table and the `scenes` table they fill: no
+//! filesystem, clock, randomness, metatables, coroutines, `pcall` or `pairs`/`next`. A call's options table (`{side = "left"}`) reaches the API with its
 //! entries sorted by name, so the order it was built in never shows. Lua's string-hash seed only affects iteration order, which is
 //! therefore unobservable. Every run is bounded by an instruction count (deterministic:
 //! it counts VM instructions, never time) and a string size.
@@ -75,6 +76,12 @@ pub trait Host {
     /// the callback returned; calls from then on come from the scene.
     fn scene(&mut self) -> Option<String> {
         None
+    }
+
+    /// The events since the last run (D198), each the global function to call (if the
+    /// script defines it) and its arguments, asked once the callback returned.
+    fn events(&mut self) -> Vec<(&'static str, Vec<Scalar>)> {
+        Vec::new()
     }
 }
 
@@ -151,7 +158,7 @@ pub fn execute(
         }
         // A fresh environment: mlua always opens the base library into the real globals,
         // which the script must not reach. `scenes` holds the script's scene functions.
-        let globals = lua.create_table()?;
+        let globals = environment(&lua)?;
         globals.raw_set("mission", table)?;
         globals.raw_set("scenes", lua.create_table()?)?;
         load(&lua, source, globals.clone())?.call::<()>(())?;
@@ -167,6 +174,18 @@ pub fn execute(
                         "{callback} must be a function"
                     )));
                 }
+            }
+            let events = host.borrow_mut().events();
+            for (name, args) in events {
+                let Value::Function(function) = globals.raw_get::<Value>(name)? else {
+                    continue;
+                };
+                active.set(true);
+                let args = args
+                    .into_iter()
+                    .map(|v| value(&lua, v))
+                    .collect::<mlua::Result<MultiValue>>()?;
+                function.call::<()>(args)?;
             }
         }
         let Some(name) = host.borrow_mut().scene() else {
@@ -209,7 +228,7 @@ pub fn validate(source: &str) -> Result<(), String> {
         ));
     }
     let lua = state().map_err(|e| message(&e))?;
-    let globals = lua.create_table().map_err(|e| message(&e))?;
+    let globals = environment(&lua).map_err(|e| message(&e))?;
     load(&lua, source, globals)
         .map(drop)
         .map_err(|e| message(&e))
@@ -242,7 +261,39 @@ pub fn scene_names(source: &str) -> Result<Vec<String>, String> {
 }
 
 fn state() -> mlua::Result<Lua> {
-    Lua::new_with(StdLib::NONE, LuaOptions::default())
+    Lua::new_with(
+        StdLib::MATH | StdLib::STRING | StdLib::TABLE,
+        LuaOptions::default(),
+    )
+}
+
+/// The functions of the base library a script may call, all deterministic.
+const BASE: [&str; 8] = [
+    "assert", "error", "ipairs", "select", "tonumber", "tostring", "type", "rawequal",
+];
+
+/// A script's global environment: [`BASE`] and copies of `string`, `table` and `math`
+/// without `random` and `randomseed`; nothing else of the real globals.
+fn environment(lua: &Lua) -> mlua::Result<Table> {
+    let real = lua.globals();
+    let env = lua.create_table()?;
+    for name in BASE {
+        env.raw_set(name, real.raw_get::<Value>(name)?)?;
+    }
+    for library in ["string", "table", "math"] {
+        let source: Table = real.raw_get(library)?;
+        let copy = lua.create_table()?;
+        for pair in source.pairs::<Value, Value>() {
+            let (key, value) = pair?;
+            copy.raw_set(key, value)?;
+        }
+        if library == "math" {
+            copy.raw_set("random", Value::Nil)?;
+            copy.raw_set("randomseed", Value::Nil)?;
+        }
+        env.raw_set(library, copy)?;
+    }
+    Ok(env)
 }
 
 /// Text chunks only: precompiled bytecode is refused.
@@ -354,22 +405,17 @@ mod tests {
     }
 
     #[test]
-    fn no_library_is_reachable() {
+    fn only_the_deterministic_library_is_reachable() {
         for name in [
             "print",
             "pairs",
             "next",
             "pcall",
-            "error",
             "load",
             "require",
             "setmetatable",
             "getmetatable",
             "rawget",
-            "tostring",
-            "string",
-            "table",
-            "math",
             "os",
             "io",
             "debug",
@@ -377,6 +423,8 @@ mod tests {
             "utf8",
             "package",
             "_G",
+            "math.random",
+            "math.randomseed",
         ] {
             let (result, calls) = run_with(
                 &format!("function on_start() mission.echo({name} == nil) end"),
@@ -385,8 +433,29 @@ mod tests {
             result.unwrap();
             assert_eq!(calls, [vec![Scalar::Boolean(true)]], "{name}");
         }
-        let (result, _) = run_with("function on_start() return ('x'):len() end", "on_start");
-        assert!(result.unwrap_err().contains("attempt to index"));
+        let (result, calls) = run_with(
+            r##"function on_start()
+                 local n = 0
+                 for _, v in ipairs({3, 4}) do n = n + v end
+                 mission.echo(n, tostring(2), math.floor(2.5), string.format("%02d", 7),
+                   select("#", 1, 2), type({}), ("x"):rep(2), #table.concat({"a", "b"}))
+               end"##,
+            "on_start",
+        );
+        result.unwrap();
+        assert_eq!(
+            calls,
+            [vec![
+                Scalar::Integer(7),
+                Scalar::String("2".into()),
+                Scalar::Integer(2),
+                Scalar::String("07".into()),
+                Scalar::Integer(2),
+                Scalar::String("table".into()),
+                Scalar::String("xx".into()),
+                Scalar::Integer(2),
+            ]]
+        );
     }
 
     #[test]

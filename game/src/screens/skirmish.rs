@@ -75,7 +75,12 @@ impl Skirmish {
                     difficulty: kept.map_or(Difficulty::Normal, |s| s.difficulty),
                     race,
                     hero,
-                    team: kept.and_then(|s| s.team),
+                    team: map
+                        .locked_teams
+                        .iter()
+                        .find(|t| t.0 == player)
+                        .map(|t| t.1)
+                        .or_else(|| kept.and_then(|s| s.team)),
                     color: kept.and_then(|s| s.color),
                 }
             })
@@ -263,9 +268,10 @@ impl Skirmish {
             let color = colors.iter().position(|&c| c == self.color(i)).unwrap_or(0);
             widgets::options(ui, &format!("{base}/color"), &color_names, color);
             widgets::enabled(ui, &format!("{base}/color"), color_names.len() > 1);
-            for part in ["controller", "team"] {
-                widgets::enabled(ui, &format!("{base}/{part}"), !sandbox);
-            }
+            widgets::enabled(ui, &format!("{base}/controller"), !sandbox);
+            // A map may lock a seat's team (D198).
+            let locked = map.is_some_and(|m| m.locked_teams.iter().any(|t| t.0 == slot.player));
+            widgets::enabled(ui, &format!("{base}/team"), !sandbox && !locked);
             for part in ["race", "hero", "color"] {
                 widgets::visible(ui, &format!("{base}/{part}"), !sandbox);
             }
@@ -331,7 +337,16 @@ impl Skirmish {
                 }
             }
             "team" => {
-                if let Some(s) = self.slots.get_mut(slot) {
+                let locked = Self::maps(data)
+                    .get(self.map_index(data).unwrap_or(usize::MAX))
+                    .is_some_and(|m| {
+                        self.slots
+                            .get(slot)
+                            .is_some_and(|s| m.locked_teams.iter().any(|t| t.0 == s.player))
+                    });
+                if let Some(s) = self.slots.get_mut(slot)
+                    && !locked
+                {
                     s.team = (option > 0).then(|| (option - 1) as u8);
                 }
             }

@@ -1,0 +1,590 @@
+"""Authors Defense of the Forest (D198), a lane map for up to six heroes in the Enchanted
+Forest, through the editor's MCP tools: its terrain, starts, towers, camps and regions are
+ordinary editable map content, its own units, buildings and items are the map package's
+game data (layered over the base), and its rules are its Lua script (mission.lua).
+
+The map (448 cells, x east, z south, playable 32–416, mirrored west and east):
+- each side's base on a plateau (level 2) with three ramps, its Heart (vital: lose it and
+  the side is out), two Heart towers, a fountain, a shop and a tavern;
+- three lanes: the Root Road along the north edge, the Ford straight across the middle,
+  the Lily Walk under the lily lake in the south; three towers a lane a side;
+- a brook rising in the Old Root's hollow north of the middle, down the middle into the
+  lake, two glow wells in it;
+- four jungles between the lanes, three camps each.
+
+Seats 1–3 play West (team 1), 4–6 East (team 2); the map's own players 7 (the West
+colony, ants) and 8 (the East colony, beetles) own the towers, Hearts and lane creeps.
+
+Run with your own server up (`CANOPY_MCP_PORT=7465 ./target/release/canopy mcp --data "$PWD"`):
+`CANOPY_MCP_PORT=7465 python3 tools/maps/defense_of_the_forest.py`. It removes and recreates
+the map. Once a map ships, the package is its only source of truth (skill canopy-campaign):
+this script records how it was blocked out."""
+import json, math, os, shutil, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import mcp
+
+M = 'defense-of-the-forest'
+NAME = 'Defense of the Forest'
+SIZE = 448
+C = SIZE / 2
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+PACKAGE = os.path.join(ROOT, 'base', 'maps', 'skirmish', M + '.utcm')
+D = f'maps/skirmish/{M}.utcm/map.json'
+
+# ---------------------------------------------------------------------------------------
+# Geometry: the west half is authored; the east is its mirror.
+
+
+def mx(p):
+    """A unit's or region's mirror (cells)."""
+    return [SIZE - p[0], p[1]]
+
+
+def bx(p):
+    """A building's mirror on the 2-cell building lattice."""
+    return [SIZE - 1 - p[0], p[1]]
+
+
+def mz(p):
+    return [p[0], SIZE - p[1]]
+
+
+def blob(cx, cz, rx, rz, n=24, wobble=0.06, seed=0):
+    out = []
+    for k in range(n):
+        a = k / n * math.tau
+        w = 1 + wobble * math.sin(a * 3 + seed) * math.cos(a * 2 + seed * 0.7)
+        out.append([round(cx + math.cos(a) * rx * w, 2), round(cz + math.sin(a) * rz * w, 2)])
+    return out
+
+
+BASE = blob(78, 224, 50, 62, wobble=0.04, seed=1)
+# Lanes, west half, as corridors of open ground (centre lines).
+NORTH = [[96, 176], [96, 158], [98, 120], [106, 86], [150, 66], [224, 62]]
+MIDDLE = [[116, 224], [224, 224]]
+SOUTH = [mz(p) for p in NORTH]
+# Heights (DotA's three): the river valley on level 1, the lanes and jungles on level 2, the
+# bases and the large camps' knolls on level 3.
+# The jungle west of the river, north of the middle lane (the others are its mirrors): open
+# ground thick with trees (the dressing's, which block), a clearing at each camp, narrow ways
+# between them, the lanes and the river's ramps.
+CLEARINGS = [([140, 128], 11), ([182, 128], 11), ([152, 176], 14), ([176, 160], 10), ([118, 148], 9)]
+KNOLL = [152, 176]          # the large camp stands on it; its ramp faces west
+KNOLL_RAMP = [139, 176]
+JUNGLE_WAYS = [[[132, 214], [128, 186], [128, 176]], [[140, 128], [128, 166]], [[140, 128], [112, 108]],
+               [[140, 128], [182, 128]], [[182, 128], [186, 72]], [[182, 128], [194, 156], [198, 170]],
+               # the hidden shop's ways (mirrored north they are plain jungle paths)
+               [[176, 160], [196, 166]], [[176, 160], [170, 186], [164, 212]],
+               # the pull camp by the side lane
+               [[118, 148], [140, 128]], [[118, 148], [104, 150]]]
+# The river valley: the Old Root's pit at its head (open only to the river), the channel, the
+# lily lake's basin; ramps down from the mid lane (both banks), each jungle and the lake shore.
+PIT = [224, 122]
+HOLLOW = PIT
+RIVER_RAMPS = [[203, 224], [203, 170], [203, 278]]
+BROOK = [[224, 150], [222, 176], [226, 224], [222, 272], [226, 300], [224, 322]]
+LAKE_BASIN = (224, 340, 50, 25)
+LAKE_SHALLOW = blob(224, 338, 38, 12, wobble=0.08, seed=4)
+LAKE_DEEP = blob(224, 339, 22, 7, wobble=0.1, seed=5)
+SURFACE = 2.6
+
+# Regions: lanes' waypoints west to east, spawn points, Hearts, fountains, wells.
+REGIONS = {
+    'w-north': ([96, 150], 6), 'n-a': ([104, 88], 8), 'n-b': ([224, 62], 8),
+    'w-mid': ([140, 224], 6), 'm-b': ([224, 224], 8),
+    'w-south': ([96, 298], 6), 's-a': ([104, 360], 8), 's-b': ([224, 386], 8),
+    'w-heart': ([66, 224], 10), 'w-fountain': ([52, 224], 6),
+    'well-n': ([224, 176], 3), 'well-s': ([224, 272], 3),
+}
+for key, ((x, z), r) in list(REGIONS.items()):
+    if key.startswith('w-'):
+        REGIONS['e-' + key[2:]] = (mx([x, z]), r)
+REGIONS['n-c'] = (mx(REGIONS['n-a'][0]), 8)
+REGIONS['s-c'] = (mx(REGIONS['s-a'][0]), 8)
+
+# Buildings, west (centres on the lattice).
+HEART = [66.5, 224.5]
+TOWERS = [[73.5, 205.5], [73.5, 243.5],            # by the Heart
+          [95.5, 177.5], [117.5, 225.5], [95.5, 271.5],   # the gates
+          [99.5, 121.5], [159.5, 225.5], [99.5, 327.5],   # inner
+          [141.5, 73.5], [191.5, 225.5], [141.5, 375.5]]  # outer
+# Two barracks a lane behind its last tower, flanking the base's way to its ramp (8 by 8).
+BARRACKS = {('n', 'melee'): [95.5, 185.5], ('n', 'ranged'): [79.5, 177.5],
+            ('m', 'melee'): [105.5, 213.5], ('m', 'ranged'): [105.5, 235.5],
+            ('s', 'melee'): [95.5, 261.5], ('s', 'ranged'): [79.5, 269.5]}
+FOUNTAIN = [42.5, 224.5]
+SHOP = [52.5, 202.5]
+TAVERN = [52.5, 246.5]
+SEATS = [[52, 216], [52, 224], [52, 232]]
+LAKE_SHOP = [176.5, 288.5]    # the hidden shop, in the south jungle
+
+# Camps: (id, home, [(definition, dx, dz)], tier), west-north jungle; the others mirrored.
+SMALL = [('unit.neutral.capling', -2, 0), ('unit.neutral.capling', 2, 0), ('unit.neutral.thorn-slinger', 0, 2)]
+MEDIUM = [('unit.neutral.bloom-witch', 0, 0), ('unit.neutral.twigcaster', -2, 2), ('unit.neutral.twigcaster', 2, 2)]
+LARGE = [('unit.neutral.briar-hulk', -2, 0), ('unit.neutral.nest-mother', 2, 0), ('unit.neutral.briar-hulk', 0, 3)]
+CAMPS = [('small', [140, 128], SMALL, 'easy'), ('medium', [182, 128], MEDIUM, 'medium'),
+         ('large', [152, 176], LARGE, 'hard'), ('pull', [118, 148], MEDIUM, 'medium')]
+BOSS = ('old-root', HOLLOW, [('unit.lanes.old-root', 0, 0)], 'hard')
+
+# ---------------------------------------------------------------------------------------
+# The map's own game data (D198): written into the package as files.
+
+HEROES = {'unit.ants.queen': 'units/ants/heroes/queen.json', 'unit.ants.royal-alchemist': '',
+          'unit.ants.marshal': '', 'unit.beetles.hornbreaker': '', 'unit.beetles.forgemaster': '',
+          'unit.beetles.coilkeeper': ''}
+NECTAR = 'item.nectar'
+
+
+def nectar(n):
+    return [{'item': NECTAR, 'amount': n}]
+
+
+# A Heart is only a Heart: no storage, training, supply, heroes or tunnels of its race's hall.
+HEART_ONLY = {'behaviors': {'storage': None, 'production': None}, 'supplyProvided': None,
+              'heroCapacity': None, 'tunnel': None}
+
+
+RECIPES = [
+    ('thornblade', 'item.predator-talon', ['item.thornband', 'item.barkguard'], {}),
+    ('heartwood-ward', 'item.ancient-heartwood', ['item.heartseed', 'item.mossweave-wraps'], {}),
+    ('moonglass-chalice', 'item.moonwell-chalice', ['item.firefly-pendant', 'item.mossweave-wraps'], {}),
+    ('stormstep-spurs', 'item.stormwing-spurs', ['item.quickstep-spurs', 'item.thornband'], {}),
+    ('crest-of-the-glade', 'item.royal-crest', ['item.thornband', 'item.barkguard', 'item.heartseed'],
+     {'itemEffect': {'type': 'equipment', 'damage': 12, 'armor': 4, 'maxHp': 180}}),
+]
+RECIPE_TEXT = {
+    'thornblade': ('Thornblade', 'Thornband + Barkguard. +10 damage, life steal.'),
+    'heartwood-ward': ('Heartwood Ward', 'Heartseed + Mossweave Wraps. +280 health, regeneration.'),
+    'moonglass-chalice': ('Moonglass Chalice', 'Firefly Pendant + Mossweave Wraps. +140 mana, mana regeneration.'),
+    'stormstep-spurs': ('Stormstep Spurs', 'Quickstep Spurs + Thornband. Faster moves and attacks.'),
+    'crest-of-the-glade': ('Crest of the Glade', 'Thornband + Barkguard + Heartseed. +12 damage, +4 armor, +180 health.'),
+}
+# The base shops: potions and every recipe's parts.
+BASE_WARES = [('item.resin-salve', 75), ('item.moon-dew', 75), ('item.restoration-draught', 250),
+              ('item.thornband', 150), ('item.barkguard', 150), ('item.heartseed', 175),
+              ('item.mossweave-wraps', 150), ('item.firefly-pendant', 150), ('item.quickstep-spurs', 150),
+              ('item.scout-whistle', 100)]
+
+
+def base_value(definition, key, default):
+    """A field of a base game definition."""
+    import glob
+    for f in glob.glob(os.path.join(ROOT, 'base', '**', '*.json'), recursive=True):
+        if '.utcm' in f or '.utcc' in f:
+            continue
+        try:
+            d = json.load(open(f))
+        except ValueError:
+            continue
+        if isinstance(d, dict) and d.get('id') == definition:
+            return d.get(key, default)
+    return default
+
+
+def content():
+    files = {}
+    setup = {'fort': None, 'hero': None, 'gathering': None, 'inventory': {NECTAR: 600},
+             'units': [{'definition': 'unit.lanes.wisp', 'offset': {'x': 0, 'y': 0}}]}
+    for race in ('ants', 'beetles'):
+        files[f'races/{race}.json'] = {'id': race, 'startingSetup': setup}
+    files['units/wisp.json'] = {
+        'id': 'unit.lanes.wisp', 'base': 'unit.neutral.willow-wisp', 'behaviorSets': [],
+        'behaviors': {'combat': None, 'movement': {'speed': 9}, 'playerControl': {}},
+        'level': None, 'heroCapacity': 1, 'supplyCost': 0, 'vision': 12,
+        'body': {'maxHp': 100, 'armor': 0, 'armorType': 'light'}, 'modelScale': 1.6,
+        'presentation': {'projectileSocket': None, 'launchEffect': None, 'impactEffect': None, 'sounds': []}}
+    creeps = {'unit.lanes.ant-warrior': ('unit.ants.warrior', 22),
+              'unit.lanes.ant-spitter': ('unit.ants.spitter', 30),
+              'unit.lanes.beetle-shield': ('unit.beetles.shieldbearer', 22),
+              'unit.lanes.beetle-bolter': ('unit.beetles.bolter', 30)}
+    # Both sides' creeps, towers and Hearts fight alike: their look is their race's.
+    melee = {'body': {'maxHp': 450, 'armor': 2, 'armorType': 'heavy'},
+             'behaviors': {'combat': {'damage': 19, 'damageType': 'melee', 'range': 0.4, 'cooldownTicks': 60,
+                                      'aggroRange': 10}, 'movement': {'speed': 7}, 'abilities': None}}
+    ranged = {'body': {'maxHp': 300, 'armor': 0, 'armorType': 'light'},
+              'behaviors': {'combat': {'damage': 21, 'damageType': 'piercing', 'range': 8, 'cooldownTicks': 52,
+                                       'aggroRange': 11}, 'movement': {'speed': 7}, 'abilities': None}}
+    for cid, (base, bounty) in creeps.items():
+        stats = ranged if bounty == 30 else melee
+        files[f'units/{cid.split(".")[-1]}.json'] = {'id': cid, 'base': base, 'creation': None,
+                                                      'supplyCost': 0, 'bounty': nectar(bounty), **stats}
+        # The elite of its kind, once the enemy's barracks of that lane fall.
+        files[f'units/{cid.split(".")[-1]}-elite.json'] = {
+            'id': cid + '-elite', 'base': cid, 'bounty': nectar(bounty // 2),
+            'modelScale': round(base_value(base, 'modelScale', 1.0) * 1.15, 3),
+            'body': dict(stats['body'], maxHp=stats['body']['maxHp'] * 3 // 2,
+                         armor=stats['body']['armor'] + 1),
+            'behaviors': {'combat': {'damage': stats['behaviors']['combat']['damage'] + 9}}}
+    for side, base in (('west', 'building.ants.barracks'), ('east', 'building.beetles.war-lodge')):
+        for role in ('melee', 'ranged'):
+            files[f'buildings/{side}-{role}-barracks.json'] = {
+                'id': f'building.lanes.{side}-{role}-barracks', 'base': base, 'creation': None, 'upgrade': None,
+                'power': None, 'behaviors': {'storage': None, 'production': None, 'research': None},
+                'body': {'maxHp': 1800, 'armor': 5, 'armorType': 'structure'}}
+    for side, base, crew in (('west', 'building.ants.tower', 'unit.ants.spire-spitter'),
+                             ('east', 'building.beetles.hornwatch', 'unit.beetles.hornwatch-gunner')):
+        files[f'buildings/{side}-tower.json'] = {
+            'id': f'building.lanes.{side}-tower', 'base': base, 'creation': None, 'upgrade': None,
+            'power': None, 'body': {'maxHp': 1500, 'armor': 4, 'armorType': 'structure'},
+            'garrison': {'crew': f'unit.lanes.{side}-tower-crew'}}
+        files[f'units/{side}-tower-crew.json'] = {
+            'id': f'unit.lanes.{side}-tower-crew', 'base': crew,
+            'behaviors': {'combat': {'damage': 42, 'range': 10, 'cooldownTicks': 44, 'aggroRange': 11}}}
+    for hero in HEROES:
+        files[f'units/bounty/{hero.split(".")[-1]}.json'] = {'id': hero, 'bounty': nectar(150)}
+    for creature, bounty in (('capling', 12), ('thorn-slinger', 12), ('bloom-witch', 26),
+                             ('twigcaster', 20), ('briar-hulk', 40), ('nest-mother', 40),
+                             ('rotwood-ancient', 300)):
+        files[f'units/bounty/{creature}.json'] = {'id': f'unit.neutral.{creature}', 'bounty': nectar(bounty)}
+    files['buildings/west-heart.json'] = {'id': 'building.lanes.west-heart', 'base': 'building.ants.great-mound',
+                                          'body': {'maxHp': 6000, 'armor': 5}, 'upgrade': None,
+                                          **HEART_ONLY}
+    files['buildings/east-heart.json'] = {'id': 'building.lanes.east-heart', 'base': 'building.beetles.great-bastion',
+                                          'body': {'maxHp': 6000, 'armor': 5}, 'upgrade': None,
+                                          **HEART_ONLY}
+    wares = [{'item': h, 'price': [], 'stock': 1, 'restockTicks': 0} for h in HEROES]
+    files['buildings/tavern.json'] = {'id': 'building.lanes.tavern', 'base': 'building.neutral.merchant',
+                                      'shop': {'range': 4, 'wares': wares}}
+    files['buildings/fountain.json'] = {'id': 'building.lanes.fountain', 'base': 'building.neutral.sap-spring',
+                                        'restoration': {'radius': 10, 'intervalTicks': 40,
+                                                        'healthPermille': 60, 'manaPermille': 60}}
+    for iid, bonus, icon in (('item.lanes.glow-of-might', {'damage': 3}, 'asset.icons.item-thornband'),
+                             ('item.lanes.glow-of-life', {'maxHp': 60}, 'asset.icons.item-heartseed')):
+        files[f'items/{iid.split(".")[-1]}.json'] = {
+            'id': iid, 'model': 'asset.models.props.neutral-loot-bundle', 'icon': icon,
+            'stackLimit': 1, 'behaviors': {},
+            'itemEffect': {'type': 'consumable', 'heal': 0, 'onPickup': True,
+                           'permanent': dict({'maxHp': 0, 'damage': 0, 'armor': 0}, **bonus)}}
+    # The Old Root, the boss in the pit; each time it falls it leaves its Heart (once, a
+    # lethal blow is survived, whole).
+    files['units/old-root.json'] = {
+        'id': 'unit.lanes.old-root', 'base': 'unit.neutral.rotwood-ancient',
+        'modelScale': round(base_value('unit.neutral.rotwood-ancient', 'modelScale', 1.0) * 1.5, 3),
+        'body': {'maxHp': 4500, 'armor': 6, 'armorType': 'heavy'},
+        'behaviors': {'combat': {'damage': 70}}, 'bounty': nectar(400)}
+    files['items/heart-of-the-old-root.json'] = {
+        'id': 'item.lanes.heart-of-the-old-root', 'base': 'item.phoenix-chrysalis', 'itemTier': 3,
+        'itemEffect': {'type': 'equipment', 'damage': 0, 'armor': 0, 'maxHp': 0,
+                       'rescue': {'healMaxPermille': 1000, 'invulnerableTicks': 80, 'charges': 1}}}
+    # Recipes: carry the parts (the base shops sell them) and they become one.
+    for name, base, parts, extra in RECIPES:
+        files[f'items/{name}.json'] = dict({'id': f'item.lanes.{name}', 'base': base, 'recipe': parts}, **extra)
+    text = {
+        'unit.lanes.wisp.name': 'Wisp', 'unit.lanes.wisp.description': 'Hires a hero at the tavern.',
+        'unit.lanes.ant-warrior.name': 'Colony Warrior', 'unit.lanes.ant-warrior.description': 'Lane fighter.',
+        'unit.lanes.ant-spitter.name': 'Colony Spitter', 'unit.lanes.ant-spitter.description': 'Lane archer.',
+        'unit.lanes.beetle-shield.name': 'Colony Shieldbearer', 'unit.lanes.beetle-shield.description': 'Lane fighter.',
+        'unit.lanes.beetle-bolter.name': 'Colony Bolter', 'unit.lanes.beetle-bolter.description': 'Lane archer.',
+        'building.lanes.west-heart.name': 'Heart of the West', 'building.lanes.west-heart.description': 'Destroy it to win.',
+        'building.lanes.east-heart.name': 'Heart of the East', 'building.lanes.east-heart.description': 'Destroy it to win.',
+        'building.lanes.tavern.name': 'Tavern', 'building.lanes.tavern.description': 'Hire a hero.',
+        'building.lanes.west-tower.name': 'Acid Spire', 'building.lanes.west-tower.description': 'Guards the lane.',
+        'building.lanes.east-tower.name': 'Hornwatch', 'building.lanes.east-tower.description': 'Guards the lane.',
+        'unit.lanes.old-root.name': 'The Old Root', 'unit.lanes.old-root.description': 'Ancient guardian of the pit.',
+        'item.lanes.heart-of-the-old-root.name': 'Heart of the Old Root',
+        'item.lanes.heart-of-the-old-root.description': 'Once: survive a lethal blow, fully healed.',
+        'building.lanes.west-melee-barracks.name': 'Warrior Nest',
+        'building.lanes.west-melee-barracks.description': 'Break it: your melee fighters in this lane turn elite.',
+        'building.lanes.west-ranged-barracks.name': 'Spitter Nest',
+        'building.lanes.west-ranged-barracks.description': 'Break it: your ranged fighters in this lane turn elite.',
+        'building.lanes.east-melee-barracks.name': 'Shield Lodge',
+        'building.lanes.east-melee-barracks.description': 'Break it: your melee fighters in this lane turn elite.',
+        'building.lanes.east-ranged-barracks.name': 'Bolter Lodge',
+        'building.lanes.east-ranged-barracks.description': 'Break it: your ranged fighters in this lane turn elite.',
+        'unit.lanes.ant-warrior-elite.name': 'Elite Warrior', 'unit.lanes.ant-warrior-elite.description': 'Lane fighter.',
+        'unit.lanes.ant-spitter-elite.name': 'Elite Spitter', 'unit.lanes.ant-spitter-elite.description': 'Lane archer.',
+        'unit.lanes.beetle-shield-elite.name': 'Elite Shieldbearer',
+        'unit.lanes.beetle-shield-elite.description': 'Lane fighter.',
+        'unit.lanes.beetle-bolter-elite.name': 'Elite Bolter', 'unit.lanes.beetle-bolter-elite.description': 'Lane archer.',
+        'unit.lanes.west-tower-crew.name': 'Spire Spitter', 'unit.lanes.west-tower-crew.description': 'Spits from the spire.',
+        'unit.lanes.east-tower-crew.name': 'Hornwatch Gunner', 'unit.lanes.east-tower-crew.description': 'Fires from the tower.',
+        'building.lanes.fountain.name': 'Fountain', 'building.lanes.fountain.description': 'Heals all nearby.',
+        'item.lanes.glow-of-might.name': 'Glow of Might', 'item.lanes.glow-of-might.description': '+3 damage, forever.',
+        'item.lanes.glow-of-life.name': 'Glow of Life', 'item.lanes.glow-of-life.description': '+60 health, forever.',
+        **{f'item.lanes.{name}.{k}': v for name, (title, line) in RECIPE_TEXT.items()
+           for k, v in (('name', title), ('description', line))},
+    }
+    files['text/en/map.json'] = dict(sorted(text.items()))
+    for path, value in files.items():
+        full = os.path.join(PACKAGE, path)
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        with open(full, 'w') as f:
+            f.write(json.dumps(value, indent=2, ensure_ascii=False) + '\n')
+
+
+# ---------------------------------------------------------------------------------------
+# Terrain
+
+
+def river_x(z):
+    """The river's middle at `z` along BROOK."""
+    pts = BROOK
+    if z <= pts[0][1]:
+        return pts[0][0]
+    for (ax, az), (bx, bz) in zip(pts, pts[1:]):
+        if az <= z <= bz:
+            return ax + (bx - ax) * (z - az) / (bz - az)
+    return pts[-1][0]
+
+
+def in_valley(x, z):
+    """The river valley (level 1): the pit, its neck, the channel and the lake's basin."""
+    if math.hypot(x - PIT[0], z - PIT[1]) < 15:
+        return True
+    if abs(x - PIT[0]) < 6 and PIT[1] < z < 152:
+        return True
+    if 150 <= z <= 330 and abs(x - river_x(z)) < 20:
+        return True
+    cx, cz, rx, rz = LAKE_BASIN
+    return ((x - cx) / rx) ** 2 + ((z - cz) / rz) ** 2 < 1
+
+
+def valley_ring():
+    """The valley's edge as a curve: round the pit, down the neck and the west bank, round the
+    lake's basin, up the east bank."""
+    px, pz = PIT
+    a0 = math.degrees(math.acos(6 / 15))
+    ring = []
+    for k in range(0, 15):   # the pit, from its east neck round the north to its west neck
+        t = math.radians(a0 - k * (180 + 2 * a0) / 14)
+        ring.append([px + 15 * math.cos(t), pz + 15 * math.sin(t)])
+    ring.append([px - 6, 150])
+    cx, cz, rx, rz = LAKE_BASIN
+    for z in range(152, 316, 12):
+        ring.append([river_x(z) - 20, z])
+    for k in range(0, 15):   # the basin, from the west bank round the south to the east bank
+        t = math.radians(246.4 - k * (246.4 - (-66.4)) / 14)
+        ring.append([cx + rx * math.cos(t), cz - rz * math.sin(t) * -1])
+    for z in range(304, 151, -12):
+        ring.append([river_x(z) + 20, z])
+    ring.append([px + 6, 150])
+    return [[round(x, 1), round(z, 1)] for x, z in ring]
+
+
+def mask_rings(inside, step=2, tolerance=1.0):
+    """The boundaries of the cells `inside(x, z)` holds, as simplified closed rings (world m)."""
+    w = h = SIZE // step
+    mask = [inside((i + 0.5) * step, (j + 0.5) * step) for j in range(h) for i in range(w)]
+    edges = {}
+    def m(i, j):
+        return 0 <= i < w and 0 <= j < h and mask[j * w + i]
+    for j in range(h):
+        for i in range(w):
+            if not m(i, j):
+                continue
+            if not m(i, j - 1): edges[(i, j)] = (i + 1, j)
+            if not m(i + 1, j): edges[(i + 1, j)] = (i + 1, j + 1)
+            if not m(i, j + 1): edges[(i + 1, j + 1)] = (i, j + 1)
+            if not m(i - 1, j): edges[(i, j + 1)] = (i, j)
+    rings = []
+    while edges:
+        start, cur = edges.popitem()
+        ring = [start]
+        while cur != start and cur in edges:
+            ring.append(cur)
+            cur = edges.pop(cur)
+        if len(ring) >= 8:
+            rings.append([[p[0] * step, p[1] * step] for p in ring])
+    def rdp(pts):
+        if len(pts) < 3:
+            return pts
+        (ax, az), (bx, bz) = pts[0], pts[-1]
+        dx, dz = bx - ax, bz - az
+        n = math.hypot(dx, dz) or 1e-9
+        far, at = -1, 0
+        for k in range(1, len(pts) - 1):
+            d = abs((pts[k][0] - ax) * dz - (pts[k][1] - az) * dx) / n
+            if d > far:
+                far, at = d, k
+        if far <= tolerance:
+            return [pts[0], pts[-1]]
+        return rdp(pts[:at + 1])[:-1] + rdp(pts[at:])
+    out = []
+    for r in rings:
+        half = len(r) // 2
+        out.append(rdp(r[:half + 1])[:-1] + rdp(r[half:] + [r[0]])[:-1])
+    return out
+
+
+def interior():
+    """The ground the lanes enclose, as one loop along their middles."""
+    north = NORTH + [mx(p) for p in reversed(NORTH)]
+    south = SOUTH + [mx(p) for p in reversed(SOUTH)]
+    return north + list(reversed(south))
+
+
+BASE_RAMPS = [[96, 164], [128, 224], [96, 284]]
+LAKE_RAMPS = [[200, 362]]
+
+
+def terrain(c):
+    def call(tool, **kw):
+        return c.call(tool, map=M, **kw)
+
+    whole = {'from': [-15.9, -15.9], 'to': [SIZE + 15.9, SIZE + 15.9]}
+    call('map_blocks', op='flat')
+    call('map_blocks', op='level', level=2, **whole)
+    call('map_blocks', op='paint', kind='wall', **whole)
+    # Everything the lanes enclose is open ground (the dressing's trees close the jungle),
+    # and the lanes themselves.
+    call('map_blocks', op='paint', points=interior(), fill=True, kind='ground')
+    for line in (NORTH, MIDDLE, SOUTH):
+        for q in (line, [mx(p) for p in line]):
+            call('map_blocks', op='paint', points=q, radius=10, kind='ground')
+    # The river valley, its ramps down from the mid lane, the jungles and the lake shore.
+    ring = valley_ring()
+    valley = call('map_outlines', op='create', points=ring, level=1, kind='ground')['id']
+    ramps = sorted({tuple(q) for p in RIVER_RAMPS for q in (p, mx(p), mz(p), mx(mz(p)))}
+                   | {tuple(q) for p in LAKE_RAMPS for q in (p, mx(p))})
+    for q in ramps:
+        for nudge in (0, 4, -4, 8, -8):
+            at = [q[0], q[1] + nudge] if abs(q[1] - 224) > 1 or nudge == 0 else None
+            if at is None:
+                continue
+            try:
+                call('map_outlines', op='add_ramp', id=valley, at=at, direction='in', width=14, length=10,
+                     edges='straight')
+                break
+            except RuntimeError as error:
+                print('valley ramp', at, error)
+        else:
+            raise RuntimeError(f'no valley ramp fits near {q}')
+    # The bases on their plateaus, three ramps each.
+    for q, at in ((BASE, BASE_RAMPS), ([mx(p) for p in BASE], [mx(p) for p in BASE_RAMPS])):
+        oid = call('map_outlines', op='create', points=q, level=3, kind='ground')['id']
+        for p in at:
+            call('map_outlines', op='add_ramp', id=oid, at=p, width=16, length=12, edges='straight')
+    # The large camps' knolls, one ramp each.
+    for k in (KNOLL, mx(KNOLL), mz(KNOLL), mx(mz(KNOLL))):
+        ramp = [k[0] + (KNOLL_RAMP[0] - KNOLL[0]) * (1 if k[0] < C else -1), k[1]]
+        oid = call('map_outlines', op='create', points=blob(k[0], k[1], 13, 12, n=18, wobble=0.08, seed=11),
+                   level=3, kind='ground')['id']
+        call('map_outlines', op='add_ramp', id=oid, at=ramp, width=10, length=12, edges='straight')
+    # The lily lake and the river into it.
+    call('map_outlines', op='create', points=LAKE_SHALLOW, level=1, kind='water', surface=SURFACE, depth=0.4)
+    call('map_outlines', op='create', points=LAKE_DEEP, level=1, kind='water', surface=SURFACE, depth=1.8)
+    n = len(BROOK)
+    call('map_rivers', op='create', points=BROOK, width=[9], depth=[0.4],
+         surface=[round(2.9 - 0.3 * i / (n - 1), 3) for i in range(n)])
+
+
+# ---------------------------------------------------------------------------------------
+# Starts, players, buildings, camps, regions, the script
+
+
+def placement(pid, definition, at, owner, **extra):
+    p = {'id': pid, 'definition': definition, 'position': {'x': at[0], 'y': at[1]},
+         'rotation': 0.0, 'owner': owner}
+    p.update(extra)
+    return p
+
+
+def entities():
+    complete = {'initialState': {'construction': 'complete'}}
+    out = []
+    for side, colony, heart, tower, mirror in (('west', 'player.7', 'building.lanes.west-heart', 'building.lanes.west-tower', lambda p: p),
+                                               ('east', 'player.8', 'building.lanes.east-heart', 'building.lanes.east-tower', bx)):
+        out.append(placement(f'{side}.heart', heart, mirror(HEART), colony, vital=True, **complete))
+        for (lane, role), at in BARRACKS.items():
+            out.append(placement(f'{side}.barracks.{lane}.{role}', f'building.lanes.{side}-{role}-barracks',
+                                 mirror(at), colony, **complete))
+        for i, t in enumerate(TOWERS):
+            out.append(placement(f'{side}.tower.{i + 1}', tower, mirror(t), colony, **complete))
+        out.append(placement(f'{side}.fountain', 'building.lanes.fountain', mirror(FOUNTAIN), 'none', **complete))
+        out.append(placement(f'{side}.shop', 'building.neutral.merchant', mirror(SHOP), 'none',
+                             initialState={'construction': 'complete', 'wares': [
+                                 {'item': i, 'price': nectar(p), 'stock': 3, 'restockTicks': 2400}
+                                 for i, p in BASE_WARES]}))
+        out.append(placement(f'{side}.tavern', 'building.lanes.tavern', mirror(TAVERN), 'none', **complete))
+        out.append(placement(f'{side}.lake-shop', 'building.neutral.merchant', mirror(LAKE_SHOP), 'none',
+                             initialState={'construction': 'complete', 'wares': [
+                                 {'item': i, 'price': nectar(p), 'stock': 2, 'restockTicks': 4800}
+                                 for i, p in (('item.predator-talon', 400), ('item.ancient-heartwood', 400),
+                                              ('item.amber-carapace', 450), ('item.stormwing-spurs', 450),
+                                              ('item.reaper-mandible', 900), ('item.canopy-aegis', 900))]}))
+    return out
+
+
+def camps_and_members():
+    camps, members = [], []
+    homes = []
+    for name, home, units, tier in CAMPS:
+        for tag, h in (('nw', home), ('sw', mz(home)), ('ne', mx(home)), ('se', mx(mz(home)))):
+            homes.append((f'camp.{tag}-{name}', h, units, tier))
+    homes.append(('camp.old-root', BOSS[1], BOSS[2], BOSS[3]))
+    for cid, h, units, tier in homes:
+        ids = []
+        for k, (definition, dx, dz) in enumerate(units):
+            pid = f'{cid}/{k + 1}'
+            ids.append(pid)
+            members.append(placement(pid, definition, [h[0] + dx, h[1] + dz], 'none'))
+        camps.append({'id': cid, 'members': ids, 'home': {'x': h[0], 'y': h[1]},
+                      'aggroRange': 6, 'leash': 12, 'aggression': 'players',
+                      'lootPool': {'easy': 'loot.camp.easy', 'medium': 'loot.camp.medium', 'hard': 'loot.camp.hard'}[tier]})
+    return camps, members, homes
+
+
+def regions(homes):
+    out = [{'id': k, 'x': int(v[0][0]), 'y': int(v[0][1]), 'radius': v[1]} for k, v in REGIONS.items()]
+    for cid, h, _, _ in homes:
+        out.append({'id': cid, 'x': int(h[0]), 'y': int(h[1]), 'radius': 9})
+    return sorted(out, key=lambda r: r['id'])
+
+
+def starts():
+    out = []
+    for i, s in enumerate(SEATS):
+        out.append({'player': i + 1, 'x': s[0], 'z': s[1], 'team': 1})
+    for i, s in enumerate(SEATS):
+        out.append({'player': i + 4, 'x': mx(s)[0], 'z': s[1], 'team': 2})
+    return out
+
+
+def script(homes):
+    camp_lines = []
+    for cid, h, units, _ in homes:
+        members = ', '.join('{"%s", %d, %d}' % (d, h[0] + dx, h[1] + dz) for d, dx, dz in units)
+        respawn = 300 if cid == 'camp.old-root' else 60
+        camp_lines.append('  {id = "%s", every = %d, units = {%s}},' % (cid, respawn, members))
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'defense_of_the_forest.lua')) as f:
+        source = f.read()
+    return source.replace('--CAMPS--', '\n'.join(camp_lines))
+
+
+def build(c):
+    if os.path.isdir(PACKAGE):
+        shutil.rmtree(PACKAGE)
+    c.call('create_map', id=M, name=NAME, size=SIZE, folder='skirmish')
+    c.call('problems')
+    c.call('save', force=True)
+    content()
+    terrain(c)
+    camps, members, homes = camps_and_members()
+    value = c.call('read_document', document=D)['value']
+    value['bases'] = []
+    value['playable'] = {'x': 32, 'z': 32, 'width': SIZE - 64, 'height': SIZE - 64}
+    value['landscape'] = {'environment': {'hour': 15.5, 'playing': False}}
+    value['playerStarts'] = starts()
+    value['entities'] = entities() + members
+    value['camps'] = camps
+    value['mission'] = {
+        'victory': 'skirmish',
+        'regions': regions(homes),
+        'players': [
+            {'player': 7, 'race': 'ants', 'team': 1, 'color': 'teal', 'ai': {'behaviour': 'passive'}},
+            {'player': 8, 'race': 'beetles', 'team': 2, 'color': 'orange', 'ai': {'behaviour': 'passive'}},
+        ],
+    }
+    lua = f'maps/skirmish/{M}.utcm/mission.lua'
+    c.call('edit', label='Defense of the Forest: starts, players, buildings, camps, script',
+           commands=[{'op': 'set', 'document': D, 'pointer': '', 'value': value},
+                     {'op': 'create', 'document': lua, 'value': script(homes)}])
+    c.call('edit', label='Defense of the Forest: description', commands=[
+        {'op': 'set', 'document': f'maps/skirmish/{M}.utcm/package.json', 'pointer': '/description',
+         'value': 'Three lanes, two Hearts. Hire a hero, push with the waves, break the enemy Heart.'}])
+    print(json.dumps(c.call('problems'), indent=1)[:3000])
+    c.call('save', force=True)
+
+
+if __name__ == '__main__':
+    build(mcp.Client())

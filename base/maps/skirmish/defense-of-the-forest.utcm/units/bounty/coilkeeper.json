@@ -1,0 +1,9 @@
+{
+  "id": "unit.beetles.coilkeeper",
+  "bounty": [
+    {
+      "item": "item.nectar",
+      "amount": 150
+    }
+  ]
+}

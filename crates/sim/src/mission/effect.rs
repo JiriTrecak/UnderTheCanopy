@@ -7,9 +7,12 @@ use crate::{
     entity::{EntityId, Milli, Place, Unit},
     orders::{self, Order},
     spawn,
-    state::{Outcome, State},
+    state::State,
 };
-use canopy_content::{Id, placement::Owner};
+use canopy_content::{
+    Id,
+    placement::{Owner, Placement},
+};
 
 /// Entities are named by placement id and resolved when the effect applies, so a unit
 /// spawned earlier in the same run can be ordered.
@@ -73,10 +76,23 @@ pub enum MissionEffect {
     Turn { placement: String, target: Milli },
     /// A currency added to a player's stock, or taken (negative, never below nothing).
     Stock { owner: Owner, item: Id, amount: i32 },
-    /// Player 1 wins the mission.
-    Win,
-    /// Player 1 loses the mission.
-    Lose,
+    /// A unit, building or item a script created (`create`), a unit perhaps joining a camp.
+    Create {
+        placement: Box<Placement>,
+        camp: Option<String>,
+    },
+    /// An entity leaves the match without dying (`remove`); the world removes it after the
+    /// run.
+    Remove { placement: String },
+    /// A fallen hero stands again at a cell (`revive`).
+    Revive {
+        placement: String,
+        destination: Milli,
+    },
+    /// The player's team wins (player 1 in a mission).
+    Win(Owner),
+    /// The player's team loses (player 1 in a mission).
+    Lose(Owner),
 }
 
 /// The campaign player.
@@ -290,17 +306,43 @@ pub(super) fn apply(
                 );
             }
         }
-        MissionEffect::Win => {
-            state.outcome = Some(Outcome {
-                winner: Some(CAMPAIGN_PLAYER),
-                defeated: Vec::new(),
-            });
+        MissionEffect::Create { placement, camp } => {
+            // The definition was checked when the script asked.
+            if let Ok(id) = spawn::create(state, catalog, placement) {
+                let tick = state.tick;
+                if let Some(entity) = state.entities.get_mut(id) {
+                    entity.ready_tick = tick + 1;
+                    join_camp(entity, camp.as_deref());
+                }
+            }
         }
-        MissionEffect::Lose => {
-            state.outcome = Some(Outcome {
-                winner: None,
-                defeated: vec![CAMPAIGN_PLAYER],
-            });
+        MissionEffect::Revive {
+            placement,
+            destination,
+        } => {
+            let tick = state.tick;
+            let Some(e) = entity_by_placement_mut(state, placement) else {
+                return;
+            };
+            if !systems.fallen(e) {
+                return;
+            }
+            let id = e.id;
+            e.position = *destination;
+            e.surface = None;
+            e.unit = Some(Box::<Unit>::default());
+            e.fallen = false;
+            e.ready_tick = tick + 1;
+            crate::abilities::world_ops::restore_pools(catalog, state, id, 1000, 1000);
+        }
+        MissionEffect::Remove { .. } => {}
+        MissionEffect::Win(owner) | MissionEffect::Lose(owner) => {
+            if let Some(m) = state.mission.as_mut() {
+                m.verdicts.push(crate::victory::Verdict {
+                    owner: *owner,
+                    won: matches!(effect, MissionEffect::Win(_)),
+                });
+            }
         }
         MissionEffect::Campaign(change) => crate::campaign::apply(state, change),
         MissionEffect::Equip { entity, slot, item } => {

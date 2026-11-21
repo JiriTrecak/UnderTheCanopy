@@ -1,0 +1,9 @@
+{
+  "id": "unit.neutral.twigcaster",
+  "bounty": [
+    {
+      "item": "item.nectar",
+      "amount": 20
+    }
+  ]
+}
