@@ -3,7 +3,8 @@
 -- and the glow wells. West is team 1 (seats 1-3, its colony player 7), East team 2
 -- (seats 4-6, its colony player 8). The Hearts are vital: lose yours and your side is out.
 -- Each lane has two barracks a side behind its last tower: break one and your waves down
--- that lane come with elite fighters of its kind (melee or ranged) from then on.
+-- that lane come with elite fighters of its kind (melee or ranged) from then on; break all
+-- six and your waves come mega down every lane.
 
 local SECOND = 40
 local FIRST_WAVE = 20
@@ -16,12 +17,14 @@ local SIDES = {
   {name = "west", colony = 7, fountain = "w-fountain",
    melee = "unit.lanes.ant-warrior", ranged = "unit.lanes.ant-spitter",
    elite = {melee = "unit.lanes.ant-warrior-elite", ranged = "unit.lanes.ant-spitter-elite"},
+   mega = {melee = "unit.lanes.ant-warrior-mega", ranged = "unit.lanes.ant-spitter-mega"},
    lanes = {{"w-north", "n-a", "n-b", "n-c", "e-north", "e-heart"},
             {"w-mid", "m-b", "e-mid", "e-heart"},
             {"w-south", "s-a", "s-b", "s-c", "e-south", "e-heart"}}},
   {name = "east", colony = 8, fountain = "e-fountain",
    melee = "unit.lanes.beetle-shield", ranged = "unit.lanes.beetle-bolter",
    elite = {melee = "unit.lanes.beetle-shield-elite", ranged = "unit.lanes.beetle-bolter-elite"},
+   mega = {melee = "unit.lanes.beetle-shield-mega", ranged = "unit.lanes.beetle-bolter-mega"},
    lanes = {{"e-north", "n-c", "n-b", "n-a", "w-north", "w-heart"},
             {"e-mid", "m-b", "w-mid", "w-heart"},
             {"e-south", "s-c", "s-b", "s-a", "w-south", "w-heart"}}},
@@ -53,7 +56,11 @@ local function wave(side, n)
       local role = "melee"
       if i > melee then role = "ranged" end
       local kind = side[role]
-      if mission.get(elite .. role) then kind = side.elite[role] end
+      if mission.get("mega." .. side.name) then
+        kind = side.mega[role]
+      elseif mission.get(elite .. role) then
+        kind = side.elite[role]
+      end
       local u = mission.create(kind, side.colony, x + (i % 3) * 2 - 2, y + (i // 3) * 2 - 1)
       mission.walk(u, table.unpack(lane, 2))
     end
@@ -200,7 +207,15 @@ function on_death(unit, owner, definition, killer, x, y)
     local other = "west"
     if side == "west" then other = "east" end
     mission.set("elite." .. other .. "." .. lane .. "." .. role, true)
-    announce(definition, other .. "-elite")
+    -- Every barracks of a side gone: the other side's waves come mega down every lane.
+    local fallen = (mission.get("fallen." .. side) or 0) + 1
+    mission.set("fallen." .. side, fallen)
+    if fallen >= 6 then
+      mission.set("mega." .. other, true)
+      announce(definition, other .. "-mega", 4)
+    else
+      announce(definition, other .. "-elite")
+    end
   end
 end
 

@@ -716,22 +716,55 @@
             "restockTicks": 4800
           },
           {
-            "item": "item.reaper-mandible",
+            "item": "item.warcaller-standard",
             "price": [
               {
                 "item": "item.nectar",
-                "amount": 900
+                "amount": 500
               }
             ],
             "stock": 2,
             "restockTicks": 4800
           },
           {
-            "item": "item.canopy-aegis",
+            "item": "item.broodkeeper-lantern",
             "price": [
               {
                 "item": "item.nectar",
-                "amount": 900
+                "amount": 450
+              }
+            ],
+            "stock": 2,
+            "restockTicks": 4800
+          },
+          {
+            "item": "item.rootbinder-idol",
+            "price": [
+              {
+                "item": "item.nectar",
+                "amount": 450
+              }
+            ],
+            "stock": 2,
+            "restockTicks": 4800
+          },
+          {
+            "item": "item.royal-crest",
+            "price": [
+              {
+                "item": "item.nectar",
+                "amount": 500
+              }
+            ],
+            "stock": 2,
+            "restockTicks": 4800
+          },
+          {
+            "item": "item.moonwell-chalice",
+            "price": [
+              {
+                "item": "item.nectar",
+                "amount": 400
               }
             ],
             "stock": 2,
@@ -1183,22 +1216,55 @@
             "restockTicks": 4800
           },
           {
-            "item": "item.reaper-mandible",
+            "item": "item.warcaller-standard",
             "price": [
               {
                 "item": "item.nectar",
-                "amount": 900
+                "amount": 500
               }
             ],
             "stock": 2,
             "restockTicks": 4800
           },
           {
-            "item": "item.canopy-aegis",
+            "item": "item.broodkeeper-lantern",
             "price": [
               {
                 "item": "item.nectar",
-                "amount": 900
+                "amount": 450
+              }
+            ],
+            "stock": 2,
+            "restockTicks": 4800
+          },
+          {
+            "item": "item.rootbinder-idol",
+            "price": [
+              {
+                "item": "item.nectar",
+                "amount": 450
+              }
+            ],
+            "stock": 2,
+            "restockTicks": 4800
+          },
+          {
+            "item": "item.royal-crest",
+            "price": [
+              {
+                "item": "item.nectar",
+                "amount": 500
+              }
+            ],
+            "stock": 2,
+            "restockTicks": 4800
+          },
+          {
+            "item": "item.moonwell-chalice",
+            "price": [
+              {
+                "item": "item.nectar",
+                "amount": 400
               }
             ],
             "stock": 2,

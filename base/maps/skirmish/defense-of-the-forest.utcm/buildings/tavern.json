@@ -63,6 +63,18 @@
         "price": [],
         "stock": 1,
         "restockTicks": 0
+      },
+      {
+        "item": "unit.lanes.herald",
+        "price": [],
+        "stock": 1,
+        "restockTicks": 0
+      },
+      {
+        "item": "unit.lanes.shellwarden",
+        "price": [],
+        "stock": 1,
+        "restockTicks": 0
       }
     ]
   }

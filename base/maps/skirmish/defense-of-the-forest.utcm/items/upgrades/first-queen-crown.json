@@ -1,0 +1,7 @@
+{
+  "id": "item.first-queen-crown",
+  "recipe": [
+    "item.warcaller-standard",
+    "item.lanes.crest-of-the-glade"
+  ]
+}

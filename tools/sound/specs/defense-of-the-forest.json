@@ -183,6 +183,38 @@
     "note": "Heartwood Clash",
     "file": "base/maps/skirmish/defense-of-the-forest.utcm/sounds/music/heartwood-clash.json"
    }
+  },
+  {
+   "name": "dotf-west-mega",
+   "kind": "line",
+   "line": "line.defense-of-the-forest.west-mega",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/audio/lines/west-mega",
+   "id": "asset.audio.line.defense-of-the-forest.west-mega",
+   "title": "Defense of the Forest: west-mega",
+   "speaker": "speaker.lanes.forest",
+   "tags": "[thunderous]",
+   "model": "eleven_v3",
+   "settings": {
+    "stability": 0.5,
+    "speed": 1.1
+   },
+   "takes": 1
+  },
+  {
+   "name": "dotf-east-mega",
+   "kind": "line",
+   "line": "line.defense-of-the-forest.east-mega",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/audio/lines/east-mega",
+   "id": "asset.audio.line.defense-of-the-forest.east-mega",
+   "title": "Defense of the Forest: east-mega",
+   "speaker": "speaker.lanes.forest",
+   "tags": "[thunderous]",
+   "model": "eleven_v3",
+   "settings": {
+    "stability": 0.5,
+    "speed": 1.1
+   },
+   "takes": 1
   }
  ]
 }

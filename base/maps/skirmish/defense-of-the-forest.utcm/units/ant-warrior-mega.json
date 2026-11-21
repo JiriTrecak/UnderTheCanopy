@@ -1,0 +1,21 @@
+{
+  "id": "unit.lanes.ant-warrior-mega",
+  "base": "unit.lanes.ant-warrior",
+  "bounty": [
+    {
+      "item": "item.nectar",
+      "amount": 7
+    }
+  ],
+  "modelScale": 4.32,
+  "body": {
+    "maxHp": 990,
+    "armor": 4,
+    "armorType": "heavy"
+  },
+  "behaviors": {
+    "combat": {
+      "damage": 37
+    }
+  }
+}

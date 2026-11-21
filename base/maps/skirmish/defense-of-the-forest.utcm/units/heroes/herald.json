@@ -1,0 +1,271 @@
+{
+  "id": "unit.lanes.herald",
+  "base": "unit.ants.banneret",
+  "hero": true,
+  "selectionClass": "army",
+  "body": {
+    "maxHp": 660,
+    "armor": 1,
+    "armorType": "hero"
+  },
+  "vision": 18,
+  "creation": null,
+  "supplyCost": 0,
+  "level": 1,
+  "bounty": [
+    {
+      "item": "item.nectar",
+      "amount": 150
+    }
+  ],
+  "modelScale": 2.94,
+  "behaviorSets": [
+    "behavior-set.ground-army"
+  ],
+  "behaviors": {
+    "progression": {
+      "experienceRadius": 20,
+      "levels": [
+        {
+          "experience": 0,
+          "maxHp": 660,
+          "damage": 22,
+          "armor": 1,
+          "maxMana": 300,
+          "cooldownTicks": 72,
+          "healthRegenPerSecond": 1.2,
+          "manaRegenPerSecond": 1.1
+        },
+        {
+          "experience": 160,
+          "maxHp": 730,
+          "damage": 25,
+          "armor": 1,
+          "maxMana": 330,
+          "cooldownTicks": 70,
+          "healthRegenPerSecond": 1.35,
+          "manaRegenPerSecond": 1.18
+        },
+        {
+          "experience": 400,
+          "maxHp": 800,
+          "damage": 28,
+          "armor": 2,
+          "maxMana": 360,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 1.5,
+          "manaRegenPerSecond": 1.26
+        },
+        {
+          "experience": 720,
+          "maxHp": 870,
+          "damage": 31,
+          "armor": 2,
+          "maxMana": 390,
+          "cooldownTicks": 66,
+          "healthRegenPerSecond": 1.65,
+          "manaRegenPerSecond": 1.34
+        },
+        {
+          "experience": 1120,
+          "maxHp": 940,
+          "damage": 34,
+          "armor": 3,
+          "maxMana": 420,
+          "cooldownTicks": 64,
+          "healthRegenPerSecond": 1.8,
+          "manaRegenPerSecond": 1.42
+        },
+        {
+          "experience": 1600,
+          "maxHp": 1010,
+          "damage": 37,
+          "armor": 3,
+          "maxMana": 450,
+          "cooldownTicks": 62,
+          "healthRegenPerSecond": 1.95,
+          "manaRegenPerSecond": 1.5
+        },
+        {
+          "experience": 2160,
+          "maxHp": 1080,
+          "damage": 40,
+          "armor": 4,
+          "maxMana": 480,
+          "cooldownTicks": 60,
+          "healthRegenPerSecond": 2.1,
+          "manaRegenPerSecond": 1.58
+        },
+        {
+          "experience": 2800,
+          "maxHp": 1150,
+          "damage": 43,
+          "armor": 4,
+          "maxMana": 510,
+          "cooldownTicks": 60,
+          "healthRegenPerSecond": 2.25,
+          "manaRegenPerSecond": 1.66
+        },
+        {
+          "experience": 3520,
+          "maxHp": 1220,
+          "damage": 46,
+          "armor": 5,
+          "maxMana": 540,
+          "cooldownTicks": 60,
+          "healthRegenPerSecond": 2.4,
+          "manaRegenPerSecond": 1.74
+        },
+        {
+          "experience": 4320,
+          "maxHp": 1290,
+          "damage": 49,
+          "armor": 5,
+          "maxMana": 570,
+          "cooldownTicks": 60,
+          "healthRegenPerSecond": 2.55,
+          "manaRegenPerSecond": 1.82
+        },
+        {
+          "experience": 5200,
+          "maxHp": 1360,
+          "damage": 52,
+          "armor": 6,
+          "maxMana": 600,
+          "cooldownTicks": 60,
+          "healthRegenPerSecond": 2.7,
+          "manaRegenPerSecond": 1.9
+        }
+      ]
+    },
+    "inventory": {
+      "slots": 4,
+      "pickupRange": 0.75
+    },
+    "combat": {
+      "damage": 22,
+      "damageType": "hero",
+      "range": 6,
+      "cooldownTicks": 72,
+      "aggroRange": 9,
+      "attack": {
+        "windupTicks": 14,
+        "recoveryTicks": 10,
+        "rangeBuffer": 0.375
+      },
+      "projectile": {
+        "speed": 15
+      }
+    },
+    "movement": {
+      "speed": 8
+    },
+    "abilities": {
+      "maxMana": 300,
+      "manaRegenPerSecond": 1.1,
+      "bindings": [
+        {
+          "id": "trail",
+          "ability": "ability.ants.trail",
+          "initialRank": 0,
+          "controls": [
+            "player",
+            "ai",
+            "scenario"
+          ],
+          "command": {
+            "hotkey": "Q",
+            "column": 1
+          },
+          "learning": {
+            "requiredLevels": [
+              1,
+              3,
+              5
+            ]
+          },
+          "ai": {
+            "preference": "wounded-ally",
+            "intervalTicks": 40,
+            "threatRadius": 10
+          }
+        },
+        {
+          "id": "alarm",
+          "ability": "ability.ants.alarm",
+          "initialRank": 0,
+          "controls": [
+            "player",
+            "ai",
+            "scenario"
+          ],
+          "command": {
+            "hotkey": "W",
+            "column": 2
+          },
+          "learning": {
+            "requiredLevels": [
+              1,
+              3,
+              5
+            ]
+          },
+          "ai": {
+            "preference": "enemy",
+            "intervalTicks": 20,
+            "threatRadius": 5
+          }
+        },
+        {
+          "id": "frenzy",
+          "ability": "ability.ants.frenzy",
+          "initialRank": 0,
+          "controls": [
+            "player",
+            "ai",
+            "scenario"
+          ],
+          "command": {
+            "hotkey": "E",
+            "column": 3
+          },
+          "learning": {
+            "requiredLevels": [
+              1,
+              3,
+              5
+            ]
+          },
+          "ai": {
+            "preference": "enemy",
+            "intervalTicks": 20
+          }
+        },
+        {
+          "id": "guard",
+          "ability": "ability.ants.guard",
+          "initialRank": 0,
+          "controls": [
+            "player",
+            "ai",
+            "scenario"
+          ],
+          "command": {
+            "hotkey": "R",
+            "column": 4
+          },
+          "learning": {
+            "requiredLevels": [
+              6,
+              8
+            ]
+          },
+          "ai": {
+            "preference": "enemy",
+            "intervalTicks": 20
+          }
+        }
+      ]
+    }
+  }
+}

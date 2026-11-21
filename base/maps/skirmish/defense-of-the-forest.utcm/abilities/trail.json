@@ -1,0 +1,112 @@
+{
+  "id": "ability.ants.trail",
+  "activation": "targeted",
+  "persistent": {
+    "durationTicks": 480,
+    "intervalTicks": 20,
+    "anchor": "point",
+    "endsWithCaster": false,
+    "upkeepMana": 0,
+    "toggle": false
+  },
+  "ranks": [
+    {
+      "stride": 250
+    },
+    {
+      "stride": 350
+    },
+    {
+      "stride": 450
+    }
+  ],
+  "targeting": {
+    "kind": "point",
+    "radius": 3,
+    "alive": true,
+    "visible": true,
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "range": 9,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 8,
+    "recoverTicks": 6,
+    "cost": {
+      "resource": "mana",
+      "amount": 60,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 600,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "status",
+      "target": "target",
+      "id": "trailed",
+      "amount": 30,
+      "polarity": "positive",
+      "dispel": true,
+      "rankedModifiers": {
+        "moveSpeedPermille": {
+          "rankParameter": "stride"
+        }
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.ability-ants-herald-trail",
+    "animations": {
+      "prepare": "cast",
+      "release": "cast",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "windup",
+        "effect": "effect.ants.kit.cast-scent",
+        "event": "accepted",
+        "anchor": "caster",
+        "lifetime": "finite"
+      },
+      {
+        "id": "lay",
+        "effect": "effect.ants.kit.trail-lay",
+        "event": "released",
+        "anchor": "target",
+        "lifetime": "finite"
+      },
+      {
+        "id": "zone",
+        "effect": "effect.ants.kit.trail",
+        "event": "released",
+        "anchor": "target",
+        "lifetime": "finite"
+      },
+      {
+        "id": "trailed",
+        "effect": "effect.ants.kit.trailed",
+        "event": "statusApplied",
+        "anchor": "target",
+        "lifetime": "status",
+        "statusId": "trailed"
+      }
+    ]
+  }
+}

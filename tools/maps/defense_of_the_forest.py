@@ -158,6 +158,10 @@ UPGRADES = [
     ('item.worldroot-heart', ['item.lanes.heartwood-ward', 'item.mossweave-wraps']),
     ('item.deep-moon-scepter', ['item.lanes.moonglass-chalice', 'item.firefly-pendant']),
     ('item.winter-heart', ['item.lanes.heartwood-ward', 'item.barkguard']),
+    ('item.canopy-aegis', ['item.amber-carapace', 'item.lanes.crest-of-the-glade']),
+    ('item.first-queen-crown', ['item.warcaller-standard', 'item.lanes.crest-of-the-glade']),
+    ('item.endless-brood-banner', ['item.warcaller-standard', 'item.lanes.stormstep-spurs']),
+    ('item.amber-hourglass', ['item.lanes.moonglass-chalice', 'item.rootbinder-idol']),
 ]
 UPGRADE_TEXT = {
     'item.reaper-mandible': 'Thornblade + Crest of the Glade. +18 damage. Every fourth attack cleaves.',
@@ -165,6 +169,10 @@ UPGRADE_TEXT = {
     'item.worldroot-heart': 'Heartwood Ward + Mossweave Wraps. +450 health, regeneration. Activate: heal.',
     'item.deep-moon-scepter': 'Moonglass Chalice + Firefly Pendant. +220 mana, regeneration, shorter cooldowns.',
     'item.winter-heart': 'Heartwood Ward + Barkguard. +180 health. Aura: enemies slowed. Activate: frost.',
+    'item.canopy-aegis': 'Amber Carapace + Crest of the Glade. +5 armor. Activate: shield nearby allies.',
+    'item.first-queen-crown': 'Warcaller Standard + Crest of the Glade. +150 health. Aura: allies hit harder, +2 armor.',
+    'item.endless-brood-banner': 'Warcaller Standard + Stormstep Spurs. Aura: faster attacks. Activate: unstoppable.',
+    'item.amber-hourglass': 'Moonglass Chalice + Rootbinder Idol. +100 mana. Activate: cooldowns run on.',
 }
 RECIPE_TEXT = {
     'thornblade': ('Thornblade', 'Thornband + Barkguard. +10 damage, life steal.'),
@@ -173,6 +181,10 @@ RECIPE_TEXT = {
     'stormstep-spurs': ('Stormstep Spurs', 'Quickstep Spurs + Thornband. Faster moves and attacks.'),
     'crest-of-the-glade': ('Crest of the Glade', 'Thornband + Barkguard + Heartseed. +12 damage, +4 armor, +180 health.'),
 }
+# The hidden shops in the south jungles: the forest's tier-2 pieces, parts of the great ones.
+HIDDEN_WARES = [('item.predator-talon', 400), ('item.ancient-heartwood', 400), ('item.amber-carapace', 450),
+                ('item.stormwing-spurs', 450), ('item.warcaller-standard', 500), ('item.broodkeeper-lantern', 450),
+                ('item.rootbinder-idol', 450), ('item.royal-crest', 500), ('item.moonwell-chalice', 400)]
 # The base shops: potions and every recipe's parts.
 BASE_WARES = [('item.resin-salve', 75), ('item.moon-dew', 75), ('item.restoration-draught', 250),
               ('item.thornband', 150), ('item.barkguard', 150), ('item.heartseed', 175),
@@ -276,12 +288,26 @@ NEW_HEROES = [
                                         'bloom2': ('/onRelease/1/amount', [10, 15, 20])}),
         ('ability.beetles.bulwark-pulse', {'shield': (None, [200, 300])}),
     ]),
+    ('unit.lanes.herald', 'unit.ants.banneret', 'unit.ants.royal-alchemist', 1.4, [
+        ('ability.ants.trail', {'stride': ('/onRelease/0/modifiers/moveSpeedPermille', [250, 350, 450])}),
+        ('ability.ants.alarm', {'fury': ('/onRelease/0/modifiers/damagePermille', [200, 275, 350])}),
+        ('ability.ants.frenzy', {'rage': ('/triggers/0/operations/0/modifiers/damagePermille', [40, 60, 80])}),
+        ('ability.ants.guard', None),
+    ]),
+    ('unit.lanes.shellwarden', 'unit.beetles.warden', 'unit.ants.marshal', 1.35, [
+        ('ability.beetles.barrier-field', {'upkeep': (None, [2, 1, 1])}),
+        ('ability.beetles.lock-shields', {'armor': (None, [4, 7, 10]), 'pierce': (None, [700, 550, 400])}),
+        ('ability.beetles.armor-breaker', {'armor': (None, [-2, -3, -4])}),
+        ('ability.beetles.furnace-plating', None),
+    ]),
 ]
 NEW_HERO_TEXT = {
     'unit.lanes.reaver': ('The Reaver', 'Brawler. Charges in, swallows prey, sheds its wounds.'),
     'unit.lanes.thornblade': ('Thornblade', 'Assassin. Poisons, scatters and hunts the mighty.'),
     'unit.lanes.arcwright': ('Arcwright', 'Caster. Chains lightning, slows, shells from afar.'),
     'unit.lanes.root-seer': ('Root Seer', 'Support. Heals, slows the foe, shields friends.'),
+    'unit.lanes.herald': ('The Herald', 'Support. Lays swift trails, rallies and drives the swarm.'),
+    'unit.lanes.shellwarden': ('Shellwarden', 'Tank. Walls off arrows, locks its shell, cracks armor.'),
 }
 
 
@@ -361,6 +387,13 @@ def content():
         stats = ranged if bounty == 30 else melee
         files[f'units/{cid.split(".")[-1]}.json'] = {'id': cid, 'base': base, 'creation': None,
                                                       'supplyCost': 0, 'bounty': nectar(bounty), **stats}
+        # The mega of its kind, once every barracks of the enemy has fallen.
+        files[f'units/{cid.split(".")[-1]}-mega.json'] = {
+            'id': cid + '-mega', 'base': cid, 'bounty': nectar(bounty // 3),
+            'modelScale': round(base_value(base, 'modelScale', 1.0) * 1.35, 3),
+            'body': dict(stats['body'], maxHp=stats['body']['maxHp'] * 22 // 10,
+                         armor=stats['body']['armor'] + 2),
+            'behaviors': {'combat': {'damage': stats['behaviors']['combat']['damage'] + 18}}}
         # The elite of its kind, once the enemy's barracks of that lane fall.
         files[f'units/{cid.split(".")[-1]}-elite.json'] = {
             'id': cid + '-elite', 'base': cid, 'bounty': nectar(bounty // 2),
@@ -464,6 +497,12 @@ def content():
         'building.lanes.east-melee-barracks.description': 'Break it: your melee fighters in this lane turn elite.',
         'building.lanes.east-ranged-barracks.name': 'Bolter Lodge',
         'building.lanes.east-ranged-barracks.description': 'Break it: your ranged fighters in this lane turn elite.',
+        'unit.lanes.ant-warrior-mega.name': 'Mega Warrior', 'unit.lanes.ant-warrior-mega.description': 'Lane giant.',
+        'unit.lanes.ant-spitter-mega.name': 'Mega Spitter', 'unit.lanes.ant-spitter-mega.description': 'Lane giant.',
+        'unit.lanes.beetle-shield-mega.name': 'Mega Shieldbearer', 'unit.lanes.beetle-shield-mega.description': 'Lane giant.',
+        'unit.lanes.beetle-bolter-mega.name': 'Mega Bolter', 'unit.lanes.beetle-bolter-mega.description': 'Lane giant.',
+        'line.defense-of-the-forest.west-mega': 'The West marches its giants!',
+        'line.defense-of-the-forest.east-mega': 'The East marches its giants!',
         'unit.lanes.ant-warrior-elite.name': 'Elite Warrior', 'unit.lanes.ant-warrior-elite.description': 'Lane fighter.',
         'unit.lanes.ant-spitter-elite.name': 'Elite Spitter', 'unit.lanes.ant-spitter-elite.description': 'Lane archer.',
         'unit.lanes.beetle-shield-elite.name': 'Elite Shieldbearer',
@@ -680,9 +719,7 @@ def entities():
         out.append(placement(f'{side}.lake-shop', 'building.neutral.merchant', mirror(LAKE_SHOP), 'none',
                              initialState={'construction': 'complete', 'wares': [
                                  {'item': i, 'price': nectar(p), 'stock': 2, 'restockTicks': 4800}
-                                 for i, p in (('item.predator-talon', 400), ('item.ancient-heartwood', 400),
-                                              ('item.amber-carapace', 450), ('item.stormwing-spurs', 450),
-                                              ('item.reaper-mandible', 900), ('item.canopy-aegis', 900))]}))
+                                 for i, p in HIDDEN_WARES]}))
     return out
 
 

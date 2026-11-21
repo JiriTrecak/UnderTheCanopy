@@ -1,0 +1,21 @@
+{
+  "id": "unit.lanes.beetle-bolter-mega",
+  "base": "unit.lanes.beetle-bolter",
+  "bounty": [
+    {
+      "item": "item.nectar",
+      "amount": 10
+    }
+  ],
+  "modelScale": 3.213,
+  "body": {
+    "maxHp": 660,
+    "armor": 2,
+    "armorType": "light"
+  },
+  "behaviors": {
+    "combat": {
+      "damage": 39
+    }
+  }
+}
