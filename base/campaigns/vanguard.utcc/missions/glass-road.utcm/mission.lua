@@ -57,7 +57,7 @@ local SPILLS = { { 14, 328 }, { 38, 341 }, { 62, 330 }, { 85, 344 }, { 110, 334 
 local ROUTE = { { 14, 334 }, { 60, 336 }, { 110, 340 }, { 160, 338 }, { 200, 346 }, { 236, 348 }, { 262, 336 }, { 292, 332 }, { 322, 330 }, { 352, 322 }, { 378, 306 }, { 396, 290 }, { 400, 272 }, { 412, 244 }, { 434, 220 } }  -- the last before the station gate
 local CARAVANS = 6
 -- The station's own guard, by name: in the closing they stand back.
-local STAND_BACK = { "vosk", "station.shield.0", "station.shield.1", "station.shield.2", "station.bolter.0", "station.bolter.1", "station.bolter.2", "station.juggernaut.0", "station.warden.0" }
+local STAND_BACK = { "vosk", "station.shield.0", "station.shield.1", "station.bolter.0", "station.bolter.1", "station.warden.0" }
 local AMBUSHES = 3
 local HEROES = { "queen", "oleander", "korrath" }
 

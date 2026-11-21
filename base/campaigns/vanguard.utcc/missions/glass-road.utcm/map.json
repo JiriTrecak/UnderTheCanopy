@@ -570,32 +570,6 @@
       }
     },
     {
-      "id": "station.arc.1",
-      "definition": "building.beetles.arc-tower",
-      "owner": "player.2",
-      "position": {
-        "x": 477.5,
-        "y": 145.5
-      },
-      "rotation": 0.0,
-      "initialState": {
-        "construction": "complete"
-      }
-    },
-    {
-      "id": "station.arc.2",
-      "definition": "building.beetles.arc-tower",
-      "owner": "player.2",
-      "position": {
-        "x": 435.5,
-        "y": 109.5
-      },
-      "rotation": 0.0,
-      "initialState": {
-        "construction": "complete"
-      }
-    },
-    {
       "id": "vosk",
       "definition": "unit.beetles.coilkeeper",
       "owner": "player.2",
@@ -629,16 +603,6 @@
       "rotation": 180
     },
     {
-      "id": "station.shield.2",
-      "definition": "unit.beetles.shieldbearer",
-      "owner": "player.2",
-      "position": {
-        "x": 426,
-        "y": 102
-      },
-      "rotation": 180
-    },
-    {
       "id": "station.bolter.0",
       "definition": "unit.beetles.bolter",
       "owner": "player.2",
@@ -655,26 +619,6 @@
       "position": {
         "x": 458,
         "y": 160
-      },
-      "rotation": 180
-    },
-    {
-      "id": "station.bolter.2",
-      "definition": "unit.beetles.bolter",
-      "owner": "player.2",
-      "position": {
-        "x": 456,
-        "y": 104
-      },
-      "rotation": 180
-    },
-    {
-      "id": "station.juggernaut.0",
-      "definition": "unit.beetles.juggernaut",
-      "owner": "player.2",
-      "position": {
-        "x": 444,
-        "y": 154
       },
       "rotation": 180
     },
@@ -962,16 +906,6 @@
       "position": {
         "x": 400,
         "y": 292
-      },
-      "rotation": 270
-    },
-    {
-      "id": "outpost.east.juggernaut.4",
-      "definition": "unit.beetles.juggernaut",
-      "owner": "player.5",
-      "position": {
-        "x": 396,
-        "y": 286
       },
       "rotation": 270
     },
@@ -1975,7 +1909,7 @@
           "rebuild": false,
           "waves": [
             {
-              "every": 240,
+              "every": 300,
               "from": "trained",
               "target": {
                 "region": "camp"
@@ -1991,7 +1925,7 @@
                 }
               ],
               "grow": {
-                "every": 4,
+                "every": 5,
                 "unit": "unit.beetles.breacher",
                 "count": 1
               }

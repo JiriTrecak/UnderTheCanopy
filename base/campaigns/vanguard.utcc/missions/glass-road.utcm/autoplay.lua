@@ -51,7 +51,7 @@ wait_objective("speak", 60)
 -- 4. The Queen goes home while the army breaks in: her fall would lose it all. The gate,
 --    then straight for the War Lodge (its garrison stops coming back), the Bastion.
 keep("queen", 112, 420)
-mass(42, 6 * 60)
+mass(36, 4 * 60)
 go(400, 270)
 go(439, 226)
 attack("station.gate")
@@ -67,12 +67,13 @@ end
 keep("queen", 412, 236)
 -- Inside, the army walks through the yard to each building in turn, reinforcements
 -- following behind a standing push.
-push(450, 150, 20)
+push(430, 100, 20)
 while alive("station.alembic") ~= false do
   go(450, 150)
   go(430, 100)
   attack("station.alembic")
 end
+push(456, 100, 20)
 while alive("station.bastion") ~= false do
   go(450, 140)
   go(452, 100)

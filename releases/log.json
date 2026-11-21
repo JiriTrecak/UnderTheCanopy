@@ -114,7 +114,8 @@
       "Founding has a new, larger map: a morning glade by a clear stream, a waterfall into a ravine, and many more places to explore.",
       "Founding now plays under a dramatic golden morning.",
       "The Glass Road has a new, larger map by night: a causeway over the river, glass machines humming in the dark, and a beetle station that defends itself.",
-      "The Glass Road: moonlit night, lantern-lit camp, glowing beetle glass and misty water."
+      "The Glass Road: moonlit night, lantern-lit camp, glowing beetle glass and misty water.",
+      "The Glass Road's beetle station is easier to break."
     ],
     "fixed": [
       "Changing a map's weather or time of day in the editor no longer resets its atmosphere.",

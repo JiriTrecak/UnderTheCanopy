@@ -1178,15 +1178,13 @@ def mission_section(c):
     P['gate_reset'] = [ramp_foot[0], ramp_foot[1] + 18]
     for k, at in enumerate(((GATE[0] - 22, GATE[1] - 8), (GATE[0] + 22, GATE[1] - 8))):
         building(f'station.tower.{k}', 'building.beetles.hornwatch', s(at, 3), owner='player.2')
-    for k, at in enumerate(((GATE[0] - 10, GATE[1] - 30), (GATE[0] + 34, GATE[1] - 44), (CONDENSER[0] + 6, CONDENSER[1] + 34))):
+    for k, at in enumerate(((GATE[0] - 10, GATE[1] - 30),)):
         building(f'station.arc.{k}', 'building.beetles.arc-tower', s(at, 3), owner='player.2')
     unit('vosk', 'unit.beetles.coilkeeper', s([CONDENSER[0] + 14, CONDENSER[1] + 20], 2), owner='player.2', rot=180,
          initialState={'experience': 1120})
     guard = [('shield', 'shieldbearer', (GATE[0] - 8, GATE[1] - 22)), ('shield', 'shieldbearer', (GATE[0] + 8, GATE[1] - 22)),
-             ('shield', 'shieldbearer', (CONDENSER[0] - 4, CONDENSER[1] + 26)),
              ('bolter', 'bolter', (GATE[0] - 14, GATE[1] - 30)), ('bolter', 'bolter', (GATE[0] + 14, GATE[1] - 30)),
-             ('bolter', 'bolter', (CONDENSER[0] + 26, CONDENSER[1] + 28)),
-             ('juggernaut', 'juggernaut', (GATE[0], GATE[1] - 36)), ('warden', 'warden', (CONDENSER[0] - 6, CONDENSER[1] + 14))]
+             ('warden', 'warden', (CONDENSER[0] - 6, CONDENSER[1] + 14))]
     counts = {}
     stand_back = ['vosk']
     for role, kind, at in guard:
@@ -1226,8 +1224,8 @@ def mission_section(c):
     building('outpost.west.arc', 'building.beetles.arc-tower', s([OUTPOST_W[0] + 16, OUTPOST_W[1] - 14], 3),
              owner='player.5')
     outpost('east', OUTPOST_E, [(OUTPOST_E[0] - 18, OUTPOST_E[1] - 4), (OUTPOST_E[0] + 18, OUTPOST_E[1] - 4)],
-            [(-8, 2, 'shieldbearer'), (8, 2, 'shieldbearer'), (-4, -8, 'bolter'), (4, -8, 'bolter'),
-             (0, -14, 'juggernaut')], (OUTPOST_E[0] + 34, OUTPOST_E[1] + 22))
+            [(-8, 2, 'shieldbearer'), (8, 2, 'shieldbearer'), (-4, -8, 'bolter'), (4, -8, 'bolter')],
+            (OUTPOST_E[0] + 34, OUTPOST_E[1] + 22))
     building('outpost.east.arc', 'building.beetles.arc-tower', s([OUTPOST_E[0], OUTPOST_E[1] - 16], 3),
              owner='player.5')
 
@@ -1334,8 +1332,8 @@ def mission_section(c):
     players = old['players']
     for pl in players:
         for wave in pl.get('ai', {}).get('waves', []):
-            wave['every'] = 240
-            wave.setdefault('grow', {})['every'] = 4
+            wave['every'] = 300
+            wave.setdefault('grow', {})['every'] = 5
             wave['target'] = {'region': 'camp'}
     section = {'objectives': old['objectives'], 'players': players, 'regions': regions, 'cameras': cameras}
     base_list = [{'id': f'base.{k}', 'kind': 'expansion', 'x': b[0], 'z': b[1], 'turn': 'w' if k == 'camp' else 'n',
