@@ -1,0 +1,7 @@
+{
+  "id": "item.winter-heart",
+  "recipe": [
+    "item.lanes.heartwood-ward",
+    "item.barkguard"
+  ]
+}

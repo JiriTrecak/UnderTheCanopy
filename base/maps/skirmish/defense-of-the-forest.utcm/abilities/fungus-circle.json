@@ -1,0 +1,121 @@
+{
+  "id": "ability.ants.fungus-circle",
+  "activation": "targeted",
+  "persistent": {
+    "durationTicks": 400,
+    "intervalTicks": 40,
+    "anchor": "point",
+    "endsWithCaster": false,
+    "upkeepMana": 0,
+    "toggle": false
+  },
+  "ranks": [
+    {
+      "bloom": 10,
+      "bloom2": 10
+    },
+    {
+      "bloom": 15,
+      "bloom2": 15
+    },
+    {
+      "bloom": 20,
+      "bloom2": 20
+    }
+  ],
+  "targeting": {
+    "kind": "point",
+    "radius": 3,
+    "alive": true,
+    "visible": true,
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "range": 7,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 10,
+    "recoverTicks": 6,
+    "cost": {
+      "resource": "mana",
+      "amount": 90,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 800,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "heal",
+      "target": "target",
+      "filter": {
+        "maxLevel": 4
+      },
+      "amount": {
+        "rankParameter": "bloom"
+      }
+    },
+    {
+      "op": "heal",
+      "target": "target",
+      "filter": {
+        "heroes": true
+      },
+      "amount": {
+        "rankParameter": "bloom2"
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.ability-ants-gardener-fungus-circle",
+    "animations": {
+      "prepare": "cast",
+      "release": "cast",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "windup",
+        "effect": "effect.ants.kit.cast-scent",
+        "event": "accepted",
+        "anchor": "caster",
+        "lifetime": "finite"
+      },
+      {
+        "id": "grow",
+        "effect": "effect.ants.kit.fungus-grow",
+        "event": "released",
+        "anchor": "target",
+        "lifetime": "finite"
+      },
+      {
+        "id": "zone",
+        "effect": "effect.ants.kit.fungus",
+        "event": "released",
+        "anchor": "target",
+        "lifetime": "finite"
+      },
+      {
+        "id": "heal",
+        "effect": "effect.ants.kit.fungus-heal",
+        "event": "healed",
+        "anchor": "target",
+        "lifetime": "finite"
+      }
+    ]
+  }
+}

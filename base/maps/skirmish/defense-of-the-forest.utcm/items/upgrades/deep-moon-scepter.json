@@ -1,0 +1,7 @@
+{
+  "id": "item.deep-moon-scepter",
+  "recipe": [
+    "item.lanes.moonglass-chalice",
+    "item.firefly-pendant"
+  ]
+}

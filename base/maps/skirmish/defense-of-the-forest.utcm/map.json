@@ -1709,7 +1709,11 @@
   "landscape": {
     "environment": {
       "hour": 15.5,
-      "playing": false
+      "playing": false,
+      "atmosphere": "atmosphere.defense-of-the-forest",
+      "weather": {
+        "kind": "enchantedForest"
+      }
     }
   },
   "playerStarts": [

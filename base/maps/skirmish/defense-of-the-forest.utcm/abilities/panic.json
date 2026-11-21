@@ -1,0 +1,105 @@
+{
+  "id": "ability.ants.panic",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "fear": 80,
+      "heroFear": 40
+    },
+    {
+      "fear": 110,
+      "heroFear": 55
+    },
+    {
+      "fear": 140,
+      "heroFear": 70
+    }
+  ],
+  "targeting": {
+    "kind": "point",
+    "radius": 3,
+    "alive": true,
+    "visible": true,
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "range": 8,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 10,
+    "recoverTicks": 6,
+    "cost": {
+      "resource": "mana",
+      "amount": 100,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 1200,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "status",
+      "target": "target",
+      "id": "panicked",
+      "amount": {
+        "rankParameter": "fear"
+      },
+      "heroDuration": {
+        "rankParameter": "heroFear"
+      },
+      "polarity": "negative",
+      "dispel": true,
+      "disarm": true,
+      "silence": true,
+      "modifiers": {
+        "moveSpeedPermille": -200
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.ability-ants-herald-panic",
+    "animations": {
+      "prepare": "cast",
+      "release": "cast",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "windup",
+        "effect": "effect.ants.kit.cast-scent",
+        "event": "accepted",
+        "anchor": "caster",
+        "lifetime": "finite"
+      },
+      {
+        "id": "cloud",
+        "effect": "effect.ants.kit.panic",
+        "event": "released",
+        "anchor": "target",
+        "lifetime": "finite"
+      },
+      {
+        "id": "panicked",
+        "effect": "effect.ants.kit.panicked",
+        "event": "statusApplied",
+        "anchor": "target",
+        "lifetime": "status",
+        "statusId": "panicked"
+      }
+    ]
+  }
+}

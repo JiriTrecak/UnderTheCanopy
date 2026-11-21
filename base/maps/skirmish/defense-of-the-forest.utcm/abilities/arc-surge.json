@@ -1,0 +1,96 @@
+{
+  "id": "ability.beetles.arc-surge",
+  "activation": "targeted",
+  "delivery": {
+    "kind": "chain",
+    "bounces": {
+      "rankParameter": "hits"
+    },
+    "radius": 4,
+    "intervalTicks": 4,
+    "retentionPermille": 800,
+    "skipFullHealth": false
+  },
+  "ranks": [
+    {
+      "hits": 3,
+      "damage": 55
+    },
+    {
+      "hits": 5,
+      "damage": 75
+    },
+    {
+      "hits": 7,
+      "damage": 95
+    }
+  ],
+  "targeting": {
+    "kind": "unit",
+    "alive": true,
+    "visible": true,
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "range": 9,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 10,
+    "recoverTicks": 8,
+    "cost": {
+      "resource": "mana",
+      "amount": 80,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 440,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": {
+        "rankParameter": "damage"
+      },
+      "damageType": "spell"
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.ability-beetles-arcwright-arc",
+    "animations": {
+      "prepare": "cast",
+      "release": "cast",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "windup",
+        "effect": "effect.beetles.cast.arc",
+        "event": "accepted",
+        "anchor": "caster",
+        "lifetime": "finite"
+      },
+      {
+        "id": "hop",
+        "effect": "effect.beetles.arc-surge-hop",
+        "event": "impact",
+        "anchor": "target",
+        "lifetime": "finite"
+      }
+    ]
+  }
+}

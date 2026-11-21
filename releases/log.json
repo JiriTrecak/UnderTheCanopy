@@ -49,7 +49,8 @@
       "Maps can bring their own units, buildings, items and Lua rules.",
       "Taverns: hire a hero from a neutral building.",
       "Item recipes: carry the parts and they combine.",
-      "Computer players can play hero maps: hire, push lanes, retreat, shop."
+      "Computer players can play hero maps: hire, push lanes, retreat, shop.",
+      "Defense of the Forest: four new heroes in the tavern, upgrade lines for recipes, and the forest calls out first blood, kill streaks and fallen towers."
     ],
     "improved": [
       "Big battles run steadier: the simulation and falling bodies get priority, and settled bodies cost nothing",
@@ -121,7 +122,8 @@
       "The Glass Road has a new, larger map by night: a causeway over the river, glass machines humming in the dark, and a beetle station that defends itself.",
       "The Glass Road: moonlit night, lantern-lit camp, glowing beetle glass and misty water.",
       "The Glass Road's beetle station is easier to break.",
-      "Large stones and boulders now block movement; pebbles and small stones don't."
+      "Large stones and boulders now block movement; pebbles and small stones don't.",
+      "Defense of the Forest: a river valley, a boss pit, jungles of trees, barracks and elite waves, and a warm afternoon light."
     ],
     "fixed": [
       "Changing a map's weather or time of day in the editor no longer resets its atmosphere.",

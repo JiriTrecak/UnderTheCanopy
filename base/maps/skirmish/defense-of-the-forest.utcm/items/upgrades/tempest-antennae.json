@@ -1,0 +1,7 @@
+{
+  "id": "item.tempest-antennae",
+  "recipe": [
+    "item.lanes.stormstep-spurs",
+    "item.firefly-pendant"
+  ]
+}

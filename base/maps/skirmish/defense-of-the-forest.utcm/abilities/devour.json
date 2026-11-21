@@ -1,0 +1,107 @@
+{
+  "id": "ability.ants.devour",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "heal": 200,
+      "bite": 25
+    },
+    {
+      "heal": 300,
+      "bite": 35
+    },
+    {
+      "heal": 400,
+      "bite": 45
+    }
+  ],
+  "targeting": {
+    "kind": "unit",
+    "alive": true,
+    "visible": true,
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "range": 2,
+    "outOfRange": "reject",
+    "filter": {
+      "heroes": false,
+      "buildings": false,
+      "locomotion": [
+        "ground"
+      ]
+    }
+  },
+  "cast": {
+    "prepareTicks": 10,
+    "recoverTicks": 10,
+    "cost": {
+      "resource": "mana",
+      "amount": 50,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 800,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "contain",
+      "target": "target",
+      "id": "devoured",
+      "amount": 400,
+      "lifetime": "duration",
+      "capacity": 1,
+      "digestion": {
+        "intervalTicks": 40,
+        "damage": {
+          "rankParameter": "bite"
+        },
+        "damageType": "spell"
+      }
+    },
+    {
+      "op": "heal",
+      "target": "caster",
+      "amount": {
+        "rankParameter": "heal"
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.ability-ants-reaver-devour",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "devour",
+        "effect": "effect.ants.kit.devour",
+        "event": "contained",
+        "anchor": "target",
+        "lifetime": "finite"
+      },
+      {
+        "id": "digest",
+        "effect": "effect.ants.kit.digest",
+        "event": "digested",
+        "anchor": "target",
+        "lifetime": "finite"
+      }
+    ]
+  }
+}

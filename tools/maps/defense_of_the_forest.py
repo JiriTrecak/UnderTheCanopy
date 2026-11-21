@@ -152,6 +152,20 @@ RECIPES = [
     ('crest-of-the-glade', 'item.royal-crest', ['item.thornband', 'item.barkguard', 'item.heartseed'],
      {'itemEffect': {'type': 'equipment', 'damage': 12, 'armor': 4, 'maxHp': 180}}),
 ]
+UPGRADES = [
+    ('item.reaper-mandible', ['item.lanes.thornblade', 'item.lanes.crest-of-the-glade']),
+    ('item.tempest-antennae', ['item.lanes.stormstep-spurs', 'item.firefly-pendant']),
+    ('item.worldroot-heart', ['item.lanes.heartwood-ward', 'item.mossweave-wraps']),
+    ('item.deep-moon-scepter', ['item.lanes.moonglass-chalice', 'item.firefly-pendant']),
+    ('item.winter-heart', ['item.lanes.heartwood-ward', 'item.barkguard']),
+]
+UPGRADE_TEXT = {
+    'item.reaper-mandible': 'Thornblade + Crest of the Glade. +18 damage. Every fourth attack cleaves.',
+    'item.tempest-antennae': 'Stormstep Spurs + Firefly Pendant. +15% attack speed. Every third attack arcs.',
+    'item.worldroot-heart': 'Heartwood Ward + Mossweave Wraps. +450 health, regeneration. Activate: heal.',
+    'item.deep-moon-scepter': 'Moonglass Chalice + Firefly Pendant. +220 mana, regeneration, shorter cooldowns.',
+    'item.winter-heart': 'Heartwood Ward + Barkguard. +180 health. Aura: enemies slowed. Activate: frost.',
+}
 RECIPE_TEXT = {
     'thornblade': ('Thornblade', 'Thornband + Barkguard. +10 damage, life steal.'),
     'heartwood-ward': ('Heartwood Ward', 'Heartseed + Mossweave Wraps. +280 health, regeneration.'),
@@ -179,6 +193,145 @@ def base_value(definition, key, default):
         if isinstance(d, dict) and d.get('id') == definition:
             return d.get(key, default)
     return default
+
+
+def base_document(definition):
+    """A base game document (unit, ability, …) by id."""
+    import glob
+    for f in glob.glob(os.path.join(ROOT, 'base', '**', '*.json'), recursive=True):
+        if '.utcm' in f or '.utcc' in f:
+            continue
+        try:
+            d = json.load(open(f))
+        except ValueError:
+            continue
+        if isinstance(d, dict) and d.get('id') == definition:
+            return d
+    raise KeyError(definition)
+
+
+def ranked(ability, params):
+    """`ability` with more ranks for this map: `params` names each rank parameter with the
+    pointer of the number it replaces (or None for one the ability already has) and its
+    value at every rank."""
+    d = json.loads(json.dumps(base_document(ability)))
+    n = len(next(iter(params.values()))[1])
+    ranks = [dict(d['ranks'][min(i, len(d['ranks']) - 1)]) for i in range(n)]
+    for name, (pointer, values) in params.items():
+        for i, v in enumerate(values):
+            ranks[i][name] = v
+        if pointer:
+            keys = pointer.strip('/').split('/')
+            node = d
+            for k in keys[:-1]:
+                node = node[int(k)] if isinstance(node, list) else node[k]
+            last = keys[-1]
+            if len(keys) > 1 and keys[-2] == 'modifiers':
+                # A status's ranked modifier: `rankedModifiers`, merged over `modifiers`.
+                parent = d
+                for k in keys[:-2]:
+                    parent = parent[int(k)] if isinstance(parent, list) else parent[k]
+                del parent['modifiers'][last]
+                if not parent['modifiers']:
+                    del parent['modifiers']
+                parent.setdefault('rankedModifiers', {})[last] = {'rankParameter': name}
+            elif isinstance(node, list):
+                node[int(last)] = {'rankParameter': name}
+            else:
+                node[last] = {'rankParameter': name}
+    d['ranks'] = ranks
+    return d
+
+
+# The map's own heroes: bodies of the base game with kits of its abilities, ranked for heroes.
+# (hero id, body, levels like, size against the body, [(ability, rank params)]: three basics and
+# an ultimate; params None keeps the ability's own ranks)
+NEW_HEROES = [
+    ('unit.lanes.reaver', 'unit.ants.reaver-queen', 'unit.ants.marshal', 1.1, [
+        ('ability.ants.rampage', {'damage': ('/onRelease/0/amount', [70, 110, 150])}),
+        ('ability.ants.devour', {'heal': ('/onRelease/1/amount', [200, 300, 400]),
+                                 'bite': ('/onRelease/0/digestion/damage', [25, 35, 45])}),
+        ('ability.ants.royal-presence', {'haste': ('/onRelease/0/modifiers/attackSpeedPermille', [100, 150, 200])}),
+        ('ability.ants.molt', {'renew': ('/onRelease/0/scale/permille', [350, 550])}),
+    ]),
+    ('unit.lanes.thornblade', 'unit.ants.thornblade', 'unit.ants.marshal', 1.5, [
+        ('ability.ants.agony', {'linger': (None, [240, 400, 560])}),
+        ('ability.ants.panic', {'fear': ('/onRelease/0/amount', [80, 110, 140]),
+                                'heroFear': ('/onRelease/0/heroDuration', [40, 55, 70])}),
+        ('ability.ants.giant-killer', {'bonus': (None, [15, 25, 35])}),
+        ('ability.ants.mark-prey', None),
+    ]),
+    ('unit.lanes.arcwright', 'unit.beetles.arcwright', 'unit.ants.royal-alchemist', 1.35, [
+        ('ability.beetles.arc-surge', {'hits': (None, [3, 5, 7]), 'damage': (None, [55, 75, 95])}),
+        ('ability.beetles.static-field', {'damage': (None, [10, 15, 20]), 'slow': (None, [-250, -350, -450])}),
+        ('ability.beetles.mend', {'heal': (None, [110, 160, 210])}),
+        ('ability.beetles.broadside', {'blast': ('/onRelease/0/amount', [240, 360])}),
+    ]),
+    ('unit.lanes.root-seer', 'unit.neutral.root-seer', 'unit.ants.royal-alchemist', 1.2, [
+        ('ability.core.holy-light-lite', {'heal': (None, [100, 170, 240]), 'damage': (None, [50, 85, 120]),
+                                          'mana': (None, [25, 35, 45]), 'range': (None, [6, 6, 6]),
+                                          'cooldownTicks': (None, [200, 180, 160])}),
+        ('ability.ants.spore-cloud', {'drag': ('/onRelease/0/modifiers/attackSpeedPermille', [-300, -400, -500])}),
+        ('ability.ants.fungus-circle', {'bloom': ('/onRelease/0/amount', [10, 15, 20]),
+                                        'bloom2': ('/onRelease/1/amount', [10, 15, 20])}),
+        ('ability.beetles.bulwark-pulse', {'shield': (None, [200, 300])}),
+    ]),
+]
+NEW_HERO_TEXT = {
+    'unit.lanes.reaver': ('The Reaver', 'Brawler. Charges in, swallows prey, sheds its wounds.'),
+    'unit.lanes.thornblade': ('Thornblade', 'Assassin. Poisons, scatters and hunts the mighty.'),
+    'unit.lanes.arcwright': ('Arcwright', 'Caster. Chains lightning, slows, shells from afar.'),
+    'unit.lanes.root-seer': ('Root Seer', 'Support. Heals, slows the foe, shields friends.'),
+}
+
+
+def binding_ai(ability):
+    """How the base game's units let the AI cast `ability` (the first that binds it)."""
+    import glob
+    for f in sorted(glob.glob(os.path.join(ROOT, 'base', 'units', '**', '*.json'), recursive=True)):
+        d = json.load(open(f))
+        for x in (d.get('behaviors') or {}).get('abilities', {}).get('bindings', []) or []:
+            if x['ability'] == ability and x.get('ai'):
+                return x['ai']
+    return {'preference': 'enemy', 'intervalTicks': 20}
+
+
+def heroes_of_its_own(files):
+    hotkeys = ['Q', 'W', 'E', 'R']
+    for hero, body, like, scale, kit in NEW_HEROES:
+        b = base_document(body)
+        model = base_document(like)
+        bindings = []
+        for i, (ability, params) in enumerate(kit):
+            if params:
+                doc = ranked(ability, params)
+                files[f'abilities/{ability.split(".")[-1]}.json'] = doc
+                count = len(doc['ranks'])
+            else:
+                count = len(base_document(ability)['ranks'])
+            levels = [1, 3, 5, 7][:count] if i < 3 else [6, 8, 10][:count]
+            ai = binding_ai(ability)
+            bindings.append({'id': ability.split('.')[-1], 'ability': ability, 'initialRank': 0,
+                             'controls': ['player', 'ai', 'scenario'],
+                             'command': {'hotkey': hotkeys[i], 'column': i + 1},
+                             'learning': {'requiredLevels': levels}, 'ai': ai})
+        mb = model['behaviors']
+        levels = mb['progression']['levels']
+        combat = dict(b['behaviors']['combat'])
+        combat['damage'] = levels[0]['damage']
+        combat['damageType'] = 'hero'
+        combat['cooldownTicks'] = levels[0]['cooldownTicks']
+        files[f'units/heroes/{hero.split(".")[-1]}.json'] = {
+            'id': hero, 'base': body, 'hero': True, 'selectionClass': 'army',
+            'body': {'maxHp': levels[0]['maxHp'], 'armor': levels[0]['armor'], 'armorType': 'hero'},
+            'vision': 18, 'creation': None, 'supplyCost': 0, 'level': 1, 'bounty': nectar(150),
+            'modelScale': round(base_value(body, 'modelScale', 1.0) * scale, 3),
+            'behaviorSets': ['behavior-set.ground-army'],
+            'behaviors': {'progression': mb['progression'], 'inventory': mb['inventory'], 'combat': combat,
+                          'movement': {'speed': 8},
+                          'abilities': {'maxMana': levels[0]['maxMana'],
+                                        'manaRegenPerSecond': levels[0]['manaRegenPerSecond'],
+                                        'bindings': bindings}}}
 
 
 def content():
@@ -242,7 +395,8 @@ def content():
     files['buildings/east-heart.json'] = {'id': 'building.lanes.east-heart', 'base': 'building.beetles.great-bastion',
                                           'body': {'maxHp': 6000, 'armor': 5}, 'upgrade': None,
                                           **HEART_ONLY}
-    wares = [{'item': h, 'price': [], 'stock': 1, 'restockTicks': 0} for h in HEROES]
+    heroes_of_its_own(files)
+    wares = [{'item': h, 'price': [], 'stock': 1, 'restockTicks': 0} for h in list(HEROES) + [h[0] for h in NEW_HEROES]]
     files['buildings/tavern.json'] = {'id': 'building.lanes.tavern', 'base': 'building.neutral.merchant',
                                       'shop': {'range': 4, 'wares': wares}}
     files['buildings/fountain.json'] = {'id': 'building.lanes.fountain', 'base': 'building.neutral.sap-spring',
@@ -269,6 +423,9 @@ def content():
     # Recipes: carry the parts (the base shops sell them) and they become one.
     for name, base, parts, extra in RECIPES:
         files[f'items/{name}.json'] = dict({'id': f'item.lanes.{name}', 'base': base, 'recipe': parts}, **extra)
+    # Upgrade lines: two finished pieces become one of the forest's great artifacts.
+    for artifact, parts in UPGRADES:
+        files[f'items/upgrades/{artifact.split(".")[-1]}.json'] = {'id': artifact, 'recipe': parts}
     text = {
         'unit.lanes.wisp.name': 'Wisp', 'unit.lanes.wisp.description': 'Hires a hero at the tavern.',
         'unit.lanes.ant-warrior.name': 'Colony Warrior', 'unit.lanes.ant-warrior.description': 'Lane fighter.',
@@ -280,6 +437,19 @@ def content():
         'building.lanes.tavern.name': 'Tavern', 'building.lanes.tavern.description': 'Hire a hero.',
         'building.lanes.west-tower.name': 'Acid Spire', 'building.lanes.west-tower.description': 'Guards the lane.',
         'building.lanes.east-tower.name': 'Hornwatch', 'building.lanes.east-tower.description': 'Guards the lane.',
+        **{f'{h}.{k}': v for h, (name, line) in NEW_HERO_TEXT.items() for k, v in (('name', name), ('description', line))},
+        **{f'{a}.description': UPGRADE_TEXT[a] for a, _ in UPGRADES},
+        'speaker.lanes.forest': 'The Forest',
+        'line.defense-of-the-forest.first-blood': 'First blood!',
+        'line.defense-of-the-forest.on-the-hunt': 'On the hunt!',
+        'line.defense-of-the-forest.feeding-frenzy': 'Feeding frenzy!',
+        'line.defense-of-the-forest.apex-predator': 'Apex predator!',
+        'line.defense-of-the-forest.west-tower-falls': 'A western spire has fallen.',
+        'line.defense-of-the-forest.east-tower-falls': 'An eastern hornwatch has fallen.',
+        'line.defense-of-the-forest.west-elite': 'The West marches elite.',
+        'line.defense-of-the-forest.east-elite': 'The East marches elite.',
+        'line.defense-of-the-forest.west-slays-the-old-root': 'The West has felled the Old Root!',
+        'line.defense-of-the-forest.east-slays-the-old-root': 'The East has felled the Old Root!',
         'unit.lanes.old-root.name': 'The Old Root', 'unit.lanes.old-root.description': 'Ancient guardian of the pit.',
         'item.lanes.heart-of-the-old-root.name': 'Heart of the Old Root',
         'item.lanes.heart-of-the-old-root.description': 'Once: survive a lethal blow, fully healed.',
@@ -563,7 +733,9 @@ def build(c):
     value = c.call('read_document', document=D)['value']
     value['bases'] = []
     value['playable'] = {'x': 32, 'z': 32, 'width': SIZE - 64, 'height': SIZE - 64}
-    value['landscape'] = {'environment': {'hour': 15.5, 'playing': False}}
+    value['landscape'] = {'environment': {'hour': 15.5, 'playing': False,
+                                          'atmosphere': 'atmosphere.defense-of-the-forest',
+                                          'weather': {'kind': 'enchantedForest'}}}
     value['playerStarts'] = starts()
     value['entities'] = entities() + members
     value['camps'] = camps

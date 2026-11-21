@@ -159,13 +159,55 @@ function on_tick()
   revivals()
 end
 
+-- The forest calls out what happens, with the face of who did it.
+local function announce(portrait, line, seconds)
+  mission.say("speaker.lanes.forest", portrait, "line.defense-of-the-forest." .. line, seconds or 3)
+end
+
+-- A player's first hero (the one who made the kill).
+local function hero_of(player)
+  local heroes = {mission.heroes(player)}
+  return heroes[1]
+end
+
+local function side_name(player)
+  if mission.team(player) == 1 then return "west" end
+  return "east"
+end
+
+local function hero_killed(unit, killer)
+  mission.set("k." .. unit, nil)
+  if not hero_player(killer) then return end
+  local hero = hero_of(killer)
+  if not hero then return end
+  local n = (mission.get("k." .. hero) or 0) + 1
+  mission.set("k." .. hero, n)
+  local face = mission.definition(hero)
+  if not mission.get("first-blood") then
+    mission.set("first-blood", true)
+    announce(face, "first-blood")
+  elseif n == 3 then
+    announce(face, "on-the-hunt")
+  elseif n == 5 then
+    announce(face, "feeding-frenzy")
+  elseif n >= 7 and n % 2 == 1 then
+    announce(face, "apex-predator")
+  end
+end
+
 function on_death(unit, owner, definition, killer, x, y)
   if hero_player(owner) and mission.level(unit) then
     queue_revival(unit, owner)
+    hero_killed(unit, killer)
+  end
+  local fallen = string.match(unit, "^(%a+)%.tower%.")
+  if fallen then
+    announce(definition, fallen .. "-tower-falls")
   end
   -- The Old Root leaves its Heart where it falls.
   if definition == "unit.lanes.old-root" then
     mission.create("item.lanes.heart-of-the-old-root", "none", x, y)
+    if killer then announce(definition, side_name(killer) .. "-slays-the-old-root", 4) end
   end
   -- A barracks falls: the other side's waves down its lane turn elite of its kind.
   local side, lane, role = string.match(unit, "^(%a+)%.barracks%.(%a)%.(%a+)$")
@@ -173,6 +215,7 @@ function on_death(unit, owner, definition, killer, x, y)
     local other = "west"
     if side == "west" then other = "east" end
     mission.set("elite." .. other .. "." .. lane .. "." .. role, true)
+    announce(definition, other .. "-elite")
   end
 end
 

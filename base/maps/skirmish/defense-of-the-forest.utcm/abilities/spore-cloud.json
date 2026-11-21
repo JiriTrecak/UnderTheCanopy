@@ -1,0 +1,108 @@
+{
+  "id": "ability.ants.spore-cloud",
+  "activation": "targeted",
+  "persistent": {
+    "durationTicks": 320,
+    "intervalTicks": 20,
+    "anchor": "point",
+    "endsWithCaster": false,
+    "upkeepMana": 0,
+    "toggle": false
+  },
+  "ranks": [
+    {
+      "drag": -300
+    },
+    {
+      "drag": -400
+    },
+    {
+      "drag": -500
+    }
+  ],
+  "targeting": {
+    "kind": "point",
+    "radius": 3,
+    "alive": true,
+    "visible": true,
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "range": 7,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 10,
+    "recoverTicks": 6,
+    "cost": {
+      "resource": "mana",
+      "amount": 100,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 1000,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "status",
+      "target": "target",
+      "id": "choked",
+      "amount": 30,
+      "polarity": "negative",
+      "dispel": true,
+      "modifiers": {
+        "moveSpeedPermille": -200
+      },
+      "rankedModifiers": {
+        "attackSpeedPermille": {
+          "rankParameter": "drag"
+        }
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.ability-ants-gardener-spore-cloud",
+    "animations": {
+      "prepare": "cast",
+      "release": "cast",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "windup",
+        "effect": "effect.ants.kit.cast-scent",
+        "event": "accepted",
+        "anchor": "caster",
+        "lifetime": "finite"
+      },
+      {
+        "id": "zone",
+        "effect": "effect.ants.kit.spores",
+        "event": "released",
+        "anchor": "target",
+        "lifetime": "finite"
+      },
+      {
+        "id": "choked",
+        "effect": "effect.ants.kit.choked",
+        "event": "statusApplied",
+        "anchor": "target",
+        "lifetime": "status",
+        "statusId": "choked"
+      }
+    ]
+  }
+}

@@ -39,6 +39,30 @@
         "price": [],
         "stock": 1,
         "restockTicks": 0
+      },
+      {
+        "item": "unit.lanes.reaver",
+        "price": [],
+        "stock": 1,
+        "restockTicks": 0
+      },
+      {
+        "item": "unit.lanes.thornblade",
+        "price": [],
+        "stock": 1,
+        "restockTicks": 0
+      },
+      {
+        "item": "unit.lanes.arcwright",
+        "price": [],
+        "stock": 1,
+        "restockTicks": 0
+      },
+      {
+        "item": "unit.lanes.root-seer",
+        "price": [],
+        "stock": 1,
+        "restockTicks": 0
       }
     ]
   }

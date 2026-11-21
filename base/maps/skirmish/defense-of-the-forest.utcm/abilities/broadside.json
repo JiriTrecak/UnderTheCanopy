@@ -1,0 +1,89 @@
+{
+  "id": "ability.beetles.broadside",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "blast": 240
+    },
+    {
+      "blast": 360
+    }
+  ],
+  "targeting": {
+    "kind": "point",
+    "radius": 3,
+    "alive": true,
+    "visible": true,
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "range": 12,
+    "outOfRange": "reject",
+    "includeBuildings": true
+  },
+  "cast": {
+    "prepareTicks": 16,
+    "recoverTicks": 12,
+    "cost": {
+      "resource": "mana",
+      "amount": 80,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 600,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": {
+        "rankParameter": "blast"
+      },
+      "damageType": "siege"
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.ability-beetles-juggernaut-broadside",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "windup",
+        "effect": "effect.beetles.cast.forge",
+        "event": "accepted",
+        "anchor": "caster",
+        "lifetime": "finite"
+      },
+      {
+        "id": "fire",
+        "effect": "effect.beetles.broadside-fire",
+        "event": "released",
+        "anchor": "caster",
+        "lifetime": "finite"
+      },
+      {
+        "id": "impact",
+        "effect": "effect.beetles.broadside",
+        "event": "released",
+        "anchor": "target",
+        "lifetime": "finite"
+      }
+    ]
+  }
+}

@@ -94,6 +94,7 @@ fn main() -> Result<(), String> {
     let ticks_per_second = 40;
     let end = args.minutes * 60 * ticks_per_second;
     let mut last_error = None;
+    let mut last_line = 0;
     while world.tick() < end && world.state().outcome.is_none() {
         world.step();
         let tick = world.tick();
@@ -105,6 +106,22 @@ fn main() -> Result<(), String> {
                 error.as_deref().unwrap_or("")
             );
             last_error = error;
+        }
+        if let Some(d) = world
+            .state()
+            .mission
+            .as_ref()
+            .and_then(|m| m.dialogue.as_ref())
+            && d.id != last_line
+        {
+            last_line = d.id;
+            println!(
+                "[{}] {} ({}): {}",
+                clock(tick),
+                d.speaker,
+                d.portrait.as_str(),
+                d.text
+            );
         }
         if tick % (args.every * ticks_per_second) == 0 {
             report(&world);
