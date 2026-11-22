@@ -1,0 +1,15 @@
+{
+  "id": "item.lanes.bark-grubs",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-bark-grubs",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "consumable",
+    "heal": 0,
+    "charges": 3,
+    "abilities": [
+      "ability.lanes.item-bark-grubs"
+    ]
+  }
+}

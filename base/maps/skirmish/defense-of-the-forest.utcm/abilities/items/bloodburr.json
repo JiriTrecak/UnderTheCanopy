@@ -1,0 +1,75 @@
+{
+  "id": "ability.lanes.item-bloodburr",
+  "activation": "targeted",
+  "ranks": [
+    {}
+  ],
+  "targeting": {
+    "kind": "point",
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": false,
+    "range": 13,
+    "outOfRange": "reject",
+    "radius": 4
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 4,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 400,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": 50,
+      "damageType": "spell"
+    },
+    {
+      "op": "status",
+      "id": "bled",
+      "target": "target",
+      "amount": 200,
+      "polarity": "negative",
+      "dispel": true,
+      "modifiers": {
+        "moveSpeedPermille": -150
+      },
+      "periodic": {
+        "intervalTicks": 40,
+        "damage": 15,
+        "damageType": "spell"
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.item-bloodburr",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": []
+  }
+}

@@ -241,6 +241,8 @@ pub struct Play {
     /// The open command category and page.
     pub menu: Option<String>,
     pub page: usize,
+    /// The shop panel's tab (D207).
+    pub shop_tab: Option<String>,
     screen: Option<Screen>,
     bodies: Vec<Body>,
     /// The map's standing trees as drawn, for picking.
@@ -320,6 +322,7 @@ impl Play {
             mode: Mode::Idle,
             menu: None,
             page: 0,
+            shop_tab: None,
             screen: None,
             bodies: Vec::new(),
             trees: Arc::default(),
@@ -518,10 +521,26 @@ impl Play {
             Mode::Target { source, .. } | Mode::Place { source, .. } => Some(source.clone()),
         };
         if let Some((id, actors)) = source {
-            let alive = self
-                .commands
-                .iter()
-                .any(|c| c.id == id && c.actors == actors && c.enabled());
+            let alive = match id
+                .strip_prefix("item-")
+                .and_then(|n| n.parse::<usize>().ok())
+            {
+                // An item's aimed use stays armed while the item is in its slot (D207).
+                Some(slot) => actors
+                    .first()
+                    .and_then(|&a| self.know.entity(a))
+                    .is_some_and(|e| {
+                        e.magic
+                            .as_ref()
+                            .and_then(|m| m.inventory.as_ref())
+                            .and_then(|i| i.slots.get(slot).copied().flatten())
+                            .is_some()
+                    }),
+                None => self
+                    .commands
+                    .iter()
+                    .any(|c| c.id == id && c.actors == actors && c.enabled()),
+            };
             if !alive {
                 self.mode = Mode::Idle;
             }
@@ -983,18 +1002,11 @@ impl Play {
         let k = &self.know;
         let hit = self.ground_point?;
         let caster = k.entity(*actor)?;
-        let policy = k.catalog.spells.caster(caster.definition())?;
-        let index = policy.bindings.iter().position(|b| &b.id == binding)?;
-        let rank = caster
-            .magic
-            .as_ref()
-            .and_then(|m| m.caster.as_ref())
-            .and_then(|c| c.ranks.get(index).copied())
-            .unwrap_or(0);
+        let (id, rank) = cast_binding(k, caster, binding)?;
         if rank == 0 {
             return None;
         }
-        let ability = &k.content.abilities.abilities[usize::from(policy.bindings[index].ability.0)];
+        let ability = &k.content.abilities.abilities[usize::from(id.0)];
         let value = |a: &canopy_content::abilities::Amount| {
             canopy_sim::abilities::library::value(ability, rank, a) as f32
         };
@@ -1867,6 +1879,9 @@ impl Play {
     }
 
     pub fn item(&mut self, slot: usize, drop: bool) {
+        if !drop && self.aim_item(slot) {
+            return;
+        }
         let k = &self.know;
         let Some(focus) = self.selection.focus().and_then(|id| k.entity(id)) else {
             return;
@@ -1893,6 +1908,62 @@ impl Play {
             }
         };
         self.send(vec![(action, None)]);
+    }
+
+    /// Arms the aimed use of the focused hero's item in `slot` (D207): an item whose use is an
+    /// ability aimed at a unit or a point. Whether it did.
+    fn aim_item(&mut self, slot: usize) -> bool {
+        let k = &self.know;
+        let Some(focus) = self.selection.focus().and_then(|id| k.entity(id)) else {
+            return false;
+        };
+        if !k.controlled(focus) {
+            return false;
+        }
+        let Some(item) = focus
+            .magic
+            .as_ref()
+            .and_then(|m| m.inventory.as_ref())
+            .and_then(|i| i.slots.get(slot).copied().flatten())
+        else {
+            return false;
+        };
+        let Some(ability) = k.catalog.spells.item(item).iter().find_map(|b| {
+            let a = &k.content.abilities.abilities[usize::from(b.ability.0)];
+            (!canopy_sim::abilities::library::passive(a)).then_some(a)
+        }) else {
+            return false;
+        };
+        use canopy_content::abilities::TargetingKind;
+        let unit = match ability.targeting.kind {
+            TargetingKind::Caster => return false,
+            TargetingKind::Unit => true,
+            TargetingKind::Point => false,
+        };
+        let binding = canopy_sim::abilities::bound::item_binding(slot);
+        let actor = focus.id().0;
+        self.mode = Mode::Target {
+            targeting: orders::Targeting::Cast {
+                actor,
+                binding: binding.clone(),
+                unit,
+            },
+            source: (binding, vec![actor]),
+            name: k.catalog.get(item).name.clone(),
+        };
+        self.refresh();
+        true
+    }
+
+    /// Buys `item` from `shop` (the shop panel, D207); the simulation picks the buyer.
+    pub fn buy(&mut self, shop: u32, item: canopy_content::Id) {
+        self.send(vec![(
+            Action::Produce {
+                actor: shop,
+                definition: item,
+            },
+            None,
+        )]);
     }
 
     /// Cancels a production, research or revival entry of the focused building.
@@ -2118,4 +2189,40 @@ fn script_pings(
             }
             _ => None,
         })
+}
+
+/// The ability a cast binding of `caster` names and its rank: one of its definition's, or
+/// `item-<slot>`, the use of the item it carries there (D207).
+pub fn cast_binding(
+    k: &Knowledge,
+    caster: &canopy_sim::view::EntityView,
+    binding: &str,
+) -> Option<(canopy_sim::abilities::AbilityId, u8)> {
+    if let Some(slot) = binding
+        .strip_prefix("item-")
+        .and_then(|n| n.parse::<usize>().ok())
+    {
+        let item = caster
+            .magic
+            .as_ref()?
+            .inventory
+            .as_ref()?
+            .slots
+            .get(slot)
+            .copied()
+            .flatten()?;
+        return k.catalog.spells.item(item).iter().find_map(|b| {
+            let a = &k.content.abilities.abilities[usize::from(b.ability.0)];
+            (!canopy_sim::abilities::library::passive(a)).then_some((b.ability, 1))
+        });
+    }
+    let policy = k.catalog.spells.caster(caster.definition())?;
+    let index = policy.bindings.iter().position(|b| b.id == binding)?;
+    let rank = caster
+        .magic
+        .as_ref()
+        .and_then(|m| m.caster.as_ref())
+        .and_then(|c| c.ranks.get(index).copied())
+        .unwrap_or(0);
+    Some((policy.bindings[index].ability, rank))
 }

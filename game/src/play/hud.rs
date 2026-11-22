@@ -103,6 +103,11 @@ struct Nodes {
     observer_columns: NodeId,
     observer_rows: NodeId,
     observer_footer: NodeId,
+    shop: NodeId,
+    shop_title: NodeId,
+    shop_hint: NodeId,
+    shop_tabs: NodeId,
+    shop_wares: NodeId,
 }
 
 impl Nodes {
@@ -123,6 +128,11 @@ impl Nodes {
             name: find(ui, "hud/dock/selection/copy/name")?,
             stats: find(ui, "hud/dock/selection/copy/stats")?,
             map_stats: find(ui, "hud/dock/selection/copy/map-stats")?,
+            shop: find(ui, "hud/shop")?,
+            shop_title: find(ui, "hud/shop/title")?,
+            shop_hint: find(ui, "hud/shop/hint")?,
+            shop_tabs: find(ui, "hud/shop/tabs")?,
+            shop_wares: find(ui, "hud/shop/wares")?,
             task: find(ui, "hud/dock/selection/copy/task")?,
             task_image: find(ui, "hud/dock/selection/copy/task/icon/image")?,
             task_meter: find(ui, "hud/dock/selection/copy/task/meter")?,
@@ -192,6 +202,9 @@ pub struct Hud {
     /// The map's own stats (D206), shown after damage and armour for units a script gave
     /// them.
     pub map_stats: Vec<canopy_content::map::MapStat>,
+    /// The shop panel's tabs and its wares' shop and item, as drawn (D207).
+    shop_tabs: Vec<String>,
+    shop_wares: Vec<(u32, canopy_content::Id)>,
     /// Map size, for minimap clicks.
     /// The minimap's square on the map: x, z of its corner, its side (cells).
     pub minimap_area: [f32; 3],
@@ -313,6 +326,8 @@ impl Hud {
             palette: Vec::new(),
             players: Vec::new(),
             map_stats: Vec::new(),
+            shop_tabs: Vec::new(),
+            shop_wares: Vec::new(),
             minimap_area: [0.0, 0.0, 1.0],
             minimap_look: false,
             cells: Default::default(),
@@ -416,11 +431,131 @@ impl Hud {
         self.idle(ui, &n, play, &k);
         self.chat(ui, &n, play);
         self.observer(ui, &n, play, &k);
+        self.shop(ui, &n, play, &k);
         if self.minimap {
             let key = ui.image_key("@minimap");
             ui.set_image(n.minimap, Some(key));
         }
         self.nodes = Some(n);
+    }
+
+    /// The shop panel (D207): a selected shop whose wares have tabs, one tab at a time as a
+    /// grid of its wares with their prices; a click buys for the player's nearest hero.
+    fn shop(&mut self, ui: &mut Ui, n: &Nodes, play: &Play, k: &Knowledge) {
+        let focus = play
+            .selection
+            .focus()
+            .and_then(|id| k.entity(id))
+            .filter(|e| !e.remembered);
+        let wares = focus
+            .and_then(|e| e.shop.as_ref())
+            .filter(|w| w.iter().any(|w| w.tab.is_some()));
+        let (Some(focus), Some(wares)) = (focus, wares) else {
+            ui.set_visible(n.shop, false);
+            self.shop_tabs.clear();
+            self.shop_wares.clear();
+            return;
+        };
+        ui.set_visible(n.shop, true);
+        ui.set_text(n.shop_title, &k.def(focus).name);
+        let mut tabs: Vec<String> = Vec::new();
+        for w in wares {
+            let tab = w.tab.clone().unwrap_or_default();
+            if !tabs.contains(&tab) {
+                tabs.push(tab);
+            }
+        }
+        let current = play
+            .shop_tab
+            .clone()
+            .filter(|t| tabs.contains(t))
+            .unwrap_or_else(|| tabs[0].clone());
+        ui.set_count(n.shop_tabs, tabs.len());
+        for (i, tab) in tabs.iter().enumerate() {
+            let Some(cell) = ui.child(n.shop_tabs, i) else {
+                continue;
+            };
+            if let Some(label) = ui.find_in(cell, "label") {
+                ui.set_text(label, k.content.text.text(&format!("shop-tab.{tab}")));
+            }
+            ui.set_checked(cell, *tab == current);
+        }
+        let near_hero = card::unit_at_shop(k, focus, false);
+        let near_unit = card::unit_at_shop(k, focus, true);
+        let own = k.owner().is_some();
+        ui.set_text(
+            n.shop_hint,
+            &if !own || near_hero {
+                String::new()
+            } else {
+                tr!("card.hero-near-shop")
+            },
+        );
+        let shown: Vec<&canopy_sim::neutrals::WareView> = wares
+            .iter()
+            .filter(|w| w.tab.as_deref().unwrap_or_default() == current)
+            .collect();
+        self.shop_tabs = tabs;
+        self.shop_wares.clear();
+        ui.set_count(n.shop_wares, shown.len());
+        for (i, ware) in shown.iter().enumerate() {
+            let Some(cell) = ui.child(n.shop_wares, i) else {
+                continue;
+            };
+            let item = k.catalog.get(ware.item);
+            self.shop_wares.push((focus.id().0, item.id.clone()));
+            let hire = item.kind == canopy_content::game::Kind::Unit;
+            let reason = if own {
+                card::ware_reason(k, ware, hire, if hire { near_unit } else { near_hero })
+            } else {
+                Some(String::new())
+            };
+            if let Some(icon) = ui.find_in(cell, "icon") {
+                let key = self.image(ui, k, item.icon.as_str());
+                ui.set_image(icon, key);
+            }
+            let price: u32 = ware.price.iter().map(|c| c.amount).sum();
+            if let Some(label) = ui.find_in(cell, "price") {
+                ui.set_text(label, &price.to_string());
+            }
+            // Stock shows only where it runs short.
+            if let Some(label) = ui.find_in(cell, "stock") {
+                ui.set_visible(label, ware.most < 50);
+                ui.set_text(label, &ware.stock.to_string());
+            }
+            if let Some(cd) = ui.find_in(cell, "cooldown") {
+                match ware.restock.filter(|_| ware.stock == 0) {
+                    Some((left, whole)) if whole > 0 => {
+                        ui.set_visible(cd, true);
+                        ui.set_value(cd, left as f32 / whole as f32);
+                    }
+                    _ => ui.set_visible(cd, false),
+                }
+            }
+            ui.set_enabled(cell, reason.is_none());
+            let recipe = item.recipe.as_ref().map(|parts| {
+                let names: Vec<&str> = parts
+                    .iter()
+                    .filter_map(|p| k.content.definition(p.as_str()))
+                    .map(|d| d.name.as_str())
+                    .collect();
+                tr!("hud.shop-recipe", parts = &names.join(" + "))
+            });
+            let costs = self.cost_rows(ui, k, &card::item_costs(k, &ware.price));
+            ui.set_tooltip(
+                cell,
+                Some(Tooltip {
+                    title: item.name.clone(),
+                    costs,
+                    body: match recipe {
+                        Some(r) => format!("{}\n{r}", item.description),
+                        None => item.description.clone(),
+                    },
+                    note: reason.filter(|r| !r.is_empty()),
+                    ..Tooltip::default()
+                }),
+            );
+        }
     }
 
     /// The army button left of the idle worker button: the leading unit's icon and the
@@ -975,11 +1110,26 @@ impl Hud {
             }
             ui.set_enabled(cell, own && item.is_some());
             let runtime = inv.runtime.get(i).cloned().flatten();
+            // An item's ability (D207) cools down on its carrier's caster.
+            let use_ability = slot.and_then(|d| {
+                k.catalog
+                    .spells
+                    .item(d)
+                    .iter()
+                    .map(|b| b.ability)
+                    .find(|&a| {
+                        !canopy_sim::abilities::library::passive(
+                            &k.content.abilities.abilities[usize::from(a.0)],
+                        )
+                    })
+            });
+            let ability_ready = use_ability.and_then(|a| {
+                let c = e.magic.as_ref()?.caster.as_ref()?;
+                c.cooldowns.iter().find(|(x, _)| *x == a).map(|(_, t)| *t)
+            });
+            let ready_tick = runtime.as_ref().map(|r| r.ready_tick).max(ability_ready);
             if let Some(count) = ui.find_in(cell, "count") {
-                let ready = runtime
-                    .as_ref()
-                    .map(|r| r.ready_tick)
-                    .filter(|&t| t > k.tick());
+                let ready = ready_tick.filter(|&t| t > k.tick());
                 let charges = runtime.as_ref().and_then(|r| r.charges);
                 let text = match (ready, charges) {
                     (Some(t), _) => Some(format!("{}s", (t - k.tick()).div_ceil(40))),
@@ -993,18 +1143,17 @@ impl Hud {
             }
             // Old inventory tooltip: tier, description, charges, cooldown, and how to use
             // or drop it; the slot key only for items that can be used.
-            let ready = runtime
-                .as_ref()
-                .map(|r| r.ready_tick)
+            let ready = ready_tick
                 .filter(|&t| t > k.tick())
                 .map(|t| (t - k.tick()).div_ceil(40));
             let charges = runtime.as_ref().and_then(|r| r.charges);
-            let usable = item.is_some_and(|d| {
-                d.item_effect.as_ref().is_some_and(|x| {
-                    matches!(x, canopy_content::items::ItemEffect::Consumable { .. })
-                        || x.active().is_some()
-                })
-            });
+            let usable = use_ability.is_some()
+                || item.is_some_and(|d| {
+                    d.item_effect.as_ref().is_some_and(|x| {
+                        matches!(x, canopy_content::items::ItemEffect::Consumable { .. })
+                            || x.active().is_some()
+                    })
+                });
             let can_use = own && usable && ready.is_none() && k.view.outcome.is_none();
             ui.set_tooltip(
                 cell,
@@ -1879,6 +2028,16 @@ impl Hud {
                         && let Some(e) = play.knowledge().entity(id)
                     {
                         events.push(Event::LookAt(play.knowledge().position(e)));
+                    }
+                }
+                ("shop-tab", ActionKind::Click { .. }) => {
+                    if let Some(tab) = self.shop_tabs.get(index) {
+                        play.shop_tab = Some(tab.clone());
+                    }
+                }
+                ("shop-ware", ActionKind::Click { .. }) => {
+                    if let Some((shop, item)) = self.shop_wares.get(index).cloned() {
+                        play.buy(shop, item);
                     }
                 }
                 ("item", ActionKind::Click { button, .. }) => {

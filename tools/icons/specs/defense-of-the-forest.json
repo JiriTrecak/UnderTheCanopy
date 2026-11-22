@@ -1,11 +1,341 @@
 {
  "n": 2,
  "items": [
-  {"name": "dotf-stat-strength", "kind": "command", "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/stat-strength", "id": "asset.icons.defense-of-the-forest.stat-strength", "title": "Strength", "tags": ["icon", "stat"],
-   "subject": "STRENGTH: one heavy clenched fist of thick insect chitin seen straight from the front, knuckles forward, deep red-brown glossy chitin with a broad bronze band round the wrist. Only the fist: no arm beyond the wrist."},
-  {"name": "dotf-stat-agility", "kind": "command", "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/stat-agility", "id": "asset.icons.defense-of-the-forest.stat-agility", "title": "Agility", "tags": ["icon", "stat"],
-   "subject": "AGILITY: one pair of swift dragonfly wings spread wide and level, seen straight from the front, translucent teal-turquoise membranes with a few bold bronze veins, joined at a small bronze clasp in the middle. Only the wings: no body."},
-  {"name": "dotf-stat-intelligence", "kind": "command", "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/stat-intelligence", "id": "asset.icons.defense-of-the-forest.stat-intelligence", "title": "Intelligence", "tags": ["icon", "stat"],
-   "subject": "INTELLIGENCE: one pair of long insect antennae curling upward and outward from a small bronze circlet, seen straight from the front, deep royal-blue segments with a soft violet glow at their two tips. Only the circlet and antennae: no head."}
+  {
+   "name": "dotf-stat-strength",
+   "kind": "command",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/stat-strength",
+   "id": "asset.icons.defense-of-the-forest.stat-strength",
+   "title": "Strength",
+   "tags": [
+    "icon",
+    "stat"
+   ],
+   "subject": "STRENGTH: one heavy clenched fist of thick insect chitin seen straight from the front, knuckles forward, deep red-brown glossy chitin with a broad bronze band round the wrist. Only the fist: no arm beyond the wrist."
+  },
+  {
+   "name": "dotf-stat-agility",
+   "kind": "command",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/stat-agility",
+   "id": "asset.icons.defense-of-the-forest.stat-agility",
+   "title": "Agility",
+   "tags": [
+    "icon",
+    "stat"
+   ],
+   "subject": "AGILITY: one pair of swift dragonfly wings spread wide and level, seen straight from the front, translucent teal-turquoise membranes with a few bold bronze veins, joined at a small bronze clasp in the middle. Only the wings: no body."
+  },
+  {
+   "name": "dotf-stat-intelligence",
+   "kind": "command",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/stat-intelligence",
+   "id": "asset.icons.defense-of-the-forest.stat-intelligence",
+   "title": "Intelligence",
+   "tags": [
+    "icon",
+    "stat"
+   ],
+   "subject": "INTELLIGENCE: one pair of long insect antennae curling upward and outward from a small bronze circlet, seen straight from the front, deep royal-blue segments with a soft violet glow at their two tips. Only the circlet and antennae: no head."
+  },
+  {
+   "name": "dotf-item-homeward-seed",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/homeward-seed",
+   "id": "asset.icons.defense-of-the-forest.item-homeward-seed",
+   "title": "Homeward Seed",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "HOMEWARD SEED: a single dandelion seed under its feathered parachute, a faint cyan glow at the seed tip, drifting diagonally. Silver-white down and cyan light."
+  },
+  {
+   "name": "dotf-item-lavender-tea",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/lavender-tea",
+   "id": "asset.icons.defense-of-the-forest.item-lavender-tea",
+   "title": "Lavender Tea",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "LAVENDER TEA: an acorn cup brimming with steaming violet tea, a lavender sprig laid across the rim, diagonal. Brown acorn shell and glowing violet."
+  },
+  {
+   "name": "dotf-item-sunberry",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/sunberry",
+   "id": "asset.icons.defense-of-the-forest.item-sunberry",
+   "title": "Sunberry",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "SUNBERRY: one plump berry glowing warm gold from within, a single curled leaf at its stem, diagonal. Warm gold and soft orange."
+  },
+  {
+   "name": "dotf-item-spore-veil",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/spore-veil",
+   "id": "asset.icons.defense-of-the-forest.item-spore-veil",
+   "title": "Spore Veil",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "SPORE VEIL: a grey puffball mushroom bursting a curling plume of ash-blue spores, diagonal. Ash grey and dusk blue."
+  },
+  {
+   "name": "dotf-item-watcher-bloom",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/watcher-bloom",
+   "id": "asset.icons.defense-of-the-forest.item-watcher-bloom",
+   "title": "Watcher Bloom",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "WATCHER BLOOM: a tall flower on a stake-like stalk, its centre a single open amber eye ringed by yellow petals, diagonal. Butter yellow and amber."
+  },
+  {
+   "name": "dotf-item-vigil-moth",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/vigil-moth",
+   "id": "asset.icons.defense-of-the-forest.item-vigil-moth",
+   "title": "Vigil Moth",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "VIGIL MOTH: a pale moth perched on a sharpened twig stake, the eye spots on its wings glowing cyan, diagonal. Bone white and cyan."
+  },
+  {
+   "name": "dotf-item-duskplum",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/duskplum",
+   "id": "asset.icons.defense-of-the-forest.item-duskplum",
+   "title": "Duskplum",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "DUSKPLUM: a deep plum split open to show glowing violet flesh, a dark leaf at its stem, diagonal. Plum purple and bright violet."
+  },
+  {
+   "name": "dotf-item-sap-poultice",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/sap-poultice",
+   "id": "asset.icons.defense-of-the-forest.item-sap-poultice",
+   "title": "Sap Poultice",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "SAP POULTICE: a leaf-wrapped bundle tied with grass twine, golden sap seeping from its folds, diagonal. Tan dry leaf and warm gold."
+  },
+  {
+   "name": "dotf-item-bark-grubs",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/bark-grubs",
+   "id": "asset.icons.defense-of-the-forest.item-bark-grubs",
+   "title": "Bark Grubs",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "BARK GRUBS: three plump cream grubs curled on a chip of rough bark, diagonal. Cream and rust brown."
+  },
+  {
+   "name": "dotf-item-bloodburr",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/bloodburr",
+   "id": "asset.icons.defense-of-the-forest.item-bloodburr",
+   "title": "Bloodburr",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "BLOODBURR: a spiky seed burr cracked open and leaking crimson sap, diagonal. Dark red and dry tan."
+  },
+  {
+   "name": "dotf-item-telltale-pollen",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/telltale-pollen",
+   "id": "asset.icons.defense-of-the-forest.item-telltale-pollen",
+   "title": "Telltale Pollen",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "TELLTALE POLLEN: a small woven-grass pouch spilling a glittering cloud of white pollen, diagonal. Straw tan and sparkling silver-white."
+  },
+  {
+   "name": "dotf-item-hazel-twig",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/hazel-twig",
+   "id": "asset.icons.defense-of-the-forest.item-hazel-twig",
+   "title": "Hazel Twig",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "HAZEL TWIG: a forked hazel twig with two small leaves and a dangling catkin, diagonal. Grey-brown bark and pale yellow."
+  },
+  {
+   "name": "dotf-item-chitin-mitts",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/chitin-mitts",
+   "id": "asset.icons.defense-of-the-forest.item-chitin-mitts",
+   "title": "Chitin Mitts",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "CHITIN MITTS: a pair of stubby beetle-chitin mitts with ridged knuckles, diagonal. Glossy chestnut and dark brown."
+  },
+  {
+   "name": "dotf-item-grass-slippers",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/grass-slippers",
+   "id": "asset.icons.defense-of-the-forest.item-grass-slippers",
+   "title": "Grass Slippers",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "GRASS SLIPPERS: a pair of light slippers woven from dry grass blades, diagonal. Straw yellow and pale tan."
+  },
+  {
+   "name": "dotf-item-petal-cowl",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/petal-cowl",
+   "id": "asset.icons.defense-of-the-forest.item-petal-cowl",
+   "title": "Petal Cowl",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "PETAL COWL: a small hood of overlapping violet petals with a silk tie, diagonal. Soft violet and white silk."
+  },
+  {
+   "name": "dotf-item-briar-loop",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/briar-loop",
+   "id": "asset.icons.defense-of-the-forest.item-briar-loop",
+   "title": "Briar Loop",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "BRIAR LOOP: a small ring of twisted briar stem studded with three tiny pink buds, diagonal. Wine brown and pink."
+  },
+  {
+   "name": "dotf-item-beetle-girdle",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/beetle-girdle",
+   "id": "asset.icons.defense-of-the-forest.item-beetle-girdle",
+   "title": "Beetle Girdle",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "BEETLE GIRDLE: a broad belt of overlapping chitin plates with a square brass buckle, diagonal. Dark brown and beetle brass."
+  },
+  {
+   "name": "dotf-item-wasp-band",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/wasp-band",
+   "id": "asset.icons.defense-of-the-forest.item-wasp-band",
+   "title": "Wasp Band",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "WASP BAND: a slim silk wristband striped yellow and black like a wasp, diagonal. Bright yellow and black."
+  },
+  {
+   "name": "dotf-item-mothwing-robe",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/mothwing-robe",
+   "id": "asset.icons.defense-of-the-forest.item-mothwing-robe",
+   "title": "Mothwing Robe",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "MOTHWING ROBE: a folded robe of dusty moth-wing scales with two eye spots, diagonal. Dusty lilac and cream."
+  },
+  {
+   "name": "dotf-item-acorn-cap",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/acorn-cap",
+   "id": "asset.icons.defense-of-the-forest.item-acorn-cap",
+   "title": "Acorn Cap",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "ACORN CAP: a polished acorn cap worn as a crown, its rim banded in gold, diagonal. Russet brown and gold."
+  },
+  {
+   "name": "dotf-item-stagjaw",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/stagjaw",
+   "id": "asset.icons.defense-of-the-forest.item-stagjaw",
+   "title": "Stagjaw",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "STAGJAW: a huge stag-beetle mandible mounted as an axe blade on a heartwood haft, diagonal. Glossy black-red chitin and warm wood."
+  },
+  {
+   "name": "dotf-item-mantis-sickle",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/mantis-sickle",
+   "id": "asset.icons.defense-of-the-forest.item-mantis-sickle",
+   "title": "Mantis Sickle",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "MANTIS SICKLE: a curved, serrated mantis foreleg worn as a sickle, silk-wrapped grip, diagonal. Ivory chitin and orange silk."
+  },
+  {
+   "name": "dotf-item-toadstool-staff",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/toadstool-staff",
+   "id": "asset.icons.defense-of-the-forest.item-toadstool-staff",
+   "title": "Toadstool Staff",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "TOADSTOOL STAFF: a gnarled staff crowned with a red, white-spotted toadstool cap, diagonal. Red cap, white spots, dark wood."
+  },
+  {
+   "name": "dotf-item-brass-coronet",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/brass-coronet",
+   "id": "asset.icons.defense-of-the-forest.item-brass-coronet",
+   "title": "Brass Coronet",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "BRASS CORONET: an open coronet of beetle brass set with three moonglass beads, diagonal. Polished brass and cyan moonglass."
+  },
+  {
+   "name": "dotf-item-cicada-husk",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/cicada-husk",
+   "id": "asset.icons.defense-of-the-forest.item-cicada-husk",
+   "title": "Cicada Husk",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "CICADA HUSK: an empty, translucent cicada molt split down the back, glowing pale cyan inside, diagonal. Clear amber shell and pale cyan."
+  }
  ]
 }

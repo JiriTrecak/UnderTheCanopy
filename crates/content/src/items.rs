@@ -1,5 +1,6 @@
 //! Hero item effects (`definition.itemEffect`).
 
+use crate::Id;
 use serde::{Deserialize, Serialize};
 use serde_with::skip_serializing_none;
 
@@ -119,6 +120,9 @@ pub enum ItemEffect {
         active: Option<ActiveUse>,
         on_hit: Option<OnHit>,
         rescue: Option<Rescue>,
+        /// Abilities the carrier has while it holds the item (D207): passives work at once,
+        /// and the one ability that is not passive is the item's use, cast like a hero's own.
+        abilities: Option<Vec<Id>>,
     },
     #[serde(rename_all = "camelCase")]
     Consumable {
@@ -130,6 +134,10 @@ pub enum ItemEffect {
         rescue: Option<Rescue>,
         permanent: Option<PermanentBonuses>,
         on_pickup: Option<bool>,
+        /// As on equipment; casting the use spends one of the item's charges.
+        abilities: Option<Vec<Id>>,
+        /// Uses of an ability consumable before it is gone (1 without).
+        charges: Option<u32>,
     },
 }
 
@@ -137,6 +145,15 @@ impl ItemEffect {
     pub fn active(&self) -> Option<&ActiveUse> {
         match self {
             Self::Equipment { active, .. } | Self::Consumable { active, .. } => active.as_ref(),
+        }
+    }
+
+    /// The abilities it gives its carrier (D207).
+    pub fn abilities(&self) -> &[Id] {
+        match self {
+            Self::Equipment { abilities, .. } | Self::Consumable { abilities, .. } => {
+                abilities.as_deref().unwrap_or(&[])
+            }
         }
     }
 

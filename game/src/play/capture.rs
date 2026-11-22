@@ -8,6 +8,7 @@
 //! |---|---|
 //! | `select:<text>` | selects the own entities whose definition id contains `<text>` |
 //! | `focus:<text>` | selects the first such entity |
+//! | `inspect:<text>` | selects the first visible entity of anyone whose definition id contains `<text>` |
 //! | `cmd:<id>` | presses the command `<id>` of the card (`build:<definition>`, `attack`) |
 //! | `key:<name>` | presses a key (`R`, `Shift+R`, `Ctrl+1`, `F1`) |
 //! | `press:<path>[=<action>]` | presses a node of the map's own interface, its layout action given (`stats/toggle=toggle:stats/board`); a list entry by its number (`pick/panel/heroes/3=select`) |
@@ -471,6 +472,18 @@ impl Rig {
                 if verb == "focus" {
                     ids.truncate(1);
                 }
+                self.play.select(ids, None);
+            }
+            // Any visible entity by its definition, one's own or not (a shop, a creep).
+            "inspect" => {
+                let ids: Vec<u32> = k
+                    .view
+                    .entities
+                    .iter()
+                    .filter(|e| !e.remembered && k.def(e).id.as_str().contains(arg))
+                    .map(|e| e.id().0)
+                    .take(1)
+                    .collect();
                 self.play.select(ids, None);
             }
             "cmd" => self.play.activate_id(arg, mods.shift),

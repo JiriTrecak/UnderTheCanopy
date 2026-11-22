@@ -1,0 +1,16 @@
+{
+  "id": "item.lanes.cicada-husk",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-cicada-husk",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 0,
+    "armor": 0,
+    "maxHp": 0,
+    "abilities": [
+      "ability.lanes.item-cicada-husk"
+    ]
+  }
+}

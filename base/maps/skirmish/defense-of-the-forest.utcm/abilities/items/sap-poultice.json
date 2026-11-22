@@ -1,0 +1,64 @@
+{
+  "id": "ability.lanes.item-sap-poultice",
+  "activation": "targeted",
+  "ranks": [
+    {}
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 4,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 0,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "status",
+      "id": "soothe",
+      "target": "caster",
+      "amount": 520,
+      "polarity": "positive",
+      "dispel": true,
+      "modifiers": {
+        "healthRegenPerSecond": 30
+      },
+      "breakOnDamage": true
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.item-sap-poultice",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": []
+  }
+}

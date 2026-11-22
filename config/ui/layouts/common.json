@@ -33,6 +33,20 @@
         { "id": "badge", "kind": "label", "class": "command-badge", "visible": false }
       ]
     },
+    "shop-tab": {
+      "kind": "button", "class": "shop-tab", "action": "shop-tab",
+      "children": [{ "id": "label", "kind": "label" }]
+    },
+    "shop-ware": {
+      "kind": "button", "class": "shop-ware", "action": "shop-ware",
+      "children": [
+        { "id": "icon", "kind": "image", "class": "shop-ware-icon" },
+        { "id": "cooldown", "kind": "sweep", "class": "shop-ware-cooldown", "visible": false },
+        { "class": "slot-rim" },
+        { "id": "stock", "kind": "label", "class": "shop-ware-stock", "visible": false },
+        { "id": "price", "kind": "label", "class": "shop-ware-price" }
+      ]
+    },
     "slot": {
       "kind": "button",
       "class": "slot",

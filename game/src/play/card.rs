@@ -477,6 +477,10 @@ pub fn commands(k: &Knowledge, selection: &[u32]) -> Vec<Command> {
     let k = acting.as_ref().unwrap_or(k);
     let ended = k.view.outcome.is_some();
     if let Some(wares) = focus.shop.as_ref().filter(|_| !focus.remembered) {
+        // A shop with tabbed wares sells through the shop panel (D207).
+        if wares.iter().any(|w| w.tab.is_some()) {
+            return Vec::new();
+        }
         return finish(shop(k, focus, wares), ended);
     }
     if !k.controlled(focus) {
@@ -1278,22 +1282,34 @@ fn shop(
                 c.cooldown = ware.restock;
             }
             c.actors = vec![focus.id().0];
-            c.reason = if ware.stock == 0 {
-                Some(tr!("card.sold-out"))
-            } else if !near {
-                Some(if hire {
-                    tr!("card.unit-near-shop")
-                } else {
-                    tr!("card.hero-near-shop")
-                })
-            } else if !affordable(k, &ware.price) {
-                Some(tr!("card.insufficient-resources"))
-            } else {
-                None
-            };
+            c.reason = ware_reason(k, ware, hire, near);
             c
         })
         .collect()
+}
+
+/// Why a ware cannot be bought now, if it cannot.
+pub fn ware_reason(
+    k: &Knowledge,
+    ware: &canopy_sim::neutrals::WareView,
+    hire: bool,
+    near: bool,
+) -> Option<String> {
+    if k.view.outcome.is_some() {
+        Some(tr!("card.match-ended"))
+    } else if ware.stock == 0 {
+        Some(tr!("card.sold-out"))
+    } else if !near {
+        Some(if hire {
+            tr!("card.unit-near-shop")
+        } else {
+            tr!("card.hero-near-shop")
+        })
+    } else if !affordable(k, &ware.price) {
+        Some(tr!("card.insufficient-resources"))
+    } else {
+        None
+    }
 }
 
 /// Every command is unavailable once the match is decided.

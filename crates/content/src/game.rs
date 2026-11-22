@@ -682,6 +682,10 @@ pub struct Ware {
     pub stock: u32,
     /// Ticks until one more is in stock; 0 never restocks (a tavern's unique hero).
     pub restock_ticks: u32,
+    /// The shop panel's tab it shows under (D207); its label is the text `shop-tab.<tab>`.
+    /// A shop with tabbed wares opens its panel instead of the command card.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tab: Option<String>,
 }
 
 /// A shop (Warcraft III's Goblin Merchant): a player buys one of its wares for a hero of

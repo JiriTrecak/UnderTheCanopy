@@ -13,6 +13,13 @@ use std::collections::BTreeSet;
 pub(crate) fn check(content: &Content, errors: &mut Vec<Error>) {
     icons(content, errors);
     for definition in &content.definitions {
+        for problem in item_problems(content, definition) {
+            errors.push(Error::new(
+                content.file_of(definition.id.as_str()),
+                definition.id.as_str(),
+                problem,
+            ));
+        }
         if let Some(caster) = &definition.behaviors.abilities {
             for problem in caster_problems(content, definition, caster) {
                 errors.push(Error::new(
@@ -40,6 +47,32 @@ fn icons(content: &Content, errors: &mut Vec<Error>) {
             ));
         }
     }
+}
+
+/// An item's abilities (D207): each exists, and at most one is not passive (its use).
+fn item_problems(content: &Content, d: &Definition) -> Vec<String> {
+    let Some(effect) = &d.item_effect else {
+        return Vec::new();
+    };
+    let mut problems = Vec::new();
+    let mut uses = 0;
+    for id in effect.abilities() {
+        match content.abilities.abilities.iter().find(|a| &a.id == id) {
+            None => problems.push(format!("Unknown item ability: {id}")),
+            Some(a) => {
+                if a.activation != super::Activation::Passive {
+                    uses += 1;
+                }
+            }
+        }
+    }
+    if uses > 1 {
+        problems.push("An item has at most one ability that is not passive".to_string());
+    }
+    if uses > 0 && effect.active().is_some() {
+        problems.push("An item's use is either its active or an ability, not both".to_string());
+    }
+    problems
 }
 
 fn caster_problems(content: &Content, d: &Definition, caster: &AbilityCaster) -> Vec<String> {

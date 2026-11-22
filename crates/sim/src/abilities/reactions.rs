@@ -65,19 +65,19 @@ fn entries(ctx: &Ctx, state: &State, holder: EntityId) -> Vec<Entry> {
     };
     let catalog = ctx.catalog();
     let mut out: Vec<Entry> = Vec::new();
-    if let (Some(policy), Some(c)) = (catalog.spells.caster(e.definition), &e.caster) {
-        for (i, b) in policy.bindings.iter().enumerate() {
-            let rank = c.ranks.get(i).copied().unwrap_or(0);
-            if ctx.ability(b.ability).activation != Activation::Passive || rank == 0 {
+    {
+        for b in super::bound::all(catalog, e) {
+            let rank = b.rank;
+            if ctx.ability(b.decl.ability).activation != Activation::Passive || rank == 0 {
                 continue;
             }
             match out
                 .iter_mut()
-                .find(|x| x.ability == b.ability && x.status.is_none())
+                .find(|x| x.ability == b.decl.ability && x.status.is_none())
             {
                 Some(x) => x.rank = x.rank.max(rank),
                 None => out.push(Entry {
-                    ability: b.ability,
+                    ability: b.decl.ability,
                     rank,
                     status: None,
                     started: None,
@@ -127,13 +127,11 @@ fn answers(ctx: &Ctx, state: &State, holder: EntityId, event: TriggerEvent) -> b
             .flatten()
             .any(|t| t.event == event)
     };
-    if let (Some(policy), Some(c)) = (catalog.spells.caster(e.definition), &e.caster)
-        && policy.bindings.iter().enumerate().any(|(i, b)| {
-            c.ranks.get(i).copied().unwrap_or(0) != 0
-                && ctx.ability(b.ability).activation == Activation::Passive
-                && has(b.ability)
-        })
-    {
+    if super::bound::all(catalog, e).iter().any(|b| {
+        b.rank != 0
+            && ctx.ability(b.decl.ability).activation == Activation::Passive
+            && has(b.decl.ability)
+    }) {
         return true;
     }
     e.statuses

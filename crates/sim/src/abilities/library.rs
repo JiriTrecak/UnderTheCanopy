@@ -424,6 +424,8 @@ pub struct Spells {
     /// Ability ids by index.
     ids: Vec<String>,
     casters: Vec<Option<CasterPolicy>>,
+    /// The abilities each item definition gives its carrier (D207), by definition.
+    items: Vec<Vec<BindingDecl>>,
     /// Damage type ids in combat rules order (sorted).
     damage_types: Vec<String>,
 }
@@ -445,6 +447,7 @@ impl Spells {
             by_id,
             ids: library.iter().map(|a| a.id.as_str().to_string()).collect(),
             casters: Vec::new(),
+            items: Vec::new(),
             damage_types,
         };
         spells.abilities = library.iter().map(|a| spells.compile(a)).collect();
@@ -473,7 +476,34 @@ impl Spells {
                 })
             })
             .collect();
+        spells.items = content
+            .definitions
+            .iter()
+            .map(|d| {
+                d.item_effect
+                    .iter()
+                    .flat_map(|e| e.abilities())
+                    .filter_map(|id| {
+                        Some(BindingDecl {
+                            id: id.as_str().to_string(),
+                            ability: spells.find(id.as_str())?,
+                            initial_rank: 1,
+                            controls: vec![Control::Player, Control::Ai, Control::Scenario],
+                            learning: None,
+                            ai: None,
+                        })
+                    })
+                    .collect()
+            })
+            .collect();
         spells
+    }
+
+    /// The abilities an item definition gives its carrier (D207).
+    pub fn item(&self, def: Def) -> &[BindingDecl] {
+        self.items
+            .get(usize::from(def.0))
+            .map_or(&[], Vec::as_slice)
     }
 
     pub fn damage_type(&self, id: &str) -> u8 {

@@ -116,7 +116,7 @@ local ATTRIBUTES = {
 }
 
 -- Attributes items give, by item id: {str, agi, int}.
-local ITEM_ATTRIBUTES = {}
+local ITEM_ATTRIBUTES = require("dotf.items")
 
 -- A hero's attributes at its level with its items: totals and the items' part.
 local function attributes(definition, level, items)
@@ -633,7 +633,7 @@ Event.On(Enum.Event.Timer, function()
   for _, p in ipairs(hero_players()) do
     if random or p:IsComputer() then
       random_hero(p)
-    else
+    elseif choosing(p) then
       UI.Show(p, "pick")
       UI.Bind(p, "pick/panel/time", {timer = "pick"})
     end

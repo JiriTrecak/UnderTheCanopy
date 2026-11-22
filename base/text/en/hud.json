@@ -79,6 +79,7 @@
   "hud.rooted": "Rooted: cannot move",
   "hud.seconds-remaining": "{seconds}s remaining",
   "hud.shield-remaining": "{amount} shield remaining",
+  "hud.shop-recipe": "Made from {parts}.",
   "hud.site-workers": "{workers} workers · {recommended} recommended",
   "hud.site-workers-remaining": "{workers} · {amount} remaining",
   "hud.supply": "Supply",

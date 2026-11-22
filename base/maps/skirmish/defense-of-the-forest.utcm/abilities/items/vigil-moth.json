@@ -1,0 +1,63 @@
+{
+  "id": "ability.lanes.item-vigil-moth",
+  "activation": "targeted",
+  "ranks": [
+    {}
+  ],
+  "targeting": {
+    "kind": "point",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": false,
+    "range": 7,
+    "outOfRange": "reject",
+    "radius": 1
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 4,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 40,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "vision",
+      "id": "vigil",
+      "target": "point",
+      "amount": 16800,
+      "radius": 15,
+      "ignoreTerrain": false,
+      "detectInvisible": true,
+      "endsWithCaster": false
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.item-vigil-moth",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": []
+  }
+}

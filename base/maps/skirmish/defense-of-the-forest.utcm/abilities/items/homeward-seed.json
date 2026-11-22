@@ -1,0 +1,63 @@
+{
+  "id": "ability.lanes.item-homeward-seed",
+  "activation": "targeted",
+  "ranks": [
+    {}
+  ],
+  "targeting": {
+    "kind": "unit",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": true,
+    "range": 4096,
+    "outOfRange": "reject",
+    "includeBuildings": true,
+    "filter": {
+      "buildings": true
+    }
+  },
+  "cast": {
+    "prepareTicks": 120,
+    "recoverTicks": 4,
+    "cost": {
+      "resource": "mana",
+      "amount": 75,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 3200,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "teleport",
+      "target": "caster",
+      "amount": 8,
+      "destination": "target",
+      "preserveOffset": false
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.item-homeward-seed",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": []
+  }
+}

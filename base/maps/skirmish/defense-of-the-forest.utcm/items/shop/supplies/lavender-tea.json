@@ -1,0 +1,14 @@
+{
+  "id": "item.lanes.lavender-tea",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-lavender-tea",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "consumable",
+    "heal": 0,
+    "abilities": [
+      "ability.lanes.item-lavender-tea"
+    ]
+  }
+}

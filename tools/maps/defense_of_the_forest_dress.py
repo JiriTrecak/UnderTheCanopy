@@ -33,7 +33,7 @@ WAYS = [q for way in dotf.JUNGLE_WAYS for q in four(way)]
 BASE_CENTRES = [(78, 224), (SIZE - 78, 224)]
 CAMP_HOMES = [h for _, home, _, _ in dotf.CAMPS for h in (home, mz(home), mx(home), mx(mz(home)))]
 WELLS = [dotf.REGIONS['well-n'][0], dotf.REGIONS['well-s'][0]]
-SHOPS = [dotf.LAKE_SHOP, dotf.bx(dotf.LAKE_SHOP)]
+SHOPS = list(dotf.SECRET_SHOPS.values())
 
 SCENERY = []
 rng = random.Random(19)

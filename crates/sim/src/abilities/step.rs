@@ -85,20 +85,18 @@ fn auras(ctx: &mut Ctx, state: &mut State) {
         let Some(e) = state.entities.get(id) else {
             continue;
         };
-        let Some(policy) = ctx.catalog().spells.caster(e.definition) else {
+        let bound: Vec<(library::AbilityId, u8)> = super::bound::all(ctx.catalog(), e)
+            .iter()
+            .map(|b| (b.decl.ability, b.rank))
+            .collect();
+        if bound.is_empty() {
             continue;
-        };
-        let ranks = e
-            .caster
-            .as_ref()
-            .map(|c| c.ranks.clone())
-            .unwrap_or_default();
+        }
         let mut holder: Option<actor::Actor> = None;
         // The holder's current snapshot, while nothing has changed it since.
         let mut holder_now: Option<actor::Actor> = None;
-        for (index, b) in policy.bindings.iter().enumerate() {
-            let spell = ctx.ability(b.ability);
-            let rank = ranks.get(index).copied().unwrap_or(0);
+        for &(ability, rank) in &bound {
+            let spell = ctx.ability(ability);
             let Some(aura) = &spell.aura else {
                 continue;
             };
@@ -135,7 +133,7 @@ fn auras(ctx: &mut Ctx, state: &mut State) {
                     state,
                     &h,
                     Aim::Unit(Box::new(h.clone())),
-                    b.ability,
+                    ability,
                     rank,
                     Ops::Picked(&once),
                     None,
@@ -162,7 +160,7 @@ fn auras(ctx: &mut Ctx, state: &mut State) {
             // unit the aura has settled already stays settled until its turn, so it is
             // left out before its snapshot is taken.
             let settled = |t: crate::entity::EntityId| {
-                !moves && status_ops::aura_settled(ctx, state, b.ability, rank, h.id, t, &per)
+                !moves && status_ops::aura_settled(ctx, state, ability, rank, h.id, t, &per)
             };
             // (Checked in debug builds once the holder's runs are done.)
             let left: Vec<crate::entity::EntityId> = if cfg!(debug_assertions) {
@@ -190,7 +188,7 @@ fn auras(ctx: &mut Ctx, state: &mut State) {
                     continue;
                 }
                 // A run that would change nothing is not made.
-                if status_ops::aura_settled(ctx, state, b.ability, rank, h.id, target.id, &per) {
+                if status_ops::aura_settled(ctx, state, ability, rank, h.id, target.id, &per) {
                     continue;
                 }
                 // A status run changes its own recipient alone: the snapshots of the
@@ -209,7 +207,7 @@ fn auras(ctx: &mut Ctx, state: &mut State) {
                     state,
                     &h,
                     Aim::Unit(Box::new(target)),
-                    b.ability,
+                    ability,
                     rank,
                     Ops::Picked(&per),
                     live,
@@ -220,7 +218,7 @@ fn auras(ctx: &mut Ctx, state: &mut State) {
             }
             debug_assert!(
                 left.iter()
-                    .all(|&t| status_ops::aura_settled(ctx, state, b.ability, rank, h.id, t, &per)),
+                    .all(|&t| status_ops::aura_settled(ctx, state, ability, rank, h.id, t, &per)),
                 "an aura's run changed another recipient"
             );
         }

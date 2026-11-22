@@ -916,6 +916,31 @@
     "chat-log": { "display": "flex", "flex-direction": "column", "justify-content": "flex-end", "max-height": "260px", "overflow": "hidden" },
     "chat-line": { "flex-shrink": "0" },
     "chat-input": { "margin-top": "10px", "pointer-events": "auto", "font": "15px/1.2 ui", "padding": "8px", "background": "#080b0cd9", "border": "1px solid #787878" },
+    "shop": {
+      "position": "absolute", "right": "14px", "bottom": "31%", "width": "456px", "max-height": "60%",
+      "display": "flex", "flex-direction": "column", "gap": "8px", "padding": "10px",
+      "background": "linear-gradient(160deg, #18200fee, #0b100bf0)", "border": "1px solid #a08d5a80", "border-radius": "4px",
+      "box-shadow": "0 6px 24px #000a", "font": "13px/1.3 ui", "color": "#ece2b7", "pointer-events": "auto", "text-shadow": "0 1px 2px #000a"
+    },
+    "shop-header": { "display": "flex", "flex-direction": "row", "align-items": "baseline", "gap": "10px" },
+    "shop-title": { "font": "600 18px/1.2 dock", "color": "#f3e3b0" },
+    "shop-hint": { "flex": "1", "text-align": "right", "font": "12px/1.2 ui", "color": "#c9b98a" },
+    "shop-tabs": { "display": "flex", "flex-direction": "row", "flex-wrap": "wrap", "gap": "4px" },
+    "shop-tab": {
+      "padding": "4px 9px", "border-radius": "3px", "background": "#222b17", "box-shadow": "inset 0 0 0 1px #55603a", "font": "600 12px/1.2 ui", "color": "#d8cca0",
+      ":hover": { "filter": "brightness(1.25)" },
+      ":checked": { "background": "#5a4a1f", "box-shadow": "inset 0 0 0 1px #d6b85e", "color": "#fff0c2" }
+    },
+    "shop-grid": { "display": "grid", "grid-template-columns": "repeat(8, minmax(0, 1fr))", "gap": "5px", "overflow": "scroll", "min-height": "0" },
+    "shop-ware": {
+      "aspect-ratio": "0.8", "border-radius": "2px", "background": "#080d09", "padding": "4px 4px 18px",
+      ":hover": { "filter": "brightness(1.22)", "box-shadow": "0 0 0 1px #c6a953, 0 0 8px #d7bb6640" },
+      ":disabled": { "opacity": "0.5" }
+    },
+    "shop-ware-icon": { "width": "100%", "aspect-ratio": "1", "border-radius": "1px", "object-fit": "cover" },
+    "shop-ware-cooldown": { "position": "absolute", "left": "4px", "top": "4px", "right": "4px", "aspect-ratio": "1", "fill": "#000b", "sweep-rest": "#0002", "pointer-events": "none" },
+    "shop-ware-price": { "position": "absolute", "left": "0", "right": "0", "bottom": "2px", "text-align": "center", "font": "600 12px/1.2 ui", "color": "#ffd36a", "font-variant-numeric": "tabular-nums" },
+    "shop-ware-stock": { "position": "absolute", "right": "3px", "top": "2px", "background": "#0b100dcc", "padding": "0 3px", "font": "bold 10px/1.3 ui", "color": "#ffe1a1" },
     "observer": { "position": "absolute", "top": "12px", "left": "12px", "width": "720px", "display": "flex", "flex-direction": "column", "background": "linear-gradient(125deg, #162026ec, #090f13ed)", "border": "1px solid #77858b80", "border-radius": "3px", "box-shadow": "0 4px 20px #0007", "font": "12px/1.4 ui", "color": "#e1e4db", "pointer-events": "auto", "text-shadow": "0 1px 2px #0008" },
     "observer-header": { "display": "flex", "flex-direction": "row", "justify-content": "space-between", "align-items": "center", "padding": "10px 14px 9px" },
     "observer-title": { "font": "16px serif", "color": "#ded2b7" },

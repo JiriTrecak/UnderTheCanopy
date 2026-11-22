@@ -145,6 +145,20 @@
         ]
       },
       {
+        "id": "shop", "class": "shop", "visible": false,
+        "children": [
+          {
+            "class": "shop-header",
+            "children": [
+              { "id": "title", "kind": "label", "class": "shop-title" },
+              { "id": "hint", "kind": "label", "class": "shop-hint" }
+            ]
+          },
+          { "id": "tabs", "class": "shop-tabs", "repeat": "shop-tab" },
+          { "id": "wares", "class": "shop-grid", "repeat": "shop-ware" }
+        ]
+      },
+      {
         "class": "corner-buttons",
         "children": [
           {

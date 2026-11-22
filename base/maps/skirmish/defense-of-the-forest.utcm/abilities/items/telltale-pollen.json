@@ -1,0 +1,83 @@
+{
+  "id": "ability.lanes.item-telltale-pollen",
+  "activation": "targeted",
+  "ranks": [
+    {}
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 4,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 1200,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "status",
+      "id": "eyes",
+      "target": "caster",
+      "amount": 480,
+      "polarity": "positive",
+      "detectionRadius": 15,
+      "dispel": false
+    },
+    {
+      "op": "status",
+      "id": "dusted",
+      "target": "target",
+      "query": {
+        "center": "caster",
+        "radius": 15,
+        "relations": [
+          "enemy"
+        ],
+        "maxTargets": 32
+      },
+      "filter": {
+        "heroes": true
+      },
+      "amount": 480,
+      "polarity": "negative",
+      "dispel": true,
+      "modifiers": {
+        "moveSpeedPermille": -200
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.item-telltale-pollen",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": []
+  }
+}

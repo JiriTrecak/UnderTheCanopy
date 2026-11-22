@@ -495,6 +495,8 @@ pub struct WareView {
     pub most: u32,
     /// Ticks until the next one grows back, and the whole wait.
     pub restock: Option<(u32, u32)>,
+    /// The shop panel's tab (D207).
+    pub tab: Option<String>,
 }
 
 /// What anyone who sees a shop knows of its wares.
@@ -512,6 +514,7 @@ pub fn view(catalog: &Catalog, tick: u32, e: &Entity) -> Option<Vec<WareView>> {
                     restock: st
                         .restock_at
                         .map(|t| (t.saturating_sub(tick), st.ware.restock_ticks)),
+                    tab: st.ware.tab.clone(),
                 })
             })
             .collect(),

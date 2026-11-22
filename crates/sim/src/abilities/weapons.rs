@@ -104,15 +104,12 @@ pub fn grants(catalog: &Catalog, holder: &Entity, tick: u32) -> Vec<Grant> {
             None => entries.push((key, ability, rank, m)),
         }
     };
-    if let (Some(policy), Some(c)) = (catalog.spells.caster(holder.definition), &holder.caster) {
-        for (i, b) in policy.bindings.iter().enumerate() {
-            let a = &library[usize::from(b.ability.0)];
-            let rank = c.ranks.get(i).copied().unwrap_or(0);
-            if let (Activation::Passive, Some(m), true) =
-                (a.activation, &a.combat_modifiers, rank > 0)
-            {
-                push(a.id.as_str().to_string(), b.ability, rank, m);
-            }
+    for b in super::bound::all(catalog, holder) {
+        let a = &library[usize::from(b.decl.ability.0)];
+        if let (Activation::Passive, Some(m), true) =
+            (a.activation, &a.combat_modifiers, b.rank > 0)
+        {
+            push(a.id.as_str().to_string(), b.decl.ability, b.rank, m);
         }
     }
     for s in &holder.statuses {

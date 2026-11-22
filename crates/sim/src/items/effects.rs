@@ -75,6 +75,12 @@ fn runtime<'a>(ctx: &Ctx, e: &'a mut Entity, slot: usize) -> &'a mut ItemRuntime
         e.active()
             .and_then(|a| a.charges)
             .or_else(|| rescue_of(e).map(|r| r.charges))
+            .or(match e {
+                ItemEffect::Consumable {
+                    charges: Some(c), ..
+                } => Some(*c),
+                _ => None,
+            })
     });
     q.runtime[slot].get_or_insert(ItemRuntime {
         ready_tick: 0,
@@ -234,6 +240,24 @@ pub fn use_item(
     let Some(decl) = catalog.items.get(item) else {
         return Err("message.this-item-cannot-be-used");
     };
+    // An item whose use is an ability (D207) casts it: at once on itself, else the player
+    // aims it (a cast of the binding `item-<slot>`).
+    if let Some(b) =
+        crate::abilities::bound::find(catalog, e, &crate::abilities::bound::item_binding(slot))
+    {
+        let ability = &catalog.content.abilities.abilities[usize::from(b.decl.ability.0)];
+        if ability.targeting.kind != canopy_content::abilities::TargetingKind::Caster {
+            return Err("message.choose-a-target");
+        }
+        return crate::abilities::cast::cast(
+            ctx,
+            state,
+            hero,
+            &crate::abilities::bound::item_binding(slot),
+            crate::abilities::cast::Aim::Unit(hero),
+            canopy_content::abilities::Control::Player,
+        );
+    }
     let effect = decl.effect.clone();
     let consumable = matches!(effect, ItemEffect::Consumable { .. });
     if effect.active().is_none() && !consumable {
@@ -368,6 +392,31 @@ pub fn use_item(
         consume(state, hero, slot);
     }
     Ok(())
+}
+
+/// The item in `slot` gave a cast its ability (D207): a consumable spends a charge, and is
+/// gone with its last.
+pub fn spend(ctx: &Ctx, state: &mut State, hero: EntityId, slot: usize) {
+    let catalog = ctx.catalog();
+    let Some(e) = state.entities.get_mut(hero) else {
+        return;
+    };
+    let consumable = e
+        .equipment
+        .as_ref()
+        .and_then(|q| q.slots.get(slot).copied().flatten())
+        .and_then(|d| catalog.items.get(d))
+        .is_some_and(|d| matches!(d.effect, ItemEffect::Consumable { .. }));
+    if !consumable {
+        return;
+    }
+    let r = runtime(ctx, e, slot);
+    if let Some(c) = &mut r.charges {
+        *c = c.saturating_sub(1);
+    }
+    if r.charges.is_none_or(|c| c == 0) {
+        consume(state, hero, slot);
+    }
 }
 
 /// Empties a slot (old `consume`).

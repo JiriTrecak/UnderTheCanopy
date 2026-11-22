@@ -1,0 +1,2132 @@
+{
+  "tabs": [
+    {
+      "key": "consumables",
+      "name": "Supplies",
+      "items": [
+        {
+          "dota": "tpscroll",
+          "slug": "homeward-seed",
+          "name": "Homeward Seed",
+          "description": "Channels, then teleports to a friendly building.",
+          "active": "Homeward",
+          "icon": "HOMEWARD SEED: a single dandelion seed under its feathered parachute, a faint cyan glow at the seed tip, drifting diagonally. Silver-white down and cyan light."
+        },
+        {
+          "dota": "clarity",
+          "slug": "lavender-tea",
+          "name": "Lavender Tea",
+          "description": "Restores mana over time.",
+          "active": "Steep",
+          "icon": "LAVENDER TEA: an acorn cup brimming with steaming violet tea, a lavender sprig laid across the rim, diagonal. Brown acorn shell and glowing violet."
+        },
+        {
+          "dota": "faerie_fire",
+          "slug": "sunberry",
+          "name": "Sunberry",
+          "description": "Instantly restores health.",
+          "active": "Ripen",
+          "icon": "SUNBERRY: one plump berry glowing warm gold from within, a single curled leaf at its stem, diagonal. Warm gold and soft orange."
+        },
+        {
+          "dota": "smoke_of_deceit",
+          "slug": "spore-veil",
+          "name": "Spore Veil",
+          "description": "Hides you and nearby allies and speeds them up.",
+          "active": "Shroud",
+          "icon": "SPORE VEIL: a grey puffball mushroom bursting a curling plume of ash-blue spores, diagonal. Ash grey and dusk blue."
+        },
+        {
+          "dota": "ward_observer",
+          "slug": "watcher-bloom",
+          "name": "Watcher Bloom",
+          "description": "Plants a hidden watcher that grants vision.",
+          "active": "Plant",
+          "icon": "WATCHER BLOOM: a tall flower on a stake-like stalk, its centre a single open amber eye ringed by yellow petals, diagonal. Butter yellow and amber."
+        },
+        {
+          "dota": "ward_sentry",
+          "slug": "vigil-moth",
+          "name": "Vigil Moth",
+          "description": "Plants a hidden watcher that reveals invisible foes.",
+          "active": "Perch",
+          "icon": "VIGIL MOTH: a pale moth perched on a sharpened twig stake, the eye spots on its wings glowing cyan, diagonal. Bone white and cyan."
+        },
+        {
+          "dota": "enchanted_mango",
+          "slug": "duskplum",
+          "name": "Duskplum",
+          "description": "Instantly restores mana.",
+          "active": "Bite",
+          "icon": "DUSKPLUM: a deep plum split open to show glowing violet flesh, a dark leaf at its stem, diagonal. Plum purple and bright violet."
+        },
+        {
+          "dota": "flask",
+          "slug": "sap-poultice",
+          "name": "Sap Poultice",
+          "description": "Restores health over time.",
+          "active": "Soothe",
+          "icon": "SAP POULTICE: a leaf-wrapped bundle tied with grass twine, golden sap seeping from its folds, diagonal. Tan dry leaf and warm gold."
+        },
+        {
+          "dota": "tango",
+          "slug": "bark-grubs",
+          "name": "Bark Grubs",
+          "description": "Eats a tree to restore health over time.",
+          "active": "Graze",
+          "icon": "BARK GRUBS: three plump cream grubs curled on a chip of rough bark, diagonal. Cream and rust brown."
+        },
+        {
+          "dota": "blood_grenade",
+          "slug": "bloodburr",
+          "name": "Bloodburr",
+          "description": "Hurls a burr that damages and slows.",
+          "active": "Hurl",
+          "icon": "BLOODBURR: a spiky seed burr cracked open and leaking crimson sap, diagonal. Dark red and dry tan."
+        },
+        {
+          "dota": "dust",
+          "slug": "telltale-pollen",
+          "name": "Telltale Pollen",
+          "description": "Reveals and slows invisible foes nearby.",
+          "active": "Unmask",
+          "icon": "TELLTALE POLLEN: a small woven-grass pouch spilling a glittering cloud of white pollen, diagonal. Straw tan and sparkling silver-white."
+        },
+        {
+          "dota": "bottle",
+          "slug": "dew-gourd",
+          "name": "Dew Gourd",
+          "description": "Restores health and mana in sips. Refills at the fountain and keeps runes.",
+          "active": "Sip / Keep Rune",
+          "icon": "DEW GOURD: a hollow bottle gourd with a carved bark stopper, half full of shimmering water, diagonal. Pale tan gourd and sky blue."
+        },
+        {
+          "dota": "infused_raindrop",
+          "slug": "rainbeads",
+          "name": "Rainbeads",
+          "description": "Blocks heavy magic damage.",
+          "active": "Droplet Ward",
+          "icon": "RAINBEADS: a short string of three clear raindrop beads, a violet glint in each, diagonal. Glassy blue and violet."
+        },
+        {
+          "dota": "aghanims_shard",
+          "slug": "elder-scale",
+          "name": "Elder Scale",
+          "description": "Upgrades one of your hero's abilities.",
+          "active": "Awaken",
+          "icon": "ELDER SCALE: a single iridescent moth-wing scale edged in gold, glowing at its root, diagonal. Pearl sheen and gold."
+        }
+      ]
+    },
+    {
+      "key": "attributes",
+      "name": "Attributes",
+      "items": [
+        {
+          "dota": "branches",
+          "slug": "hazel-twig",
+          "name": "Hazel Twig",
+          "description": "Raises all attributes a little. Plants a short-lived tree.",
+          "active": "Sprout",
+          "icon": "HAZEL TWIG: a forked hazel twig with two small leaves and a dangling catkin, diagonal. Grey-brown bark and pale yellow."
+        },
+        {
+          "dota": "gauntlets",
+          "slug": "chitin-mitts",
+          "name": "Chitin Mitts",
+          "description": "Grants strength.",
+          "icon": "CHITIN MITTS: a pair of stubby beetle-chitin mitts with ridged knuckles, diagonal. Glossy chestnut and dark brown."
+        },
+        {
+          "dota": "slippers",
+          "slug": "grass-slippers",
+          "name": "Grass Slippers",
+          "description": "Grants agility.",
+          "icon": "GRASS SLIPPERS: a pair of light slippers woven from dry grass blades, diagonal. Straw yellow and pale tan."
+        },
+        {
+          "dota": "mantle",
+          "slug": "petal-cowl",
+          "name": "Petal Cowl",
+          "description": "Grants intelligence.",
+          "icon": "PETAL COWL: a small hood of overlapping violet petals with a silk tie, diagonal. Soft violet and white silk."
+        },
+        {
+          "dota": "circlet",
+          "slug": "briar-loop",
+          "name": "Briar Loop",
+          "description": "Grants all attributes.",
+          "icon": "BRIAR LOOP: a small ring of twisted briar stem studded with three tiny pink buds, diagonal. Wine brown and pink."
+        },
+        {
+          "dota": "belt_of_strength",
+          "slug": "beetle-girdle",
+          "name": "Beetle Girdle",
+          "description": "Grants strength.",
+          "icon": "BEETLE GIRDLE: a broad belt of overlapping chitin plates with a square brass buckle, diagonal. Dark brown and beetle brass."
+        },
+        {
+          "dota": "boots_of_elves",
+          "slug": "wasp-band",
+          "name": "Wasp Band",
+          "description": "Grants agility.",
+          "icon": "WASP BAND: a slim silk wristband striped yellow and black like a wasp, diagonal. Bright yellow and black."
+        },
+        {
+          "dota": "robe",
+          "slug": "mothwing-robe",
+          "name": "Mothwing Robe",
+          "description": "Grants intelligence.",
+          "icon": "MOTHWING ROBE: a folded robe of dusty moth-wing scales with two eye spots, diagonal. Dusty lilac and cream."
+        },
+        {
+          "dota": "crown",
+          "slug": "acorn-cap",
+          "name": "Acorn Cap",
+          "description": "Grants all attributes.",
+          "icon": "ACORN CAP: a polished acorn cap worn as a crown, its rim banded in gold, diagonal. Russet brown and gold."
+        },
+        {
+          "dota": "ogre_axe",
+          "slug": "stagjaw",
+          "name": "Stagjaw",
+          "description": "Grants great strength.",
+          "icon": "STAGJAW: a huge stag-beetle mandible mounted as an axe blade on a heartwood haft, diagonal. Glossy black-red chitin and warm wood."
+        },
+        {
+          "dota": "blade_of_alacrity",
+          "slug": "mantis-sickle",
+          "name": "Mantis Sickle",
+          "description": "Grants great agility.",
+          "icon": "MANTIS SICKLE: a curved, serrated mantis foreleg worn as a sickle, silk-wrapped grip, diagonal. Ivory chitin and orange silk."
+        },
+        {
+          "dota": "staff_of_wizardry",
+          "slug": "toadstool-staff",
+          "name": "Toadstool Staff",
+          "description": "Grants great intelligence.",
+          "icon": "TOADSTOOL STAFF: a gnarled staff crowned with a red, white-spotted toadstool cap, diagonal. Red cap, white spots, dark wood."
+        },
+        {
+          "dota": "diadem",
+          "slug": "brass-coronet",
+          "name": "Brass Coronet",
+          "description": "Grants all attributes.",
+          "icon": "BRASS CORONET: an open coronet of beetle brass set with three moonglass beads, diagonal. Polished brass and cyan moonglass."
+        },
+        {
+          "dota": "ghost",
+          "slug": "cicada-husk",
+          "name": "Cicada Husk",
+          "description": "Grants all attributes. Become immune to attacks, but unable to attack.",
+          "active": "Hollow Form",
+          "icon": "CICADA HUSK: an empty, translucent cicada molt split down the back, glowing pale cyan inside, diagonal. Clear amber shell and pale cyan."
+        }
+      ]
+    },
+    {
+      "key": "weapons_armor",
+      "name": "Gear",
+      "items": [
+        {
+          "dota": "quelling_blade",
+          "slug": "termite-jaw",
+          "name": "Termite Jaw",
+          "description": "Fells trees. Bonus damage to non-heroes.",
+          "active": "Fell / Gnaw",
+          "icon": "TERMITE JAW: a small hooked termite jaw with a bark-bound handle, diagonal. Pale cream chitin and brown bark."
+        },
+        {
+          "dota": "ring_of_protection",
+          "slug": "shieldbug-ring",
+          "name": "Shieldbug Ring",
+          "description": "Grants armor.",
+          "icon": "SHIELDBUG RING: a ring capped by a tiny shield-shaped bug shell, diagonal. Steel-white shell and dark bronze band."
+        },
+        {
+          "dota": "blades_of_attack",
+          "slug": "hornet-barbs",
+          "name": "Hornet Barbs",
+          "description": "Grants damage.",
+          "icon": "HORNET BARBS: a pair of short crossed hornet stingers with silk grips, diagonal. Amber-orange barbs and black bands."
+        },
+        {
+          "dota": "orb_of_frost",
+          "slug": "rime-bead",
+          "name": "Rime Bead",
+          "description": "Attacks slow and reduce healing.",
+          "active": "Chill",
+          "icon": "RIME BEAD: a round bead of frosted dew cupped in a curled dry leaf, frost feathers on its surface, diagonal. Ice white and pale blue."
+        },
+        {
+          "dota": "gloves",
+          "slug": "gnatwing-gloves",
+          "name": "Gnatwing Gloves",
+          "description": "Grants attack speed.",
+          "icon": "GNATWING GLOVES: a pair of light silk gloves with tiny buzzing gnat wings at the cuffs, diagonal. Off-white silk and clear wings."
+        },
+        {
+          "dota": "chainmail",
+          "slug": "woodlouse-mail",
+          "name": "Woodlouse Mail",
+          "description": "Grants armor.",
+          "icon": "WOODLOUSE MAIL: a short vest of overlapping woodlouse plates laced with silk, diagonal. Slate grey and steel-white."
+        },
+        {
+          "dota": "broadsword",
+          "slug": "chitin-sword",
+          "name": "Chitin Sword",
+          "description": "Grants damage.",
+          "icon": "CHITIN SWORD: a broad straight blade of polished black chitin with a bark grip, diagonal. Glossy black and brown."
+        },
+        {
+          "dota": "blight_stone",
+          "slug": "acid-drop",
+          "name": "Acid Drop",
+          "description": "Attacks reduce armor.",
+          "active": "Etch",
+          "icon": "ACID DROP: a teardrop vial of bubbling orange acid sealed with wax, diagonal. Hot orange and yellow wax."
+        },
+        {
+          "dota": "quarterstaff",
+          "slug": "reed-staff",
+          "name": "Reed Staff",
+          "description": "Grants damage and attack speed.",
+          "icon": "REED STAFF: a long jointed reed staff wrapped with silk bands, diagonal. Straw gold and white silk."
+        },
+        {
+          "dota": "splintmail",
+          "slug": "pillbug-plate",
+          "name": "Pillbug Plate",
+          "description": "Grants armor.",
+          "icon": "PILLBUG PLATE: a curved breastplate of rolled pillbug segments, diagonal. Dark steel grey and silver edges."
+        },
+        {
+          "dota": "claymore",
+          "slug": "longhorn-sword",
+          "name": "Longhorn Sword",
+          "description": "Grants damage.",
+          "icon": "LONGHORN SWORD: a long two-handed blade cut from a longhorn beetle's banded antenna, diagonal. Banded black and white."
+        },
+        {
+          "dota": "orb_of_venom",
+          "slug": "venom-sac",
+          "name": "Venom Sac",
+          "description": "Attacks poison heroes.",
+          "active": "Venom",
+          "icon": "VENOM SAC: a swollen translucent venom sac fixed to a bone needle, diagonal. Mustard yellow venom and bone white."
+        },
+        {
+          "dota": "blitz_knuckles",
+          "slug": "snap-knuckles",
+          "name": "Snap Knuckles",
+          "description": "Grants attack speed.",
+          "icon": "SNAP KNUCKLES: knuckle-dusters made from click-beetle hinges, orange sparks at the joints, diagonal. Dark brown chitin and orange sparks."
+        },
+        {
+          "dota": "helm_of_iron_will",
+          "slug": "weevil-helm",
+          "name": "Weevil Helm",
+          "description": "Grants armor and health regeneration.",
+          "icon": "WEEVIL HELM: a round helm of weevil shell with a long curved snout crest, diagonal. Burnished bronze and cream."
+        },
+        {
+          "dota": "mithril_hammer",
+          "slug": "brass-maul",
+          "name": "Brass Maul",
+          "description": "Grants damage.",
+          "icon": "BRASS MAUL: a heavy beetle-brass hammer head on a heartwood shaft, diagonal. Bright brass and dark wood."
+        }
+      ]
+    },
+    {
+      "key": "misc",
+      "name": "Trinkets",
+      "items": [
+        {
+          "dota": "ring_of_regen",
+          "slug": "sap-ring",
+          "name": "Sap Ring",
+          "description": "Grants health regeneration.",
+          "icon": "SAP RING: a ring of hardened golden sap with a bubble trapped inside, diagonal. Honey gold and clear amber."
+        },
+        {
+          "dota": "sobi_mask",
+          "slug": "moth-mask",
+          "name": "Moth Mask",
+          "description": "Grants mana regeneration.",
+          "icon": "MOTH MASK: a small half-mask shaped like moth wings with violet eye spots, diagonal. Pale beige and violet."
+        },
+        {
+          "dota": "wind_lace",
+          "slug": "thistledown",
+          "name": "Thistledown",
+          "description": "Grants movement speed.",
+          "icon": "THISTLEDOWN: a puff of white thistle seed tied with a fluttering silk ribbon, diagonal. Fluffy white and sky blue."
+        },
+        {
+          "dota": "magic_stick",
+          "slug": "spark-reed",
+          "name": "Spark Reed",
+          "description": "Stores charges from nearby enemy spells. Releases them as health and mana.",
+          "active": "Discharge",
+          "icon": "SPARK REED: a short hollow reed tube, violet and gold sparks crackling from its open end, diagonal. Tan reed, violet and gold."
+        },
+        {
+          "dota": "fluffy_hat",
+          "slug": "bumble-cap",
+          "name": "Bumble Cap",
+          "description": "Grants health.",
+          "icon": "BUMBLE CAP: a round fuzzy cap of golden bumblebee fur with a black crown band, diagonal. Golden yellow and black."
+        },
+        {
+          "dota": "wizard_hat",
+          "slug": "bellflower-hat",
+          "name": "Bellflower Hat",
+          "description": "Grants mana.",
+          "icon": "BELLFLOWER HAT: a pointed hat made of one upturned violet bellflower, diagonal. Deep violet and pale stem."
+        },
+        {
+          "dota": "boots",
+          "slug": "hopper-shoes",
+          "name": "Hopper Shoes",
+          "description": "Grants movement speed.",
+          "icon": "HOPPER SHOES: a pair of bark-soled shoes with springy cricket-leg heels, diagonal. Brown bark and rust-red chitin."
+        },
+        {
+          "dota": "voodoo_mask",
+          "slug": "bone-mask",
+          "name": "Bone Mask",
+          "description": "Heals you from spell damage you deal.",
+          "active": "Soul Sip",
+          "icon": "BONE MASK: a pale beetle-skull mask with glowing violet eye holes, diagonal. Bone white and violet."
+        },
+        {
+          "dota": "shawl",
+          "slug": "gossamer-shawl",
+          "name": "Gossamer Shawl",
+          "description": "Grants magic resistance.",
+          "icon": "GOSSAMER SHAWL: a light draped shawl of spider silk, dew beads on its threads, diagonal. Silver-white and pale cyan."
+        },
+        {
+          "dota": "shadow_amulet",
+          "slug": "nightshade-charm",
+          "name": "Nightshade Charm",
+          "description": "Briefly turns you or an ally invisible.",
+          "active": "Dim",
+          "icon": "NIGHTSHADE CHARM: a black nightshade berry hung on a silk cord, a dark violet sheen, diagonal. Ink black and dark violet."
+        },
+        {
+          "dota": "gem",
+          "slug": "compound-eye",
+          "name": "Compound Eye",
+          "description": "Reveals invisible units and wards nearby. Dropped on death.",
+          "active": "Truesight",
+          "icon": "COMPOUND EYE: a dragonfly's faceted compound eye set in a brass clasp, diagonal. Iridescent blue facets and brass."
+        },
+        {
+          "dota": "lifesteal",
+          "slug": "tick-fang",
+          "name": "Tick Fang",
+          "description": "Attacks heal you.",
+          "active": "Feed",
+          "icon": "TICK FANG: a pair of hooked tick mouthparts on a cord, a drop of red at each tip, diagonal. Dark brown and blood red."
+        },
+        {
+          "dota": "cloak",
+          "slug": "oakleaf-cloak",
+          "name": "Oakleaf Cloak",
+          "description": "Grants magic resistance.",
+          "icon": "OAKLEAF CLOAK: a cloak of layered dry oak leaves clasped with a seed button, diagonal. Russet orange and brown."
+        },
+        {
+          "dota": "chasm_stone",
+          "slug": "ripple-stone",
+          "name": "Ripple Stone",
+          "description": "Widens your area effects.",
+          "icon": "RIPPLE STONE: a flat river pebble carved with glowing concentric rings, diagonal. Slate blue and soft orange glow."
+        },
+        {
+          "dota": "blink",
+          "slug": "fleaspring",
+          "name": "Fleaspring",
+          "description": "Leaps to a nearby point.",
+          "active": "Leap",
+          "icon": "FLEASPRING: a single coiled flea hind leg, glossy and spring-loaded, cyan motion sparks at its foot, diagonal. Glossy mahogany and cyan."
+        }
+      ]
+    },
+    {
+      "key": "secretshop",
+      "name": "Hidden Hollow",
+      "items": [
+        {
+          "dota": "ring_of_health",
+          "slug": "honey-ring",
+          "name": "Honey Ring",
+          "description": "Grants high health regeneration.",
+          "icon": "HONEY RING: a beeswax ring set with a large glistening drop of golden honey, diagonal. Pale beeswax and gold."
+        },
+        {
+          "dota": "void_stone",
+          "slug": "dusk-vial",
+          "name": "Dusk Vial",
+          "description": "Grants high mana regeneration.",
+          "icon": "DUSK VIAL: a slim corked glass vial of swirling violet liquid, diagonal. Clear glass and deep violet."
+        },
+        {
+          "dota": "talisman_of_evasion",
+          "slug": "mayfly-charm",
+          "name": "Mayfly Charm",
+          "description": "Grants evasion.",
+          "icon": "MAYFLY CHARM: a delicate mayfly wing pinned to a bone ring, diagonal. Translucent white and bone."
+        },
+        {
+          "dota": "platemail",
+          "slug": "rhino-plate",
+          "name": "Rhino Plate",
+          "description": "Grants high armor.",
+          "icon": "RHINO PLATE: a heavy breastplate shaped from a rhinoceros beetle's thorax, a horn ridge at the collar, diagonal. Steel-white and dark iron."
+        },
+        {
+          "dota": "ring_of_tarrasque",
+          "slug": "titan-spiral",
+          "name": "Titan Spiral",
+          "description": "Grants very high health regeneration.",
+          "icon": "TITAN SPIRAL: a thick ring cut from a giant snail shell's spiral, warm gold glowing in its grooves, diagonal. Cream shell and gold."
+        },
+        {
+          "dota": "tiara_of_selemene",
+          "slug": "moonpetal-tiara",
+          "name": "Moonpetal Tiara",
+          "description": "Grants very high mana regeneration.",
+          "icon": "MOONPETAL TIARA: a slender tiara of pale moon petals with a violet dew bead at its peak, diagonal. Moon white, cyan glow and violet."
+        },
+        {
+          "dota": "hyperstone",
+          "slug": "amber-wasp",
+          "name": "Amber Wasp",
+          "description": "Grants high attack speed.",
+          "icon": "AMBER WASP: a polished amber bead with a tiny wasp trapped inside, glowing orange, diagonal. Deep amber and orange."
+        },
+        {
+          "dota": "demon_edge",
+          "slug": "centipede-fang",
+          "name": "Centipede Fang",
+          "description": "Grants high damage.",
+          "icon": "CENTIPEDE FANG: a huge curved centipede fang worn as a blade, diagonal. Red-brown chitin and black tip."
+        },
+        {
+          "dota": "vitality_booster",
+          "slug": "royal-jelly",
+          "name": "Royal Jelly",
+          "description": "Grants high health.",
+          "icon": "ROYAL JELLY: a single wax cell brimming with glowing royal jelly, diagonal. Pale wax and warm gold."
+        },
+        {
+          "dota": "energy_booster",
+          "slug": "violet-comb",
+          "name": "Violet Comb",
+          "description": "Grants high mana.",
+          "icon": "VIOLET COMB: a chunk of wax honeycomb whose cells drip violet honey, diagonal. Golden wax and violet."
+        },
+        {
+          "dota": "point_booster",
+          "slug": "mingled-honey",
+          "name": "Mingled Honey",
+          "description": "Grants health and mana.",
+          "icon": "MINGLED HONEY: a small clay jar split down the middle, half gold honey, half violet, diagonal. Terracotta, gold and violet."
+        },
+        {
+          "dota": "relic",
+          "slug": "fossil-stinger",
+          "name": "Fossil Stinger",
+          "description": "Grants very high damage.",
+          "icon": "FOSSIL STINGER: a giant stone-grey fossil stinger bound in gold wire, diagonal. Weathered stone and gold."
+        },
+        {
+          "dota": "reaver",
+          "slug": "goliath-horn",
+          "name": "Goliath Horn",
+          "description": "Grants very high strength.",
+          "icon": "GOLIATH HORN: a massive forked goliath-beetle horn with a cracked base, diagonal. Black-brown chitin and orange cracks."
+        },
+        {
+          "dota": "eagle",
+          "slug": "hawkmoth-wing",
+          "name": "Hawkmoth Wing",
+          "description": "Grants very high agility.",
+          "icon": "HAWKMOTH WING: a long sleek hawkmoth wing with knife-sharp edges, diagonal. Rose pink and taupe."
+        },
+        {
+          "dota": "mystic_staff",
+          "slug": "inkcap-rod",
+          "name": "Inkcap Rod",
+          "description": "Grants very high intelligence.",
+          "icon": "INKCAP ROD: a tall shaggy inkcap mushroom on a rod, its cap dripping violet ink, diagonal. Grey-white cap and violet ink."
+        },
+        {
+          "dota": "ultimate_orb",
+          "slug": "primeval-seed",
+          "name": "Primeval Seed",
+          "description": "Grants high all attributes.",
+          "icon": "PRIMEVAL SEED: a large round seed with veins of gold, orange and violet glowing under its husk, diagonal. Dark husk with gold, orange and violet."
+        }
+      ]
+    },
+    {
+      "key": "basics",
+      "name": "Charms",
+      "items": [
+        {
+          "dota": "magic_wand",
+          "slug": "spark-flute",
+          "name": "Spark Flute",
+          "description": "Stores more charges from enemy spells. Releases them as health and mana.",
+          "active": "Discharge",
+          "icon": "SPARK FLUTE: a reed flute with finger holes, violet and gold sparks spilling from them, diagonal. Polished tan reed, violet and gold.",
+          "components": [
+            "spark-reed",
+            "hazel-twig",
+            "hazel-twig",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "bracer",
+          "slug": "might-cuff",
+          "name": "Might Cuff",
+          "description": "Grants strength, health and regeneration.",
+          "icon": "MIGHT CUFF: a thick chitin cuff with a red-orange stone stud, diagonal. Dark brown and red-orange.",
+          "components": [
+            "briar-loop",
+            "chitin-mitts",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "wraith_band",
+          "slug": "swift-band",
+          "name": "Swift Band",
+          "description": "Grants agility, attack speed and armor.",
+          "icon": "SWIFT BAND: a twisted band of pale bone with a small yellow wing charm, diagonal. Bone white and bright yellow.",
+          "components": [
+            "briar-loop",
+            "grass-slippers",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "null_talisman",
+          "slug": "mind-charm",
+          "name": "Mind Charm",
+          "description": "Grants intelligence, mana and mana regeneration.",
+          "icon": "MIND CHARM: a round violet petal charm on a silver silk loop, diagonal. Violet and silver.",
+          "components": [
+            "briar-loop",
+            "petal-cowl",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "power_treads",
+          "slug": "shifting-treads",
+          "name": "Shifting Treads",
+          "description": "Grants speed, attack speed and a chosen attribute.",
+          "active": "Shift",
+          "icon": "SHIFTING TREADS: a pair of sturdy beetle-shell boots with red, yellow and violet plates, diagonal. Red, yellow and violet chitin.",
+          "components": [
+            "hopper-shoes",
+            "gnatwing-gloves",
+            "beetle-girdle"
+          ]
+        },
+        {
+          "dota": "soul_ring",
+          "slug": "bloodbone-ring",
+          "name": "Bloodbone Ring",
+          "description": "Trades health for temporary mana.",
+          "active": "Bloodprice",
+          "icon": "BLOODBONE RING: a carved bone ring with a crimson bead, diagonal. Ivory bone and crimson.",
+          "components": [
+            "shieldbug-ring",
+            "chitin-mitts",
+            "chitin-mitts",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "orb_of_corrosion",
+          "slug": "blister-bead",
+          "name": "Blister Bead",
+          "description": "Attacks reduce armor, slow and poison.",
+          "active": "Corrode",
+          "icon": "BLISTER BEAD: a lumpy bead, half frosted white, half bubbling orange, diagonal. Ice white and orange.",
+          "components": [
+            "rime-bead",
+            "acid-drop",
+            "grass-slippers",
+            "grass-slippers"
+          ]
+        },
+        {
+          "dota": "bloodslinger",
+          "slug": "burr-sling",
+          "name": "Burr Sling",
+          "description": "Slings a burr that damages and slows.",
+          "active": "Sling",
+          "icon": "BURR SLING: a silk sling loaded with a spiky crimson burr, diagonal. White silk and dark red.",
+          "components": [
+            "moth-mask",
+            "petal-cowl",
+            "petal-cowl",
+            "bloodburr",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "phase_boots",
+          "slug": "mist-slippers",
+          "name": "Mist Slippers",
+          "description": "Grants damage and armor. Briefly speeds you through units.",
+          "active": "Drift",
+          "icon": "MIST SLIPPERS: a pair of silk slippers trailing pale mist from their heels, diagonal. Pearl white and pale blue mist.",
+          "components": [
+            "hopper-shoes",
+            "woodlouse-mail",
+            "hornet-barbs"
+          ]
+        },
+        {
+          "dota": "falcon_blade",
+          "slug": "robberfly-knife",
+          "name": "Robberfly Knife",
+          "description": "Grants damage, health and mana regeneration.",
+          "icon": "ROBBERFLY KNIFE: a short hooked knife shaped like a robber fly's beak, diagonal. Grey chitin and orange grip.",
+          "components": [
+            "hornet-barbs",
+            "bumble-cap",
+            "moth-mask",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "pers",
+          "slug": "twinroot",
+          "name": "Twinroot",
+          "description": "Grants health and mana regeneration.",
+          "icon": "TWINROOT: two root tips braided together, one glowing gold, one violet, diagonal. Brown root, gold and violet.",
+          "components": [
+            "honey-ring",
+            "dusk-vial"
+          ]
+        },
+        {
+          "dota": "oblivion_staff",
+          "slug": "nightreed-staff",
+          "name": "Nightreed Staff",
+          "description": "Grants intelligence, attack speed and mana regeneration.",
+          "icon": "NIGHTREED STAFF: a dark reed staff topped with a violet cattail head, diagonal. Black-brown reed and violet.",
+          "components": [
+            "snap-knuckles",
+            "mothwing-robe",
+            "moth-mask"
+          ]
+        },
+        {
+          "dota": "travel_boots",
+          "slug": "wayfarer-wings",
+          "name": "Wayfarer Wings",
+          "description": "Grants great speed. Teleports to allied creeps and buildings.",
+          "active": "Wayfare",
+          "icon": "WAYFARER WINGS: a pair of anklets with small dragonfly wings, cyan glowing along the veins, diagonal. Clear wings, cyan and silver.",
+          "components": [
+            "hopper-shoes",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "mask_of_madness",
+          "slug": "frenzy-mask",
+          "name": "Frenzy Mask",
+          "description": "Attacks heal you. Frenzy for huge attack speed.",
+          "active": "Rampage",
+          "icon": "FRENZY MASK: a mantis-face mask with slanted, glowing red eye slits, diagonal. Bone tan and red.",
+          "components": [
+            "tick-fang",
+            "reed-staff"
+          ]
+        },
+        {
+          "dota": "hand_of_midas",
+          "slug": "gilding-claw",
+          "name": "Gilding Claw",
+          "description": "Grants attack speed. Turns a creep into gold.",
+          "active": "Gild",
+          "icon": "GILDING CLAW: a single beetle claw dipped in molten gold at its tip, diagonal. Dark chitin and bright gold.",
+          "components": [
+            "gnatwing-gloves",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "moon_shard",
+          "slug": "moon-sliver",
+          "name": "Moon Sliver",
+          "description": "Grants high attack speed and night vision. Consume for a lasting boost.",
+          "active": "Absorb",
+          "icon": "MOON SLIVER: a thin crescent sliver of moonglass glowing cyan, diagonal. Pale cyan and silver.",
+          "components": [
+            "amber-wasp",
+            "amber-wasp"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "support",
+      "name": "Hearth",
+      "items": [
+        {
+          "dota": "ring_of_basilius",
+          "slug": "lilac-ring",
+          "name": "Lilac Ring",
+          "description": "Aura: mana regeneration for allies.",
+          "active": "Calm",
+          "icon": "LILAC RING: a silver ring wreathed in tiny lilac blossoms, diagonal. Silver and lilac.",
+          "components": [
+            "moth-mask",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "headdress",
+          "slug": "daisy-wreath",
+          "name": "Daisy Wreath",
+          "description": "Aura: health regeneration for allies.",
+          "active": "Bloom",
+          "icon": "DAISY WREATH: a small wreath of white daisies with golden centres, diagonal. White and gold.",
+          "components": [
+            "sap-ring",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "urn_of_shadows",
+          "slug": "ashen-urn",
+          "name": "Ashen Urn",
+          "description": "Heals an ally or burns an enemy over time.",
+          "active": "Soulmist",
+          "icon": "ASHEN URN: a small clay urn with a wisp of grey smoke rising from its lid, diagonal. Charcoal clay and ash grey.",
+          "components": [
+            "moth-mask",
+            "shieldbug-ring",
+            "briar-loop",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "tranquil_boots",
+          "slug": "dewfoot-sandals",
+          "name": "Dewfoot Sandals",
+          "description": "Grants speed and strong regeneration while out of combat.",
+          "active": "Rest",
+          "icon": "DEWFOOT SANDALS: a pair of leaf sandals beaded with golden dew drops, diagonal. Tan leaf and gold.",
+          "components": [
+            "hopper-shoes",
+            "thistledown",
+            "sap-ring"
+          ]
+        },
+        {
+          "dota": "arcane_boots",
+          "slug": "wellspring-boots",
+          "name": "Wellspring Boots",
+          "description": "Restores mana to nearby allies.",
+          "active": "Wellspring / Calm",
+          "icon": "WELLSPRING BOOTS: a pair of tall indigo silk boots with violet drops spilling from their cuffs, diagonal. Indigo and violet.",
+          "components": [
+            "hopper-shoes",
+            "lilac-ring",
+            "bellflower-hat",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "mekansm",
+          "slug": "mending-bell",
+          "name": "Mending Bell",
+          "description": "Heals nearby allies. Aura: health regeneration.",
+          "active": "Toll / Mend",
+          "icon": "MENDING BELL: a pale silver bell shaped like a bellflower, ringing out warm gold light, diagonal. Silver-white and gold.",
+          "components": [
+            "daisy-wreath",
+            "woodlouse-mail",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "essence_distiller",
+          "slug": "copper-still",
+          "name": "Copper Still",
+          "description": "Heals an ally over time, or waits on the ground.",
+          "active": "Soulmist",
+          "icon": "COPPER STILL: a tiny copper still with a coiled tube dripping golden essence, diagonal. Copper and honey gold.",
+          "components": [
+            "ashen-urn",
+            "woodlouse-mail",
+            "bellflower-hat",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "ancient_janggo",
+          "slug": "cicada-drum",
+          "name": "Cicada Drum",
+          "description": "Rallies nearby allies to faster attacks and movement.",
+          "active": "Drumroll / Rhythm",
+          "icon": "CICADA DRUM: a small drum made of a cicada shell stretched with silk, diagonal. Amber-brown shell and cream silk.",
+          "components": [
+            "daisy-wreath",
+            "beetle-girdle",
+            "thistledown",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "force_staff",
+          "slug": "gust-fan",
+          "name": "Gust Fan",
+          "description": "Pushes a unit forward.",
+          "active": "Gust",
+          "icon": "GUST FAN: a fan of dragonfly wings on a short stick, swirling air lines around it, diagonal. Iridescent clear wings and pale wood.",
+          "components": [
+            "toadstool-staff",
+            "bumble-cap",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "guardian_greaves",
+          "slug": "haven-greaves",
+          "name": "Haven Greaves",
+          "description": "Heals and restores mana to nearby allies. Cleanses you.",
+          "active": "Succour / Haven",
+          "icon": "HAVEN GREAVES: a pair of armored greaves of steel-white shell with gold trim, softly glowing, diagonal. Steel-white and gold.",
+          "components": [
+            "wellspring-boots",
+            "mending-bell",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "spirit_vessel",
+          "slug": "ghostlight-jar",
+          "name": "Ghostlight Jar",
+          "description": "Heals an ally, or burns an enemy and cuts its healing.",
+          "active": "Soulmist",
+          "icon": "GHOSTLIGHT JAR: a stoppered glass jar holding a pale cyan wisp, diagonal. Clear glass and cyan.",
+          "components": [
+            "ashen-urn",
+            "brass-coronet",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "boots_of_bearing",
+          "slug": "cadence-boots",
+          "name": "Cadence Boots",
+          "description": "Rallies nearby allies to faster attacks and movement.",
+          "active": "Drumroll / Rhythm",
+          "icon": "CADENCE BOOTS: tall marching boots with a tiny cicada drum on each cuff, diagonal. Amber-brown and red.",
+          "components": [
+            "dewfoot-sandals",
+            "cicada-drum",
+            "titan-spiral"
+          ]
+        },
+        {
+          "dota": "caduceus",
+          "slug": "twinwing-staff",
+          "name": "Twinwing Staff",
+          "description": "Pushes a unit forward. Empowers your next spell.",
+          "active": "Gust / Spellbrand",
+          "icon": "TWINWING STAFF: a white wood staff with two moth wings spread at its head, diagonal. White wood and violet wings.",
+          "components": [
+            "gust-fan",
+            "silk-cocoon",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "holy_locket",
+          "slug": "sun-locket",
+          "name": "Sun Locket",
+          "description": "Heals an ally and strengthens healing on them.",
+          "active": "Discharge / Blessing",
+          "icon": "SUN LOCKET: a round golden locket with a sunburst lid, warm light spilling from its seam, diagonal. Gold and amber.",
+          "components": [
+            "spark-flute",
+            "acorn-cap",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "glimmer_cape",
+          "slug": "glasswing-cape",
+          "name": "Glasswing Cape",
+          "description": "Turns an ally invisible and shields it from magic.",
+          "active": "Vanish",
+          "icon": "GLASSWING CAPE: a cape cut from a glasswing butterfly's clear wings with dark veins, diagonal. Clear glass and black veins.",
+          "components": [
+            "nightshade-charm",
+            "gossamer-shawl",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "pipe",
+          "slug": "elmbark-pipe",
+          "name": "Elmbark Pipe",
+          "description": "Shields nearby allies from magic. Aura: magic resistance.",
+          "active": "Hazeguard / Stillness",
+          "icon": "ELMBARK PIPE: a carved bark pipe puffing steel-white smoke rings, diagonal. Brown bark and steel-white smoke.",
+          "components": [
+            "titan-spiral",
+            "oakleaf-cloak",
+            "gossamer-shawl",
+            "recipe"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "magics",
+      "name": "Sorcery",
+      "items": [
+        {
+          "dota": "veil_of_discord",
+          "slug": "bane-shroud",
+          "name": "Bane Shroud",
+          "description": "Enemy heroes in an area take more spell damage.",
+          "active": "Frailty",
+          "icon": "BANE SHROUD: a tattered violet silk shroud with a ragged hem, diagonal. Dark violet and black.",
+          "components": [
+            "bone-mask",
+            "mothwing-robe",
+            "bumble-cap",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "rod_of_atos",
+          "slug": "snaresilk-rod",
+          "name": "Snaresilk Rod",
+          "description": "Roots a target.",
+          "active": "Snare",
+          "icon": "SNARESILK ROD: a slim rod spooled with sticky white silk, a loose strand trailing, diagonal. Pale wood and white silk.",
+          "components": [
+            "toadstool-staff",
+            "royal-jelly",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "cyclone",
+          "slug": "maple-whirl",
+          "name": "Maple Whirl",
+          "description": "Lifts a unit into a whirlwind.",
+          "active": "Twister",
+          "icon": "MAPLE WHIRL: a staff crowned with a ring of spinning maple seeds, wind swirling around them, diagonal. Russet seeds and pale blue wind.",
+          "components": [
+            "toadstool-staff",
+            "dusk-vial",
+            "thistledown",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "meteor_hammer",
+          "slug": "comet-mallet",
+          "name": "Comet Mallet",
+          "description": "Channels a falling comet that stuns and burns.",
+          "active": "Starfall",
+          "icon": "COMET MALLET: a stone mallet with a blazing orange comet stone set in its head, diagonal. Grey stone and hot orange.",
+          "components": [
+            "inkmoth-quill",
+            "acorn-cap",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "bloodstone",
+          "slug": "blood-amber",
+          "name": "Blood Amber",
+          "description": "Surges spell lifesteal. Aura: enemies take more spell damage.",
+          "active": "Crimson Pact / Frailty",
+          "icon": "BLOOD AMBER: a large heart-shaped lump of red amber with a slow pulse of light, diagonal. Deep red and amber.",
+          "components": [
+            "bane-shroud",
+            "greatcomb"
+          ]
+        },
+        {
+          "dota": "gungir",
+          "slug": "spinners-web",
+          "name": "Spinner's Web",
+          "description": "Roots all enemies in an area.",
+          "active": "Webfall",
+          "icon": "SPINNER'S WEB: a round wooden hoop strung with a glistening spider web, diagonal. Dark wood and silver silk.",
+          "components": [
+            "snaresilk-rod",
+            "mingled-honey",
+            "ripple-stone",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "wind_waker",
+          "slug": "storm-whirl",
+          "name": "Storm Whirl",
+          "description": "Lifts a unit, even yourself, into a whirlwind.",
+          "active": "Twister",
+          "icon": "STORM WHIRL: a tall staff with a spinning ring of maple seeds and crackling cyan wind, diagonal. Russet seeds, cyan and white.",
+          "components": [
+            "maple-whirl",
+            "inkcap-rod",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "starforge",
+          "slug": "comet-forge",
+          "name": "Comet Forge",
+          "description": "Channels a falling comet. Your spells flare with extra damage.",
+          "active": "Starfall / Flare",
+          "icon": "COMET FORGE: a brass anvil-headed hammer with a blazing comet trailing orange fire, diagonal. Brass and orange flame.",
+          "components": [
+            "comet-mallet",
+            "primeval-seed",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "aether_lens",
+          "slug": "farsight-lens",
+          "name": "Farsight Lens",
+          "description": "Extends cast range.",
+          "icon": "FARSIGHT LENS: a round moonglass lens in a bark frame, glinting cyan, diagonal. Pale cyan glass and brown bark.",
+          "components": [
+            "violet-comb",
+            "dusk-vial",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "phylactery",
+          "slug": "silk-cocoon",
+          "name": "Silk Cocoon",
+          "description": "Your next targeted spell deals extra damage and slows.",
+          "active": "Spellbrand",
+          "icon": "SILK COCOON: a white silk cocoon with a violet glow seeping through, diagonal. White silk and violet.",
+          "components": [
+            "twinroot",
+            "brass-coronet",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "dagon",
+          "slug": "ember-wand",
+          "name": "Ember Wand",
+          "description": "Blasts a target with magic damage.",
+          "active": "Ember Burst",
+          "icon": "EMBER WAND: a short heartwood wand tipped with one glowing orange ember, diagonal. Dark heartwood and orange.",
+          "components": [
+            "mingled-honey",
+            "acorn-cap",
+            "bellflower-hat",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "orchid",
+          "slug": "hushbloom",
+          "name": "Hushbloom",
+          "description": "Silences a target, then bursts with damage taken.",
+          "active": "Hush",
+          "icon": "HUSHBLOOM: a drooping black lily on a staff, its petals tipped in violet, diagonal. Black and violet.",
+          "components": [
+            "nightreed-staff",
+            "longhorn-sword",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "ultimate_scepter",
+          "slug": "elder-sigil",
+          "name": "Elder Sigil",
+          "description": "Upgrades your hero's ultimate and some abilities.",
+          "active": "Awaken",
+          "icon": "ELDER SIGIL: a tall carved heartwood rod ringed with three glowing gold runes under an amber crown, diagonal. Heartwood, gold and amber.",
+          "components": [
+            "mingled-honey",
+            "toadstool-staff",
+            "stagjaw",
+            "mantis-sickle"
+          ]
+        },
+        {
+          "dota": "crellas_crozier",
+          "slug": "bone-crook",
+          "name": "Bone Crook",
+          "description": "Become immune to attacks and drain enemy speed. Aura: enemies heal less.",
+          "active": "Hollow Form / Rot",
+          "icon": "BONE CROOK: a shepherd's crook of curved pale bone with a cyan wisp hanging from its hook, diagonal. Bone white and cyan.",
+          "components": [
+            "cicada-husk",
+            "greatcomb",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "octarine_core",
+          "slug": "hive-core",
+          "name": "Hive Core",
+          "description": "Reduces cooldowns.",
+          "icon": "HIVE CORE: a hexagonal wax core glowing gold and violet in its cells, diagonal. Gold and violet.",
+          "components": [
+            "greatcomb",
+            "moonpetal-tiara",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "bloodthorn",
+          "slug": "bloodbloom",
+          "name": "Bloodbloom",
+          "description": "Silences a target, then bursts harder.",
+          "active": "Hush",
+          "icon": "BLOODBLOOM: a crimson lily on a spiked stalk, its centre glowing red, diagonal. Crimson and black.",
+          "components": [
+            "hushbloom",
+            "nightreed-staff",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "ultimate_scepter_2",
+          "slug": "elder-blessing",
+          "name": "Elder Blessing",
+          "description": "Upgrades your ultimate and some abilities for good.",
+          "active": "Awaken",
+          "icon": "ELDER BLESSING: a scroll of golden leaf rolled around a glowing amber seal, diagonal. Gold leaf and amber.",
+          "components": [
+            "elder-sigil",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "refresher",
+          "slug": "second-spring",
+          "name": "Second Spring",
+          "description": "Resets all your cooldowns.",
+          "active": "Renew",
+          "icon": "SECOND SPRING: a fresh vine coiled into a ring around a glowing bud, diagonal. Pale tan vine and cyan light.",
+          "components": [
+            "titan-spiral",
+            "moonpetal-tiara",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "ethereal_blade",
+          "slug": "wisp-blade",
+          "name": "Wisp Blade",
+          "description": "Turns a target ghostly: slowed, unable to attack, weak to magic.",
+          "active": "Wisp Blast",
+          "icon": "WISP BLADE: a translucent curved blade with a pale cyan wisp coiling along it, diagonal. Frosted clear and cyan.",
+          "components": [
+            "primeval-seed",
+            "cicada-husk",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "sheepstick",
+          "slug": "aphid-staff",
+          "name": "Aphid Staff",
+          "description": "Turns a target into a harmless critter.",
+          "active": "Shrink",
+          "icon": "APHID STAFF: a staff topped with a fat aphid sealed in an amber bead, diagonal. Amber and pale wood.",
+          "components": [
+            "inkcap-rod",
+            "moonpetal-tiara",
+            "recipe"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "defense",
+      "name": "Shells",
+      "items": [
+        {
+          "dota": "buckler",
+          "slug": "capshield",
+          "name": "Capshield",
+          "description": "Aura: armor for allies.",
+          "active": "Bulwark",
+          "icon": "CAPSHIELD: a small round shield made of a brown mushroom cap, diagonal. Tan cap and cream gills.",
+          "components": [
+            "shieldbug-ring",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "pavise",
+          "slug": "birchleaf-shield",
+          "name": "Birchleaf Shield",
+          "description": "Shields an ally from physical damage.",
+          "active": "Shelter",
+          "icon": "BIRCHLEAF SHIELD: a broad silver-backed birch leaf stiffened into a shield with a twig rim, diagonal. Silver and pale gold.",
+          "components": [
+            "bellflower-hat",
+            "bumble-cap",
+            "shieldbug-ring",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "vanguard",
+          "slug": "snailback",
+          "name": "Snailback",
+          "description": "Blocks damage from attacks.",
+          "active": "Deflect",
+          "icon": "SNAILBACK: a heavy spiral snail-shell shield, diagonal. Cream and caramel bands.",
+          "components": [
+            "royal-jelly",
+            "honey-ring"
+          ]
+        },
+        {
+          "dota": "armlet",
+          "slug": "gorger-band",
+          "name": "Gorger Band",
+          "description": "Toggle for damage, strength and armor while losing health.",
+          "active": "Gorge",
+          "icon": "GORGER BAND: an armlet of red chitin with a swollen blood-filled tick at its centre, diagonal. Dark red and black.",
+          "components": [
+            "weevil-helm",
+            "gnatwing-gloves",
+            "hornet-barbs",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "vladmir",
+          "slug": "bloodsip-totem",
+          "name": "Bloodsip Totem",
+          "description": "Aura: lifesteal, damage, mana regeneration and armor.",
+          "active": "Bloodthirst",
+          "icon": "BLOODSIP TOTEM: a small carved totem topped with a mosquito, a red drop at its proboscis, diagonal. Grey wood and red.",
+          "components": [
+            "capshield",
+            "lilac-ring",
+            "tick-fang",
+            "hornet-barbs"
+          ]
+        },
+        {
+          "dota": "solar_crest",
+          "slug": "sunwing-brooch",
+          "name": "Sunwing Brooch",
+          "description": "Grants an ally armor, attack speed, speed and a shield.",
+          "active": "Sunlit",
+          "icon": "SUNWING BROOCH: a gold brooch shaped like spread butterfly wings with a sunburst at its centre, diagonal. Gold and orange.",
+          "components": [
+            "birchleaf-shield",
+            "woodlouse-mail",
+            "thistledown",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "crimson_guard",
+          "slug": "ladybug-shield",
+          "name": "Ladybug Shield",
+          "description": "Blocks damage for nearby allied heroes and buildings.",
+          "active": "Shellwall / Deflect / Bulwark",
+          "icon": "LADYBUG SHIELD: a domed red shield with black spots, diagonal. Bright red and black.",
+          "components": [
+            "snailback",
+            "capshield",
+            "weevil-helm",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "berserkers_sabatons",
+          "slug": "bloodsworn-boots",
+          "name": "Bloodsworn Boots",
+          "description": "Toggle for great damage, strength and armor while losing health.",
+          "active": "Bloodoath",
+          "icon": "BLOODSWORN BOOTS: heavy chitin boots with dark red veins pulsing at the shins, diagonal. Black chitin and blood red.",
+          "components": [
+            "mist-slippers",
+            "gorger-band",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "ristuls_devotion",
+          "slug": "bloodsip-altar",
+          "name": "Bloodsip Altar",
+          "description": "Aura: lifesteal, spell lifesteal, damage and armor.",
+          "active": "Bloodthirst",
+          "icon": "BLOODSIP ALTAR: a small stone altar crowned with a mosquito over a pool of red, diagonal. Grey stone and red.",
+          "components": [
+            "bloodsip-totem",
+            "pillbug-plate",
+            "bone-mask"
+          ]
+        },
+        {
+          "dota": "blade_mail",
+          "slug": "bristlemail",
+          "name": "Bristlemail",
+          "description": "Returns damage to attackers.",
+          "active": "Backlash",
+          "icon": "BRISTLEMAIL: a vest covered in stiff orange caterpillar bristles, diagonal. Orange and black.",
+          "components": [
+            "chitin-sword",
+            "pillbug-plate",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "helm_of_the_dominator",
+          "slug": "hivemind-helm",
+          "name": "Hivemind Helm",
+          "description": "Takes control of a neutral creature.",
+          "active": "Enthrall",
+          "icon": "HIVEMIND HELM: a round helm with a pair of feathery antennae and a glowing cyan eye on its brow, diagonal. Dark bronze and cyan.",
+          "components": [
+            "weevil-helm",
+            "acorn-cap",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "consecrated_wraps",
+          "slug": "hallowed-silks",
+          "name": "Hallowed Silks",
+          "description": "Grants magic resistance. Builds charges for speed and a damage shield.",
+          "active": "Grace",
+          "icon": "HALLOWED SILKS: a bundle of white silk wraps with gold-stitched hems, diagonal. White and gold.",
+          "components": [
+            "royal-jelly",
+            "gossamer-shawl",
+            "acorn-cap",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "soul_booster",
+          "slug": "greatcomb",
+          "name": "Greatcomb",
+          "description": "Grants high health and mana.",
+          "icon": "GREATCOMB: a large slab of honeycomb dripping both gold and violet honey, diagonal. Gold wax and violet.",
+          "components": [
+            "mingled-honey",
+            "royal-jelly",
+            "violet-comb"
+          ]
+        },
+        {
+          "dota": "aeon_disk",
+          "slug": "stilling-disc",
+          "name": "Stilling Disc",
+          "description": "Saves you from a burst: cleanses you and halts all damage.",
+          "active": "Respite",
+          "icon": "STILLING DISC: a flat disc of moonglass ringed in brass, a calm cyan ripple across it, diagonal. Cyan and brass.",
+          "components": [
+            "royal-jelly",
+            "violet-comb",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "lotus_orb",
+          "slug": "mirror-lily",
+          "name": "Mirror Lily",
+          "description": "Shields a unit and reflects targeted spells.",
+          "active": "Mirrorbloom",
+          "icon": "MIRROR LILY: a pale water lily with mirror-bright petals, diagonal. Silver-white and pale pink.",
+          "components": [
+            "twinroot",
+            "rhino-plate",
+            "violet-comb",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "black_king_bar",
+          "slug": "ebon-mace",
+          "name": "Ebon Mace",
+          "description": "Grants magic resistance and shrugs off most spells.",
+          "active": "Unbowed",
+          "icon": "EBON MACE: a black heartwood mace bound with gold bands, diagonal. Black wood and gold.",
+          "components": [
+            "brass-maul",
+            "stagjaw",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "shivas_guard",
+          "slug": "hoarfrost-plate",
+          "name": "Hoarfrost Plate",
+          "description": "Unleashes a freezing wave. Aura: slows enemy attacks.",
+          "active": "Frostwave / Numbing",
+          "icon": "HOARFROST PLATE: a chestplate of frosted beetle shell bristling with ice feathers, diagonal. Ice white and pale blue.",
+          "components": [
+            "rhino-plate",
+            "pillbug-plate",
+            "ripple-stone",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "sphere",
+          "slug": "dew-bubble",
+          "name": "Dew Bubble",
+          "description": "Blocks a targeted spell now and then.",
+          "active": "Spellguard / Pass Bubble",
+          "icon": "DEW BUBBLE: a perfect clear dew bubble held in a brass ring, light bending inside, diagonal. Clear blue and brass.",
+          "components": [
+            "twinroot",
+            "primeval-seed",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "assault",
+          "slug": "legion-cuirass",
+          "name": "Legion Cuirass",
+          "description": "Aura: attack speed and armor for allies, less armor for enemies.",
+          "active": "Onslaught",
+          "icon": "LEGION CUIRASS: a heavy cuirass of stag-beetle plates with a gold crest, diagonal. Dark bronze and gold.",
+          "components": [
+            "capshield",
+            "amber-wasp",
+            "rhino-plate",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "heart",
+          "slug": "titan-heart",
+          "name": "Titan Heart",
+          "description": "Grants huge strength and health regeneration.",
+          "active": "Giant's Blood",
+          "icon": "TITAN HEART: a giant snail's heart, heavy and red, wrapped in a broken shell spiral, diagonal. Deep red and cream.",
+          "components": [
+            "goliath-horn",
+            "titan-spiral",
+            "recipe"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "weapons",
+      "name": "Stingers",
+      "items": [
+        {
+          "dota": "lesser_crit",
+          "slug": "needle-sword",
+          "name": "Needle Sword",
+          "description": "Attacks can deal critical damage.",
+          "active": "Deep Cut",
+          "icon": "NEEDLE SWORD: a slender needle-thin blade with a silk-wrapped hilt, diagonal. Steel-white and red silk.",
+          "components": [
+            "longhorn-sword",
+            "hornet-barbs",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "basher",
+          "slug": "stonecracker",
+          "name": "Stonecracker",
+          "description": "Attacks can stun.",
+          "active": "Daze",
+          "icon": "STONECRACKER: a heartwood club tipped with a heavy river pebble, diagonal. Dark wood and grey stone.",
+          "components": [
+            "brass-maul",
+            "beetle-girdle",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "maelstrom",
+          "slug": "thunderbug-blade",
+          "name": "Thunderbug Blade",
+          "description": "Attacks can release chain lightning.",
+          "active": "Forked Spark",
+          "icon": "THUNDERBUG BLADE: a short blade with a firefly in its pommel, white-blue arcs along the edge, diagonal. Black chitin and white-blue lightning.",
+          "components": [
+            "brass-maul",
+            "gnatwing-gloves",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "invis_sword",
+          "slug": "nightshade-edge",
+          "name": "Nightshade Edge",
+          "description": "Turns you invisible until you attack.",
+          "active": "Unseen",
+          "icon": "NIGHTSHADE EDGE: a dark blade with a nightshade berry pommel, diagonal. Ink black and dark violet.",
+          "components": [
+            "longhorn-sword",
+            "snap-knuckles",
+            "nightshade-charm"
+          ]
+        },
+        {
+          "dota": "greater_crit",
+          "slug": "grand-needle",
+          "name": "Grand Needle",
+          "description": "Attacks can deal huge critical damage.",
+          "active": "Deep Cut",
+          "icon": "GRAND NEEDLE: a long needle sword with a gold basket guard, diagonal. Steel-white and gold.",
+          "components": [
+            "needle-sword",
+            "centipede-fang",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "abyssal_blade",
+          "slug": "gloomcleaver",
+          "name": "Gloomcleaver",
+          "description": "Stuns a target. Attacks can stun.",
+          "active": "Crush / Daze",
+          "icon": "GLOOMCLEAVER: a heavy dark chitin cleaver with a deep red edge, diagonal. Black and dark red.",
+          "components": [
+            "stonecracker",
+            "dragonfly-lance",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "mjollnir",
+          "slug": "thunderbug-hammer",
+          "name": "Thunderbug Hammer",
+          "description": "Attacks can release chain lightning. Charges a unit with lightning.",
+          "active": "Storm Shell / Forked Spark",
+          "icon": "THUNDERBUG HAMMER: a brass hammer with a firefly lantern at its head, arcs crackling around it, diagonal. Brass and white-blue lightning.",
+          "components": [
+            "thunderbug-blade",
+            "amber-wasp",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "silver_edge",
+          "slug": "moonshade-edge",
+          "name": "Moonshade Edge",
+          "description": "Turns you invisible. Your first strike breaks passives.",
+          "active": "Unseen",
+          "icon": "MOONSHADE EDGE: a silver curved blade glowing cyan along its spine, diagonal. Silver and cyan.",
+          "components": [
+            "nightshade-edge",
+            "centipede-fang",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "mage_slayer",
+          "slug": "hexbane-dirk",
+          "name": "Hexbane Dirk",
+          "description": "Attacks burn enemies and weaken their spells.",
+          "active": "Spellbreak",
+          "icon": "HEXBANE DIRK: a short dirk with a violet-stained edge and a bone guard, diagonal. Bone white and violet.",
+          "components": [
+            "twinroot",
+            "oakleaf-cloak",
+            "hornet-barbs",
+            "venom-sac"
+          ]
+        },
+        {
+          "dota": "heavens_halberd",
+          "slug": "hornbeam-glaive",
+          "name": "Hornbeam Glaive",
+          "description": "Disarms a target.",
+          "active": "Unarm",
+          "icon": "HORNBEAM GLAIVE: a long glaive with a pale hornbeam haft and a curved chitin head, diagonal. Pale wood and steel-white.",
+          "components": [
+            "stagjaw",
+            "weevil-helm",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "desolator",
+          "slug": "acidfang",
+          "name": "Acidfang",
+          "description": "Attacks strip armor. Grows stronger with kills.",
+          "active": "Melt / Soul Feast",
+          "icon": "ACIDFANG: a curved fang blade dripping hot orange acid, diagonal. Black chitin and orange acid.",
+          "components": [
+            "brass-maul",
+            "brass-maul",
+            "acid-drop"
+          ]
+        },
+        {
+          "dota": "bfury",
+          "slug": "woodsplitter",
+          "name": "Woodsplitter",
+          "description": "Attacks cleave nearby enemies. Fells trees.",
+          "active": "Fell / Gnaw / Sweep",
+          "icon": "WOODSPLITTER: a broad double-headed axe of stag-beetle horn, diagonal. Rust-red chitin and brown wood.",
+          "components": [
+            "twinroot",
+            "chitin-sword",
+            "chitin-sword",
+            "termite-jaw",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "nullifier",
+          "slug": "unmaker",
+          "name": "Unmaker",
+          "description": "Dispels a target and keeps it dispelled.",
+          "active": "Unravel",
+          "icon": "UNMAKER: a pale stinger-tipped baton wrapped with white silk, diagonal. Ash grey and white.",
+          "components": [
+            "fossil-stinger",
+            "pillbug-plate"
+          ]
+        },
+        {
+          "dota": "skypiercer",
+          "slug": "hornbeam-lance",
+          "name": "Hornbeam Lance",
+          "description": "Disarms a target. Disarms nearby enemy heroes that attack you.",
+          "active": "Unarm / Parry",
+          "icon": "HORNBEAM LANCE: a tall lance of pale hornbeam with a gold-banded chitin tip, diagonal. Pale wood, gold and steel-white.",
+          "components": [
+            "hornbeam-glaive",
+            "firebug-sabre",
+            "mayfly-charm",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "manta",
+          "slug": "mirrorwing",
+          "name": "Mirrorwing",
+          "description": "Creates two images of your hero.",
+          "active": "Doubles",
+          "icon": "MIRRORWING: a pair of butterfly wings with mirrored blue patterns, diagonal. Sky blue and black.",
+          "components": [
+            "hoverfly-sabre",
+            "brass-coronet",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "radiance",
+          "slug": "emberbrand",
+          "name": "Emberbrand",
+          "description": "Toggle to burn nearby enemies.",
+          "active": "Scorch",
+          "icon": "EMBERBRAND: a broad sword whose blade glows ember orange from within, diagonal. Dark iron and blazing orange.",
+          "components": [
+            "fossil-stinger",
+            "mayfly-charm"
+          ]
+        },
+        {
+          "dota": "monkey_king_bar",
+          "slug": "stickbug-staff",
+          "name": "Stickbug Staff",
+          "description": "Attacks pierce evasion and deal bonus magic damage.",
+          "active": "Unerring",
+          "icon": "STICKBUG STAFF: a long jointed stick-insect staff with gold rings at its ends, diagonal. Brown twig and gold.",
+          "components": [
+            "centipede-fang",
+            "snap-knuckles",
+            "reed-staff",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "satanic",
+          "slug": "crimson-maw",
+          "name": "Crimson Maw",
+          "description": "Attacks heal you. Unleashes huge lifesteal.",
+          "active": "Bloodrage / Feed",
+          "icon": "CRIMSON MAW: a pair of huge curved red jaws on a handle, diagonal. Blood red and black.",
+          "components": [
+            "goliath-horn",
+            "longhorn-sword",
+            "tick-fang"
+          ]
+        },
+        {
+          "dota": "butterfly",
+          "slug": "swallowtail",
+          "name": "Swallowtail",
+          "description": "Grants agility, evasion, attack speed and damage.",
+          "icon": "SWALLOWTAIL: a pair of swallowtail butterfly wings sharpened like blades, diagonal. Yellow and black with blue spots.",
+          "components": [
+            "hawkmoth-wing",
+            "mayfly-charm",
+            "reed-staff"
+          ]
+        },
+        {
+          "dota": "rapier",
+          "slug": "sunsting",
+          "name": "Sunsting",
+          "description": "Grants huge damage. Dropped on death.",
+          "active": "Twofold / Fallen",
+          "icon": "SUNSTING: a long stinger blade glowing white-gold, diagonal. White gold and pale yellow.",
+          "components": [
+            "fossil-stinger",
+            "centipede-fang"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "artifacts",
+      "name": "Relics",
+      "items": [
+        {
+          "dota": "sange",
+          "slug": "firebug-sabre",
+          "name": "Firebug Sabre",
+          "description": "Grants strength, slow resistance and health restoration.",
+          "icon": "FIREBUG SABRE: a curved sabre with a red-and-black firebug shell guard, diagonal. Red and black.",
+          "components": [
+            "stagjaw",
+            "beetle-girdle",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "yasha",
+          "slug": "hoverfly-sabre",
+          "name": "Hoverfly Sabre",
+          "description": "Grants agility, attack speed and movement speed.",
+          "icon": "HOVERFLY SABRE: a light curved sabre with yellow-banded hoverfly wings as its guard, diagonal. Yellow and silver.",
+          "components": [
+            "mantis-sickle",
+            "wasp-band",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "kaya",
+          "slug": "inkmoth-quill",
+          "name": "Inkmoth Quill",
+          "description": "Grants intelligence, spell damage and mana regeneration.",
+          "icon": "INKMOTH QUILL: a long moth-feather quill dipped in violet ink, diagonal. Grey-brown feather and violet ink.",
+          "components": [
+            "toadstool-staff",
+            "mothwing-robe",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "dragon_lance",
+          "slug": "dragonfly-lance",
+          "name": "Dragonfly Lance",
+          "description": "Grants agility, strength and attack range.",
+          "icon": "DRAGONFLY LANCE: a slim lance whose shaft is a dragonfly body, wings at the grip, diagonal. Metallic blue and clear wings.",
+          "components": [
+            "mantis-sickle",
+            "beetle-girdle",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "kaya_and_sange",
+          "slug": "firebug-quill",
+          "name": "Firebug Quill",
+          "description": "Grants strength, intelligence, spell damage and resistances.",
+          "icon": "FIREBUG QUILL: a quill with red-and-black barbs dripping violet ink, diagonal. Red, black and violet.",
+          "components": [
+            "inkmoth-quill",
+            "firebug-sabre"
+          ]
+        },
+        {
+          "dota": "sange_and_yasha",
+          "slug": "twin-sabres",
+          "name": "Twin Sabres",
+          "description": "Grants strength, agility, speed and status resistance.",
+          "icon": "TWIN SABRES: two crossed curved sabres, one red-guarded, one yellow-guarded, diagonal. Red, yellow and silver.",
+          "components": [
+            "firebug-sabre",
+            "hoverfly-sabre"
+          ]
+        },
+        {
+          "dota": "yasha_and_kaya",
+          "slug": "hoverfly-quill",
+          "name": "Hoverfly Quill",
+          "description": "Grants agility, intelligence, speed and spell damage.",
+          "icon": "HOVERFLY QUILL: a quill with yellow-banded wing barbs and a violet ink tip, diagonal. Yellow and violet.",
+          "components": [
+            "hoverfly-sabre",
+            "inkmoth-quill"
+          ]
+        },
+        {
+          "dota": "hurricane_pike",
+          "slug": "gale-pike",
+          "name": "Gale Pike",
+          "description": "Pushes you and an enemy apart, then lets you strike it from afar.",
+          "active": "Windthrust",
+          "icon": "GALE PIKE: a long pike with a dragonfly-wing fan head trailing swirling wind, diagonal. Metallic blue and white wind.",
+          "components": [
+            "gust-fan",
+            "dragonfly-lance",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "echo_sabre",
+          "slug": "chirp-blade",
+          "name": "Chirp Blade",
+          "description": "Melee attacks strike twice and slow.",
+          "active": "Twinstrike",
+          "icon": "CHIRP BLADE: a ridged cricket-wing blade with a file-like edge, diagonal. Brown chitin and amber.",
+          "components": [
+            "stagjaw",
+            "chitin-sword",
+            "dusk-vial"
+          ]
+        },
+        {
+          "dota": "diffusal_blade",
+          "slug": "mosquito-dirk",
+          "name": "Mosquito Dirk",
+          "description": "Attacks burn mana. Slows a target.",
+          "active": "Mire / Mana Sip",
+          "icon": "MOSQUITO DIRK: a long thin proboscis dirk with a violet drop at its tip, diagonal. Grey-brown and violet.",
+          "components": [
+            "mantis-sickle",
+            "mothwing-robe",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "witch_blade",
+          "slug": "widow-fang",
+          "name": "Widow Fang",
+          "description": "Your next attack poisons and slows.",
+          "active": "Widow's Kiss",
+          "icon": "WIDOW FANG: a black spider-fang dagger with a red hourglass on its guard, diagonal. Glossy black and red.",
+          "components": [
+            "nightreed-staff",
+            "woodlouse-mail",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "specialists_array",
+          "slug": "splitseed-bow",
+          "name": "Splitseed Bow",
+          "description": "Ranged attacks can split to nearby enemies.",
+          "active": "Scatter",
+          "icon": "SPLITSEED BOW: a short bent-twig bow with a cluster of split-seed arrows, diagonal. Pale wood and tan seeds.",
+          "components": [
+            "mantis-sickle",
+            "chitin-sword",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "harpoon",
+          "slug": "antlion-hook",
+          "name": "Antlion Hook",
+          "description": "Reels you and a target together. Melee attacks strike twice.",
+          "active": "Reel / Twinstrike",
+          "icon": "ANTLION HOOK: a barbed antlion-jaw hook on a coil of silk line, diagonal. Sand tan and white silk.",
+          "components": [
+            "chirp-blade",
+            "dragonfly-lance"
+          ]
+        },
+        {
+          "dota": "disperser",
+          "slug": "mosquito-blade",
+          "name": "Mosquito Blade",
+          "description": "Attacks burn mana. Purges you and a target.",
+          "active": "Cleanse / Mana Sip",
+          "icon": "MOSQUITO BLADE: a long curved blade shaped like a mosquito proboscis with violet veins, diagonal. Silver-grey and violet.",
+          "components": [
+            "mosquito-dirk",
+            "hawkmoth-wing",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "devastator",
+          "slug": "black-widow",
+          "name": "Black Widow",
+          "description": "Your next attack poisons and slows. Attacks lower magic resistance.",
+          "active": "Widow's Kiss / Rot",
+          "icon": "BLACK WIDOW: a curved black fang sword with a glowing red hourglass, diagonal. Black and red glow.",
+          "components": [
+            "widow-fang",
+            "inkcap-rod",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "hydras_breath",
+          "slug": "myriapod-bow",
+          "name": "Myriapod Bow",
+          "description": "Attacks poison. Ranged attacks can hit extra targets.",
+          "active": "Venom Mist / Manyshot",
+          "icon": "MYRIAPOD BOW: a long segmented bow shaped like a curled millipede, diagonal. Dark orange and black segments.",
+          "components": [
+            "splitseed-bow",
+            "dragonfly-lance",
+            "venom-sac",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "overwhelming_blink",
+          "slug": "mighty-fleaspring",
+          "name": "Mighty Fleaspring",
+          "description": "Leaps and slams nearby enemies.",
+          "active": "Crashing Leap",
+          "icon": "MIGHTY FLEASPRING: a thick armored flea leg with orange impact cracks, diagonal. Mahogany and orange.",
+          "components": [
+            "fleaspring",
+            "goliath-horn",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "swift_blink",
+          "slug": "swift-fleaspring",
+          "name": "Swift Fleaspring",
+          "description": "Leaps and gains speed and agility.",
+          "active": "Swift Leap",
+          "icon": "SWIFT FLEASPRING: a slender flea leg streaming yellow speed lines, diagonal. Mahogany and yellow.",
+          "components": [
+            "fleaspring",
+            "hawkmoth-wing",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "arcane_blink",
+          "slug": "arcane-fleaspring",
+          "name": "Arcane Fleaspring",
+          "description": "Leaps far and restores health and mana.",
+          "active": "Arcane Leap",
+          "icon": "ARCANE FLEASPRING: a flea leg wrapped in ribbons of glowing violet liquid, diagonal. Mahogany and violet.",
+          "components": [
+            "fleaspring",
+            "inkcap-rod",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "skadi",
+          "slug": "snowmoth-eye",
+          "name": "Snowmoth Eye",
+          "description": "Attacks slow and reduce healing.",
+          "active": "Frostbite",
+          "icon": "SNOWMOTH EYE: a white moth wing with a large frosted eye spot glowing pale blue, diagonal. Snow white and ice blue.",
+          "components": [
+            "primeval-seed",
+            "primeval-seed",
+            "rime-bead"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "upgrades",
+      "name": "Upgrades",
+      "items": [
+        {
+          "dota": "travel_boots_2",
+          "slug": "wayfarer-wings-ii",
+          "name": "Wayfarer Wings II",
+          "description": "Grants greater speed. Teleports faster, to allied heroes too.",
+          "active": "Wayfare",
+          "icon": "WAYFARER WINGS II: a pair of anklets with larger double dragonfly wings, bright cyan veins, diagonal. Clear wings, cyan and gold.",
+          "components": [
+            "wayfarer-wings",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "dagon_2",
+          "slug": "ember-wand-ii",
+          "name": "Ember Wand II",
+          "description": "Blasts a target with stronger magic damage.",
+          "active": "Ember Burst",
+          "icon": "EMBER WAND II: a heartwood wand tipped with two glowing orange embers, diagonal. Dark heartwood and orange.",
+          "components": [
+            "ember-wand",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "dagon_3",
+          "slug": "ember-wand-iii",
+          "name": "Ember Wand III",
+          "description": "Blasts a target with stronger magic damage.",
+          "active": "Ember Burst",
+          "icon": "EMBER WAND III: a heartwood wand tipped with three orange embers and a small flame, diagonal. Dark heartwood, orange and yellow.",
+          "components": [
+            "ember-wand-ii",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "dagon_4",
+          "slug": "ember-wand-iv",
+          "name": "Ember Wand IV",
+          "description": "Blasts a target with stronger magic damage.",
+          "active": "Ember Burst",
+          "icon": "EMBER WAND IV: a brass-banded heartwood wand crowned with a cluster of blazing embers, diagonal. Heartwood, brass and orange.",
+          "components": [
+            "ember-wand-iii",
+            "recipe"
+          ]
+        },
+        {
+          "dota": "dagon_5",
+          "slug": "ember-wand-v",
+          "name": "Ember Wand V",
+          "description": "Blasts a target with its strongest magic damage.",
+          "active": "Ember Burst",
+          "icon": "EMBER WAND V: a brass-banded heartwood wand crowned with a roaring orange flame, diagonal. Heartwood, brass and blazing orange-white.",
+          "components": [
+            "ember-wand-iv",
+            "recipe"
+          ]
+        }
+      ]
+    }
+  ]
+}

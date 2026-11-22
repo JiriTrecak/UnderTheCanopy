@@ -267,20 +267,21 @@ pub fn reason_as(
     let Some(e) = state.entities.get(caster) else {
         return Err("message.cannot-cast-this-ability");
     };
-    let Some(policy) = ctx.catalog().spells.caster(e.definition) else {
-        return Err("message.cannot-cast-this-ability");
-    };
-    let Some((index, b)) = policy.binding(binding) else {
+    let Some(bound) = super::bound::find(ctx.catalog(), e, binding) else {
         return Err("message.cannot-cast-this-ability");
     };
     let Some(state_caster) = e.caster.as_ref() else {
         return Err("message.cannot-cast-this-ability");
     };
+    let b = bound.decl;
     let spell = ctx.ability(b.ability);
     if spell.activation == Activation::Passive || !b.allows(control) {
         return Err("message.cannot-cast-this-ability");
     }
-    let rank = state_caster.ranks.get(index).copied().unwrap_or(0);
+    if bound.slot.is_some() && super::statuses::item_blocked(ctx.catalog(), e) {
+        return Err("message.cannot-use-items-while-busy-or");
+    }
+    let rank = bound.rank;
     if library::parameters(spell, rank).is_none() {
         return Err("message.learn-this-ability-first");
     }
@@ -385,11 +386,11 @@ pub fn cast(
 ) -> Result<(), &'static str> {
     reason(ctx, state, caster, binding, aim, control, false)?;
     let e = state.entities.get(caster).expect("caster");
-    let policy = ctx.catalog().spells.caster(e.definition).expect("policy");
-    let (index, b) = policy.binding(binding).expect("binding");
-    let ability = b.ability;
+    let bound = super::bound::find(ctx.catalog(), e, binding).expect("binding");
+    let index = usize::from(bound.index);
+    let ability = bound.decl.ability;
     let spell = ctx.ability(ability);
-    let rank = e.caster.as_ref().expect("caster").ranks[index];
+    let rank = bound.rank;
     let access = access(ctx, state, caster).expect("caster");
     if spell.persistent.as_ref().is_some_and(|p| p.toggle)
         && let Some(i) = state
@@ -801,6 +802,19 @@ pub fn resolve_casters(ctx: &mut Ctx, state: &mut State) {
                 cancel(ctx, state, id, reason);
                 continue;
             }
+            // An item's use needs the item still where it was (D207).
+            let item_slot = (p.binding >= super::bound::ITEM_BINDINGS).then(|| {
+                state
+                    .entities
+                    .get(id)
+                    .and_then(|e| super::bound::at(ctx.catalog(), e, p.binding))
+                    .filter(|b| b.decl.ability == p.ability)
+                    .and_then(|b| b.slot)
+            });
+            if item_slot == Some(None) {
+                cancel(ctx, state, id, "message.cannot-cast-this-ability");
+                continue;
+            }
             p.phase = if p.channel.is_some() {
                 Phase::Channeling
             } else {
@@ -814,6 +828,9 @@ pub fn resolve_casters(ctx: &mut Ctx, state: &mut State) {
                     .and_then(|e| e.caster.as_mut())
                     .expect("caster");
                 c.cooldowns.insert(p.ability, tick + p.cooldown_ticks);
+            }
+            if let Some(Some(slot)) = item_slot {
+                crate::items::effects::spend(ctx, state, id, usize::from(slot));
             }
             set_pending(state, id, p.clone());
             if ctx.suppress == 0 {
@@ -949,9 +966,7 @@ fn apply(ctx: &mut Ctx, state: &mut State, caster: &Actor, p: &Pending) {
 }
 
 /// Whether a caster's binding is learned at a rank with parameters.
-pub fn learned(ctx: &Ctx, e: &crate::entity::Entity, index: usize) -> Option<(AbilityId, u8)> {
-    let policy = ctx.catalog().spells.caster(e.definition)?;
-    let b = policy.bindings.get(index)?;
-    let rank = e.caster.as_ref()?.ranks.get(index).copied().unwrap_or(0);
-    library::parameters(ctx.ability(b.ability), rank).map(|_| (b.ability, rank))
+pub fn learned(ctx: &Ctx, e: &crate::entity::Entity, index: u8) -> Option<(AbilityId, u8)> {
+    let b = super::bound::at(ctx.catalog(), e, index)?;
+    library::parameters(ctx.ability(b.decl.ability), b.rank).map(|_| (b.decl.ability, b.rank))
 }

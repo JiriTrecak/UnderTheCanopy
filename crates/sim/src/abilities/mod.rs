@@ -18,6 +18,7 @@
 pub mod actor;
 pub mod ai;
 pub mod barriers;
+pub mod bound;
 pub mod cast;
 pub mod corpses;
 pub mod deliveries;

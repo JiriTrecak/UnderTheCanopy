@@ -22,6 +22,7 @@ this script records how it was blocked out."""
 import json, math, os, shutil, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mcp
+import defense_of_the_forest_items as shop
 
 M = 'defense-of-the-forest'
 NAME = 'Defense of the Forest'
@@ -116,7 +117,9 @@ FOUNTAIN = [42.5, 224.5]
 SHOP = [52.5, 202.5]
 TAVERN = [52.5, 246.5]
 SEATS = [[52, 216], [52, 224], [52, 232]]
-LAKE_SHOP = [176.5, 288.5]    # the hidden shop, in the south jungle
+# The secret shops (Dota's): each side's own, in its offlane's jungle by the river, near its middle
+# lane's outer tower: the West's in the north jungle, the East's in the south one.
+SECRET_SHOPS = {'west': [176.5, 160.5], 'east': [270.5, 288.5]}   # on the building lattice
 
 # Camps: (id, home, [(definition, dx, dz)], tier), west-north jungle; the others mirrored.
 SMALL = [('unit.neutral.capling', -2, 0), ('unit.neutral.capling', 2, 0), ('unit.neutral.thorn-slinger', 0, 2)]
@@ -602,17 +605,32 @@ def content():
         'ui.defense-of-the-forest.stats.deaths': 'Deaths',
         'ui.defense-of-the-forest.stats.nectar': 'Nectar',
         'ui.defense-of-the-forest.stats.items': 'Items',
+        'shop-tab.forest': 'Forest Goods',
         'ui.defense-of-the-forest.west': 'West',
         'ui.defense-of-the-forest.east': 'East',
         **{f'item.lanes.{name}.{k}': v for name, (title, line) in RECIPE_TEXT.items()
            for k, v in (('name', title), ('description', line))},
     }
+    # The shops (D207): a home shop whose reach covers the fountain where heroes return, as
+    # Dota's, and a secret shop.
+    files['buildings/home-shop.json'] = {'id': 'building.lanes.home-shop', 'base': 'building.neutral.merchant',
+                                         'shop': {'range': 26, 'wares': home_wares()}}
+    files['buildings/secret-shop.json'] = {'id': 'building.lanes.secret-shop', 'base': 'building.neutral.merchant',
+                                           'shop': {'range': 6, 'wares': [
+                                               {'item': i, 'price': nectar(p), 'stock': 2, 'restockTicks': 4800}
+                                               for i, p in HIDDEN_WARES]}}
+    text.update({'building.lanes.home-shop.name': 'Home Market',
+                 'building.lanes.home-shop.description': 'Supplies and gear for heroes.',
+                 'building.lanes.secret-shop.name': 'Hidden Hollow',
+                 'building.lanes.secret-shop.description': 'Rare goods.'})
+    # The shop (D207): Dota's items under the forest's names, their abilities and attributes.
+    shop.files(files, text)
     files['text/en/map.json'] = dict(sorted(text.items()))
     for path, value in files.items():
         full = os.path.join(PACKAGE, path)
         os.makedirs(os.path.dirname(full), exist_ok=True)
         with open(full, 'w') as f:
-            f.write(json.dumps(value, indent=2, ensure_ascii=False) + '\n')
+            f.write(value if isinstance(value, str) else json.dumps(value, indent=2, ensure_ascii=False) + '\n')
 
 
 # ---------------------------------------------------------------------------------------
@@ -805,15 +823,36 @@ def entities():
             out.append(placement(f'{side}.tower.{i + 1}', tower + (f'-t{tier}' if tier > 1 else ''),
                                  mirror(t), colony, **complete))
         out.append(placement(f'{side}.fountain', 'building.lanes.fountain', mirror(FOUNTAIN), 'none', **complete))
-        out.append(placement(f'{side}.shop', 'building.neutral.merchant', mirror(SHOP), 'none',
-                             initialState={'construction': 'complete', 'wares': [
-                                 {'item': i, 'price': nectar(p), 'stock': 3, 'restockTicks': 2400}
-                                 for i, p in BASE_WARES]}))
-        out.append(placement(f'{side}.lake-shop', 'building.neutral.merchant', mirror(LAKE_SHOP), 'none',
+        out.append(placement(f'{side}.shop', 'building.lanes.home-shop', mirror(SHOP), 'none',
+                             initialState={'construction': 'complete', 'wares': home_wares()}))
+        secret = SECRET_SHOPS[side]
+        out.append(placement(f'{side}.secret-shop', 'building.lanes.secret-shop', secret, 'none',
                              initialState={'construction': 'complete', 'wares': [
                                  {'item': i, 'price': nectar(p), 'stock': 2, 'restockTicks': 4800}
                                  for i, p in HIDDEN_WARES]}))
     return out
+
+
+def home_wares():
+    """A home shop's wares: the shop's tabs (D207), then the forest's older goods."""
+    return shop.wares(secret=False) + [
+        {'item': i, 'price': nectar(p), 'stock': 3, 'restockTicks': 2400, 'tab': 'forest'}
+        for i, p in BASE_WARES]
+
+
+def shop_wares():
+    """Writes every shop's wares into the map's placements (map.json; the rest of the map
+    needs the editor to rebuild)."""
+    path = os.path.join(PACKAGE, 'map.json')
+    m = json.load(open(path))
+    for e in m['entities']:
+        if e['id'] in ('west.shop', 'east.shop'):
+            e['definition'] = 'building.lanes.home-shop'
+            e['initialState']['wares'] = home_wares()
+        if e['id'] in ('west.secret-shop', 'east.secret-shop'):
+            e['definition'] = 'building.lanes.secret-shop'
+    with open(path, 'w') as f:
+        f.write(json.dumps(m, indent=2, ensure_ascii=False) + '\n')
 
 
 def camps_and_members():

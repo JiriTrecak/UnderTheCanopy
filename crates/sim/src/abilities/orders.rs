@@ -288,21 +288,11 @@ pub fn tick(ctx: &mut Ctx, state: &mut State, plan: bool) {
             Aim::Unit(t) => state.entities.get(t).map_or(e.position, |t| t.position),
             Aim::Point(p) => p,
         };
-        let Some((index, b)) = ctx
-            .catalog()
-            .spells
-            .caster(e.definition)
-            .and_then(|p| p.binding(&binding))
-        else {
+        let Some(b) = super::bound::find(ctx.catalog(), e, &binding) else {
             continue;
         };
-        let spell = ctx.ability(b.ability);
-        let rank = e
-            .caster
-            .as_ref()
-            .and_then(|c| c.ranks.get(index))
-            .copied()
-            .unwrap_or(0);
+        let spell = ctx.ability(b.decl.ability);
+        let rank = b.rank;
         let range = library::value(spell, rank, &spell.targeting.range) as f64;
         let (tx, ty) = (f64::from(point.x) / 1000.0, f64::from(point.y) / 1000.0);
         // Keep a valid route while tracking a moving target; retry blocked traffic slowly.

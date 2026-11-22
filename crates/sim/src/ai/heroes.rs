@@ -370,7 +370,21 @@ fn shop(b: &mut Beat, hero: &Known) -> bool {
         return false;
     }
     let held: Vec<Def> = gear.slots.iter().flatten().copied().collect();
-    let worth = |w: Def| wanted(f, &held, w);
+    // Equipment whose worth lies beyond flat stats (modifiers, abilities, a map's own
+    // attributes) is judged by its price; what is worth nothing is never bought.
+    let worth = |s: &Known, w: Def| {
+        let value = wanted(f, &held, w);
+        let equipment = matches!(
+            f.definition(w).item_effect,
+            Some(canopy_content::items::ItemEffect::Equipment { .. })
+        );
+        if value > 0.0 || !equipment {
+            return value;
+        }
+        price(f, s, w).map_or(0.0, |p| {
+            p.iter().map(|(_, n)| f64::from(*n)).sum::<f64>() * 0.5
+        })
+    };
     let best = shops(f)
         .into_iter()
         .filter(|(s, _)| dist(s.p, hero.p) <= SHOP_REACH)
@@ -380,12 +394,14 @@ fn shop(b: &mut Beat, hero: &Known) -> bool {
             d.kind == Kind::Item && d.item_effect.is_some()
         })
         .filter(|&(s, w)| price(f, s, w).is_some_and(|p| affordable(f, &p)))
+        .map(|(s, w)| (s, w, worth(s, w)))
+        .filter(|&(_, _, value)| value > 0.0)
         .max_by(|a, b| {
-            worth(a.1)
-                .total_cmp(&worth(b.1))
+            a.2.total_cmp(&b.2)
                 .then(b.0.id.cmp(&a.0.id))
                 .then(b.1.0.cmp(&a.1.0))
-        });
+        })
+        .map(|(s, w, _)| (s, w));
     let Some((shop, ware)) = best else {
         return false;
     };
