@@ -125,7 +125,9 @@
       "The Glass Road's beetle station is easier to break.",
       "Large stones and boulders now block movement; pebbles and small stones don't.",
       "Defense of the Forest: a river valley, a boss pit, jungles of trees, barracks and elite waves, and a warm afternoon light.",
-      "Defense of the Forest: a shallow river fills the valley, and the River Queen waits in her pool at its head."
+      "Defense of the Forest: a shallow river fills the valley, and the River Queen waits in her pool at its head.",
+      "Defense of the Forest: moonlit night, dressed cliffs, jungle edges and shores, and six landmarks around the forest's edge.",
+      "Clearer water: the river and lake beds show through, with stronger ripples."
     ],
     "fixed": [
       "Changing a map's weather or time of day in the editor no longer resets its atmosphere.",

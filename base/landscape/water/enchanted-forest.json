@@ -4,39 +4,39 @@
   "water": {
     "unreal": {
       "absorption": [
-        1.1,
-        0.3,
-        0.16
+        0.55,
+        0.16,
+        0.1
       ],
       "scattering": [
-        0.01,
-        0.16,
-        0.18
+        0.004,
+        0.03,
+        0.035
       ],
       "anisotropy": 0.1,
-      "refractionNear": 1.1,
-      "refractionFar": 1.02,
+      "refractionNear": 1.33,
+      "refractionFar": 1.15,
       "refractionDistance": 50,
       "roughness": 0.02,
       "fresnelRoughness": 0.1,
-      "specular": 0.255,
+      "specular": 0.5,
       "ripples": "asset.textures.water-ripples/normal.png",
-      "rippleNear": 4.0,
+      "rippleNear": 2.5,
       "rippleFar": 25.0,
       "rippleFarStart": 50.0,
       "rippleFarLength": 100.0,
-      "rippleStrength": 0.25,
+      "rippleStrength": 1.2,
       "distantStrength": [
-        0.25,
-        0.3
+        0.6,
+        0.7
       ],
       "distantPower": 9.0,
       "rippleSpeed": 0.6,
-      "bend": 0.2,
+      "bend": 0.5,
       "glow": {
         "color": "#38e0d0",
-        "intensity": 0.15,
-        "depth": 1.2
+        "intensity": 0.03,
+        "depth": 0.6
       }
     }
   }
