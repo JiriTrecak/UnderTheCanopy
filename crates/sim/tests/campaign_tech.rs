@@ -38,6 +38,7 @@ fn mission(script: &str) -> canopy_content::map::UtcMap {
         autoplay: None,
         interface: Default::default(),
         options: Vec::new(),
+        stats: Vec::new(),
         victory: None,
     });
     map

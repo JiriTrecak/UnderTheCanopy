@@ -4,20 +4,15 @@
   "hero": true,
   "selectionClass": "army",
   "body": {
-    "maxHp": 900,
-    "armor": 4,
+    "maxHp": 120,
+    "armor": 3,
     "armorType": "hero"
   },
   "vision": 18,
   "creation": null,
   "supplyCost": 0,
   "level": 1,
-  "bounty": [
-    {
-      "item": "item.nectar",
-      "amount": 150
-    }
-  ],
+  "bounty": [],
   "modelScale": 3.186,
   "behaviorSets": [
     "behavior-set.ground-army"
@@ -28,125 +23,315 @@
       "levels": [
         {
           "experience": 0,
-          "maxHp": 900,
-          "damage": 44,
-          "armor": 4,
-          "maxMana": 200,
-          "cooldownTicks": 78,
-          "healthRegenPerSecond": 1.8,
-          "manaRegenPerSecond": 0.75
-        },
-        {
-          "experience": 160,
-          "maxHp": 990,
-          "damage": 48,
-          "armor": 4,
-          "maxMana": 220,
-          "cooldownTicks": 76,
-          "healthRegenPerSecond": 1.95,
-          "manaRegenPerSecond": 0.83
-        },
-        {
-          "experience": 400,
-          "maxHp": 1080,
-          "damage": 53,
-          "armor": 5,
-          "maxMana": 240,
-          "cooldownTicks": 74,
-          "healthRegenPerSecond": 2.1,
-          "manaRegenPerSecond": 0.91
-        },
-        {
-          "experience": 720,
-          "maxHp": 1170,
-          "damage": 58,
-          "armor": 5,
-          "maxMana": 260,
-          "cooldownTicks": 72,
-          "healthRegenPerSecond": 2.25,
-          "manaRegenPerSecond": 0.99
-        },
-        {
-          "experience": 1120,
-          "maxHp": 1260,
-          "damage": 62,
-          "armor": 6,
-          "maxMana": 280,
-          "cooldownTicks": 70,
-          "healthRegenPerSecond": 2.4,
-          "manaRegenPerSecond": 1.07
-        },
-        {
-          "experience": 1600,
-          "maxHp": 1350,
-          "damage": 66,
-          "armor": 6,
-          "maxMana": 300,
+          "maxHp": 120,
+          "damage": 27,
+          "armor": 3,
+          "maxMana": 75,
           "cooldownTicks": 68,
-          "healthRegenPerSecond": 2.55,
-          "manaRegenPerSecond": 1.15
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
         },
         {
-          "experience": 2160,
-          "maxHp": 1440,
-          "damage": 71,
-          "armor": 7,
-          "maxMana": 320,
-          "cooldownTicks": 66,
-          "healthRegenPerSecond": 2.7,
-          "manaRegenPerSecond": 1.23
+          "experience": 250,
+          "maxHp": 120,
+          "damage": 27,
+          "armor": 3,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
         },
         {
-          "experience": 2800,
-          "maxHp": 1530,
-          "damage": 76,
-          "armor": 7,
-          "maxMana": 340,
-          "cooldownTicks": 64,
-          "healthRegenPerSecond": 2.85,
-          "manaRegenPerSecond": 1.31
+          "experience": 650,
+          "maxHp": 120,
+          "damage": 27,
+          "armor": 3,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
         },
         {
-          "experience": 3520,
-          "maxHp": 1620,
-          "damage": 80,
-          "armor": 8,
-          "maxMana": 360,
-          "cooldownTicks": 64,
-          "healthRegenPerSecond": 3.0,
-          "manaRegenPerSecond": 1.39
+          "experience": 1200,
+          "maxHp": 120,
+          "damage": 27,
+          "armor": 3,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
         },
         {
-          "experience": 4320,
-          "maxHp": 1710,
-          "damage": 84,
-          "armor": 8,
-          "maxMana": 380,
-          "cooldownTicks": 64,
-          "healthRegenPerSecond": 3.15,
-          "manaRegenPerSecond": 1.47
+          "experience": 2000,
+          "maxHp": 120,
+          "damage": 27,
+          "armor": 3,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
         },
         {
-          "experience": 5200,
-          "maxHp": 1800,
-          "damage": 89,
-          "armor": 9,
-          "maxMana": 400,
-          "cooldownTicks": 64,
-          "healthRegenPerSecond": 3.3,
-          "manaRegenPerSecond": 1.55
+          "experience": 2850,
+          "maxHp": 120,
+          "damage": 27,
+          "armor": 3,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 3775,
+          "maxHp": 120,
+          "damage": 27,
+          "armor": 3,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 4825,
+          "maxHp": 120,
+          "damage": 27,
+          "armor": 3,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 5975,
+          "maxHp": 120,
+          "damage": 27,
+          "armor": 3,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 7200,
+          "maxHp": 120,
+          "damage": 27,
+          "armor": 3,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 8500,
+          "maxHp": 120,
+          "damage": 27,
+          "armor": 3,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 9875,
+          "maxHp": 120,
+          "damage": 27,
+          "armor": 3,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 11325,
+          "maxHp": 120,
+          "damage": 27,
+          "armor": 3,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 12850,
+          "maxHp": 120,
+          "damage": 27,
+          "armor": 3,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 14450,
+          "maxHp": 120,
+          "damage": 27,
+          "armor": 3,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 16125,
+          "maxHp": 120,
+          "damage": 27,
+          "armor": 3,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 17875,
+          "maxHp": 120,
+          "damage": 27,
+          "armor": 3,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 19700,
+          "maxHp": 120,
+          "damage": 27,
+          "armor": 3,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 21600,
+          "maxHp": 120,
+          "damage": 27,
+          "armor": 3,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 23600,
+          "maxHp": 120,
+          "damage": 27,
+          "armor": 3,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 25800,
+          "maxHp": 120,
+          "damage": 27,
+          "armor": 3,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 28200,
+          "maxHp": 120,
+          "damage": 27,
+          "armor": 3,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 30800,
+          "maxHp": 120,
+          "damage": 27,
+          "armor": 3,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 33600,
+          "maxHp": 120,
+          "damage": 27,
+          "armor": 3,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 36600,
+          "maxHp": 120,
+          "damage": 27,
+          "armor": 3,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 40600,
+          "maxHp": 120,
+          "damage": 27,
+          "armor": 3,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 45600,
+          "maxHp": 120,
+          "damage": 27,
+          "armor": 3,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 51600,
+          "maxHp": 120,
+          "damage": 27,
+          "armor": 3,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 58600,
+          "maxHp": 120,
+          "damage": 27,
+          "armor": 3,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 66600,
+          "maxHp": 120,
+          "damage": 27,
+          "armor": 3,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
         }
       ]
     },
     "inventory": {
-      "slots": 4,
+      "slots": 6,
       "pickupRange": 0.75
     },
     "combat": {
-      "damage": 44,
+      "damage": 27,
       "damageType": "hero",
       "range": 3,
-      "cooldownTicks": 78,
+      "cooldownTicks": 68,
       "aggroRange": 9,
       "attack": {
         "windupTicks": 12,
@@ -161,8 +346,8 @@
       "speed": 8
     },
     "abilities": {
-      "maxMana": 200,
-      "manaRegenPerSecond": 0.75,
+      "maxMana": 75,
+      "manaRegenPerSecond": 0.0,
       "bindings": [
         {
           "id": "barrier-field",

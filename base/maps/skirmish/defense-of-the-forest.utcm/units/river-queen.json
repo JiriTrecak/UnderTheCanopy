@@ -3,8 +3,8 @@
   "base": "unit.neutral.young-toad",
   "modelScale": 4.0,
   "body": {
-    "maxHp": 5000,
-    "armor": 3,
+    "maxHp": 6000,
+    "armor": 30,
     "armorType": "heavy"
   },
   "dimensions": {
@@ -13,14 +13,15 @@
   },
   "behaviors": {
     "combat": {
-      "damage": 45,
-      "cooldownTicks": 64
+      "damage": 65,
+      "cooldownTicks": 40
     }
   },
   "bounty": [
     {
       "item": "item.nectar",
-      "amount": 400
+      "amount": 245
     }
-  ]
+  ],
+  "experienceYield": 400
 }

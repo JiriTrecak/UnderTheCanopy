@@ -58,7 +58,11 @@
       "Custom maps play fully online: map buttons, chat commands, lobby options and your saved records.",
       "Defense of the Forest: a Heroes option (Choose or Random) and a -random chat command.",
       "Defense of the Forest opens with a hero selection screen.",
-      "Defense of the Forest: a bar at the top shows every hero, who is down, ultimates ready, the kills and the clock."
+      "Defense of the Forest: a bar at the top shows every hero, who is down, ultimates ready, the kills and the clock.",
+      "Click any hero, enemies too, to see the items they carry.",
+      "Defense of the Forest: heroes have strength, agility and intelligence, shown when selected.",
+      "Defense of the Forest: Dota 2's gold and experience, 30 hero levels and six item slots.",
+      "Defense of the Forest: a Turbo game mode doubles gold and experience."
     ],
     "improved": [
       "Big battles run steadier: the simulation and falling bodies get priority, and settled bodies cost nothing",
@@ -135,7 +139,9 @@
       "Defense of the Forest: a shallow river fills the valley, and the River Queen waits in her pool at its head.",
       "Map scripting rebuilt for custom maps: events, timers and an interface of their own.",
       "Defense of the Forest has a painted map picture.",
-      "Map countdowns no longer sit under the hero portraits."
+      "Map countdowns no longer sit under the hero portraits.",
+      "Defense of the Forest: towers, barracks, Hearts and lane creeps have Dota 2's health.",
+      "Defense of the Forest: towers hit as hard as Dota 2's and shrug off blows the same way."
     ],
     "fixed": [
       "Changing a map's weather or time of day in the editor no longer resets its atmosphere.",

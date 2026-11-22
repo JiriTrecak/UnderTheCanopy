@@ -27,7 +27,7 @@ use std::cell::{Cell, RefCell};
 
 /// VM instructions per run, top-level chunk included.
 /// The limit is spelled out in `hook.rs`'s message too.
-pub const INSTRUCTION_LIMIT: u32 = 40_000;
+pub const INSTRUCTION_LIMIT: u32 = 1_000_000;
 /// Bytes in any string held by the running function.
 pub const STRING_LIMIT: usize = 65_536;
 /// Script length in UTF-16 code units, as maps measure it.

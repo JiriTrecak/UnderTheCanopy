@@ -1,0 +1,9 @@
+{
+  "id": "unit.lanes.west-tower-crew-strong",
+  "base": "unit.lanes.west-tower-crew",
+  "behaviors": {
+    "combat": {
+      "damage": 172
+    }
+  }
+}

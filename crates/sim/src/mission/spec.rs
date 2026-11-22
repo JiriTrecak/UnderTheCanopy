@@ -72,6 +72,13 @@ pub const FUNCTIONS: &[Function] = &[
         "The player's (or team's) side loses; player 1's when absent.",
     ),
     f(
+        "Match.SetRewardRates",
+        S,
+        "gold: number, experience: number",
+        "",
+        "Percent of the authored kill bounties and experience paid from now on (100 each by default; a Turbo mode sets 200).",
+    ),
+    f(
         "Match.GetOption",
         Q,
         "id: string",
@@ -475,6 +482,20 @@ pub const FUNCTIONS: &[Function] = &[
         "unit: Unit",
         "{id}",
         "The items a hero carries, in slot order.",
+    ),
+    f(
+        "Unit.SetBonus",
+        S,
+        "unit: Unit, bonus: table",
+        "",
+        "The unit's own stat bonuses, replacing earlier ones: maxHealth, maxMana, damage, armor, healthRegen, manaRegen (a second), attackSpeed, moveSpeed, damagePercent (percent). Health and mana keep their share.",
+    ),
+    f(
+        "Unit.SetStat",
+        S,
+        "unit: Unit, stat: string, value?: number, bonus?: number",
+        "",
+        "One of the map's stats (mission.stats) shown for the unit when selected, with the part of it that is a bonus; nil clears it.",
     ),
     f(
         "Unit.GetWareStock",

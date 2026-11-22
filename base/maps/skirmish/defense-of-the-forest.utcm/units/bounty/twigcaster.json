@@ -5,5 +5,6 @@
       "item": "item.nectar",
       "amount": 20
     }
-  ]
+  ],
+  "experienceYield": 40
 }

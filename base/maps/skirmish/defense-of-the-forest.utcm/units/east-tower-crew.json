@@ -3,9 +3,10 @@
   "base": "unit.beetles.hornwatch-gunner",
   "behaviors": {
     "combat": {
-      "damage": 42,
+      "damage": 90,
+      "damageType": "siege",
       "range": 10,
-      "cooldownTicks": 44,
+      "cooldownTicks": 36,
       "aggroRange": 11
     }
   }

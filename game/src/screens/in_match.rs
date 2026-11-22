@@ -432,6 +432,11 @@ impl Playing {
         }
     }
 
+    /// Whether a UI node path belongs to the map's own interface.
+    pub fn owns_ui(&self, path: &str) -> bool {
+        self.game.owns_ui(path)
+    }
+
     /// The HUD's actions: the menu goes to the screens, chat lines to the match server.
     pub fn act(&mut self, ui: &mut Ui, actions: Vec<canopy_ui::Action>) {
         for event in self.game.act(ui, actions) {

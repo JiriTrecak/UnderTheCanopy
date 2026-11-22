@@ -205,6 +205,11 @@ function Match.Win(who) end
 ---@param who? Player|Team
 function Match.Lose(who) end
 
+--- Percent of the authored kill bounties and experience paid from now on (100 each by default; a Turbo mode sets 200).
+---@param gold number
+---@param experience number
+function Match.SetRewardRates(gold, experience) end
+
 --- The choice the lobby made for one of the map's options (its default when none); nil for an option the map does not declare.
 ---@param id string
 ---@return string?
@@ -534,6 +539,18 @@ function Unit.Transform(self, definition, owner, camp) end
 ---@param self Unit
 ---@return string[]
 function Unit.GetItems(self) end
+
+--- The unit's own stat bonuses, replacing earlier ones: maxHealth, maxMana, damage, armor, healthRegen, manaRegen (a second), attackSpeed, moveSpeed, damagePercent (percent). Health and mana keep their share.
+---@param self Unit
+---@param bonus table
+function Unit.SetBonus(self, bonus) end
+
+--- One of the map's stats (mission.stats) shown for the unit when selected, with the part of it that is a bonus; nil clears it.
+---@param self Unit
+---@param stat string
+---@param value? number
+---@param bonus? number
+function Unit.SetStat(self, stat, value, bonus) end
 
 --- How many of a ware a shop has left.
 ---@param self Unit

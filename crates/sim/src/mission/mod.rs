@@ -17,6 +17,7 @@ pub mod spec;
 pub mod state;
 pub mod systems;
 pub mod ui;
+pub mod unit;
 
 pub use api::{CALL_LIMIT, MAX_DAMAGE, NAMES, SCENE_NAMES};
 pub use effect::{CAMPAIGN_PLAYER, MissionEffect};

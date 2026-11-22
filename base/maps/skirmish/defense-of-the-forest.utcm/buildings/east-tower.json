@@ -5,10 +5,11 @@
   "upgrade": null,
   "power": null,
   "body": {
-    "maxHp": 1500,
-    "armor": 4,
+    "maxHp": 1800,
+    "armor": 12,
     "armorType": "structure"
   },
+  "bounty": [],
   "garrison": {
     "crew": "unit.lanes.east-tower-crew"
   }

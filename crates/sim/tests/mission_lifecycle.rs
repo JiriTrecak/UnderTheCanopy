@@ -231,7 +231,7 @@ fn limits_stop_the_script() {
     world.step();
     let error = error(&world).unwrap();
     assert!(
-        error.ends_with("Mission exceeded 40,000 instructions"),
+        error.ends_with("Mission exceeded 1,000,000 instructions"),
         "{error}"
     );
     started(&start(&format!(

@@ -80,7 +80,17 @@ pub fn bounty(
     if killer == Owner::Nobody {
         return;
     }
+    let rate = u64::from(state.reward_rates.bounty_permille);
     for paid in bounty {
+        let amount = (u64::from(paid.amount) * rate / 1000) as u32;
+        if amount == 0 {
+            continue;
+        }
+        let paid = canopy_content::game::Cost {
+            item: paid.item.clone(),
+            amount,
+        };
+        let paid = &paid;
         stock::add(
             state.wallets.entry(killer).or_default(),
             &paid.item,

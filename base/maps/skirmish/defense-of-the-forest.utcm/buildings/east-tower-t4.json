@@ -1,0 +1,12 @@
+{
+  "id": "building.lanes.east-tower-t4",
+  "base": "building.lanes.east-tower",
+  "body": {
+    "maxHp": 2600,
+    "armor": 21,
+    "armorType": "structure"
+  },
+  "garrison": {
+    "crew": "unit.lanes.east-tower-crew-strong"
+  }
+}

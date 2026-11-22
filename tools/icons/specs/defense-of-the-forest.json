@@ -1,0 +1,11 @@
+{
+ "n": 2,
+ "items": [
+  {"name": "dotf-stat-strength", "kind": "command", "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/stat-strength", "id": "asset.icons.defense-of-the-forest.stat-strength", "title": "Strength", "tags": ["icon", "stat"],
+   "subject": "STRENGTH: one heavy clenched fist of thick insect chitin seen straight from the front, knuckles forward, deep red-brown glossy chitin with a broad bronze band round the wrist. Only the fist: no arm beyond the wrist."},
+  {"name": "dotf-stat-agility", "kind": "command", "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/stat-agility", "id": "asset.icons.defense-of-the-forest.stat-agility", "title": "Agility", "tags": ["icon", "stat"],
+   "subject": "AGILITY: one pair of swift dragonfly wings spread wide and level, seen straight from the front, translucent teal-turquoise membranes with a few bold bronze veins, joined at a small bronze clasp in the middle. Only the wings: no body."},
+  {"name": "dotf-stat-intelligence", "kind": "command", "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/stat-intelligence", "id": "asset.icons.defense-of-the-forest.stat-intelligence", "title": "Intelligence", "tags": ["icon", "stat"],
+   "subject": "INTELLIGENCE: one pair of long insect antennae curling upward and outward from a small bronze circlet, seen straight from the front, deep royal-blue segments with a soft violet glow at their two tips. Only the circlet and antennae: no head."}
+ ]
+}

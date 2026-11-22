@@ -90,6 +90,8 @@ pub struct MagicView {
     pub inventory: Option<InventoryView>,
     pub summon_origin: Option<(EntityId, AbilityId)>,
     pub returning: Option<(AbilityId, u32)>,
+    /// The map's own stats a script set for it (D206), by id: value and bonus part.
+    pub stats: Vec<(String, i32, i32)>,
 }
 
 impl MagicView {
@@ -178,10 +180,12 @@ impl MagicView {
                 }),
             max_mana: stats.max_mana,
             caster,
+            // Anyone who sees a hero sees what it carries and its items' cooldowns, as in
+            // Warcraft III and Dota.
             inventory: e
                 .equipment
                 .as_ref()
-                .filter(|q| private && !q.slots.is_empty())
+                .filter(|q| !q.slots.is_empty())
                 .map(|q| InventoryView {
                     slots: q.slots.clone(),
                     runtime: q.runtime.clone(),
@@ -198,6 +202,12 @@ impl MagicView {
                 .and_then(|l| l.spell_return.as_ref())
                 .filter(|_| private)
                 .map(|r| (r.ability, r.due)),
+            stats: e.scripted.as_ref().map_or_else(Vec::new, |s| {
+                s.stats
+                    .iter()
+                    .map(|(id, &(value, bonus))| (id.clone(), value, bonus))
+                    .collect()
+            }),
         })
     }
 }

@@ -55,6 +55,7 @@
                 "children": [
                   { "id": "name", "kind": "label", "class": "selection-name" },
                   { "id": "stats", "class": "stats", "repeat": "stat" },
+                  { "id": "map-stats", "class": "map-stats", "repeat": "stat-small" },
                   {
                     "id": "task", "class": "task", "visible": false,
                     "children": [

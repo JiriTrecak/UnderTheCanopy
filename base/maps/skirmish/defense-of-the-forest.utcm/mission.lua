@@ -1,5 +1,5 @@
 -- Defense of the Forest: the hero pick at the start, lane waves, heroes coming back at
--- their fountain, a little Nectar for everyone, the jungle camps and the River Queen coming back,
+-- their fountain, Dota 2's economy (7.42) and its strength, agility and intelligence, the jungle camps and the River Queen coming back,
 -- and the glow wells. West is team 1 (seats 1-3, its colony player 7), East team 2
 -- (seats 4-6, its colony player 8). The Hearts are vital: lose yours and your side is out.
 -- Each lane has two barracks a side behind its last tower: break one and your waves down
@@ -8,8 +8,8 @@
 
 local FIRST_WAVE = 20
 local WAVE_EVERY = 30
-local GROW_EVERY = 600      -- one more fighter a wave every ten minutes
-local TRICKLE = 2           -- Nectar for each hero player every two seconds
+local TRICKLE = 3           -- Nectar for each hero player every two seconds (90 a minute)
+local PASSIVE_XP = 5        -- experience for every hero every six seconds (50 a minute)
 local WELL_EVERY = 120
 local PICK_TIME = 30        -- then whoever has not chosen gets a random hero
 
@@ -89,6 +89,77 @@ local function side_of(player)
   return side
 end
 
+-- Turbo (the lobby's Game mode) doubles gold and experience: passive income here, the
+-- engine's kill bounties and experience through Match.SetRewardRates.
+local function rate()
+  return Match.GetOption("mode") == "turbo" and 2 or 1
+end
+
+-- Strength, agility and intelligence (D206), Dota's: each hero's base, gain a level and
+-- primary attribute ("all" for a universal hero). Each point of strength gives 22 health and
+-- 0.1 regeneration, of agility 1/6 armour and 1% attack speed, of intelligence 12 mana and
+-- 0.05 regeneration; each point of the primary one a point of damage (a universal hero 0.45
+-- of each).
+local ATTRIBUTES = {
+  ["unit.lanes.reaver"] = {primary = "str", str = {24, 3.2}, agi = {18, 1.6}, int = {16, 1.4}},
+  ["unit.lanes.thornblade"] = {primary = "agi", str = {18, 2.0}, agi = {24, 3.0}, int = {15, 1.4}},
+  ["unit.lanes.arcwright"] = {primary = "int", str = {18, 2.0}, agi = {15, 1.4}, int = {25, 3.4}},
+  ["unit.lanes.root-seer"] = {primary = "int", str = {19, 2.2}, agi = {16, 1.5}, int = {23, 3.0}},
+  ["unit.lanes.herald"] = {primary = "all", str = {21, 2.4}, agi = {20, 2.2}, int = {21, 2.4}},
+  ["unit.lanes.shellwarden"] = {primary = "str", str = {26, 3.4}, agi = {12, 1.2}, int = {16, 1.6}},
+  ["unit.ants.marshal"] = {primary = "str", str = {25, 2.9}, agi = {17, 1.8}, int = {15, 1.5}},
+  ["unit.ants.queen"] = {primary = "int", str = {18, 2.1}, agi = {16, 1.6}, int = {24, 3.2}},
+  ["unit.ants.royal-alchemist"] = {primary = "all", str = {20, 2.3}, agi = {19, 2.0}, int = {20, 2.3}},
+  ["unit.beetles.coilkeeper"] = {primary = "int", str = {17, 1.9}, agi = {15, 1.5}, int = {26, 3.6}},
+  ["unit.beetles.forgemaster"] = {primary = "agi", str = {19, 2.0}, agi = {23, 2.8}, int = {17, 1.6}},
+  ["unit.beetles.hornbreaker"] = {primary = "str", str = {25, 3.1}, agi = {19, 1.9}, int = {14, 1.3}},
+}
+
+-- Attributes items give, by item id: {str, agi, int}.
+local ITEM_ATTRIBUTES = {}
+
+-- A hero's attributes at its level with its items: totals and the items' part.
+local function attributes(definition, level, items)
+  local a = ATTRIBUTES[definition]
+  if not a then return nil end
+  local total, bonus = {}, {str = 0, agi = 0, int = 0}
+  for _, item in ipairs(items) do
+    local given = ITEM_ATTRIBUTES[item]
+    if given then
+      bonus.str, bonus.agi, bonus.int = bonus.str + given[1], bonus.agi + given[2], bonus.int + given[3]
+    end
+  end
+  for _, k in ipairs({"str", "agi", "int"}) do
+    total[k] = math.floor(a[k][1] + a[k][2] * (level - 1)) + bonus[k]
+  end
+  return total, bonus, a.primary
+end
+
+-- What attributes do, as the unit's own bonuses.
+local function attribute_bonus(total, primary)
+  local damage = primary == "all" and (total.str + total.agi + total.int) * 0.45 or total[primary]
+  return {
+    maxHealth = total.str * 22, healthRegen = total.str * 0.1,
+    armor = total.agi / 6, attackSpeed = total.agi,
+    maxMana = total.int * 12, manaRegen = total.int * 0.05,
+    damage = damage,
+  }
+end
+
+-- Applies a hero's attributes when they changed since the last time (kept in `known`).
+local function apply_attributes(hero, definition, level, items, known)
+  local total, bonus, primary = attributes(definition, level, items)
+  if not total then return end
+  local key = table.concat({total.str, total.agi, total.int, bonus.str, bonus.agi, bonus.int}, ",")
+  local name = hero:GetName()
+  if known[name] == key then return end
+  known[name] = key
+  hero:SetBonus(attribute_bonus(total, primary))
+  hero:SetStat("strength", total.str, bonus.str)
+  hero:SetStat("agility", total.agi, bonus.agi)
+  hero:SetStat("intelligence", total.int, bonus.int)
+end
+
 -- The forest calls out what happens, with the face of who did it.
 local function announce(portrait, line, seconds)
   Talk.Say("speaker.lanes.forest", portrait, "line.defense-of-the-forest." .. line,
@@ -153,7 +224,7 @@ local function stats_row(p)
   for i, item in ipairs(items) do
     row["items/item" .. i] = {image = item, visible = true}
   end
-  return row, top_slot(hero, definition)
+  return row, top_slot(hero, definition), {hero, definition, row.level, items}
 end
 
 -- Each player's career on this map, kept across matches (PersistentStore): games, wins,
@@ -176,15 +247,23 @@ end
 
 local function stats()
   local rows, slots = {west = {}, east = {}}, {west = {}, east = {}}
+  local known = Store.Get("attributes") or {}
+  local changed = false
   for _, p in ipairs(Player.GetAll()) do
     if hero_player(p) then
       local side = side_of(p).name
-      local row, slot = stats_row(p)
+      local row, slot, hero = stats_row(p)
       table.insert(rows[side], row)
       table.insert(slots[side], slot)
       career(p)
+      if hero and hero[1]:IsAlive() then
+        local before = known[hero[1]:GetName()]
+        apply_attributes(hero[1], hero[2], hero[3], hero[4], known)
+        changed = changed or known[hero[1]:GetName()] ~= before
+      end
     end
   end
+  if changed then Store.Set("attributes", known) end
   UI.SetList(ALL, "stats/board/west", rows.west)
   UI.SetList(ALL, "stats/board/east", rows.east)
   UI.SetList(ALL, "topbar/bar/west", slots.west)
@@ -193,18 +272,23 @@ end
 
 -- A wave down every lane of a side.
 local function wave(side)
-  local melee = 3 + Match.GetTime() // GROW_EVERY
+  -- Dota's waves: three melee and a ranged fighter, one more melee from 15:00 and one
+  -- more ranged from 35:00.
+  local time = Match.GetTime()
+  local melee = time >= 900 and 4 or 3
+  local ranged = time >= 2100 and 2 or 1
+  local mega = Store.Get("mega." .. side.name)
   for l, lane in ipairs(side.lanes) do
     local x, y = lane[1]:GetCenter()
     local elite = "elite." .. side.name .. "." .. LANES[l] .. "."
-    for i = 1, melee + 1 do
+    local kinds = {}
+    for _, role in ipairs({"melee", "ranged"}) do
+      kinds[role] = mega and side.mega[role] or Store.Get(elite .. role) and side.elite[role]
+        or side[role]
+    end
+    for i = 1, melee + ranged do
       local role = i > melee and "ranged" or "melee"
-      local kind = side[role]
-      if Store.Get("mega." .. side.name) then
-        kind = side.mega[role]
-      elseif Store.Get(elite .. role) then
-        kind = side.elite[role]
-      end
+      local kind = kinds[role]
       local u = Unit.Create(kind, side.colony, x + (i % 3) * 2 - 2, y + (i // 3) * 2 - 1)
       u:IssueRoute({table.unpack(lane, 2)})
     end
@@ -223,6 +307,7 @@ end
 
 Event.On(Enum.Event.MatchStart, function()
   Objective.Begin("heart")
+  if rate() == 2 then Match.SetRewardRates(200, 200) end
   UI.Show(ALL, "topbar")
   UI.Bind(ALL, "topbar/bar/center/clock", {clock = true})
   scoreboard()
@@ -230,6 +315,7 @@ Event.On(Enum.Event.MatchStart, function()
   -- Half a second off the other timers' beat, so its run is its own.
   Timer.After(0.5, "stats-start")
   Timer.Every(2, "trickle")
+  Timer.Every(6, "wisdom")
   Timer.Every(5, "camps")
   Timer.Every(WELL_EVERY, "wells")
 end)
@@ -245,10 +331,22 @@ Event.On(Enum.Event.Timer, function()
 end, {name = "waves"})
 
 Event.On(Enum.Event.Timer, function()
+  local gold = TRICKLE * rate()
   for _, p in ipairs(Player.GetAll()) do
-    if hero_player(p) then p:AddStock("item.nectar", TRICKLE) end
+    if hero_player(p) then p:AddStock("item.nectar", gold) end
   end
 end, {name = "trickle"})
+
+-- Every hero grows a little by itself, even while fallen (Dota's passive experience).
+Event.On(Enum.Event.Timer, function()
+  local xp = PASSIVE_XP * rate()
+  for _, p in ipairs(Player.GetAll()) do
+    if hero_player(p) then
+      local hero = p:GetHeroes()[1]
+      if hero then hero:AddExperience(xp) end
+    end
+  end
+end, {name = "wisdom"})
 
 Event.On(Enum.Event.Timer, function()
   Timer.Every(1, "stats")
@@ -307,11 +405,32 @@ Event.On(Enum.Event.Timer, function()
   end
 end, {name = "wells"})
 
--- Heroes come back at their side's fountain: 5 seconds and 2 a level.
+-- Dota's respawn time by level (Turbo a quarter shorter).
+local RESPAWN = {12, 15, 18, 21, 24, 26, 28, 30, 32, 34, 36, 44, 46, 48, 50, 52, 54, 65, 70, 75,
+                 80, 85, 90, 95, 100}
+
+-- Gold to every hero player of a side.
+local function side_gold(side, amount)
+  for _, p in ipairs(Player.GetAll()) do
+    if hero_player(p) and side_of(p) == side then p:AddStock("item.nectar", amount) end
+  end
+end
+
+-- Heroes come back at their side's fountain. A hero kill pays Dota's bounty: 100 and 10 a
+-- level of the fallen (135 more for the first blood) to the killer, or shared by the other
+-- side's heroes when creeps or towers landed it.
 Event.On(Enum.Event.UnitDied, function(e)
   if not hero_player(e.owner) then return end
   local level = e.unit:GetLevel() or 1
-  Timer.After(5 + 2 * level, "revive." .. e.unit:GetName(), {hero = e.unit, side = side_of(e.owner).name})
+  local wait = RESPAWN[math.min(level, #RESPAWN)] * (rate() == 2 and 0.75 or 1)
+  Timer.After(wait, "revive." .. e.unit:GetName(), {hero = e.unit, side = side_of(e.owner).name})
+  local gold = (100 + 10 * level + (Store.Get("first-blood") and 0 or 135)) * rate()
+  if hero_player(e.killer) then
+    e.killer:AddStock("item.nectar", gold)
+  elseif e.killer and e.killer ~= NOBODY then
+    local side = side_of(e.owner) == SIDES[1] and SIDES[2] or SIDES[1]
+    side_gold(side, gold // 3)
+  end
   -- The kill streaks the forest calls out, and the scores.
   Store.Set("k." .. e.unit:GetName(), nil)
   local deaths = "deaths.p" .. e.owner:GetNumber()
@@ -347,8 +466,23 @@ Event.On(Enum.Event.Timer, function(e)
   e.data.hero:Revive(fountain:GetCenter())
 end)
 
+-- Dota's building gold (7.42): every hero of the side that broke it, and more to the hero
+-- who landed the last blow. Towers by their tier (1 outer to 4 by the Heart).
+local BUILDING_GOLD = {
+  ["tower"] = {75, 100}, ["tower-t2"] = {100, 125}, ["tower-t3"] = {125, 150}, ["tower-t4"] = {150, 175},
+  ["melee-barracks"] = {125, 100}, ["ranged-barracks"] = {100, 100},
+}
+
 Event.On(Enum.Event.UnitDied, function(e)
   local name = e.unit:GetName()
+  local kind = string.match(e.definition, "^building%.lanes%.%a+%-(.+)$")
+  local paid = kind and BUILDING_GOLD[kind]
+  if paid then
+    local owner_side = string.match(name, "^(%a+)%.") == "west" and SIDES[1] or SIDES[2]
+    local breakers = owner_side == SIDES[1] and SIDES[2] or SIDES[1]
+    side_gold(breakers, paid[1] * rate())
+    if hero_player(e.killer) then e.killer:AddStock("item.nectar", paid[2] * rate()) end
+  end
   local fallen = string.match(name, "^(%a+)%.tower%.")
   if fallen then
     announce(e.definition, fallen .. "-tower-falls")
@@ -377,6 +511,8 @@ Event.On(Enum.Event.UnitDied, function(e)
   UI.Hide(ALL, "boss-bar")
   if e.killer and e.killer ~= NOBODY then
     announce(e.definition, side_of(e.killer).name .. "-slays-the-river-queen", 4)
+    -- Dota's Roshan: 125 to every hero of the side (the last hit's 245 is her bounty).
+    side_gold(side_of(e.killer), 125 * rate())
   end
 end, {definitions = {RIVER_QUEEN}})
 

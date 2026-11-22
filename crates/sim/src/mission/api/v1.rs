@@ -1085,6 +1085,73 @@ impl<'a> Api<'a> {
             }
             "Unit.GetCooldown" | "Unit.ResetCooldown" | "Unit.AddStatus" | "Unit.RemoveStatus"
             | "Unit.HasStatus" => self.statuses(name, a),
+            "Unit.SetBonus" => {
+                let e = self.living(a.get(0))?;
+                const KNOWN: [&str; 9] = [
+                    "maxHealth",
+                    "maxMana",
+                    "damage",
+                    "armor",
+                    "healthRegen",
+                    "manaRegen",
+                    "attackSpeed",
+                    "moveSpeed",
+                    "damagePercent",
+                ];
+                let raw = a.get(1);
+                let field = |name: &str, min: f64, max: f64| -> Result<f64, String> {
+                    match option(raw, name, &KNOWN)? {
+                        Scalar::Nil => Ok(0.0),
+                        v => number(v, min, max),
+                    }
+                };
+                let whole = |name: &str, min: f64, max: f64| -> Result<i64, String> {
+                    Ok(field(name, min, max)?.round() as i64)
+                };
+                let bonus = crate::mission::unit::ScriptBonus {
+                    max_hp: whole("maxHealth", -100_000.0, 100_000.0)?,
+                    max_mana: whole("maxMana", -100_000.0, 100_000.0)?,
+                    damage: whole("damage", -10_000.0, 10_000.0)?,
+                    armor: whole("armor", -1_000.0, 1_000.0)?,
+                    health_regen: field("healthRegen", -1_000.0, 1_000.0)?,
+                    mana_regen: field("manaRegen", -1_000.0, 1_000.0)?,
+                    attack_speed_permille: (field("attackSpeed", -100.0, 1_000.0)? * 10.0).round()
+                        as i64,
+                    move_speed_permille: (field("moveSpeed", -100.0, 1_000.0)? * 10.0).round()
+                        as i64,
+                    damage_permille: (field("damagePercent", -100.0, 1_000.0)? * 10.0).round()
+                        as i64,
+                };
+                self.effects.push(crate::mission::MissionEffect::Bonus {
+                    target: e.id,
+                    bonus,
+                });
+                none()
+            }
+            "Unit.SetStat" => {
+                let e = self.living(a.get(0))?;
+                let stat = text(a.get(1), 64)?.to_string();
+                if !self.script.mission.stats.iter().any(|s| s.id == stat) {
+                    return Err(format!("The map declares no stat {stat} (mission.stats)"));
+                }
+                let value = match a.get(2) {
+                    Scalar::Nil => None,
+                    raw => {
+                        let value = number(raw, -1_000_000.0, 1_000_000.0)?.round() as i32;
+                        let bonus = match a.get(3) {
+                            Scalar::Nil => 0,
+                            raw => number(raw, -1_000_000.0, 1_000_000.0)?.round() as i32,
+                        };
+                        Some((value, bonus))
+                    }
+                };
+                self.effects.push(crate::mission::MissionEffect::Stat {
+                    target: e.id,
+                    stat,
+                    value,
+                });
+                none()
+            }
             "Unit.GetWareStock" | "Unit.SetWareStock" => {
                 let e = self.living(a.get(0))?;
                 let item = text(a.get(1), 120)?;
@@ -1243,6 +1310,18 @@ impl<'a> Api<'a> {
                     return Err(format!("The store holds at most {MAX_STORE} keys"));
                 }
                 self.draft.store.insert(key, value);
+                none()
+            }
+            "Match.SetRewardRates" => {
+                let gold = number(a.get(0), 0.0, 1000.0)?;
+                let experience = number(a.get(1), 0.0, 1000.0)?;
+                self.effects
+                    .push(crate::mission::MissionEffect::RewardRates(
+                        crate::state::RewardRates {
+                            bounty_permille: (gold * 10.0).round() as u32,
+                            experience_permille: (experience * 10.0).round() as u32,
+                        },
+                    ));
                 none()
             }
             "Match.GetOption" => {

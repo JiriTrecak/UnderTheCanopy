@@ -1559,10 +1559,14 @@ impl Game {
         {
             self.interface_sound("click");
         }
-        // The HUD's actions go to the match, the rest to the screens.
-        let (hud, actions): (Vec<Action>, Vec<Action>) = taken
-            .into_iter()
-            .partition(|a| a.path.as_deref().is_some_and(|p| p.starts_with("hud/")));
+        // The HUD's actions and the map interface's go to the match, the rest to the
+        // screens.
+        let playing = self.playing.as_ref();
+        let (hud, actions): (Vec<Action>, Vec<Action>) = taken.into_iter().partition(|a| {
+            a.path
+                .as_deref()
+                .is_some_and(|p| p.starts_with("hud/") || playing.is_some_and(|m| m.owns_ui(p)))
+        });
         self.update_match(ctx, hud);
         for action in actions {
             if !self.fading_out {

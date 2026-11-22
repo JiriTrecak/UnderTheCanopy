@@ -367,7 +367,7 @@
     },
     {
       "id": "west.tower.1",
-      "definition": "building.lanes.west-tower",
+      "definition": "building.lanes.west-tower-t4",
       "position": {
         "x": 73.5,
         "y": 205.5
@@ -380,7 +380,7 @@
     },
     {
       "id": "west.tower.2",
-      "definition": "building.lanes.west-tower",
+      "definition": "building.lanes.west-tower-t4",
       "position": {
         "x": 73.5,
         "y": 243.5
@@ -393,7 +393,7 @@
     },
     {
       "id": "west.tower.3",
-      "definition": "building.lanes.west-tower",
+      "definition": "building.lanes.west-tower-t3",
       "position": {
         "x": 95.5,
         "y": 177.5
@@ -406,7 +406,7 @@
     },
     {
       "id": "west.tower.4",
-      "definition": "building.lanes.west-tower",
+      "definition": "building.lanes.west-tower-t3",
       "position": {
         "x": 117.5,
         "y": 225.5
@@ -419,7 +419,7 @@
     },
     {
       "id": "west.tower.5",
-      "definition": "building.lanes.west-tower",
+      "definition": "building.lanes.west-tower-t3",
       "position": {
         "x": 95.5,
         "y": 271.5
@@ -432,7 +432,7 @@
     },
     {
       "id": "west.tower.6",
-      "definition": "building.lanes.west-tower",
+      "definition": "building.lanes.west-tower-t2",
       "position": {
         "x": 99.5,
         "y": 121.5
@@ -445,7 +445,7 @@
     },
     {
       "id": "west.tower.7",
-      "definition": "building.lanes.west-tower",
+      "definition": "building.lanes.west-tower-t2",
       "position": {
         "x": 159.5,
         "y": 225.5
@@ -458,7 +458,7 @@
     },
     {
       "id": "west.tower.8",
-      "definition": "building.lanes.west-tower",
+      "definition": "building.lanes.west-tower-t2",
       "position": {
         "x": 99.5,
         "y": 327.5
@@ -854,7 +854,7 @@
     },
     {
       "id": "east.tower.1",
-      "definition": "building.lanes.east-tower",
+      "definition": "building.lanes.east-tower-t4",
       "position": {
         "x": 373.5,
         "y": 205.5
@@ -867,7 +867,7 @@
     },
     {
       "id": "east.tower.2",
-      "definition": "building.lanes.east-tower",
+      "definition": "building.lanes.east-tower-t4",
       "position": {
         "x": 373.5,
         "y": 243.5
@@ -880,7 +880,7 @@
     },
     {
       "id": "east.tower.3",
-      "definition": "building.lanes.east-tower",
+      "definition": "building.lanes.east-tower-t3",
       "position": {
         "x": 351.5,
         "y": 177.5
@@ -893,7 +893,7 @@
     },
     {
       "id": "east.tower.4",
-      "definition": "building.lanes.east-tower",
+      "definition": "building.lanes.east-tower-t3",
       "position": {
         "x": 329.5,
         "y": 225.5
@@ -906,7 +906,7 @@
     },
     {
       "id": "east.tower.5",
-      "definition": "building.lanes.east-tower",
+      "definition": "building.lanes.east-tower-t3",
       "position": {
         "x": 351.5,
         "y": 271.5
@@ -919,7 +919,7 @@
     },
     {
       "id": "east.tower.6",
-      "definition": "building.lanes.east-tower",
+      "definition": "building.lanes.east-tower-t2",
       "position": {
         "x": 347.5,
         "y": 121.5
@@ -932,7 +932,7 @@
     },
     {
       "id": "east.tower.7",
-      "definition": "building.lanes.east-tower",
+      "definition": "building.lanes.east-tower-t2",
       "position": {
         "x": 287.5,
         "y": 225.5
@@ -945,7 +945,7 @@
     },
     {
       "id": "east.tower.8",
-      "definition": "building.lanes.east-tower",
+      "definition": "building.lanes.east-tower-t2",
       "position": {
         "x": 347.5,
         "y": 327.5
@@ -2055,6 +2055,40 @@
             "name": "option.defense-of-the-forest.heroes.random"
           }
         ]
+      },
+      {
+        "id": "mode",
+        "name": "option.defense-of-the-forest.mode",
+        "choices": [
+          {
+            "id": "normal",
+            "name": "option.defense-of-the-forest.mode.normal"
+          },
+          {
+            "id": "turbo",
+            "name": "option.defense-of-the-forest.mode.turbo"
+          }
+        ]
+      }
+    ],
+    "stats": [
+      {
+        "id": "strength",
+        "name": "stat.defense-of-the-forest.strength",
+        "description": "stat.defense-of-the-forest.strength.description",
+        "icon": "asset.icons.defense-of-the-forest.stat-strength"
+      },
+      {
+        "id": "agility",
+        "name": "stat.defense-of-the-forest.agility",
+        "description": "stat.defense-of-the-forest.agility.description",
+        "icon": "asset.icons.defense-of-the-forest.stat-agility"
+      },
+      {
+        "id": "intelligence",
+        "name": "stat.defense-of-the-forest.intelligence",
+        "description": "stat.defense-of-the-forest.intelligence.description",
+        "icon": "asset.icons.defense-of-the-forest.stat-intelligence"
       }
     ]
   }

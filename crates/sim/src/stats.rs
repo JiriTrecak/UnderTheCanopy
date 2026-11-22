@@ -1,6 +1,6 @@
 //! Resolved unit statistics (old `stats.ts`): the definition (or its form's combat profile),
 //! its level from experience, permanent bonuses, equipment, research, then the modifiers of
-//! statuses and items. One path for simulation, views and AI.
+//! statuses and items and a map script's bonuses. One path for simulation, views and AI.
 
 use crate::{catalog::Catalog, entity::Entity, state::State};
 use canopy_content::{Id, placement::Owner};
@@ -119,7 +119,7 @@ impl Stats {
         let mut cooldown_reduction: i64 = 0;
         let mut lifesteal: i64 = 0;
         let mut reflection: i64 = 0;
-        if !e.statuses.is_empty() || e.equipment.is_some() {
+        if !e.statuses.is_empty() || e.equipment.is_some() || e.scripted.is_some() {
             use crate::abilities::library::control;
             let (immune_move, immune_attack) = (
                 immune & control::MOVE_SLOW != 0,
@@ -150,6 +150,7 @@ impl Stats {
             // Every modifier in the old order (`statuses::for_each_modifier`).
             crate::abilities::statuses::spell_modifiers_with(catalog, e, immune, &mut add);
             crate::items::non_spell_modifiers(catalog, e, &mut add);
+            script_modifiers(e, &mut add);
         }
         Self {
             level,
@@ -203,7 +204,7 @@ impl Stats {
                 max_hp += i64::from(effect.max_hp.unwrap_or(0));
             }
         }
-        if !e.statuses.is_empty() || e.equipment.is_some() {
+        if !e.statuses.is_empty() || e.equipment.is_some() || e.scripted.is_some() {
             let mut add = |m: &crate::abilities::library::Modifiers| {
                 max_hp += m.max_hp;
                 max_mana += m.max_mana;
@@ -213,6 +214,7 @@ impl Stats {
             // Immunities only take slows and roots out of a modifier.
             crate::abilities::statuses::spell_modifiers_with(catalog, e, 0, &mut add);
             crate::items::non_spell_modifiers(catalog, e, &mut add);
+            script_modifiers(e, &mut add);
         }
         let pools = Pools {
             max_hp: max_hp.clamp(0, i64::from(u32::MAX)) as u32,
@@ -281,7 +283,7 @@ pub fn research_move_speed(catalog: &Catalog, e: &Entity, research: &[Id]) -> i6
 /// strongest shell slow unless immune, clamped to [`MOVE_SPEED_RANGE`] (old `entityStats`).
 pub fn move_speed_permille(catalog: &Catalog, e: &Entity, research: &[Id]) -> u32 {
     let base = 1000 + research_move_speed(catalog, e, research);
-    if e.statuses.is_empty() && e.equipment.is_none() {
+    if e.statuses.is_empty() && e.equipment.is_none() && e.scripted.is_none() {
         return slowed(e, 0, base);
     }
     let immunities = crate::abilities::statuses::control_immunities(catalog, e);
@@ -296,7 +298,15 @@ pub fn move_speed_permille(catalog: &Catalog, e: &Entity, research: &[Id]) -> u3
     };
     crate::abilities::statuses::spell_modifiers_with(catalog, e, immunities, &mut add);
     crate::items::non_spell_modifiers(catalog, e, &mut add);
+    script_modifiers(e, &mut add);
     slowed(e, immunities, speed)
+}
+
+/// The bonuses a map script gave `e` (`Unit.SetBonus`, D206), after its items'.
+fn script_modifiers(e: &Entity, add: &mut impl FnMut(&crate::abilities::library::Modifiers)) {
+    if let Some(s) = e.scripted.as_ref().filter(|s| !s.bonus.is_empty()) {
+        add(&s.bonus.modifiers());
+    }
 }
 
 fn slowed(e: &Entity, immunities: u8, speed: i64) -> u32 {

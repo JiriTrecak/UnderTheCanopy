@@ -138,12 +138,14 @@ pub fn award(
         let index = (level as usize).min(table.len()).saturating_sub(1);
         table.get(index).copied().unwrap_or(0)
     });
-    // Summoned victims pay less.
+    // Summoned victims pay less; a script's rate scales it all (a Turbo mode).
     let reward = if crate::abilities::actor::summoned(victim) {
         base * policy.summon_multiplier_permille / 1000
     } else {
         base
     };
+    let reward =
+        (u64::from(reward) * u64::from(state.reward_rates.experience_permille) / 1000) as u32;
     if reward == 0 {
         return;
     }

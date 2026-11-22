@@ -134,6 +134,40 @@ HEROES = {'unit.ants.queen': 'units/ants/heroes/queen.json', 'unit.ants.royal-al
           'unit.beetles.coilkeeper': ''}
 NECTAR = 'item.nectar'
 
+# Dota 2's numbers (patch 7.42, D206). Heroes climb its 30 levels; a level row holds only a
+# hero's base (120 health, 75 mana, its base damage and armour, a 1.7 s attack), and the
+# script's strength, agility and intelligence add the rest as Dota's attributes do.
+DOTA_XP = [0, 250, 650, 1200, 2000, 2850, 3775, 4825, 5975, 7200, 8500, 9875, 11325, 12850, 14450,
+           16125, 17875, 19700, 21600, 23600, 25800, 28200, 30800, 33600, 36600, 40600, 45600,
+           51600, 58600, 66600]
+# A hero's base damage and armour (its attributes come from the script's table).
+HERO_BASE = {'unit.lanes.reaver': (31, 1), 'unit.lanes.thornblade': (25, 0), 'unit.lanes.arcwright': (22, 0),
+             'unit.lanes.root-seer': (20, 1), 'unit.lanes.herald': (18, 1), 'unit.lanes.shellwarden': (27, 3),
+             'unit.ants.marshal': (28, 1), 'unit.ants.queen': (20, 0), 'unit.ants.royal-alchemist': (18, 0),
+             'unit.beetles.coilkeeper': (21, 0), 'unit.beetles.forgemaster': (22, 0),
+             'unit.beetles.hornbreaker': (30, 2)}
+
+
+def dota_hero(hero):
+    """What turns a hero into a Dota hero: its 30 level rows, six item slots, no bounty
+    (the script pays for hero kills)."""
+    damage, armor = HERO_BASE[hero]
+    rows = [{'experience': xp, 'maxHp': 120, 'damage': damage, 'armor': armor, 'maxMana': 75,
+             'cooldownTicks': 68, 'healthRegenPerSecond': 0.5, 'manaRegenPerSecond': 0.0} for xp in DOTA_XP]
+    return {'body': {'maxHp': 120, 'armor': armor, 'armorType': 'hero'}, 'bounty': [],
+            'behaviors': {'progression': {'experienceRadius': 20, 'levels': rows},
+                          'inventory': {'slots': 6},
+                          'combat': {'damage': damage, 'cooldownTicks': 68},
+                          'abilities': {'maxMana': 75, 'manaRegenPerSecond': 0.0}}}
+
+
+def merge(a, b):
+    """`b` over `a`, objects merged and lists replaced (as packages layer)."""
+    out = dict(a)
+    for k, v in b.items():
+        out[k] = merge(out[k], v) if isinstance(v, dict) and isinstance(out.get(k), dict) else v
+    return out
+
 
 def nectar(n):
     return [{'item': NECTAR, 'amount': n}]
@@ -358,6 +392,8 @@ def heroes_of_its_own(files):
                           'abilities': {'maxMana': levels[0]['maxMana'],
                                         'manaRegenPerSecond': levels[0]['manaRegenPerSecond'],
                                         'bindings': bindings}}}
+        path = f'units/heroes/{hero.split(".")[-1]}.json'
+        files[path] = merge(files[path], dota_hero(hero))
 
 
 def content():
@@ -370,8 +406,11 @@ def content():
               'unit.lanes.ant-spitter': ('unit.ants.spitter', 30),
               'unit.lanes.beetle-shield': ('unit.beetles.shieldbearer', 22),
               'unit.lanes.beetle-bolter': ('unit.beetles.bolter', 30)}
-    # Both sides' creeps, towers and Hearts fight alike: their look is their race's.
-    melee = {'body': {'maxHp': 450, 'armor': 2, 'armorType': 'heavy'},
+    # Both sides' creeps, towers and Hearts fight alike: their look is their race's. Health
+    # is Dota 2's (Liquipedia, 2026-11): creeps 550 and 300, super 700 and 475, mega 1270
+    # and 1015; towers 1800 (tier 1), 2500 (tiers 2 and 3), 2600 (tier 4); barracks 2200
+    # and 1300; the Ancient 4500.
+    melee = {'body': {'maxHp': 550, 'armor': 2, 'armorType': 'heavy'},
              'behaviors': {'combat': {'damage': 19, 'damageType': 'melee', 'range': 0.4, 'cooldownTicks': 60,
                                       'aggroRange': 10}, 'movement': {'speed': 7}, 'abilities': None}}
     ranged = {'body': {'maxHp': 300, 'armor': 0, 'armorType': 'light'},
@@ -379,20 +418,24 @@ def content():
                                        'aggroRange': 11}, 'movement': {'speed': 7}, 'abilities': None}}
     for cid, (base, bounty) in creeps.items():
         stats = ranged if bounty == 30 else melee
+        # Dota's last-hit gold and experience: melee 36 and 57, ranged 47 and 69.
         files[f'units/{cid.split(".")[-1]}.json'] = {'id': cid, 'base': base, 'creation': None,
-                                                      'supplyCost': 0, 'bounty': nectar(bounty), **stats}
+                                                      'supplyCost': 0, 'bounty': nectar(47 if stats is ranged else 36),
+                                                      'experienceYield': 69 if stats is ranged else 57, **stats}
         # The mega of its kind, once every barracks of the enemy has fallen.
         files[f'units/{cid.split(".")[-1]}-mega.json'] = {
-            'id': cid + '-mega', 'base': cid, 'bounty': nectar(bounty // 3),
+            'id': cid + '-mega', 'base': cid, 'bounty': nectar(22 if stats is ranged else 23),
+            'experienceYield': 22 if stats is ranged else 25,
             'modelScale': round(base_value(base, 'modelScale', 1.0) * 1.35, 3),
-            'body': dict(stats['body'], maxHp=stats['body']['maxHp'] * 22 // 10,
-                         armor=stats['body']['armor'] + 2),
+            'body': dict(stats['body'], maxHp=1015 if stats is ranged else 1270,
+                         armor=stats['body']['armor'] + 1),
             'behaviors': {'combat': {'damage': stats['behaviors']['combat']['damage'] + 18}}}
         # The elite of its kind, once the enemy's barracks of that lane fall.
         files[f'units/{cid.split(".")[-1]}-elite.json'] = {
-            'id': cid + '-elite', 'base': cid, 'bounty': nectar(bounty // 2),
+            'id': cid + '-elite', 'base': cid, 'bounty': nectar(22 if stats is ranged else 23),
+            'experienceYield': 22 if stats is ranged else 25,
             'modelScale': round(base_value(base, 'modelScale', 1.0) * 1.15, 3),
-            'body': dict(stats['body'], maxHp=stats['body']['maxHp'] * 3 // 2,
+            'body': dict(stats['body'], maxHp=475 if stats is ranged else 700,
                          armor=stats['body']['armor'] + 1),
             'behaviors': {'combat': {'damage': stats['behaviors']['combat']['damage'] + 9}}}
     for side, base in (('west', 'building.ants.barracks'), ('east', 'building.beetles.war-lodge')):
@@ -400,27 +443,49 @@ def content():
             files[f'buildings/{side}-{role}-barracks.json'] = {
                 'id': f'building.lanes.{side}-{role}-barracks', 'base': base, 'creation': None, 'upgrade': None,
                 'power': None, 'behaviors': {'storage': None, 'production': None, 'research': None},
-                'body': {'maxHp': 1800, 'armor': 5, 'armorType': 'structure'}}
+                'body': {'maxHp': 2200 if role == 'melee' else 1300, 'armor': 15 if role == 'melee' else 9,
+                         'armorType': 'structure'}, 'bounty': []}
     for side, base, crew in (('west', 'building.ants.tower', 'unit.ants.spire-spitter'),
                              ('east', 'building.beetles.hornwatch', 'unit.beetles.hornwatch-gunner')):
         files[f'buildings/{side}-tower.json'] = {
             'id': f'building.lanes.{side}-tower', 'base': base, 'creation': None, 'upgrade': None,
-            'power': None, 'body': {'maxHp': 1500, 'armor': 4, 'armorType': 'structure'},
+            'power': None, 'body': {'maxHp': 1800, 'armor': 12, 'armorType': 'structure'}, 'bounty': [],
             'garrison': {'crew': f'unit.lanes.{side}-tower-crew'}}
+        # The towers further in are sturdier: tiers 2 and 3, and 4 by the Heart.
+        for tier, hp, armor in ((2, 2500, 16), (3, 2500, 16), (4, 2600, 21)):
+            files[f'buildings/{side}-tower-t{tier}.json'] = {
+                'id': f'building.lanes.{side}-tower-t{tier}', 'base': f'building.lanes.{side}-tower',
+                'body': {'maxHp': hp, 'armor': armor, 'armorType': 'structure'},
+                'garrison': {'crew': f'unit.lanes.{side}-tower-crew-strong'}}
         files[f'units/{side}-tower-crew.json'] = {
             'id': f'unit.lanes.{side}-tower-crew', 'base': crew,
-            'behaviors': {'combat': {'damage': 42, 'range': 10, 'cooldownTicks': 44, 'aggroRange': 11}}}
+            # Dota's towers: siege damage (full against everyone), about 1.1 shots a second;
+            # 90 a shot at tier 1, 172 further in.
+            'behaviors': {'combat': {'damage': 90, 'damageType': 'siege', 'range': 10, 'cooldownTicks': 36,
+                                     'aggroRange': 11}}}
+        files[f'units/{side}-tower-crew-strong.json'] = {
+            'id': f'unit.lanes.{side}-tower-crew-strong', 'base': f'unit.lanes.{side}-tower-crew',
+            'behaviors': {'combat': {'damage': 172}}}
     for hero in HEROES:
-        files[f'units/bounty/{hero.split(".")[-1]}.json'] = {'id': hero, 'bounty': nectar(150)}
-    for creature, bounty in (('capling', 12), ('thorn-slinger', 12), ('bloom-witch', 26),
-                             ('twigcaster', 20), ('briar-hulk', 40), ('nest-mother', 40),
-                             ('rotwood-ancient', 300)):
-        files[f'units/bounty/{creature}.json'] = {'id': f'unit.neutral.{creature}', 'bounty': nectar(bounty)}
+        files[f'units/bounty/{hero.split(".")[-1]}.json'] = dict({'id': hero}, **dota_hero(hero))
+    # Neutral camps as Dota's: small (kobolds, trolls), medium (wolves), large (centaurs) and
+    # ancient; gold the middle of its range, experience as given.
+    for creature, gold, xp in (('capling', 17, 28), ('thorn-slinger', 17, 28), ('bloom-witch', 33, 60),
+                               ('twigcaster', 20, 40), ('briar-hulk', 34, 66), ('nest-mother', 64, 90),
+                               ('rotwood-ancient', 78, 124)):
+        files[f'units/bounty/{creature}.json'] = {'id': f'unit.neutral.{creature}', 'bounty': nectar(gold),
+                                                  'experienceYield': xp}
+    # Dota's experience: no falloff for neutrals, nothing without a hero near, a hero kill
+    # pays 100 + 13% of the victim's experience (up to level 25's), shared by those near.
+    files['rules/experience.json'] = {
+        'heroRewards': [100 + DOTA_XP[min(level, 24)] * 13 // 100 for level in range(30)],
+        'neutralLevelCap': 30, 'neutralMultipliersPermille': [1000] * 30, 'globalFallback': False,
+        'soloHeroTierBonusPermille': [0]}
     files['buildings/west-heart.json'] = {'id': 'building.lanes.west-heart', 'base': 'building.ants.great-mound',
-                                          'body': {'maxHp': 6000, 'armor': 5}, 'upgrade': None,
+                                          'body': {'maxHp': 4500, 'armor': 23}, 'upgrade': None,
                                           **HEART_ONLY}
     files['buildings/east-heart.json'] = {'id': 'building.lanes.east-heart', 'base': 'building.beetles.great-bastion',
-                                          'body': {'maxHp': 6000, 'armor': 5}, 'upgrade': None,
+                                          'body': {'maxHp': 4500, 'armor': 23}, 'upgrade': None,
                                           **HEART_ONLY}
     heroes_of_its_own(files)
     files['buildings/fountain.json'] = {'id': 'building.lanes.fountain', 'base': 'building.neutral.sap-spring',
@@ -438,9 +503,12 @@ def content():
     files['units/river-queen.json'] = {
         'id': 'unit.lanes.river-queen', 'base': 'unit.neutral.young-toad',
         'modelScale': round(base_value('unit.neutral.young-toad', 'modelScale', 1.0) * 3.2, 3),
-        'body': {'maxHp': 5000, 'armor': 3, 'armorType': 'heavy'},
+        # Dota's Roshan: 6000 health, 30 armour; the last hit 245 gold (the script pays
+        # the team), 400 experience.
+        'body': {'maxHp': 6000, 'armor': 30, 'armorType': 'heavy'},
         'dimensions': {'size': 'huge', 'height': 3.5},
-        'behaviors': {'combat': {'damage': 45, 'cooldownTicks': 64}}, 'bounty': nectar(400)}
+        'behaviors': {'combat': {'damage': 65, 'cooldownTicks': 40}}, 'bounty': nectar(245),
+        'experienceYield': 400}
     files['items/queens-pearl.json'] = {
         'id': 'item.lanes.queens-pearl', 'base': 'item.phoenix-chrysalis', 'itemTier': 3,
         'itemEffect': {'type': 'equipment', 'damage': 0, 'armor': 0, 'maxHp': 0,
@@ -458,8 +526,8 @@ def content():
         'unit.lanes.beetle-bolter.name': 'Colony Bolter', 'unit.lanes.beetle-bolter.description': 'Lane archer.',
         'building.lanes.west-heart.name': 'Heart of the West', 'building.lanes.west-heart.description': 'Destroy it to win.',
         'building.lanes.east-heart.name': 'Heart of the East', 'building.lanes.east-heart.description': 'Destroy it to win.',
-        'building.lanes.west-tower.name': 'Acid Spire', 'building.lanes.west-tower.description': 'Guards the lane.',
-        'building.lanes.east-tower.name': 'Hornwatch', 'building.lanes.east-tower.description': 'Guards the lane.',
+        **{f'building.lanes.{side}-tower{tier}.{k}': v for side, name in (('west', 'Acid Spire'), ('east', 'Hornwatch'))
+           for tier in ('', '-t2', '-t3', '-t4') for k, v in (('name', name), ('description', 'Guards the lane.'))},
         **{f'{h}.{k}': v for h, (name, line) in NEW_HERO_TEXT.items() for k, v in (('name', name), ('description', line))},
         **{f'{a}.description': UPGRADE_TEXT[a] for a, _ in UPGRADES},
         'speaker.lanes.forest': 'The Forest',
@@ -497,12 +565,23 @@ def content():
         'unit.lanes.beetle-shield-elite.name': 'Elite Shieldbearer',
         'unit.lanes.beetle-shield-elite.description': 'Lane fighter.',
         'unit.lanes.beetle-bolter-elite.name': 'Elite Bolter', 'unit.lanes.beetle-bolter-elite.description': 'Lane archer.',
+        'unit.lanes.west-tower-crew-strong.name': 'Spire Spitter', 'unit.lanes.west-tower-crew-strong.description': 'Spits from the spire.',
+        'unit.lanes.east-tower-crew-strong.name': 'Hornwatch Gunner', 'unit.lanes.east-tower-crew-strong.description': 'Fires from the tower.',
         'unit.lanes.west-tower-crew.name': 'Spire Spitter', 'unit.lanes.west-tower-crew.description': 'Spits from the spire.',
         'unit.lanes.east-tower-crew.name': 'Hornwatch Gunner', 'unit.lanes.east-tower-crew.description': 'Fires from the tower.',
         'building.lanes.fountain.name': 'Fountain', 'building.lanes.fountain.description': 'Heals all nearby.',
         'item.lanes.glow-of-might.name': 'Glow of Might', 'item.lanes.glow-of-might.description': '+3 damage, forever.',
         'item.lanes.glow-of-life.name': 'Glow of Life', 'item.lanes.glow-of-life.description': '+60 health, forever.',
         'ui.defense-of-the-forest.next-wave': 'Next wave',
+        'option.defense-of-the-forest.mode': 'Game mode',
+        'option.defense-of-the-forest.mode.normal': 'Normal',
+        'option.defense-of-the-forest.mode.turbo': 'Turbo',
+        'stat.defense-of-the-forest.strength': 'Strength',
+        'stat.defense-of-the-forest.strength.description': 'Each point: +22 health, +0.1 health regeneration.',
+        'stat.defense-of-the-forest.agility': 'Agility',
+        'stat.defense-of-the-forest.agility.description': 'Each point: +1/6 armor, +1% attack speed.',
+        'stat.defense-of-the-forest.intelligence': 'Intelligence',
+        'stat.defense-of-the-forest.intelligence.description': 'Each point: +12 mana, +0.05 mana regeneration.',
         'ui.defense-of-the-forest.pick.title': 'Choose your hero',
         'ui.defense-of-the-forest.pick.random-in': 'Random pick in',
         'ui.defense-of-the-forest.pick.taken': 'Taken',
@@ -721,7 +800,10 @@ def entities():
             out.append(placement(f'{side}.barracks.{lane}.{role}', f'building.lanes.{side}-{role}-barracks',
                                  mirror(at), colony, **complete))
         for i, t in enumerate(TOWERS):
-            out.append(placement(f'{side}.tower.{i + 1}', tower, mirror(t), colony, **complete))
+            # By the Heart tier 4, the gates 3, inner 2, outer 1.
+            tier = 4 if i < 2 else 3 if i < 5 else 2 if i < 8 else 1
+            out.append(placement(f'{side}.tower.{i + 1}', tower + (f'-t{tier}' if tier > 1 else ''),
+                                 mirror(t), colony, **complete))
         out.append(placement(f'{side}.fountain', 'building.lanes.fountain', mirror(FOUNTAIN), 'none', **complete))
         out.append(placement(f'{side}.shop', 'building.neutral.merchant', mirror(SHOP), 'none',
                              initialState={'construction': 'complete', 'wares': [
@@ -820,7 +902,15 @@ def build(c):
         ],
         'options': [{'id': 'heroes', 'name': 'option.defense-of-the-forest.heroes', 'choices': [
             {'id': 'choose', 'name': 'option.defense-of-the-forest.heroes.choose'},
-            {'id': 'random', 'name': 'option.defense-of-the-forest.heroes.random'}]}],
+            {'id': 'random', 'name': 'option.defense-of-the-forest.heroes.random'}]},
+            {'id': 'mode', 'name': 'option.defense-of-the-forest.mode', 'choices': [
+                {'id': 'normal', 'name': 'option.defense-of-the-forest.mode.normal'},
+                {'id': 'turbo', 'name': 'option.defense-of-the-forest.mode.turbo'}]}],
+        # Strength, agility and intelligence (D206): the script keeps them.
+        'stats': [{'id': k, 'name': f'stat.defense-of-the-forest.{k}',
+                   'icon': f'asset.icons.defense-of-the-forest.stat-{k}',
+                   'description': f'stat.defense-of-the-forest.{k}.description'}
+                  for k in ('strength', 'agility', 'intelligence')],
     }
     lua = f'maps/skirmish/{M}.utcm/mission.lua'
     c.call('edit', label='Defense of the Forest: starts, players, buildings, camps, script',

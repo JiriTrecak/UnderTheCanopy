@@ -10,8 +10,9 @@
     "research": null
   },
   "body": {
-    "maxHp": 1800,
-    "armor": 5,
+    "maxHp": 2200,
+    "armor": 15,
     "armorType": "structure"
-  }
+  },
+  "bounty": []
 }

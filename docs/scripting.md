@@ -8,7 +8,7 @@ Every map's rules, campaign missions and maps of their own alike, are a Lua scri
 
 ## Principles
 
-- **Deterministic.** Scripts see the same world on every machine, run in a fixed order, draw randomness only from `Rng` (the match's seeded generator, drawn per run and call) and get the same budget everywhere: 40,000 instructions and 256 calls a run, never time.
+- **Deterministic.** Scripts see the same world on every machine, run in a fixed order, draw randomness only from `Rng` (the match's seeded generator, drawn per run and call) and get the same budget everywhere: 1,000,000 instructions and 4,096 calls a run (a backstop against runaway scripts, not a budget maps plan around), never time.
 - **A fresh sandbox every run.** Lua's state does not last between runs (every 4 game ticks, 10 a second). What a script remembers goes in `Store` or in timers; handlers are registered again each run by the script's top level.
 - **Transactions.** A run changes a draft of the script's state and queues checked effects; only a run that finishes is committed. A run that fails stops the script for good and tells the players why: `[string "mission.lua"]:12: Unit.IssueMove: statue cannot move`.
 - **Namespaces, no globals.** Everything is under a namespace (`Unit`, `Player`, `Timer`, …); `Enum` holds the choices. The script's own top-level names are its own.
@@ -131,6 +131,12 @@ A map may offer choices before the match (D204), declared in `map.json` under `m
 - `Vision.Reveal(audience, x, y, radius, seconds, {detect, terrain})` shows an area to players for a while.
 - `player:SetAlliance(other, Enum.Alliance.Ally|Enemy|Team)` makes two players allies or enemies whatever their teams, or returns them to the lobby's; combat, spells, auras and movement follow at once, and saves keep it. Victory still counts the lobby's teams: a map that rearranges sides decides its end with `Match.Win`/`Match.Lose`. `player:GetAlliance(other)`.
 - `player:ShareVision(other, true)` lets the other player see what the player sees.
+
+## Unit bonuses and the map's own stats
+
+`Unit.SetBonus(unit, {maxHealth, maxMana, damage, armor, healthRegen, manaRegen, attackSpeed, moveSpeed, damagePercent})` gives a unit stat bonuses of the script's own (D206), replacing the ones it set before; they join its items' and statuses' in every stat (speeds and damage in percent), and health and mana keep their share of a changed maximum. A map declares stats of its own in `map.json` (`mission.stats`: `{id, name, icon?, description?}`, names as text keys) and sets each unit's with `Unit.SetStat(unit, id, value, bonus)`: the selection panel shows them after damage and armour, the bonus part as "+n". `Match.SetRewardRates(gold, experience)` scales every kill bounty and every experience reward in percent (a Turbo mode sets 200 each).
+
+Defense of the Forest builds Dota's strength, agility and intelligence on these in Lua: each hero's base and gain a level, items' attributes, recomputed each second; strength gives health and regeneration, agility armour and attack speed, intelligence mana and its regeneration, the primary attribute damage. Its heroes' level rows hold only their base (120 health, 75 mana).
 
 ## Camera and selection
 

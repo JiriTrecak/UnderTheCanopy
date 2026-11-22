@@ -14,6 +14,7 @@ The match itself: its clock, its end, how it is played.
 | `Match.GetTick()` | integer | The game tick (40 a second). *(reads)* |
 | `Match.Win(who?: Player\|Team)` | — | The player's (or team's) side wins; player 1's when absent. |
 | `Match.Lose(who?: Player\|Team)` | — | The player's (or team's) side loses; player 1's when absent. |
+| `Match.SetRewardRates(gold: number, experience: number)` | — | Percent of the authored kill bounties and experience paid from now on (100 each by default; a Turbo mode sets 200). |
 | `Match.GetOption(id: string)` | string? | The choice the lobby made for one of the map's options (its default when none); nil for an option the map does not declare. *(reads)* |
 | `Match.IsCampaign()` | boolean | Whether this is a campaign mission. *(reads)* |
 | `Match.GetDifficulty()` | string | The campaign's difficulty (easy, normal, hard). *(reads)* |
@@ -95,6 +96,8 @@ Units, buildings and items lying on the ground: reading, changing and ordering t
 | `Unit.Revive(unit: Unit, x: number, y: number)` | — | A fallen hero stands again there, whole. |
 | `Unit.Transform(unit: Unit, definition: id, owner: Player, camp?: string)` | boolean | Turns an ordinary unit into another. |
 | `Unit.GetItems(unit: Unit)` | {id} | The items a hero carries, in slot order. *(reads)* |
+| `Unit.SetBonus(unit: Unit, bonus: table)` | — | The unit's own stat bonuses, replacing earlier ones: maxHealth, maxMana, damage, armor, healthRegen, manaRegen (a second), attackSpeed, moveSpeed, damagePercent (percent). Health and mana keep their share. |
+| `Unit.SetStat(unit: Unit, stat: string, value?: number, bonus?: number)` | — | One of the map's stats (mission.stats) shown for the unit when selected, with the part of it that is a bonus; nil clears it. |
 | `Unit.GetWareStock(unit: Unit, item: id)` | integer | How many of a ware a shop has left. *(reads)* |
 | `Unit.SetWareStock(unit: Unit, item: id, count: integer)` | — | How many of a ware a shop has left; 0 sells it out until it restocks. |
 | `Unit.HasItem(unit: Unit, item: id)` | boolean | Whether a hero carries the item. *(reads)* |

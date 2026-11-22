@@ -724,3 +724,43 @@ fn a_fallen_heros_return_is_read_from_its_timer() {
     assert_eq!(variable(&world, "alive"), boolean(false));
     assert_eq!(variable(&world, "left"), int(7));
 }
+
+#[test]
+fn scripts_give_units_bonuses_stats_and_set_the_reward_rates() {
+    let fixture = Mission::new(
+        r#"
+        local HERO = Unit.Get("hero")
+        Event.On(Enum.Event.MatchStart, function()
+          HERO:SetBonus({maxHealth = 100, armor = 5, attackSpeed = 20})
+          HERO:SetStat("strength", 24, 4)
+          Match.SetRewardRates(200, 150)
+          Timer.After(0.5, "look")
+        end)
+        Event.On(Enum.Event.Timer, function()
+          Store.Set("health", HERO:GetMaxHealth())
+        end, {name = "look"})
+    "#,
+    );
+    let mut map = fixture.map();
+    map.mission.as_mut().unwrap().stats = vec![canopy_content::map::MapStat {
+        id: "strength".into(),
+        name: "stat.strength".into(),
+        icon: None,
+        description: None,
+    }];
+    let mut world = World::new(content(), &map, setup()).unwrap();
+    steps(&mut world, 40);
+    assert_eq!(error(&world), None);
+    let hero = entity(&world, "hero").unwrap();
+    let scripted = hero.scripted.as_ref().expect("scripted");
+    assert_eq!(scripted.bonus.max_hp, 100);
+    assert_eq!(scripted.bonus.attack_speed_permille, 200);
+    assert_eq!(scripted.stats.get("strength"), Some(&(24, 4)));
+    // The bonus is part of the unit's stats: 100 health of its level and 100 more.
+    assert_eq!(variable(&world, "health"), int(200));
+    let rates = world.state().reward_rates;
+    assert_eq!(
+        (rates.bounty_permille, rates.experience_permille),
+        (2000, 1500)
+    );
+}

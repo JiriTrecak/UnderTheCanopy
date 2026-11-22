@@ -601,6 +601,17 @@ fn mission(r: &mut Report, m: &Mission) {
         "mission",
         "Option IDs must be unique",
     );
+    r.count("mission.stats", m.stats.len(), 0, super::mission::MAX_STATS);
+    for (i, stat) in m.stats.iter().enumerate() {
+        let at = format!("mission.stats[{i}]");
+        r.expect(option_id(&stat.id), format!("{at}.id"), "invalid id");
+        r.text(&format!("{at}.name"), &stat.name, 1, 120);
+    }
+    r.expect(
+        unique(m.stats.iter().map(|s| s.id.as_str())),
+        "mission",
+        "Stat IDs must be unique",
+    );
 }
 
 fn authoring(r: &mut Report, scene: &SavedScene) {

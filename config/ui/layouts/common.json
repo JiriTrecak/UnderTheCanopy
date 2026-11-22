@@ -65,6 +65,14 @@
         { "id": "value", "kind": "label", "class": "resource-value" }
       ]
     },
+    "stat-small": {
+      "class": "stat-small",
+      "tooltip": { "title": "" },
+      "children": [
+        { "id": "icon", "kind": "image", "class": "stat-small-icon" },
+        { "id": "value", "kind": "label", "class": "stat-small-value" }
+      ]
+    },
     "stat": {
       "class": "stat",
       "tooltip": { "title": "" },

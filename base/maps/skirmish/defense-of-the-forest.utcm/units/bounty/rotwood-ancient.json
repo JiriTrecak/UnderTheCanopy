@@ -3,7 +3,8 @@
   "bounty": [
     {
       "item": "item.nectar",
-      "amount": 300
+      "amount": 78
     }
-  ]
+  ],
+  "experienceYield": 124
 }

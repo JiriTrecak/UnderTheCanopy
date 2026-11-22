@@ -47,7 +47,7 @@ unsafe extern "C-unwind" fn count(state: *mut ffi::lua_State, _: *mut ffi::lua_D
         let executed = counter.read() + 1;
         counter.write(executed);
         if executed > INSTRUCTION_LIMIT as usize {
-            ffi::luaL_error(state, c"Mission exceeded 40,000 instructions".as_ptr());
+            ffi::luaL_error(state, c"Mission exceeded 1,000,000 instructions".as_ptr());
             return;
         }
         for index in 1..=ffi::lua_gettop(state) {

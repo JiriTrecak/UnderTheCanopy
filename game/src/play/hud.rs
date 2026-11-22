@@ -71,6 +71,7 @@ struct Nodes {
     copy: NodeId,
     name: NodeId,
     stats: NodeId,
+    map_stats: NodeId,
     task: NodeId,
     task_image: NodeId,
     task_meter: NodeId,
@@ -121,6 +122,7 @@ impl Nodes {
             copy: find(ui, "hud/dock/selection/copy")?,
             name: find(ui, "hud/dock/selection/copy/name")?,
             stats: find(ui, "hud/dock/selection/copy/stats")?,
+            map_stats: find(ui, "hud/dock/selection/copy/map-stats")?,
             task: find(ui, "hud/dock/selection/copy/task")?,
             task_image: find(ui, "hud/dock/selection/copy/task/icon/image")?,
             task_meter: find(ui, "hud/dock/selection/copy/task/meter")?,
@@ -187,6 +189,9 @@ pub struct Hud {
     pub palette: Palette,
     /// The match's players: slot, name and whether a computer plays it.
     pub players: Vec<(u8, String, bool)>,
+    /// The map's own stats (D206), shown after damage and armour for units a script gave
+    /// them.
+    pub map_stats: Vec<canopy_content::map::MapStat>,
     /// Map size, for minimap clicks.
     /// The minimap's square on the map: x, z of its corner, its side (cells).
     pub minimap_area: [f32; 3],
@@ -307,6 +312,7 @@ impl Hud {
             minimap: false,
             palette: Vec::new(),
             players: Vec::new(),
+            map_stats: Vec::new(),
             minimap_area: [0.0, 0.0, 1.0],
             minimap_look: false,
             cells: Default::default(),
@@ -823,6 +829,55 @@ impl Hud {
                 trim(armor),
                 tip,
             ));
+        }
+        // The map's own stats a script set (D206), in a compact row of their own: the
+        // value, and the bonus part as "+n".
+        let mut extra = Vec::new();
+        if let Some(magic) = e.magic.as_ref() {
+            for declared in &self.map_stats {
+                let Some((_, value, bonus)) = magic.stats.iter().find(|s| s.0 == declared.id)
+                else {
+                    continue;
+                };
+                let base = value - bonus;
+                let shown = match bonus {
+                    0 => base.to_string(),
+                    b if *b > 0 => format!("{base} +{b}"),
+                    b => format!("{base} {b}"),
+                };
+                let tip = declared
+                    .description
+                    .as_deref()
+                    .map(|key| k.content.text.say(key))
+                    .unwrap_or_default();
+                extra.push((
+                    declared.icon.as_ref().map(|i| i.to_string()),
+                    k.content.text.say(&declared.name),
+                    shown,
+                    tip,
+                ));
+            }
+        }
+        ui.set_count(n.map_stats, extra.len());
+        for (i, (icon, label, value, tip)) in extra.into_iter().enumerate() {
+            let Some(cell) = ui.child(n.map_stats, i) else {
+                continue;
+            };
+            if let (Some(node), Some(icon)) = (ui.find_in(cell, "icon"), icon) {
+                let key = self.image(ui, k, &icon);
+                ui.set_image(node, key);
+            }
+            if let Some(node) = ui.find_in(cell, "value") {
+                ui.set_text(node, &value);
+            }
+            ui.set_tooltip(
+                cell,
+                Some(Tooltip {
+                    title: label,
+                    body: tip,
+                    ..Tooltip::default()
+                }),
+            );
         }
         ui.set_count(n.stats, stats.len());
         for (i, (icon, label, value, tip)) in stats.into_iter().enumerate() {

@@ -35,7 +35,8 @@ mod scene;
 pub use scene::NAMES as SCENE_NAMES;
 
 /// API calls per run.
-pub const CALL_LIMIT: u32 = 256;
+/// A backstop against a runaway script, far above what a map's run needs (D206).
+pub const CALL_LIMIT: u32 = 4096;
 /// Scripted damage events per run.
 pub const MAX_DAMAGE: usize = 64;
 

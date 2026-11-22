@@ -39,6 +39,25 @@ pub struct MapOption {
     pub choices: Vec<OptionChoice>,
 }
 
+/// A stat of the map's own (D206), shown for a selected unit beside its damage and armour;
+/// the script sets each unit's value with `Unit.SetStat(unit, id, value, bonus)`.
+#[skip_serializing_none]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MapStat {
+    /// As an option's id.
+    pub id: String,
+    /// A text key of the map's text library.
+    pub name: String,
+    /// An image asset; the name's first letters without one.
+    pub icon: Option<crate::Id>,
+    /// A text key: the tooltip's body.
+    pub description: Option<String>,
+}
+
+/// Stats a map declares.
+pub const MAX_STATS: usize = 8;
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct OptionChoice {
@@ -118,4 +137,7 @@ pub struct Mission {
     /// Choices the map offers before the match (D204).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub options: Vec<MapOption>,
+    /// Stats of the map's own, shown for selected units (D206).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stats: Vec<MapStat>,
 }

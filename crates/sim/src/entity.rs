@@ -226,6 +226,8 @@ pub struct Entity {
     pub income: u32,
     /// A shop's wares and their stock (`neutrals`).
     pub shop: Option<Box<crate::neutrals::Shop>>,
+    /// Stat bonuses and shown stats a map script gave it (`mission::unit`, D206).
+    pub scripted: Option<Box<crate::mission::unit::ScriptUnit>>,
 }
 
 /// Entities ordered by id with O(1) lookup. Removal leaves a hole that later compaction
@@ -363,6 +365,7 @@ mod tests {
             equipment: None,
             income: 0,
             shop: None,
+            scripted: None,
         }
     }
 

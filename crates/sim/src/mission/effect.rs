@@ -145,6 +145,19 @@ pub enum MissionEffect {
         research: Id,
         add: bool,
     },
+    /// How much kill bounties and experience pay (`Match.SetRewardRates`, D206).
+    RewardRates(crate::state::RewardRates),
+    /// A unit's script bonuses, replacing its earlier ones (`Unit.SetBonus`, D206).
+    Bonus {
+        target: EntityId,
+        bonus: super::unit::ScriptBonus,
+    },
+    /// One of the map's stats shown for a unit (`Unit.SetStat`, D206); `None` clears it.
+    Stat {
+        target: EntityId,
+        stat: String,
+        value: Option<(i32, i32)>,
+    },
     /// A shop's stock of one ware (`Unit.SetWareStock`), by stall index.
     WareStock {
         shop: EntityId,
@@ -348,6 +361,59 @@ pub(super) fn apply(
                 .and_then(|c| c.ranks.get_mut(*binding))
             {
                 *slot = *rank;
+            }
+        }
+        MissionEffect::RewardRates(rates) => state.reward_rates = *rates,
+        MissionEffect::Bonus { target, bonus } => {
+            let Some(e) = state.entities.get(*target) else {
+                return;
+            };
+            let research = state.economy.researched(e.owner).to_vec();
+            let before = crate::stats::Stats::pools(catalog, e, &research);
+            let Some(e) = state.entities.get_mut(*target) else {
+                return;
+            };
+            let scripted = e.scripted.get_or_insert_with(Default::default);
+            scripted.bonus = *bonus;
+            if scripted.is_empty() {
+                e.scripted = None;
+            }
+            // Health and mana keep their share of the new most, as when a hero levels.
+            let after = crate::stats::Stats::pools(catalog, e, &research);
+            if let Some(hp) = e.hp.as_mut()
+                && *hp > 0
+                && after.max_hp != before.max_hp
+            {
+                let scaled =
+                    u64::from(*hp) * u64::from(after.max_hp) / u64::from(before.max_hp.max(1));
+                *hp = (scaled as u32).clamp(1, after.max_hp.max(1));
+            }
+            if let Some(c) = e.caster.as_mut()
+                && after.max_mana != before.max_mana
+            {
+                let scaled = u64::from(c.mana) * u64::from(after.max_mana)
+                    / u64::from(before.max_mana.max(1));
+                c.mana = (scaled as u32).min(after.max_mana);
+            }
+        }
+        MissionEffect::Stat {
+            target,
+            stat,
+            value,
+        } => {
+            if let Some(e) = state.entities.get_mut(*target) {
+                let scripted = e.scripted.get_or_insert_with(Default::default);
+                match value {
+                    Some(v) => {
+                        scripted.stats.insert(stat.clone(), *v);
+                    }
+                    None => {
+                        scripted.stats.remove(stat);
+                    }
+                }
+                if scripted.is_empty() {
+                    e.scripted = None;
+                }
             }
         }
         MissionEffect::WareStock { shop, stall, count } => {

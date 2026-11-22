@@ -1560,6 +1560,7 @@ pub fn insert(state: &mut State, catalog: &Catalog, spawn: Spawn) -> EntityId {
         equipment: None,
         income: 0,
         shop: None,
+        scripted: None,
     };
     // A complete body starts at full health for its level and its owner's research,
     // unless the placement says otherwise.

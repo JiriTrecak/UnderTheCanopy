@@ -40,8 +40,8 @@ pub use camera::{
 };
 pub use library::{MAP_GROUPS, MAPS_FOLDER, MapFile, folder, library};
 pub use mission::{
-    MAX_CHOICES, MAX_OPTIONS, MapOption, Mission, Objective, OptionChoice, Region, Victory,
-    option_id,
+    MAX_CHOICES, MAX_OPTIONS, MAX_STATS, MapOption, MapStat, Mission, Objective, OptionChoice,
+    Region, Victory, option_id,
 };
 pub use patch::Patch;
 pub use players::{

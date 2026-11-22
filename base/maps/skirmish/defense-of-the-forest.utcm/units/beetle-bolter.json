@@ -6,9 +6,10 @@
   "bounty": [
     {
       "item": "item.nectar",
-      "amount": 30
+      "amount": 47
     }
   ],
+  "experienceYield": 69,
   "body": {
     "maxHp": 300,
     "armor": 0,

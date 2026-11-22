@@ -150,6 +150,33 @@ pub struct State {
     /// ascending.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub shared_vision: Vec<(u8, u8)>,
+    /// How much kill bounties and experience pay, a script's rates (`Match.SetRewardRates`,
+    /// D206): a Turbo mode doubles both.
+    #[serde(default, skip_serializing_if = "RewardRates::is_normal")]
+    pub reward_rates: RewardRates,
+}
+
+/// Permille of the authored kill bounties and experience paid.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct RewardRates {
+    pub bounty_permille: u32,
+    pub experience_permille: u32,
+}
+
+impl Default for RewardRates {
+    fn default() -> Self {
+        Self {
+            bounty_permille: 1000,
+            experience_permille: 1000,
+        }
+    }
+}
+
+impl RewardRates {
+    pub fn is_normal(&self) -> bool {
+        *self == Self::default()
+    }
 }
 
 /// A player's ping on the map, seen by their team.
@@ -193,6 +220,7 @@ impl State {
             hidden_doodads: Default::default(),
             alliances: Vec::new(),
             shared_vision: Vec::new(),
+            reward_rates: RewardRates::default(),
         }
     }
 

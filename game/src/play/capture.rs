@@ -269,6 +269,11 @@ impl Rig {
             .map(|c| c.map(|v| (super::run::srgb(v) * 255.0).round() as u8))
             .collect();
         hud.attach(&mut ui);
+        hud.map_stats = game
+            .world
+            .mission()
+            .map(|m| m.script.mission.stats.clone())
+            .unwrap_or_default();
         let interface = match game.world.mission() {
             Some(m) if !m.script.mission.interface.is_empty() => {
                 super::interface::MapInterface::build(

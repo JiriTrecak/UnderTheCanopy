@@ -289,6 +289,11 @@ impl InMatch {
             .mission()
             .map(|m| m.script.mission.interface.clone())
             .unwrap_or_default();
+        hud.map_stats = game
+            .world
+            .mission()
+            .map(|m| m.script.mission.stats.clone())
+            .unwrap_or_default();
         let scripted = game
             .world
             .mission()
@@ -1214,6 +1219,12 @@ impl InMatch {
             self.frame_max = 0.0;
             self.stats_since = now;
         }
+    }
+
+    /// Whether a UI node path belongs to the map's own interface (its layouts or the
+    /// built-in ones a script drives): its presses are the match's.
+    pub fn owns_ui(&self, path: &str) -> bool {
+        self.interface.owns(path)
     }
 
     /// The HUD's UI actions since the last frame (call every frame: it also closes the

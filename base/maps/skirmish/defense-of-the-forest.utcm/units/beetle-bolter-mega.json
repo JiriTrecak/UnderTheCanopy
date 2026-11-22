@@ -4,13 +4,14 @@
   "bounty": [
     {
       "item": "item.nectar",
-      "amount": 10
+      "amount": 22
     }
   ],
+  "experienceYield": 22,
   "modelScale": 3.213,
   "body": {
-    "maxHp": 660,
-    "armor": 2,
+    "maxHp": 1015,
+    "armor": 1,
     "armorType": "light"
   },
   "behaviors": {
