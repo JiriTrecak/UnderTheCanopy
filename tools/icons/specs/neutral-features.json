@@ -97,6 +97,32 @@
    ],
    "refnote": "Draw the closed double gate of the reference seen straight from the front: its two steel leaves and brass bar, only the inner edges of the stone towers.",
    "subject": "the STATION GATE, a closed beetle fortress gate: two heavy leaves of dark riveted steel framed in brass, a big royal-blue panel on each and a thick brass locking bar across both, the edges of grey stone gateposts at its sides. Seen straight from the front, level; fill the frame's width. No ground."
+  },
+  {
+   "name": "building-neutral-snail-market",
+   "kind": "building",
+   "faction": "neutral",
+   "dir": "base/assets/portraits/buildings/neutral-snail-market",
+   "id": "asset.portraits.buildings.neutral-snail-market",
+   "title": "Snail Market portrait",
+   "refs": [
+    ".asset-work/concepts/buildings/dotf-home-trader-tripo-2.png"
+   ],
+   "refnote": "Draw this snail market simplified: the shell, the awning and the smiling snail head.",
+   "subject": "the SNAIL MARKET: a friendly garden snail with a smiling face and two short eye stalks, its big wooden-banded shell carrying a market stall under a red-and-cream striped awning, a few coloured bottles on the shelf. The striped awning and the snail's smiling head are the signature. No ground."
+  },
+  {
+   "name": "building-neutral-hidden-hollow",
+   "kind": "building",
+   "faction": "neutral",
+   "dir": "base/assets/portraits/buildings/neutral-hidden-hollow",
+   "id": "asset.portraits.buildings.neutral-hidden-hollow",
+   "title": "Hidden Hollow portrait",
+   "refs": [
+    ".asset-work/concepts/buildings/dotf-secret-trader-tripo-2.png"
+   ],
+   "refnote": "Draw this acorn shop simplified: the acorn, its cap and the moth in the round window.",
+   "subject": "the HIDDEN HOLLOW: a squat wooden acorn on short stilts with a shingled cap like a pointed hat, a round window with a little plank door open, a hooded moth with two feathery antennae peering out beside a glowing cyan lantern. The acorn's cap and the moth's dark eyes in the round window are the signature. No ground."
   }
  ]
 }

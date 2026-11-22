@@ -614,8 +614,12 @@ def content():
     # The shops (D207): a home shop whose reach covers the fountain where heroes return, as
     # Dota's, and a secret shop.
     files['buildings/home-shop.json'] = {'id': 'building.lanes.home-shop', 'base': 'building.neutral.merchant',
+                                         'model': 'asset.models.props.neutral-snail-market',
+                                         'icon': 'asset.portraits.buildings.neutral-snail-market',
                                          'shop': {'range': 26, 'wares': home_wares()}}
     files['buildings/secret-shop.json'] = {'id': 'building.lanes.secret-shop', 'base': 'building.neutral.merchant',
+                                           'model': 'asset.models.props.neutral-hidden-hollow',
+                                           'icon': 'asset.portraits.buildings.neutral-hidden-hollow',
                                            'shop': {'range': 6, 'wares': [
                                                {'item': i, 'price': nectar(p), 'stock': 2, 'restockTicks': 4800}
                                                for i, p in HIDDEN_WARES]}}

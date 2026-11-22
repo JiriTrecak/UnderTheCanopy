@@ -3,8 +3,8 @@
     /Applications/Blender.app/Contents/MacOS/Blender -b -P tools/props/neutral_features.py -- \\
         <name> <tripo.glb>
 
-Breakable crates and rubble, the two springs, the merchant's cart and the loot sack every
-hero item lies on the ground as (D86, D90). Each is Tripo's image-to-3D model of an approved
+Breakable crates and rubble, the two springs, the merchant's cart, the loot sack every
+hero item lies on the ground as (D86, D90), and Defense of the Forest's two traders. Each is Tripo's image-to-3D model of an approved
 gpt-image concept (`art/styles/neutral-<name>.png`); this script:
 
 - joins it into one mesh, centres its footprint, puts its lowest point on the ground and
@@ -41,6 +41,10 @@ SPECS = {
     'sap-spring': ('Sap Spring', (12, 12), 11.4, 6000, 1024, ('gold', 2.2), 0.62),
     'dew-spring': ('Dew Spring', (12, 12), 10.6, 6000, 1024, ('violet', 1.6), 0.42),
     'merchant': ('Pill-Bug Peddler', (12, 12), 11.6, 9000, 1024, ('gold', 1.2), None),
+    # Defense of the Forest's traders: the home shop by each fountain and the secret shops.
+    # Retopo'd in Tripo to 10k quads (Jiri, 2026-11-22); the budget only trims an overshoot.
+    'snail-market': ('Snail Market', (12, 12), 11.6, 22000, 2048, ('gold', 1.2), None),
+    'hidden-hollow': ('Hidden Hollow', (12, 12), 11.0, 22000, 2048, ('violet', 1.6), None),
     # Every dropped item lies on the ground as this plump sack (D90): wider than an ant
     # warrior's stance so it reads from the RTS camera, with a gold sparkle from the rules'
     # item effects.
@@ -165,7 +169,8 @@ asset = {
                   {'role': 'source', 'index': 1, 'format': 'blend'}],
     'transform': {'scale': 1, 'pivot': [0, 0, 0], 'up': 'Y', 'forward': '+Z'},
     'capabilities': capabilities,
-    'display': {'scale': 1, 'healthHeight': round(height + 0.6, 1)},
+    # Modelled at the old size and shown at half (D183), as units and buildings are.
+    'display': {'scale': 0.5, 'healthHeight': round((height + 0.6) / 2, 2)},
     'license': 'Original artwork for Under the Canopy: concept by gpt-image-2, model by Tripo '
                '(image to 3D), made game-ready by tools/props/neutral_features.py.',
 }

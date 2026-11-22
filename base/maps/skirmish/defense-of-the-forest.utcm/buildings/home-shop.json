@@ -1,6 +1,8 @@
 {
   "id": "building.lanes.home-shop",
   "base": "building.neutral.merchant",
+  "model": "asset.models.props.neutral-snail-market",
+  "icon": "asset.portraits.buildings.neutral-snail-market",
   "shop": {
     "range": 26,
     "wares": [

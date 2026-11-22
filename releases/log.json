@@ -144,7 +144,8 @@
       "Map countdowns no longer sit under the hero portraits.",
       "Defense of the Forest: towers, barracks, Hearts and lane creeps have Dota 2's health.",
       "Defense of the Forest: towers hit as hard as Dota 2's and shrug off blows the same way.",
-      "Defense of the Forest: secret shops stand in each side's jungle by the river, between the offlane and mid."
+      "Defense of the Forest: secret shops stand in each side's jungle by the river, between the offlane and mid.",
+      "Defense of the Forest: the Home Market is now a snail market and the Hidden Hollow a moth's acorn shop, each with its own portrait."
     ],
     "fixed": [
       "Changing a map's weather or time of day in the editor no longer resets its atmosphere.",
